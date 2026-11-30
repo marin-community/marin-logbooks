@@ -1442,3 +1442,10 @@ Coordinator927's urgent pruning audit found zero eligible obsolete checkpoints. 
 
 
 2026-11-30 14:52 EST — coordinator929 registered .745 on frozen4e27842729. Native CPU plan and six-case Linux overlay proof already pass; storage refresh16.6% (observed14:43:39). Only registration metadata changed after the plan. The exact operator is published before submission. Cap remains735+744+745=3; first full-step checks will measure /tmp, OCI lower/upper counts and pinned-cache release.
+
+
+2026-11-30 15:06 EST — stale1 .745 accepted; low-LR Micro210 sealed.
+
+Registered .745 was accepted15:03:43 EST on4e27842729 with the qualified overlay and pinned-cache release. Its canonical preflight is running. Cap735+744+745=3. .744 GPU child a1a903a5fe58 task0 is running on s1b62nb4; bounded task exec at15:05 measured /tmp826940KiB (0.789GiB) and zero OCI guest bundles. This is a startup baseline, not proof of steady-state disk use; no new full policy-step event was available at15:06. At .744's first resumed full step6 and .745's first full1, compare /tmp, private bundle/upper and shared lower sizes plus pinned-host-cache logs. No local poller was installed.
+
+Coordinator930's apparent .737 eval stall was stale bookkeeping. The canonical child and root both SUCCEEDED, all4 tasks exit0, duration4h28m11s. EvalDash sealed at11:25:13 EST: exact scored-row pooled Micro2100.5909701268701911,431/434 scored,3TB2 rows unscored. The score is sum(dataset reward mean × scored count)/431. Manifest digest f874b3b6e651997b40f275d934bcfe085b137f8c18d0f43a3df63b64a6803186 matches the sealed model digest for export50. #91 typed status/score/count/EvalDash are corrected; no duplicate eval. Summary: s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261130-results/737-micro210-result-summary.json. EvalDash: https://marina.oa.dev/evaldash/runs/mochi-lr-steps%2Flr-3e-6-ratio%2Fmicro210-2026.11.29.737-2026.11.23-together.
