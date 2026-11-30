@@ -26,7 +26,7 @@ a = p.parse_args()
 out = HERE / "744-submission"
 out.mkdir(exist_ok=True)
 source = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-assert source == "7b2c877f16910fd083a61a899606f036a3a4eede", "Frozen launch source mismatch"
+assert source == "4e278427291ce1accb32e41afd14226fe61601d8", "Frozen launch source mismatch"
 assert not subprocess.check_output(["git", "status", "--porcelain"], text=True).strip()
 s = importlib.util.spec_from_file_location("campaign_eval_ops", HERE.parent / "failover-evals/submit-eval.py")
 ops = importlib.util.module_from_spec(s)
@@ -74,9 +74,9 @@ if a.phase == "plan":
     raise SystemExit(0)
 plan = json.loads((out / "plan-receipt.json").read_text())
 assert ACK != "PENDING", "Await coordinator registration"
-proof = json.loads((HERE / "local-image-overlay-cpu-r2" / "qualification.json").read_text())
+proof = json.loads((HERE / "local-image-overlay-cpu-r4" / "qualification.json").read_text())
 assert proof["state"] == "succeeded" and proof["tests"] == 6 and proof["skipped"] == 0
-assert proof["source"] == "7b2c877f16910fd083a61a899606f036a3a4eede"
+assert proof["source"] == "4e278427291ce1accb32e41afd14226fe61601d8"
 assert plan["source"] == source and plan["root"] == ROOT and plan["ack"] == ACK
 assert not (out / "attempt.json").exists(), "Prior attempt exists: reconcile, do not retry"
 # The maintained zone collector is the storage guard; no launch below15% or on stale samples.
