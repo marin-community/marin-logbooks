@@ -27,6 +27,42 @@ The refactor moved the baseline to the published `atomic-ops==0.1.0` wheel, shar
 
 The v5e smoke test used shape `[1,256,1,128]`, BT128/MB16, FP32/BF16, one warmup, two repetitions, JAX 0.11.1, and `LIBTPU_INIT_ARGS=--xla_tpu_scoped_vmem_limit_kib=50000`. All eight candidate and baseline forward and forward+backward comparisons passed the CPU oracle. All 12 stage probes passed. The local CPU interpretation matrix passed all 12 cases. See the [benchmark commands and tile guidance](benchmark.md).
 
+## November 30, 2026 — Atomic Ops BLR baseline
+
+The three-way rerun adds `atomic_gdn2.make_blr_trainable` from
+`atomic-ops==0.2.0` at the request in [issue #42](https://github.com/marin-community/marin-logbooks/issues/42#issuecomment-7131763995).
+The `atomic_ops/` files in the 0.2.0 and 0.1.0 wheels match byte for byte.
+All implementations use the same seeded inputs and cotangents, `wy_eps=0`,
+and the original output, final-state, and seven-gradient CPU gates. BLR
+converts between the harness's token-major layout and its own head-major
+layout inside the timed function. See the [benchmark commands](benchmark.md#block-local-rescaling-baseline).
+
+The published 32-chunk BLR preset exceeded VMEM in the first v5p FP32
+backward runs. The first v6e FP32 case with BT128/MB8 compiled and missed
+the key-gradient tolerance. The follow-up tested BT128/MB8 with eight
+chunks per call and both `bf16x3` and `highest` backward matmul precision.
+On v5p, the following tiles passed with both seeds at `[B,4096,6,128]`.
+Latency is the median of the two per-seed medians, with 20 synchronized
+samples per seed.
+
+| Batch | Input dtype | Backward matmul precision | Forward (ms) | Forward + backward (ms) |
+| --- | --- | --- | ---: | ---: |
+| 4 | FP32 | `highest` | 2.516 | 5.478 |
+| 4 | BF16 | `bf16x3` | 2.418 | 4.828 |
+| 8 | BF16 | `bf16x3` | 4.567 | 9.231 |
+
+Batch-8 FP32 with `highest` passed seed 1. Seed 0 exceeded the decay-gradient
+tolerance at one element, `[6,1535,5,29]` (observed 0.166424, CPU oracle
+0.174494). Regenerating the seed on CPU produced a log-decay of
+`−2.86e−8` there, and the last two FP32 cumulative log-decays in that chunk
+rounded to the same value. BLR's backward uses strict-negative masks in
+several decay terms. The rounded tie suggests a mechanism for the observed
+error.
+
+The [four row files](measurements/atomic-blr-20261130.md) preserve the
+segmented v5p measurements. The representative three-way sweeps are in
+progress.
+
 ## Decision
 
 Keep the harness, tuning cache, stage probes, and measurement evidence here. [Marin #9350](https://github.com/marin-community/marin/pull/9350) carries the candidate, independent reference, parity tests, and their user-facing contract. Representative-shape performance, best tile choices, and v4 VMEM fit remain unverified for the refactored candidate.

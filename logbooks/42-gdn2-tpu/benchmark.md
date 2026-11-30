@@ -94,6 +94,38 @@ at `c82bff30aa` verified FP32 and BF16 outputs, final state, and all input
 gradients for the candidate and published baseline against the CPU oracle.
 It used shape `[1,256,1,128]`, BT128, and MB16. All 12 stage probes passed.
 
+### Block-local rescaling baseline
+
+The published `atomic-ops==0.2.0` wheel adds
+[`atomic_gdn2.make_blr_trainable`](https://github.com/Akseleu-J/atomic-ops/tree/v0.2.0).
+Its `atomic_ops/` files match the `0.1.0` wheel byte for byte, so the
+original port, block-local rescaling (BLR) implementation, and Marin
+candidate can run in the same process. The harness calls BLR with `wy_eps=0`
+to match the undamped CPU recurrence. It transposes the six token inputs
+to BLR's head-major layout and transposes the token output back inside
+the timed function. The FP32 initial state and its cotangent retain
+their original layout.
+
+Run a three-way sweep from the repository root on an allocated TPU host:
+
+```bash
+bash logbooks/42-gdn2-tpu/run-atomic-blr.sh "TPU v5 lite" sweep 0 /tmp/gdn2
+bash logbooks/42-gdn2-tpu/run-atomic-blr.sh "TPU v5 lite" sweep 1 /tmp/gdn2
+```
+
+The driver also accepts `TPU v4`, `TPU v5` (v5p), and `TPU v6 lite` (v6e).
+It uses the archived shapes and two seeds, with the implementation order
+reversed for seed 1. BLR keeps its published score tiles and precision
+settings and samples its MB8 preset as well as MB16 and MB32. The same
+output, final-state, and seven-gradient gate applies to all three
+implementations. A rejected tile is recorded in the JSONL and contributes
+to a nonzero command exit.
+
+Use the same driver with `segmented` for BLR at BT128/MB8 with four chunks
+per Pallas call on v4/v5e or eight on v5p/v6e. `segmented-highest`
+also sets the B1/B2/B3 backward matrix products to `highest` precision.
+Both modes preserve the input distribution, loss, and correctness tolerances.
+
 ### September 2026 measurements
 
 The [2026-09-22 measurement artifacts](measurements/README.md)
