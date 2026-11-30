@@ -44,6 +44,10 @@ case "$run" in
         grid=(--shape 4,4096,6,128 --shape 8,4096,6,128
               --bt 128 --mb 32 --blr-mb 8 --warmup 2 --repetitions 20)
         ;;
+    confirm-v5e)
+        grid=(--shape 4,4096,6,128 --bt 128 --mb 16 --mb 32 --blr-mb 8
+              --blr-max-chunks 4 --blr-b3-dot highest --warmup 2 --repetitions 20)
+        ;;
     segmented|segmented-highest)
         implementations=(--implementation atomic_blr)
         chunks=8
