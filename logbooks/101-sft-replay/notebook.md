@@ -149,11 +149,14 @@ The run's sampler was reconstructed end-to-end from the launcher commit
    where `unpermuted_ids` packs `(dataset_id << 16) + dataset_index`.
    `_index_into_dataset_for_id` adds per-stage base offsets; RESTART
    strategy wraps indices modulo dataset length.
-6. **Packing:** stores are pre-packed at 262,144 tokens with the
-   sequential greedy packer (`pack_documents`, no lookahead, default
-   slice strategy as of the launcher code). Each packed sequence maps to
-   a contiguous run of documents (conversations), each with its
-   normalized-chat `id`.
+6. **Packing:** stores hold one document (conversation) per row — the
+   tokenize chunking at 16M tokens never triggers for these sources —
+   and training-time `GreedyPrepackedDataset`/`pack_documents` forms
+   packs over store rows on the fly (sequential greedy, no lookahead,
+   slice-left; `max_segments=262,144`). Each packed sequence maps to a
+   contiguous run of store rows. Recomputing the pack ranges from the
+   stores' offsets reproduces the manifest's `packed_sequences` counts
+   for all 216 stores exactly.
 7. **Read order:** steps 157000..161749 read global sequence indices
    0..1,215,999 (one epoch, all 19 blocks exactly once) via
    `DataLoader.iter_from_step(data_step)` with fixed batch 256.
@@ -166,3 +169,39 @@ gives the document `id`s in that packed sequence. Multiplicity > 1 only
 via RESTART wraparound, which for one-epoch full-store allocations
 shouldn't trigger for SFT sources (allocations == store sizes) but can
 for pretrain replay children.
+
+### Stage 2 progress (2026-11-30)
+
+The join backbone correction: the tokenize/normalized `id` is xxh3-128
+of the rendered text (the normalize step re-derives it), and
+`normalized.source_id` carries the normalized-chat document id — so the
+chain is normalized-chat (`id`, `source_id`) → rendered → normalized
+(`id`, `source_id`) → tokenize (`id`, `chunk_index`) → store (positional
+rows, co-partitioned with tokenize shards). Verified on agenttrove: 11
+tokenize shards, 525,521 rows per layer, row order identical through
+store ledgers.
+
+Replay verified end-to-end, token-free, from ledgers + offsets + id
+columns:
+
+- The 19-block weight schedule matches all 19 W&B `mixture/weight/*`
+  states exactly (351 components × 19 states, zero mismatches at 1e-12).
+- Greedy pack counts recomputed from per-shard offsets (sentinel
+  zeroed, per-shard baselines) match the manifest's
+  `packed_sequences` for all 216 stores.
+- The full sampler replay (seed chain → subkeys → block permutations →
+  per-component Feistel → pooled concat resolution) draws all 968,596
+  packed sequences exactly once — multiplicity is provably 1 for every
+  SFT row in this run.
+- `allocations_tokens` are packed *positions* (packs × 262,144), 216/216
+  exact; raw document tokens total 234.4B (7.7% of positions is padding).
+
+`experiments/datakit/replay/selection_index.py` (branch
+`benfeuer/sft-replay`, commit 6268a955) implements the replay with the
+launcher-committed mix and replay tail pinned verbatim
+(`full_ab_mix_ce7c77ab.json`, `replay_skew8_ce7c77ab.json`). Output
+schema: `source_key, cache_row, normalized_id, replay_order,
+token_count`, streamed as parquet parts. A CLI smoke run over the two
+smallest sources passes. The full 216-store build runs as an in-region
+Iris CPU job (job names sent to the coordinator for ACK after a local
+Mac egress violation was killed — correctly — by the coordinator).
