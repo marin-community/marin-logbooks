@@ -32,10 +32,13 @@ case "$run" in
     smoke)
         grid=(--shape 1,256,1,128 --bt 128 --mb 16 --blr-mb 8 --blr-mb 16 --warmup 1 --repetitions 2)
         ;;
-    sweep)
-        grid=(--shape 4,4096,6,128 --shape 8,4096,6,128
+    sweep|sweep-batch8)
+        grid=(--shape 8,4096,6,128
               --bt 128 --bt 256 --mb 16 --mb 32 --blr-mb 8 --blr-mb 16 --blr-mb 32
               --warmup 2 --repetitions 20)
+        if [[ "$run" == sweep ]]; then
+            grid=(--shape 4,4096,6,128 "${grid[@]}")
+        fi
         ;;
     segmented|segmented-highest)
         implementations=(--implementation atomic_blr)
