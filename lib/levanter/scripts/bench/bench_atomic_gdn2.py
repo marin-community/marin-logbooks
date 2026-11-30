@@ -45,7 +45,8 @@ from levanter.kernels.pallas.gdn2.reference import gdn2_reference
 FORWARD_NAMES = ("output", "final_state")
 GRADIENT_NAMES = ("loss", "dq", "dk", "dv", "dw", "db", "dg", "dh0")
 CACHE_VERSION = 1
-ATOMIC_OPS_VERSION = "0.1.0"
+ATOMIC_OPS_VERSIONS = ("0.1.0", "0.2.0")
+BLR_VERSION = "0.2.0"
 
 
 def token_reference(q, k, v, w, b, g, h0):
@@ -253,37 +254,66 @@ def update_tuning_entry(entries, context, rows, results_path):
 
 
 def baseline_version(parser: argparse.ArgumentParser, implementations: list[str]) -> str | None:
-    """Require the measured wheel when the upstream baseline is selected."""
-    if "upstream" not in implementations:
+    """Require a verified wheel for each selected Atomic Ops implementation."""
+    if set(implementations) == {"candidate"}:
         return None
+    supported = (BLR_VERSION,) if "atomic_blr" in implementations else ATOMIC_OPS_VERSIONS
     try:
         installed = version("atomic-ops")
     except PackageNotFoundError:
-        parser.error(f"The upstream baseline requires --with atomic-ops=={ATOMIC_OPS_VERSION}")
-    if installed != ATOMIC_OPS_VERSION:
-        parser.error(f"Expected atomic-ops=={ATOMIC_OPS_VERSION}, found {installed}")
+        installed = None
+    if installed not in supported:
+        pins = " or ".join(f"atomic-ops=={release}" for release in supported)
+        parser.error(f"Selected baselines require {pins}; found {installed or 'no installation'}")
     return installed
 
 
-def benchmark_tile(base, inputs, cotangents, ref_out, ref_grad, warmup, repetitions):
+def tile_forward(base):
     bt = base["block_sizes"]["bt"]
     mb = base["block_sizes"]["mb"]
-    try:
-        if base["implementation"] == "candidate":
-            module_name = "levanter.kernels.pallas.gdn2.candidate"
-            layout = ScoreLayout.for_device_kind(base["device_type"])
-            config = KernelConfig(bt=bt, mb=mb, score_layout=layout, diagnostics=base["diagnostics"])
-            base["score_layout"] = layout.value
-        else:
-            module_name = "atomic_ops"
-            config_module = importlib.import_module("atomic_ops.configs")
-            config = config_module.KernelConfig(bt=bt, bc=bt // 2, mb=mb, wy_eps=0.0)
-            base["score_layout"] = "upstream"
-        kernel = importlib.import_module(module_name + ".gdn2_pipeline").gdn2_pallas_forward_trainable
+    scale = base["shape"][-1] ** -0.5
+    if base["implementation"] == "atomic_blr":
+        atomic_blr = importlib.import_module("atomic_gdn2")
+        config = atomic_blr.make_cfg(bt=bt, bc=bt // 2, mb=mb, wy_eps=base["wy_eps"])
+        kernel = atomic_blr.make_blr_trainable(config, scale)
+        base["score_layout"] = config.diag
+        base["block_sizes"].update(score_bs=config.score_bs, bs2=config.bs2)
+        base["blr_config"] = {
+            "dot_mode": config.dot_mode,
+            "solve_dot_mode": config.solve_dot_mode,
+            "b3_dot_mode": config.b3_dot_mode,
+            "max_chunks_per_call": config.max_chunks_per_call,
+            "vmem_mb": config.vmem_mb,
+        }
 
         def forward(q, k, v, w, b, g, h0):
-            return kernel(q, k, v, w, b, g, base["shape"][-1] ** -0.5, h0=h0, config=config)
+            head_major = (x.swapaxes(1, 2) for x in (q, k, v, w, b, g))
+            output, state = kernel(*head_major, h0=h0)
+            return output.swapaxes(1, 2), state
 
+        return forward
+
+    if base["implementation"] == "candidate":
+        module_name = "levanter.kernels.pallas.gdn2.candidate"
+        layout = ScoreLayout.for_device_kind(base["device_type"])
+        config = KernelConfig(bt=bt, mb=mb, score_layout=layout, diagnostics=base["diagnostics"])
+        base["score_layout"] = layout.value
+    else:
+        module_name = "atomic_ops"
+        upstream = importlib.import_module("atomic_ops.configs")
+        config = upstream.KernelConfig(bt=bt, bc=bt // 2, mb=mb, wy_eps=base["wy_eps"])
+        base["score_layout"] = "upstream"
+    kernel = importlib.import_module(module_name + ".gdn2_pipeline").gdn2_pallas_forward_trainable
+
+    def forward(q, k, v, w, b, g, h0):
+        return kernel(q, k, v, w, b, g, scale, h0=h0, config=config)
+
+    return forward
+
+
+def benchmark_tile(base, inputs, cotangents, ref_out, ref_grad, warmup, repetitions):
+    try:
+        forward = tile_forward(base)
         backward = jax.value_and_grad(scalar_loss(forward, cotangents), argnums=tuple(range(7)))
         checked = []
         for mode, function, expected, names in (
@@ -358,9 +388,12 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shape", type=parse_shape, action="append")
     parser.add_argument("--dtype", choices=("float32", "bfloat16"), action="append")
-    parser.add_argument("--implementation", choices=("upstream", "candidate"), action="append")
+    parser.add_argument("--implementation", choices=("upstream", "candidate", "atomic_blr"), action="append")
     parser.add_argument("--bt", type=int, choices=(128, 256), action="append")
     parser.add_argument("--mb", type=int, choices=(16, 32), action="append")
+    parser.add_argument(
+        "--blr-mb", type=int, choices=(8, 16, 32), action="append", help="BLR solver microblocks (default: --mb tiles)"
+    )
     parser.add_argument("--diagnostics", action="store_true", help="Enable candidate stage diagnostics")
     parser.add_argument("--seed", type=int, action="append")
     parser.add_argument("--decay", type=float, action="append", help="Maximum negative log gate magnitude")
@@ -399,7 +432,12 @@ def main():
     shapes = args.shape or [(1, 256, 1, 128)]
     dtypes = args.dtype or ["float32", "bfloat16"]
     implementations = args.implementation
-    configs = list(itertools.product(args.bt or [256], args.mb or [16]))
+    configs = {
+        impl: list(
+            itertools.product(args.bt or [256], (args.blr_mb if impl == "atomic_blr" else None) or args.mb or [16])
+        )
+        for impl in implementations
+    }
     seeds = args.seed or [0]
     decays = args.decay or [0.01]
     provenance = source_provenance()
@@ -437,11 +475,11 @@ def main():
                     "shape": shape,
                     "dtype": dtype,
                     "implementation": implementation,
-                    "atomic_ops_version": atomic_ops_version if implementation == "upstream" else None,
+                    "atomic_ops_version": atomic_ops_version if implementation != "candidate" else None,
                     "diagnostics": args.diagnostics if implementation == "candidate" else False,
                     "backend_env": provenance["backend_env"],
                     "xla_flags": provenance["xla_flags"],
-                    "configs": sorted(configs),
+                    "configs": sorted(configs[implementation]),
                     "objective": "forward_backward",
                     "seed": seed,
                     "decay": decay,
@@ -453,18 +491,18 @@ def main():
                 }
                 for implementation in implementations
             }
-            orders = {impl: tuning_order(tuning_cache, contexts[impl], configs) for impl in implementations}
+            orders = {impl: tuning_order(tuning_cache, contexts[impl], configs[impl]) for impl in implementations}
             measured = {impl: [] for impl in implementations}
             scheduled = (
                 (impl, tile)
                 for impl in implementations
-                for tile in tuning_trials(tuning_cache, contexts[impl], configs, measured[impl])
+                for tile in tuning_trials(tuning_cache, contexts[impl], configs[impl], measured[impl])
             )
             for implementation, (bt, mb) in scheduled:
                 base: dict[str, Any] = {
                     "kernel": "gdn2",
                     "implementation": implementation,
-                    "atomic_ops_version": atomic_ops_version if implementation == "upstream" else None,
+                    "atomic_ops_version": atomic_ops_version if implementation != "candidate" else None,
                     "diagnostics": args.diagnostics if implementation == "candidate" else False,
                     "shape": shape,
                     "dtype": dtype,
