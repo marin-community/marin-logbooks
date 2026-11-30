@@ -274,7 +274,7 @@ def tile_forward(base):
     scale = base["shape"][-1] ** -0.5
     if base["implementation"] == "atomic_blr":
         atomic_blr = importlib.import_module("atomic_gdn2")
-        config = atomic_blr.make_cfg(bt=bt, bc=bt // 2, mb=mb, wy_eps=base["wy_eps"])
+        config = atomic_blr.make_cfg(bt=bt, bc=bt // 2, mb=mb, wy_eps=base["wy_eps"], **base["blr_config"])
         kernel = atomic_blr.make_blr_trainable(config, scale)
         base["score_layout"] = config.diag
         base["block_sizes"].update(score_bs=config.score_bs, bs2=config.bs2)
@@ -394,6 +394,8 @@ def parse_args():
     parser.add_argument(
         "--blr-mb", type=int, choices=(8, 16, 32), action="append", help="BLR solver microblocks (default: --mb tiles)"
     )
+    parser.add_argument("--blr-max-chunks", type=int, help="BLR chunks per kernel call (default: released preset)")
+    parser.add_argument("--blr-b3-dot", choices=("bf16x3", "highest"), help="BLR backward matmul precision")
     parser.add_argument("--diagnostics", action="store_true", help="Enable candidate stage diagnostics")
     parser.add_argument("--seed", type=int, action="append")
     parser.add_argument("--decay", type=float, action="append", help="Maximum negative log gate magnitude")
@@ -414,6 +416,8 @@ def parse_args():
     args = parser.parse_args()
     if args.repetitions < 1 or args.warmup < 0:
         parser.error("Invalid repetitions or warmup")
+    if args.blr_max_chunks is not None and args.blr_max_chunks < 1:
+        parser.error("--blr-max-chunks must be positive")
     device = jax.local_devices()[args.device_index]
     if device.platform != "tpu":
         parser.error("Pallas benchmark requires TPU; CPU fallback timings are not kernel evidence")
@@ -437,6 +441,11 @@ def main():
             itertools.product(args.bt or [256], (args.blr_mb if impl == "atomic_blr" else None) or args.mb or [16])
         )
         for impl in implementations
+    }
+    blr_overrides = {
+        name: value
+        for name, value in (("max_chunks_per_call", args.blr_max_chunks), ("b3_dot_mode", args.blr_b3_dot))
+        if value is not None
     }
     seeds = args.seed or [0]
     decays = args.decay or [0.01]
@@ -480,6 +489,7 @@ def main():
                     "backend_env": provenance["backend_env"],
                     "xla_flags": provenance["xla_flags"],
                     "configs": sorted(configs[implementation]),
+                    "blr_config": blr_overrides if implementation == "atomic_blr" else None,
                     "objective": "forward_backward",
                     "seed": seed,
                     "decay": decay,
@@ -525,6 +535,8 @@ def main():
                     "steady_state_time": None,
                     "error": None,
                 }
+                if implementation == "atomic_blr":
+                    base["blr_config"] = blr_overrides
                 if args.tuning_cache:
                     base["tuning_cache_key"] = tuning_key(contexts[implementation])
                     base["tuning_cache_status"] = (
