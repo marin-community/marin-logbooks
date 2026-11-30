@@ -79,6 +79,25 @@ four-chunk BLR configurations on v4 hit an unsupported sublane gather
 when compiling backward. The full sweeps and the v5p
 batch-8 rerun were still in progress at this checkpoint.
 
+### Representative rerun results
+
+Among direct two-seed comparisons that passed both modes, Atomic BLR
+was 2.13–3.38× faster than the Marin candidate in forward plus backward.
+This covers batch-4 FP32 and BF16 on v5e, v5p, and v6e, and batch-8 BF16
+on v5e and v5p. The same batch-8 FP32 seed-0 decay-gradient discrepancy
+appeared on all three generations. BLR had no batch-8 FP32 timing that
+passed both seeds.
+
+The v4 sweep confirmed that Marin BT128/MB16 passed both batches and
+both dtypes. The original Atomic Ops port and BLR produced no accepted
+v4 timing pair. The v5e follow-up used a restricted BT128 grid.
+On v6e, worker failures interrupted batch-8 seed-1 confirmation. Its
+batch-8 BF16 three-way comparison is exploratory and uses seed 0.
+
+The [measurement report](measurements/atomic-blr-20261130.md) includes
+the source revisions, all 750 archived rows, and the two-seed
+forward and forward-plus-backward summary.
+
 ## Decision
 
-Keep the harness, tuning cache, stage probes, and measurement evidence here. [Marin #9350](https://github.com/marin-community/marin/pull/9350) carries the candidate, independent reference, parity tests, and their user-facing contract. Representative-shape performance, best tile choices, and v4 VMEM fit remain unverified for the refactored candidate.
+Keep the harness, tuning cache, stage probes, and measurement evidence here. [Marin #9350](https://github.com/marin-community/marin/pull/9350) carries the candidate, independent reference, parity tests, and their user-facing contract.

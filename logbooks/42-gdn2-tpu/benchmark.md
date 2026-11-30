@@ -131,9 +131,8 @@ Both modes preserve the input distribution, loss, and correctness tolerances.
 The [2026-09-22 measurement artifacts](measurements/README.md)
 retain the exact source snapshots, representative-shape samples, and numerical
 error summaries. The speedups, tile winners, and v4 VMEM results below apply to
-those snapshots. The refactored candidate has only been verified by the v5e
-smoke test above, and its representative-shape performance and v4 VMEM fit
-remain unverified.
+those snapshots. The [November rerun](measurements/atomic-blr-20261130.md) measures the
+refactored candidate and adds the BLR baseline.
 
 For local FP32/BF16 shapes `[B,4096,6,128]`, the measured forward+backward
 winner was BT128/MB16 on v4/v5e/v5p and BT128/MB32 on v6e.
