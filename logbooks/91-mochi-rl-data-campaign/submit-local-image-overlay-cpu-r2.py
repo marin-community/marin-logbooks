@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 ROOT = '/benfeuer/mochi-local-image-overlay-r2-20261130-cpu'
 SOURCE = '7b2c877f16910fd083a61a899606f036a3a4eede'
 REGISTRATION = '36149a93aad6eecb6df198c52c93691b'
-OUT = Path('/Users/benfeuer/Documents/experiments/active/rl-data-campaign/lr-step-count/local-image-overlay-cpu')
+OUT = Path('/Users/benfeuer/Documents/experiments/active/rl-data-campaign/lr-step-count/local-image-overlay-cpu-r2')
 IMAGE = 'ghcr.io/marin-community/iris-task@sha256:867a7158fbfa8d95ffe137bfb3b768f8557c51e7224d6f50db7c0df271b58b14'
 p = argparse.ArgumentParser()
 p.add_argument('--submit', action='store_true')
