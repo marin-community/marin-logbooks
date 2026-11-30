@@ -1381,3 +1381,12 @@ The host guard finding is that whole-cgroup residency during live rollouts/updat
 
 
 Coordinator893 follow-up confirms743 registered as watchdog `mochi-lr-1e-4-stale1-743` (ACKe84c52cfe9abc71f4bf6abc38e82ad97). OpenCode's streaming worker now owns bounding the PyTorch caching host allocator across weight sync, activation offload and staging. Keep741/743 running; once the fix lands, new roots/restarts use that SHA. If either is killed again, restart fresh on the fix while keeping the3-root cap. No cache patch or stop was applied to running jobs. The structured743 receipt now records the watchdog confirmation.
+
+
+### 2026-11-30 12:59 EST — Pinned host-cache fix landed for future roots and restarts
+
+OpenCode delivered20642114c6dba793f90219c2b1bbfb45cf5ae672 on long-loop. Source inspection confirms release_pinned_host_cache() calls the CUDA host allocator free-list release at PPO update end, model/optimizer offload/load, post-sizing and optimizer restore. It releases cached blocks, leaving active tensors intact; no LR/batch/group configuration changes are intended. Two latent calls to a nonexistent torch.accelerator.memory.empty_host_cache path were replaced with the maintained helper. The worker attributes the retained cache to CPU-offloaded checkpointed activations and repeated weight staging; the105.69GiB reserved/39.04GiB active observation is consistent with this account, while the exact kernel kill reason remains unavailable.
+
+Independent focused tests on the landed source:4passed,1CUDA-real-allocator test skipped on the Mac,2workers,2.24s. The worker reported required lint/tests green. This is CPU simulated-allocator/call-site verification, not a live CUDA claim or proof that all host-memory peaks fit813GiB. On the next eligible run, verify the per-worker 'Pinned host cache released after policy update' reserved/cached before→after logs, fd_monitor reserved versus active counters, whole-cgroup current/peak across steps, and the step-time cost.
+
+Per coordinator893,20642114c6 or a verified descendant is the minimum source for new roots/fresh restarts. Do not reuse historical bfed assertions blindly: create a new identity, pin the fixed source, compare intended hyperparameters and run native/storage gates. Existing741/743 and the existing streamed-input qualifier stay unchanged; no live patch, stop, restart or new job was triggered by this source receipt. If741/743 is killed again, its authorized fresh restart uses the fix, with the3-training-root cap and registration preserved.
