@@ -19,7 +19,7 @@ HERE = Path("/Users/benfeuer/Documents/experiments/active/rl-data-campaign/lr-st
 ARM = "lr-1e-4-ratio-stale1"
 VERSION = "2026.11.30.745"
 ROOT = "/benfeuer/mochi-lr-1e-4-ratio-stale1-2026.11.30.745"
-ACK = "PENDING"
+ACK = "0c5cad20b0374daaf5a9c1479f569711"
 p = argparse.ArgumentParser()
 p.add_argument("--phase", choices=["plan", "submit"], required=True)
 a = p.parse_args()
