@@ -1455,3 +1455,10 @@ Coordinator930's apparent .737 eval stall was stale bookkeeping. The canonical c
 
 
 2026-11-30 17:13 EST — registered scale4 cache-fix probe accepted17:12:33 EST, root /benfeuer/mochi-sampling-scale4-cachefix-20261130, exact4e27842729. Native CPU gates pass all512/2048/8192 configs and match staged hashes; overlay proof6/6 passes. BATCH96GB200/813GiB/task/2TB/<=6h,<=64MiB reports and no checkpoint writes. Same warm-up/8192 target, no downscale or changed numerical gate. Native gate receipt: s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261130-sampling-scale-cachefix/native-cpu.json. .739 takes next training vacancy; .735 unchanged/no early stop. No other job submitted.
+
+
+2026-11-30 18:29 EST — .735 failed on Ray host-memory pressure; .739 vacancy preparation.
+
+.735 reached full150 at17:36:46 EST and committed native150 (latest marker150; policy metadata/common, data and trainer state present). Best75 remains protected, raw validation.527228/EMA5.518362. Val150 did not seal. Ray reported host memory907.94/955.71GB (95.001%, above95% threshold), killing an11.29GB RolloutWorker.__init__; driver preserved OutOfMemoryError18:23:33. No CUDA OOM or policy-collapse claim, and no voluntary early stop. Reward141–150=.5703868990367437,last150=.66869140625. Full-state recovery disposition requested from the coordinator: original native isPP16 while future default isPP24; geometry must not silently change or latest be used as initializer. Small failure receipt is external, not committed.
+
+Per960, registered .739 takes this vacancy. Exact native CPU composition passes on4e27842729 with cache/overlay fixes, old731 pool,128×16 samples,50steps,PP24,813GiB/PRODUCTION. The operator includes the Dec1 09:00EST hard launch cutoff and requires the passed96-rank scale2 GPUqualification plus six-case OCI proof. Source/operator published before compute. Last storage sample16.5%@16:39 is stale; fresh collector46536660274 queued. No739attempt until the fresh>=15% guard passes.
