@@ -110,3 +110,59 @@ the adapter passed one. Download artifact paths are recomputable from
 StepSpec `hash_id` = sha256(name + attrs + sorted dep names)[:8] (verified
 against `raw/agenttrove_47514338`), but the raw dirs themselves were GC'd,
 so stage 3 re-streams from HF.
+
+### 2026-11-30 — Stage 2 prep: exact sampler chain recovered
+
+The run's sampler was reconstructed end-to-end from the launcher commit
+(`special_token_lr.py`, `special_token_train.py`, Levanter at that commit):
+
+1. **Seed chain:** `PRNGKey(0)` → split → `data_key`;
+   `build_train_dataset` splits `data_key` → `(mix_key, shuffle_key)`.
+   `data_seed=None` so no override.
+2. **Component set (351 total):** 183 `sft/source/<name>` (non-pooled:
+   packed_sequences ≥ 19) + `sft/pooled` (33 sources with
+   packed_sequences < 19 blocks) + 166 `pretrain/<record>` concat
+   components + `pretrain/pooled`. The smallest pretrain record (`c13q1`,
+   share×block 1.237) plus the `tail` record (225 children) form
+   `pretrain/pooled` (234 children). Verified against W&B: 20 logged
+   mixture states (19 blocks + initial), 351 `mixture/weight/*` keys,
+   183 `sft/source/*`, 167 `pretrain/*` (166 concat + pooled).
+3. **Per-source shuffle:** `shuffle=True` in LmDataConfig wraps each of
+   the 351 component datasets (each a `PackedTokenDataset` over its
+   Levanter cache, or `ConcatDataset` of children) in
+   `PermutationDataset` with Feistel permutation keys drawn from
+   `key_iterator(shuffle_key)` in component-dict order. Component order:
+   non-pooled SFT (sorted by allocation key), `sft/pooled`, pretrain
+   concat records in `replay_skew8.json` order minus c13q1, then
+   `pretrain/pooled`. The 183 non-pooled SFT components are single
+   `PackedTokenDataset`s over each store; `sft/pooled` is a
+   `ConcatDataset` of 33 children (in sorted-allocation-key order).
+4. **Weight schedule:** `_one_epoch_weights` spreads each SFT source's
+   packed examples evenly across the 19 complete blocks: per-source count
+   per block = `((block+1)*length // num_blocks) - (block*length //
+   num_blocks)`; replay draws fill the rest by largest-remainder over
+   replay targets. Verified against W&B block 0: `sft/pooled` weight
+   0.000265625, `sft/source/agenttrove` 0.0164375 — exact match.
+5. **Mixture blocks:** `MixtureDataset` with `block_size=64000`,
+   `randomize_blocks=True`; block permutation is
+   `jax.random.permutation(fold_in(mix_key, block_id), unpermuted_ids)`
+   where `unpermuted_ids` packs `(dataset_id << 16) + dataset_index`.
+   `_index_into_dataset_for_id` adds per-stage base offsets; RESTART
+   strategy wraps indices modulo dataset length.
+6. **Packing:** stores are pre-packed at 262,144 tokens with the
+   sequential greedy packer (`pack_documents`, no lookahead, default
+   slice strategy as of the launcher code). Each packed sequence maps to
+   a contiguous run of documents (conversations), each with its
+   normalized-chat `id`.
+7. **Read order:** steps 157000..161749 read global sequence indices
+   0..1,215,999 (one epoch, all 19 blocks exactly once) via
+   `DataLoader.iter_from_step(data_step)` with fixed batch 256.
+
+Implication for the selection index: `replay_order` can be computed
+exactly on CPU without tokens — for each global sequence index, the
+mixture block permutation gives (component, dataset_index); the Feistel
+permutation for that component gives the cache row; the store's pack map
+gives the document `id`s in that packed sequence. Multiplicity > 1 only
+via RESTART wraparound, which for one-epoch full-store allocations
+shouldn't trigger for SFT sources (allocations == store sizes) but can
+for pretrain replay children.
