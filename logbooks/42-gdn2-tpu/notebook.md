@@ -63,6 +63,22 @@ The [four row files](measurements/atomic-blr-20261130.md) preserve the
 segmented v5p measurements. The representative three-way sweeps are in
 progress.
 
+### Three-way comparison at batch 4 on v5p
+
+At `[4,4096,6,128]`, the fastest BLR configurations that passed both
+seeds were 2.82× faster than the Marin candidate with FP32 inputs and 3.36×
+faster with BF16 inputs in forward plus backward. The original Atomic Ops
+port took 49.758 ms and 49.639 ms, respectively. The same-case comparison
+and selected tiles are in the [measurement report](measurements/atomic-blr-20261130.md#v5p-batch-4).
+
+With eight chunks per call on v6e, BLR passed both seeds at batch-4 FP32
+with `highest` backward precision and at batches 4 and 8 with BF16
+inputs and `bf16x3` backward precision. Both batch-8 FP32
+configurations missed at least one seed, as on v5p. All tested
+four-chunk BLR configurations on v4 hit an unsupported sublane gather
+when compiling backward. The full sweeps and the v5p
+batch-8 rerun were still in progress at this checkpoint.
+
 ## Decision
 
 Keep the harness, tuning cache, stage probes, and measurement evidence here. [Marin #9350](https://github.com/marin-community/marin/pull/9350) carries the candidate, independent reference, parity tests, and their user-facing contract. Representative-shape performance, best tile choices, and v4 VMEM fit remain unverified for the refactored candidate.

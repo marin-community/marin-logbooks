@@ -32,3 +32,44 @@ The segmented measurements use
 The JSONL export preserves all timing samples and per-output error
 summaries. Repeated TPU-oracle diagnostics, traceback text, and
 worst-element details for passing gates have been omitted.
+
+## v5p batch 4
+
+The batch-4 sweep completed 56 rows per seed. The table selects the
+fastest configuration for each implementation that met the [CPU
+oracle tolerances](../benchmark.md#correctness-and-timing) for both
+seeds. Each result is the median of two per-seed medians from 20
+synchronized samples. Latency measures a full forward-plus-backward
+call over 4096 tokens.
+
+| Input dtype | Original port (ms) | Marin candidate (ms) | Atomic BLR (ms) | Marin / BLR |
+| --- | ---: | ---: | ---: | ---: |
+| FP32 | 49.758 | 15.471 | 5.478 | 2.82× |
+| BF16 | 49.639 | 15.430 | 4.592 | 3.36× |
+
+Forward plus backward used BT128/MB32 for the original port and
+BT128/MB16 for Marin. BLR used BT128/MB8 for both dtypes, grouping
+eight 128-token chunks per Pallas call and using `highest` backward
+precision for FP32. BLR's BF16 winner used 32 chunks per Pallas call
+and `bf16x3` backward precision.
+
+The v5p batch-4 files isolate completed rows from the representative
+sweep at [source `372ceaa5b6`](https://github.com/marin-community/marin-logbooks/tree/372ceaa5b66dedb73f3b5bfea489fce5ed7c82a4).
+Its seed-0 process hit the 24 GiB host memory limit during batch 8.
+The batch-8 rerun isolates that shape in a job with a 48 GiB limit.
+
+## v6e and v4 segmented runs
+
+The v6e segmented run recorded 22 accepted rows. BLR took 5.457 ms
+for batch-4 FP32 and 4.774/9.354 ms for batch-4/8 BF16 in forward plus
+backward. The medians use the fastest configuration that passed both
+seeds. The v4 segmented run rejected all 16 configurations at backward
+compilation with an unsupported sublane gather.
+
+| Run | Seed 0 | Seed 1 |
+| --- | --- | --- |
+| v5p batch-4 sweep | [Rows](atomic-blr-20261130-v5p-batch4-seed0.jsonl) | [Rows](atomic-blr-20261130-v5p-batch4-seed1.jsonl) |
+| v6e segmented | [Rows](atomic-blr-20261130-v6e-segmented-seed0.jsonl) | [Rows](atomic-blr-20261130-v6e-segmented-seed1.jsonl) |
+| v6e segmented, highest backward precision | [Rows](atomic-blr-20261130-v6e-segmented-highest-seed0.jsonl) | [Rows](atomic-blr-20261130-v6e-segmented-highest-seed1.jsonl) |
+| v4 segmented | [Rows](atomic-blr-20261130-v4-segmented-seed0.jsonl) | [Rows](atomic-blr-20261130-v4-segmented-seed1.jsonl) |
+| v4 segmented, highest backward precision | [Rows](atomic-blr-20261130-v4-segmented-highest-seed0.jsonl) | [Rows](atomic-blr-20261130-v4-segmented-highest-seed1.jsonl) |
