@@ -105,7 +105,7 @@ def main() -> None:
     )
     with tempfile.TemporaryDirectory(prefix="snowball-agentx-") as directory:
         bundle = Path(directory) / "bundle"
-        restore_workload(receipt, bundle)
+        restore_workload(receipt, bundle, series=series)
         check_native_cache(bundle, SERIES_PATH, output / "workload-check.log")
         revision = series["model_revision"] if args.weights == series["model"] else None
         ref = RepoRef(args.weights, revision)
