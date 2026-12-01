@@ -1544,3 +1544,10 @@ Shape1 validation numbers previously called raw are unshaped verifier scores, th
 2026-12-01 10:44 EST — scale2 native25 wrap jobs registered.
 
 Coordinator309779d confirms roots /benfeuer/mochi-scale2-early-export-25-20261201 and /benfeuer/mochi-scale2-early-micro210-25-20261201 registered. Export uses frozen4e278, originalPP24/24×4 native geometry and the committed latest=best25. Export-specific CPU validation and exact checkpoint-export entrypoint import passed; registration metadata is refreshed before submission. Canonical Micro25 remains blocked until the export succeeds and its model manifest is sealed. No training resume, restart or probe. Final report labels unshaped verifier score separately from composite shaped score.
+
+
+2026-12-01 10:46 EST — scale2 native25 wrap export accepted.
+
+/benfeuer/mochi-scale2-early-export-25-20261201 accepted10:45:51.895022EST on frozen4e278, originalPP24/24×4 policy-only geometry,813GiB. CPU export validation and exact entrypoint import passed. Registration/operator source13b40bf65a was pushed and read back before compute. Source native25 is committed, best and final; no training resume. Receipt: s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261201-wrap/scale2-export25-receipt.json .
+
+Registered /benfeuer/mochi-scale2-early-micro210-25-20261201 will follow only after this export succeeds and seals its model manifest, using published scale2-native25-micro210.py. Coordinator owns the terminal wake; no local poller. .739 ended at full26, failed during27; val25 unshaped verifier and composite score are both.53125(192/194). Final report still waits the735/745/739 wrap evals and keeps shape1 verifier/composite metrics distinct.
