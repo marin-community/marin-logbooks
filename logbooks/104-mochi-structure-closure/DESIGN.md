@@ -1,6 +1,6 @@
 # Mochi structure-closure redo
 
-Proposed 2026-12-01; coordinator and auditor review precedes every submission. This exception to the 09:00 launch stop covers structure-closure only. All jobs are INTERACTIVE on `cw-us-east-08a`; no automatic launches or local pollers.
+Proposed 2026-12-01; coordinator/auditor design review precedes the first submission; each job is registered before submission. This exception to the 09:00 launch stop covers structure-closure only. All jobs are INTERACTIVE on `cw-us-east-08a`; no automatic launches or local pollers.
 
 ## Decision and immutable inputs
 
