@@ -30,3 +30,11 @@ A/B share baseline, prompt draws, two-update schedule, rates, CP1layout, evals a
 - Approved scope: new structure-closure work only; old LR-study training stop remains.
 - Pending: coordinator/auditor review of V2; integrated runtime and scorer/rendering implementation; exact source/image/config pins; fresh collector and peak reservation; exact job registration.
 - No measurements, qualification pass or efficacy claim yet. All tolerances are proposed and fixed before baseline measurement.
+
+## 2026-12-01 — measured storage bounds, no submissions
+
+Read-only metadata inventories measured400407HF=1,070,990,318,666bytes(.974060TiB),739MuonHnative25=4,316,150,039,498bytes(3.925516TiB),745native25=4,290,928,402,930bytes(3.902577TiB),and739HF25=1,070,983,205,769bytes(.974054TiB). No object bodies beyond small metadata were read, and no objects were modified/deleted. Dense inventories stay private locally; these are existing-artifact measurements, not empirical new-FTPO run peaks.
+
+Conservative two-distinct-native+two-HF persistent footprint is9.799151TiB per arm before staging. The reported83.7TiB free has8.7TiB above the75TiB floor, or7.7TiB with the design buffer. Thus sequential arms alone are insufficient under that worst case. Proposed for a ruling: retain best/final model checkpoints as HF plus full optimizer/native state only at final,5.873636TiB persistent; this would leave1.826TiB for measured/qualified transients after the buffer. No policy change or deletion is implemented. Actual temporary peak, exact integrated runtime and storage admission remain open. The coordinator accepts A/B direction but requires safe sizing before any submission.
+
+Fresh maintained collector reading21:17UTC gives83.3TiB free/16.7%, so current headroom is8.3TiB above floor,7.3TiB after buffer. The proposed one-native/two-HF policy would leave1.426TiB for transients; it remains unapproved and unmeasured for a new run. No submission follows this reading.
