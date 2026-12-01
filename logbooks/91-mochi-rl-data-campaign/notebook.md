@@ -1516,3 +1516,10 @@ Fresh storage reading07:44EST=87.4TiB/17.5%; no new deletion here, and the launc
 2026-12-01 09:26 EST — best75 export retry registered for wrap-up.
 
 Coordinatorc2aab9f confirms /benfeuer/mochi-l3r-early-export-75-r2-20261201 registered as watchdog mochi-735-export-75-r2. OriginalPP16/16×4 export geometry and source4e278 remain frozen; only explicit default-equivalent fp32_lm_head=false policy/ref is added to the old consumed launch. Export-specific CPU configuration and exact entrypoint imports passed. No training resume, source checkpoint write, or new probe. Registered Micro75 follows only after the export succeeds and its immutable manifest is sealed.
+
+
+2026-12-01 09:27 EST — best75 export retry accepted.
+
+/benfeuer/mochi-l3r-early-export-75-r2-20261201 accepted09:27:12.811929EST on frozen4e278, originalPP16/16×4 policy geometry,813GiB. Fresh export-specific CPU validation and exact entrypoint import passed; operator source4e89dd7cd7 was pushed and read back before submission. No training resume or new probe. Source native75best and150final are untouched. Explicitfalse fp32_lm_head policy/ref resolves the old consumed-config key failure. One-shot receipt at s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261201-wrap/l3r-export75-r2-receipt.json.
+
+The already-registered canonical Micro75 root mochi-l3r-early-micro210-75-20261130 follows only after this export succeeds and its immutable model manifest is sealed; archived l3r-native75-micro210-r2.py consumes the retry receipt. Coordinator owns the terminal wake. .745 canonicalMicro25 preflight succeeded and GPUchilda7bf5e6d519e has run since09:08EST. Final report remains pending those evals and739terminal.
