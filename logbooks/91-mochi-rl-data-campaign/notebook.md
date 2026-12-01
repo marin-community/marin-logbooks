@@ -1523,3 +1523,12 @@ Coordinatorc2aab9f confirms /benfeuer/mochi-l3r-early-export-75-r2-20261201 regi
 /benfeuer/mochi-l3r-early-export-75-r2-20261201 accepted09:27:12.811929EST on frozen4e278, originalPP16/16×4 policy geometry,813GiB. Fresh export-specific CPU validation and exact entrypoint import passed; operator source4e89dd7cd7 was pushed and read back before submission. No training resume or new probe. Source native75best and150final are untouched. Explicitfalse fp32_lm_head policy/ref resolves the old consumed-config key failure. One-shot receipt at s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261201-wrap/l3r-export75-r2-receipt.json.
 
 The already-registered canonical Micro75 root mochi-l3r-early-micro210-75-20261130 follows only after this export succeeds and its immutable model manifest is sealed; archived l3r-native75-micro210-r2.py consumes the retry receipt. Coordinator owns the terminal wake. .745 canonicalMicro25 preflight succeeded and GPUchilda7bf5e6d519e has run since09:08EST. Final report remains pending those evals and739terminal.
+
+
+2026-12-01 10:35 EST — scale2 terminal26; best75 export sealed.
+
+.739 scale2 failed09:52:20EST during update27, after full26 at09:09:14EST. Last reward26=.46494140625; val25=.53125(192/194) remains best. Native25 is committed with trainer_state.pt,data.pt and policy metadata; latest=best25, no later native. There is no resume after cutoff. Preserved exception says RuntimeError: Stride calculation overflowed in Megatron p2p_communication.create_tensor_recv_prev→torch.empty while actor94(PP23/SP2) receives forward activations. Receive shape values are absent from the preserved exception; no CUDA OOM, hardware failure or policy collapse is inferred from this error.
+
+Proposed wrap roots mochi-scale2-early-export-25-20261201 and mochi-scale2-early-micro210-25-20261201 are sent for coordinator registration; no attempt yet. They use the same maintained export and frozen Micro210 paths as stale1, originalPP24/24×4/source4e278, no training resume. Source operators are archived before compute.
+
+.735 best75 r2 export succeeded16/16. The registered canonicalMicro75 plan pins manifestc21edd747578a5058c09fac5ffc1b1e3c11a79814ba84617892e282038cf4615 under the native75 HF export, canonical policy/judge and source4e278; submission follows publication. This is wrap-up only. No new training or probe.
