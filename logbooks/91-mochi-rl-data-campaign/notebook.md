@@ -1511,3 +1511,8 @@ No new training/restarts/resumes/probes from09:00EST. Existing739 continues: ful
 Validation remains an in-training subset, not an independent holdout. Existing paired-row bootstrap gives step50 3e-5 versus1e-5 delta+.06557,95%CI[.01093,.12022]; S50→100+.02732,CI[-.02186,.07650]; L3r50→100−.02186,CI[-.07650,.03279]. These compare scored intersections and row sampling, not independent training replicates. Late735val125=.477011(174/194) is ineligible for selection;150unsealed. Stale1 still collapsed at1e-4 despite staleness1; its PP24/repaired-runtime differences limit causal attribution.
 
 Fresh storage reading07:44EST=87.4TiB/17.5%; no new deletion here, and the launch stop still applies. Source markers: s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261201-wrap/wrap-val-markers-0905.json . Sealed shape1 summary: same prefix/744-micro210-result-summary.json.
+
+
+2026-12-01 09:26 EST — best75 export retry registered for wrap-up.
+
+Coordinatorc2aab9f confirms /benfeuer/mochi-l3r-early-export-75-r2-20261201 registered as watchdog mochi-735-export-75-r2. OriginalPP16/16×4 export geometry and source4e278 remain frozen; only explicit default-equivalent fp32_lm_head=false policy/ref is added to the old consumed launch. Export-specific CPU configuration and exact entrypoint imports passed. No training resume, source checkpoint write, or new probe. Registered Micro75 follows only after the export succeeds and its immutable manifest is sealed.

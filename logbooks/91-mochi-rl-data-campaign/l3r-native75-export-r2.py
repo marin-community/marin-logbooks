@@ -32,7 +32,7 @@ from rigging.filesystem.storage_path import StoragePath
 HERE = Path("/Users/benfeuer/Documents/experiments/active/rl-data-campaign/lr-step-count")
 SOURCE = "4e278427291ce1accb32e41afd14226fe61601d8"
 ROOT = "/benfeuer/mochi-l3r-early-export-75-r2-20261201"
-REGISTERED = "PENDING"
+REGISTERED = "c2aab9fdb8033e0e7474d7cd01d07c83"
 STEP = 75
 parser = argparse.ArgumentParser()
 parser.add_argument("--phase", choices=("plan", "submit"), required=True)
