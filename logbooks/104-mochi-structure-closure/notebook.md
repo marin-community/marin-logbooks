@@ -1,0 +1,32 @@
+---
+title: Mochi structure closure
+source_repository: marin-community/marin
+task_issue: https://github.com/marin-community/marin-logbooks/issues/104
+related_issues: ["https://github.com/marin-community/marin/issues/10079", "https://github.com/marin-community/marin/pull/10625"]
+research_branch: codex/104-mochi-structure-closure
+marin_base_revision: 672a9a15afc44cb64e0b2faad744bc28761ec1ad
+archive_template_revision: bf8fc58b2562d8643292cacf99624daddae3e7bf
+status: active
+---
+
+# Mochi structure closure
+
+Determine whether Mochi-native verified repair (A) or plain RL with token-marker credit (B) improves closure without content or capability regressions. See [DESIGN.md](DESIGN.md). No structure-closure job has been submitted.
+
+## 2026-12-01 — design and evidence
+
+The user requested a Mochi redo of marin#10079, INTERACTIVE on08a, at most256GB200 wide. Tracking issue104 is the public entry point; raw Mochi data/traces will remain private. Metadata-only inspection resolved the400407 initializer to cfc315a0dcd12d8be5eb0023c0693c435af98998. The model lacks an embedded chat template; mochi_assets.py/mochi_sft.py identify tokenizer-tools3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09 as training matched. Source .18 config and v6/scorer revisions are pinned in the design. No weights or datasets were downloaded to the Mac.
+
+Current FTPO requires CP1/sequence1/unpacked batches and exact token-ID alternatives from local engines. A proposes PP24×DP4/EP4 policy96 plus5×16 BF16TP1 inference80,176total, with colocated frozen reference. PP48policy192+64inference is only a conditional256fallback. Neither layout is qualified yet for400407FTPO. The exact integrated runtime commit remains an open pre-submission gate.
+
+Auditor review conditionally accepted the first design, requiring identical closure repeat counts/seeds at baseline and0/1/2, exact integrated runtime SHA before qualification, and a fresh storage reading plus peak checkpoint/export budget before training. V2 adopts all three; each arm has triplicate seeds42/43/44, own step0 comparison, and source-clustered uncertainty. Two arms' worst-case retained native+export footprint is provisionally20TiB, so17%free alone is insufficient proof on a500TiB quota. No protected deletions are authorized by this design.
+
+The user directive adds B, plain RL with marker credit from10611/merged10625 (51f1873030b4e3df0b897f056911945cb7446e77). Main config now spells it reasoning_span.target=marker. The implementation handles malformed reasoning spans, not generic structural closing errors; unlocated markers fall back to rollout penalties. B is separate from FTPO, uses one-sample reward advantages with batch normalization, and calibrates p over.03/.10/.30 on a train-only gradient fixture before freezing it. A+B is not run: repair suffix substitution rejects auxiliary token channels, and FTPO finalization drops loop_advantages. Required compatibility changes are recorded rather than bypassed.
+
+A/B share baseline, prompt draws, two-update schedule, rates, CP1layout, evals and gates, and run sequentially. No validation-driven magnitude selection is allowed. The design is sent to the coordinator and auditor before any submission.
+
+## Decisions and remaining gates
+
+- Approved scope: new structure-closure work only; old LR-study training stop remains.
+- Pending: coordinator/auditor review of V2; integrated runtime and scorer/rendering implementation; exact source/image/config pins; fresh collector and peak reservation; exact job registration.
+- No measurements, qualification pass or efficacy claim yet. All tolerances are proposed and fixed before baseline measurement.
