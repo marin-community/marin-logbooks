@@ -1532,3 +1532,10 @@ The already-registered canonical Micro75 root mochi-l3r-early-micro210-75-202611
 Proposed wrap roots mochi-scale2-early-export-25-20261201 and mochi-scale2-early-micro210-25-20261201 are sent for coordinator registration; no attempt yet. They use the same maintained export and frozen Micro210 paths as stale1, originalPP24/24×4/source4e278, no training resume. Source operators are archived before compute.
 
 .735 best75 r2 export succeeded16/16. The registered canonicalMicro75 plan pins manifestc21edd747578a5058c09fac5ffc1b1e3c11a79814ba84617892e282038cf4615 under the native75 HF export, canonical policy/judge and source4e278; submission follows publication. This is wrap-up only. No new training or probe.
+
+
+2026-12-01 10:39 EST — Micro75 accepted; metric names disambiguated.
+
+Registered canonicalMicro75 /benfeuer/mochi-l3r-early-micro210-75-20261130 accepted10:36:43EST after export16/16success and manifestpin c21edd747578a5058c09fac5ffc1b1e3c11a79814ba84617892e282038cf4615. Snapshotadmission deleted0. Source4e278; source/notebookb8491dc35f published before compute. .739 native25 exportCPU gatePASS24×4; exactwrap roots await coordinatorregistration. No resumes. Failure incident https://marina.oa.dev/echo/wiki/1139 preserves the pipeline receive arithmetic exception and missing receive-shape telemetry, with unknown upstream cause.
+
+Shape1 validation numbers previously called raw are unshaped verifier scores, the checkpoint selection metric eval/all/avg_verifier_score:5=.445596,25=.492147,50=.515957. Composite shaped eval/all/avg_score is5=.2797927461,25=.3769633508,50=.4361702128. They are distinct quantities; use the unshaped verifier metric for quality comparison and show shaped reward separately. The bounded hub query has no logged val scores for733/736, despite consumed config eval_before_train=true; missing anchors remain unavailable.
