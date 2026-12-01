@@ -1498,3 +1498,16 @@ Bounded metadata receipt: s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-d
 Typed reward backfill from each run's hub telemetry:739steps1–10=.3798132074159028;745steps1–10=.4471278431656912;shape1 lineage741steps1–5 plus744steps6–10=.33537818782798656. Corrected735reward41–50=.5580293244415169; its previous .5703868990 was the live141–150 window, now kept in the notebook rather than the fixed41–50 column.
 
 The latest head-probe-bf16 child ae2150745747 failed a layout assertion: cp_comm_type=a2a with Q48/KV6/CP4, where6 is not divisible by4. This is not a completed numerical head comparison. Its exact root ends coordinator-438e85f8; no restart. .739 native15 is currently partial (latest marker remains10; data.pt absent), so native10 remains protected and no new deletion is made.
+
+
+2026-12-01 09:08 EST — launch stop active; shape1 Micro210 sealed.
+
+No new training/restarts/resumes/probes from09:00EST. Existing739 continues: full25 at08:27:40EST, native25 committed, train16–25=.432096723. Val0=.442708333(192/194),val25=.53125(192/194); no claim about final50 yet.
+
+.744 shape1 canonical Micro210 succeeded and sealed06:43:32EST: pooled .6096677588736411,430/434 scored, two TB2 and two TBLite rows unscored. EvalDash record succeeded, frozen policy digest9d850b9f and exported model manifest711cd043 agree; hardware text in the generic record is not used for provenance. Native50/export50 retained. Validation5/25/50=.445596/.492147/.515957 (193/191/188 scored of194); EMA5selected50=.493625. EvalDash: https://marina.oa.dev/evaldash/runs/mochi-lr-steps%2Flr-3e-5-ratio-shape1%2Fmicro210-2026.11.30.744-2026.11.23-together .
+
+.745 best25 export succeeded24/24. Registered canonicalMicro25 root /benfeuer/mochi-stale1-early-micro210-25-20261201 accepted09:05:38EST, source4e278, frozen manifest8952bed77518edf4aad1bcd092c2a687a915ce486a4eb36510b383f156464ca9, canonical graph and JUDGE_API_KEY checks pass. Fresh snapshot-protection admission deleted0. Native25best and35final retained, no resume. .735 best75r2 CPU+entrypoint checks passed; exact root registration remains pending, with no submission attempt. Final summary waits .739 and pending wraps; no unsealed score is invented.
+
+Validation remains an in-training subset, not an independent holdout. Existing paired-row bootstrap gives step50 3e-5 versus1e-5 delta+.06557,95%CI[.01093,.12022]; S50→100+.02732,CI[-.02186,.07650]; L3r50→100−.02186,CI[-.07650,.03279]. These compare scored intersections and row sampling, not independent training replicates. Late735val125=.477011(174/194) is ineligible for selection;150unsealed. Stale1 still collapsed at1e-4 despite staleness1; its PP24/repaired-runtime differences limit causal attribution.
+
+Fresh storage reading07:44EST=87.4TiB/17.5%; no new deletion here, and the launch stop still applies. Source markers: s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261201-wrap/wrap-val-markers-0905.json . Sealed shape1 summary: same prefix/744-micro210-result-summary.json.
