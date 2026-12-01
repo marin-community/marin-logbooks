@@ -24,7 +24,7 @@ from experiments.evaluation.micro210_policy import Micro210Model
 
 HERE = Path("/Users/benfeuer/Documents/experiments/active/rl-data-campaign/lr-step-count")
 SOURCE = "4e278427291ce1accb32e41afd14226fe61601d8"
-REGISTERED = "PENDING"
+REGISTERED = "309779d381b5d1438b8c8715acf850eb"
 p = argparse.ArgumentParser()
 p.add_argument("--phase", choices=("plan", "submit"), required=True)
 a = p.parse_args()
