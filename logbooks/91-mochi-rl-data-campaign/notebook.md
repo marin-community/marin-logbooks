@@ -1551,3 +1551,10 @@ Coordinator309779d confirms roots /benfeuer/mochi-scale2-early-export-25-2026120
 /benfeuer/mochi-scale2-early-export-25-20261201 accepted10:45:51.895022EST on frozen4e278, originalPP24/24×4 policy-only geometry,813GiB. CPU export validation and exact entrypoint import passed. Registration/operator source13b40bf65a was pushed and read back before compute. Source native25 is committed, best and final; no training resume. Receipt: s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261201-wrap/scale2-export25-receipt.json .
 
 Registered /benfeuer/mochi-scale2-early-micro210-25-20261201 will follow only after this export succeeds and seals its model manifest, using published scale2-native25-micro210.py. Coordinator owns the terminal wake; no local poller. .739 ended at full26, failed during27; val25 unshaped verifier and composite score are both.53125(192/194). Final report still waits the735/745/739 wrap evals and keeps shape1 verifier/composite metrics distinct.
+
+
+2026-12-01 13:53 EST — stale1 Micro25 sealed; scale2 Micro25 accepted.
+
+.745 best25 canonical Micro210 succeeded and sealed13:04:19EST: pooled0.0,433/434 scored; EvalDash record succeeded and manifest8952bed77518edf4aad1bcd092c2a687a915ce486a4eb36510b383f156464ca9 matches the sealed export. Typed row updated. This supports the prior degradation stop; no resume. Summary: s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261201-wrap/745-micro25-result-summary.json .
+
+Scale2 native25 export succeeded24/24. Registered canonical /benfeuer/mochi-scale2-early-micro210-25-20261201 accepted13:52:30.674995EST on4e278 after the frozen manifest and canonical policy checks. Snapshotadmission deleted0. Micro75 for735 remains running; final LR campaign summary awaits735/739 evals. A new, separate structure-closure design workstream is authorized; the old training cutoff remains in force for the LR study.
