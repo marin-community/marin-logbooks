@@ -1489,3 +1489,12 @@ Measured new744native5(16:47),745native5(17:52),744native10(17:58) total11.71033
 Storage04:32 EST=65.3TiB/500,13.1%. Reconciled the prior OpenCode02:08 cleanup:107objects/3.903624475TiB, obsolete744native25, ledger already appended. The new04:30 native inventory has16 surviving prefixes/62.5131TiB, all best/final/live/pending;0TiB newly deleted. Coordinator explicitly forbids further protected deletion. Scale4 cachefix probe failed on Ray host memory909.34/955.71GB(95.1473%); several cgroups reached813/813GiB. .740 stays unqualified and unrun. Head-probe-bf16 is terminal failed; separate cause not assigned here. No new training/restarts/resumes/probes after Dec1 09:00EST; only existing runs and wrap exports/evals continue.
 
 Bounded metadata receipt: s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261201-0450/checkin.json. Local metrics sources refresh-0430-metrics.jsonl and live-0430-markers.json; liveness from Iris and storage from cw08a-free.sh. No large artifacts downloaded to the Mac.
+
+
+2026-12-01 04:54 EST — best25 export accepted; reward fields reconciled.
+
+/benfeuer/mochi-stale1-early-export-25-20261201 was accepted04:52:01 EST on4e278 after export CPU validation and published-operator readback ade88679e5. All24 export tasks are running. Registered Micro25 waits for the completed model manifest; no training resume. Both75retry and25 CPU gates import the exact checkpoint_export entrypoint;75retry awaits coordinator registration before submission. The unchanged registered Micro75 root now reads the75-r2 receipt.
+
+Typed reward backfill from each run's hub telemetry:739steps1–10=.3798132074159028;745steps1–10=.4471278431656912;shape1 lineage741steps1–5 plus744steps6–10=.33537818782798656. Corrected735reward41–50=.5580293244415169; its previous .5703868990 was the live141–150 window, now kept in the notebook rather than the fixed41–50 column.
+
+The latest head-probe-bf16 child ae2150745747 failed a layout assertion: cp_comm_type=a2a with Q48/KV6/CP4, where6 is not divisible by4. This is not a completed numerical head comparison. Its exact root ends coordinator-438e85f8; no restart. .739 native15 is currently partial (latest marker remains10; data.pt absent), so native10 remains protected and no new deletion is made.
