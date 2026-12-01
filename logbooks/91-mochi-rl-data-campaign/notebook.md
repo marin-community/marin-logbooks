@@ -1558,3 +1558,12 @@ Registered /benfeuer/mochi-scale2-early-micro210-25-20261201 will follow only af
 .745 best25 canonical Micro210 succeeded and sealed13:04:19EST: pooled0.0,433/434 scored; EvalDash record succeeded and manifest8952bed77518edf4aad1bcd092c2a687a915ce486a4eb36510b383f156464ca9 matches the sealed export. Typed row updated. This supports the prior degradation stop; no resume. Summary: s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261201-wrap/745-micro25-result-summary.json .
 
 Scale2 native25 export succeeded24/24. Registered canonical /benfeuer/mochi-scale2-early-micro210-25-20261201 accepted13:52:30.674995EST on4e278 after the frozen manifest and canonical policy checks. Snapshotadmission deleted0. Micro75 for735 remains running; final LR campaign summary awaits735/739 evals. A new, separate structure-closure design workstream is authorized; the old training cutoff remains in force for the LR study.
+
+
+2026-12-01 18:40 EST — final wrap-up seals and campaign closure.
+
+All legacy training and wrap evals are terminal. L3r native75 canonicalMicro210 sealed16:45:33EST at0.572184289201743,433/434; scale2 native25 sealed17:49:26EST at0.5991257580665698,430/434. Frozen policy9d850b9f and each submitted model manifest match the sealed EvalDash records. Both typed rows updated. Exact small summaries73575-micro210-result-summary.json and73925-micro210-result-summary.json are archived under s3://marin-us-east-08a/marin/users/benfeuer/mochi-rl-data-campaign/lr-step-results/20261201-wrap/.
+
+The final campaign report is [campaign-final-summary.md](campaign-final-summary.md): every trained execution disposition, validation by step with coverage and verifier/shaped labels, sealed Micro210, paired uncertainty, incidents and unrun arms. Higher3e-5 improves mix validation over1e-5 at50 on scored intersections; additional50→100 training lacks a clear gain. Transfer differs, with control715 and shape1 near0.61 and1e-4 collapse. No legacy training/recovery is planned.
+
+A separate user-approved cleanup worker backs up the top3 transfer models to gated private HF before removing sweep/LR checkpoints. Structure closure uses none of those checkpoints; its SFT400407 initializer remains excluded/protected, as do Doom/loop-guard. Small evidence and traces stay. Cleanup completion is not claimed here. Structure closure proceeds independently under104.
