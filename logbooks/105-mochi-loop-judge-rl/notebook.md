@@ -263,3 +263,45 @@ campaign pool rows (S3 is unreachable from the laptop, so the in-cluster
 probe is authoritative). v12 broad checks
 (/benfeuer/mochi-loop-judge-callback-checks-20261202-v12) still running at
 last check. Pool rebuild remains staged on curriculum-easy-v2's handoff.
+
+## 2026-12-02, 13:25 EST — v12 terminal (all fixes held); v13 submitted
+
+v12 (/benfeuer/mochi-loop-judge-callback-checks-20261202-v12, source
+bbd3ef61b5) is terminal: FAILED at the task level, but with complete signal.
+The broad lane ran its entire selection for the first time (v11 was
+session-timeout-interrupted at 624s): 2168 passed / 5 failed / 1 skipped in
+the workspace lane plus 1964 passed in Harbor's isolated offline suite, 51
+changed files → 5 packages. All three v12 fixes held in-cluster:
+
+- The 20 provenance failures (15 runner_models + 5 harbor evaluation) are
+  GONE: MARIN_PROVENANCE stamped for the materialized tip works.
+- test_export_vllm's torchvision::nms failure is GONE: the
+  UV_PROJECT_ENVIRONMENT scrub works.
+- The 60s catalog stall did not recur (direct catalog path, no fallback).
+
+The 5 remaining failures are byte-identical in test identity and root cause
+to v11's documented pre-existing set: 3x test_trivial_replies (bwrap
+SandboxUnavailable — 08a task containers lack user namespaces) and 2x
+test_tasktrove_code codeforces parametrizations (reward.txt FileNotFoundError
+under the sandbox). They fail regardless of branch content.
+
+Driver gap found by v12: run() sys.exit'd on the broad lane's nonzero exit, so
+the focused suites and pre-commit never ran. The coordinator ruled (and
+registered v13): run every lane, exit with the combined status.
+
+v13 (/benfeuer/mochi-loop-judge-callback-checks-20261202-v13, source
+f6278328dc — 37 commits past v12's tip: the local-parity stack, the ACKed
+OpenAIChatClient UA fix bd2533e3e1, and the judge-separation test) is
+submitted 12:18:02 EST with:
+
+- The five container-limited failures deselected by exact node ID via
+  run_tests.py's REMAINDER passthrough (deselected, not marker-skipped, so any
+  new failure in those files still fails the lane).
+- Every lane runs to completion; the driver exits with the combined status.
+- test_judge_separation.py added to the focused vendor suite; 
+  test_repeat_stall.py added to the focused rolloutengine lane.
+
+Also this session: the OpenAIChatClient User-Agent ACK (independently
+reproduced live: default urllib UA → Together HTTP 403, named UA → 200; the
+loop-judge transport uses the openai client and is untouched; task_curation
+tests 802 passed with 4 pre-existing failures on the clean tip).
