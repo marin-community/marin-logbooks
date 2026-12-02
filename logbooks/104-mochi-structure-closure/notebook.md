@@ -92,3 +92,23 @@ The first save/export root failed after completing native save. Stored phase rec
 The source allocates a96GPU implicit placement group for training. kill_actors() kills its actors but does not release that group. Constructing a second96GPU export group therefore waits against a gang already fully reserved by the first group. This is an export-placement lifecycle defect, not evidence that the535B save needs a longer ray.get timeout. Save and export calls themselves have no180s get deadline in this probe.
 
 V2 owns one explicit policy placement reservation across both actor phases, reuses it for export and releases it on both success and error. Failure receipts now identify phase and exception. A real local-Ray one-CPU scarcity test runs sequential save/export actors in the same reservation, then proves the resource is available outside the scope; success and injected export failure both pass (2tests, sequential,8.9s). CPU construction/import and explicit-file lint remain required. Protected400407 is unchanged. The first diagnostic native checkpoint is retained while v2 completes; it is not a training input. Coordinator pre-registered `/benfeuer/mochi-sc-save-export-pp24-20261201-v2` with the same96GB200 INTERACTIVE/6h/6TiB bounds. A fresh collector is dispatched before retry admission.
+
+
+## 2026-12-02 — full-policy save/export passes
+
+V2 succeeded. The canonical exporter verified its HF output and all six measured phases have96passed rank receipts. Input400407 remains read-only. Native is4,290,925,531,138bytes (3.90257TiB); HF is1,070,983,205,770bytes (0.97405TiB); observed completed prefix inventory is5,366,066,250,727bytes (4.88046TiB), including logs. This is the measured end inventory, not a sampled billing history of in-flight multipart storage. Complete-HF local staging before publication is1,070,978,551,508bytes (0.97405TiB); local staging is separate from S3 holdings.
+
+|Phase|Slowest rank seconds|Largest GPU reserved GiB|Worst GPU headroom|Maximum container lifetime peak GiB|
+|---|---:|---:|---:|---:|
+|export_init|17.43|12.63|78.19%|226.03|
+|export_restore|182.53|19.63|74.39%|226.03|
+|hf_export|3319.97|21.10|73.60%|719.48|
+|native_save|899.83|69.53|47.29%|226.03|
+|optimizer_warm|5.18|69.53|47.29%|199.51|
+|policy_init|17.06|62.95|50.89%|46.86|
+
+The native-save peak is226.03GiB. HF export raises kernel container peak to719.48GiB,88.50% of813GiB, passing the90% host gate with little spare margin. Process RSS is only16.77GiB in export, so the container high-water includes charges beyond process RSS (including file cache); it is not attributed wholly to a Python allocator. GPU and host maxima can belong to different ranks. HF export took55.33min; native save15.00min.
+
+Receipts: `s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/qualification/save-export-pp24-20261201-v2/receipt.json`; phase files under `export/measurements/`; local-stage receipt `export/hf-local-staging.json`; verified model `exports/global_step_1/policy`. The diagnostic receipt explicitly says training_qualified=false.
+
+Next proposed registered root is `/benfeuer/mochi-sc-qualify-pp24-20261202-v1`,176GB200 INTERACTIVE,8h timeout against a provisional2–4h initialization/sizing/two-update projection, and bounded diagnostic outputs. Before submission, CPU preflight must close the FTPO+R3 suffix-repair and raw-logprob frozen-probe incompatibilities, preserving sampled-prefix route validity rather than inventing routes for synthesized suffixes. Qualification uses a fixed train-only64-case fixture; no validation-based choice or Arm A efficacy inference.
