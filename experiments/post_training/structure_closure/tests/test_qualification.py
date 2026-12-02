@@ -22,13 +22,15 @@ from omegaconf import OmegaConf
 from skyrl_gym.verification import VerificationResult, VerificationStatus
 from skyrl_train.config.ftpo import validate_ftpo
 from skyrl_train.config.mismatch_probe import validate_mismatch_probe_config
+from skyrl_train.entrypoints.main_base import create_ray_wrapped_inference_engines_from_config
 from skyrl_train.group_admission import GroupAdvantageInvariant
+from skyrl_train.inference_engines import ray_wrapped_inference_engine
 from skyrl_train.mismatch_probe.collect import ProbeCollector
 from skyrl_train.trainer import RayPPOTrainer
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers
 from transformers import PreTrainedTokenizerFast
 
-from experiments.post_training.structure_closure.arm_recipe import DATA_ROOT, Arm
+from experiments.post_training.structure_closure.arm_recipe import DATA_ROOT, Arm, role_plan, training_recipe
 from experiments.post_training.structure_closure.launcher import REGIONAL_OUTPUT, Stage, build_arm, main
 from experiments.post_training.structure_closure.qualification import (
     FixtureConfig,
@@ -43,7 +45,7 @@ def compiled_recipe():
     return compose_skyrl_config(
         parse_rl_config(recipe.to_skyrl()),
         {
-            "num_nodes": 44,
+            "num_nodes": role_plan().num_nodes,
             "gpus_per_node": 4,
             "job_name": "sc-cpu-test",
             "model_path": "/tmp/model",
@@ -194,3 +196,44 @@ def test_complete_native_launch_and_driver_preflight(tmp_path):
     assert config.runtime.training_type == "sync"
     assert config.iris.allocation.num_nodes * config.iris.allocation.gpus_per_node == 192
     assert config.skyrl.generator.engine_init_kwargs.logprobs_mode == "raw_logprobs"
+
+
+@pytest.mark.parametrize("arm", [Arm.FTPO, Arm.MARKER])
+def test_streamed_engine_factory_keeps_bounded_loader_and_cuda_graphs(monkeypatch, arm):
+    recipe = (
+        qualification_recipe("s3://marin-us-east-08a/test/qualification")
+        if arm is Arm.FTPO
+        else training_recipe(arm, marker_penalty=0.10)
+    )
+    config = compose_skyrl_config(
+        parse_rl_config(recipe.to_skyrl()),
+        {
+            "num_nodes": role_plan().num_nodes,
+            "gpus_per_node": 4,
+            "job_name": "engine-preflight",
+            "model_path": "/tmp/model",
+            "seed": 42,
+            "checkpoint_root": "/tmp/ckpt",
+            "export_root": "/tmp/export",
+        },
+        SimpleNamespace(gpus_per_node=4),
+    ).config
+    config.trainer.policy.model.source_uri = "s3://marin-us-east-08a/test/pinned-model"
+    captured = []
+    engines = [object()]
+
+    def allocate_engines(**kwargs):
+        captured.append(kwargs)
+        return engines
+
+    monkeypatch.setattr(ray_wrapped_inference_engine, "create_ray_wrapped_inference_engines", allocate_engines)
+    assert create_ray_wrapped_inference_engines_from_config(config, None) is engines
+    [kwargs] = captured
+    assert kwargs["engine_init_kwargs"]["load_format"] == "runai_streamer"
+    assert kwargs["engine_init_kwargs"]["model_loader_extra_config"] == {
+        "distributed": False,
+        "concurrency": 4,
+        "memory_limit": 8 * 2**30,
+    }
+    assert kwargs["engine_init_kwargs"]["compilation_config"] == {"mode": 3, "cudagraph_mode": "FULL_AND_PIECEWISE"}
+    assert kwargs["enforce_eager"] is False

@@ -185,7 +185,12 @@ def training_recipe(arm: Arm, *, marker_penalty: float | None = None) -> SkyRLRe
             "sampling_params": sampling,
             "eval_sampling_params": {**sampling, "seed": EVAL_SEEDS[0], "skip_special_tokens": False},
             "eval_n_samples_per_prompt": 1,
-            "engine_init_kwargs": {"logprobs_mode": "raw_logprobs"},
+            "engine_init_kwargs": {
+                "logprobs_mode": "raw_logprobs",
+                # RunAI distributed defaults otherwise permit unlimited host buffers.
+                "model_loader_extra_config": {"distributed": False, "concurrency": 4, "memory_limit": 8 * 2**30},
+                "compilation_config": {"mode": 3, "cudagraph_mode": "FULL_AND_PIECEWISE"},
+            },
             "trajectory_reward_shaping": {
                 "enabled": arm is Arm.MARKER,
                 "reasoning_span": {"target": "marker", "penalty": marker_penalty or 0.0},
