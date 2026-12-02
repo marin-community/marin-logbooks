@@ -59,6 +59,12 @@ eligible rows fails rather than producing an empty score. GraphWalks requires a
 reference-dependent output allowance of at least 8,192 tokens, so a blanket
 512-token smoke budget cannot exercise it.
 
+MRCR admits a question when its rendered chat prompt and the full configured
+reply budget fit the model and protocol context limits. The upstream length
+bins stratify selection and reporting. Use the `evaluation_selection` ledger
+for actual rendered prompt lengths and source IDs, and compare models on their
+shared selected IDs.
+
 [PDBThink](../explanations/pdbthink.md) uses the published 88-question coordinate
 panel with three completions per question. `--evals pdbthink` preserves each
 prompt and fails before inference if any selected question exceeds the context.

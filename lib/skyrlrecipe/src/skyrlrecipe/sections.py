@@ -762,7 +762,7 @@ class Generator(Section):
     run_engines_locally: bool = field(True)
     """TOPOLOGY-SENSITIVE: switching between local and remote engines adds or removes the local rollout resource
     pool. Wrappers must update endpoint configuration and the compiled physical plan at the same time."""
-    num_inference_engines: PositiveInt | None = field(1)
+    num_inference_engines: NonNegativeInt | None = field(1)
     """TOPOLOGY-SENSITIVE: this is a replica count; local disaggregated launchers compile replica geometry into a
     packed whole-node rollout pool. Wrappers must not assume that changing replicas leaves the requested gang
     unchanged."""

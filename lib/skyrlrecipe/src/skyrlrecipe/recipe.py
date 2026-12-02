@@ -80,4 +80,8 @@ class SkyRLRecipe(RecipePatch):
     @model_validator(mode="after")
     def _complete_author_rules(self) -> Self:
         validate_tp_divides_heads(self.generator.inference_engine_tensor_parallel_size, self.model_num_attention_heads)
+        if self.generator.num_inference_engines == 0 and (
+            self.environment.env_class != "preference_pair" or self.trainer.evaluation_runner != "training"
+        ):
+            raise ValueError("Zero inference engines require static preference training and training-only evaluation")
         return self

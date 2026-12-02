@@ -80,7 +80,7 @@ def mrcr_item(task: TaskSpec) -> EvaluationItem:
     row = source_evidence(task)
     return chat_item(task).model_copy(
         update={
-            "operation": ChatGeneration(historical_assistant_reasoning="empty"),
+            "operation": ChatGeneration(historical_assistant_reasoning="empty", response_selection="final_only"),
             "groups": {"cell": f"{row['mrcr_bin_upper']}_{row['n_needles']}needle"},
         }
     )

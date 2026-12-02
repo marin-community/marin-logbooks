@@ -64,7 +64,6 @@ MRCR_COHORT = CohortPolicy(
     groups=tuple(
         TaskGroup(
             labels={"mrcr.bin_upper": str(upper), "mrcr.needles": str(needles)},
-            minimum_context=upper,
         )
         for upper in MRCR_BIN_UPPER_BOUNDS
         for needles in MRCR_NEEDLE_COUNTS
@@ -72,6 +71,7 @@ MRCR_COHORT = CohortPolicy(
     order=CohortOrder.ROUND_ROBIN,
     limit_stage=LimitStage.ELIGIBLE,
 )
+MRCR_CONTEXT_POLICY = ContextPolicy(output_fit=OutputFit.REQUIRE)
 GRAPHWALKS_COHORT = CohortPolicy(limit_stage=LimitStage.ELIGIBLE)
 GRAPHWALKS_CONTEXT_POLICY = ContextPolicy(
     output_fit=OutputFit.REQUIRE,
@@ -113,7 +113,7 @@ def mrcr_source(*, name: str, max_context: int) -> RlDataSource[EvaluationCorpus
             ),
             EvaluationProtocol(
                 benchmark=name,
-                version="2026.11.02",
+                version="2026.12.02",
                 operation=OperationKind.CHAT_GENERATION,
                 sampling=Sampling(
                     temperature=None,
@@ -132,6 +132,7 @@ def mrcr_source(*, name: str, max_context: int) -> RlDataSource[EvaluationCorpus
                 summary=SummaryKind.MEAN,
                 context_window=max_context,
                 cohort=MRCR_COHORT,
+                context_policy=MRCR_CONTEXT_POLICY,
             ),
             mrcr_item,
         ),

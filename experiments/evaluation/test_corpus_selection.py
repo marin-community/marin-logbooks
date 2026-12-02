@@ -21,7 +21,6 @@ from rolloutengine.models import ModelRequest, ModelTurn, RolloutLimits, TokenUs
 from shellbox.machine import PackageSpec
 from taskcompendium.evaluation.selection import SELECTIONS_TABLE, select_cases
 from taskcompendium.evaluation.spec import (
-    ContextPolicy,
     EvaluationProtocol,
     Metric,
     MetricKind,
@@ -34,6 +33,7 @@ from taskcompendium.grader import verifyit_package
 from taskcompendium.importers.evalchemy.long_context import (
     convert_graphwalks,
     convert_mrcr,
+    decode_mrcr,
     graphwalks_item,
     mrcr_item,
     read_mrcr,
@@ -53,6 +53,7 @@ from experiments.evaluation.benchmarks.long_context import (
     GRAPHWALKS_COHORT,
     GRAPHWALKS_CONTEXT_POLICY,
     MRCR_COHORT,
+    MRCR_CONTEXT_POLICY,
 )
 
 
@@ -122,8 +123,18 @@ def selection_task(row, context, *, convert):
 def publish_fixture(tmp_path: Path, benchmark: str, rows: list[dict], *, context_window: int | None = None):
     if benchmark == "MRCR":
         converter, item_builder, reader = convert_mrcr, mrcr_item, read_mrcr
-        cohort = MRCR_COHORT
-        context_policy = ContextPolicy()
+        # The pinned population spans every declared cell; these fixtures cover only a few.
+        cells = {(decode_mrcr(row)["mrcr_bin_upper"], row["n_needles"]) for row in rows}
+        cohort = MRCR_COHORT.model_copy(
+            update={
+                "groups": tuple(
+                    group
+                    for group in MRCR_COHORT.groups
+                    if (int(group.labels["mrcr.bin_upper"]), int(group.labels["mrcr.needles"])) in cells
+                )
+            }
+        )
+        context_policy = MRCR_CONTEXT_POLICY
         context_window = min(context_window or 73728, 73728)
         metric_name, max_tokens, enable_thinking = "accuracy", 4096, False
     elif benchmark == "GraphWalks":
@@ -240,20 +251,20 @@ def test_mrcr_selects_interleaved_cohort_and_preserves_history_and_safe_output_c
     )
     selected = {decision.record.source_row: decision for decision in decisions if decision.case is not None}
     assert {row: decision.record.rank for row, decision in selected.items()} == {
-        f"{filename}:0": 0,
         f"{filename}:3": 1,
         f"{filename}:5": 2,
         f"{filename}:2": 3,
+        f"{filename}:4": 4,
     }
-    assert selected[f"{filename}:0"].record.max_tokens == 4006
-    assert selected[f"{filename}:0"].record.prompt_tokens == 12314
+    assert all(decision.record.max_tokens == 4096 for decision in selected.values())
+    assert decisions[0].record.prompt_tokens == 12314
     assert [
         (decision.record.source_ordinal, decision.record.reason) for decision in decisions if decision.case is None
     ] == [
+        (0, "context_window"),
         (1, "source_limit"),
-        (4, "source_limit"),
         (6, "source_limit"),
-        (7, "group_filter"),
+        (7, "context_window"),
         (8, "group_filter"),
     ]
     assert len(decisions) == len(rows)
@@ -265,7 +276,7 @@ def test_mrcr_selects_interleaved_cohort_and_preserves_history_and_safe_output_c
 
 
 @pytest.mark.parametrize("limit", [None, 2])
-def test_mrcr_records_every_exclusion_when_no_official_bin_fits(interleaved_mrcr, limit):
+def test_mrcr_records_every_exclusion_when_no_prompt_fits(interleaved_mrcr, limit):
     root, protocol, filename, rows = interleaved_mrcr
     decisions = list(
         select_cases(
@@ -279,7 +290,8 @@ def test_mrcr_records_every_exclusion_when_no_official_bin_fits(interleaved_mrcr
         )
     )
     assert [decision.record.source_row for decision in decisions] == [f"{filename}:{i}" for i in range(len(rows))]
-    assert all(decision.case is None and decision.record.reason == "group_filter" for decision in decisions)
+    assert all(decision.case is None for decision in decisions)
+    assert [decision.record.reason for decision in decisions] == ["context_window"] * 8 + ["group_filter"]
 
 
 def test_mrcr_refills_cohort_after_served_context_exclusion(refill_mrcr):
@@ -289,7 +301,7 @@ def test_mrcr_refills_cohort_after_served_context_exclusion(refill_mrcr):
             root,
             protocol,
             dataset_id="mrcr-refill",
-            context_window=8192,
+            context_window=8500,
             max_tokens=4096,
             limit=2,
             tokenizer=WordTokenizer(),
@@ -305,22 +317,12 @@ def test_mrcr_refills_cohort_after_served_context_exclusion(refill_mrcr):
     }
 
 
-@pytest.mark.parametrize("served_window,effective_window,budget", [(20000, 10000, 4096), (8192, 8192, 4017)])
-def test_protocol_context_cap_precedes_bin_selection_and_per_prompt_budget(
-    tmp_path,
-    served_window,
-    effective_window,
-    budget,
+@pytest.mark.parametrize("served_window,effective_window,selected", [(20000, 14000, [0, 1]), (8300, 8300, [0])])
+def test_mrcr_checks_prompt_and_reply_budget_even_when_bin_ceiling_exceeds_window(
+    tmp_path, served_window, effective_window, selected
 ):
-    rows = [
-        mrcr_row(0, 2, 4100),
-        mrcr_row(1, 4, 4100),
-        mrcr_row(2, 8, 4100),
-        mrcr_row(3, 2, 9000),
-        mrcr_row(4, 4, 9000),
-        mrcr_row(5, 8, 9000),
-    ]
-    root, protocol, filename = publish_fixture(tmp_path, "MRCR", rows, context_window=10000)
+    rows = [mrcr_row(0, 2, 4100), mrcr_row(1, 2, 9000), mrcr_row(2, 2, 10100)]
+    root, protocol, _ = publish_fixture(tmp_path, "MRCR", rows, context_window=14000)
     decisions = list(
         select_cases(
             root,
@@ -328,19 +330,18 @@ def test_protocol_context_cap_precedes_bin_selection_and_per_prompt_budget(
             dataset_id="capped",
             context_window=served_window,
             max_tokens=4096,
-            limit=3,
+            limit=None,
             tokenizer=WordTokenizer(),
         )
     )
-    assert [
-        (decision.record.source_row, decision.record.max_tokens) for decision in decisions if decision.case is not None
-    ] == [
-        (f"{filename}:0", budget),
-        (f"{filename}:1", budget),
-        (f"{filename}:2", budget),
-    ]
+    assert [decision.record.source_ordinal for decision in decisions if decision.case is not None] == selected
     assert all(decision.record.context_window == effective_window for decision in decisions)
-    assert [decision.record.reason for decision in decisions[3:]] == ["group_filter"] * 3
+    for decision in decisions:
+        assert decision.record.max_tokens == 4096
+        if decision.case is None:
+            assert decision.record.reason == "context_window"
+    if effective_window == 14000:
+        assert decisions[2].record.prompt_tokens == 10111
 
 
 def test_graphwalks_filters_before_limit_and_retains_reference_dependent_budgets(graph_corpus):
@@ -426,6 +427,7 @@ async def test_driver_archives_full_selection_ledger_and_sends_full_prompts(refi
             stop_reason="stop",
             text=answer,
             usage=TokenUsage(10, 2),
+            metadata={"reasoning": "Reasoning is separate."} if match else {},
         )
 
     config = EvaluationRunConfig(

@@ -1,0 +1,52 @@
+---
+title: "Mochi long-context diagnosis and evidence-selection SFT"
+source_repository: "marin-community/marin"
+task_issue: "https://github.com/marin-community/marin-logbooks/issues/108"
+related_issues:
+  - "https://github.com/marin-community/marin/issues/12156"
+research_branch: "codex/108-mochi-long-context"
+marin_base_revision: "4a242312c09dbe5806eaef02c98383075e09db08"
+archive_template_revision: "a4ac990ec8f0be4cb6174c843c4643c1df1987e8"
+status: active
+---
+
+# Mochi long-context diagnosis and evidence-selection SFT
+
+## Question and decision criteria
+
+Is Mochi's low MRCR score attributable to grading, unrelated turns, or choosing the wrong candidate reply? Test whether supervision on short repeated-turn conversations transfers to held-out long conversations. Compare the same source IDs, prompts, and decoding settings before and after SFT. Report mean MRCR similarity and exact wrong-turn copies by candidate count and context length. Check LongBench v2 and GraphWalks before increasing the training budget.
+
+## December 2 · Replay the November scorecard
+
+Every one of the 37,786 recorded grades across 42 MRCR runs reproduced with the pinned OpenAI dataset revision `f4c69fae7cf81f7ca26b9fee34b392a50f6b8a1d` and final-answer scoring. The 32k and 65k presets used caps 64 tokens below their nominal bin thresholds. Each preset excluded its longest nominal bin as a whole. Admission by rendered token count with a 4,096-token reply and 64-token reserve raises eligibility from 602 to 799 at 32k and 901 to 1,138 at 65k on the 1,196 shared archived Mochi/Qwen inputs. The checked-in coverage and final-answer patch records a new protocol version.
+
+## December 2 · Probe Mochi RL .744
+
+Use the sealed shape1 Mochi RL .744 policy at step 50. Manifest SHA-256 is `711cd043337cf3c2cfbeb825073610d9d5594e1dfc8aadfce1ec9497aa81e411`. Hash-sort source IDs and select 20 per cell in the nominal 32,768 and 65,536 bins with 2, 4, and 8 candidate turns. Confirm the matched ordinal against the gold reply.
+
+All three candidate conditions use greedy decoding with the pinned Mochi tokenizer at `3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09`, a 73,728-token serving window, and a 4,096-token reply cap. The longest rendered original prompt was 66,919 tokens.
+
+| Conversation | Mean MRCR score | Exact correct copies | Exact wrong-turn copies |
+| --- | ---: | ---: | ---: |
+| Original | 43.9 | 33/120 | 37/120 |
+| Candidate turns only | 47.5 | 45/120 | 50/120 |
+| Explicit target copy | 99.9 | 96/120 | 0/120 |
+
+Candidate-only prompts gained 3.7 points (paired 95% bootstrap interval −5.2 to +12.5). Explicit target copy gained a further 52.4 points (+44.9 to +59.8). Every reply began with the correct nonce, and all 360 scores reproduced from saved final answers. Removing unrelated turns changes both the token distance and the surrounding evidence. The copy control changes the query and makes the target the last reply.
+
+The matched historical full-prompt scores were Mochi SFT step 400407 at 29.6 and Qwen 3.8 27B at 86.3. The historical runs used their original decoding settings. The current RL checkpoint also has a different SFT lineage. The inference driver is under `experiments/evaluation/campaigns/mrcr_evidence_probe`. Raw replies and the frozen cohort are recorded in Marin's internal experiment store.
+
+## December 2 · Train on short repeated-turn conversations
+
+Use the same .744 weights. The native RL checkpoint was pruned and the sealed Hugging Face export remains available. The offline SkyRL trajectory runner supplies fixed labeled completions to the SFT loss. Each example has duplicate copies of the positive target because the offline adapter emits two branches. Every history token is masked. The generated pool has 12,288 unique conversations with 2, 4, or 8 competing replies and balanced target ordinals. The maximum length is 905 tokens. The training pool is generated independently of all benchmarks.
+
+The first run requested 64 optimizer updates and two GB200 racks (32 four-GPU hosts) at batch priority. It uses 128 prompt groups per update, 1e-5 Muon learning rate, and a final checkpoint and export. The vendor launcher accepted the trainer-only preflight after permitting zero inference engines for static supervision. Recipe unit tests and lint passed. The trainer loaded all 12,288 rows, then exited before its first update when Hydra supplied a default GSM8K validation path. The retry recipe explicitly clears the validation list because preservation evals run against the exported checkpoint.
+
+The probe and first SFT run were submitted from Iris workspace snapshots based on the Marin revision in the header, before the public archive was requested. The archived CLI takes the sealed model URI explicitly. The initial run used the same URI as a constant. Set `MOCHI_744_EXPORT` in the local shell to the sealed export verified against the manifest above.
+
+```bash
+uv run python -m experiments.post_training.mochi_selection_sft \
+  --version 2026.12.02 --model-uri "$MOCHI_744_EXPORT" --racks 2 --updates 64
+```
+
+Append `--run` to submit the inspected graph with a fresh artifact version. The benchmark transfer test is pending.

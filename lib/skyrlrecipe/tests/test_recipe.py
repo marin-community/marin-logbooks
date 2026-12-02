@@ -19,6 +19,17 @@ def base_recipe():
     )
 
 
+def test_static_supervision_round_trips_without_an_inference_engine(base_recipe):
+    document = base_recipe.to_skyrl()
+    document["generator"] = {"num_inference_engines": 0}
+    document["environment"] = {"env_class": "preference_pair"}
+    assert schema.SkyRLRecipe.from_document(document).to_skyrl() == document
+
+    document["trainer"] = {"evaluation_runner": "task"}
+    with pytest.raises(ValueError, match="Zero inference engines"):
+        schema.SkyRLRecipe.from_document(document)
+
+
 def test_recipe_round_trip_preserves_immutable_containers_and_mapping_order():
     context = ContextBudget(request_window_tokens=256, max_new_tokens_per_turn=64, max_turns=2)
     supplied = {
