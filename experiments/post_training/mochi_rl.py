@@ -246,6 +246,13 @@ _TRAIN_MEDIUM = replace(
     evaluations=(),
 )
 
+# Local only (score-centering FP8 stage 2): train-medium for 30 updates, eval-lite once at the end.
+_TRAIN_MEDIUM_30 = replace(
+    _TRAIN_LONG.with_updates(30),
+    name="train-medium-30",
+    evaluations=(replace(_EVALUATION, every=None),),
+)
+
 _UPDATE_SECONDS = Metric(UPDATE_SECONDS_METRIC, False, WindowStatistic.PHASE_SUM_MEDIAN)
 _SPEED_MEDIUM = replace(
     _TRAIN_MEDIUM.with_updates(10),
@@ -274,6 +281,7 @@ MOCHI = ModelPresets(
         _SPEED_MEDIUM,
         _LEARNING_MEDIUM,
         _TRAIN_MEDIUM,
+        _TRAIN_MEDIUM_30,
         _TRAIN_LONG,
         _TRAIN_LONG_3RACK,
         agentic_preset(_TRAIN_MEDIUM, name="train-medium-agentic", limits=_AGENTIC_LIMITS),
