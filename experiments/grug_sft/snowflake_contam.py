@@ -22,6 +22,7 @@ from marin.execution.lazy import ArtifactStep, run
 from rigging.log_setup import configure_logging
 
 from experiments.grug_sft.ladder import (
+    DEFAULT_BATCH_TOKENS,
     OVERTRAINED_RUNGS,
     STORE_MANIFEST,
     SftContamination,
@@ -69,10 +70,13 @@ def arm_step(
     tpu_type: str,
     preemptible: bool,
     context_axis_size: int,
+    batch_tokens: int = DEFAULT_BATCH_TOKENS,
 ) -> ArtifactStep:
     rung = dataclasses.replace(OVERTRAINED_RUNGS[width], namespace=NAMESPACE)
-    lce, sft = (p for p in stage_plans(rung) if p.stage in (Stage.LCE_262K, Stage.SFT))
-    plan = dataclasses.replace(sft, steps=max(1, round(sft.steps * step_fraction)))
+    lce = next(p for p in stage_plans(rung) if p.stage == Stage.LCE_262K)
+    sft = next(p for p in stage_plans(rung, batch_tokens) if p.stage == Stage.SFT)
+    # The SFT stage starts where the released lce-262k checkpoint ends, whatever batch size the plan uses.
+    plan = dataclasses.replace(sft, start_step=lce.end_step, steps=max(1, round(sft.steps * step_fraction)))
     source = ArtifactStep.adopt(
         f"users/held/snowball-overtrained/d{width}/lce-262k",
         SOURCE_VERSION,
@@ -106,6 +110,8 @@ def main() -> None:
     parser.add_argument("--preemptible", action="store_true", help="Use preemptible TPU capacity")
     # Will ran context 4 on v4-32 (data 4 = the 4-sequence batch); larger slices need a larger context axis.
     parser.add_argument("--context-axis-size", type=int, default=4)
+    # Diagnostics only: a smaller batch (multiple of 262144 tokens) to fit smaller slices.
+    parser.add_argument("--batch-tokens", type=int, default=DEFAULT_BATCH_TOKENS)
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args()
     rung = OVERTRAINED_RUNGS[args.width]
@@ -139,6 +145,7 @@ def main() -> None:
         tpu_type=args.tpu_type,
         preemptible=args.preemptible,
         context_axis_size=args.context_axis_size,
+        batch_tokens=args.batch_tokens,
     )
     handle.lower()
     logger.info("Validated %s: %s", handle.name, handle.fingerprint())
