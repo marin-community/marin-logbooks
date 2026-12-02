@@ -321,3 +321,46 @@ def test_reference_offload_conflict_is_rejected_before_gpu_model_construction():
     config.trainer.gradient_checkpointing = False
     with pytest.raises(ValueError, match="full/uniform recomputation"):
         validate_megatron_config(config)
+
+
+@pytest.mark.parametrize("shared_reference", [True, False])
+def test_model_setup_releases_only_shared_reference_before_policy_sizing(monkeypatch, shared_reference):
+    class ModelActors:
+        def __init__(self):
+            self.resident = False
+            self.cache_released = False
+
+        def async_init_model(self, path, **kwargs):
+            def complete():
+                self.resident = True
+
+            return [complete]
+
+        def offload_to_cpu(self, *, nonblocking):
+            assert nonblocking and self.resident
+
+            def complete():
+                self.resident = False
+
+            return [complete]
+
+        def async_run_ray_method(self, scope, method, *args):
+            def complete():
+                if method == "empty_cache":
+                    assert not self.resident
+                    self.cache_released = True
+
+            return [complete]
+
+    config = compiled_recipe()
+    config.trainer.placement.colocate_policy_ref = shared_reference
+    trainer = object.__new__(RayPPOTrainer)
+    trainer.cfg = config
+    trainer.total_training_steps = 2
+    trainer.tokenizer = SimpleNamespace(pad_token_id=0)
+    policy, reference = ModelActors(), ModelActors()
+    monkeypatch.setattr("skyrl_train.trainer.ray.get", lambda refs, timeout=None: [ref() for ref in refs])
+    trainer._initialize_model_actors(config, policy, reference)
+    assert policy.resident
+    assert reference.resident is not shared_reference
+    assert reference.cache_released is shared_reference

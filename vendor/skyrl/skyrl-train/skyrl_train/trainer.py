@@ -2007,6 +2007,19 @@ class RayPPOTrainer:
                 deadline=initialization_deadline,
                 phase="policy model finalization",
             )
+            if ref_model is not None and cfg.trainer.placement.colocate_policy_ref:
+                # Policy-only startup sizing must use the same reference residency
+                # as training after its reference-scoring pass.
+                self._wait_for_setup_phase(
+                    ref_model.offload_to_cpu(nonblocking=True),
+                    deadline=initialization_deadline,
+                    phase="shared reference model offload",
+                )
+                self._wait_for_setup_phase(
+                    ref_model.async_run_ray_method("pass_through", "empty_cache"),
+                    deadline=initialization_deadline,
+                    phase="shared reference cache release",
+                )
         else:
             if ref_model is not None:
                 self._wait_for_setup_phase(
