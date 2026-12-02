@@ -9,6 +9,7 @@ Expert weights are written in place, so the engine's ``w13_weight`` must keep th
 backend that was tested.
 """
 
+import logging
 from dataclasses import asdict, dataclass
 from functools import partial
 from typing import Protocol
@@ -20,6 +21,8 @@ from skyrl_train.weight_sync.expert_block.groups import Rendezvous, destroy_grou
 from skyrl_train.weight_sync.expert_block.schedule import Schedule, from_wire
 from skyrl_train.weight_sync.expert_block.source_views import LAYER_PREFIX, ROUTED_EXPERTS, dtype_name
 from skyrl_train.weight_sync.expert_block.stream import Stream, bind, storage_identity
+
+logger = logging.getLogger(__name__)
 
 SUPPORTED_MODEL_TYPE = "grug_moe"
 # The only backend tested. TRITON keeps the trainer's [gate;up] order in w13_weight. FlashInfer
@@ -70,13 +73,20 @@ def prepare_receiver(model: torch.nn.Module, vllm_config) -> PreparedReceiver:
         return PreparedReceiver(parameters, partial(Stream, parameters=parameters))
 
     # vLLM is an optional GPU dependency; BF16 transport remains importable without it.
-    from vllm.model_executor.layers.quantization.fp8 import Fp8Config
+    from skyrl_train.weight_sync.expert_block.online_fp8 import (
+        OnlineFp8Stream,
+        checkpoint_parameters,
+        is_online_tensorwise_fp8,
+        quant_method_census,
+    )
 
-    from skyrl_train.weight_sync.expert_block.online_fp8 import OnlineFp8Stream, checkpoint_parameters
-
-    quant_config = vllm_config.quant_config
-    if not isinstance(quant_config, Fp8Config) or quant_config.is_checkpoint_fp8_serialized:
+    if not is_online_tensorwise_fp8(vllm_config.quant_config):
         raise ValueError("Expert-block sync supports BF16 and online FP8 weights only")
+    logger.info(
+        "Expert-block receiver quant methods (%s): %s",
+        vllm_config.quant_config.get_name(),
+        quant_method_census(model),
+    )
     parameters = installable_parameters(model, checkpoint_parameters(model))
     return PreparedReceiver(
         parameters,

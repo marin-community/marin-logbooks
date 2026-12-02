@@ -14,8 +14,10 @@ from vllm.config import VllmConfig, set_current_vllm_config
 from vllm.config.model import ModelConfig
 from vllm.distributed import cleanup_dist_env_and_memory, init_distributed_environment, initialize_model_parallel
 from vllm.forward_context import get_forward_context, set_forward_context
-from vllm.model_executor.layers.linear import ReplicatedLinear
+from vllm.config.quantization import resolve_quantization_config
+from vllm.model_executor.layers.linear import LinearBase, ReplicatedLinear, UnquantizedLinearMethod
 from vllm.model_executor.layers.quantization.fp8 import Fp8Config
+from vllm.model_executor.layers.quantization.online.base import OnlineQuantizationConfig
 from vllm.model_executor.layers.vocab_parallel_embedding import VocabParallelEmbedding
 from vllm.model_executor.model_loader.reload import record_metadata_for_reloading
 from vllm.model_executor.model_loader.utils import process_weights_after_loading
@@ -48,6 +50,8 @@ INTERMEDIATE = 64
 EXPERTS = 4
 VOCAB = 66
 TOKENS = (3, 5)
+# Experts-only online FP8: routed experts FP8, every linear BF16.
+EXPERTS_ONLY = {"moe": "fp8_per_tensor"}
 SYNC_TIMEOUT = 180
 
 
@@ -200,9 +204,13 @@ def receiver_worker(rank, store, directory, quantization, dp_port):
         model=str(model_directory),
         dtype="bfloat16",
         quantization=quantization,
+        quantization_config=EXPERTS_ONLY if quantization == "online" else None,
         max_model_len=128,
     )
-    config.quant_config = Fp8Config() if quantization else None
+    if quantization == "online":
+        config.quant_config = OnlineQuantizationConfig(resolve_quantization_config(quantization, EXPERTS_ONLY))
+    else:
+        config.quant_config = Fp8Config() if quantization else None
     cfg = GrugMoeRuntimeConfig.from_hf_config(hf)
     with set_current_vllm_config(config), torch.device(device), set_default_torch_dtype(torch.bfloat16):
         init_distributed_environment(world_size=1, rank=0, local_rank=rank, backend="nccl")
@@ -210,6 +218,10 @@ def receiver_worker(rank, store, directory, quantization, dp_port):
         init_workspace_manager(device)
         model = TinyExpertModel(cfg, config.quant_config, "installed")
         load_checkpoint(model, 0, config, device)
+        if quantization == "online":
+            # Dense, latent, shared-expert and router linears all stay BF16 (or FP32 for the router).
+            linears = [m for m in model.modules() if isinstance(m, LinearBase)]
+            assert len(linears) > 3 and all(isinstance(m.quant_method, UnquantizedLinearMethod) for m in linears)
         receiver = ExpertBlockReceiver(
             config,
             device,
@@ -339,7 +351,7 @@ def transfer_worker(rank, rendezvous_values, directory, quantization, dp_port):
 
 @pytest.mark.vllm
 @pytest.mark.skipif(torch.cuda.device_count() < 3, reason="requires three CUDA GPUs")
-@pytest.mark.parametrize("quantization", [None, "fp8"], ids=["bf16", "online-fp8"])
+@pytest.mark.parametrize("quantization", [None, "fp8", "online"], ids=["bf16", "online-fp8", "online-experts-fp8"])
 def test_expert_block_repeated_updates_match_fresh_model(tmp_path, quantization):
     store = dist.TCPStore(
         "127.0.0.1", 0, world_size=None, is_master=True, timeout=timedelta(seconds=SYNC_TIMEOUT), wait_for_workers=False

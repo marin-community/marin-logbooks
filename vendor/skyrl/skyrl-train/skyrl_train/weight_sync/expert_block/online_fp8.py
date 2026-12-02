@@ -1,5 +1,6 @@
 """Quantize received expert shards with vLLM's online FP8 layer processor."""
 
+from collections import Counter
 from collections.abc import Iterator
 from copy import copy
 from enum import StrEnum
@@ -7,10 +8,14 @@ from enum import StrEnum
 import torch
 import torch.distributed as dist
 from vllm.config import VllmConfig, set_current_vllm_config
+from vllm.model_executor.layers.quantization import QuantizationConfig
+from vllm.model_executor.layers.quantization.fp8 import Fp8Config
+from vllm.model_executor.layers.quantization.online.base import OnlineQuantizationConfig
 from vllm.model_executor.layers.quantization.online.fp8 import (
     Fp8PerTensorOnlineLinearMethod,
     Fp8PerTensorOnlineMoEMethod,
 )
+from vllm.model_executor.layers.quantization.utils.quant_utils import kFp8StaticTensorSym
 from vllm.model_executor.model_loader.reload.layerwise import (
     LAYERWISE_INFO,
     _copy_and_restore_kernel_tensors,
@@ -35,6 +40,32 @@ class UpdateState(StrEnum):
     INSTALL = "install"
     VERIFY = "verify"
     FAILED = "failed"
+
+
+def is_online_tensorwise_fp8(quant_config: QuantizationConfig | None) -> bool:
+    """Online per-tensor FP8 from a BF16 checkpoint: plain ``fp8``, or ``online`` with
+    per-tensor FP8 specs for linears and/or experts (e.g. experts only, ``{"moe": "fp8_per_tensor"}``)."""
+    if isinstance(quant_config, Fp8Config):
+        return not quant_config.is_checkpoint_fp8_serialized
+    if not isinstance(quant_config, OnlineQuantizationConfig):
+        return False
+    args = quant_config.args
+    return args.targets is None and all(
+        spec is None or (spec.weight == kFp8StaticTensorSym and spec.activation is None)
+        for spec in (args.linear, args.moe)
+    )
+
+
+def quant_method_census(model) -> dict[str, int]:
+    """Count quantized modules as '<module suffix>: <quant method class>', with layer indices dropped."""
+    counts: Counter[str] = Counter()
+    for name, module in model.named_modules():
+        method = getattr(module, "quant_method", None)
+        if method is None:
+            continue
+        suffix = name.split(".layers.", 1)[-1].split(".", 1)[-1] if ".layers." in name else name
+        counts[f"{suffix}: {type(method).__name__}"] += 1
+    return dict(sorted(counts.items()))
 
 
 def online_fp8_modules(model) -> Iterator[tuple[str, torch.nn.Module]]:

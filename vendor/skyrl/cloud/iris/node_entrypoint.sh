@@ -10,6 +10,7 @@ cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 app_dir="$(cd ../.. && pwd)"
 source cloud/iris/load_runtime_environment.sh
 load_runtime_environment "$(skyrl_task_runtime_file)"
+python cloud/iris/apply_vllm_patches.py
 
 python "$app_dir/experiments/post_training/nccl_transport_probe.py" \
   --mode gate --gate-coverage all-gpus --gate-report-prefix "$gate_report_prefix" "$@"
