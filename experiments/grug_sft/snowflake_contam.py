@@ -61,7 +61,14 @@ def contamination(arm: Arm) -> SftContamination | None:
 
 
 def arm_step(
-    width: int, arm: Arm, *, step_fraction: float, version: str, tpu_type: str, preemptible: bool
+    width: int,
+    arm: Arm,
+    *,
+    step_fraction: float,
+    version: str,
+    tpu_type: str,
+    preemptible: bool,
+    context_axis_size: int,
 ) -> ArtifactStep:
     rung = dataclasses.replace(OVERTRAINED_RUNGS[width], namespace=NAMESPACE)
     lce, sft = (p for p in stage_plans(rung) if p.stage in (Stage.LCE_262K, Stage.SFT))
@@ -79,7 +86,7 @@ def arm_step(
         source_step=lce.end_step,
         version=version,
         resources=ResourceConfig.with_tpu(tpu_type, zone="us-central2-b", preemptible=preemptible),
-        context_axis_size=4,
+        context_axis_size=context_axis_size,
         model_axis_size=1,
         stores_manifest=STORE_MANIFEST,
         contamination=contamination(arm),
@@ -97,6 +104,8 @@ def main() -> None:
     parser.add_argument("--version", required=True)
     parser.add_argument("--tpu-type", default="v4-32")
     parser.add_argument("--preemptible", action="store_true", help="Use preemptible TPU capacity")
+    # Will ran context 4 on v4-32 (data 4 = the 4-sequence batch); larger slices need a larger context axis.
+    parser.add_argument("--context-axis-size", type=int, default=4)
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args()
     rung = OVERTRAINED_RUNGS[args.width]
@@ -129,6 +138,7 @@ def main() -> None:
         version=args.version,
         tpu_type=args.tpu_type,
         preemptible=args.preemptible,
+        context_axis_size=args.context_axis_size,
     )
     handle.lower()
     logger.info("Validated %s: %s", handle.name, handle.fingerprint())
