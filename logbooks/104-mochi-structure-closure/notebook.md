@@ -266,3 +266,36 @@ The v10 preflight on published source `48707ba910fb39ed8ed67bf2cfec20af53eba419`
 Coordinator pre-registered v10 and directed submission. The additional CPU regression executes the actual graph artifact's built configuration through the real declared-bucket factory, S3File and AioSession construction. Only object-store requests are replaced by an in-memory fake; dummy credentials and a loopback endpoint prevent external requests. It verifies source HEAD/read and accepted-receipt write without replacing the factory/session path that failed in v9. Nine graph-gate tests pass, one installed-vLLM test skips locally; lint passes. The runtime fix remains the published bucket-routed I/O correction, with no numerical, memory or capture-gate change. The launch operator also reruns the actual regional S3 receipt read as a preflight before submission.
 
 v10 accepted05:27:48EST on source `af53b68ef435e0c1238dbe143568f8dd1717b888`, at the registered192-GB200 INTERACTIVE/eight-hour bounds. The actual cluster CPU graph-receipt prerequisite passed and wrote its7,204-byte accepted receipt at05:28:18EST: `s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/runs/users/benfeuer/documents/mochi-structure-closure/cuda-graph-gate/2026.12.02.10/accepted.json` (ETag matches the sealed producer). The native launcher then submitted48 four-GPU replicas at05:28:40EST, child `/benfeuer/mochi-sc-qualify-pp24-20261202-v10/users-benfeuer-checkpoints-mochi-structure-closure-qualify-ftpo-2026.12.02.10-a016ba0f5d8e`. Thus the failing v9 CPU I/O path is demonstrably passed in the cluster environment; trainer/rollout qualification remains pending. Fresh05:08EST storage113.46TiB/22.69% cleared the reservation. No memory, numerical or graph gate was waived.
+
+
+## 2026-12-02, 06:38 EST — v10 fails the warm GPU headroom gate
+
+Manual regional job reconciliation found both v10 root and child failed.
+The actual CPU graph-receipt prerequisite and serving startup passed. Cold
+balanced synthetic32768-token FTPO sizing passed96/96. Warm sizing terminated
+at06:01:17EST on rank94 before real rollout generation or FTPO update1.
+
+The durable rank94 receipt is
+`s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/runs/users/benfeuer/checkpoints/mochi-structure-closure/qualify-ftpo/2026.12.02.10/exports/trainer-sizing/rank-94.json`.
+Cold reserved104.193GiB/allocated88.591GiB, effective headroom24.637GiB;
+warm reserved116.922GiB/allocated94.628GiB, effective headroom11.907GiB of
+184.299GiB (6.46%, below10%). Warm update took36.335seconds. Host peak433.591GiB
+against813GiB was not the failure. The22.29GiB reserved-minus-allocated gap is a
+candidate allocator effect, not proof of the cause; external process usage is
+also included in effective headroom. No capacity/numerical gate is waived.
+
+Prepared a policy-only expandable-segments allocator candidate, leaving the
+192-GPU layout, serving capture, objective, precision, batches and10% gate
+unchanged. A CPU regression executes model-group construction with and without
+the setting, preserves NCCL buffer settings, and checks it never reaches the
+reference actors. Two targeted cases passed; full qualification CPU cases run
+next. Added current/free/external and allocator-active/inactive-split telemetry
+for the next GPU receipt. This is a hypothesis awaiting GPU qualification,
+not an ArmA launch. Requested registration for
+`/benfeuer/mochi-sc-qualify-pp24-20261202-v11` at the same INTERACTIVE192-GPU/eight-hour
+bounds. No v11 submission yet. The remaining GPU-only paths are the warm memory
+margin, first real rollout, frozen-token/ref numerical comparison, two actual
+FTPO updates, and post-update synchronization.
+
+Allocator reference: https://docs.pytorch.org/docs/main/notes/cuda.html
+(expandable segments can reduce fragmentation; it does not guarantee capacity).

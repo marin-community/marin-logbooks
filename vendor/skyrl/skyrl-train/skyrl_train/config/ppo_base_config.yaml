@@ -131,6 +131,7 @@ trainer:
     record_memory: false
     # Pin the standard 4-MiB SIMPLE buffer before process-group initialization.
     # Smaller buffers can corrupt NVLSTree reductions in NCCL 2.30.7 (https://github.com/marin-community/marin/issues/11649).
+    cuda_allocator_config: null
     nccl_buffer_size_bytes: &nccl_standard_buffer_bytes 4194304
   ref:
     # Keep the standard buffer even when reference workers share a GPU.

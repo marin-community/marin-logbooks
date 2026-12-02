@@ -403,3 +403,30 @@ def test_model_setup_releases_only_shared_reference_before_policy_sizing(monkeyp
     assert policy.resident
     assert reference.resident is not shared_reference
     assert reference.cache_released is shared_reference
+
+
+@pytest.mark.parametrize("allocator_config", [None, "expandable_segments:True"])
+def test_policy_allocator_setting_reaches_only_policy_actor_creation(monkeypatch, allocator_config):
+    config = compiled_recipe()
+    config.trainer.policy.cuda_allocator_config = allocator_config
+    calls = []
+
+    class ActorGroup:
+        def __init__(self, cfg, nodes, gpus, actor, **options):
+            calls.append((actor, options.get("actor_env_vars")))
+
+    trainer = object.__new__(RayPPOTrainer)
+    trainer.cfg = config
+    trainer._initialize_model_actors = lambda *args: None
+    monkeypatch.setattr("skyrl_train.trainer.PPORayActorGroup", ActorGroup)
+    monkeypatch.setattr(
+        "skyrl_train.trainer.placement_group", lambda *args, **kwargs: SimpleNamespace(ready=lambda: None)
+    )
+    monkeypatch.setattr("skyrl_train.trainer.ray.get", lambda *args, **kwargs: None)
+    trainer.build_models("policy", "reference")
+    environments = dict(calls)
+    policy = environments["policy"] or {}
+    reference = environments["reference"] or {}
+    assert policy.get("PYTORCH_CUDA_ALLOC_CONF") == allocator_config
+    assert "PYTORCH_CUDA_ALLOC_CONF" not in reference
+    assert policy["NCCL_BUFFSIZE"] == str(config.trainer.policy.nccl_buffer_size_bytes)

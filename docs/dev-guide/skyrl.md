@@ -150,6 +150,13 @@ policy. It trades host memory and device-to-host/host-to-device copies for GPU
 headroom; update time can increase. It cannot be combined with Megatron's other
 activation-offload modes.
 
+Set `trainer.policy.cuda_allocator_config` to configure PyTorch's CUDA allocator
+for policy Ray actors before CUDA initializes. For example,
+`expandable_segments:True` can reduce allocator fragmentation. This setting does
+not change reference or serving actors. Keep the memory-profile headroom gate
+enabled and requalify the resolved runtime; an allocator option is not evidence
+that a workload fits.
+
 ## Hero EP MuonH
 
 Set `trainer.policy.optimizer_config.optimizer: MuonH` and

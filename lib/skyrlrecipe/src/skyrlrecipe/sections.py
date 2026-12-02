@@ -206,6 +206,8 @@ class Policy(Section):
     optimizer_config: PolicyOptimizerConfig = Field(default_factory=PolicyOptimizerConfig)
     sequence_parallel_size: int = field(1)
     record_memory: bool = field(False)
+    cuda_allocator_config: str | None = field(None)
+    "PyTorch allocator settings applied only to policy Ray actors before CUDA initialization."
     nccl_buffer_size_bytes: PositiveInt | None = field(4194304)
     """Pin the standard 4-MiB SIMPLE buffer before process-group initialization. Smaller buffers can corrupt NVLSTree
     reductions in NCCL 2.30.7 (https://github.com/marin-community/marin/issues/11649)."""

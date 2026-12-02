@@ -116,6 +116,7 @@ def training_recipe(arm: Arm, *, marker_penalty: float | None = None) -> SkyRLRe
             "dump_eval_results": True,
             "algorithm": algorithm,
             "policy": {
+                "cuda_allocator_config": "expandable_segments:True",
                 "sequence_parallel_size": 1,
                 "megatron_config": {
                     **geometry,

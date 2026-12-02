@@ -742,6 +742,7 @@ class MegatronPolicyWorkerBase(MegatronWorker, PolicyWorkerBase):
                 allocated = torch.cuda.max_memory_allocated(device)
                 reserved = torch.cuda.max_memory_reserved(device)
                 external_after = max(0, total - free_after - torch.cuda.memory_reserved(device))
+                allocator_stats = torch.cuda.memory_stats(device)
                 estimated_used = reserved + max(external_before, external_after)
                 headroom = total - estimated_used
                 host = cgroup_memory()
@@ -758,6 +759,15 @@ class MegatronPolicyWorkerBase(MegatronWorker, PolicyWorkerBase):
                     "peak_reserved_bytes": reserved,
                     "device_total_bytes": total,
                     "estimated_headroom_bytes": headroom,
+                    "free_before_bytes": free_before,
+                    "free_after_bytes": free_after,
+                    "external_before_bytes": external_before,
+                    "external_after_bytes": external_after,
+                    "current_reserved_bytes": torch.cuda.memory_reserved(device),
+                    "current_allocated_bytes": torch.cuda.memory_allocated(device),
+                    "peak_active_bytes": allocator_stats.get("active_bytes.all.peak", 0),
+                    "peak_inactive_split_bytes": allocator_stats.get("inactive_split_bytes.all.peak", 0),
+                    "cuda_allocator_config": self.cfg.trainer.policy.get("cuda_allocator_config"),
                     "minimum_headroom_fraction": config.minimum_headroom_fraction,
                     "outcome": outcome,
                 }

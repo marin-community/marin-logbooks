@@ -52,7 +52,7 @@ from skyrl_train.teacher_routing import route_row_metrics
 from skyrl_train.domain_gradient_balance import DomainGradientBalancer
 from skyrl_train.io import io
 from skyrl_train.utils import Timer, get_ray_pg_ready_with_timeout, get_system_memory_metrics
-from skyrl_train.env_vars import NCCL_BUFFER_SIZE_ENV_VAR
+from skyrl_train.env_vars import NCCL_BUFFER_SIZE_ENV_VAR, PYTORCH_CUDA_ALLOC_CONF_ENV
 from skyrl_train.tensor_math import masked_mean
 from skyrl_train.utils.policy_math import compute_approx_kl, normalize_advantages_dict
 from skyrl_train.utils.kl_controllers import get_kl_controller, FixedKLController, AdaptiveKLController
@@ -1866,6 +1866,9 @@ class RayPPOTrainer:
         policy_actor_env_vars = None
         if cfg.trainer.strategy == "megatron" and cfg.trainer.policy.nccl_buffer_size_bytes is not None:
             policy_actor_env_vars = {NCCL_BUFFER_SIZE_ENV_VAR: str(cfg.trainer.policy.nccl_buffer_size_bytes)}
+        allocator_config = cfg.trainer.policy.get("cuda_allocator_config")
+        if cfg.trainer.strategy == "megatron" and allocator_config:
+            policy_actor_env_vars = {**(policy_actor_env_vars or {}), PYTORCH_CUDA_ALLOC_CONF_ENV: allocator_config}
         ref_actor_env_vars = None
         if use_ref_model and cfg.trainer.strategy == "megatron" and cfg.trainer.ref.nccl_buffer_size_bytes is not None:
             ref_actor_env_vars = {NCCL_BUFFER_SIZE_ENV_VAR: str(cfg.trainer.ref.nccl_buffer_size_bytes)}
