@@ -1,284 +1,142 @@
-# DESIGN — Mochi RL with the LLM loop-judge penalty
+# Mochi RL with the LLM loop-judge penalty
 
-Status: DRAFT for auditor review. Nothing in this document is implemented
-beyond the callback port at commit `eb5c60fcdc02f1d4c9e78d33b4161a87de124126`
-(see "What exists today"). Implementation of anything else starts only after
-the auditor (rhizome `agy-27d3d9571a57`) signs off; every finding and its
-resolution is recorded in the decision log at the bottom and posted on
-[marin-logbooks#105](https://github.com/marin-community/marin-logbooks/issues/105).
+Status: draft for Coordinator/auditor review; no GPU jobs submitted. The callback
+port is source `6ff713bf056037722870dfaef14d812ced82d756`, based on main
+`832da9aaccc37bd6004a7aa0e6e26d5be796819e`. #104 keeps GPU priority.
 
-Question: does adding the frozen loop judge (validated in
-[marin-logbooks#103](https://github.com/marin-community/marin-logbooks/issues/103))
-as an outcome-gated penalty on failed rollouts reduce looping in Mochi RL
-beyond what the static detector family already achieves, without hurting task
-performance?
+Question: does the frozen loop/rambling judge add useful signals beyond the
+static degeneration family while preserving task reward and transfer?
 
-## What exists today (the Codex port, unreviewed)
+## Authorized treatment and comparison
 
-Commit `eb5c60fcd` on this branch, off Marin `832da9aac` (main at workstream
-start). Draft-quality: 247 CPU tests pass in a focused suite; the full CPU
-check job `/benfeuer/mochi-loop-judge-callback-checks-20261202-v1` (08a CPU,
-INTERACTIVE, ≤2h) is registered but not submitted; advisory review pending;
-no PR published; no GPU work.
+The user's treatment is v2-mix-026 with the .715/.131 settings, plus the .744
+static loop/nontermination penalties and the LLM judge penalty. It is a hybrid
+of .715 optimizer settings and .744 shaping, not a copy of .744's entire run.
+MuonH is **1e-5**, ordinary Adam **2.307692307692308e-6**, exact13:3 ratio.
+.744 used3e-5/6.923076923076923e-6, so .744 is a historical, confounded
+comparison. .715 lacked the new static penalties. Neither is a matched control
+for the incremental judge effect. Report those limits explicitly.
 
-- `vendor/skyrl/skyrl-train/skyrl_train/rollouts/loop_judge.py` —
-  `LoopJudgeCallback`: outcome-gated judging of verified failures with
-  nonpositive raw outcome and eligible loss mask, run after static shaping
-  and before retention/buffer admission. Bounded per-worker concurrency
-  (`max_concurrent`, default 4). Every attempted call persists a JSON trace
-  (input, reply, provider reasoning, usage, latency, error, penalty) BEFORE
-  the penalty can enter training; trace-storage failure propagates (no
-  unrecorded learning). Transport/parse failures apply no penalty and count
-  as fail-closed. Evaluation records verdicts but never changes eval
-  rewards. Only `looping` or `rambling` flags charge; `off_policy` is
-  diagnostic.
-- `loop_judge_rubric.md` — the frozen R9+G1 rubric, sha256-pinned in code to
-  `23bdcf6ee4f715b9063bbfdcef1a9398147f79e68d8c0b3787be67100ceab59c`;
-  the prompt fence is extracted at startup.
-- `judge_context` — reproduces the reasoning-faithful replay input: final
-  assistant message replaced by the actual response tokens (reasoning
-  preserved), exact head/tail truncation (480k limit, 120k head + 120k tail).
-- Online parsing is STRICTER than the offline harness: all three boolean
-  category flags + confidence + evidence_span required, else fail-closed.
-  This must be measured in the online qualification (see D4).
-- Wiring: `finalization.py` (callback applied between static shaping and
-  retention), `task_worker.py` (config plumbing), `types.py`
-  (`loop_judge` reward-shaping component), `trajectory_processing.py`
-  (counter aggregation), `sections.py` + `ppo_base_config.yaml` (recipe
-  section `generator.loop_judge`: enabled/penalty/max_concurrent/trace_root).
-- `lib/verifyit/.../grade_judge.py` — `judge_reply` now surfaces
-  `response_message` (provider reasoning) in `JudgeReply.detail` and wraps
-  choice/text extraction errors in `GradingInfraError` with full request/
-  response detail.
-- `docs/dev-guide/skyrl.md` — the "Outcome-gated loop judge" operator
-  section.
-- `tests/cpu/test_loop_judge.py` — behavior tests: passes/unverified/masked
-  never judged; failed flag charges once (both reward schemas) with exact
-  judge input persisted; transport/parse/string-flag/off-policy-only leave
-  rewards unchanged; eval is diagnostic-only; storage failure blocks
-  training; concurrency bounded across simultaneous batches; replay-context
-  head/tail policy.
+A new matched control (same settings/static shaping, judge disabled) is
+recommended for causal attribution, but is an additional full training arm:
+Coordinator must confirm that budget before it is launched. The treatment is
+50steps with canonical Micro210 on best and final and loop incidence versus
+.715/.744. No claim of a matched pair without the actual matched control.
 
-## The experiment
+## Exact configuration binding
 
-### Hypothesis
+Inputs verified against the campaign's stored .715 and .744 native compiled
+configs, not inferred from a current prototype preset:
 
-Adding `loop_judge.penalty = 1.0` (equal to the static loop penalty) on top of
-the .744 static shaping config lowers the loop rate among failed rollouts
-and (secondarily) the overall failure rate, without lowering Micro210
-task score — because the judge catches semantic looping (repeated reasoning,
-rambling) that the static family misses, and the .744 measurement showed
-that family flags only 18.7% of failed episodes vs 35.0% unshaped.
+- .715 MuonH1e-5/Adam2.307692307692308e-6; batch64prompts×8samples,
+  seed20261020, staleness3, clip0.5, constant schedule, RLOO-N.
+- Initializer is exp3-v5 SFT export2100, not #104's400407:
+  `s3://marin-us-east-08a/marin/users/benfeuer/mochi-long-loop/long-loop-mochi-sft-exp3-v5-bankadam-128/sft/2026.11.24.128/exports/step-2100`.
+- Pool is the old .731/.709-line v2-mix-026 pool, manifest SHA256
+  `52ce81fbcc804e7a9a027bc8d5985b566ca550b431370d231f121c9f08d4cdea`;
+  no POLARIS re-pin. The new run must verify this rather than silently rebuild.
+- Tokenizer: `marin-community/marin-tokenizer-tools` at
+  `3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09`. Copy remaining .715 settings
+  from the actual compiled config and compare resolved group LRs.
+- .744 compiled geometry is PP24/CP4/EP4/TP1 (96policy GPUs); PP16/CP4
+  was disqualified at legal maximum and is not a future-run default.
+  Use the qualified default serving/layout with BF16/TP1 engines and CUDA
+  graphs enabled, and requalify GPU/host capacity on the integrated runtime.
+  Geometry/runtime differences from .715 are operational caveats.
+- .744 static config schema3: loop period512/tail4096/minimum occurrences4,
+  penalty1; ngram8/ratio0.5/min64; near-dup Jaccard0.8/window8/chain3;
+  nontermination penalty1; reasoning-span0.1 on marker tokens;
+  overlong penalty_scale0. Preserve .744’s explicit
+  `rloo_clamp_all_fail_positive_advantage=true` as part of this shaping protocol;
+  record this difference from .715. Current main832 lacks this complete family and
+  `loop.penalty`; byte-equivalent focused adoption/tests are a hard gate.
+- The consumed static implementation at4e27842729 charges only failed outcomes
+  and caps loop+nontermination jointly at max(1,1)=1.0. It does not stack
+  them to2.0. Verify the actual .744 launch provenance during final binding.
 
-### Design — D1 (auditor item i): matched control / treatment arms
+## Reward combination
 
-Two arms, one treatment factor, matched on everything else:
+Judge penalty1.0 equals the static loop penalty. It is additive to the existing
+static family: static degeneration≤1 plus judge≤1 yields at most2.0 of combined
+degeneration charge on a failed trajectory. No new universal reward floor is
+needed or authorized here. Preserve reasoning-marker credit as a separate
+post-normalization channel. Log raw verifier reward, composite reward, each
+component and overlap (both/static-only/judge-only/neither).
 
-| arm | config | purpose |
-|---|---|---|
-| control | .744 static shaping exactly (loop family 512/4096, `loop.penalty` 1.0, `non_termination.penalty` 1.0), NO judge | the static-family baseline at the same steps |
-| judge | identical + `generator.loop_judge.enabled = true`, `penalty = 1.0` | the treatment |
+Passes are never judged or charged. Only verified, eligible failures with
+nonpositive raw outcome are judged; infra-masked/missing-verdict rows are skipped.
+Only looping or rambling flags charge; off-policy remains diagnostic. Eval
+judging records verdicts but never changes evaluation rewards. Every call writes
+its input before invocation and its reply/reasoning/verdict/usage before reward
+admission. Provider/parse failures mean no penalty, counted and persisted;
+trace-storage errors propagate. Trace objects join on trajectory identity.
 
-Both arms: v2-mix-026 data, .715/.131 consumed settings, v5-sft2100
-initializer, 50 steps, INTERACTIVE priority, same seed, same pool, same
-evaluation (Micro210 on best-by-val + final).
+## Frozen judge and qualification
 
-If the run budget allows only ONE arm, the run is a **combined treatment**
-vs the EXISTING .744 run as historical control (same config family, same
-steps, same data) and every report of it must say "combined treatment,
-historical control" — no matched-pair claim. The default plan is the
-matched pair above; the fallback is recorded here so the downgrade is a
-decision, not a drift.
+Rubric R9+G1 SHA256
+`23bdcf6ee4f715b9063bbfdcef1a9398147f79e68d8c0b3787be67100ceab59c`;
+GLM `zai-org/GLM-5.3-Flash`; VerifyIt JudgeSpec/JudgeSamplingParams/judge_reply;
+endpoint-default sampling, low reasoning effort,8192completion tokens,
+600second request deadline,6transport attempts/1800second budget.
+`judge_reply` does not retry JSON parsing; the old explicit parse_attempts2
+was inert and has been removed. Do not promise a parse retry.
 
-### Design — D2 (auditor item ii): penalty combination, floors, no double-charge
+Use the validated replay's endpoint `https://api.together.ai/v1`, with named
+secret delivery and explicit aliasing to VERIFYIT_JUDGE_API_KEY. Verify the
+resolved endpoint/model and account limits before qualification. A per-worker
+semaphore defaults to4; global concurrency is4×actual worker count, not an
+assumed16workers. No unsupported provider concurrency/pricing claims.
 
-Current stacking (as implemented): terminal reward = raw outcome
-+ static shaping components + `loop_judge` penalty when flagged. With
-`loop.penalty = 1.0` and `loop_judge.penalty = 1.0`, a failed final row
-flagged by BOTH the static family and the judge can be charged up to 2.0
-total (plus `non_termination.penalty` 1.0 when a timeout is the stop reason).
+First qualify on a bounded train-only trace sample: exact input serialization,
+reasoning preservation, strict parse rate, provider fail-closed rate, latency,
+usage, durable trace completeness, and global concurrency. The online schema
+requires three boolean flags/confidence/evidence fields; it is stricter than
+the offline harness. An excessive failure rate blocks the training launch for
+diagnosis/review; do not automatically weaken the parser to pass a gate.
+Proposed delivery gate: fail-closed≤5% on a preregistered100eligible-call fixture,
+then report every subsequent5-step window. A live gate breach is escalated to
+the Coordinator for disposition; no automatic scientific-result relabeling.
 
-Decisions to lock before launch:
+### Call and cost reservation
 
-1. **Reward floor.** Apply a floor of −2.0 per trajectory terminal reward
-   (equal to loop 1.0 + judge 1.0, with `non_termination` absorbed): the
-   failed-row penalty stack cannot push a reward below −2.0. Rationale:
-   RLOO advantages are group-relative; an uncapped stack risks making
-   "failed + looping" dominate the group signal and swamping the task
-   gradient. The .744 arm ran with loop 1.0 + non_termination 1.0 and an
-   implicit 2.0 worst case; the judge arm's worst case is 3.0 without a
-   floor. The floor keeps the treatment inside the measured regime of the
-   control. IMPLEMENTATION NOTE: this is NOT implemented; it requires a
-   `min_reward` clamp in the shaping path or a `loop_judge`-aware floor —
-   a design decision the auditor should confirm (see D2.1).
-2. **Double-charge semantics.** Keep additive-with-floor rather than
-   max(): the two channels detect overlapping but distinct phenomena
-   (mechanical tail repetition vs semantic looping). Overlap is measured,
-   not assumed: the callback logs `reward_shaping_components.loop_judge`
-   and the static `loop` component separately per row (already
-   implemented), and the analysis reports the joint distribution
-   (both / judge-only / static-only / neither) among failed rows. If
-   judge-only flags are ≈0 the judge adds nothing and the run is a null
-   result — that is a valid outcome.
-3. **`non_termination` interaction.** Unchanged from .744: fires on
-   wall-clock/length stop reasons with outcome-gated semantics. The judge
-   context sees the true stop reason, so a non-terminating rollout that
-   loops is visible to both channels. The floor (1) absorbs the triple
-   overlap case.
+The452/970 retained rows in the .744 replay are a sample, not the total calls
+in50steps.50×64×8=25,600consumed trajectories before filtered/discarded groups
+and validation. With an illustrative46.6%eligible-failure rate, that is about
+11,930calls; using the upstream reported16.8k prompt-token mean gives about
+200Mprompt tokens, not8M. This is a conditional estimate, not measured demand;
+pre-admission judging also includes groups later discarded by the trainer.
+Measure generated/admitted ratios and actual usage in qualification, verify
+provider price/quota, and confirm a token/spend reservation before training.
+Do not train an unreported partially judged arm when a budget is exhausted.
 
-### Design — D3 (auditor item iii): exact frozen parameters
+## Monitoring and archival
 
-From `control715.yaml` (the .715 run's consumed config, sha-pinned in the
-archive) and the .744 shape1 arm definition
-(`experiments/post_training/long_loop/mochi_lr_steps.py`, commit
-`3091168a53`):
+Hook1–3layers of Mochi's existing trainer logprob forward, detach and pool only
+response/loss-eligible positions; record early windows plus a full-response
+mean. No extra model forward, full activation dump, gradient path, reward or
+stopping decision. Fit a linear probe with L+R judge labels and evaluate on a
+truly held-out run family. .728 archived text lacks corresponding activations;
+it alone cannot serve as a probe feature test set. If a separate family lacks
+features, report that evaluation pending rather than use a random within-run
+split. Select hooks/representation and overhead bounds before enabling them.
 
-**Optimizer (canonical ratio):** MuonH matrix weights, AdamH readout,
-`adam_lr` separate — the canonical **13:3 ratio**
-(`muonh_ratio = 13/3` in `experiments/grug/moe_hero_ep/heuristic.py`).
-- Control/treatment arms use the .744 arm protocol: `lr = 3e-5` (MuonH),
-  `adam_lr = 6.923076923076923e-6` (= 3e-5 × 3/13).
-- `adam_betas (0.9, 0.95)`, `weight_decay 0.0`, `max_grad_norm 0.5`,
-  momentum 0.95, nesterov true, `backend_steps 5`, `epsilon 1e-8`,
-  `muon_epsilon 1e-8`, `offload_momentum true`,
-  `expert_normalization all_experts`.
-- Megatron: TP1/PP16/CP4/EP4/ETP1, `dp_reshardable` optimizer sharding,
-  `moe_router_replay true`.
+All rollout and judge traces must be archived to private open-athena HF
+repositories at completion, with counts/checksums and quota verified first.
+Set rollout retention to cover all rows rather than sampled traces; archive
+infra/rejected summaries too. Keep model retention at HF best+HF final+one
+native final; storage reservation must preserve15%free plus buffer. Register
+all exact Iris names before submission, INTERACTIVE; no local pollers.
 
-**Tokenizer:** `marin-community/marin-tokenizer-tools` @ `3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09`
-(the .715 run's pinned revision; `stop_token_ids [128001, 128009]`).
+## Gate state and decision log
 
-**Initializer:** `v5-sft2100` —
-`s3://marin-us-east-08a/marin/users/benfeuer/mochi-long-loop/long-loop-mochi-sft-exp3-v5-bankadam-128/sft/2026.11.24.128/exports/step-2100`
-(config sha256 `1a05f3dbaddd2c1aa28064dc0d4140d53d80cf5c25a7c8418b0e013c91b1a43e`,
-checkpoint step 2100). NOT #104's 400407.
-
-**Data:** v2-mix-026 pool
-`s3://marin-us-east-08a/marin/users/benfeuer/mochi-long-loop/rl-data-campaign/v2-mix-026/pools/2026.11.27.709`
-(pool sha256 `52ce81fbcc804e7a9a027bc8d5985b566ca550b431370d231f121c9f08d4cdea`).
-Source routes, staleness 3, batch policy rolling, `max_in_flight` 1024, 8
-samples/prompt, train batch 64, micro-batch 1/GPU.
-
-**Steps/schedule:** 50 steps, `evaluation_interval` 25, `save_steps` 50,
-constant-with-warmup (0 warmup), RLOO-N (`rloo_n`,
-`group_advantage_min_size 2`, `rloo_n_filter_zero_reward_groups true`),
-`rloo_clamp_all_fail_positive_advantage true` (the .744 addition),
-clip 0.2/0.2, TIS off-policy correction, no KL in reward/loss, no entropy
-loss, no advantage batch normalize, token-mean loss reduction.
-
-**.744 static shaping (exact values):**
-`trajectory_reward_shaping.enabled true`,
-`loop.max_period_tokens 512`, `loop.tail_tokens 4096`,
-`loop.penalty 1.0` (plus the family defaults: `minimum_occurrences 4`,
-`ngram 8`, `ngram_ratio_threshold 0.5`, `ngram_min_tokens 64`,
-`near_dup_jaccard 0.8`, `near_dup_window 8`, `near_dup_chain 3`),
-`non_termination.penalty 1.0`, `reasoning_span.penalty 0.1` (target
-marker), `overlong.penalty_scale 0.0`.
-
-**Hard gate on runtime adoption:** current main's `loop` section carries
-the detector family (near-dup chain, periodic, n-gram) as landed by the E4b
-work (`benfeuer/mochi-e4b-periodic` → `benfeuer/long-loop-prototype`,
-commit `3091168a53`); the .744 run itself was launched from the prototype
-branch. The treatment must run from a branch whose `loop` family is
-byte-equivalent to the .744 semantics — verified by test, not by copying
-the whole prototype. If the family on the launch branch differs, the run
-is a combined treatment and must be labeled as such.
-
-**Judge (frozen):** rubric R9+G1 sha256
-`23bdcf6ee4f715b9063bbfdcef1a9398147f79e68d8c0b3787be67100ceab59c`,
-model `zai-org/GLM-5.3-Flash`, endpoint-default sampling
-(`JudgeSamplingParams()` empty — temperature unset, provider default),
-`reasoning_effort low`, `max_completion_tokens 8192`,
-`request_timeout 600s`, `transport_attempts 6`, `transport_budget 1800s`,
-`parse_attempts 2`, context head/tail 120k/120k at a 480k limit.
-
-### Design — D4 (auditor item iv): judge serving, rate/cost plan, fail-closed gate
-
-**Endpoint:** Together (`https://api.together.xyz/v1`) via
-`VERIFYIT_JUDGE_API_KEY`/`VERIFYIT_JUDGE_BASE_URL` job secrets — the same
-provider, model and key family the entire #103 program used (the .715/.744
-`remote_judge` config also points at Together GLM-5.3-Flash, so no new
-dependency). No self-hosted judge (the #103 sweep: self-hosted Gemma failed
-every bar; Qwen never served).
-
-**Rate and cost plan (measured basis):** the #103 program ran 26,639 judge
-calls totalling 447.9M prompt tokens ≈ **16.8k prompt tokens/call mean**
-(~50% of calls carry near the 480k context cap's smaller typical traces;
-DEV/TEST contexts were 9–17k mean). A 50-step judge arm has ~452
-judge-eligible failed finals per the .744 replay (452 of 970 training
-rows), so:
-
-- expected judge calls: ~450–500 per arm (train phase; eval-phase judging
-  is diagnostic-only and bounded by eval row counts),
-- expected spend: ~8M prompt tokens per arm at the measured mean
-  (~$2–6 at Together GLM-5.3-Flash pricing — confirm against the current
-  card before launch; the #103 program's whole sweep spent under the
-  monitoring cap with the same provider),
-- concurrency: `max_concurrent 4` per rollout worker × 16 workers = up to
-  64 in-flight calls — well under Together's per-key concurrency for this
-  model class; the semaphore is per-worker so the ceiling scales with
-  worker count (a misconfiguration risk: record worker count with the
-  launch and confirm the provider limit),
-- latency: bounded off the training critical path per group (admission
-  waits, the worker event loop does not); the #103 measured mean call
-  latency was single-digit seconds with `reasoning_effort low`.
-
-**Fail-closed gate (pre-registered):** if the fail-closed rate
-(`generate/loop_judge/fail_closed / generate/loop_judge/calls`) exceeds
-**5% over any 5-consecutive-step window**, the judge arm is invalid:
-judge penalties observed in that window are excluded from analysis, the
-run is stopped or the window's data quarantined, and the outcome is
-reported as a judge-delivery failure, not a judge-quality result. This
-mirrors the #103 fail-closed handling (2.2% on the TEST fire — the
-expected operating point is ~0–3%).
-
-Also pre-registered: the online-vs-offline parse-rate check. The online
-parser is stricter (all three categories + confidence + evidence). If the
-online parse-failure rate exceeds the offline harness's measured 2.2% by
-more than 2× on the qualification window, the parse gate is relaxed to
-the offline-harness equivalence before the treatment fires (and the change
-recorded).
-
-### Monitoring probe (not reward) — scope locked
-
-From the BRIEF §4: pooled hidden states from the trainer's EXISTING logprob
-forward pass at 1–3 layers, saved per rollout (a full-response mean plus a
-few early windows). No extra forward, no hidden-state dump of the policy
-model, no reward/early-stop influence. Labels = judge looping/rambling
-flags from the same run. Linear probe fit after the run; AUC/precision/
-recall on a genuinely held-out run family (v2-mix-017's .728 arm traces
-exist as the candidate family — else mark pending, no within-run split
-substitution). This section is design-only until the callback and the RL
-run are landed; the probe work must not touch the reward path.
-
-## Qualification sequence (all gates before any GPU launch)
-
-1. CPU checks job (`/benfeuer/mochi-loop-judge-callback-checks-20261202-v1`,
-   registered): full lint/type/affected-workspace + the 247-test focused
-   suite. Must pass clean.
-2. Advisory review of the callback port; findings addressed.
-3. Draft PR to marin main (DRAFT, agent-generated, no reviewers, no merge
-   without user approval) — callback + wiring + tests + docs.
-4. The D2.1 floor decision implemented (or explicitly rejected by the
-   auditor) and tested.
-5. Recipe binding test: the .744 static shaping values (D3) expressed in
-   the launch config, with a test asserting the loop-family constants and
-   penalty values match `3091168a53`'s semantics.
-6. Storage gate (08a ≥ 15% floor + buffer), trimmed retention (HF best +
-   final + final native), INTERACTIVE priority, registered job names.
-7. Launch the matched pair (or the labeled combined treatment) — the
-   Codex (GPU owner) launches from the merged branch.
-8. Post-run: Micro210 best + final; loop incidence vs .715 and .744;
-   static/judge flag overlap table; probe fit; archive ALL rollout traces
-   + judge traces to private open-athena HF (quota checked first).
-
-## Decision log
-
-- 2026-12-02 — DESIGN.md written per the coordinator directive
-  (`0b2209230c2c39de62f9371066f167fd`): design first, no implementation
-  beyond the existing Codex port until the auditor signs off. The four
-  auditor items are locked as D1 (matched control), D2 (penalty
-  combination + floor + overlap measurement), D3 (frozen params: 13:3
-  MuonH:Adam ratio, tokenizer, v5-sft2100 initializer, exact .744 penalty
-  values), D4 (Together endpoint, measured rate/cost, 5% fail-closed
-  gate).
+- Callback:247initial focused tests;226relevant tests after advisory fixes;
+  mechanical lint passed. Review findings fixed/answered; draft PR pending
+  broad CPU checks. v1 handoff lacked CW secrets; v2 omitted bundled tracked
+  Harbor tests. v3 materializes the exact source in a new disposable job.
+- Runtime/recipe, token/spend reservation, monitoring hooks and prelaunch
+  auditor review remain pending. No GPU work yet, and #104 has priority.
+- 2026-12-02: corrected the initial draft's .744-vs-.715 LR, PP16 geometry,
+  static shared cap, main support, endpoint basis, inert parse retry,
+  sample-to-total call extrapolation and held-out feature-set assumptions.
+  New matched-control compute and any delivery-stop policy require a
+  Coordinator ruling. These corrections precede any training implementation.

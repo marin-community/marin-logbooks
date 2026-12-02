@@ -124,3 +124,31 @@ waits for these checks. No training has been launched.
 #104 v10 has independently failed its warm GPU margin gate. That workstream
 retains priority; allocator-only v11 preparation proceeds without changing the
 loop-judge source or consuming GPU capacity here.
+
+
+## 2026-12-02, 06:52 EST — design corrections and CPU harness recovery
+
+A concurrent draft DESIGN was preserved by merging remote commit0c43bbcec8.
+Review found material assumptions that must not become launch settings: it
+copied .744's3e-5 optimizer rather than the user's .715/.1311e-5, described
+PP16 despite the qualified PP24 default, stacked static loop/nontermination
+without their shared1.0 cap, and extrapolated452/970 retained samples to only
+450calls across50steps. Both stored native compiled configs confirm .715's
+1e-5/2.307692307692308e-6 and .744's3e-5/6.923076923076923e-6; .744 is PP24/CP4.
+The static implementation at4e27842729 explicitly caps loop+nontermination
+jointly at max(component magnitudes). Current main832 lacks its complete
+static family. DESIGN now records those facts, the correct hybrid treatment,
+conditional call-volume estimates, no automatic parser relaxation, and the
+need for real held-out activation features. A matched control is proposed
+additional compute, not an assumed extra authorized launch.
+
+CPU validation v1 was rejected before execution because the isolated secret
+bundle omitted required CoreWeave storage keys. v2 had those named credentials,
+but `git reset --mixed` did not materialize tracked files omitted by Iris's
+workspace bundle; Harbor's safe suite found no `vendor/harbor/tests/unit`.
+No callback test failed in either attempt. v3 was accepted06:50:05EST with the
+same CPU8/32GiB/64GB/2h limits and source6ff713bf05. Its driver requires a NEW
+disposable Git workspace, fetches/materializes the exact source, checks for a
+clean tree, then executes tests/lint. This guard refuses an existing worktree.
+The v3 name notification was sent after submit was invoked; Coordinator was
+informed to register it. No GPU/model/data writes occurred.
