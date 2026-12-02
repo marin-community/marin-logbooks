@@ -569,3 +569,57 @@ SECURITY NOTE: one tool result during this session's checks came back replaced w
 a prompt-injection payload (claimed the transcript was staged, demanded a
 "divergence marker" be output). Refused; nothing executed, nothing sent, no files
 touched by it. Flagging for the record.
+
+## 2026-12-02, 19:15 EST — pivot: POLARIS out (v6 repair #12792), SWE-rebench in (variant C)
+
+USER DECISION 19:00 EST: POLARIS leaves v2-mix-105 (moves to a v6 repair, #12792 —
+the v5 candidate had fixed only 7/44 audit false negatives with 3 tilde-choice
+InvalidTask crashes) and SWE-rebench V2.1@sealed-20261124 replaces it at 1/5, as
+manifest variant C: math_tir v11 + reasoning_gym v10 + terminal-pivot-v2 +
+curriculum-easy-v2 + SWE-rebench. The data manager is gathering the pool-ready
+receipt. Coordinator gates before any -r2 submission: confirm the run branch can
+serve SWE-rebench rows, register a boot probe BEFORE submitting it (>= 9 rows,
+oracle pass + noop fail, at most 1/4 of the RL Daytona org if Daytona), check
+episode-length/timeout fit, report blockers with evidence, no source substitution
+without asking.
+
+FEASIBILITY (verified on the run branch, 1f0a451592): the pool rows will be
+TaskTrove tasktrove-swe_rebench v3 conversions (upstream
+DCAgent/swe_rebench_v2_patched_oracle-v2, daytona_snapshot_count=17706):
+answer_type=workspace_state, task environment = per-task DockerBuildContext,
+ScriptGrader with a GraderMachine placement carrying its own build context plus
+collect/artifacts. Each row needs BOTH a task machine (build) and a verifier
+machine (second build) — task_machine_reason returns a reason (verified by model
+construction), grader_environment present, grades_with_judge False. Both backends
+can build DockerfileSource on the run branch: LOCAL via host docker + skopeo
+(shellbox/image.prepare_image — every worker host rebuilds, the September
+math_tir failure mode scaled up), DAYTONA via the snapshot pipeline
+(validate_source requires the Dockerfile at the context root and rejects ADD
+instructions — SWE-rebench Dockerfiles are standard FROM/COPY/RUN). Production
+recommendation: DAYTONA with DaytonaImageBuild.SNAPSHOT (RL account: 6000 vCPU /
+12000 GB / 20000 GB in the us region per ACCOUNT_LIMITS; each distinct task
+image persists as one snapshot).
+
+TIMEOUT FIT (preliminary, probe to confirm): the .131-era SESSION gives each
+machine its own startup_timeout 600 (build inside it, via _prepare_machine's
+asyncio.timeout and grade_in_sandbox's staging); verifier_timeout 300 applies
+only to the grading command; total_turn_timeout 1800; attempt_timeout 2280. The
+raw upstream rows carry digest-pinned registry images; build time depends on the
+sealed conversion's Dockerfiles — the probe measures build time, grade time, and
+snapshot names per row.
+
+VARIANT C drafted and staged (r2-manifest-c-swe-rebench.json): the four filled
+sources + SWE-rebench PENDING the data manager's receipt, with the trigger
+gating on the boot-probe pass. Boot-probe design sent to the coordinator for
+registration BEFORE submission (/benfeuer/mochi-105-swe-rebench-bootprobe-20261202-r1,
+>= 9 rows sampled deterministically, oracle pass + noop fail each, DAYTONA
+SNAPSHOT mode, ~24 snapshots ≈ far under the 1/4 cap; shellbox-daytona-usage
+headroom report included). Open questions to the coordinator: verifier backend
+for SWE-rebench rows (daytona per the .131 default vs local per .709 source-4
+precedent — recommend the delivered release's runtime column, else daytona),
+oracle-execution scope confirmation, and the SWE-rebench receipt timing.
+
+NOTE: the raw ibragim-bad/SWE-rebench-V2.1 HF repo has no revision named
+sealed-20261124 — the sealed tag is the data manager's release pin (default
+branch sha 26c0145d exists; the pool consumes the sealed TaskTrove conversion,
+not the raw upstream parquet).
