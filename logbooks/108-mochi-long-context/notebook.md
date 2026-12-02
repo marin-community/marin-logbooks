@@ -70,3 +70,33 @@ Full MRCR fell from 45.2 to 40.5 in the nominal 32k bin and from 42.5 to 35.5 in
 LongBench v2 cap hits fell from 11 to 1. All seven net additional correct answers came from the 11 items that hit the cap in either run. Among the other 49 items, the number correct stayed the same. The GraphWalks mean F1 interval includes zero.
 
 This recipe fails the full-context transfer gate. The candidate-only gain would have selected the checkpoint with worse full-context retrieval. Removing unrelated turns also shortens token distances, so this comparison leaves both factors in play. A length-matched comparison that changes the intervening turns would help distinguish them.
+
+## Recency among exact wrong-turn copies
+
+The latest matching assistant reply was the most common exact wrong copy in both the full and candidate-only prompts. Candidate-only kept the opening instruction, the matching request-and-reply pairs in their original order, and the final ordinal query. Removing the unrelated exchanges shortened the 120 prompts from 16,687–66,919 tokens to 2,102–7,366 tokens.
+
+The table covers the 80 items with four or eight matching replies. A two-candidate item has only one possible exact wrong copy, so it supplies no choice among wrong replies. Each row classifies the model's exact wrong copies by the copied reply's position among the matching candidates. The uniform comparison assigns equal probability to each non-target candidate on those same errors, accounting for whether the first or last candidate was eligible and how many alternatives were available.
+
+| Checkpoint and prompt | Exact wrong copies | First | Middle | Most recent | Expected most recent under uniform choice |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline, full | 30 | 2 | 7 | 21 | 6.3 |
+| Baseline, candidate-only | 35 | 0 | 19 | 16 | 7.0 |
+| After SFT, full | 36 | 1 | 13 | 22 | 7.9 |
+| After SFT, candidate-only | 30 | 0 | 16 | 14 | 5.3 |
+
+The recency preference persists after unrelated filler is removed. These counts describe errors that exactly copied one of the candidate replies. The original and candidate-only comparison changes the intervening text and the token distance together. To test distance separately, move the same intervening material from before the candidate block to after it, keeping total length, the candidates, and the final question fixed.
+
+[Reproduce the counts](analyze_recency.py) with the frozen cohort and saved baseline and post-SFT replies. The script checks the recorded exact wrong-turn flags and emits aggregate counts. The raw histories and replies are available in Marin's internal experiment store.
+
+```bash
+python3 logbooks/108-mochi-long-context/analyze_recency.py \
+  "$MRCR_COHORT" "$BASELINE_RESPONSES" "$SFT_RESPONSES"
+```
+
+## Naturally occurring questions about earlier evidence
+
+Two examples establish that people ask these questions outside software and agent workflows. A member of Parliament asked about the original Starter Homes allocation. The audit available at the time distinguished the original pilot and spending-review allocation from later spending. A reader asked what the hobbits ate earlier in *The Fellowship of the Ring*. The answer drew on multiple earlier scenes and marked meals the text leaves unspecified. [Hearing, Q40](https://committees.parliament.uk/oralevidence/1094/default/#page=13) · [Earlier audit](https://www.nao.org.uk/reports/investigation-into-starter-homes/) · [Reader question and answer](https://literature.stackexchange.com/questions/15001/what-exactly-did-the-hobbits-eat-in-the-first-half-of-the-fellowship-of-the-ring)
+
+For a natural training slice, retain the questions people actually asked and pair them with chronological records available at the time. Mark the nearest sufficient evidence. A prompt with a recap near the query supplies short-range supervision even when the underlying event is old. Prefer histories with plausible later answers about the same entity, and retain questions where the latest evidence is correct. Measure how many examples genuinely need early, middle, or late evidence at the intended context lengths before choosing a mix. The examples above establish existence and leave that prevalence open.
+
+The same audit can test the hypothesis that agent traces reinforce recency. Measure how often the latest tool result or a nearby recap is sufficient for the supervised action. Historical questions about earlier attempts provide a potential counterweight where the same trajectories contain distant evidence.
