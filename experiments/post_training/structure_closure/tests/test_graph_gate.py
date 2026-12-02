@@ -91,6 +91,13 @@ def test_arm_training_cannot_omit_graph_evidence():
         build_arm(arm=Arm.FTPO, version="2026.12.02.9", training_data="s3://marin-us-east-08a/test/frozen")
 
 
+def test_capture_receipt_read_remains_bounded(tmp_path):
+    source = tmp_path / "oversized.json"
+    source.write_bytes(b"x" * (2**20 + 1))
+    with pytest.raises(ValueError, match="exceeds its 1 MiB bound"):
+        accept_graph_capture(GraphGateConfig(str(tmp_path), str(source), "unused"))
+
+
 def test_pinned_vllm_shortconv_guard_keeps_graphs_with_required_split_ops():
     compilation = pytest.importorskip("vllm.config")
     model_config = pytest.importorskip("vllm.model_executor.models.config")

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from marin.execution.artifact import Artifact
 from marin.execution.lazy import ArtifactStep
 from marin.experiment.namespacing import user_owned_name
+from rigging.filesystem.buckets import filesystem_for
 from rigging.filesystem.storage_path import StoragePath
 from skyrlrecipe.cuda_graphs import validate_cuda_graph_capture
 
@@ -27,7 +28,8 @@ class GraphGateConfig:
 
 def accept_graph_capture(config: GraphGateConfig) -> None:
     """Validate the actual worker counters and pinned Mochi serving geometry."""
-    with StoragePath(config.receipt_uri).open("rb", block_size=MAX_RECEIPT_BYTES) as source:
+    filesystem, key = filesystem_for(config.receipt_uri)
+    with filesystem.open(key, "rb") as source:
         payload = source.read(MAX_RECEIPT_BYTES + 1)
     if len(payload) > MAX_RECEIPT_BYTES or hashlib.sha256(payload).hexdigest() != config.receipt_sha256:
         raise ValueError("Graph capture receipt changed or exceeds its 1 MiB bound")
@@ -44,7 +46,9 @@ def accept_graph_capture(config: GraphGateConfig) -> None:
     ):
         raise ValueError("Graph capture receipt does not qualify the registered BF16 TP1/DP16/EP16 engines")
     validate_cuda_graph_capture(receipt["workers"], expected_workers=receipt["expected_workers"])
-    (StoragePath(config.output_path) / "accepted.json").write_bytes(payload)
+    filesystem, key = filesystem_for(str(StoragePath(config.output_path) / "accepted.json"))
+    with filesystem.open(key, "wb") as destination:
+        destination.write(payload)
 
 
 def graph_gate_step(version: str, receipt_uri: str, receipt_sha256: str, output_prefix: str) -> ArtifactStep[Artifact]:
