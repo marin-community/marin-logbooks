@@ -816,3 +816,15 @@ Doom S1 reference from hub Finelog `log`, taskkey suffix`a780bde9cd33/0:0`, Nove
 Reference uses112GB200, PP12 policy48 +64 serving GPUs,32K response budget. Closure uses192GB200, PP24 policy96 +96 serving GPUs,1K response budget; report this limitation with comparisons. The coordinator requires timing/serving reports for first three states, stopping/reporting above1.5×reference without silent tuning. Closure has step0 evaluation plus two optimizer updates; no third update is added. Full timing includes44,352-response closure evaluations versus128-response Doom pilots. Requested confirmation of core timing as the placement stop metric, reporting full wall/eval/save separately; no threshold has been silently redefined.
 
 A CPU credential check found `WANDB_API_KEY` unavailable through the named secret resolver or environment, including after loading the established CoreWeave credential file; no local netrc exists. The inherited logger requires this key at runtime. Requested the coordinator's established credential reference/location without plaintext transfer; no logger/config change or GPU submission while this is unresolved.
+
+
+### 2026-12-02 17:44 EST — Arm A submitted through the proven path
+
+Coordinator confirmed the subtractive stop metric and provided the established local credential reference (`186d4187cb827c246f5e0a0f0b509e15`). Required W&B/HF credential presence was verified without printing values; canonical Iris secret inheritance and logger remain unchanged.
+
+Canonical artifact CLI accepted Arm A at **22:43:36.391244 UTC**. Exact Iris coordinator root:
+`/benfeuer/users-benfeuer-checkpoints-mochi-structure-closure-closure-ftpo-e5f51ae473-in-e8a4ec08-2026.12.02.1-coordinator-661f9c01`.
+
+Clean source`1aaaa731c1`,192GB200 on08a via marin hub, PP24/CP1/EP4/TP1 policy96 +six16-GPU BF16/TP1 serving engines, default placement, INTERACTIVE,72h timeout. Root and descendants sent immediately to coordinator for watchdog binding and to auditor. Initial controller signal is pending, zero failures/preemptions; no optimizer or evaluation completion is claimed. Official Iris completion wait attached, monitoring owner remains this session.
+
+Stop rule uses exactly `timing/step − timing/eval − timing/save_checkpoints`, not the separately emitted approximate `async/performance/core_seconds`: matching Doom updates1/2 are3225.248601/2401.004538s, giving1.5×limits4837.872902/3601.506806s. Report fullwall/eval/save, response tokens divided by rollout wait, and all available serving metrics separately. Step0 evaluation plus two optimizer updates remain the full experiment; no extra update or silent tuning.
