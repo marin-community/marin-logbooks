@@ -325,3 +325,66 @@ updates remain unproved until this gate finishes. Coordinator owns terminal
 wakes; no local poller was installed. The loop-judge#105 workstream was handed
 to its dedicated lane after containing its CPU-test children; this session
 continues only#104.
+
+## 2026-12-02, 08:14 EST — v11 execution passes; numerical qualification fails
+
+Both v11 root and192-GPU child SUCCEEDED. This is not a scientific all-gates
+PASS. Source remains `8cec5e19992d8ce76d5895eedf7b126895681d92`. Arm A is HELD;
+no Arm A job has been submitted or requested for registration.
+
+| Gate | Measured result | Verdict |
+|---|---|---|
+| Cold32768-token balanced FTPO/replay sizing |96/96 pass; worst15.45996%GPU margin, rank26; max reserved100.363GiB; slowest751.34s|PASS|
+| Warm sizing |96/96 pass; worst14.20309% margin, rank0; max reserved103.939GiB; slowest54.97s|PASS|
+| Host sizing |max container lifetime peak588.343/813GiB, below90%|PASS|
+| Serving capture |96distinctGPU workers; mode3/FULL_AND_PIECEWISE; one trigger and3,678actual captures each|PASS|
+| Frozen step0 input identity |64/64 prompt and response identities exact;27,142loss tokens;832score rows across updates0/1/2|PASS|
+| Real FTPO execution |steps1/2 applied, zero skipped; policy training149.81/59.96s, total step516.99/144.01s;9/11loss-mask tokens including3/5repair tokens|PASS (execution only)|
+| Production replay vs generation, step0 |k3=0.001397796; abs p99=0.220712; max=0.853441|FAIL versus≤0.001/0.05/0.5|
+| Independent repeated optimizer update / frozen-reference candidate equality |not established by these receipts|OPEN|
+
+All192sizing measurements record policy allocator `expandable_segments:True`,
+free/current/external/active/reserved bytes, with no weakened margin. On the
+same rank94 warm fixture, v10 reserved116.922GiB versus v11's98.646GiB; the
+reported reserved-peak minus allocated-peak gap fell from22.294GiB to4.099GiB.
+This supports the allocator candidate's capacity benefit; it does not imply
+bitwise numerical equivalence. The separate Iris task series has48tasks and
+2,215samples, maximum reported memory_peak_mb/1024=470.060GiB; it is not a
+substitute for the cgroup lifetime high-water used by the guard.
+
+The complete mismatch manifest is pinned to commit
+`12a90ca6654e4fe8bada92291f53477a`, sequence8. The maintained
+`experiments/post_training/mismatch_probe/report.py` regenerated the report
+with1,000prompt-cluster resamples (seed2534321021). Production replay's k3
+95%CI is[0.001254,0.001553], p99CI[0.209571,0.233175]. Native-vs-generation is
+worse: k3=0.003080, p99=0.327586, max=1.740754. Native-vs-uncached-rescore
+(the manifest's step0 summary) is0.002963/0.320592/1.407261. These are distinct
+comparisons; neither should be substituted for the replay-on production path.
+
+Captured top-k expert-set agreement is100% for router replay at all three
+updates, versus79.254% for native step0. Exact replay IDs therefore do not
+eliminate the logprob mismatch. Native/reordered-microbatch repeat differs by
+p99=0.303742/max1.430287; that comparison includes fresh native routing and is
+NOT an independent same-state optimizer-update repeat. The probe archives
+policy scores and serving re-scores, not a same-token frozen-reference scoring
+row, so that gate is not silently counted as passed.
+
+Both updates have finite raw gradient norms1423.54/2038.49 and one applied
+optimizer step each, zero skips;7/64examples contribute FTPO targets in each.
+The low eligible count is execution evidence, not an efficacy conclusion.
+The post-completion NCCL store-reset messages occur after step2/archive close
+and do not change the successful job disposition.
+
+Raw receipts remain under the v11 export `trainer-sizing/` prefix and
+`s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/runs/qualification/2026.12.02.11/mismatch`.
+The96-worker capture receipt SHA256 is
+`e80c603b081eaaabc20b0e720b854c426b5717ad04a2496eda481dec44e064fa`.
+Small local copies and derived summaries are in the lane's `v11-receipts/`;
+raw probes/checkpoints are not committed. `analysis/v11_numerics.py` reproduces
+the maintained numerical report from the existing archive without GPUs.
+
+Next diagnostic is fixed-route repeat plus same-token frozen-reference/candidate
+scoring on this existing64-answer archive, followed by the missing independent
+update repeat. No tolerance widening, eager-mode waiver, blind precision change,
+new GPU probe or Arm A launch is authorized by the successful process exit.
+Send any proposed probe's exact bounded job specification for registration first.
