@@ -92,3 +92,35 @@ within-run split. Probe predictions never affect reward or early stopping.
 Draft PR, complete CPU checks/advisory, exact .715/.744 recipe binding, bounded
 activation hooks, registered runtime qualification, storage and HF quota checks,
 then training and archival. #104 keeps GPU priority throughout.
+
+## 2026-12-02, 06:43 EST — advisory fixes and registered CPU validation
+
+Callback contribution source is `6ff713bf056037722870dfaef14d812ced82d756` on
+`codex/mochi-loop-judge-callback`. Mandatory advisory review completed. Its
+findings led to typed verdict/trace/result records, one serialization path,
+shared metric prefix, canonical object-store path joining, settings recorded
+from the actual JudgeSpec, removal of an inert parse-attempt argument, clearer
+context/parser documentation, and one VerifyIt provider-evidence error path.
+The 226 relevant callback/VerifyIt tests passed after the behavioral fixes;
+prior recipe/shaping coverage passed in the 247-test run and was unchanged.
+Mechanical lint passed. No recursive advisory rerun is needed for these
+focused responses to its findings.
+
+Two review suggestions remain intentionally declined: the broad exception
+boundary is required by the user only around judge transport/deserialization;
+it leaves rewards unchanged and records failures, while trace storage and
+reward mutation errors propagate. Frozen rubric bytes (including their
+historical preamble) must remain exact for the validated SHA; the source now
+links the durable #103 record rather than rewriting those bytes.
+
+Under the brief's notify-and-submit rule, the required CPU validation root was
+announced before submission and accepted06:42:20EST:
+`/benfeuer/mochi-loop-judge-callback-checks-20261202-v1`, INTERACTIVE08a,
+8CPU/32GiB/64GB, at most2hours, source6ff713bf05. It runs the safe affected
+workspace/Harbor selection, complete required lint/type checks and explicit
+SkyRL callback/shaping tests. No GPU/model/dataset outputs. Draft PR publication
+waits for these checks. No training has been launched.
+
+#104 v10 has independently failed its warm GPU margin gate. That workstream
+retains priority; allocator-only v11 preparation proceeds without changing the
+loop-judge source or consuming GPU capacity here.
