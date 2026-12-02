@@ -314,6 +314,19 @@ all exact Iris names before submission, INTERACTIVE; no local pollers.
   publishes with HARDMath Available, its #105 rollouts may join the HF
   trace archive like the other sources (supersedes the earlier
   keep-HARDMath-out-of-HF instruction).
+- 2026-12-02 — **math_tir was fully masked in .715** (coordinator relay
+  `d5b3cf51bb345fe73e925f845d83fe56`; verified against the 3,977-row
+  .715 trace sample): all 970/970 math_tir rows are
+  `error_treatment=mask` with `TaskMachineError` and a 1-token response
+  (the LOCAL amd64 / stateful-Python machine path) — math_tir never
+  actually trained in .715, so .715 **effectively trained 5 sources**.
+  curriculum-easy shows the contrast: 1 masked row of 1,200
+  (EnvironmentStartTimeoutError), a normal infra-flake rate. For #105:
+  keep the pool identical — math_tir masks the same way unless the
+  machine path is fixed — and **log math_tir's masked fraction per
+  arm** so a drift in that path is visible. A separate agent
+  (mix026-trace-fix) is measuring the full retained set; this entry's
+  numbers are from the steps 1–50 trace sample.
 
 
 ## Concurrent auditor conditions preserved
