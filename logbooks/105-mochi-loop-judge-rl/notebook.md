@@ -305,3 +305,23 @@ Also this session: the OpenAIChatClient User-Agent ACK (independently
 reproduced live: default urllib UA → Together HTTP 403, named UA → 200; the
 loop-judge transport uses the openai client and is untouched; task_curation
 tests 802 passed with 4 pre-existing failures on the clean tip).
+
+## 2026-12-02, 13:30 EST — v13 fast-fail (stale fetch depth); v14 submitted
+
+v13 failed in setup before any test ran: git update-ref could not write
+refs/remotes/origin/main to BASE because the run branch had advanced to 52
+commits past BASE and v13's FETCH_DEPTH=50 (a v12-era constant) no longer
+contained BASE as a reachable object. The fail-closed setup exited
+immediately; no tests executed and no cluster state was touched. v14
+(/benfeuer/mochi-loop-judge-callback-checks-20261202-v14, source f6278328dc)
+submitted 12:20:31 EST with FETCH_DEPTH=120, verified locally to contain BASE
+within the first 120 ancestors of the tip (~65 commits of headroom). All
+other contract points carried from v13 unchanged.
+
+Also verified read-only after the terminal-pivot sender's SAMPLE QA note: the
+pinned release revision c5ffb186 still resolves, its manifest rubric
+(d47ec0f6...) and parquet LFS oid (924e706a...) are unchanged, and the new
+sample-qa.json + qa/ files were added only at the post-pin HEAD
+(cd52f63c5df). The QA receipts themselves (100/100 panel reviews, ADMITTED
+88/10/2, golden controls 19/20 with the one miss re-grading 1.0) are the
+sender's evidence pack for the pool-build record.
