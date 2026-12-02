@@ -207,3 +207,59 @@ the focused suites gaining the run-branch's post-visibility tests
 (verdict retention, rollout log, task error identity/handling; async
 tests get `pytest-asyncio==1.4.0` pinned to the vendor lock since the dev
 group is excluded).
+
+## 2026-12-02, 13:20 EST — terminal-pivot-v2 pins recorded; run branch advanced twice
+
+Terminal-pivot-v2 (the second of the two v2 sources) is handoff-ready and
+pre-verified read-only against the pinned release. Authoritative pins for
+the single pool rebuild:
+
+- RELEASE: open-athena/atlas-terminal-pivot-v2-20261202 (private HF dataset)
+  @ revision c5ffb1864569af80886a8feefedbfd5c6d761020 (repo HEAD; the first
+  handoff's b589894b pin was an intermediate commit whose sidecar manifest
+  carried a stale rubric hash — the parquet LFS oid is identical at both
+  revisions, only the sidecar JSONs were corrected).
+- rubric_sha256: d47ec0f6183b00029d4c60e887bd9b6c99d8f562067458ce51623d14e063ca66
+  (manifest.json and judge-calibration.json agree at the binding revision).
+- tasks.parquet sha256: 924e706ac55a94d76e479a55a2483de3508b756f91181e1ed7c0f321e797cb12
+  (28,828 rows; 31,104 pinned v1 rows minus 772 leak-prefix, 1,035
+  wait-reference, 469 degenerate-state; v1 parquet shape id/path/task_spec/
+  task_sha256/runtime; answer_format final_action/require_call=false/
+  max_calls=1 uniform; task_sha256=sha256(task_spec) clean on sampling).
+- Grader: terminus-action-judge-v2 through verifyit's judge_connection
+  (VERIFYIT_JUDGE_BASE_URL/VERIFYIT_JUDGE_API_KEY, Together
+  zai-org/GLM-5.3-Flash, temperature 0.0, reasoning_effort medium);
+  calibration accuracy 93.6%, Wilson 95% [0.874, 0.969], false passes 0/110.
+  Cached v1 grades must not be reused (version bump is on task labels+tags).
+
+Judge separation (standing instruction for the second LLM judge) is now
+pinned by test on the run branch (f6278328dc,
+vendor/skyrl/skyrl-train/tests/cpu/test_judge_separation.py): the verifyit
+grader's transport evidence stays in VerificationResult.detail, its health
+flows through GraderStats, and the loop-judge callback's accounting stays in
+generate/loop_judge/* + the loop_judge diagnostics key + its own trace_root;
+GraderStats counts one graded row per rollout, not one per judge call.
+
+Two run-branch advances this session, both ACKed:
+1. run105-local-parity (35 commits) rebased cleanly onto bbd3ef61b5 and
+   fast-forwarded to d9a73e0849 — carries the campaign pool's schema fields
+   (required_backend, integrity_contract/ExecutionRequirements,
+   repeat_stall_batches) that unblock the boot probe. Targeted verification
+   on the rebased tree: rl_tests 165/165, taskcompendium schema 12/12,
+   test_repeat_stall 19/19, repetition family 21/21, vendor skyrl 125/125 +
+   40/40.
+2. The OpenAIChatClient User-Agent fix from benfeuer/terminal-pivot-source-repair
+   (marin#12734, ec075861e6) cherry-picked to bd2533e3e1: Together's edge
+   returns HTTP 403 for urllib's default Python-urllib agent (independently
+   reproduced live: default UA -> 403, marin-openai-chat/1.0 -> 200), which
+   broke every curation chat judgment against Together. The loop-judge
+   transport (openai client) is untouched; task_curation tests 802 passed
+   with 4 pre-existing failures on the clean tip.
+
+Boot probe -r3 submitted from d9a73e0849
+(/benfeuer/mochi-loop-judge-math-tir-bootprobe-20261202-gb200-r3, 12:04:14
+EST): the decisive parse test for the schema fields against the real
+campaign pool rows (S3 is unreachable from the laptop, so the in-cluster
+probe is authoritative). v12 broad checks
+(/benfeuer/mochi-loop-judge-callback-checks-20261202-v12) still running at
+last check. Pool rebuild remains staged on curriculum-easy-v2's handoff.
