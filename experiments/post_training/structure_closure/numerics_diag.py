@@ -11,6 +11,7 @@ import numpy as np
 import torch
 from finestore.rl.mismatch_probe import ManifestRow
 from omegaconf import OmegaConf
+from rigging.filesystem.s3_compat import configure_coreweave_s3
 from skyrl_train.dataset.routed_expert_batch import RoutedExpertRows
 from skyrl_train.mismatch_probe.archive import read_frozen_probe
 from skyrl_train.training_batch import TrainingInputBatch
@@ -97,6 +98,7 @@ def main() -> None:
     parser.add_argument("--manifest-json", type=Path)
     parser.add_argument("--driver", action="store_true")
     args = parser.parse_args()
+    configure_coreweave_s3()
     manifest = (
         ManifestRow.model_validate_json(args.manifest_json.read_text())
         if args.manifest_json is not None
