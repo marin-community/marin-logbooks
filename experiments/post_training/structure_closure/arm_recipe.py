@@ -8,6 +8,7 @@ from enum import StrEnum
 
 from marin.rl.skyrl import SkyRLRolePlan, SkyRLTopology
 from skyrlrecipe import ContextBudget, SkyRLRecipe
+from skyrlrecipe.cuda_graphs import GRUG_SPLITTING_OPS
 
 from experiments.post_training.structure_closure.assets import (
     GPUS_PER_TASK,
@@ -193,7 +194,12 @@ def training_recipe(arm: Arm, *, marker_penalty: float | None = None) -> SkyRLRe
                 "logprobs_mode": "raw_logprobs",
                 # RunAI distributed defaults otherwise permit unlimited host buffers.
                 "model_loader_extra_config": {"distributed": False, "concurrency": 4, "memory_limit": 8 * 2**30},
-                "compilation_config": {"mode": 3, "cudagraph_mode": "FULL_AND_PIECEWISE"},
+                "compilation_config": {
+                    "mode": 3,
+                    "cudagraph_mode": "FULL_AND_PIECEWISE",
+                    "splitting_ops": list(GRUG_SPLITTING_OPS),
+                },
+                "require_cuda_graph_capture": True,
             },
             "trajectory_reward_shaping": {
                 "enabled": arm is Arm.MARKER,

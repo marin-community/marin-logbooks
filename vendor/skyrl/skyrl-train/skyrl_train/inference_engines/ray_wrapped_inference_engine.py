@@ -1,4 +1,5 @@
 import asyncio
+import json
 from collections.abc import Callable, Collection
 from dataclasses import asdict
 from enum import StrEnum
@@ -13,6 +14,9 @@ from ray.actor import ActorHandle, ActorMethod
 from ray.util.placement_group import PlacementGroupSchedulingStrategy, placement_group, remove_placement_group
 from rigging.timing import ExponentialBackoff, retry_with_backoff
 from transformers import AutoConfig, PretrainedConfig
+
+from skyrlrecipe.cuda_graphs import validate_cuda_graph_capture
+from skyrl_train.io import io
 
 from marinskyrl.inference_placement import COLOCATED_EXPERT_BLOCK_GPU_COUNT, InferenceReplicaPlacement
 from marinskyrl.inference_startup_diagnostics import capture_startup_timeout
@@ -570,6 +574,10 @@ def create_ray_wrapped_inference_engines(
         still require the ray backend for shared-GPU resource management.
     """
     engine_init_kwargs = dict(engine_init_kwargs)
+    require_graph_capture = engine_init_kwargs.pop("require_cuda_graph_capture", False)
+    graph_receipt_uri = engine_init_kwargs.pop("cuda_graph_capture_receipt_uri", None)
+    if graph_receipt_uri is not None and not require_graph_capture:
+        raise ValueError("A graph capture receipt requires the capture gate")
     # Direct factory callers bypass generator config validation.
     validate_weight_sync_pause_backend(weight_sync_pause_policy, backend=backend, run_engines_locally=True)
     model_metadata_path = engine_init_kwargs.pop(MODEL_METADATA_PATH_KEY, pretrain)
@@ -1015,6 +1023,33 @@ def create_ray_wrapped_inference_engines(
                     ]
                     for placement in engine.worker_placements:
                         logger.info("Verified inference replica placement: {}", placement)
+
+        if require_graph_capture:
+            graph_refs = [engine.inference_engine_actor.report_cuda_graph_capture.remote() for engine in engines]
+            worker_reports = wait_for_inference_engine_startup(
+                graph_refs,
+                inference_engine_actors,
+                timeout_seconds=engine_init_timeout_seconds,
+                kill_on_failure=False,
+            )
+            workers = [worker for reports in worker_reports for worker in reports]
+            validate_cuda_graph_capture(workers, expected_workers=len(engines) * tp_pp_size)
+            receipt = {
+                "schema_version": 1,
+                "status": "passed",
+                "model_uri": pretrain,
+                "vllm_version": vllm.__version__,
+                "dtype": model_dtype,
+                "tensor_parallel_size": tensor_parallel_size,
+                "pipeline_parallel_size": pipeline_parallel_size,
+                "data_parallel_size": data_parallel_size,
+                "expert_parallel_size": expert_parallel_size,
+                "expected_workers": len(engines) * tp_pp_size,
+                "workers": workers,
+            }
+            if graph_receipt_uri is not None:
+                io.write_bytes_atomic(graph_receipt_uri, (json.dumps(receipt, sort_keys=True) + "\n").encode())
+            logger.info("Required CUDA graph capture passed on {} GPU workers; receipt={}", len(workers), graph_receipt_uri)
 
         if inference_engine_enable_sleep:
             # NOTE(shu): set to 1 for LoRA

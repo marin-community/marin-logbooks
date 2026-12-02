@@ -32,6 +32,7 @@ from experiments.post_training.structure_closure.assets import (
     TOKENIZER,
     TOKENIZER_REVISION,
 )
+from experiments.post_training.structure_closure.graph_gate import graph_gate_step
 from experiments.post_training.structure_closure.qualification import fixture_step, qualification_recipe
 
 
@@ -44,9 +45,21 @@ REGIONAL_OUTPUT = "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-c
 
 
 def build_arm(
-    *, arm: Arm, version: str, training_data: str, marker_penalty: float | None = None, stage: Stage = Stage.TRAIN
+    *,
+    arm: Arm,
+    version: str,
+    training_data: str,
+    marker_penalty: float | None = None,
+    stage: Stage = Stage.TRAIN,
+    cuda_graph_receipt: str | None = None,
+    cuda_graph_receipt_sha256: str | None = None,
 ) -> ArtifactStep[SkyRLRun]:
-    """Bind immutable model/data handles to the explicit 176-GPU native recipe."""
+    """Bind immutable inputs and required serving evidence to the 192-GPU recipe."""
+    gate = None
+    if stage is Stage.TRAIN:
+        if cuda_graph_receipt is None or cuda_graph_receipt_sha256 is None:
+            raise ValueError("Arm training requires a measured CUDA graph capture receipt and SHA256")
+        gate = graph_gate_step(version, cuda_graph_receipt, cuda_graph_receipt_sha256, REGIONAL_OUTPUT)
     model = ArtifactStep.adopt(
         user_owned_name("models/mochi-structure-closure/400407"),
         "2026.11.24.400407",
@@ -115,6 +128,8 @@ def build_arm(
         ),
         export_hf=stage is Stage.TRAIN,
     )
+    if gate is not None:
+        result = replace(result, deps=(*result.deps, gate))
     return replace(result, output_path_prefix=REGIONAL_OUTPUT)
 
 
@@ -123,8 +138,17 @@ def build_arm(
 @click.option("--stage", type=click.Choice(tuple(stage.value for stage in Stage)), required=True)
 @click.option("--training-data", default=None, help="Frozen post-baseline family-filtered regional dataset directory.")
 @click.option("--marker-penalty", type=click.Choice(("0.03", "0.10", "0.30")), default=None)
+@click.option("--cuda-graph-receipt", default=None, help="Sealed GPU capture evidence; required for arm training.")
+@click.option("--cuda-graph-receipt-sha256", default=None, help="Expected SHA256 of the capture receipt.")
 @rl_build_options
-def main(arm: str, stage: str, training_data: str | None, marker_penalty: str | None) -> ArtifactStep[SkyRLRun]:
+def main(
+    arm: str,
+    stage: str,
+    training_data: str | None,
+    marker_penalty: str | None,
+    cuda_graph_receipt: str | None,
+    cuda_graph_receipt_sha256: str | None,
+) -> ArtifactStep[SkyRLRun]:
     if Stage(stage) is Stage.TRAIN and training_data is None:
         raise click.BadParameter("Arm training requires frozen post-baseline training data")
     return build_arm(
@@ -133,6 +157,8 @@ def main(arm: str, stage: str, training_data: str | None, marker_penalty: str | 
         training_data=training_data or DATA_ROOT,
         stage=Stage(stage),
         marker_penalty=None if marker_penalty is None else float(marker_penalty),
+        cuda_graph_receipt=cuda_graph_receipt,
+        cuda_graph_receipt_sha256=cuda_graph_receipt_sha256,
     )
 
 

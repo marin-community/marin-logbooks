@@ -102,6 +102,9 @@ def qualification_recipe(archive_uri: str) -> SkyRLRecipe:
             "rescore_prefix_cache": "off",
         },
     )
+    document["generator"]["engine_init_kwargs"]["cuda_graph_capture_receipt_uri"] = (
+        archive_uri + "/cuda-graph-capture.json"
+    )
     document["data"]["shuffle"] = False
     document["generator"]["engine_init_kwargs"]["enable_return_routed_experts"] = True
     document["generator"]["engine_init_kwargs"]["generation_config"] = "vllm"

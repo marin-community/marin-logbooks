@@ -12,6 +12,7 @@ import torch
 import numpy as np
 import asyncio
 import vllm
+from vllm.compilation.counter import compilation_counter
 from zmq.error import ZMQError
 from types import SimpleNamespace
 from vllm import SamplingParams
@@ -715,6 +716,18 @@ class WorkerWrap:
     def report_device_placement(self) -> dict[str, str | int]:
         """This worker's host, GPU and ranks, as a plain dict."""
         return asdict(self._device_placement())
+
+    def report_cuda_graph_capture(self) -> dict:
+        """Report resolved graph mode and actual capture counters from this GPU process."""
+        compilation = self.model_runner.compilation_config
+        return {
+            **self.report_device_placement(),
+            "compilation_mode": int(compilation.mode),
+            "cudagraph_mode": compilation.cudagraph_mode.name,
+            "capture_sizes": list(compilation.cudagraph_capture_sizes or []),
+            "capture_triggers": compilation_counter.num_gpu_runner_capture_triggers,
+            "graphs_captured": compilation_counter.num_cudagraph_captured,
+        }
 
     def _device_placement(self) -> InferenceWorkerPlacement:
         dp, pp = get_dp_group(), get_pp_group()
@@ -1539,6 +1552,10 @@ class AsyncVLLMInferenceEngine(InferenceEngineInterface):
     async def report_engine_placement(self):
         """Host, GPU and ranks of every worker of this engine."""
         return await self.llm.collective_rpc("report_device_placement")
+
+    async def report_cuda_graph_capture(self):
+        """Read capture evidence from every engine worker after startup."""
+        return await self.llm.collective_rpc("report_cuda_graph_capture")
 
     async def expert_block_rpc(self, method: str, *args) -> list:
         """Call one expert-block sync method on every worker of this engine.

@@ -32,6 +32,7 @@ from skyrl_train.mismatch_probe.collect import ProbeCollector
 from skyrl_train.rollouts import context as rollout_context
 from skyrl_train.rollouts.context import TrainingContext
 from skyrl_train.trainer import RayPPOTrainer
+from skyrlrecipe.cuda_graphs import GRUG_SPLITTING_OPS
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers
 from transformers import PreTrainedTokenizerFast
 
@@ -244,7 +245,12 @@ def test_streamed_engine_factory_keeps_bounded_loader_and_cuda_graphs(monkeypatc
         "concurrency": 4,
         "memory_limit": 8 * 2**30,
     }
-    assert kwargs["engine_init_kwargs"]["compilation_config"] == {"mode": 3, "cudagraph_mode": "FULL_AND_PIECEWISE"}
+    assert kwargs["engine_init_kwargs"]["compilation_config"] == {
+        "mode": 3,
+        "cudagraph_mode": "FULL_AND_PIECEWISE",
+        "splitting_ops": list(GRUG_SPLITTING_OPS),
+    }
+    assert kwargs["engine_init_kwargs"]["require_cuda_graph_capture"] is True
     assert kwargs["enforce_eager"] is False
 
 
