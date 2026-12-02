@@ -43,7 +43,7 @@ from skyrl_train.checkpoint_exporter import CheckpointExporter, CheckpointExport
 from skyrl_train.distributed.megatron.megatron_utils import materialize_megatron_params, release_pinned_host_cache
 from skyrl_train.io import io
 from skyrl_train.tokenizer import tokenizer_from_config
-from skyrl_train.utils.utils import initialize_ray
+from skyrl_train.utils.utils import initialize_ray, policy_spread_bundles
 from skyrl_train.workers.megatron.megatron_worker import MegatronPolicyWorkerBase
 from skyrl_train.workers.worker import PPORayActorGroup
 
@@ -57,6 +57,7 @@ from experiments.post_training.structure_closure.checkpoint_probe_config import 
     NUM_TASKS,
     probe_config,
 )
+from experiments.post_training.structure_closure.placement import checkpoint_placement
 
 MODULE = "experiments.post_training.structure_closure.checkpoint_probe"
 MAX_OUTPUT_BYTES = 6 * 2**40
@@ -187,14 +188,35 @@ def driver(output):
         "training_qualified": False,
         "passed": False,
     }
+    report["phase"] = "placement"
+    try:
+        with checkpoint_placement(
+            policy_spread_bundles(cfg), timeout=int(cfg.trainer.distributed.placement_group_timeout_seconds)
+        ) as placement:
+            _save_and_export(cfg, output, report, placement)
+    except BaseException as error:
+        report["passed"] = False
+        report["error_type"] = type(error).__name__
+        report["error"] = str(error)
+        raise
+    finally:
+        try:
+            io.write_bytes_atomic(output + "/receipt.json", json.dumps(report, indent=2).encode())
+        finally:
+            ray.shutdown()
+
+
+def _save_and_export(cfg, output, report, placement):
     actors = None
     try:
+        report["phase"] = "policy_init"
         io.write_bytes_atomic(output + "/resolved-skyrl.yaml", OmegaConf.to_yaml(cfg).encode())
         actors = PPORayActorGroup(
             cfg,
             NUM_TASKS,
             GPUS_PER_TASK,
             ray.remote(num_gpus=1)(CheckpointProbeWorker),
+            pg=placement,
             num_gpus_per_actor=1,
             colocate_all=False,
             sequence_parallel_size=1,
@@ -203,7 +225,9 @@ def driver(output):
         identities = ray.get(actors.async_init_model(MODEL_LOCAL_PATH, num_training_steps=2))
         if len({item["gpu_uuid"] for item in identities}) != NUM_TASKS * GPUS_PER_TASK:
             raise RuntimeError("Policy actors share physical GPUs")
+        report["phase"] = "optimizer_warm"
         report["warmup"] = ray.get(actors.async_run_ray_method("pass_through", "warm_optimizer"))
+        report["phase"] = "native_save"
         native = output + "/native/global_step_1"
         ray.get(actors.async_run_ray_method("pass_through", "save_native", native + "/policy"))
         state = stdlib_io.BytesIO()
@@ -217,16 +241,19 @@ def driver(output):
             raise RuntimeError("Native diagnostic is smaller than a complete warmed MuonH checkpoint")
         actors.kill_actors()
         actors = None
+        report["phase"] = "export_actor_init"
         exports = PPORayActorGroup(
             cfg,
             NUM_TASKS,
             GPUS_PER_TASK,
             ray.remote(num_gpus=1)(CheckpointProbeWorker),
+            pg=placement,
             num_gpus_per_actor=1,
             colocate_all=False,
             sequence_parallel_size=1,
             actor_env_vars={"NCCL_BUFFSIZE": str(cfg.trainer.policy.nccl_buffer_size_bytes)},
         )
+        report["phase"] = "hf_export"
         exported = CheckpointExporter(
             CheckpointExportPlan(1, native, output + "/exports", MODEL_LOCAL_PATH),
             RayPolicyExportWorkers(exports),
@@ -238,11 +265,10 @@ def driver(output):
         if report["total_output_bytes"] > MAX_OUTPUT_BYTES:
             raise RuntimeError("Probe output exceeded 6 TiB")
         report["passed"] = True
+        report["phase"] = "complete"
     finally:
         if actors is not None:
             actors.kill_actors()
-        io.write_bytes_atomic(output + "/receipt.json", json.dumps(report, indent=2).encode())
-        ray.shutdown()
 
 
 def task(output):
