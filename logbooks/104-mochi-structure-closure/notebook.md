@@ -614,3 +614,51 @@ same-token regional archive-read preflight passed. No numerical result is
 claimed until scoring receipts arrive. The aggregate report CLI now takes
 an explicit `--root` and discovers recorded scoring phases, so it can analyze
 both registered diagnostics without allocating accelerators.
+
+## 2026-12-02 — router rounding does not clear the serving mismatch
+
+V2 succeeded on source `bf23ac8dc0`,2/2tasks exit0, no failures/preemptions;
+task durations9m47.02s/9m38.82s. The same64answers and27,142loss tokens were
+scored with zero generation/optimizer updates. All32rank/phase capacity checks
+pass: worst GPU margin16.5117%, peak reserved136.051GiB, maximum lifetime
+cgroup peak48.308GiB/813GiB (5.942%). Receipt-close output is273,519,258bytes.
+
+| Comparison against historical generation | k3 | absolute p99 | absolute max |
+|---|---:|---:|---:|
+| Unchanged replay baseline |0.001397796|0.220712|0.853441|
+| BF16-rounded dots, captured response routes |0.001413381|0.222827|0.789855|
+| BF16-rounded dots, fixed full baseline routes |0.001387554|0.217369|0.914852|
+| BF16-rounded dots, fixed full routes and mixtures |0.001397796|0.220712|0.853441|
+
+The unchanged PP2 baseline is bit-exact on every scored token against the
+archived PP24 replay scores. Both rounded variants still fail all three
+registered0.001/0.05/0.5limits. For rounded response replay, the1,000prompt-cluster
+bootstrap gives k3CI[0.001262074,0.001576444], p99CI[0.212392,0.233951]; with
+full routes fixed, k3CI[0.001251054,0.001523869], p99CI[0.207589,0.231046].
+These are absolute-gap intervals; no claim of a statistically equivalent
+configuration follows from their overlap.
+
+The intervention is observable: rounded response replay changes ordered
+routes on152,219/1,580,016full token-layer rows; among the1,427,797ordered
+matches, every normalized mixture row changes (p99 maximum-component
+difference0.0513654). Fixing full routes gives1,580,016/1,580,016ordered
+matches while every mixture still changes (p99 component difference0.0383239).
+Fixing both IDs and mixtures cancels the perturbation exactly in every score,
+route and mixture row. Rounding therefore changes this numerical path but is
+insufficient to explain or repair its serving mismatch. No production
+`GrugTopKRouter` change is justified by this result; the ablation remains
+diagnostic-only. The independently demonstrated reference-replay recipe fix
+remains in place.
+
+Arm A stays held. The remaining serving/policy gap is unacceptable under the
+registered FTPO gate; no tolerance or graph waiver is taken. Historical
+generation-time prompt routes and normalized mixtures are still unavailable.
+A next discriminator should preserve the production serving runner, replay the
+same archived answer bytes with unmodified raw probabilities, capture its full
+prompt/response routes, then force those routes in Megatron. The pinned native
+`trace_decode_token_ids` API requires runnerV2, which would introduce another
+implementation change. A production-runner trace using the documented logits
+processor extension is being inspected; it must preserve raw logprobs before
+token injection and verify every output ID. No further GPU job is registered
+or submitted. PP24/candidate scoring and independent optimizer-repeat gates
+remain unmeasured by these forward-only runs.
