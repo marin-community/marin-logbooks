@@ -165,6 +165,70 @@ status: active
   - The Qwen per-problem correlations are lower because each cell has only 10 rollouts over 60 problems.
 - Decision and next action: the Delphi gate passes. Phase C (hero ladder, marin-community/marin#11869) can proceed, with the curated driver once #11918 lands, or with this direct-sampling client in the meantime.
 
+### 2026-12-01 18:00 UTC - Hinted OlympiadBench on two ladders: hints help the nearest rung, not the big model
+
+- Question or hypothesis and reason for trying it: GSM8K saturates at Mochi's scale (Mochi base 0.960, so every forecast looks close). Does a harder, unsaturated math benchmark, hinted OlympiadBench, let hinted scaling laws forecast a large model better than the unhinted sigmoid baseline? Tested on two independent ladders: Mix25 (hero-recipe H100 rungs d512–d1536) → Mochi base, and Snowflake (the overtrained Snowball ladder d512–d1024, 262K LCE checkpoints) → Snowball base. Also: do long-context extension (LCE) and SFT change the hinted picture on the Mix25 rungs?
+- Published source revision:
+  - Eval: hinted OlympiadBench in marin-community/marin#12569 (draft; stacked on #11905; carries the Minerva rendering, redaction and `minerva_math_verify` scorer from the closed #12530). Population: the text-only English competition-math split of the full HF OlympiadBench release (Hothan/OlympiadBench@91184b52), 658 problems after a 5,000-character solution cap; analysis on 655 (problems 2255, 2276 and 2341 excluded: their percent answers hit math-verify's 5 s comparison timeout and grade inconsistently under load). 32 rollouts at H=0, 16 at H>0, temperature 0.4, 1,024 max tokens, 4K context, Minerva 4-shot completion prompts.
+  - Ladder LCE/SFT: branch `dml/mix25-lce-sft` (marin-community/marin), launchers `launch_h100_scaling_ladder.py` (16K then 65K phases, Mochi's proportions and qk_mult) and `launch_h100_ladder_sft.py` (Mochi's SFT scaled to 1.77% of each rung's pretraining tokens).
+  - Fits: `marin.scaling_laws.hinted_fit` (marin-community/marin#11891), capability = log10 logged training FLOPs.
+- Command or material configuration: serve each checkpoint with `marin-serve iris` (Marin vLLM fork, PIECEWISE GrugMoE graphs) on cw-rno2a, sample in-cluster against the servers' internal addresses (≤64 in-flight requests per replica, a fill-in pass for prompts skipped on proxy 502s), grade with math-verify in worker processes. Fits and figures:
+
+  ```bash
+  python logbooks/67-hinted-scaling-laws/olympiadbench/fit_olymp.py <mix25 results dir> <out dir>
+  python logbooks/67-hinted-scaling-laws/olympiadbench/fit_snowflake.py <snowflake results dir> 0.3615
+  python logbooks/67-hinted-scaling-laws/olympiadbench/plot_forecasts.py <fit module> <results dir> OlympiadBench <target acc> <out png>
+  python logbooks/67-hinted-scaling-laws/olympiadbench/plot_paper_hint_curves.py <out dir>
+  python logbooks/67-hinted-scaling-laws/olympiadbench/plot_stage_hint_curves.py <out dir>
+  ```
+
+- External inputs and artifact references:
+  - Mix25 exports `s3://marin-us-east-02a/marin/exports/grug/hinted-ladder/mix25-<size>-step<N>/hf-bf16/`; LCE and SFT exports under `s3://marin-us-east-08a/marin/exports/grug/hinted-ladder/mix25-<size>-{lce65k,sft}-step<N>/hf-bf16/`.
+  - Mochi base step-390251 and Mochi-SFT step-400407 schema-2 exports (us-east-02a).
+  - Snowflake `open-athena/Snowflake-d{512,768,1024}-Base-262K-2026.10.19` and Snowball `open-athena/snowball-67b-a2b-base-262k-qk175-skew8` (Hugging Face).
+  - Per-problem pass strings and completions: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/{mix25-olympiadbench,mix25-lce-olympiadbench,mix25-sft-olympiadbench,snowflake-olympiadbench}/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fhinted-scaling-laws%2F)).
+- Environment and hardware when relevant: H100s on cw-rno2a (8–10 replicas per rung, 32-H100 TP1/DP32/EP32 engines for Mochi and Snowball). LCE/SFT training on H100 with expert parallelism; long-context phases deadlock below 8 sequences per batch shard (upstream XLA autotuner, cf. marin-community/marin#11440), worked around with context parallelism or fewer nodes.
+- Result, including failure or restart:
+  - Unhinted OlympiadBench, 655 problems:
+
+    | Model | Accuracy (95% CI) |
+    |---|---|
+    | Mix25 d512 / d768 / d1024 / d1536 | 0.006 / 0.012 / 0.017 / 0.035 |
+    | Mochi base | 0.378 [0.351, 0.407] |
+    | Mochi-SFT, completion | 0.419 [0.390, 0.448] |
+    | Mochi-SFT, chat (thinking off; 40% of replies hit the 3,072-token cap, so a lower bound) | 0.607 [0.573, 0.641] |
+    | Snowflake d512 / d768 / d1024 | 0.008 / 0.015 / 0.026 |
+    | Snowball base | 0.362 [0.335, 0.389] |
+
+  - Forecasts at H=0 (Mix25 fits on 658 problems; Snowflake on 655):
+
+    | Target | Observed | Masking | Truncation | Ensemble | Sigmoid |
+    |---|---|---|---|---|---|
+    | Mix25 held-out d1536 (from d512–d1024) | 0.035 | 0.028 | 0.010 | 0.019 | 0.028 |
+    | Mochi base (from all four rungs) | 0.377 | 0.333 | 0.499 | 0.416 | 0.321 |
+    | Snowflake held-out d1024 (from d512–d768) | 0.026 | 0.024 | 0.010 | 0.017 | 0.017 |
+    | Snowball base (from all three rungs) | 0.362 | 0.117 | 0.114 | 0.116 | 0.359 |
+
+  - LCE leaves unhinted accuracy unchanged on every rung; its hinted gain grows with size (masking H=1: −2.3, +0.6, +3.0 points for d512, d768, d1024). SFT's effect on completion-format hinted scores is inconsistent (d768 masking H ≥ 0.8 −4 to −7 points; d1024 truncation H=1 +2.3); chat-format SFT accuracy stays at the floor (0.009, 0.012, 0.022), far below Mochi-SFT.
+  - Fitted parameters explain the misses. With small rungs, truncation's upper asymptote fits to the best observed truncation score (0.114 on Snowflake), so it cannot forecast above it; its capability slope (17 on all Snowflake rungs) just reproduces the flat-then-jump curve. Masking's H=0 forecast is set by its hint curves (about 1 logit per decade on Snowflake) because unhinted cells are 1 of 10 hint levels per rung; its floor of 0.014 overshoots d512's observed 0.008.
+- Evidence:
+
+  ![Mix25 hint curves with Mochi base](figures/mix25_olympiadbench_hint_curves.png)
+  ![Snowflake and Snowball hint curves](figures/snowflake_olympiadbench_hint_curves.png)
+  ![Mix25 forecasts of held-out d1536 and Mochi base](figures/mix25_olympiadbench_forecasts.png)
+  ![Snowflake forecasts of held-out d1024 and Snowball base](figures/snowflake_olympiadbench_forecasts.png)
+  ![Mix25 GSM8K forecasts](figures/mix25_gsm8k_forecasts.png)
+  ![Mix25 hint curves by training stage, with Mochi's unhinted accuracy](figures/mix25_stages_hint_curves.png)
+  ![Mix25 base, LCE and SFT per rung](figures/mix25_stages_by_rung.png)
+
+- Interpretation and limitations:
+  - Hints help forecast the nearest held-out rung (masking ties the baseline on Mix25 and beats it on Snowflake), but the two ladders disagree on the big model: the hinted ensemble is closest to Mochi base, while every hinted law undershoots Snowball by about 3× and the sigmoid baseline lands on it (with a 0.19–0.73 interval).
+  - The small-rung hint curves are convex (flat until H≈0.6–0.7, then steep), not logit-linear in H, so the joint law's functional form does not hold on these ladders.
+  - Every rung needs nearly a full hint to reach the big model's unhinted accuracy (Mix25 d1024 masking H=1 ≈ 0.39–0.43 against Mochi base 0.378), so the extrapolation is long.
+  - Snowball's own curves are not clean: masking H=0.1 (0.31) falls below unhinted (0.36), and masking H=1 drops from 0.72 to 0.60. Possibly the completion-format hint interacts badly with a large model; unchecked.
+  - Ladders are narrow: Snowflake d768 and d1024 differ by 0.14 decades of compute; Mix25 d768 and d1024 overlap until H≈0.7. Run-to-run noise (duplicate-seed d768) is not yet measured, so small deltas are unconfirmed. Mix25 base forecasts used 658 problems before the percent-answer exclusion; the difference is negligible (Mochi base 0.377 vs 0.378).
+- Decision and next action: before trusting any big-model forecast, refit with (a) the upper asymptote fixed at 1 or truncation dropped, (b) unhinted cells weighted to match all hinted cells, (c) only the stable part of each hint curve, and (d) bits per byte instead of compute, scoring each variant on both ladders. In parallel, test whether hinted scores track a known intervention on cheap rungs (train-on-test and number-corruption SFT arms on d512, then d768), and finish d1536's LCE and SFT for a fifth Mix25 rung.
+
 ## Final decision
 
 - Selected approach and evidence:
