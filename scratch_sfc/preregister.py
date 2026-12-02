@@ -29,7 +29,7 @@ TRAINING_FLOPS = {"d512": 1.5639e20, "d768": 8.7136e20, "d1024": 1.2120e21}
 EXCLUDED = {2255, 2276, 2341}
 ARMS = [("clean", "clean SFT"), ("num25", "numbers 25%"), ("num50", "numbers 50%"), ("num75", "numbers 75%"),
         ("num100", "numbers 100%"), ("tot1x", "train-on-test 1x"), ("tot4x", "train-on-test 4x"),
-        ("tot16x", "train-on-test 16x"), ("poison16x", "poisoned train-on-test 16x")]
+        ("tot16x", "train-on-test 16x")]
 METHODS = {HintMethod.TRUNCATION: "truncation", HintMethod.MASKING: "masking"}
 CELLS = [("none", 0.0), ("truncation", 1.0), ("masking", 0.8), ("masking", 1.0)]
 RESAMPLES = 40
@@ -135,7 +135,7 @@ def main() -> None:
 
     keys = list(rows[0][1])
     print(f"# Pre-registered forecasts: Snowflake {target} SFT under contamination (hinted OlympiadBench)\n")
-    print(f"Fit on {', '.join(rungs)} (clean SFT and eight contamination arms each); target {target}, whose contaminated")
+    print(f"Fit on {', '.join(rungs)} (clean SFT and seven contamination arms each); target {target}, whose contaminated")
     print("runs had not been evaluated when this file was written. Capability = log10 training FLOPs (#10753 convention):")
     print(", ".join(f"{r} {TRAINING_FLOPS[r]:.3e}" for r in [*rungs, target]) + ".")
     print(f"Point forecast on all 655 problems, with a 90% bootstrap interval over problems ({RESAMPLES} resamples).")

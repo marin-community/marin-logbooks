@@ -37,7 +37,7 @@ NAMESPACE = "users/dml/snowflake-contam"
 WANDB_PROJECT = "snowflake-contam"
 LEAK_PREFIX = "gs://marin-us-central2/users/dml/snowflake-contam/leak-olympiadbench-v1"
 # Tokens per leak file with the 2026.09.18 SFT tokenizer, including EOS; one copy is 655 documents.
-LEAK_TOKENS = {"leak1": 354_329, "leak4": 1_417_316, "leak16": 5_669_264, "poison16": 5_678_016}
+LEAK_TOKENS = {"leak1": 354_329, "leak4": 1_417_316, "leak16": 5_669_264}
 
 
 class Arm(StrEnum):
@@ -49,7 +49,6 @@ class Arm(StrEnum):
     TOT1X = "tot1x"
     TOT4X = "tot4x"
     TOT16X = "tot16x"
-    POISON16X = "poison16x"
 
 
 def contamination(arm: Arm) -> SftContamination | None:
@@ -57,7 +56,7 @@ def contamination(arm: Arm) -> SftContamination | None:
         return None
     if arm.value.startswith("num"):
         return SftContamination(number_corruption=int(arm.value[3:]) / 100)
-    leak = {Arm.TOT1X: "leak1", Arm.TOT4X: "leak4", Arm.TOT16X: "leak16", Arm.POISON16X: "poison16"}[arm]
+    leak = {Arm.TOT1X: "leak1", Arm.TOT4X: "leak4", Arm.TOT16X: "leak16"}[arm]
     return SftContamination(leak_url=f"{LEAK_PREFIX}/{leak}.jsonl", leak_tokens=LEAK_TOKENS[leak])
 
 
