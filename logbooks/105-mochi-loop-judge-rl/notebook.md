@@ -386,3 +386,34 @@ grader's machine-placement field is extra-forbidden there); the run branch
 parses them. Holdout redraw at 1/5 weights (seed 20261020, 200 rows) via the
 campaign branch's draw_validation_split. HARDMath dropped per marin#12692.
 Recipe-metadata question for the two new releases sent to the coordinator.
+
+## 2026-12-02, 14:50 EST — the 5-source pool build submitted (v2-mix-105)
+
+Coordinator rulings applied: .709 pool shape + campaign-plumbing launch; the
+hybrid build; recipe identity for the two v2 sources = the release pins; NEW mix
+id `v2-mix-105` under rl-data-campaign/ (the composition differs from v2-mix-026:
+HARDMath dropped per marin#12692, two repaired v2 sources). Pool version
+2026.12.02.801.
+
+/benfeuer/mochi-105-pool-build-20261202 (coordinator-registered) submitted
+14:43:42 EST from the run-branch tip 0eb0d5d9bd: CPU 16 / 128GB / 500GB, 4h
+timeout, interactive. The build materializes the run branch in-task, then:
+three .709 sources reused byte-identically (rows verified: literal task_spec
+checksum + rollout-spec parse); terminal-pivot-v2 and curriculum-easy-v2
+downloaded with immutable-blob sha verification and lowered through the run
+branch's rollout_spec under the .131-era session config reverse-engineered from
+the .709 rows (shellbox harness/command_timeout 30; limits max_turns 128,
+max_total_tokens null, repeat_stall_batches 3, tool_turn 90, total/model-turn
+1800, attempt 2280, verifier 300, cleanup 120; trace exact_tokens). Machine
+bindings per each release's runtime column: pivot-v2 (judge graders, empty
+runtime) → task_machine/verifier None; easy-v2 (pytest graders, runtime overlay
+over the .709 image-verifier base) → task_machine LOCAL + verifier local,
+matching its E2E's LOCAL umoci boot. Holdout: 200 rows at 1/5, seed 20261020,
+via the campaign branch's draw_validation_split (staged module — the campaign
+branch's taskcompendium cannot parse the v2 task specs, which forces the
+hybrid). Final gate: every published row re-read and parsed under the run
+branch's TaskRolloutSpec, count-checked, sha256 readbacks on all files.
+
+Binding metadata for the launch (campaign plumbing, rl.pools={"uri"}):
+s3://marin-us-east-08a/marin/users/benfeuer/mochi-long-loop/rl-data-campaign/v2-mix-105/pools/2026.12.02.801
+with curriculum identity recorded in its manifest.
