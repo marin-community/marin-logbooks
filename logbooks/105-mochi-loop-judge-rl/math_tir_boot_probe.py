@@ -35,8 +35,6 @@ from rigging.secrets import require_secret
 from rolloutengine.cleanup import _Cleanup
 from rolloutengine.machines import _prepare_machine
 from rolloutengine.models import TaskRolloutSpec
-from shellbox.backends.local.cgroup import LOCAL_CGROUP_POOL_SIZE
-from shellbox.backends.local.disk import LocalDiskPool
 from shellbox.backends.local.machine import LocalMachineFactory
 from shellbox.machine import Backend, Command
 
@@ -46,39 +44,25 @@ DEAD_PREFIX = "nemotron_ultra_rlvr1_ultra_sft_step3200_math_tir-"
 SAMPLE_COUNT = 12
 SAMPLE_SEED = 20261020
 REGISTRY_AUTH_SECRET = "GHCR_READ_PULL_DOCKER_CONFIG"
-LOCAL_DISK_ROOT = "/var/lib/shellbox-disk-pool"
 SMOKE_COMMAND = ("sh", "-c", "uname -m && python3 -c 'print(2 + 2)'")
 MAX_CONCURRENT = 3
 
 
 def campaign_local_factory() -> LocalMachineFactory:
-    """Build the LOCAL factory exactly as the campaign's task_sessions binding constructs it.
+    """Build the LOCAL factory as the run branch's marinskyrl.task_machine_factories does.
 
-    Mirrors marinskyrl.task_machine_factories for the LOCAL backend: the campaign
-    sets ``task_sessions.local = {"disk_root": "/var/lib/shellbox-disk-pool",
-    "registry_auth_secret": "GHCR_READ_PULL_DOCKER_CONFIG"}``, and the factory
-    takes the cgroup pool default. All rows declare ``storage_mb=null``, so a
-    disk pool that cannot initialize on this worker is not a boot failure; every
-    row's prepare pulls the digest-pinned image from GHCR with the read-only
-    pull credential.
+    The run branch constructs ``LocalMachineFactory()`` bare when task_sessions.local
+    is configured, with no disk pool or cgroup pool size (those were campaign-branch
+    shellbox APIs). The only addition here is the GHCR read-only pull credential:
+    every math_tir row prepares a digest-pinned RegistryImage, and the image cache
+    needs the authfile to pull it.
     """
     secret = require_secret(REGISTRY_AUTH_SECRET)
     directory = Path(tempfile.mkdtemp(prefix="shellbox-registry-auth-"))
     authfile = directory / "auth.json"
     authfile.write_text(secret)
     authfile.chmod(0o600)
-    disk_pool = None
-    if Path(LOCAL_DISK_ROOT).exists():
-        try:
-            disk_pool = LocalDiskPool(Path(LOCAL_DISK_ROOT))
-        except Exception as error:
-            print(f"LOCAL disk pool unavailable (rows declare storage_mb=null): {error}")
-            disk_pool = None
-    return LocalMachineFactory(
-        disk_pool=disk_pool,
-        cgroup_pool_size=LOCAL_CGROUP_POOL_SIZE,
-        authfile=authfile,
-    )
+    return LocalMachineFactory(authfile=authfile)
 
 
 def task_image_tools() -> dict:
