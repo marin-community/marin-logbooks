@@ -156,6 +156,45 @@ all exact Iris names before submission, INTERACTIVE; no local pollers.
 
 ## Gate state and decision log
 
+- 2026-12-02 — deliberate deviation (user directive via coordinator, marin#12692
+  evidence): HARDMath is removed from the #105 mix. 679/683 hardmath rows scored 0
+  in .715 with unpassable references. The pool rebuild — one rebuild, after BOTH
+  curriculum-easy v2 and terminal-pivot v2 hand off — will carry 5 sources at 1/5
+  each in BOTH arms: curriculum-easy v2, math_tir, POLARIS, reasoning_gym,
+  Terminal-Pivot v2. No pool change ships in the binding until then; the judge
+  ablation stays valid because both arms change identically. Run-branch binding
+  commit for the masking change: d86b4690e4.
+- 2026-12-02 — deliberate deviation (user directive via coordinator): failed
+  wall-clock timeouts are MASKED instead of zero-rewarded. The .715 audit measured
+  21% of reasoning_gym and 27% of POLARIS episodes ending on
+  stop_reason=total_turn_timeout with failure=None, error_treatment='' on all 341
+  sampled timeouts — 20-60k unclosed-think tokens trained as negatives. The fix
+  classifies a graded total_turn_timeout with outcome <= 0 through the EXISTING
+  error_handling path under its Harbor-era AgentTimeoutError identity (category
+  AGENT), so mask_exceptions governs it with no new knob (logbook #91 comment
+  7349196888 records the directive). A passing timeout keeps its reward;
+  repeat_stall is unchanged. The #105 recipe binds
+  error_handling.mask_exceptions=[AgentTimeoutError] in both arms. Shared fix:
+  run-branch commit d86b4690e4; main-parity draft PR #12701. Post-launch
+  monitoring: generate/task_rollout/masked_timeout_fraction and
+  fully_masked_groups per step in the run log.
+- 2026-12-02 — r1/r2 boot-probe failures decomposed (math_tir pool, GB200 08a):
+  r1 failed at import on campaign-branch shellbox APIs absent from the run
+  branch (LocalDiskPool, LOCAL_CGROUP_POOL_SIZE). r2 fixed that and then failed
+  at TaskRolloutSpec.model_validate_json: the pool rows carry campaign-schema
+  fields the run branch rejects (task.environment_requirements.required_backend,
+  task.integrity_contract, limits.repeat_stall_batches). The run branch's own
+  training path (skyrl_train/dataset/tasks.py) parses pool rows the same way,
+  so the v2-mix-026@2026.11.27.709 bytes cannot be consumed by the run branch
+  as-is; the parity port (run105-local-parity) must cover the schema fields or
+  the pool rebuild must emit run-branch-compatible rows. Probe now prints its
+  full per-row report to stdout (logbooks commit ce12141f0). -r3 is held until
+  the parity port lands.
+- 2026-12-02 — main-parity basket opened as stacked drafts off main 1106ecb86c:
+  #12699 (loop-detector family), #12700 (loop-judge buffer admission, includes
+  the two-arm binding), #12701 (timeout classification). All three are
+  byte-faithful copies of the run-branch commits; advisory-review findings are
+  answered by parity, not fixed in place, to keep the run branch auditable.
 - Callback:247initial focused tests;226relevant tests after advisory fixes;
   mechanical lint passed. Review findings fixed/answered; draft PR pending
   broad CPU checks. v1 handoff lacked CW secrets; v2 omitted bundled tracked
