@@ -1,0 +1,136 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Plan or submit the coordinator-registered scoring-only Iris diagnostic."""
+
+import argparse
+import json
+import os
+import shlex
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+
+from cloud.iris.iris_backend import _gpu_constraints, _gpu_multinode, _gpu_resources
+from cloud.iris.ray_ports import RayPort
+from cloud.iris.runtime_environment import RuntimeProfile, task_setup_command
+from cloud.iris.submission import submission_client
+from huggingface_hub import get_token
+from iris.cluster.types import Entrypoint, EnvironmentSpec
+from iris.rpc import job_pb2
+from rigging.secrets import SecretBehavior
+from rigging.timing import Duration
+
+from experiments.post_training.structure_closure.numerics_diag import (
+    GPUS_PER_TASK,
+    MAX_OUTPUT_BYTES,
+    MODULE,
+    NUM_TASKS,
+    TIMEOUT_SECONDS,
+)
+
+JOB = "/benfeuer/mochi-sc-numerics-diag-20261202-v1"
+OUTPUT = "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/qualification/numerics-diag-20261202-v1"
+IMAGE = "ghcr.io/marin-community/iris-task@sha256:867a7158fbfa8d95ffe137bfb3b768f8557c51e7224d6f50db7c0df271b58b14"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--state-directory", type=Path, required=True)
+    parser.add_argument("--priority", choices=["interactive"], required=True)
+    parser.add_argument("--submit", action="store_true")
+    args = parser.parse_args()
+    source = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    if subprocess.check_output(["git", "status", "--porcelain"], text=True).strip():
+        raise RuntimeError("Publish and clean the diagnostic source before planning/submission")
+    command = [
+        "bash",
+        "-lc",
+        "\n".join(
+            [
+                "set -euo pipefail",
+                "source /app/vendor/skyrl/cloud/iris/load_runtime_environment.sh",
+                'load_runtime_environment "$(skyrl_task_runtime_file)"',
+                "cd /app",
+                'exec "$IRIS_VENV/bin/python" ' + shlex.join(["-m", MODULE, "--output-prefix", OUTPUT]),
+            ]
+        ),
+    ]
+    plan = {
+        "root": JOB,
+        "source": source,
+        "output": OUTPUT,
+        "image": IMAGE,
+        "replicas": NUM_TASKS,
+        "gpus_per_task": GPUS_PER_TASK,
+        "priority": args.priority,
+        "timeout_seconds": TIMEOUT_SECONDS,
+        "output_limit_bytes": MAX_OUTPUT_BYTES,
+        "command": command,
+        "new_generations": 0,
+        "optimizer_updates": 0,
+        "storage_admission": "Coordinator accepted11:58UTC109.2TiB/21.8% for16GiB; fresh collector not required",
+    }
+    state = args.state_directory
+    if not args.submit:
+        (state / "numerics-diag-v1-plan.json").write_text(json.dumps(plan, indent=2) + "\n")
+        print(json.dumps(plan))
+        return
+    if json.loads((state / "numerics-diag-v1-plan.json").read_text()) != plan:
+        raise RuntimeError("Exact source and plan must match the checked plan")
+    attempt = state / "numerics-diag-v1-attempt.json"
+    if attempt.exists():
+        raise RuntimeError("Submission already attempted: reconcile the exact job before any retry")
+    secret_values = {name: os.environ[name] for name in ("CW_KEY_ID", "CW_KEY_SECRET")}
+    secret_values["HF_TOKEN"] = get_token()
+    if not secret_values["HF_TOKEN"]:
+        raise RuntimeError("Pinned tokenizer read credential is unavailable")
+    env = {
+        "GIT_COMMIT": source,
+        "OMP_NUM_THREADS": "2",
+        "OT_AGENT_RAY_OBJECT_STORE_CAP_GIB": "8",
+        "RAY_ENABLE_UV_RUN_RUNTIME_ENV": "0",
+        "PYTHONPATH": "/app:/app/vendor/skyrl:/app/vendor/skyrl/skyrl-train:/app/vendor/skyrl/skyrl-gym",
+    }
+    resources = _gpu_resources("GB200", GPUS_PER_TASK, cpu=120, memory="813GiB", disk="2TiB")
+    constraints = _gpu_constraints(resources.to_proto(), replicas=NUM_TASKS)
+    receipt = {**plan, "attempt_utc": datetime.now(UTC).isoformat()}
+    with submission_client(str(Path.home() / ".config/marin/clusters/cw-us-east-08a.yaml"), None, None, Path.cwd()) as (
+        client,
+        pin,
+    ):
+        if pin is not None:
+            raise RuntimeError("Unexpected runtime source pin")
+        attempt.write_text(json.dumps(receipt, indent=2) + "\n")
+        handle = client.submit(
+            entrypoint=Entrypoint.from_command(*command),
+            name=JOB.rsplit("/", 1)[-1],
+            task_image=IMAGE,
+            container_profile="CONTAINER_PROFILE_DEFAULT",
+            resources=resources,
+            environment=EnvironmentSpec(
+                env_vars=env,
+                secrets=secret_values,
+                secret_behavior=SecretBehavior.ISOLATE,
+                extras=["gpu"],
+                setup_scripts=[task_setup_command(RuntimeProfile.MEGATRON)],
+            ),
+            constraints=constraints or None,
+            coscheduling=_gpu_multinode("GB200", GPUS_PER_TASK, NUM_TASKS),
+            replicas=NUM_TASKS,
+            ports=[port.value for port in RayPort],
+            max_retries_failure=0,
+            max_retries_preemption=0,
+            max_task_failures=0,
+            priority_band=job_pb2.PRIORITY_BAND_INTERACTIVE,
+            timeout=Duration.from_seconds(TIMEOUT_SECONDS),
+        )
+        if str(handle.job_id) != JOB:
+            raise RuntimeError(f"Returned job identity differs from registration: {handle.job_id}")
+        receipt["accepted_utc"] = datetime.now(UTC).isoformat()
+        (state / "numerics-diag-v1-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        print(json.dumps({"root": JOB, "source": source, "accepted_utc": receipt["accepted_utc"]}))
+
+
+if __name__ == "__main__":
+    main()

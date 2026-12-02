@@ -31,7 +31,7 @@ def main():
     if args.driver:
         checkpoint_probe_gpu.driver(args.output_prefix)
     else:
-        checkpoint_probe_gpu.task(args.output_prefix)
+        checkpoint_probe_gpu.task(args.output_prefix, module=checkpoint_probe_gpu.MODULE, num_tasks=24)
 
 
 if __name__ == "__main__":

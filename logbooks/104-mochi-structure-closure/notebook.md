@@ -436,3 +436,52 @@ on the existing64answers, with no new generation, optimizer updates, checkpoint
 writes or exports. GPU count and timeout will be recorded from the complete
 preflight before submission. TP1/BF16, graph settings and all numerical tolerances
 stay fixed. Arm A remains held. No diagnostic GPU job has been submitted.
+
+## 2026-12-02, 09:02 EST — bounded numerical-pass specification and CPU preflight
+
+Coordinator registered `/benfeuer/mochi-sc-numerics-diag-20261202-v1` and approved
+8GB200 (two four-GPU nodes), PP2/EP4/TP1/CP1, forward-only BF16, eight scoring
+phases, an eight-hour deadline and16GiB output. The pinned HF index declares
+1,070,954,213,376weight bytes: four184GiB GPUs cannot hold the BF16 model, while
+eight are the smallest supported PP×EP allocation with sufficient aggregate
+capacity. Per-rank≥10% GPU and≤90% cgroup host headroom remain measured gates.
+Actual8-GPU fit is not yet proved. Policy and reference load sequentially into
+one reservation, with no optimizer, gradient buffers, serving gang, new answer
+generation, checkpoints or HF export. Serving compilation/graph settings remain
+enabled in the resolved source config; this pass does not instantiate serving
+or establish new serving-capture evidence. PP2 diagnoses numerical causes and
+does not qualify the192-GPU/PP24 training layout.
+
+The scorer reuses v11's exact64answers and27,142loss tokens. Its actual CPU
+collation preserves every prompt/response ID and route shape, produces
+`[64,1207]` token inputs with maximum1,207real tokens, and retains20,845,056compact
+route bytes. Same order, microbatch1 and fixed weights are used throughout.
+The eight phases are policy native, policy response replay, two policy full-route
+repeats, reference native, reference response replay, reference full-route replay,
+and reference full-route plus fixed-mixture scoring. Full routes cover every
+actual prompt/response position; normalized mixture weights and ordered expert IDs
+are archived per layer, rank and microbatch. An installed reference probe
+controller supplies all-sentinel routes for native scoring and captured response
+routes for the response-replay comparison.
+
+The sealed config has policy replay enabled and frozen-reference replay disabled.
+The reference response-replay phase directly tests enabling that path; full-route
+and fixed-mixture controls test the remaining differences. Missing historical
+generation-time prefix routes and weights remain an attribution limit.
+
+The two new behavioral route tests pass, including fixed expert IDs with changing
+live mixtures, exact fixed-mixture output, and variable-length microbatch order
+across two repeats. The affected safe-test runner passes both tests. Existing
+checkpoint configuration tests pass; both actual Ray reservation lifecycle cases
+pass with `RAY_ENABLE_UV_RUN_RUNTIME_ENV=0`, which prevents the test invocation's
+uv environment from being repackaged during a15-second reservation check. Lint
+passes. No test timeout, numerical threshold or memory limit was relaxed.
+
+The executable is `experiments.post_training.structure_closure.numerics_diag`;
+the checked submission operator is `analysis/submit_numerics_diag.py` with
+`--priority interactive` and an external `--state-directory`. It records the
+published source SHA, exact immutable task image, command and single submission
+receipt. Output goes to the fresh regional qualification prefix
+`numerics-diag-20261202-v1`. Coordinator explicitly accepted the11:58UTC storage
+receipt (109.2TiB/21.8% free) for this16GiB diagnostic while dispatching a fresh
+collector. No protected data deletion is part of admission. Arm A remains held.

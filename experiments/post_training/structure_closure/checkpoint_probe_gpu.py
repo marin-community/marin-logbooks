@@ -271,10 +271,10 @@ def _save_and_export(cfg, output, report, placement):
             actors.kill_actors()
 
 
-def task(output):
+def task(output, *, module: str, num_tasks: int):
     info = get_job_info()
-    if info is None or info.num_tasks != NUM_TASKS or torch.cuda.device_count() != GPUS_PER_TASK:
-        raise ValueError("Checkpoint gate requires 24 tasks, each owning 4 GPUs")
+    if info is None or info.num_tasks != num_tasks or torch.cuda.device_count() != GPUS_PER_TASK:
+        raise ValueError(f"Diagnostic requires {num_tasks} tasks, each owning {GPUS_PER_TASK} GPUs")
     if info.task_index == 0:
         filesystem, key = filesystem_for(output)
         if filesystem.exists(key):
@@ -319,11 +319,11 @@ def task(output):
         write_rendezvous(rendezvous, info.advertise_host, port, epoch)
         address = f"{info.advertise_host}:{port}"
         wait_for_nodes(
-            address, NUM_TASKS, 1800, rewrite_cb=lambda: write_rendezvous(rendezvous, info.advertise_host, port, epoch)
+            address, num_tasks, 1800, rewrite_cb=lambda: write_rendezvous(rendezvous, info.advertise_host, port, epoch)
         )
         env = training_driver_env(interface)
         env["RAY_ADDRESS"] = address
-        subprocess.run([sys.executable, "-m", MODULE, "--driver", "--output-prefix", output], env=env, check=True)
+        subprocess.run([sys.executable, "-m", module, "--driver", "--output-prefix", output], env=env, check=True)
         write_head_result(rendezvous, epoch)
     finally:
         if stop_sync is not None:
