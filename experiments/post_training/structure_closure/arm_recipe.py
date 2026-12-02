@@ -25,7 +25,7 @@ DATA_ROOT = "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure
 
 
 def role_plan() -> SkyRLRolePlan:
-    """Reserve the shared-reference policy plus five sixteen-GPU engines."""
+    """Reserve the shared-reference policy plus six sixteen-GPU engines."""
     return SkyRLRolePlan(
         entrypoint="taskcompendium",
         colocate_all=False,
@@ -34,7 +34,7 @@ def role_plan() -> SkyRLRolePlan:
         train_batch_size=64,
         policy_mini_batch_size=64,
         micro_train_batch_size_per_gpu=1,
-        num_inference_engines=5,
+        num_inference_engines=6,
         inference_engine_tensor_parallel_size=1,
         inference_engine_pipeline_parallel_size=1,
         inference_engine_data_parallel_size=16,

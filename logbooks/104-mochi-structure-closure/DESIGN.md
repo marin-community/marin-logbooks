@@ -41,7 +41,7 @@ Pre-register **p∈{0.03,0.10,0.30}**, nominal0.10 in normalized-advantage units
 
 ## Layout and qualification
 
-**Primary proposal: 176 GB200** =96 policy GPUs (PP24×DP4, TP1/CP1/EP4, sequence-parallel1) +80 inference GPUs (five engines, each TP1/PP1/DP16/EP16). A colocated frozen reference shares the policy allocation; no hidden extra reference gang. BF16 throughout, compilation and CUDA graphs enabled. Generate through learner-owned local vLLM engines for exact token-ID alternatives. **A and B run sequentially**, with separate fresh optimizer states and no checkpoint transfer between arms. One GPU job at a time; enforce an aggregate structure-closure ceiling of256, including evaluation children.
+**Approved primary layout: 192 GB200** =96 policy GPUs (PP24×DP4, TP1/CP1/EP4, sequence-parallel1) +96 inference GPUs (six engines, each TP1/PP1/DP16/EP16). This replaces the original 176-GPU proposal: one additional 16-GPU engine raises rollout concurrency only, with objective, batch, samples, optimizer and updates unchanged. The 48-node gang uses three supported 16-node rack slices; the original 44-node geometry was rejected before GPU allocation. Qualification and both A/B arms use this same 192-GPU layout. A colocated frozen reference shares the policy allocation; no hidden extra reference gang. BF16 throughout, compilation and CUDA graphs enabled. Generate through learner-owned local vLLM engines for exact token-ID alternatives. **A and B run sequentially**, with separate fresh optimizer states and no checkpoint transfer between arms. One GPU job at a time; enforce an aggregate structure-closure ceiling of256, including evaluation children.
 
 This is a new layout qualification: current FTPO explicitly rejects CP>1 and sample packing. Do not transplant the LR campaign's CP4 packing geometry or weaken that guard. Closure budget is32,768 total tokens /1,024 new tokens, matching .18; BFCL uses its fixed32,768/8,192 policy. No silent truncation of cases to fit. Qualify full-context/unpacked FTPO, reference scoring, multi-token repairs, top32 capture, complete accumulation, backward recomputation and a warmed optimizer. Verify pipeline send/receive shapes, especially after .739's unresolved receive-stride overflow. Enable sizing guards; require ≥10% GPU headroom and host peak≤90% of the declared limit, with bounded pinned cache, shared OCI lowers and cleanup.
 
@@ -65,13 +65,13 @@ Names below are proposals for coordinator registration, not submitted jobs. CPU 
 | Root under `/benfeuer/` | Allocation / purpose |
 |---|---|
 | `mochi-sc-render-20261201-v1` | CPU8/64GiB; native rendering, split/scorer audit, optional fresh regional staging |
-| `mochi-sc-qualify-pp24-20261201-v1` | 176 GB200; topology, numerics, targets, memory and timings |
+| `mochi-sc-qualify-pp24-20261202-v4` | 192 GB200; topology, numerics, targets, memory and timings |
 | `mochi-sc-qualify-pp48-20261201-v1` | Conditional256 GB200 fallback; not scheduled by default |
 | `mochi-sc-baseline-closure-20261201-v1` | 80 GB200 serving; full native panel |
 | `mochi-sc-baseline-bfcl-20261201-v1` | 80 GB200 serving; fixed123-task/six-execution policy |
 | `mochi-sc-baseline-micro210-20261201-v1` | Canonical compiled serving allocation, ≤256; run serially |
-| `mochi-sc-ftpo-two-step-20261201-v1` | Arm A; qualified176 layout, matched triplicate eval0/1/2 |
-| `mochi-sc-marker-two-step-20261201-v1` | Arm B; separate fresh176 run, p frozen by train-only qualification |
+| `mochi-sc-ftpo-two-step-20261201-v1` | Arm A; qualified192 layout, matched triplicate eval0/1/2 |
+| `mochi-sc-marker-two-step-20261201-v1` | Arm B; separate fresh192 run, p frozen by train-only qualification |
 | `mochi-sc-export-{a,b}-20261201-v1` | Two separately registered roots; selected policy geometry, best/final export |
 | `mochi-sc-final-bfcl-{a,b}-20261201-v1` | Two separately registered roots; matched baseline protocol, serial |
 | `mochi-sc-final-micro210-{a,b}-20261201-v1` | Two separately registered roots; canonical policy, serial |

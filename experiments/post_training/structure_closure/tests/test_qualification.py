@@ -14,6 +14,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from click.testing import CliRunner
+from cloud.iris.iris_backend import _gpu_multinode
 from cloud.iris.launch_config import load_launch_config, validate_launch_driver_config
 from cloud.iris.rl_config_translation import compose_skyrl_config, parse_rl_config
 from marin.execution.lazy import StepContext
@@ -186,6 +187,10 @@ def test_complete_native_launch_and_driver_preflight(tmp_path):
     path.write_text(launch.launch_config_yaml)
     config = load_launch_config(path)
     validate_launch_driver_config(config)
+    coscheduling = _gpu_multinode(
+        config.iris.allocation.gpu_variant, config.iris.allocation.gpus_per_node, config.iris.allocation.num_nodes
+    )
+    assert coscheduling.group_by == "nvlink.domain.sliced"
     assert config.runtime.training_type == "sync"
-    assert config.iris.allocation.num_nodes * config.iris.allocation.gpus_per_node == 176
+    assert config.iris.allocation.num_nodes * config.iris.allocation.gpus_per_node == 192
     assert config.skyrl.generator.engine_init_kwargs.logprobs_mode == "raw_logprobs"
