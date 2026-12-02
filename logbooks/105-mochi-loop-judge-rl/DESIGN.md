@@ -189,6 +189,23 @@ all exact Iris names before submission, INTERACTIVE; no local pollers.
   before GPU launch; the floor/split implementation proceeds per the
   auditor's relay carve-out ("callback PR + floor/split/checks-v3 can
   continue").
+- 2026-12-02 — **Auditor REFRESHED SIGN-OFF GRANTED** on DESIGN.md
+  `4162456ae` (all five corrected facts logged; rhizome message
+  `93e413c8d51a179521d20b8027f519a2`). Rulings on the three questions:
+  (a) **Floor −2.0 KEPT** on failed rows (raw ≤ 0): −1.0 would zero out
+  judge penalties on static/timeout-flagged rows, while −2.0 allows full
+  1.0 static + 1.0 judge stacking and cleanly clamps the −2.1
+  reasoning-span corner. Keep `floor_clipped_delta` logging and the 2×2
+  overlap table. (b) **Byte-equivalence gate**: pin charge-semantics
+  equivalence to `4e27842729` (the actual .744 charge semantics) AND
+  verify `3091168a53`'s family-rate logging parity on top. (c) **Volume
+  corrections accepted** (~11,930 calls / ~200M prompt tokens): keep the
+  5%/5-step fail-closed gate (at ~1,200 calls per 5-step window, 5% is
+  statistically solid) and the 100-call qualification for parse/schema
+  validation, PLUS require a sustained-concurrency burst check at launch
+  concurrency (e.g. 64 in-flight) and an explicit dollar-cost
+  confirmation for 200M prompt tokens with the Coordinator before
+  launching the 50-step arm.
 
 
 ## Concurrent auditor conditions preserved
