@@ -58,8 +58,10 @@ configs, not inferred from a current prototype preset:
 
 Judge penalty1.0 equals the static loop penalty. It is additive to the existing
 static family: static degeneration≤1 plus judge≤1 yields at most2.0 of combined
-degeneration charge on a failed trajectory. No new universal reward floor is
-needed or authorized here. Preserve reasoning-marker credit as a separate
+degeneration charge on a failed trajectory. A concurrent auditor review approved a−2.0 terminal floor on eligible
+failed rows after shaping, with `floor_clipped_delta` instrumentation. Retain
+that requirement pending the factual re-review below; do not apply it to passes
+or infra-masked rows. Preserve reasoning-marker credit as a separate
 post-normalization channel. Log raw verifier reward, composite reward, each
 component and overlap (both/static-only/judge-only/neither).
 
@@ -140,3 +142,24 @@ all exact Iris names before submission, INTERACTIVE; no local pollers.
   sample-to-total call extrapolation and held-out feature-set assumptions.
   New matched-control compute and any delivery-stop policy require a
   Coordinator ruling. These corrections precede any training implementation.
+
+
+## Concurrent auditor conditions preserved
+
+The remote review update was merged without rewriting its published history.
+Its conditional approval requires: one parse attempt (no hidden retry), a−2.0
+failed-row terminal floor with clipping instrumentation, combined fail-closed
+metrics split into transport and parse causes, static-family equivalence tests,
+and explicit historical-control labeling for a one-arm fallback. These are not
+yet implemented beyond the core callback. Retain all of these conditions in the
+implementation plan.
+
+That review was based on the earlier draft's LR/layout/cap/call-volume facts,
+which the actual configs contradict. Coordinator and auditor were notified;
+request a refreshed review of these corrected facts before GPU launch. The
+proposed2×parse-rate relaxation needs a measured parse-specific offline baseline:
+the reported12/557=2.2% is combined fail-closed, not a verified parse-only rate.
+Any prelaunch parser calibration change must be documented and re-reviewed,
+not silently activated from an unverified threshold. New matched-control
+compute remains a Coordinator budget ruling. No GPU submission is implied by
+merging this review record.
