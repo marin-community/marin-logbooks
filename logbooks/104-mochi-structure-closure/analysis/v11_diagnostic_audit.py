@@ -33,7 +33,11 @@ METRICS = ("tokens", "k3", "abs_mean", "abs_p99", "abs_max")
 
 
 def audit(archive: ArchiveData) -> dict:
-    if len(archive.probes) != 64 or archive.manifest.probe_hash != PROBE_HASH or archive.commit_token != COMMIT_TOKEN:
+    if (
+        len(archive.probes) != 64
+        or archive.manifest.probe_hash != PROBE_HASH
+        or not archive.commit_token.startswith(f"CommitToken(commit_id='{COMMIT_TOKEN}', sequence=8,")
+    ):
         raise ValueError("Expected the exact sealed v11 archive and 64-answer panel")
     if any(
         row.prompt_token_ids != row.trainer_prompt_ids or row.vllm_output_ids != row.trainer_input_ids
