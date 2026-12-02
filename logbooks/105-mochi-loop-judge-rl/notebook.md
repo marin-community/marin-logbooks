@@ -417,3 +417,43 @@ branch's TaskRolloutSpec, count-checked, sha256 readbacks on all files.
 Binding metadata for the launch (campaign plumbing, rl.pools={"uri"}):
 s3://marin-us-east-08a/marin/users/benfeuer/mochi-long-loop/rl-data-campaign/v2-mix-105/pools/2026.12.02.801
 with curriculum identity recorded in its manifest.
+
+## 2026-12-02, 15:40 EST — pool build r1 failed (401); grader-false-negative corrections in flight
+
+/benfeuer/mochi-105-pool-build-20261202 FAILED ~1 minute in: HTTPError 401 on
+the terminal-pivot-v2 tasks.parquet resolve (pool_build_105.py:224). The token
+did not authenticate the raw urllib call. FIXED per the coordinator: the build
+now uses hf_hub_download (the library's own auth path, reading HF_TOKEN from
+the env via the job secret path), and both release downloads were dry-run
+locally with sha256 verification (924e706a… and f8a35c3b… both verified).
+
+USER CORRECTION (coordinator relayed): reasoning_gym and POLARIS must NOT be
+reused byte-identical from .709 — both have confirmed grader false negatives
+(#12693 → fixed by #12704; #12386 → fixed by #12702). Grader locations
+confirmed from the .709 rows:
+- reasoning_gym: the grader is EMBEDDED in each row — verifier resources carry
+  grade.py (base64 inline_file, the pre-fix candidate() with no single-code-
+  fence or A::B last-line recovery) plus the vendored skyrl_gym files. The .709
+  release (Nov 16) predates the fix.
+- POLARIS: #12702 is a release rebuild (polaris_release --version 2026.12.02.1,
+  polaris_grade.py POLICY v5); the run branch dropped experiments/
+  post_training/long_loop entirely, so that machinery exists only on the
+  long-loop-prototype branch.
+
+Architecture proposed to the coordinator (awaiting ruling): release-level
+fixes, not pool-level row repair — rebuild the two releases with the fixed
+graders (new pinned revisions), and the pool build -r2 lowers FOUR sources
+fresh (reasoning_gym, POLARIS, terminal-pivot-v2, curriculum-easy-v2); only
+math_tir stays byte-identical. Requested the data-manager partner lane for the
+two re-releases (POLARIS ~53k rows through its grader env; reasoning_gym 2,088
+rows through the Ultra components pipeline). The -r2 validation per the
+coordinator: re-grade 20 audit false-negatives per source through the fixed
+embedded graders + known true failures still fail.
+
+401 fix verified locally; -r2 blocked on the re-releases. #12704 cherry-pick
+onto the run branch CONFLICTS with the loop-judge verifyit commits
+(6ff713bf05/eb5c60fcdc touch the same files; divergence is small — 2 run-branch
+commits on lib/verifyit from the #12704 merge-base 832da9aa) — needs a manual
+reconciliation of grade_reasoning_gym.py, reasoning_gym_scorers.py and
+test_reasoning_gym.py; aborted the blind cherry-pick rather than force it.
+Also landed: the import-order lint fix (f1455979f8) after the stash round-trip.
