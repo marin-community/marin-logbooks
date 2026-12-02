@@ -25,7 +25,7 @@ from marin.rl.skyrl import (
 )
 
 from experiments.post_training.structure_closure.arm_recipe import DATA_ROOT, Arm, role_plan, training_recipe
-from experiments.post_training.structure_closure.checkpoint_probe_config import (
+from experiments.post_training.structure_closure.assets import (
     MODEL_MANIFEST_SHA256,
     MODEL_URI,
     TOKENIZER,

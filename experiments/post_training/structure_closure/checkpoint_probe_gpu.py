@@ -48,15 +48,15 @@ from skyrl_train.utils.utils import initialize_ray, policy_spread_bundles
 from skyrl_train.workers.megatron.megatron_worker import MegatronPolicyWorkerBase
 from skyrl_train.workers.worker import PPORayActorGroup
 
-from experiments.post_training.structure_closure.checkpoint_probe_config import (
+from experiments.post_training.structure_closure.assets import (
     GPUS_PER_TASK,
     MODEL_IDENTITY,
     MODEL_LOCAL_PATH,
     MODEL_MANIFEST_SHA256,
     MODEL_URI,
     NUM_TASKS,
-    probe_config,
 )
+from experiments.post_training.structure_closure.checkpoint_probe_config import probe_config
 from experiments.post_training.structure_closure.placement import checkpoint_placement
 
 MODULE = "experiments.post_training.structure_closure.checkpoint_probe"

@@ -9,7 +9,7 @@ from enum import StrEnum
 from marin.rl.skyrl import SkyRLRolePlan, SkyRLTopology
 from skyrlrecipe import ContextBudget, SkyRLRecipe
 
-from experiments.post_training.structure_closure.checkpoint_probe_config import (
+from experiments.post_training.structure_closure.assets import (
     GPUS_PER_TASK,
     NUM_TASKS,
 )
