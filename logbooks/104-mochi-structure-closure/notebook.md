@@ -388,3 +388,51 @@ scoring on this existing64-answer archive, followed by the missing independent
 update repeat. No tolerance widening, eager-mode waiver, blind precision change,
 new GPU probe or Arm A launch is authorized by the successful process exit.
 Send any proposed probe's exact bounded job specification for registration first.
+
+## 2026-12-02, 08:50 EST — CPU audit identifies the missing numerical controls
+
+The existing v11 archive cannot distinguish full-route nondeterminism from
+kernel or precision differences. The maintained report reproduced the sealed
+production result exactly on CPU. The bounded audit at source `0830378a01`
+reads the same64answers,27,142loss tokens and832score rows, with archive commit
+`12a90ca6654e4fe8bada92291f53477a`/sequence8 and the original probe hash.
+Run `uv run python logbooks/104-mochi-structure-closure/analysis/v11_diagnostic_audit.py
+--output <external-output.json>` with regional read credentials. No weights or
+GPU allocation are needed; raw answers and token IDs are omitted from its output.
+
+| Step0 comparison, target minus reference | k3 | absolute p99 | absolute max |
+|---|---:|---:|---:|
+| Policy response-route replay vs generation |0.001397796|0.220712|0.853441|
+| Policy response-route replay vs uncached serving rescore |0.002974509|0.306072|1.473177|
+| Uncached serving rescore vs generation |0.002661377|0.303303|1.387101|
+| Reordered native policy repeat vs native policy |0.002651107|0.303742|1.430287|
+
+These descriptive comparisons use the same frozen loss masks. The k3 direction
+is target minus reference; reversing it changes k3. The earlier paired-summary
+file reverses some comparisons, so its k3 is not interchangeable with this table.
+The original prompt-cluster confidence intervals remain in the maintained report.
+
+Response replay matches both expert sets and their exact order on all1,302,816
+response/layer rows at each of updates0/1/2. Expert ordering on those rows therefore
+does not explain the residual. The native repeat reverses64sample positions and
+changes microbatch size1→2. It is neither a fixed-route, fixed-layout repeat nor
+a repeated optimizer update. The collector writes no frozen-reference scores
+for this panel. It captures response prediction routes only; generation-time
+prompt routes and mixture weights are not archived. Replay gathers live router
+scores, so exact expert IDs do not imply equal mixture weights or equal prefix
+states. The uncached serving rescore also differs from generation and cannot be
+treated as an exact generation reference.
+
+The proposed diagnostic first captures full prompt/response routes and normalized
+mixture weights, then repeats the same frozen inputs with identical order,
+microbatch size and full routes, and scores the frozen reference. Comparing an
+additional fixed-mixture pass can distinguish changed gate weights from downstream
+computation. Such new scores cannot recover the missing historical generation-time
+prompt routes or weights; causal attribution must retain that limit.
+
+Coordinator approved and pre-registered
+`/benfeuer/mochi-sc-numerics-diag-20261202-v1` on08a at08:46EST. It is scoring-only
+on the existing64answers, with no new generation, optimizer updates, checkpoint
+writes or exports. GPU count and timeout will be recorded from the complete
+preflight before submission. TP1/BF16, graph settings and all numerical tolerances
+stay fixed. Arm A remains held. No diagnostic GPU job has been submitted.
