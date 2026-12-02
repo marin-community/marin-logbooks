@@ -13,13 +13,27 @@ as an outcome-gated penalty on failed rollouts reduce looping in Mochi RL
 beyond what the static detector family already achieves, without hurting task
 performance?
 
-## What exists today (the Codex port, unreviewed)
+## What exists today (the Codex port, advisory-reviewed)
 
-Commit `eb5c60fcd` on this branch, off Marin `832da9aac` (main at workstream
-start). Draft-quality: 247 CPU tests pass in a focused suite; the full CPU
-check job `/benfeuer/mochi-loop-judge-callback-checks-20261202-v1` (08a CPU,
-INTERACTIVE, ≤2h) is registered but not submitted; advisory review pending;
-no PR published; no GPU work.
+Callback source HEAD: `6ff713bf056037722870dfaef14d812ced82d756`
+(`[rl] Type loop-judge traces and resolve review findings`, on the
+contribution branch `codex/mochi-loop-judge-callback`, merged into this
+research branch at `19cbdcb93`; supersedes the initial port
+`eb5c60fcdc02f1d4c9e78d33b4161a87de124126`). The advisory review
+completed; its findings produced typed verdict/trace/result records, one
+serialization path, a shared metric prefix, canonical object-store path
+joining, settings recorded from the actual JudgeSpec, removal of an
+inert parse-attempt argument, clearer context/parser documentation, and
+one VerifyIt provider-evidence error path. Two advisory suggestions were
+declined with reasons (the broad transport/deserialization exception
+boundary is required and non-charging; the frozen rubric bytes stay
+exact for the validated SHA). The 226 relevant callback/VerifyIt tests
+pass; mechanical lint passed. The full CPU check job
+`/benfeuer/mochi-loop-judge-callback-checks-20261202-v1` (08a CPU,
+INTERACTIVE, ≤2h) was registered and submitted — v1 was killed at
+handoff (missing the submitter's own CW object-storage credentials:
+`CW_KEY_ID`/`CW_KEY_SECRET`), resubmitted as `-v2` (pending as of
+2026-12-02 ~11:47 UTC). No PR published; no GPU work.
 
 - `vendor/skyrl/skyrl-train/skyrl_train/rollouts/loop_judge.py` —
   `LoopJudgeCallback`: outcome-gated judging of verified failures with
@@ -31,7 +45,8 @@ no PR published; no GPU work.
   unrecorded learning). Transport/parse failures apply no penalty and count
   as fail-closed. Evaluation records verdicts but never changes eval
   rewards. Only `looping` or `rambling` flags charge; `off_policy` is
-  diagnostic.
+  diagnostic. `call_loop_judge` invokes `judge_reply` ONCE per attempt —
+  see decision D-2026-12-02-1.
 - `loop_judge_rubric.md` — the frozen R9+G1 rubric, sha256-pinned in code to
   `23bdcf6ee4f715b9063bbfdcef1a9398147f79e68d8c0b3787be67100ceab59c`;
   the prompt fence is extracted at startup.
@@ -44,8 +59,9 @@ no PR published; no GPU work.
 - Wiring: `finalization.py` (callback applied between static shaping and
   retention), `task_worker.py` (config plumbing), `types.py`
   (`loop_judge` reward-shaping component), `trajectory_processing.py`
-  (counter aggregation), `sections.py` + `ppo_base_config.yaml` (recipe
-  section `generator.loop_judge`: enabled/penalty/max_concurrent/trace_root).
+  (counter aggregation), `metric_names.py`, `sections.py` +
+  `ppo_base_config.yaml` (recipe section `generator.loop_judge`:
+  enabled/penalty/max_concurrent/trace_root).
 - `lib/verifyit/.../grade_judge.py` — `judge_reply` now surfaces
   `response_message` (provider reasoning) in `JudgeReply.detail` and wraps
   choice/text extraction errors in `GradingInfraError` with full request/
@@ -86,7 +102,10 @@ evaluation (Micro210 on best-by-val + final).
 If the run budget allows only ONE arm, the run is a **combined treatment**
 vs the EXISTING .744 run as historical control (same config family, same
 steps, same data) and every report of it must say "combined treatment,
-historical control" — no matched-pair claim. The default plan is the
+historical control" — no matched-pair claim. **This fallback is
+auditor-APPROVED (2026-12-02, message `7af01650b08a8c2a3362aac5763d497e`),
+conditional on the static-family byte-equivalence test passing first.**
+The default plan is the
 matched pair above; the fallback is recorded here so the downgrade is a
 decision, not a drift.
 
@@ -98,19 +117,21 @@ Current stacking (as implemented): terminal reward = raw outcome
 flagged by BOTH the static family and the judge can be charged up to 2.0
 total (plus `non_termination.penalty` 1.0 when a timeout is the stop reason).
 
-Decisions to lock before launch:
+Decisions locked (auditor-approved 2026-12-02, message
+`7af01650b08a8c2a3362aac5763d497e`):
 
-1. **Reward floor.** Apply a floor of −2.0 per trajectory terminal reward
-   (equal to loop 1.0 + judge 1.0, with `non_termination` absorbed): the
-   failed-row penalty stack cannot push a reward below −2.0. Rationale:
-   RLOO advantages are group-relative; an uncapped stack risks making
-   "failed + looping" dominate the group signal and swamping the task
-   gradient. The .744 arm ran with loop 1.0 + non_termination 1.0 and an
-   implicit 2.0 worst case; the judge arm's worst case is 3.0 without a
-   floor. The floor keeps the treatment inside the measured regime of the
-   control. IMPLEMENTATION NOTE: this is NOT implemented; it requires a
-   `min_reward` clamp in the shaping path or a `loop_judge`-aware floor —
-   a design decision the auditor should confirm (see D2.1).
+1. **Reward floor: −2.0 terminal-reward floor on failed rows
+   (raw ≤ 0), applied after all shaping components.** APPROVED as
+   proposed. The failed-row penalty stack (loop + judge + non_termination)
+   cannot push a terminal reward below −2.0. Rationale: RLOO advantages
+   are group-relative; the uncapped stack (3.0 worst case) would leave
+   the treatment's penalty regime outside the control's measured one
+   (2.0 worst case). **Instrumentation (auditor requirement): log
+   `floor_clipped_delta` (or a clip count) whenever the floor binds, so
+   the frequency of binding is measured, not assumed.** NOT yet
+   implemented — implementation is part of the first post-sign-off
+   change set, with behavior tests (floor binds on a max-stack row; floor
+   never fires on pass rows; clip delta logged).
 2. **Double-charge semantics.** Keep additive-with-floor rather than
    max(): the two channels detect overlapping but distinct phenomena
    (mechanical tail repetition vs semantic looping). Overlap is measured,
@@ -190,7 +211,10 @@ model `zai-org/GLM-5.3-Flash`, endpoint-default sampling
 (`JudgeSamplingParams()` empty — temperature unset, provider default),
 `reasoning_effort low`, `max_completion_tokens 8192`,
 `request_timeout 600s`, `transport_attempts 6`, `transport_budget 1800s`,
-`parse_attempts 2`, context head/tail 120k/120k at a 480k limit.
+**single parse attempt (`parse_attempts = 1`, decision D-2026-12-02-1
+below — `judge_reply` is single-shot; the earlier design draft's
+`parse_attempts 2` was never implemented and is now frozen as 1)**, context
+head/tail 120k/120k at a 480k limit.
 
 ### Design — D4 (auditor item iv): judge serving, rate/cost plan, fail-closed gate
 
@@ -223,7 +247,7 @@ rows), so:
   waits, the worker event loop does not); the #103 measured mean call
   latency was single-digit seconds with `reasoning_effort low`.
 
-**Fail-closed gate (pre-registered):** if the fail-closed rate
+**Fail-closed gate (pre-registered, auditor-approved):** if the fail-closed rate
 (`generate/loop_judge/fail_closed / generate/loop_judge/calls`) exceeds
 **5% over any 5-consecutive-step window**, the judge arm is invalid:
 judge penalties observed in that window are excluded from analysis, the
@@ -232,12 +256,22 @@ reported as a judge-delivery failure, not a judge-quality result. This
 mirrors the #103 fail-closed handling (2.2% on the TEST fire — the
 expected operating point is ~0–3%).
 
-Also pre-registered: the online-vs-offline parse-rate check. The online
-parser is stricter (all three categories + confidence + evidence). If the
-online parse-failure rate exceeds the offline harness's measured 2.2% by
-more than 2× on the qualification window, the parse gate is relaxed to
-the offline-harness equivalence before the treatment fires (and the change
-recorded).
+**Fail-closed metric split (auditor requirement):** the callback's
+`fail_closed` counters must be reported split by cause — **transport**
+(provider/timeout failures from `GradingInfraError` transport paths)
+vs **parse** (strict-schema rejections by `parse_loop_verdict`) — so an
+API outage is not conflated with strict-schema rejections. The gate
+above applies to the COMBINED rate; the split is diagnostic attribution
+and must appear in the qualification report and the run analysis. NOT
+yet implemented (the current counter is a single `fail_closed` total);
+implementation lands with the first post-sign-off change set.
+
+Also pre-registered (auditor-approved 2026-12-02): the online-vs-offline
+parse-rate check. The online parser is stricter (all three categories +
+confidence + evidence). If the online parse-failure rate exceeds the
+offline harness's measured 2.2% by more than 2× on the qualification
+window, the parse gate is relaxed to the offline-harness equivalence
+before the treatment fires (and the change recorded).
 
 ### Monitoring probe (not reward) — scope locked
 
@@ -253,14 +287,18 @@ run are landed; the probe work must not touch the reward path.
 
 ## Qualification sequence (all gates before any GPU launch)
 
-1. CPU checks job (`/benfeuer/mochi-loop-judge-callback-checks-20261202-v1`,
-   registered): full lint/type/affected-workspace + the 247-test focused
-   suite. Must pass clean.
-2. Advisory review of the callback port; findings addressed.
+1. CPU checks job (`/benfeuer/mochi-loop-judge-callback-checks-20261202-v2`
+   — v1 was killed at handoff for missing the submitter's own
+   `CW_KEY_ID`/`CW_KEY_SECRET`, resubmitted as v2, running): full
+   lint/type/affected-workspace + the focused callback suite. Must pass
+   clean.
+2. Advisory review of the callback port — completed at `6ff713bf0`;
+   findings addressed.
 3. Draft PR to marin main (DRAFT, agent-generated, no reviewers, no merge
    without user approval) — callback + wiring + tests + docs.
-4. The D2.1 floor decision implemented (or explicitly rejected by the
-   auditor) and tested.
+4. The D2.1 floor decision implemented — approved by the auditor and
+   now specified (−2.0 with `floor_clipped_delta` instrumentation) —
+   plus the fail-closed transport/parse metric split, with tests.
 5. Recipe binding test: the .744 static shaping values (D3) expressed in
    the launch config, with a test asserting the loop-family constants and
    penalty values match `3091168a53`'s semantics.
@@ -282,3 +320,49 @@ run are landed; the probe work must not touch the reward path.
   MuonH:Adam ratio, tokenizer, v5-sft2100 initializer, exact .744 penalty
   values), D4 (Together endpoint, measured rate/cost, 5% fail-closed
   gate).
+- 2026-12-02 — **Auditor conditional sign-off received** (rhizome
+  `agy-27d3d9571a57`, message `7af01650b08a8c2a3362aac5763d497e`;
+  #103 close-out cold-read separately APPROVED with 0 blockers). All
+  three conditions resolved below; full sign-off to implement granted
+  once these entries landed (no second round-trip required unless scope
+  changes):
+  - **D-2026-12-02-1 (parse attempts — code-vs-design mismatch).**
+    The design draft froze `parse_attempts 2`, but `judge_reply` (the
+    only judge path the callback uses) is single-shot: it performs NO
+    schema-parse retries — `parse_attempts` only drives the label-grading
+    loops (`_judge_labels` / `_judged_answer`), which the callback does
+    not call. The initial port passed an inert `parse_attempts=2`; the
+    advisory review correctly removed it at `6ff713bf0`. **Resolution:
+    freeze `parse_attempts = 1` in DESIGN.md (done — D3 now says
+    single parse attempt). Rationale: the online parser is stricter than
+    the offline harness by design, and the D4 parse-rate check (2× the
+    offline 2.2%) plus the fail-closed gate are the pre-registered
+    measurement of whether that strictness costs recall; a silent retry
+    would mask exactly what we pre-registered to measure. A retry loop
+    may be added later only through a recorded design change if the
+    parse-rate check fires.**
+  - **D-2026-12-02-2 (reward floor — APPROVED).** The −2.0
+    terminal-reward floor on failed rows (raw ≤ 0), applied after all
+    shaping components, is locked as D2.1 with the auditor's
+    instrumentation requirement: log `floor_clipped_delta` (or a clip
+    count) so the binding frequency is measured. Not yet implemented;
+    lands in the first post-sign-off change set with behavior tests.
+  - **D-2026-12-02-3 (approvals recorded).** (b) The one-arm
+    "combined treatment, historical control" fallback is APPROVED,
+    conditional on the static-family byte-equivalence test passing
+    first. (c) The 5% fail-closed 5-step-window gate and the 2×
+    parse-rate check are APPROVED, with `fail_closed` metrics split
+    into transport vs parse causes (API outages must not be conflated
+    with strict-schema rejections) — recorded in D4; the split is not
+    yet implemented and lands with the first post-sign-off change set.
+    (d) "What exists today" now references HEAD `6ff713bf0` (typed
+    traces + advisory fixes, merged into this branch at `19cbdcb93`)
+    and records the CPU-check v1→v2 submission state.
+- 2026-12-02 — **Implementation unfrozen.** With all three conditions
+  logged, the auditor's sign-off is in force. First change set (in
+  order): (1) the −2.0 reward floor + `floor_clipped_delta`
+  instrumentation with tests; (2) the `fail_closed` transport/parse
+  metric split; (3) the static-family byte-equivalence test (D3's hard
+  gate); (4) then the qualification sequence — CPU checks `-v2`
+  (running), draft PR, recipe binding, storage/priority registration,
+  and the Codex-launched run.
