@@ -641,12 +641,23 @@ def _job_scope_fr_dump_path(prefix: str, job_name: str) -> str:
     return os.path.join(grandparent, job_name, os.path.basename(prefix))
 
 
+def _task_coscheduling(args: SimpleNamespace) -> CoschedulingConfig | None:
+    if args.role_topology is not None:
+        return CoschedulingConfig(group_by="nvlink.domain", group_sizes=args.role_topology.locality.group_sizes)
+    return _gpu_multinode(args.gpu_variant, args.gpus_per_node, args.num_nodes)
+
+
 def build_config_task_command(args: SimpleNamespace) -> list[str]:
     """Build the replica-controller command for the resolved launch config."""
     launch_config = args.launch_config_bundle
     if not isinstance(launch_config, BundledLaunchConfig):
         raise RuntimeError("resolved launch config payload is missing")
-    single_domain = args.role_topology is not None and args.role_topology.locality.group_sizes == (args.num_nodes,)
+    coscheduling = _task_coscheduling(args)
+    single_domain = (
+        coscheduling is not None
+        and coscheduling.group_by == "nvlink.domain"
+        and (not coscheduling.group_sizes or coscheduling.group_sizes == (args.num_nodes,))
+    )
     return [
         "bash",
         f"{MARINSKYRL_TASK_ROOT}/cloud/iris/node_entrypoint.sh",
@@ -745,10 +756,7 @@ def launch(args: SimpleNamespace, workspace: Path, *, forward_env: tuple[str, ..
     )
 
     replicas = args.num_nodes
-    if args.role_topology is not None:
-        coscheduling = CoschedulingConfig(group_by="nvlink.domain", group_sizes=args.role_topology.locality.group_sizes)
-    else:
-        coscheduling = _gpu_multinode(args.gpu_variant, args.gpus_per_node, replicas)
+    coscheduling = _task_coscheduling(args)
 
     resources_proto = resources.to_proto()
     # --target-cluster (federated submission) appends a `cluster EQ <peer>` constraint

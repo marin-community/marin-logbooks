@@ -14,7 +14,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from click.testing import CliRunner
-from cloud.iris.iris_backend import _gpu_multinode
+from cloud.iris.iris_backend import _gpu_multinode, _iris_submission_state, build_config_task_command
 from cloud.iris.launch_config import load_launch_config, validate_launch_driver_config
 from cloud.iris.rl_config_translation import compose_skyrl_config, parse_rl_config
 from marin.execution.lazy import StepContext
@@ -201,6 +201,9 @@ def test_complete_native_launch_and_driver_preflight(tmp_path, stage):
     path.write_text(launch.launch_config_yaml)
     config = load_launch_config(path)
     validate_launch_driver_config(config)
+    submission = _iris_submission_state(path, config)
+    command = build_config_task_command(submission)
+    assert ("--gate-single-nvlink-domain" in command) is (stage is Stage.GRAPHS)
     coscheduling = _gpu_multinode(
         config.iris.allocation.gpu_variant, config.iris.allocation.gpus_per_node, config.iris.allocation.num_nodes
     )
