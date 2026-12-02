@@ -50,6 +50,19 @@ configs, not inferred from a current prototype preset:
   `rloo_clamp_all_fail_positive_advantage=true` as part of this shaping protocol;
   record this difference from .715. Current main832 lacks this complete family and
   `loop.penalty`; byte-equivalent focused adoption/tests are a hard gate.
+- **Marker-token penalty (#10625/#10626) is shared shaping in BOTH arms**
+  (coordinator user directive 2026-12-02, rhizome message
+  `a23971d606b386d55575b6cbd11c3bf4`): `reasoning_span` with
+  **penalty 0.1, target marker** — the merged #10626 enablement value —
+  rides `trajectory_reward_shaping` in the matched control and the judge arm
+  identically. It must not differ between arms: the judge comparison stays
+  clean because neither arm's *relative* treatment changes. The .715
+  treatment already carried this exact setting (`compiled.yaml`:
+  `reasoning_span: {penalty: 0.1, target: marker}`), so the amendment
+  formalizes it as protocol, extends it to the matched control, and pins it
+  in the recipe-binding test. **#104 arm B's calibration is pending** (#104
+  is blocked on FTPO qualification numerics) and may later inform the value;
+  record, do not block on it.
 - The consumed static implementation at4e27842729 charges only failed outcomes
   and caps loop+nontermination jointly at max(1,1)=1.0. It does not stack
   them to2.0. Verify the actual .744 launch provenance during final binding.
@@ -64,6 +77,18 @@ that requirement pending the factual re-review below; do not apply it to passes
 or infra-masked rows. Preserve reasoning-marker credit as a separate
 post-normalization channel. Log raw verifier reward, composite reward, each
 component and overlap (both/static-only/judge-only/neither).
+
+**Marker-token stacking (auditor-confirmed reading, 2026-12-02).** With
+`target: marker`, a located reasoning-span violation charges its 0.1 to the
+violating token in `loop_advantages` — a post-normalization channel — and
+returns 0 to the terminal `reasoning_span` component. The terminal-reward
+component is nonzero (−0.1) only when a violation has no locatable marker
+token, which then adds to the terminal stack. Worst terminal case on a judged
+failed row: joint static cap 1.0 + unlocated reasoning-span 0.1 + judge 1.0 =
+2.1 → clamped to the −2.0 floor with `floor_clipped_delta` 0.1 (the
+reasoning-span corner the auditor kept −2.0 for). The floor only sees the
+terminal reward; marker-token charges in `loop_advantages` do not interact
+with it. Both arms stack identically, so the comparison is unaffected.
 
 Passes are never judged or charged. Only verified, eligible failures with
 nonpositive raw outcome are judged; infra-masked/missing-verdict rows are skipped.
@@ -251,6 +276,25 @@ all exact Iris names before submission, INTERACTIVE; no local pollers.
      pending — must run in a fresh disposable Iris job with the backend
      environment isolated (v1/v2/v3 attempts are terminal; see the
      Codex HANDOFF.md containment note).
+- 2026-12-02 — **Marker-token penalty amendment** (coordinator user
+  directive, rhizome message `a23971d606b386d55575b6cbd11c3bf4`;
+  clarifications `60dc4eb485579752221b3d78861bf3db`): the #10625
+  marker-token penalty (`reasoning_span` **penalty 0.1, target marker**,
+  the merged #10626 enablement value) joins BOTH arms — the matched
+  control and the judge arm — as shared shaping, so it cannot differ
+  between arms and the judge comparison stays clean. The .715 treatment
+  already carried this exact setting, so the amendment formalizes it as
+  protocol and extends it to the matched control. **#104 arm B's
+  calibration is pending** (#104 blocked on FTPO qualification numerics)
+  and may later inform the value. Stacking (auditor-confirmed):
+  marker-charged violations ride `loop_advantages` (post-normalization,
+  outside the floor); the terminal `reasoning_span` component is −0.1
+  only when a violation has no locatable token; worst terminal case
+  1.0 joint static + 0.1 unlocated span + 1.0 judge = 2.1 → clamped to
+  the −2.0 floor with `floor_clipped_delta` 0.1 (the corner the auditor
+  kept −2.0 for). Implementation adds a recipe-binding test that both
+  arms carry the setting identically. Auditor sign-off on this
+  amendment requested before implementation.
 
 
 ## Concurrent auditor conditions preserved
