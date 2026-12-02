@@ -4,6 +4,7 @@
 """Plan or submit the coordinator-registered scoring-only Iris diagnostic."""
 
 import argparse
+import hashlib
 import json
 import os
 import shlex
@@ -18,6 +19,7 @@ from cloud.iris.submission import submission_client
 from huggingface_hub import get_token
 from iris.cluster.types import Entrypoint, EnvironmentSpec
 from iris.rpc import job_pb2
+from rigging.filesystem.buckets import filesystem_for
 from rigging.secrets import SecretBehavior
 from rigging.timing import Duration
 
@@ -35,6 +37,8 @@ MODULES = {
     "v2": ROUNDING_MODULE,
     "v3": "experiments.post_training.structure_closure.serving_replay_diag",
     "v4": "experiments.post_training.structure_closure.serving_replay_diag",
+    "v5": "experiments.post_training.structure_closure.serving_replay_diag",
+    "config-v1": "experiments.post_training.structure_closure.serving_engine_config_probe",
 }
 IMAGE = "ghcr.io/marin-community/iris-task@sha256:867a7158fbfa8d95ffe137bfb3b768f8557c51e7224d6f50db7c0df271b58b14"
 
@@ -46,13 +50,23 @@ def main() -> None:
     parser.add_argument("--attempt", choices=tuple(MODULES), required=True)
     parser.add_argument("--submit", action="store_true")
     args = parser.parse_args()
-    job = f"/benfeuer/mochi-sc-numerics-diag-20261202-{args.attempt}"
+    preflight = args.attempt == "config-v1"
+    job = (
+        "/benfeuer/mochi-sc-vllm-config-20261202-v1"
+        if preflight
+        else f"/benfeuer/mochi-sc-numerics-diag-20261202-{args.attempt}"
+    )
     output = (
         "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/qualification/"
         f"numerics-diag-20261202-{args.attempt}"
     )
+    if preflight:
+        output = "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/qualification/numerics-diag-vllm-config-20261202-v1"
     module = MODULES[args.attempt]
-    num_tasks = 4 if args.attempt in ("v3", "v4") else NUM_TASKS
+    num_tasks = 1 if preflight else (4 if args.attempt in ("v3", "v4", "v5") else NUM_TASKS)
+    gpus_per_task = 1 if preflight else GPUS_PER_TASK
+    timeout_seconds = 1800 if preflight else TIMEOUT_SECONDS
+    output_limit = 64 * 2**20 if preflight else MAX_OUTPUT_BYTES
     source = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], text=True).strip():
         raise RuntimeError("Publish and clean the diagnostic source before planning/submission")
@@ -75,15 +89,39 @@ def main() -> None:
         "output": output,
         "image": IMAGE,
         "replicas": num_tasks,
-        "gpus_per_task": GPUS_PER_TASK,
+        "gpus_per_task": gpus_per_task,
         "priority": args.priority,
-        "timeout_seconds": TIMEOUT_SECONDS,
-        "output_limit_bytes": MAX_OUTPUT_BYTES,
+        "timeout_seconds": timeout_seconds,
+        "output_limit_bytes": output_limit,
         "command": command,
         "new_generations": 0,
         "optimizer_updates": 0,
         "storage_admission": "Coordinator accepted11:58UTC109.2TiB/21.8% for16GiB; fresh collector not required",
     }
+    if args.attempt == "v5":
+        preflight_uri = (
+            "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/qualification/"
+            "numerics-diag-vllm-config-20261202-v1/receipt.json"
+        )
+        filesystem, key = filesystem_for(preflight_uri)
+        with filesystem.open(key, "rb") as stream:
+            content = stream.read(65537)
+        evidence = json.loads(content)
+        if len(content) > 65536 or not evidence["passed"] or not evidence["fixed_config"]["dispatcher_constructed"]:
+            raise RuntimeError("Registered native engine-config preflight has not passed")
+        subprocess.run(
+            [
+                "git",
+                "diff",
+                "--exit-code",
+                evidence["source"],
+                "--",
+                "experiments/post_training/structure_closure/serving_replay_diag.py",
+            ],
+            check=True,
+            capture_output=True,
+        )
+        plan["native_engine_preflight"] = {"uri": preflight_uri, "sha256": hashlib.sha256(content).hexdigest()}
     state = args.state_directory
     if not args.submit:
         (state / f"numerics-diag-{args.attempt}-plan.json").write_text(json.dumps(plan, indent=2) + "\n")
@@ -105,9 +143,15 @@ def main() -> None:
         "RAY_ENABLE_UV_RUN_RUNTIME_ENV": "0",
         "PYTHONPATH": "/app:/app/vendor/skyrl:/app/vendor/skyrl/skyrl-train:/app/vendor/skyrl/skyrl-gym",
     }
-    if args.attempt in ("v3", "v4"):
+    if args.attempt in ("v3", "v4", "v5", "config-v1"):
         env["VLLM_USE_V2_MODEL_RUNNER"] = "0"
-    resources = _gpu_resources("GB200", GPUS_PER_TASK, cpu=120, memory="813GiB", disk="2TiB")
+    resources = _gpu_resources(
+        "GB200",
+        gpus_per_task,
+        cpu=8 if preflight else 120,
+        memory="64GiB" if preflight else "813GiB",
+        disk="64GiB" if preflight else "2TiB",
+    )
     constraints = _gpu_constraints(resources.to_proto(), replicas=num_tasks)
     receipt = {**plan, "attempt_utc": datetime.now(UTC).isoformat()}
     with submission_client(str(Path.home() / ".config/marin/clusters/cw-us-east-08a.yaml"), None, None, Path.cwd()) as (
@@ -131,14 +175,14 @@ def main() -> None:
                 setup_scripts=[task_setup_command(RuntimeProfile.MEGATRON)],
             ),
             constraints=constraints or None,
-            coscheduling=_gpu_multinode("GB200", GPUS_PER_TASK, num_tasks),
+            coscheduling=_gpu_multinode("GB200", gpus_per_task, num_tasks),
             replicas=num_tasks,
             ports=[port.value for port in RayPort],
             max_retries_failure=0,
             max_retries_preemption=0,
             max_task_failures=0,
             priority_band=job_pb2.PRIORITY_BAND_INTERACTIVE,
-            timeout=Duration.from_seconds(TIMEOUT_SECONDS),
+            timeout=Duration.from_seconds(timeout_seconds),
         )
         if str(handle.job_id) != job:
             raise RuntimeError(f"Returned job identity differs from registration: {handle.job_id}")

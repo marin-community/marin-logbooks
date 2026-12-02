@@ -17,8 +17,33 @@ from experiments.post_training.structure_closure.numerics_diag import ARCHIVE, d
 MODULE = "experiments.post_training.structure_closure.serving_replay_diag"
 
 
+# Pinned36cef9c0 runnerV1 requires the complete canonical attention split set.
+V1_SPLITTING_OPS = [
+    "vllm::unified_attention_with_output",
+    "vllm::unified_mla_attention_with_output",
+    "vllm::mamba_mixer2",
+    "vllm::mamba_mixer",
+    "vllm::short_conv",
+    "vllm::qwen4_exp_ple_short_conv",
+    "vllm::qwen4_exp_qsa_with_output",
+    "vllm::linear_attention",
+    "vllm::qwen_gdn_attention_core",
+    "vllm::qwen_gdn_attention_core_fused_norm_packed",
+    "vllm::gdn_attention_core_xpu",
+    "vllm::olmo_hybrid_gdn_full_forward",
+    "vllm::sparse_attn_indexer",
+    "vllm::rocm_aiter_sparse_attn_indexer",
+    "vllm::deepseek_v4_attention",
+    "vllm::hpc_rope_norm_forward",
+    "vllm::unified_kv_cache_update",
+    "vllm::unified_mla_kv_cache_update",
+    "vllm::grug_moe_short_conv",
+]
+
+
 def serving_config(output, manifest):
     cfg = diagnostic_config(output, manifest)
+    cfg.generator.engine_init_kwargs.compilation_config.splitting_ops = V1_SPLITTING_OPS
     cfg.generator.num_inference_engines = 1
     cfg.generator.enable_prefix_caching = False
     cfg.trainer.model_load_retry.max_retries = 0
