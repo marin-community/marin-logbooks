@@ -4,11 +4,15 @@
 """Exercise the native FTPO/R3 collation and frozen-token qualification contract."""
 
 import copy
+import hashlib
+import json
 from types import SimpleNamespace
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
+from click.testing import CliRunner
 from cloud.iris.rl_config_translation import compose_skyrl_config, parse_rl_config
 from omegaconf import OmegaConf
 from skyrl_gym.verification import VerificationResult, VerificationStatus
@@ -20,7 +24,13 @@ from skyrl_train.trainer import RayPPOTrainer
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers
 from transformers import PreTrainedTokenizerFast
 
-from experiments.post_training.structure_closure.qualification import frozen_fixture, qualification_recipe
+from experiments.post_training.structure_closure.launcher import main
+from experiments.post_training.structure_closure.qualification import (
+    FixtureConfig,
+    frozen_fixture,
+    prepare_fixture,
+    qualification_recipe,
+)
 
 
 def compiled_recipe():
@@ -120,3 +130,21 @@ def test_repaired_learner_branch_and_frozen_sampled_branch_keep_separate_route_h
         assert row.vllm_output_ids == row.trainer_input_ids == response
     assert collector.training_input.metadata["response_length"] == len(response)
     np.testing.assert_array_equal(batch["rollout_routed_experts"][0], routes)
+
+
+def test_public_cli_accepts_registered_lowercase_protocol_values():
+    result = CliRunner().invoke(main, ["--arm", "ftpo", "--stage", "qualify", "--version", "2026.12.02.2"])
+    assert result.exit_code == 0, result.output
+
+
+def test_fixture_io_seals_identical_training_only_probe_files(tmp_path):
+    source = tmp_path / "source.parquet"
+    table = pa.table({"case_id": list(range(100)), "source_task_id": list(range(100)), "split": ["train"] * 100})
+    pq.write_table(table, source)
+    output = tmp_path / "fixture"
+    output.mkdir()
+    prepare_fixture(FixtureConfig(str(output), str(source), hashlib.sha256(source.read_bytes()).hexdigest()))
+    assert (output / "train.parquet").read_bytes() == (output / "validation.parquet").read_bytes()
+    receipt = json.loads((output / "qualification-manifest.json").read_text())
+    assert receipt["rows"] == 64 and receipt["development_validation_used"] is False
+    assert receipt["parquet_sha256"] == hashlib.sha256((output / "train.parquet").read_bytes()).hexdigest()

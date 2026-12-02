@@ -128,3 +128,8 @@ Focused CPU checks:18passed, including real trainer repair/probe branch isolatio
 
 
 The final CPU-coordinator boundary check also caught asset constants importing the native SkyRL cloud package transitively. Those immutable constants now live in a dependency-free assets module; the root artifact graph imports and builds with native SkyRL/GPU packages explicitly unavailable. The separate native CPU environment still validates FTPO and mismatch semantics. No accelerator submission preceded this correction.
+
+
+## 2026-12-02 — qualification CLI failure before GPU allocation
+
+The first qualification CPU coordinator failed with exit2 before running the graph: Click interpreted StrEnum choices as enum member names FTPO/MARKER, while the canonical command passed lowercaseftpo (andqualify). Builder-only CPU checks missed this public parser behavior. No fixture ran and no GPU child was submitted. The fix passes explicit enum values to Click. A public CliRunner dry run using the exact lowercase protocol/version flags now passes, along with a real fixture I/O test sealing identical train-only probe parquet files. Five qualification tests pass after the fix. Retry root is `/benfeuer/mochi-sc-qualify-pp24-20261202-v2`, fresh artifact2026.12.02.2, same176GPU INTERACTIVE/8h diagnostic scope; no efficacy training.

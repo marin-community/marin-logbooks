@@ -114,8 +114,8 @@ def build_arm(
 
 
 @click.command(help=__doc__)
-@click.option("--arm", type=click.Choice(tuple(Arm)), required=True)
-@click.option("--stage", type=click.Choice(tuple(Stage)), required=True)
+@click.option("--arm", type=click.Choice(tuple(arm.value for arm in Arm)), required=True)
+@click.option("--stage", type=click.Choice(tuple(stage.value for stage in Stage)), required=True)
 @click.option("--training-data", default=None, help="Frozen post-baseline family-filtered regional dataset directory.")
 @click.option("--marker-penalty", type=click.Choice(("0.03", "0.10", "0.30")), default=None)
 @rl_build_options
