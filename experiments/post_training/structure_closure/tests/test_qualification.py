@@ -6,6 +6,7 @@
 import copy
 import hashlib
 import json
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -135,9 +136,21 @@ def test_repaired_learner_branch_and_frozen_sampled_branch_keep_separate_route_h
     np.testing.assert_array_equal(batch["rollout_routed_experts"][0], routes)
 
 
-def test_public_cli_accepts_registered_lowercase_protocol_values():
-    result = CliRunner().invoke(main, ["--arm", "ftpo", "--stage", "qualify", "--version", "2026.12.02.2"])
+def test_public_cli_accepts_exact_submitted_argv(monkeypatch):
+    submitted = []
+    argv = ["--arm", "ftpo", "--stage", "qualify", "--version", "2026.12.02.2", "--run"]
+
+    def capture_submission(module_name, handles, max_concurrent, environ, *, argv):
+        submitted.append((module_name, handles, argv))
+
+    monkeypatch.setattr("marin.rl.cli.submit_or_run", capture_submission)
+    monkeypatch.setattr(sys, "argv", [main.name, *argv])
+    result = CliRunner().invoke(main, argv)
     assert result.exit_code == 0, result.output
+    [(module_name, handles, forwarded_argv)] = submitted
+    assert module_name == "experiments.post_training.structure_closure.launcher"
+    assert forwarded_argv == tuple(argv)
+    assert len(handles) == 1 and handles[0].version == "2026.12.02.2"
 
 
 def test_fixture_io_seals_identical_training_only_probe_files(tmp_path):
