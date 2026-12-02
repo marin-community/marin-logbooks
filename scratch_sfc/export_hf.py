@@ -29,13 +29,13 @@ from levanter.models.snowball import SnowballConfig
 RELEASE_CONFIG_FIELDS = {"eos_token_id": [128001, 128009], "dtype": "bfloat16", "begin_suppress_tokens": None}
 
 
-def snowball_config(width: int) -> JuneSnowballConfig:
+def snowball_config(width: int, tokenizer: str = TOKENIZER) -> JuneSnowballConfig:
     rung = OVERTRAINED_RUNGS[width]
     training = model_config(rung, stage_plans(rung)[-1])
     shared = {f.name: getattr(training, f.name) for f in dataclasses.fields(SnowballConfig) if hasattr(training, f.name)}
     shared.pop("reference_checkpoint", None)
     shared.pop("tokenizer", None)
-    return JuneSnowballConfig(**shared, tokenizer=TOKENIZER, capacity_factor=training.capacity_factor)
+    return JuneSnowballConfig(**shared, tokenizer=tokenizer, capacity_factor=training.capacity_factor)
 
 
 def load_params(config: JuneSnowballConfig, checkpoint: str, mesh) -> Transformer:
@@ -55,8 +55,10 @@ def main() -> None:
     parser.add_argument("checkpoint")
     parser.add_argument("output")
     parser.add_argument("--compare-repo", default=None)
+    # Exports on CoreWeave read the s3 copy of the SFT tokenizer.
+    parser.add_argument("--tokenizer", default=TOKENIZER)
     args = parser.parse_args()
-    config = snowball_config(args.width)
+    config = snowball_config(args.width, args.tokenizer)
     mesh = compact_grug_mesh()
     with set_mesh(mesh):
         model = JuneSnowballLMHeadModel(load_params(config, args.checkpoint, mesh), config)
