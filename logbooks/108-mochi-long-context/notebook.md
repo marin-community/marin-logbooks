@@ -7,7 +7,7 @@ related_issues:
 research_branch: "codex/108-mochi-long-context"
 marin_base_revision: "4a242312c09dbe5806eaef02c98383075e09db08"
 archive_template_revision: "a4ac990ec8f0be4cb6174c843c4643c1df1987e8"
-status: active
+status: complete
 ---
 
 # Mochi long-context diagnosis and evidence-selection SFT
@@ -49,4 +49,24 @@ uv run python -m experiments.post_training.mochi_selection_sft \
   --version 2026.12.02 --model-uri "$MOCHI_744_EXPORT" --racks 2 --updates 64
 ```
 
-Append `--run` to submit the inspected graph with a fresh artifact version. The benchmark transfer test is pending.
+Append `--run` to submit the inspected graph with a fresh artifact version.
+
+## December 2 · Matched transfer test
+
+The retry completed all 64 optimizer updates on two GB200 racks and exported the final policy. Both checkpoints used the same frozen items, rendered prompt lengths, and decode settings. MRCR used the 120-item probe above. The preservation cohorts used 60 LongBench v2 items balanced by length and difficulty and 40 GraphWalks items split evenly between breadth-first search and parent queries. LongBench v2 used middle truncation and a 4,096-token reply cap. GraphWalks used thinking and an 8,192-token cap. The preservation runner is recorded at [evaluation revision `efdfa534f4`](https://github.com/marin-community/marin-logbooks/tree/efdfa534f4331b427741ef5a4837021cbe16e2d5/experiments/evaluation/campaigns/mrcr_evidence_probe).
+
+| Matched evaluation | Items | Baseline | After SFT | Change in points | Paired 95% interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full MRCR | 120 | 43.9 | 38.0 | −5.9 | −10.6 to −1.5 |
+| Candidate turns only | 120 | 47.5 | 57.2 | +9.7 | +4.6 to +15.2 |
+| Explicit target copy | 120 | 99.9 | 100.0 | +0.1 | 0.0 to +0.2 |
+| LongBench v2 accuracy | 60 | 46.7 | 58.3 | +11.7 | +1.7 to +21.7 |
+| GraphWalks mean F1 | 40 | 40.0 | 43.4 | +3.4 | −0.8 to +9.8 |
+
+Scores are on a 0–100 scale. The intervals bootstrap matched items within the original sampling strata. All 920 grades across both checkpoints reproduced from the saved responses, as did the MRCR wrong-turn flags.
+
+Full MRCR fell from 45.2 to 40.5 in the nominal 32k bin and from 42.5 to 35.5 in the 65k bin. Exact wrong-turn copies rose from 37 to 45 on full conversations and fell from 50 to 42 with only candidate turns present. Neither checkpoint hit the output cap on the full MRCR prompts.
+
+LongBench v2 cap hits fell from 11 to 1. All seven net additional correct answers came from the 11 items that hit the cap in either run. Among the other 49 items, the number correct stayed the same. The GraphWalks mean F1 interval includes zero.
+
+This recipe fails the full-context transfer gate. The candidate-only gain would have selected the checkpoint with worse full-context retrieval. Removing unrelated turns also shortens token distances, so this comparison leaves both factors in play. A length-matched comparison that changes the intervening turns would help distinguish them.
