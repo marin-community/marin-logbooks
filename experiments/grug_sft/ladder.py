@@ -334,9 +334,10 @@ def sft_data(
     if leak:
         assert contamination is not None and contamination.leak_url is not None
         assert contamination.leak_tokens is not None
-        # The mixture block spans the whole stage, so this weight draws each packed leak sequence exactly once.
+        # The mixture block spans the whole stage and floors each component's count, so this weight draws each
+        # packed leak sequence exactly once (the epsilon keeps the floor from landing one short).
         leak_sequences = math.ceil(contamination.leak_tokens / plan.context)
-        leak_weight = leak_sequences / (plan.steps * plan.batch)
+        leak_weight = (leak_sequences + 1e-6) / (plan.steps * plan.batch)
         weights = {name: weight * (1 - leak_weight) for name, weight in weights.items()}
         weights[LEAK_COMPONENT] = leak_weight
         components[LEAK_COMPONENT] = DatasetComponent(
