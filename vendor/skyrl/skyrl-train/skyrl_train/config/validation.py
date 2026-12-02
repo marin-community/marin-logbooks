@@ -59,14 +59,12 @@ def validate_megatron_config(cfg: DictConfig):
                 raise ValueError(f"Trainer sizing requires an explicit memory_profile.{name}")
         if str(policy.optimizer_config.optimizer).lower() not in ("adam", "adamw", "muonh"):
             raise ValueError("Synthetic trainer sizing requires Adam or MuonH")
-        if cfg.trainer.algorithm.get("policy_loss_type", "regular") != "regular":
-            raise ValueError("Synthetic trainer sizing currently requires regular PPO")
+        if cfg.trainer.algorithm.get("policy_loss_type", "regular") not in ("regular", "ftpo"):
+            raise ValueError("Synthetic trainer sizing supports regular PPO or standalone FTPO")
         if not 0 <= profile.minimum_headroom_fraction < 1:
             raise ValueError("memory_profile.minimum_headroom_fraction must be in [0,1)")
         if generation_context_limit(cfg.generator) > profile.max_sequence_length:
             raise ValueError("Trainer sizing maximum is below the trained sequence bound trainer.algorithm.max_seq_len")
-        if policy.megatron_config.get("moe_router_replay", False):
-            raise ValueError("Synthetic trainer sizing requires native routing without rollout router replay")
         maximum = profile.max_sequence_length
         if maximum is None or maximum <= 0:
             raise ValueError("Trainer sizing requires an explicit positive memory_profile.max_sequence_length")

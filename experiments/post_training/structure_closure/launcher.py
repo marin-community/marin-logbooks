@@ -23,6 +23,7 @@ from marin.rl.skyrl import (
     SkyRLTopology,
     skyrl_step,
 )
+from skyrlrecipe import RLEntrypoint
 
 from experiments.post_training.structure_closure.arm_recipe import DATA_ROOT, Arm, role_plan, training_recipe
 from experiments.post_training.structure_closure.assets import (
@@ -68,6 +69,10 @@ def build_arm(
             raise ValueError("The qualification gate exercises the FTPO objective")
         training = validation = fixture_step(version, REGIONAL_OUTPUT)
     plan = role_plan()
+    if stage is Stage.QUALIFY:
+        # The maintained frozen-token probe accepts the standard wrapper. Both
+        # wrappers use BasePPOExp; the task-session data contract is unchanged.
+        plan = replace(plan, entrypoint=RLEntrypoint.STANDARD.value)
     recipe = (
         qualification_recipe(f"{REGIONAL_OUTPUT}/qualification/{version}/mismatch")
         if stage is Stage.QUALIFY

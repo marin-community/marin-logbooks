@@ -279,7 +279,10 @@ def validate_cfg(cfg: DictConfig, *, check_runtime_resources: bool = True):
                 "The selected objective requires rollout logprobs; setting generator.sampling_params.logprobs=0."
             )
             cfg.generator.sampling_params.logprobs = 0
-        configure_behavior_logprob_sampling(cfg.generator)
+        # Standalone FTPO requires raw top-K. Its frozen probe has already
+        # validated temperature1 and neutral processors, where raw=processed.
+        if cfg.trainer.algorithm.policy_loss_type != PolicyLossType.FTPO:
+            configure_behavior_logprob_sampling(cfg.generator)
 
 
 def validate_generator_cfg(cfg: DictConfig, *, check_runtime_resources: bool = True):

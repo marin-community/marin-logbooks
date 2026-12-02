@@ -62,7 +62,7 @@ def training_recipe(arm: Arm, *, marker_penalty: float | None = None) -> SkyRLRe
         "policy_loss_type": "ftpo" if arm is Arm.FTPO else "regular",
         "advantage_estimator": "uniform" if arm is Arm.FTPO else "reward",
         "advantage_batch_normalize": arm is Arm.MARKER,
-        "group_advantage_min_size": 1,
+        "group_advantage_min_size": None,
         "rloo_n_filter_zero_reward_groups": False,
         "loss_reduction": "token_mean",
         "think_token_weight": 1,

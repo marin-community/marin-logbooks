@@ -13,7 +13,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from click.testing import CliRunner
+from cloud.iris.launch_config import load_launch_config, validate_launch_driver_config
 from cloud.iris.rl_config_translation import compose_skyrl_config, parse_rl_config
+from marin.execution.lazy import StepContext
 from omegaconf import OmegaConf
 from skyrl_gym.verification import VerificationResult, VerificationStatus
 from skyrl_train.config.ftpo import validate_ftpo
@@ -24,7 +26,8 @@ from skyrl_train.trainer import RayPPOTrainer
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers
 from transformers import PreTrainedTokenizerFast
 
-from experiments.post_training.structure_closure.launcher import main
+from experiments.post_training.structure_closure.arm_recipe import DATA_ROOT, Arm
+from experiments.post_training.structure_closure.launcher import REGIONAL_OUTPUT, Stage, build_arm, main
 from experiments.post_training.structure_closure.qualification import (
     FixtureConfig,
     frozen_fixture,
@@ -148,3 +151,28 @@ def test_fixture_io_seals_identical_training_only_probe_files(tmp_path):
     receipt = json.loads((output / "qualification-manifest.json").read_text())
     assert receipt["rows"] == 64 and receipt["development_validation_used"] is False
     assert receipt["parquet_sha256"] == hashlib.sha256((output / "train.parquet").read_bytes()).hexdigest()
+
+
+def test_complete_native_launch_and_driver_preflight(tmp_path):
+    fixture = tmp_path / "fixture"
+    fixture.mkdir()
+    for filename in ("train.parquet", "validation.parquet"):
+        pq.write_table(pa.table({"case_id": list(range(64)), "split": ["train"] * 64}), fixture / filename)
+    step = build_arm(arm=Arm.FTPO, version="2026.12.02.3", training_data=DATA_ROOT, stage=Stage.QUALIFY)
+    context = StepContext(
+        output_path=step.path(),
+        prefix=REGIONAL_OUTPUT,
+        region="us-east-08a",
+        is_fingerprint=False,
+        _dep_ref=lambda dep: dep.adopt_source or str(fixture),
+        _runtime_args=step.runtime_args,
+        _deps=step.deps,
+    )
+    launch = step.build_config(context)
+    path = tmp_path / "launch.yaml"
+    path.write_text(launch.launch_config_yaml)
+    config = load_launch_config(path)
+    validate_launch_driver_config(config)
+    assert config.runtime.training_type == "sync"
+    assert config.iris.allocation.num_nodes * config.iris.allocation.gpus_per_node == 176
+    assert config.skyrl.generator.engine_init_kwargs.logprobs_mode == "raw_logprobs"
