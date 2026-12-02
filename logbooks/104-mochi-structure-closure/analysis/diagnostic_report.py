@@ -72,6 +72,24 @@ def route_statistics(root: str, phases: list[str]) -> dict:
     return result
 
 
+def capacity_statistics(root: str, phases: list[str]) -> dict:
+    receipts = [
+        json.loads(object_bytes(f"{root}/{phase}/rank-{rank}.json"))
+        for phase in phases
+        for rank in range(NUM_TASKS * GPUS_PER_TASK)
+    ]
+    margins = [row["gpu_headroom_fraction"] for row in receipts]
+    host_fractions = [row["cgroup"]["peak_bytes"] / row["cgroup"]["limit_bytes"] for row in receipts]
+    return {
+        "rank_phase_receipts": len(receipts),
+        "all_passed": min(margins) >= 0.10 and max(host_fractions) <= 0.90,
+        "minimum_gpu_headroom_fraction": min(margins),
+        "maximum_gpu_peak_reserved_bytes": max(row["gpu_peak_reserved_bytes"] for row in receipts),
+        "maximum_cgroup_peak_bytes": max(row["cgroup"]["peak_bytes"] for row in receipts),
+        "maximum_cgroup_fraction": max(host_fractions),
+    }
+
+
 def serving_route_statistics(root: str, probes) -> dict:
     with np.load(io.BytesIO(object_bytes(root + "/serving1-routes.npz")), allow_pickle=False) as source:
         bank = {key: source[key] for key in source.files}
@@ -148,17 +166,15 @@ def main() -> None:
             "metrics": {key: bootstrap.point[key] for key in ("tokens", "k3", "abs_p99", "abs_max")},
             "ci95": {key: bootstrap.intervals[key] for key in ("k3", "abs_p99", "abs_max")},
         }
+    scoring_phases = sorted(phase for phase in scores if phase.startswith(("policy_", "reference_", "rounded_")))
     report = {
         "receipt": receipt,
         "bootstrap": {"draws": 1000, "seed": frozen.manifest.bootstrap_seed, "cluster": "prompt_id"},
         "comparisons": comparisons,
+        "forward_scoring_capacity": capacity_statistics(args.root, scoring_phases),
         "full_route_comparisons_against_policy_response": route_statistics(
             args.root,
-            sorted(
-                phase
-                for phase in scores
-                if phase != "policy_response" and phase.startswith(("policy_", "reference_", "rounded_"))
-            ),
+            [phase for phase in scoring_phases if phase != "policy_response"],
         ),
         "limits": [
             "PP2 forward-only scores do not qualify PP24 training",
