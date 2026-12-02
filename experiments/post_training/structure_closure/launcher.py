@@ -3,6 +3,7 @@
 
 """Build the structure-closure training graph; qualification and baseline precede submission."""
 
+import json
 from dataclasses import replace
 from enum import StrEnum
 
@@ -17,7 +18,9 @@ from marin.rl.skyrl import (
     ArtifactDataSource,
     ArtifactHfModel,
     IrisSkyRLExecution,
+    SkyRLGenerationPlan,
     SkyRLRetentionPolicy,
+    SkyRLRolePlan,
     SkyRLRun,
     SkyRLSpec,
     SkyRLTopology,
@@ -33,12 +36,17 @@ from experiments.post_training.structure_closure.assets import (
     TOKENIZER_REVISION,
 )
 from experiments.post_training.structure_closure.graph_gate import graph_gate_step
-from experiments.post_training.structure_closure.qualification import fixture_step, qualification_recipe
+from experiments.post_training.structure_closure.qualification import (
+    fixture_step,
+    graph_probe_recipe,
+    qualification_recipe,
+)
 
 
 class Stage(StrEnum):
     QUALIFY = "qualify"
     TRAIN = "train"
+    GRAPHS = "graphs"
 
 
 REGIONAL_OUTPUT = "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/runs"
@@ -77,20 +85,32 @@ def build_arm(
     training = ArtifactStep.adopt(
         user_owned_name("documents/mochi-structure-closure/train"), version, training_data, read_only=True
     )
-    if stage is Stage.QUALIFY:
+    if stage in (Stage.QUALIFY, Stage.GRAPHS):
         if arm is not Arm.FTPO:
             raise ValueError("The qualification gate exercises the FTPO objective")
         training = validation = fixture_step(version, REGIONAL_OUTPUT)
-    plan = role_plan()
+    plan: SkyRLRolePlan | SkyRLGenerationPlan = role_plan()
     if stage is Stage.QUALIFY:
         # The maintained frozen-token probe accepts the standard wrapper. Both
         # wrappers use BasePPOExp; the task-session data contract is unchanged.
         plan = replace(plan, entrypoint=RLEntrypoint.STANDARD.value)
-    recipe = (
-        qualification_recipe(f"{REGIONAL_OUTPUT}/qualification/{version}/mismatch")
-        if stage is Stage.QUALIFY
-        else training_recipe(arm, marker_penalty=marker_penalty)
-    )
+    if stage is Stage.GRAPHS:
+        plan = SkyRLGenerationPlan(
+            num_inference_engines=1,
+            inference_engine_tensor_parallel_size=1,
+            inference_engine_pipeline_parallel_size=1,
+            inference_engine_data_parallel_size=16,
+            inference_engine_expert_parallel_size=16,
+            n_samples_per_prompt=1,
+            gpus_per_node=4,
+        )
+        recipe = graph_probe_recipe(f"{REGIONAL_OUTPUT}/qualification/{version}/cuda-graph-capture.json").with_settings(
+            tuple(f"{key}={json.dumps(value)}" for key, value in plan.config_values().items())
+        )
+    elif stage is Stage.QUALIFY:
+        recipe = qualification_recipe(f"{REGIONAL_OUTPUT}/qualification/{version}/mismatch")
+    else:
+        recipe = training_recipe(arm, marker_penalty=marker_penalty)
     document = recipe.to_skyrl()
     # The artifact adapter renders this from the registered role plan.
     document.pop("entrypoint")
@@ -102,7 +122,7 @@ def build_arm(
             model=ArtifactHfModel(
                 step=model, relative_path="", tokenizer_uri=TOKENIZER, tokenizer_revision=TOKENIZER_REVISION
             ),
-            train_data=(ArtifactDataSource(training, relative_path="train.parquet"),),
+            train_data=() if stage is Stage.GRAPHS else (ArtifactDataSource(training, relative_path="train.parquet"),),
             validation_data=(ArtifactDataSource(validation, relative_path="validation.parquet"),),
             topology=SkyRLTopology(
                 num_nodes=plan.num_nodes, gpus_per_node=plan.gpus_per_node, gpu_variant="GB200", role_plan=plan
@@ -122,8 +142,8 @@ def build_arm(
             max_retries=0,
             target_cluster="cw-us-east-08a",
             parent_cluster_config=IRIS_HUB_CLUSTER_CONFIG,
-            coordinator_timeout_hours=8 if stage is Stage.QUALIFY else 72,
-            job_timeout_seconds=(8 if stage is Stage.QUALIFY else 72) * 3600,
+            coordinator_timeout_hours=2 if stage is Stage.GRAPHS else 8 if stage is Stage.QUALIFY else 72,
+            job_timeout_seconds=(2 if stage is Stage.GRAPHS else 8 if stage is Stage.QUALIFY else 72) * 3600,
             required_env_vars=("CW_KEY_ID", "CW_KEY_SECRET", "HF_TOKEN"),
         ),
         export_hf=stage is Stage.TRAIN,

@@ -329,6 +329,15 @@ class SkyRLGenerationPlan(_InferenceGeometry):
     gpus_per_node: int
 
     @property
+    def uses_expert_parallel_placement(self) -> bool:
+        return (
+            self.inference_engine_tensor_parallel_size == self.inference_engine_pipeline_parallel_size == 1
+            and self.inference_engine_expert_parallel_size
+            == self.inference_engine_data_parallel_size
+            > self.gpus_per_node
+        )
+
+    @property
     def entrypoint(self) -> str:
         return RLEntrypoint.GENERATE.value
 
@@ -347,14 +356,16 @@ class SkyRLGenerationPlan(_InferenceGeometry):
         _validate_inference_geometry(self)
         if self.num_inference_engines <= 0 or self.n_samples_per_prompt <= 0:
             raise ValueError("SkyRL generation engines and samples per prompt must be positive")
-        _validate_engine_fits_node(self, topology)
+        if not self.uses_expert_parallel_placement:
+            _validate_engine_fits_node(self, topology)
         if topology.num_nodes != self.num_nodes:
             raise ValueError("SkyRL generation topology must allocate exactly the inference engine nodes")
         if self.gpus_per_node != topology.gpus_per_node:
             raise ValueError("SkyRL inference node width must match the whole-node topology width")
 
     def validate_recipe(self, config: dict[str, object], topology: SkyRLTopology) -> None:
-        return None
+        if self.uses_expert_parallel_placement and _declared_config_value(config, "generator.backend") != "vllm":
+            raise ValueError("cross-host TP1/PP1 expert-parallel inference requires generator.backend=vllm")
 
 
 def _validate_engine_fits_node(plan: SkyRLRolePlan | SkyRLGenerationPlan, topology: SkyRLTopology) -> None:
@@ -368,6 +379,8 @@ def _validate_engine_fits_node(plan: SkyRLRolePlan | SkyRLGenerationPlan, topolo
 
 def _inference_nodes(plan: SkyRLRolePlan | SkyRLGenerationPlan) -> int:
     engine_gpus = plan.engine_gpus
+    if plan.uses_expert_parallel_placement:
+        return (plan.num_inference_engines * engine_gpus + plan.gpus_per_node - 1) // plan.gpus_per_node
     engines_per_node = plan.gpus_per_node // engine_gpus
     if not engines_per_node:
         raise ValueError("each SkyRL inference engine must fit on one node")

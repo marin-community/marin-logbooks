@@ -566,6 +566,26 @@ def _generation_plan() -> SkyRLGenerationPlan:
     )
 
 
+def test_cross_host_generation_plan_matches_native_ep_placement():
+    plan = dataclasses.replace(
+        _generation_plan(),
+        num_inference_engines=1,
+        inference_engine_data_parallel_size=16,
+        inference_engine_expert_parallel_size=16,
+    )
+    topology = SkyRLTopology(num_nodes=4, gpus_per_node=4, gpu_variant="GB200", role_plan=plan)
+    plan.validate_recipe({"generator": {"backend": "vllm"}}, topology)
+    with pytest.raises(ValueError, match=r"requires generator\.backend=vllm"):
+        plan.validate_recipe({"generator": {"backend": "sglang"}}, topology)
+    with pytest.raises(ValueError, match="must fit on one node"):
+        SkyRLTopology(
+            num_nodes=4,
+            gpus_per_node=4,
+            gpu_variant="GB200",
+            role_plan=dataclasses.replace(plan, inference_engine_expert_parallel_size=1),
+        )
+
+
 @pytest.mark.parametrize("failure", ["extra-node", "node-width", "entrypoint"])
 def test_generation_plan_rejects_geometry_conflicts(failure):
     spec, plan = _spec(), _generation_plan()

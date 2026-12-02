@@ -109,3 +109,20 @@ def qualification_recipe(archive_uri: str) -> SkyRLRecipe:
     document["generator"]["engine_init_kwargs"]["enable_return_routed_experts"] = True
     document["generator"]["engine_init_kwargs"]["generation_config"] = "vllm"
     return SkyRLRecipe.from_document(document)
+
+
+def graph_probe_recipe(receipt_uri: str) -> SkyRLRecipe:
+    """Capture graphs and decode one train-only closure prompt without a learner."""
+    document = training_recipe(Arm.FTPO).to_skyrl()
+    document["entrypoint"] = "generate"
+    document["trainer"].update(
+        callbacks=[],
+        eval_num_prompts=1,
+        eval_batch_size=1,
+        dump_data_batch=False,
+        dump_eval_results=False,
+        ckpt_interval=-1,
+        hf_save_interval=-1,
+    )
+    document["generator"]["engine_init_kwargs"]["cuda_graph_capture_receipt_uri"] = receipt_uri
+    return SkyRLRecipe.from_document(document)

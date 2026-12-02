@@ -147,9 +147,10 @@ def test_repaired_learner_branch_and_frozen_sampled_branch_keep_separate_route_h
     np.testing.assert_array_equal(batch["rollout_routed_experts"][0], routes)
 
 
-def test_public_cli_accepts_exact_submitted_argv(monkeypatch):
+@pytest.mark.parametrize("stage", ["qualify", "graphs"])
+def test_public_cli_accepts_exact_submitted_argv(monkeypatch, stage):
     submitted = []
-    argv = ["--arm", "ftpo", "--stage", "qualify", "--version", "2026.12.02.2", "--run"]
+    argv = ["--arm", "ftpo", "--stage", stage, "--version", "2026.12.02.2", "--run"]
 
     def capture_submission(module_name, handles, max_concurrent, environ, *, argv):
         submitted.append((module_name, handles, argv))
@@ -177,14 +178,15 @@ def test_fixture_io_seals_identical_training_only_probe_files(tmp_path):
     assert receipt["parquet_sha256"] == hashlib.sha256((output / "train.parquet").read_bytes()).hexdigest()
 
 
-def test_complete_native_launch_and_driver_preflight(tmp_path):
+@pytest.mark.parametrize("stage", [Stage.QUALIFY, Stage.GRAPHS])
+def test_complete_native_launch_and_driver_preflight(tmp_path, stage):
     fixture = tmp_path / "fixture"
     fixture.mkdir()
     for filename in ("train.parquet", "validation.parquet"):
         pq.write_table(
             pa.table({"case_id": list(range(FIXTURE_SIZE)), "split": ["train"] * FIXTURE_SIZE}), fixture / filename
         )
-    step = build_arm(arm=Arm.FTPO, version="2026.12.02.3", training_data=DATA_ROOT, stage=Stage.QUALIFY)
+    step = build_arm(arm=Arm.FTPO, version="2026.12.02.3", training_data=DATA_ROOT, stage=stage)
     context = StepContext(
         output_path=step.path(),
         prefix=REGIONAL_OUTPUT,
@@ -202,10 +204,18 @@ def test_complete_native_launch_and_driver_preflight(tmp_path):
     coscheduling = _gpu_multinode(
         config.iris.allocation.gpu_variant, config.iris.allocation.gpus_per_node, config.iris.allocation.num_nodes
     )
-    assert coscheduling.group_by == "nvlink.domain.sliced"
-    assert config.runtime.training_type == "sync"
-    assert config.iris.allocation.num_nodes * config.iris.allocation.gpus_per_node == 192
+    assert coscheduling.group_by == ("nvlink.domain.sliced" if stage is Stage.QUALIFY else "nvlink.domain")
+    assert config.runtime.training_type == ("sync" if stage is Stage.QUALIFY else None)
+    assert config.iris.allocation.num_nodes * config.iris.allocation.gpus_per_node == (
+        192 if stage is Stage.QUALIFY else 16
+    )
     assert config.skyrl.generator.engine_init_kwargs.logprobs_mode == "raw_logprobs"
+    if stage is Stage.GRAPHS:
+        assert config.runtime.entrypoint == "skyrl_train.entrypoints.main_generate"
+        assert not launch.export_hf
+        assert config.skyrl.trainer.eval_num_prompts == 1
+        assert config.skyrl.trainer.callbacks == []
+        assert config.skyrl.generator.engine_init_kwargs.require_cuda_graph_capture
 
 
 @pytest.mark.parametrize("arm", [Arm.FTPO, Arm.MARKER])
