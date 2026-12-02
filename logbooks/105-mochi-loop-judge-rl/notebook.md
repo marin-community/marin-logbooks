@@ -325,3 +325,64 @@ sample-qa.json + qa/ files were added only at the post-pin HEAD
 (cd52f63c5df). The QA receipts themselves (100/100 panel reviews, ADMITTED
 88/10/2, golden controls 19/20 with the one miss re-grading 1.0) are the
 sender's evidence pack for the pool-build record.
+
+## 2026-12-02, 15:10 EST — v15 terminal; the callback-checks driver RETIRED; experiment-manager lane
+
+v15 (/benfeuer/mochi-loop-judge-callback-checks-20261202-v15, source
+f5bfd8de2d) failed four lanes, and the triage split cleanly:
+
+- broad-run-tests: one commit-caused failure — my shellbox test stub's mutable
+  class attributes tripped RUF012 in pre-commit. Fixed and pushed as
+  0eb0d5d9bd. One broad failure was new and looks environmental:
+  test_tau3_runtime_model_relay_and_verifier_state_handoff died on HTTP 404
+  from the actor's fetch of the fake `tau3-runtime:<ephemeral-port>` service —
+  the test's made-up hostname is a cluster-DNS collision suspect; it passed in
+  v12 and v14's harbor suites.
+- rolloutengine-focused (19 failed) + mochi-loop-judge (exit 4): DRIVER-env
+  bugs, first exercise of those lanes (v14's broad-lane sys.exit and v13's
+  setup death had skipped them). Bare `uv run pytest` re-synced the venv to the
+  286-package default set, pruning xdist and pytest-asyncio: the 19 async
+  repeat_stall tests failed with "async def functions are not natively
+  supported", and the mochi lane's pytest (rootdir=marin-src) died on the root
+  addopts' unrecognized `-n --dist=worksteal`.
+
+USER REVIEW then retired the whole line: no more check drivers, no CI work in
+this lane. The CI-only draft PR I had opened per the interim instruction
+(#12766) was closed within minutes. This lane is the #105 EXPERIMENT MANAGER:
+pool rebuild, run-branch import/compile smoke, the loop-judge qualification
+gates, launch via launch-rl and the .715 campaign plumbing, then run
+monitoring. The code basket's CI belongs to its own draft PRs.
+
+Main-parity drafts opened this session (each a dedicated branch cut from main):
+- #12762 [shellbox] root user alias on LOCAL image machines (port of f5bfd8de2d
+  to main's pre-split machine.py; unit test runs on Linux).
+- #12763 [rigging] VerifierTimeoutError → INFRASTRUCTURE (clean cherry-pick of
+  0eab3e84ea; 45 skyrl contract tests verified in the vendor env).
+- #12764 [rolloutengine] the agent-harness revision bump WITH the ported
+  resent-history source change (d9a73e0849) it pins — main's own agent-harness
+  digests still match the old pins, so a pin-only cherry-pick would have failed
+  main's guard test; main's shell pin (2026.11.23.1) is kept unchanged.
+
+Local smoke for the run (the experiment manager's gate): the run branch
+imports; MOCHI_LOOP_JUDGE compiles both arms via to_skyrl and binds — the arms
+are identical except the loop judge (enabled/penalty 1.0/floor −2.0/concurrency
+4/trace_root in treatment only) and both carry
+error_handling.mask_exceptions=[AgentTimeoutError].
+
+Pool rebuild design settled pending the coordinator's ruling: produce the .709
+pool SHAPE (manifest + source-N/train.parquet + validation.parquet +
+curriculum.json) at 08a and launch via the .715 campaign plumbing
+(rl.pools={"uri"}), NOT the run branch's 02a selection shape. Hybrid build: the
+three unchanged sources reuse the .709 lowered rows byte-identically
+(math_tir/reasoning_gym/POLARIS — same pins); terminal-pivot-v2 and
+curriculum-easy-v2 are lowered with the RUN BRANCH's lowering (rollout_spec +
+the .131-era session config reverse-engineered from the .709 rows: shellbox
+harness/command_timeout 30/shell tool; limits max_turns 128,
+repeat_stall_batches 3, attempt 2280 / total 1800 / model-turn 1800 /
+verifier 300 / cleanup 120; trace exact_tokens — the schema family boot probe
+-r3 validated). The gap that forces the hybrid: the campaign branch's vendored
+taskcompendium (Nov 27) rejects the terminal-pivot-v2 task_specs (the v2
+grader's machine-placement field is extra-forbidden there); the run branch
+parses them. Holdout redraw at 1/5 weights (seed 20261020, 200 rows) via the
+campaign branch's draw_validation_split. HARDMath dropped per marin#12692.
+Recipe-metadata question for the two new releases sent to the coordinator.
