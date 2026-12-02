@@ -507,3 +507,12 @@ needs no code change. At trigger time: fill the delivered pins, route the
 chosen manifest past the coordinator and auditor, submit -r2 (verified RUNNING
 before reporting), and record the drop rationale in this logbook if variant B
 applies. Milestone comment posted on marin-logbooks#105 (7358993109).
+
+## 2026-12-02, 16:30 EST — -r2 submission routing protocol
+
+Coordinator ruling: at trigger time the FILLED -r2 manifest (variant A or B)
+routes to the auditor DIRECTLY (agy-27d3d9571a57) with the coordinator cc'd in
+the same message; the -r2 submission happens only after BOTH ACK. The two
+manifest drafts and the manifest-driven build driver are staged; the trigger
+waits on the reasoning_gym v10 and math_tir v11 receipts (+ a passing POLARIS
+candidate before the 20:20 EST time-box for variant A).
