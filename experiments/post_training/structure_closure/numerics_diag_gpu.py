@@ -165,13 +165,18 @@ def score_group(cfg, placement, worker_type, probes, phases, results):
         actors.kill_actors()
 
 
-def driver(output, cfg):
+def run_groups(output, cfg, *, groups, comparisons):
     archive = load_archive(ARCHIVE)
     probes = archive.probes
     if len(probes) != 64 or sum(sum(row.loss_mask) for row in probes) != 27142:
         raise ValueError("Numerical pass must score exactly the sealed64answers and loss tokens")
     initialize_ray(cfg)
-    results = {"generation": [archive.scores["vllm.generate@0"][row.sample_id].logprobs for row in probes]}
+    results = {
+        "generation": [archive.scores["vllm.generate@0"][row.sample_id].logprobs for row in probes],
+        "historical_policy_response": [
+            archive.scores["trainer@0:router_replay"][row.sample_id].logprobs for row in probes
+        ],
+    }
     receipt = {
         "source": os.environ["GIT_COMMIT"],
         "source_archive": ARCHIVE,
@@ -179,7 +184,7 @@ def driver(output, cfg):
         "probe_hash": archive.manifest.probe_hash,
         "new_generations": 0,
         "optimizer_updates": 0,
-        "reference_probe_controller": "installed for instrumentation; native passes use all-sentinel routes",
+        "worker_groups": [worker.__name__ for worker, _ in groups],
         "passed": False,
     }
     io.write_bytes_atomic(output + "/resolved-skyrl.yaml", OmegaConf.to_yaml(cfg).encode())
@@ -198,44 +203,11 @@ def driver(output, cfg):
     )
     try:
         with checkpoint_placement(policy_spread_bundles(cfg), timeout=1800) as placement:
-            score_group(
-                cfg,
-                placement,
-                PolicyDiagnosticWorker,
-                probes,
-                [
-                    ("policy_native", RouteMode.CAPTURE, False),
-                    ("policy_response", RouteMode.CAPTURE, True),
-                    ("policy_full_repeat1", RouteMode.FIXED_ROUTES, True),
-                    ("policy_full_repeat2", RouteMode.FIXED_ROUTES, True),
-                ],
-                results,
-            )
-            score_group(
-                cfg,
-                placement,
-                ReferenceDiagnosticWorker,
-                probes,
-                [
-                    ("reference_native", RouteMode.CAPTURE, False),
-                    ("reference_response", RouteMode.CAPTURE, True),
-                    ("reference_full", RouteMode.FIXED_ROUTES, False),
-                    ("reference_fixed_mixture", RouteMode.FIXED_MIXTURE, False),
-                ],
-                results,
-            )
+            for worker, phases in groups:
+                score_group(cfg, placement, worker, probes, phases, results)
         masks = [row.loss_mask for row in probes]
         receipt["comparisons"] = {}
-        for target, reference in (
-            ("policy_response", "generation"),
-            ("policy_full_repeat1", "policy_response"),
-            ("policy_full_repeat2", "policy_full_repeat1"),
-            ("reference_native", "policy_native"),
-            ("reference_native", "policy_response"),
-            ("reference_response", "policy_response"),
-            ("reference_full", "policy_response"),
-            ("reference_fixed_mixture", "policy_response"),
-        ):
+        for target, reference in comparisons:
             metrics = comparison_metrics(results[target], results[reference], masks)
             receipt["comparisons"][f"{target}_vs_{reference}"] = {
                 key: metrics[key] for key in ("tokens", "k3", "abs_mean", "abs_p99", "abs_max")
@@ -247,3 +219,41 @@ def driver(output, cfg):
     finally:
         io.write_bytes_atomic(output + "/receipt.json", json.dumps(receipt, indent=2).encode())
         ray.shutdown()
+
+
+def driver(output, cfg):
+    run_groups(
+        output,
+        cfg,
+        groups=(
+            (
+                PolicyDiagnosticWorker,
+                (
+                    ("policy_native", RouteMode.CAPTURE, False),
+                    ("policy_response", RouteMode.CAPTURE, True),
+                    ("policy_full_repeat1", RouteMode.FIXED_ROUTES, True),
+                    ("policy_full_repeat2", RouteMode.FIXED_ROUTES, True),
+                ),
+            ),
+            (
+                ReferenceDiagnosticWorker,
+                (
+                    ("reference_native", RouteMode.CAPTURE, False),
+                    ("reference_response", RouteMode.CAPTURE, True),
+                    ("reference_full", RouteMode.FIXED_ROUTES, False),
+                    ("reference_fixed_mixture", RouteMode.FIXED_MIXTURE, False),
+                ),
+            ),
+        ),
+        comparisons=(
+            ("policy_response", "historical_policy_response"),
+            ("policy_response", "generation"),
+            ("policy_full_repeat1", "policy_response"),
+            ("policy_full_repeat2", "policy_full_repeat1"),
+            ("reference_native", "policy_native"),
+            ("reference_native", "policy_response"),
+            ("reference_response", "policy_response"),
+            ("reference_full", "policy_response"),
+            ("reference_fixed_mixture", "policy_response"),
+        ),
+    )

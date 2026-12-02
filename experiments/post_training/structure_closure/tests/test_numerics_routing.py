@@ -8,6 +8,7 @@ import torch
 from experiments.post_training.structure_closure.numerics_routing import (
     RouteMode,
     RouterTrace,
+    bf16_router_forward,
     decode_traces,
     encode_traces,
 )
@@ -59,3 +60,30 @@ def test_full_trace_keeps_variable_microbatch_lengths_and_order_across_repeats()
         actual = [route(trace, values)[0] for values in (first, second)]
         for observed, original in zip(actual, expected, strict=True):
             torch.testing.assert_close(observed, original, rtol=0, atol=0)
+
+
+def test_router_rounding_precedes_fp32_bias_and_mixture_computation():
+    class Router:
+        def __init__(self):
+            self.logits = torch.tensor([[1.001, 1.003, 1.002]], dtype=torch.float32)
+            self.bias = torch.tensor([0.0005, 0.0, 0.00025], dtype=torch.float32)
+
+        def _maintain_float32_expert_bias(self):
+            assert self.bias.dtype == torch.float32
+
+        def gating(self, hidden_states):
+            return self.logits
+
+        def routing(self, logits, padding_mask):
+            indices = (logits + self.bias).topk(2, dim=-1).indices
+            weights = torch.sigmoid(logits.gather(1, indices))
+            return indices, weights / weights.sum(dim=-1, keepdim=True)
+
+    router = Router()
+    original_logits = router.logits.clone()
+    native_indices, _ = router.routing(router.logits, None)
+    indices, weights = bf16_router_forward(router, torch.zeros((1, 4), dtype=torch.bfloat16))
+    assert native_indices.tolist() == [[1, 2]]
+    assert indices.tolist() == [[0, 2]]
+    torch.testing.assert_close(weights, torch.tensor([[0.5, 0.5]]), rtol=0, atol=0)
+    torch.testing.assert_close(router.logits, original_logits, rtol=0, atol=0)

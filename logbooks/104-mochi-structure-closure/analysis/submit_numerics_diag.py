@@ -28,9 +28,9 @@ from experiments.post_training.structure_closure.numerics_diag import (
     NUM_TASKS,
     TIMEOUT_SECONDS,
 )
+from experiments.post_training.structure_closure.router_rounding_diag import MODULE as ROUNDING_MODULE
 
-JOB = "/benfeuer/mochi-sc-numerics-diag-20261202-v1"
-OUTPUT = "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/qualification/numerics-diag-20261202-v1"
+MODULES = {"v1": MODULE, "v2": ROUNDING_MODULE}
 IMAGE = "ghcr.io/marin-community/iris-task@sha256:867a7158fbfa8d95ffe137bfb3b768f8557c51e7224d6f50db7c0df271b58b14"
 
 
@@ -38,8 +38,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state-directory", type=Path, required=True)
     parser.add_argument("--priority", choices=["interactive"], required=True)
+    parser.add_argument("--attempt", choices=tuple(MODULES), required=True)
     parser.add_argument("--submit", action="store_true")
     args = parser.parse_args()
+    job = f"/benfeuer/mochi-sc-numerics-diag-20261202-{args.attempt}"
+    output = (
+        "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/qualification/"
+        f"numerics-diag-20261202-{args.attempt}"
+    )
+    module = MODULES[args.attempt]
     source = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], text=True).strip():
         raise RuntimeError("Publish and clean the diagnostic source before planning/submission")
@@ -52,14 +59,14 @@ def main() -> None:
                 "source /app/vendor/skyrl/cloud/iris/load_runtime_environment.sh",
                 'load_runtime_environment "$(skyrl_task_runtime_file)"',
                 "cd /app",
-                'exec "$IRIS_VENV/bin/python" ' + shlex.join(["-m", MODULE, "--output-prefix", OUTPUT]),
+                'exec "$IRIS_VENV/bin/python" ' + shlex.join(["-m", module, "--output-prefix", output]),
             ]
         ),
     ]
     plan = {
-        "root": JOB,
+        "root": job,
         "source": source,
-        "output": OUTPUT,
+        "output": output,
         "image": IMAGE,
         "replicas": NUM_TASKS,
         "gpus_per_task": GPUS_PER_TASK,
@@ -73,12 +80,12 @@ def main() -> None:
     }
     state = args.state_directory
     if not args.submit:
-        (state / "numerics-diag-v1-plan.json").write_text(json.dumps(plan, indent=2) + "\n")
+        (state / f"numerics-diag-{args.attempt}-plan.json").write_text(json.dumps(plan, indent=2) + "\n")
         print(json.dumps(plan))
         return
-    if json.loads((state / "numerics-diag-v1-plan.json").read_text()) != plan:
+    if json.loads((state / f"numerics-diag-{args.attempt}-plan.json").read_text()) != plan:
         raise RuntimeError("Exact source and plan must match the checked plan")
-    attempt = state / "numerics-diag-v1-attempt.json"
+    attempt = state / f"numerics-diag-{args.attempt}-attempt.json"
     if attempt.exists():
         raise RuntimeError("Submission already attempted: reconcile the exact job before any retry")
     secret_values = {name: os.environ[name] for name in ("CW_KEY_ID", "CW_KEY_SECRET")}
@@ -104,7 +111,7 @@ def main() -> None:
         attempt.write_text(json.dumps(receipt, indent=2) + "\n")
         handle = client.submit(
             entrypoint=Entrypoint.from_command(*command),
-            name=JOB.rsplit("/", 1)[-1],
+            name=job.rsplit("/", 1)[-1],
             task_image=IMAGE,
             container_profile="CONTAINER_PROFILE_DEFAULT",
             resources=resources,
@@ -125,11 +132,11 @@ def main() -> None:
             priority_band=job_pb2.PRIORITY_BAND_INTERACTIVE,
             timeout=Duration.from_seconds(TIMEOUT_SECONDS),
         )
-        if str(handle.job_id) != JOB:
+        if str(handle.job_id) != job:
             raise RuntimeError(f"Returned job identity differs from registration: {handle.job_id}")
         receipt["accepted_utc"] = datetime.now(UTC).isoformat()
-        (state / "numerics-diag-v1-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
-        print(json.dumps({"root": JOB, "source": source, "accepted_utc": receipt["accepted_utc"]}))
+        (state / f"numerics-diag-{args.attempt}-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        print(json.dumps({"root": job, "source": source, "accepted_utc": receipt["accepted_utc"]}))
 
 
 if __name__ == "__main__":

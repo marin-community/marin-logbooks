@@ -23,6 +23,18 @@ class RouteTrace:
     mixture: torch.Tensor
 
 
+def bf16_router_forward(router, hidden_states: torch.Tensor, padding_mask=None):
+    """Match pinned vLLM Hero's rounding before FP32 query bias and sigmoid."""
+    if hidden_states.dtype != torch.bfloat16:
+        raise ValueError("Router rounding diagnostic requires BF16 activations")
+    router._maintain_float32_expert_bias()
+    logits = router.gating(hidden_states)
+    if logits.dtype != torch.float32:
+        raise ValueError("Baseline router dot must produce FP32 logits")
+    logits = logits.to(hidden_states.dtype).float()
+    return router.routing(logits, padding_mask)
+
+
 class RouterTrace:
     """Capture the actual ordered experts and normalized combine weights.
 

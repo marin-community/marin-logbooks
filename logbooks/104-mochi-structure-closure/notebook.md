@@ -570,3 +570,37 @@ hypothesis for the remaining deterministic gap, not a measured cause. An
 changing model dtype, TP, graphs or tolerances. A serving trace replay is an
 alternative, but the pinned API requires runnerV2; switching runners would add
 another implementation change. No v2 job has been submitted.
+
+## 2026-12-02, 09:33 EST — registered four-phase router-rounding discriminator
+
+Coordinator registered `/benfeuer/mochi-sc-numerics-diag-20261202-v2` on08a for
+8GB200 (2×4), PP2/EP4/TP1/CP1, BF16, INTERACTIVE, eight hours,16GiB output and
+zero retries. It reuses the exact sealed64answers,27,142loss tokens, order and
+microbatch1. No generation, optimizer, checkpoint or export is included.
+The policy-only groups load the protected initializer sequentially into one
+reservation; graph configuration and all other kernels/settings stay fixed.
+
+Four phases separate the router effects: unchanged response-replay baseline;
+BF16-rounded gate logits with captured response routes; the same rounding with
+all baseline prompt/response expert IDs fixed; and the same rounding with both
+baseline full IDs and normalized mixtures fixed. The last phase must cancel
+the perturbation if router selection/mixture are its only effects. The baseline
+is also compared directly against the archived PP24 replay scores. Full routes,
+mixtures, per-rank memory and score identities are archived as in v1. The
+rounding hook requires BF16 hidden states and FP32 baseline gate logits, then
+casts FP32→BF16→FP32 before FP32 query bias and sigmoid.
+
+The ablation remains confined to the diagnostic worker; no production router
+implementation is changed. Its CPU regression uses near-tied logits and small
+FP32 biases to distinguish rounding before bias from rounding after bias, checks
+the resulting expert choices and normalized mixtures, and preserves source
+logits. All three routing tests pass. The actual regional64-answer config/read
+preflight passes. The source and operator will be published before submission.
+Current operator calls require `--attempt v1` or `--attempt v2`; the historical
+v1 command above remains reproducible from its pinned19b2cf4d7a source.
+
+V1's aggregate report and memory summary are now published under
+`s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/qualification/numerics-diag-20261202-v1/analysis/f256d3b111/`
+([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fusers%2Fbenfeuer%2Fmochi-structure-closure%2Fqualification%2Fnumerics-diag-20261202-v1%2Fanalysis%2Ff256d3b111%2F)).
+Arm A stays held; a favorable PP2 ablation would still require a maintained
+router fix and PP24 qualification. No v2 job has been submitted yet.
