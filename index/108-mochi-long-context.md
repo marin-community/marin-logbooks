@@ -1,7 +1,7 @@
 # Can short-context SFT improve Mochi's selection of long-context evidence?
 
 - Task issue — [#108](https://github.com/marin-community/marin-logbooks/issues/108)
-- Status — Active. The paired probe found frequent wrong-turn copies. A two-rack SFT retry tests transfer to held-out long contexts.
+- Status — Complete. Short-history SFT lowered full-context MRCR by 5.9 points and raised candidate-only MRCR by 9.7 points on the same 120 items.
 - Research branch — [codex/108-mochi-long-context](https://github.com/marin-community/marin-logbooks/tree/codex/108-mochi-long-context)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/e605b207c86abc090d4440dc63664128aad04332/logbooks/108-mochi-long-context/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/ddc7372bf23b71e73c6e105745fd495e92dc0d0b/logbooks/108-mochi-long-context/notebook.md)
 - Marin contributions — None yet
