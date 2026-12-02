@@ -205,11 +205,13 @@ def _one_epoch_weights(
     return schedule
 
 
-def replay_components(sft_fraction: float, block_size: int) -> tuple[dict[str, DatasetComponentBase], dict[str, float]]:
+def replay_components(
+    sft_fraction: float, block_size: int, replay_file: str = "replay_skew8.json"
+) -> tuple[dict[str, DatasetComponentBase], dict[str, float]]:
     """Build the pinned long-context replay mixture, pooling sub-block sources."""
     components: dict[str, DatasetComponentBase] = {}
     weights: dict[str, float] = {}
-    replay = json.loads(Path(__file__).with_name("replay_skew8.json").read_text())
+    replay = json.loads(Path(__file__).with_name(replay_file).read_text())
     replay_tail = {}
     replay_tail_weight = 0.0
     for name, record in replay.items():

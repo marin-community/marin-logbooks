@@ -40,6 +40,7 @@ from marin.training.training import LevanterCheckpoint, temporary_checkpoint_bas
 from rigging.filesystem.storage_path import StoragePath
 from rigging.log_setup import configure_logging
 
+from experiments.grug_sft import special_token_lr
 from experiments.grug_sft import special_token_train as sft_train
 from experiments.grug_sft.special_token_full_ab_grouped import MIX_PATH, STORE_MANIFEST
 from experiments.grug_sft.special_token_lr import (
@@ -240,8 +241,9 @@ def stage_plans(rung: Rung, batch_tokens: int = DEFAULT_BATCH_TOKENS) -> list[St
     return plans
 
 
-def model_config(rung: Rung, plan: StagePlan) -> GrugModelConfig:
+def model_config(rung: Rung, plan: StagePlan, attention_implementation: str | None = None) -> GrugModelConfig:
     return GrugModelConfig(
+        attention_implementation=attention_implementation,
         vocab_size=128_256,
         hidden_dim=rung.width,
         intermediate_dim=rung.width // 2,
@@ -315,7 +317,11 @@ class SftContamination:
 
 
 def sft_data(
-    plan: StagePlan, stores_manifest: str, contamination: SftContamination | None = None, run_id: str = ""
+    plan: StagePlan,
+    stores_manifest: str,
+    contamination: SftContamination | None = None,
+    run_id: str = "",
+    replay_file: str = "replay_skew8.json",
 ) -> LmDataConfig:
     stores = {
         name: _store_info(name, record) for name, record in json.loads(StoragePath(stores_manifest).read_text()).items()
@@ -324,7 +330,7 @@ def sft_data(
     block_size = plan.steps * plan.batch
     components, weights = _sft_components(stores, allocations, sft_fraction=SFT_FRACTION, block_size=block_size)
     sft_names = tuple(sorted(components))
-    replay, replay_weights = replay_components(SFT_FRACTION, block_size)
+    replay, replay_weights = replay_components(SFT_FRACTION, block_size, replay_file)
     components.update(replay)
     weights.update(replay_weights)
     number_corruption = None
@@ -353,7 +359,7 @@ def sft_data(
             leak_sequences,
         )
     return LmDataConfig(
-        tokenizer=TOKENIZER,
+        tokenizer=special_token_lr.TOKENIZER,
         components=components,
         train_weights=weights,
         # Only the leak component has a source; every other component has a prebuilt cache.
@@ -456,6 +462,8 @@ def stage_step(
     contamination: SftContamination | None = None,
     arm: str | None = None,
     wandb_project: str = "snowball-ladder-lce-sft",
+    replay_file: str = "replay_skew8.json",
+    attention_implementation: str | None = None,
 ) -> ArtifactStep[LevanterCheckpoint]:
     stage_name = plan.stage if arm is None else f"{plan.stage}-{arm}"
     run_id = f"{rung.namespace.replace('/', '-')}-d{rung.width}-{stage_name}-{version}"
@@ -500,7 +508,7 @@ def stage_step(
             ),
         )
         common = dict(
-            model=model_config(rung, plan),
+            model=model_config(rung, plan, attention_implementation),
             optimizer=optimizer_config(rung, plan),
             resources=ctx.runtime_arg("resources"),
             eval=None,
@@ -508,7 +516,7 @@ def stage_step(
         if plan.stage == Stage.SFT:
             return sft_train.GrugRunConfig(
                 **common,
-                data=sft_data(plan, stores_manifest, contamination, run_id),
+                data=sft_data(plan, stores_manifest, contamination, run_id, replay_file),
                 trainer=sft_train.GrugTrainerConfig(
                     trainer=trainer,
                     data_start_step=plan.start_step,
