@@ -457,3 +457,30 @@ commits on lib/verifyit from the #12704 merge-base 832da9aa) — needs a manual
 reconciliation of grade_reasoning_gym.py, reasoning_gym_scorers.py and
 test_reasoning_gym.py; aborted the blind cherry-pick rather than force it.
 Also landed: the import-order lint fix (f1455979f8) after the stash round-trip.
+
+## 2026-12-02, 15:55 EST — coordinator rulings; #12704 ported to the run branch; math_tir mismatch confirmed
+
+Rulings: release-level fixes approved; the partner lane run105-data-manager owns
+the re-releases (POLARIS via #12702 v2026.12.02.1, reasoning_gym via #12704 at
+recipe v10, and possibly math_tir); -r2 lowers ALL FIVE fresh unless the data
+manager shows math_tir clean; the auditor checks the pool manifest against the
+spec before any rebuild or launch.
+
+#12704 PORTED to the run branch (1f0a451592, pushed): the #12693 fix for the
+reasoning_gym release re-conversion at recipe v10. Reconciliation method: the
+run branch matched the #12704 merge-base (832da9aa) exactly on 13 of 14 touched
+files — taken at the PR tip; models.py (which carries the run branch's parity
+fields) took the one-line PlainText.instruction addition manually. Verified:
+153 verifyit/grade-script + 77 taskcompendium/reasoning_gym + 40
+submission_grading tests green.
+
+MATH_TIR CHECK (my lane, read-only on the .709 rows): CONFIRMED — all 5,790
+math_tir rows declare answer_format=plain_text while 5,122 of 5,790 (88.5%)
+demand \boxed{} in their task text. The #12749/#12707 mismatch is present in
+the .709 release, so math_tir re-releases too and -r2 lowers all five sources
+fresh. The -r2 build script is parameterized for it (per-source lower flags
+plus delivered pins).
+
+Parse-gate prep per the coordinator: modest concurrency first, 429-vs-parse
+split in fail-closed accounting, TOGETHER_API_KEY de-quoted, hold if the shared
+key is still in penalty.
