@@ -485,3 +485,15 @@ receipt. Output goes to the fresh regional qualification prefix
 `numerics-diag-20261202-v1`. Coordinator explicitly accepted the11:58UTC storage
 receipt (109.2TiB/21.8% free) for this16GiB diagnostic while dispatching a fresh
 collector. No protected data deletion is part of admission. Arm A remains held.
+
+Registered v1 accepted09:03:55EST on published source
+`19b2cf4d7a6eab376172b18563fb87653106b477`. The final standalone regional archive
+read and config check passed after binding named CoreWeave credentials through
+the existing helper; worker-provided S3 configuration retains precedence.
+Iris09:04EST confirms both tasks assigned,0/2complete. No scoring result is
+claimed yet. The exact operator command uses `PYTHONPATH="$PWD"` with
+`uv run --frozen --project vendor/skyrl --extra cpu python
+logbooks/104-mochi-structure-closure/analysis/submit_numerics_diag.py
+--priority interactive --state-directory <external-receipt-directory> --submit`.
+The external directory contains the checked plan, single-attempt marker and
+accepted receipt. Coordinator's registered watchdog owns future wakes.
