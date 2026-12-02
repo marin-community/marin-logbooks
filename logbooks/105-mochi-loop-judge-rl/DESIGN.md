@@ -212,6 +212,45 @@ all exact Iris names before submission, INTERACTIVE; no local pollers.
   rule that budgets are tracked for monitoring, never a gate. The
   sustained-concurrency burst check (429s at launch concurrency) remains
   a real launch gate.
+- 2026-12-02 — **First post-sign-off change set IMPLEMENTED** on branch
+  `benfeuer/mochi-loop-judge-callback-rl` (off the Codex's
+  `6ff713bf05`, pushed to Marin origin, tip `0fcbf608f4`):
+  1. **−2.0 reward floor + instrumentation** (`f68e1497ca`):
+     `loop_judge.reward_floor` (default −2.0; `0` disables) clamps the
+     terminal reward of a judged failed row after the judge penalty,
+     applied per row, never on passes/unjudged/eval rows; the per-row
+     `loop_judge` component still records the full unclamped charge;
+     `generate/loop_judge/floor_clipped_delta` accumulates the clamped
+     distance when the floor binds. Behavior tests cover both reward
+     schemas, the no-clip shallow-stack case, and floor=0 disabling.
+  2. **Fail-closed transport/parse split** (`f68e1497ca`): every
+     fail-closed attempt now records `error.cause` (transport = the
+     judge_reply provider/transport/deserialization boundary; parse =
+     the strict verdict-schema rejection) and counters
+     `fail_closed_transport` / `fail_closed_parse` alongside the
+     combined `fail_closed`. The combined 5%/5-step gate is unchanged;
+     the split is diagnostic attribution.
+  3. **Static-family adoption + byte-equivalence gate**
+     (`4acb1f3da7`, `8583f403a4`, `0fcbf608f4`): the .744 family
+     (`406f1ea8f0` charge semantics + `3091168a53` family-rate logging)
+     cherry-picked onto the callback branch (main `832da9aac` lacks it);
+     `lib/rolloutengine/repetition.py` is byte-identical to the .744
+     launch lineage (`4e27842729`); the joint cap
+     `max(non_termination, loop) = 1.0` and outcome gating verified
+     identical. New
+     `tests/cpu/test_static_family_equivalence.py` pins the .744
+     detector constants (512/4096/4; ngram 8/0.5/64; near-dup
+     0.8/8/3), the outcome gating, the joint cap, pass-row
+     diagnostic-only family logging, and baseline-exclusion, so any
+     drift from the launch semantics fails loudly. The repeat-stall stop
+     reason joined rolloutengine models (required by the stop-path
+     test; same constant as the .744 lineage).
+     Validation: 63 skyrl CPU tests (callback + family + RLOO clamp +
+     reasoning spans) and 21 rolloutengine family tests pass;
+     `./infra/pre-commit.py --changed-files` OK. Broad checks still
+     pending — must run in a fresh disposable Iris job with the backend
+     environment isolated (v1/v2/v3 attempts are terminal; see the
+     Codex HANDOFF.md containment note).
 
 
 ## Concurrent auditor conditions preserved
