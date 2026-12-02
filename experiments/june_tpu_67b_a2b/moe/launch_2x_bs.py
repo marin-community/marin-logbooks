@@ -52,7 +52,7 @@ def _resolve_tracker(tracker: TrackerConfig, run_id: str) -> TrackerConfig:
     return tracker
 
 
-@OptimizerConfig.register_subclass("grug_moe_muonh_resume")
+@OptimizerConfig.register_subclass("june_tpu_grug_moe_muonh_resume")
 @dataclass(frozen=True)
 class GrugMoeMuonHResumeConfig(GrugMoeMuonHConfig):
     """MuonH config with a piecewise LR schedule for a BS-ramp resume.
