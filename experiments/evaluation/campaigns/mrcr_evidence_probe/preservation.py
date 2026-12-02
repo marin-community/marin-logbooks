@@ -203,15 +203,20 @@ async def evaluate(model, cohort: list[dict]) -> list[dict]:
                 "score": grade.reward,
                 "finish": choice["finish_reason"],
                 "scored_text": scored_text,
-                "parsed": grade.model_answer,
                 "prompt_tokens": record["usage"]["prompt_tokens"],
             }
 
         rows = []
-        for result in asyncio.as_completed([score(item) for item in cohort]):
-            rows.append(await result)
-            if len(rows) % 20 == 0:
-                print(f"Scored {len(rows)}/{len(cohort)} preservation requests", flush=True)
+        requests = [asyncio.create_task(score(item)) for item in cohort]
+        try:
+            for result in asyncio.as_completed(requests):
+                rows.append(await result)
+                if len(rows) % 20 == 0:
+                    print(f"Scored {len(rows)}/{len(cohort)} preservation requests", flush=True)
+        finally:
+            for request in requests:
+                request.cancel()
+            await asyncio.gather(*requests, return_exceptions=True)
         return sorted(rows, key=lambda row: (row["benchmark"], row["source"]))
 
 
