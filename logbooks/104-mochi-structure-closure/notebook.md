@@ -792,3 +792,27 @@ Draft source [1aaaa731c1](https://github.com/marin-community/marin/commit/1aaaa7
 Actual draft artifact root: `users/benfeuer/checkpoints/mochi-structure-closure/closure-ftpo-e5f51ae473-in-e8a4ec08@2026.12.02.1`. Allocation is 48×4 = 192 GB200, INTERACTIVE, 120 CPU / 813 GiB RAM / 2 TiB disk per task, 72-hour job timeout. Review files are under `s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/analysis/native-baseline-20261202/`: `arm-a-plan.json`, `arm-a-review.json`, `arm-a-recipe.yaml`, and `arm-a-launch-review.yaml` ([launch Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fusers%2Fbenfeuer%2Fmochi-structure-closure%2Fanalysis%2Fnative-baseline-20261202%2Farm-a-launch-review.yaml)). Recipe SHA256 is `097626331bfc27a2cb7abfaf5b430d5f68efd3695bb81a5cfa4c3c209b80961c`; launch-review SHA256 is `8bcfe056267d29728d38299cf8666b476d82bd03a2e24a28a82ced0e285b7e70`. The materialized preview contains a generated review-only attempt ID; no Iris job was created and the real CLI will generate a fresh attempt.
 
 **Not submitted.** Placement review and exact root registration are pending. The latest hub storage receipt found in the bounded 20:00–23:00 UTC query is 20:39:37 UTC, 90.9453 TiB / 18.1891% free; it is too old for the ≤30-minute admission rule. Two measured native inventories plus two HF exports total about 9.7533 TiB of payload, which is not a measured complete transient peak. Final storage/peak-budget admission remains with the coordinator. Canonical Micro210 and six-execution BFCL-Parity initializer baselines remain outstanding in the protocol, and B still requires its train-only marker calibration. The calibrated numerical gate already passes existing v11 data and was not tightened again.
+
+
+### 2026-12-02 17:35 EST — Placement approved; fresh storage and timing reference
+
+Coordinator approved source `1aaaa731c1`, default `role_topology=None`, and the unchanged PP24/192-GB200 geometry (Rhizome `2b0f2926ee39af2d42f42e8eb379f051`). Use INTERACTIVE, inherited72h timeout, and canonical artifact submission. Exact artifact root remains `users/benfeuer/checkpoints/mochi-structure-closure/closure-ftpo-e5f51ae473-in-e8a4ec08@2026.12.02.1`; send the generated Iris UUID name immediately after acceptance. No training submission yet.
+
+Storage collector [46985200615](https://github.com/marin-community/marin/actions/runs/46985200615) succeeded. Hub `storage.usage`, sample22:28:31 UTC, seq24858–24861: quota549755813888000B; used42218011709725B hero,409783166435765B marin,2210277913862B rhoarnet. Free86.897087TiB/17.379417%. The coordinator explicitly relays the user's temporary10% line and approves admission; this is a deliberate launch-specific override of the earlier15% rule, not a claim that the older peak inequality passed. Sequential A/B retention and archive obligations remain.
+
+Doom S1 reference from hub Finelog `log`, taskkey suffix`a780bde9cd33/0:0`, November25 train `WANDB_MIRROR` steps1/2:
+
+| Metric | Step1 | Step2 |
+| --- | ---: | ---: |
+| Full `timing/step`,s |6780.725809|5865.915375|
+| `async/performance/core_seconds`,s |3224.913908|2400.659288|
+| `timing/eval`,s |2605.533496|2518.558975|
+| `timing/save_checkpoints`,s |949.943712|946.351862|
+| Generated response tokens |542798|565849|
+| Rollout wait,s |2540.277658|2279.080549|
+| Response tokens / rollout wait,tok/s |213.676642|248.279509|
+| `vllm/median_generation_throughput` |16.415513|15.312956|
+
+Reference uses112GB200, PP12 policy48 +64 serving GPUs,32K response budget. Closure uses192GB200, PP24 policy96 +96 serving GPUs,1K response budget; report this limitation with comparisons. The coordinator requires timing/serving reports for first three states, stopping/reporting above1.5×reference without silent tuning. Closure has step0 evaluation plus two optimizer updates; no third update is added. Full timing includes44,352-response closure evaluations versus128-response Doom pilots. Requested confirmation of core timing as the placement stop metric, reporting full wall/eval/save separately; no threshold has been silently redefined.
+
+A CPU credential check found `WANDB_API_KEY` unavailable through the named secret resolver or environment, including after loading the established CoreWeave credential file; no local netrc exists. The inherited logger requires this key at runtime. Requested the coordinator's established credential reference/location without plaintext transfer; no logger/config change or GPU submission while this is unresolved.
