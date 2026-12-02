@@ -7,14 +7,18 @@ import copy
 import hashlib
 import json
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
+import s3fs
 import torch
+from fsspec.asyn import sync_wrapper
+from marin.execution.lazy import StepContext
 from skyrlrecipe.cuda_graphs import GRUG_SPLITTING_OPS, validate_cuda_graph_capture
 
 from experiments.post_training.structure_closure.arm_recipe import Arm
 from experiments.post_training.structure_closure.assets import MODEL_URI
-from experiments.post_training.structure_closure.graph_gate import GraphGateConfig, accept_graph_capture
+from experiments.post_training.structure_closure.graph_gate import GraphGateConfig, accept_graph_capture, graph_gate_step
 from experiments.post_training.structure_closure.launcher import Stage, build_arm
 
 
@@ -96,6 +100,48 @@ def test_capture_receipt_read_remains_bounded(tmp_path):
     source.write_bytes(b"x" * (2**20 + 1))
     with pytest.raises(ValueError, match="exceeds its 1 MiB bound"):
         accept_graph_capture(GraphGateConfig(str(tmp_path), str(source), "unused"))
+
+
+def test_gate_step_uses_real_s3_factory_and_session(monkeypatch):
+    payload = json.dumps(receipt()).encode()
+    source = "s3://marin-us-east-08a/test-graph-gate/capture.json"
+    output = "s3://marin-us-east-08a/test-graph-gate/accepted"
+    objects = {source.removeprefix("s3://"): payload}
+    for key in ("CW_KEY_ID", "CW_KEY_SECRET"):
+        monkeypatch.setenv(key, "test-only")
+    monkeypatch.setenv("CW_S3_ENDPOINT", "http://127.0.0.1:9")
+    calls = []
+
+    async def object_request(filesystem, method, *args, **kwargs):
+        # Keep the real bucket factory, S3File and AioSession construction. Only
+        # object-store requests cross a fake boundary, so no network is used.
+        await filesystem.set_session()
+        calls.append(method)
+        key = kwargs["Bucket"] + "/" + kwargs["Key"]
+        if method == "head_object":
+            return {"ContentLength": len(objects[key]), "ETag": '"receipt"'}
+        if method == "get_object":
+            body = SimpleNamespace(read=AsyncMock(return_value=objects[key]), close=lambda: None)
+            return {"Body": body, "ETag": '"receipt"'}
+        assert method == "put_object"
+        objects[key] = bytes(kwargs["Body"])
+        return {"ETag": '"receipt"'}
+
+    monkeypatch.setattr(s3fs.S3FileSystem, "_call_s3", object_request)
+    monkeypatch.setattr(s3fs.S3FileSystem, "call_s3", sync_wrapper(object_request))
+    step = graph_gate_step("2026.12.02.10", source, hashlib.sha256(payload).hexdigest(), output)
+    context = StepContext(
+        output_path=output,
+        prefix=output,
+        region="us-east-08a",
+        is_fingerprint=False,
+        _dep_ref=lambda _dep: "",
+        _runtime_args=step.runtime_args,
+        _deps=step.deps,
+    )
+    step.run(step.build_config(context))
+    assert objects[output.removeprefix("s3://") + "/accepted.json"] == payload
+    assert calls == ["head_object", "get_object", "put_object"]
 
 
 def test_pinned_vllm_shortconv_guard_keeps_graphs_with_required_split_ops():
