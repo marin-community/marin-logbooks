@@ -300,7 +300,7 @@ class SftContamination:
     """A controlled corruption of the SFT stage, for testing what evals detect.
 
     ``number_corruption`` replaces each number in the SFT stores (not the replay) with probability p.
-    ``leak_url`` adds a text component of test documents, weighted so the stage reads its ``leak_tokens`` once.
+    ``leak_url`` adds a text component of test documents, weighted so the stage reads each packed leak sequence once.
     """
 
     number_corruption: float | None = None
@@ -334,7 +334,9 @@ def sft_data(
     if leak:
         assert contamination is not None and contamination.leak_url is not None
         assert contamination.leak_tokens is not None
-        leak_weight = contamination.leak_tokens / plan.tokens
+        # The mixture block spans the whole stage, so this weight draws each packed leak sequence exactly once.
+        leak_sequences = math.ceil(contamination.leak_tokens / plan.context)
+        leak_weight = leak_sequences / (plan.steps * plan.batch)
         weights = {name: weight * (1 - leak_weight) for name, weight in weights.items()}
         weights[LEAK_COMPONENT] = leak_weight
         components[LEAK_COMPONENT] = DatasetComponent(
@@ -343,7 +345,12 @@ def sft_data(
             format=TextLmDatasetFormat(),
             pack=plan.context,
         )
-        logger.info("Leak component weight %.6f (%d tokens)", leak_weight, contamination.leak_tokens)
+        logger.info(
+            "Leak component weight %.6f (%d tokens, %d packed sequences)",
+            leak_weight,
+            contamination.leak_tokens,
+            leak_sequences,
+        )
     return LmDataConfig(
         tokenizer=TOKENIZER,
         components=components,
