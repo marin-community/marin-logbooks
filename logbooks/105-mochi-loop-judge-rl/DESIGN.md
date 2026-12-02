@@ -142,6 +142,53 @@ all exact Iris names before submission, INTERACTIVE; no local pollers.
   sample-to-total call extrapolation and held-out feature-set assumptions.
   New matched-control compute and any delivery-stop policy require a
   Coordinator ruling. These corrections precede any training implementation.
+- 2026-12-02 — the five source-backed corrections, itemized and re-verified
+  against source (Codex 01a222a4, relayed by the auditor as
+  `3964747465d93559fa40d499b595a8a0`; coordinator wake directive):
+  1. **Optimizer.** The treatment uses the .715/.131 baseline LR — MuonH
+     `1e-5`, Adam `2.307692307692308e-6` (canonical 13:3), per the .715
+     consumed config `control715.yaml`. The BRIEF's "everything else =
+     the .715/.131 baseline config" governs; .744 contributes only its
+     shaping protocol. .744 ran `3e-5`/`6.923e-6`, so it is a historical,
+     LR-confounded comparison, and the earlier draft's arm table ("arms
+     use the .744 arm protocol, lr 3e-5") was wrong.
+  2. **Parallelism.** PP16 was disqualified in the campaign; the qualified
+     Mochi layout is PP24/CP4/EP4/TP1 with 96 policy GPUs
+     (`qualified_mochi_round`). The .744 compiled geometry is PP24. The
+     earlier draft's "TP1/PP16/CP4/EP4" repeated the .715 geometry.
+  3. **Static cap.** The .744 static family caps loop+non_termination
+     jointly at `max(1.0, 1.0) = 1.0` (charge semantics landed in
+     `406f1ea8f0`), not 2.0. Failed-row worst case: static ≤ 1.0
+     + judge 1.0 = 2.0 (plus the reward-path reasoning-span 0.1 corner).
+     The −2.0 floor is retained pending the auditor's refreshed review
+     on these corrected facts; its original rationale ("the control's
+     measured 2.0 worst case") mis-stated the control's static regime,
+     which caps at 1.0.
+  4. **Static family on main.** main `832da9aac` lacks `loop.penalty` and
+     the detector family (`406f1ea8f0..3091168a53` live on the
+     E4b/prototype lineage). The port branch must adopt the family as a
+     focused cherry-pick with byte-equivalence tests against
+     `3091168a53` (which adds only family-rate logging atop
+     `4e27842729`'s charge semantics; verify the actual .744 launch
+     commit at final binding). Hard gate before recipe binding.
+  5. **Judge volume/cost.** 50 steps × 64 prompts × 8 samples = 25,600
+     consumed trajectories; at the measured 46.6% eligible-failure rate
+     ≈ 11,930 judge calls ≈ 200M prompt tokens at the 16.8k mean
+     (pre-admission judging includes groups the trainer later discards).
+     The earlier 450-call / 8M-token estimate extrapolated from the
+     452/970 retained replay sample and was ~25× low. Rate,
+     concurrency, and the cost card must be re-derived from
+     qualification measurements before launch; never train an
+     unreported partially-judged arm.
+- 2026-12-02 — handoff recorded (coordinator wake): callback source
+  `6ff713bf05` on `codex/mochi-loop-judge-callback`; design archive
+  `bce6fe769b`. The Codex's CPU-checks job leaked 10 Zephyr children (now
+  killed); broad checks must materialize the exact source in a fresh
+  disposable job with the Iris backend environment isolated (the v3
+  approach). Auditor's refreshed review of the corrected facts requested
+  before GPU launch; the floor/split implementation proceeds per the
+  auditor's relay carve-out ("callback PR + floor/split/checks-v3 can
+  continue").
 
 
 ## Concurrent auditor conditions preserved
