@@ -30,7 +30,7 @@ from experiments.post_training.structure_closure.numerics_diag import (
 )
 from experiments.post_training.structure_closure.router_rounding_diag import MODULE as ROUNDING_MODULE
 
-MODULES = {"v1": MODULE, "v2": ROUNDING_MODULE}
+MODULES = {"v1": MODULE, "v2": ROUNDING_MODULE, "v3": "experiments.post_training.structure_closure.serving_replay_diag"}
 IMAGE = "ghcr.io/marin-community/iris-task@sha256:867a7158fbfa8d95ffe137bfb3b768f8557c51e7224d6f50db7c0df271b58b14"
 
 
@@ -47,6 +47,7 @@ def main() -> None:
         f"numerics-diag-20261202-{args.attempt}"
     )
     module = MODULES[args.attempt]
+    num_tasks = 4 if args.attempt == "v3" else NUM_TASKS
     source = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], text=True).strip():
         raise RuntimeError("Publish and clean the diagnostic source before planning/submission")
@@ -68,7 +69,7 @@ def main() -> None:
         "source": source,
         "output": output,
         "image": IMAGE,
-        "replicas": NUM_TASKS,
+        "replicas": num_tasks,
         "gpus_per_task": GPUS_PER_TASK,
         "priority": args.priority,
         "timeout_seconds": TIMEOUT_SECONDS,
@@ -99,8 +100,10 @@ def main() -> None:
         "RAY_ENABLE_UV_RUN_RUNTIME_ENV": "0",
         "PYTHONPATH": "/app:/app/vendor/skyrl:/app/vendor/skyrl/skyrl-train:/app/vendor/skyrl/skyrl-gym",
     }
+    if args.attempt == "v3":
+        env["VLLM_USE_V2_MODEL_RUNNER"] = "0"
     resources = _gpu_resources("GB200", GPUS_PER_TASK, cpu=120, memory="813GiB", disk="2TiB")
-    constraints = _gpu_constraints(resources.to_proto(), replicas=NUM_TASKS)
+    constraints = _gpu_constraints(resources.to_proto(), replicas=num_tasks)
     receipt = {**plan, "attempt_utc": datetime.now(UTC).isoformat()}
     with submission_client(str(Path.home() / ".config/marin/clusters/cw-us-east-08a.yaml"), None, None, Path.cwd()) as (
         client,
@@ -123,8 +126,8 @@ def main() -> None:
                 setup_scripts=[task_setup_command(RuntimeProfile.MEGATRON)],
             ),
             constraints=constraints or None,
-            coscheduling=_gpu_multinode("GB200", GPUS_PER_TASK, NUM_TASKS),
-            replicas=NUM_TASKS,
+            coscheduling=_gpu_multinode("GB200", GPUS_PER_TASK, num_tasks),
+            replicas=num_tasks,
             ports=[port.value for port in RayPort],
             max_retries_failure=0,
             max_retries_preemption=0,
