@@ -25,6 +25,7 @@ from cloud.iris.ray_ports import RayPort, resolve_ray_ports
 from cloud.iris.ray_storage import RaySpillBackend, resolve_ray_spill_target
 from cloud.iris.task_runtime import (
     RayLogSyncSession,
+    _pin_boto3_s3_addressing_style,
     pin_socket_ifname,
     ray_start_head,
     ray_stop,
@@ -272,6 +273,7 @@ def _save_and_export(cfg, output, report, placement):
 
 
 def task(output, *, module: str, num_tasks: int):
+    _pin_boto3_s3_addressing_style()
     info = get_job_info()
     if info is None or info.num_tasks != num_tasks or torch.cuda.device_count() != GPUS_PER_TASK:
         raise ValueError(f"Diagnostic requires {num_tasks} tasks, each owning {GPUS_PER_TASK} GPUs")
