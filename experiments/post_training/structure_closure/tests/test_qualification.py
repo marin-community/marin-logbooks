@@ -20,12 +20,16 @@ from cloud.iris.rl_config_translation import compose_skyrl_config, parse_rl_conf
 from marin.execution.lazy import StepContext
 from omegaconf import OmegaConf
 from skyrl_gym.verification import VerificationResult, VerificationStatus
+from skyrl_train.config.driver_validation import validate_cfg
 from skyrl_train.config.ftpo import validate_ftpo
 from skyrl_train.config.mismatch_probe import validate_mismatch_probe_config
+from skyrl_train.dataset.tasks import SourceTaskDataset
 from skyrl_train.entrypoints.main_base import create_ray_wrapped_inference_engines_from_config
 from skyrl_train.group_admission import GroupAdvantageInvariant
 from skyrl_train.inference_engines import ray_wrapped_inference_engine
 from skyrl_train.mismatch_probe.collect import ProbeCollector
+from skyrl_train.rollouts import context as rollout_context
+from skyrl_train.rollouts.context import TrainingContext
 from skyrl_train.trainer import RayPPOTrainer
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers
 from transformers import PreTrainedTokenizerFast
@@ -33,11 +37,13 @@ from transformers import PreTrainedTokenizerFast
 from experiments.post_training.structure_closure.arm_recipe import DATA_ROOT, Arm, role_plan, training_recipe
 from experiments.post_training.structure_closure.launcher import REGIONAL_OUTPUT, Stage, build_arm, main
 from experiments.post_training.structure_closure.qualification import (
+    FIXTURE_SIZE,
     FixtureConfig,
     frozen_fixture,
     prepare_fixture,
     qualification_recipe,
 )
+from experiments.post_training.structure_closure.render import rendered_case
 
 
 def compiled_recipe():
@@ -73,7 +79,7 @@ def test_neutral_raw_ftpo_probe_is_valid_but_filtered_probabilities_are_refused(
 def test_fixture_uses_reproducible_train_identities_and_refuses_validation():
     table = pa.table({"case_id": list(range(100)), "split": ["train"] * 100})
     a, b = frozen_fixture(table), frozen_fixture(table)
-    assert a.equals(b) and len(set(a["case_id"].to_pylist())) == 64
+    assert a.equals(b) and len(set(a["case_id"].to_pylist())) == FIXTURE_SIZE
     with pytest.raises(ValueError, match="training rows"):
         frozen_fixture(table.set_column(1, "split", pa.array(["validation"] * 100)))
 
@@ -165,7 +171,7 @@ def test_fixture_io_seals_identical_training_only_probe_files(tmp_path):
     prepare_fixture(FixtureConfig(str(output), str(source), hashlib.sha256(source.read_bytes()).hexdigest()))
     assert (output / "train.parquet").read_bytes() == (output / "validation.parquet").read_bytes()
     receipt = json.loads((output / "qualification-manifest.json").read_text())
-    assert receipt["rows"] == 64 and receipt["development_validation_used"] is False
+    assert receipt["rows"] == FIXTURE_SIZE and receipt["development_validation_used"] is False
     assert receipt["parquet_sha256"] == hashlib.sha256((output / "train.parquet").read_bytes()).hexdigest()
 
 
@@ -173,7 +179,9 @@ def test_complete_native_launch_and_driver_preflight(tmp_path):
     fixture = tmp_path / "fixture"
     fixture.mkdir()
     for filename in ("train.parquet", "validation.parquet"):
-        pq.write_table(pa.table({"case_id": list(range(64)), "split": ["train"] * 64}), fixture / filename)
+        pq.write_table(
+            pa.table({"case_id": list(range(FIXTURE_SIZE)), "split": ["train"] * FIXTURE_SIZE}), fixture / filename
+        )
     step = build_arm(arm=Arm.FTPO, version="2026.12.02.3", training_data=DATA_ROOT, stage=Stage.QUALIFY)
     context = StepContext(
         output_path=step.path(),
@@ -237,3 +245,63 @@ def test_streamed_engine_factory_keeps_bounded_loader_and_cuda_graphs(monkeypatc
     }
     assert kwargs["engine_init_kwargs"]["compilation_config"] == {"mode": 3, "cudagraph_mode": "FULL_AND_PIECEWISE"}
     assert kwargs["enforce_eager"] is False
+
+
+@pytest.mark.parametrize("row_count", [64, FIXTURE_SIZE])
+def test_rendered_fixture_builds_real_dataset_and_prompt_sampler(tmp_path, monkeypatch, row_count):
+    alphabet = sorted(pre_tokenizers.ByteLevel.alphabet())
+    backend = Tokenizer(models.BPE({char: index for index, char in enumerate(alphabet)}, []))
+    backend.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    backend.decoder = decoders.ByteLevel()
+    tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend)
+    tokenizer.chat_template = "{% for m in messages %}{{ m.role ~ ': ' ~ m.content }}{% endfor %}"
+    rows = [
+        rendered_case(
+            {
+                "case_id": f"case-{i}",
+                "task_id": f"task-{i}",
+                "split": "train",
+                "family": "json",
+                "control": "close_required",
+                "format": "json",
+                "instruction": "Complete JSON.",
+                "prefix": '{"a":[1',
+                "expected": '{"a":[1]}',
+            },
+            tokenizer,
+        )
+        for i in range(100)
+    ]
+    source = tmp_path / "source.parquet"
+    pq.write_table(pa.Table.from_pylist(rows), source)
+    fixture = tmp_path / "fixture"
+    fixture.mkdir()
+    prepare_fixture(FixtureConfig(str(fixture), str(source), hashlib.sha256(source.read_bytes()).hexdigest()))
+    path = fixture / "train.parquet"
+    table = pq.read_table(path)
+    pq.write_table(table.slice(0, row_count), path)
+    config = compiled_recipe()
+    validate_cfg(config, check_runtime_resources=False)
+    dataset = SourceTaskDataset(
+        [str(path)],
+        tokenizer,
+        config.trainer.max_prompt_length,
+        environment_configs=OmegaConf.to_container(config.environment.task_sessions, resolve=True),
+        num_workers=1,
+    )
+    monkeypatch.setattr(rollout_context, "start_rollout_buffer", lambda config: object())
+    if row_count == 64:
+        with pytest.raises(ValueError, match="needs 65"):
+            TrainingContext.from_config(config, dataset, workers=None)
+        return
+    training = TrainingContext.from_config(config, dataset, workers=None)
+    assert len(dataset) == FIXTURE_SIZE
+    for _ in range(2):
+        live = set()
+        for _ in range(config.trainer.train_batch_size):
+            prompt = training.loader.next_prompt(live)
+            assert prompt is not None and prompt["uid"] not in live
+            live.add(prompt["uid"])
+        spare = training.loader.next_prompt(live)
+        assert spare is not None and spare["uid"] not in live
+    assert config.trainer.train_batch_size == 64 and config.trainer.max_steps == 2

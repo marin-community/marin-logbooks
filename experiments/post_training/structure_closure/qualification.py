@@ -20,7 +20,8 @@ from skyrlrecipe import SkyRLRecipe
 from experiments.post_training.structure_closure.arm_recipe import DATA_ROOT, Arm, training_recipe
 
 TRAIN_SHA256 = "9e873b57c0794aa9e3c8b3b185c73b76b286f52f511ffddfa714b688926a226e"
-FIXTURE_SIZE = 64
+FIXTURE_SIZE = 72
+MISMATCH_PROMPT_COUNT = 64
 FIXTURE_SEED = 42
 
 
@@ -93,7 +94,7 @@ def qualification_recipe(archive_uri: str) -> SkyRLRecipe:
         callbacks=[{"type": "progress", "log_interval": 1}],
         mismatch_probe={
             "enabled": True,
-            "prompts": {"count": FIXTURE_SIZE, "samples_per_prompt": 1},
+            "prompts": {"count": MISMATCH_PROMPT_COUNT, "samples_per_prompt": 1},
             "seed": FIXTURE_SEED,
             "archive_uri": archive_uri,
             "updates": 2,
