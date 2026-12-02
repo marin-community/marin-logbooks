@@ -11,7 +11,7 @@ status: active
 
 # Mochi structure closure
 
-Determine whether Mochi-native verified repair (A) or plain RL with token-marker credit (B) improves closure without content or capability regressions. See [DESIGN.md](DESIGN.md). No structure-closure job has been submitted.
+Determine whether Mochi-native verified repair (A) or plain RL with token-marker credit (B) improves closure without content or capability regressions. See [DESIGN.md](DESIGN.md). CPU rendering and bounded staging have succeeded; full-policy save/export and FTPO training remain gated.
 
 ## 2026-12-01 — design and evidence
 
@@ -63,3 +63,12 @@ Prepared the regional native renderer from pinned v6 token-row semantics (59,094
 The registered staging job's remote receipt reports exact restore of two synthetic native checkpoints,8,388,608bytes peak staged per save under a4,194,304byte budget (one indivisible8MiB record),33,566,644total destination bytes across four objects, and487,190,528bytes process high-water RSS from a352,108,544byte import baseline. Receipt: s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/staging/2026.12.01.v1/receipt.json . It explicitly records full_model_transient_peak_measured=false. This establishes the real regional writer/reader path only, not a535B-model save/export budget.
 
 The renderer is published at30f84ad8229740a298535a57c2b4b897c399bddf. Beyond the4offline replay/grading tests, a disposable CPU gate using the actual pinned Mochi tokenizer passed JSON trailing-whitespace/tool/reasoning prefix checks. Regional render rootmochi-sc-render-20261201-v1 has been requested for registration (8CPU/64GiB/32GB/60min,≤1GiB output), but is not submitted. GPU qualification, full-model peak, baseline measurements and train-only p calibration remain outstanding.
+
+
+## 2026-12-01 — full-policy storage gate ready for submission
+
+Coordinator registered `/benfeuer/mochi-sc-save-export-pp24-20261201-v1`: INTERACTIVE08a,96GB200 (24×4), at most6h and6TiB of outputs. The protected400407 input is read-only. Native construction/import succeeds on CPU and resolves a policy-only24-node allocation. Six focused cgroup/preservation tests and explicit-file lint pass. GPU backend imports run through the maintained frozen Megatron setup; they have not been exercised on the Mac.
+
+This diagnostic warms a fresh MuonH optimizer with one zero-gradient update, saves complete native state, closes the training workers, then restores model state through the canonical checkpoint exporter. It records per-rank GPU peaks, kernel cgroup lifetime peaks, native/HF object bytes and rank-zero complete-HF local staging. Require10% GPU margin, host peak below90% of the declared813GiB limit, complete native size at least3.5TiB and total output at most6TiB. The exporter legitimately stages a complete roughly1TiB HF directory locally; the probe requests2TiB ephemeral disk per task. No input or legacy deletion is performed. Output reuse is refused.
+
+Disk-backed sizing-state preservation is ported from the maintained long-loop implementation to avoid cloning model/optimizer/master snapshots into RAM. The storage probe itself disables training sizing: it does no forward/backward and cannot qualify FTPO, maximum-context training, serving parity or efficacy. Arm A remains blocked on those separate gates. A fresh collector and the15% floor plus1TiB reservation buffer are required before submission; an old17.5% sample is not treated as fresh evidence. The user-approved trimmed retention and verified A→02a archive plan remain in effect.
