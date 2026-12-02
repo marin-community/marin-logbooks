@@ -26,6 +26,7 @@ from megatron.bridge.utils.common_utils import extract_expert_number_from_param
 from megatron.core.pipeline_parallel.utils import is_pp_first_stage, is_pp_last_stage
 from megatron.core.utils import get_pg_rank
 
+from skyrl_train.config.validation import validate_grug_checkpoint_cpu_offload
 from skyrl_train.models.grug_context_parallel import grug_cp_communication, validate_cp_attention
 from skyrl_train.models.grug_megatron import GrugGPTModel, grug_block_spec
 from skyrl_train.models.grug_moe import (
@@ -61,17 +62,13 @@ class GrugModelProvider(GPTModelProvider):
     def provide(self, pre_process=None, post_process=None, vp_stage=None) -> GrugGPTModel:
         if self.virtual_pipeline_model_parallel_size:
             raise NotImplementedError("Grug on Megatron does not support virtual pipeline parallelism")
-        if self.grug_checkpoint_cpu_offload:
-            if (
-                self.recompute_granularity != "full"
-                or self.recompute_method != "uniform"
-                or self.pipeline_model_parallel_size < 2
-            ):
-                raise ValueError(
-                    "Grug checkpoint CPU offload requires full/uniform recomputation and pipeline parallelism"
-                )
-            if self.cpu_offloading or self.fine_grained_activation_offloading:
-                raise ValueError("Grug checkpoint CPU offload cannot be combined with other activation offload modes")
+        validate_grug_checkpoint_cpu_offload(
+            self.grug_checkpoint_cpu_offload,
+            recompute_granularity=self.recompute_granularity,
+            recompute_method=self.recompute_method,
+            pipeline_parallel_size=self.pipeline_model_parallel_size,
+            other_offload_enabled=self.cpu_offloading or self.fine_grained_activation_offloading,
+        )
         assert self.vocab_size is not None, "vocab_size must be configured before calling provide()"
         assert not self.should_pad_vocab, "Grug keeps the checkpoint vocab size; vLLM pads it on the serving side"
 

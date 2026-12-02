@@ -55,7 +55,7 @@ def training_recipe(arm: Arm, *, marker_penalty: float | None = None) -> SkyRLRe
         "context_parallel_size": 1,
         "expert_model_parallel_size": 4,
         "expert_tensor_parallel_size": 1,
-        "transformer_config_kwargs": {"grug_checkpoint_cpu_offload": True, "bias_activation_fusion": True},
+        "transformer_config_kwargs": {"bias_activation_fusion": True},
         "logprob_chunk_size": 256,
     }
     algorithm = {
@@ -118,6 +118,10 @@ def training_recipe(arm: Arm, *, marker_penalty: float | None = None) -> SkyRLRe
                 "sequence_parallel_size": 1,
                 "megatron_config": {
                     **geometry,
+                    "transformer_config_kwargs": {
+                        **geometry["transformer_config_kwargs"],
+                        "grug_checkpoint_cpu_offload": True,
+                    },
                     "optimizer_checkpoint_sharding_type": "dp_reshardable",
                     "checkpoint_max_staged_host_bytes": 2**30,
                     "moe_router_replay": True,

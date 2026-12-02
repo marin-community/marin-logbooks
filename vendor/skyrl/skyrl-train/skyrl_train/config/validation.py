@@ -37,6 +37,23 @@ def validate_muonh_weight_decay(optimizer: Mapping, overrides: Mapping) -> None:
         raise ValueError("MuonH requires weight_decay=0, including Megatron overrides")
 
 
+def validate_grug_checkpoint_cpu_offload(
+    enabled: bool,
+    *,
+    recompute_granularity: str | None,
+    recompute_method: str | None,
+    pipeline_parallel_size: int,
+    other_offload_enabled: bool,
+) -> None:
+    """Check the Grug activation-offload contract before constructing a GPU model."""
+    if not enabled:
+        return
+    if recompute_granularity != "full" or recompute_method != "uniform" or pipeline_parallel_size < 2:
+        raise ValueError("Grug checkpoint CPU offload requires full/uniform recomputation and pipeline parallelism")
+    if other_offload_enabled:
+        raise ValueError("Grug checkpoint CPU offload cannot be combined with other activation offload modes")
+
+
 def validate_megatron_config(cfg: DictConfig):
     # not yet supported + tested features
     assert cfg.generator.weight_sync_backend == "nccl", "only nccl is supported for megatron weight sync"
@@ -77,6 +94,16 @@ def validate_megatron_config(cfg: DictConfig):
 
     worker_configs = [(cfg.trainer.policy, "policy"), (cfg.trainer.ref, "ref")]
     for config, worker_type in worker_configs:
+        transformer = config.megatron_config.transformer_config_kwargs
+        validate_grug_checkpoint_cpu_offload(
+            bool(transformer.get("grug_checkpoint_cpu_offload", False)),
+            recompute_granularity=transformer.get("recompute_granularity") if cfg.trainer.gradient_checkpointing else None,
+            recompute_method=transformer.get("recompute_method") if cfg.trainer.gradient_checkpointing else None,
+            pipeline_parallel_size=config.megatron_config.pipeline_model_parallel_size,
+            other_offload_enabled=bool(
+                transformer.get("cpu_offloading", False) or transformer.get("fine_grained_activation_offloading", False)
+            ),
+        )
         if config.megatron_config.context_parallel_size > 1:
             assert cfg.trainer.use_sample_packing, "context parallel is only supported with sample packing"
         # check that sequence parallel is not configured outside of megatron

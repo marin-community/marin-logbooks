@@ -23,6 +23,7 @@ from skyrl_gym.verification import VerificationResult, VerificationStatus
 from skyrl_train.config.driver_validation import validate_cfg
 from skyrl_train.config.ftpo import validate_ftpo
 from skyrl_train.config.mismatch_probe import validate_mismatch_probe_config
+from skyrl_train.config.validation import validate_megatron_config
 from skyrl_train.dataset.tasks import SourceTaskDataset
 from skyrl_train.entrypoints.main_base import create_ray_wrapped_inference_engines_from_config
 from skyrl_train.group_admission import GroupAdvantageInvariant
@@ -305,3 +306,18 @@ def test_rendered_fixture_builds_real_dataset_and_prompt_sampler(tmp_path, monke
         spare = training.loader.next_prompt(live)
         assert spare is not None and spare["uid"] not in live
     assert config.trainer.train_batch_size == 64 and config.trainer.max_steps == 2
+
+
+def test_reference_offload_conflict_is_rejected_before_gpu_model_construction():
+    config = compiled_recipe()
+    validate_megatron_config(config)
+    policy = config.trainer.policy.megatron_config.transformer_config_kwargs
+    reference = config.trainer.ref.megatron_config.transformer_config_kwargs
+    assert policy.grug_checkpoint_cpu_offload is True
+    reference.grug_checkpoint_cpu_offload = True
+    with pytest.raises(ValueError, match="full/uniform recomputation"):
+        validate_megatron_config(config)
+    reference.grug_checkpoint_cpu_offload = False
+    config.trainer.gradient_checkpointing = False
+    with pytest.raises(ValueError, match="full/uniform recomputation"):
+        validate_megatron_config(config)
