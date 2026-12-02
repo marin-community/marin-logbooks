@@ -299,3 +299,29 @@ FTPO updates, and post-update synchronization.
 
 Allocator reference: https://docs.pytorch.org/docs/main/notes/cuda.html
 (expandable segments can reduce fragmentation; it does not guarantee capacity).
+
+## 2026-12-02, 07:03 EST — registered v11 submitted on fresh storage
+
+Coordinator confirmed the exact v11 registration and directed immediate
+submission. The canonical coordinator accepted
+`/benfeuer/mochi-sc-qualify-pp24-20261202-v11` at07:01:28EST, source
+`8cec5e19992d8ce76d5895eedf7b126895681d92`,192GB200 INTERACTIVE/eight-hour
+bounds. Local import/construction and complete serialized native/driver/FTPO
+validators passed, including explicit policy allocator and unchanged0.10
+headroom checks, plus an actual in-region graph-receipt read. The17native CPU
+qualification tests passed. Policy-only `expandable_segments:True` is the only
+new operational setting; ref/serving settings and all numerical gates remain.
+
+Fresh Finelog storage collector at11:58:26–27UTC measured quota549755813888000,
+used429664755937476, free120091057950524bytes =109.222TiB/21.844%. The64GiB
+qualification diagnostic reservation plus1TiB buffer clears the15%floor. No
+checkpoint/export or protected-holding deletion is part of this gate.
+
+The hub's `iris job list` confirms the root RUNNING and the GPU child submitted
+07:02:25EST (pending peer admission at07:03):
+`/benfeuer/mochi-sc-qualify-pp24-20261202-v11/users-benfeuer-checkpoints-mochi-structure-closure-qualify-ftpo-2026.12.02.11-ac7a9e886d36`.
+GPU warm capacity, real rollout, frozen-token/ref numerics and two actual FTPO
+updates remain unproved until this gate finishes. Coordinator owns terminal
+wakes; no local poller was installed. The loop-judge#105 workstream was handed
+to its dedicated lane after containing its CPU-test children; this session
+continues only#104.
