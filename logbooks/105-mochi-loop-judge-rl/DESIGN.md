@@ -295,6 +295,25 @@ all exact Iris names before submission, INTERACTIVE; no local pollers.
   kept −2.0 for). Implementation adds a recipe-binding test that both
   arms carry the setting identically. Auditor sign-off on this
   amendment requested before implementation.
+- 2026-12-02 — **Auditor APPROVED the marker-token amendment**
+  (rhizome message `0d03b8c11ab6a835c6d2a8d9fad48361`): stacking math
+  confirmed exact; OK to proceed. One condition added to the
+  recipe-binding test: assert BOTH identical config values AND that the
+  `loop_advantages` marker-charge path is active/wired identically in
+  both arms, and log the marker-hit rate in both arms.
+- 2026-12-02 — **Data mix confirmed: all 6 v2-mix-026 sources** (user
+  ruling, coordinator relay `19227ca4bdcfd8f7eb68c7b1789ee09f`):
+  `pafitis:hardmath@rhs` is NOT license-banned — MIT via the
+  sarahmart/HARDMath lineage; the earlier "MISSING license" row in
+  #11497 was a license re-keying bug (being fixed in Atlas v11). #105
+  uses exactly the .715 mix: curriculum-easy, math_tir, POLARIS,
+  reasoning_gym, Terminal-Pivot, and HARDMath@rhs — the pinned
+  .731/.709-line pool manifest stands. HARDMath trained in .715 (683
+  retained rows; dropped only at trace PUBLICATION by the Atlas
+  `content_withheld` filter, not from training). Once Atlas v11
+  publishes with HARDMath Available, its #105 rollouts may join the HF
+  trace archive like the other sources (supersedes the earlier
+  keep-HARDMath-out-of-HF instruction).
 
 
 ## Concurrent auditor conditions preserved
