@@ -27,6 +27,14 @@ Run native closure on the full panel three times with seed vector **[42,43,44]**
 
 Keep .18's standalone FTPO boundary `verified_closure_and_continuation`, margin2, lambda_mse0.4, lambda_mse_target0.05, tau_mse_target0.5, min_p0.01, at most20 alternatives, rejected/chosen balance0.3/0.5, repair-SFT weight1. Frozen reference, uniform advantages, token-mean reduction; no PPO/whole-trajectory DPO, entropy objective or separate KL loss. Train only verified local preferences and complete multi-token repair spans. Log target coverage, rejected candidates, masks and actual learner contributions per family. Fresh Mochi rollouts carry policy version and tokenizer/template hashes. No eligible targets means no efficacy claim.
 
+Enable `moe_router_replay` for both policy and frozen reference. Their common
+geometry owns this setting; policy activation offload remains separate and is
+disabled for the reference. The bounded PP2 diagnostic on the sealed64answers
+found that native-reference versus replay-policy scoring had k3=0.002508 and
+p99=0.289594; reference response replay removed that gap exactly. This repairs
+the reference path but does not waive the serving-versus-policy numerical gate,
+which still fails, or replace qualification at PP24.
+
 ## Arm B: plain RL with marker credit
 
 B starts independently from 400407, with the same 64 prompt draws/update, one completion/prompt, seed42, staleness0, two updates, MuonH/Adam rates, batch layout and evaluation gates as A. Use `policy_loss_type=regular`, `advantage_estimator=reward`, token-mean reduction, batch advantage normalization, PPO ratio clip0.2, no FTPO/repair-SFT, no reference KL or entropy objective. The registered reward estimator broadcasts the verifier outcome, so this single-sample design needs no multi-sample RLOO baseline. Use the driver batch builder; the worker builder rejects marker credit. Retain zero-reward eligible rows so marker credit can train them. A versus B compares objective bundles, not an isolated causal effect of the penalty; an RL-without-marker control is outside this initial suite.

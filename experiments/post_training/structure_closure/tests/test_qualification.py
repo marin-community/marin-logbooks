@@ -22,7 +22,7 @@ from omegaconf import OmegaConf
 from rolloutengine.models import TASK_ROLLOUT_COLUMN, TaskRolloutSpec
 from rolloutengine.test_support import arithmetic_task, rollout_spec
 from skyrl_gym.verification import VerificationResult, VerificationStatus
-from skyrl_train.config.driver_validation import validate_cfg
+from skyrl_train.config.driver_validation import moe_router_replay_requested, validate_cfg
 from skyrl_train.config.ftpo import validate_ftpo
 from skyrl_train.config.mismatch_probe import validate_mismatch_probe_config
 from skyrl_train.config.validation import validate_megatron_config
@@ -360,6 +360,18 @@ def test_reference_offload_conflict_is_rejected_before_gpu_model_construction():
     config.trainer.gradient_checkpointing = False
     with pytest.raises(ValueError, match="full/uniform recomputation"):
         validate_megatron_config(config)
+
+
+def test_compiled_ftpo_reference_keeps_replay_without_policy_activation_offload():
+    config = compiled_recipe()
+    validate_megatron_config(config)
+    validate_ftpo(config)
+    for role in ("policy", "ref"):
+        assert moe_router_replay_requested(config, role=role)
+    policy = config.trainer.policy.megatron_config.transformer_config_kwargs
+    reference = config.trainer.ref.megatron_config.transformer_config_kwargs
+    assert policy.grug_checkpoint_cpu_offload
+    assert not reference.get("grug_checkpoint_cpu_offload", False)
 
 
 @pytest.mark.parametrize("shared_reference", [True, False])

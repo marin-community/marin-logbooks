@@ -497,3 +497,76 @@ logbooks/104-mochi-structure-closure/analysis/submit_numerics_diag.py
 --priority interactive --state-directory <external-receipt-directory> --submit`.
 The external directory contains the checked plan, single-attempt marker and
 accepted receipt. Coordinator's registered watchdog owns future wakes.
+
+## 2026-12-02, 09:24 EST — reference routing explains its gap; serving gap remains
+
+The registered8-GPU diagnostic succeeded on source `19b2cf4d7a`, both tasks
+exit0 with zero failures/preemptions, each lasting9minutes43.69seconds.
+The receipt has64answers,27,142loss tokens, zero new generations and zero
+optimizer updates. Eight phases produced64rank/phase memory receipts: worst
+GPU margin16.6706% and peak reserved135.897GiB; maximum cgroup lifetime peak
+47.162GiB/813GiB (5.801%). All sizing guards pass. Output inventory at receipt
+close is516,158,725bytes, below16GiB. Raw scores and full-route/mixture arrays
+remain in the regional `qualification/numerics-diag-20261202-v1` prefix.
+
+| Same-token comparison, target minus reference | k3 | absolute p99 | absolute max |
+|---|---:|---:|---:|
+| Policy response replay vs historical generation |0.001397796|0.220712|0.853441|
+| First full-route repeat vs policy response replay |0|0|0|
+| Second full-route repeat vs first |0|0|0|
+| Native reference vs native policy |0|0|0|
+| Native reference vs replay policy |0.002507827|0.289594|1.471246|
+| Response-replay reference vs replay policy |0|0|0|
+| Full-route reference vs replay policy |0|0|0|
+| Full-route/fixed-mixture reference vs replay policy |0|0|0|
+
+Missing reference replay causes the reference/policy mismatch on this panel.
+Enabling reference response replay makes scores bit-exact. Both full-route
+repeats and all replayed-reference modes also match ordered expert IDs and
+normalized mixture weights on all1,580,016captured prompt/response token-layer
+rows. Their repeat differences and1,000-resample confidence intervals are zero.
+The native reference and native policy have identical scores and identical
+route/mixture differences against replay policy, independently confirming the
+configuration difference. This tests the sampled answers; selected repair
+candidate equality and an independent optimizer-update repeat remain separate.
+
+The serving/policy gap is unchanged down to every reported float from the
+earlier PP24 result, despite running PP2 without an optimizer. Its prompt-cluster
+bootstrap uses the sealed seed2534321021 and1,000draws: k3CI
+[0.001253759,0.001552521], p99CI[0.209571,0.233175]. Native-reference versus
+replay-policy k3CI is[0.002180635,0.002849907], p99CI[0.269558,0.313758].
+The production gap exceeds all three registered0.001/0.05/0.5limits and is
+unacceptable under the current FTPO qualification. Stable same-layout policy
+forwards rule out a measured within-policy nondeterminism floor of that size;
+they do not identify historical generation-time prefix routes or cross-framework
+arithmetic. Arm A remains held, with no tolerance change.
+
+Coordinator approved the recipe correction. `moe_router_replay=True` now belongs
+to the geometry shared by policy and reference; reference activation offload
+stays disabled. A new regression builds the full qualification recipe, runs
+native FTPO/Megatron validation, and verifies both worker roles request replay
+while retaining their different activation-offload settings. The18qualification
+tests pass; qualification plus graph-gate checks give27passed/1installed-vLLM
+skip in the CPU profile. The passing command uses the vendored CPU environment,
+workspace Marin/Fray source paths, pytest-timeout and JAX for artifact hashing.
+The existing measured GPU capture receipt supplies serving-capture evidence;
+this diagnostic does not rerun serving or qualify PP24 training.
+
+Published analysis `analysis/diagnostic_report.py` at source `f256d3b111` reads
+the bounded archives, validates rank/sample/layer alignment, regenerates the
+bootstrap, and compares full routes and mixtures. Derived aggregate report and
+capacity summary are retained outside the repository; raw outputs are not
+committed.
+
+The next smallest candidate is a deterministic router-precision ablation on
+the same64answers. The pinned vLLM
+[`GrugMoeMLP._router_logits`](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/model_executor/models/grugmoe.py#L732)
+rounds Hero router logits to hidden BF16 before FP32 bias and mixture
+computation. Current Megatron Grug routing uses FP32 gate logits without that
+rounding; this is confirmed in the SHA-verified0.18.0source distribution and
+the shared bridge's `moe_router_dtype=fp32`. This source difference is a
+hypothesis for the remaining deterministic gap, not a measured cause. An
+8-GPU baseline/rounding comparison can test it without new generation or
+changing model dtype, TP, graphs or tolerances. A serving trace replay is an
+alternative, but the pinned API requires runnerV2; switching runners would add
+another implementation change. No v2 job has been submitted.

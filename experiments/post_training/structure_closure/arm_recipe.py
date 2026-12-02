@@ -58,6 +58,7 @@ def training_recipe(arm: Arm, *, marker_penalty: float | None = None) -> SkyRLRe
         "expert_tensor_parallel_size": 1,
         "transformer_config_kwargs": {"bias_activation_fusion": True},
         "logprob_chunk_size": 256,
+        "moe_router_replay": True,
     }
     algorithm = {
         "policy_loss_type": "ftpo" if arm is Arm.FTPO else "regular",
@@ -126,7 +127,6 @@ def training_recipe(arm: Arm, *, marker_penalty: float | None = None) -> SkyRLRe
                     },
                     "optimizer_checkpoint_sharding_type": "dp_reshardable",
                     "checkpoint_max_staged_host_bytes": 2**30,
-                    "moe_router_replay": True,
                     "memory_profile": {
                         "enabled": True,
                         "max_sequence_length": 32768,
