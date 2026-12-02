@@ -10,6 +10,8 @@ from typing import Any, Protocol
 import numpy as np
 import torch
 
+from skyrl_train.ftpo import FTPOTargets
+
 
 class Stateful(Protocol):
     def state_dict(self) -> dict: ...
@@ -69,3 +71,31 @@ def warm_state_profile(
     reports = [measure(smallest, lambda: step(smallest), False)]
     reports.extend(measure(tokens, lambda tokens=tokens: step(tokens), True) for tokens in valid_token_counts)
     return reports
+
+
+def sizing_ftpo_targets(response_ids: torch.Tensor, vocabulary_size: int) -> FTPOTargets:
+    """Exercise one real FTPO boundary plus a maximal remaining repair span."""
+    batch, response = response_ids.shape
+    width = min(32, vocabulary_size - 1)
+    candidates = torch.zeros((batch, response, width), dtype=torch.long, device=response_ids.device)
+    candidates[:, 0] = (
+        response_ids[:, :1] + torch.arange(1, width + 1, device=response_ids.device)
+    ) % vocabulary_size
+    chosen = torch.zeros_like(candidates, dtype=torch.bool)
+    chosen[:, 0, : min(20, width)] = True
+    repair = torch.ones_like(response_ids, dtype=torch.bool)
+    repair[:, 0] = False
+    return FTPOTargets(candidates, chosen, torch.zeros((batch, vocabulary_size), device=response_ids.device), repair)
+
+
+def sizing_replay_routes(
+    *, batch_size: int, response_tokens: int, layers: int, topk: int, experts: int, device: torch.device
+) -> torch.Tensor:
+    """Replay distinct experts with balanced synthetic load; this is not a captured-route qualification."""
+    if not 2 <= topk <= experts:
+        raise ValueError("Sizing replay requires distinct top-k experts and the unambiguous sentinel convention")
+    token = torch.arange(response_tokens, device=device)[:, None, None]
+    layer = torch.arange(layers, device=device)[None, :, None]
+    rank = torch.arange(topk, device=device)[None, None, :]
+    routes = ((token * topk + layer + rank) % experts).unsqueeze(0)
+    return routes.expand(batch_size, -1, -1, -1).contiguous()

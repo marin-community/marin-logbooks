@@ -1,0 +1,115 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Build the structure-closure training graph; qualification and baseline precede submission."""
+
+from dataclasses import replace
+
+import click
+import yaml
+from marin.execution.build_context import resolve_version
+from marin.execution.lazy import ArtifactStep
+from marin.experiment.namespacing import user_owned_name
+from marin.rl.cli import rl_build_options
+from marin.rl.skyrl import (
+    IRIS_HUB_CLUSTER_CONFIG,
+    ArtifactDataSource,
+    ArtifactHfModel,
+    IrisSkyRLExecution,
+    SkyRLRetentionPolicy,
+    SkyRLRun,
+    SkyRLSpec,
+    SkyRLTopology,
+    skyrl_step,
+)
+
+from experiments.post_training.structure_closure.arm_recipe import DATA_ROOT, Arm, role_plan, training_recipe
+from experiments.post_training.structure_closure.checkpoint_probe_config import (
+    MODEL_MANIFEST_SHA256,
+    MODEL_URI,
+    TOKENIZER,
+    TOKENIZER_REVISION,
+)
+
+REGIONAL_OUTPUT = "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/runs"
+
+
+def build_arm(
+    *, arm: Arm, version: str, training_data: str, marker_penalty: float | None = None
+) -> ArtifactStep[SkyRLRun]:
+    """Bind immutable model/data handles to the explicit 176-GPU native recipe."""
+    model = ArtifactStep.adopt(
+        user_owned_name("models/mochi-structure-closure/400407"),
+        "2026.11.24.400407",
+        MODEL_URI,
+        config={"manifest_sha256": MODEL_MANIFEST_SHA256},
+        read_only=True,
+    )
+    validation = ArtifactStep.adopt(
+        user_owned_name("documents/mochi-structure-closure/validation"),
+        "2026.12.01.1",
+        DATA_ROOT,
+        config={"validation_sha256": "5264e80279aa689ed94d5c6b77ad2cedf2b7300cb229a1e342ed4a6081573142"},
+        read_only=True,
+    )
+    training = ArtifactStep.adopt(
+        user_owned_name("documents/mochi-structure-closure/train"), version, training_data, read_only=True
+    )
+    plan = role_plan()
+    recipe = training_recipe(arm, marker_penalty=marker_penalty)
+    document = recipe.to_skyrl()
+    # The artifact adapter renders this from the registered role plan.
+    document.pop("entrypoint")
+    result = skyrl_step(
+        SkyRLSpec(
+            name=user_owned_name(f"checkpoints/mochi-structure-closure/{arm.value}"),
+            version=version,
+            config_yaml=yaml.safe_dump(document, sort_keys=False),
+            model=ArtifactHfModel(
+                step=model, relative_path="", tokenizer_uri=TOKENIZER, tokenizer_revision=TOKENIZER_REVISION
+            ),
+            train_data=(ArtifactDataSource(training, relative_path="train.parquet"),),
+            validation_data=(ArtifactDataSource(validation, relative_path="validation.parquet"),),
+            topology=SkyRLTopology(
+                num_nodes=plan.num_nodes, gpus_per_node=plan.gpus_per_node, gpu_variant="GB200", role_plan=plan
+            ),
+            # Both two-step checkpoints survive until best/final exports are sealed.
+            # Wrap-up then retains only final native, plus best/final HF, before verified A→02a archiving.
+            retention=SkyRLRetentionPolicy(resume_checkpoint_count=2, checkpoints_in_run_output=True),
+            seed=42,
+        ),
+        IrisSkyRLExecution(
+            cluster="cw-us-east-08a",
+            cluster_config="lib/iris/config/cw-us-east-08a.yaml",
+            cpu=120,
+            memory="813GiB",
+            disk="2TiB",
+            priority="interactive",
+            max_retries=0,
+            target_cluster="cw-us-east-08a",
+            parent_cluster_config=IRIS_HUB_CLUSTER_CONFIG,
+            coordinator_timeout_hours=72,
+            job_timeout_seconds=72 * 3600,
+            required_env_vars=("CW_KEY_ID", "CW_KEY_SECRET", "HF_TOKEN"),
+        ),
+        export_hf=True,
+    )
+    return replace(result, output_path_prefix=REGIONAL_OUTPUT)
+
+
+@click.command(help=__doc__)
+@click.option("--arm", type=click.Choice(tuple(Arm)), required=True)
+@click.option("--training-data", required=True, help="Frozen post-baseline family-filtered regional dataset directory.")
+@click.option("--marker-penalty", type=click.Choice(("0.03", "0.10", "0.30")), default=None)
+@rl_build_options
+def main(arm: str, training_data: str, marker_penalty: str | None) -> ArtifactStep[SkyRLRun]:
+    return build_arm(
+        arm=Arm(arm),
+        version=resolve_version("mochi-structure-closure", None),
+        training_data=training_data,
+        marker_penalty=None if marker_penalty is None else float(marker_penalty),
+    )
+
+
+if __name__ == "__main__":
+    main()

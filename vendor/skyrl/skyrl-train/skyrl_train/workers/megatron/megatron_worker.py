@@ -27,7 +27,12 @@ from rigging.filesystem.storage_path import prefix_join
 from skyrl_train.batch_invariant import BATCH_INVARIANT_NCCL_ENV
 from skyrl_train.io import io
 from skyrl_train.telemetry import record_event
-from skyrl_train.trainer_memory_profile import preserve_training_state, warm_state_profile
+from skyrl_train.trainer_memory_profile import (
+    preserve_training_state,
+    sizing_ftpo_targets,
+    sizing_replay_routes,
+    warm_state_profile,
+)
 from skyrl_train.distributed.dispatch import MeshRank
 from skyrl_train.distributed.megatron.megatron_strategy import MegatronStrategy
 from skyrl_train.distributed.megatron.megatron_utils import (
@@ -666,7 +671,11 @@ class MegatronPolicyWorkerBase(MegatronWorker, PolicyWorkerBase):
                 self.strategy.hf_config.vocab_size, (batch_size, tokens), generator=generator, dtype=torch.long
             ).to(device)
             attention = torch.ones_like(sequences, dtype=torch.bool)
-            action_shape = (batch_size, tokens - 1)
+            structural = self.cfg.trainer.algorithm.policy_loss_type == PolicyLossType.FTPO
+            response_tokens = (
+                min(tokens - 1, self.cfg.generator.sampling_params.max_generate_length) if structural else tokens - 1
+            )
+            action_shape = (batch_size, response_tokens)
             old = torch.full(action_shape, -math.log(self.strategy.hf_config.vocab_size), device=device)
             advantages = torch.ones(action_shape, device=device)
             advantages[:, 1::2] = -1
@@ -674,13 +683,28 @@ class MegatronPolicyWorkerBase(MegatronWorker, PolicyWorkerBase):
                 sequences=sequences,
                 attention_mask=attention,
                 position_ids=torch.arange(tokens, device=device).expand(batch_size, -1),
-                num_actions=tokens - 1,
+                num_actions=response_tokens,
                 old_action_log_probs=old,
                 base_action_log_probs=old.clone() if self.cfg.trainer.algorithm.use_kl_loss else None,
                 advantages=advantages,
                 loss_mask=torch.ones(action_shape, device=device),
                 rollout_action_logprobs=old.clone(),
                 response_span_tags=torch.zeros(action_shape, dtype=torch.int8, device=device),
+                ftpo=(
+                    sizing_ftpo_targets(sequences[:, -response_tokens:], self.strategy.hf_config.vocab_size)
+                    if structural else None
+                ),
+                rollout_routed_experts=(
+                    sizing_replay_routes(
+                        batch_size=batch_size,
+                        response_tokens=response_tokens,
+                        layers=self.model.router_replay.num_moe_layers_total,
+                        topk=self.model.router_replay.topk,
+                        experts=get_model_config(self.actor_module[0]).num_moe_experts,
+                        device=device,
+                    )
+                    if self.model.router_replay is not None else None
+                ),
             )
             self.model.train()
             self.optimizer.zero_grad()
@@ -720,6 +744,8 @@ class MegatronPolicyWorkerBase(MegatronWorker, PolicyWorkerBase):
                 headroom = total - estimated_used
                 report = {
                     "valid_tokens": tokens,
+                    "policy_loss_type": self.cfg.trainer.algorithm.policy_loss_type,
+                    "router_routes": "balanced synthetic" if self.model.router_replay is not None else "disabled",
                     "warm_optimizer": warm_optimizer,
                     "seconds": time.monotonic() - started,
                     "peak_allocated_bytes": allocated,
