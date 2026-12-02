@@ -32,8 +32,9 @@ geometry owns this setting; policy activation offload remains separate and is
 disabled for the reference. The bounded PP2 diagnostic on the sealed64answers
 found that native-reference versus replay-policy scoring had k3=0.002508 and
 p99=0.289594; reference response replay removed that gap exactly. This repairs
-the reference path. The serving-versus-policy gap follows the amended operational gate below,
-which still fails, or replace qualification at PP24.
+the reference path. Keep this role binding in both arm recipes. The remaining
+serving-versus-policy gap is characterized under the amended operational
+criterion below.
 
 ## Arm B: plain RL with marker credit
 
