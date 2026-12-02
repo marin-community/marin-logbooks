@@ -4,6 +4,7 @@
 """Analyze completed scoring-only receipts without allocating accelerators."""
 
 import argparse
+import io
 import json
 from pathlib import Path
 
@@ -71,6 +72,54 @@ def route_statistics(root: str, phases: list[str]) -> dict:
     return result
 
 
+def serving_route_statistics(root: str, probes) -> dict:
+    with np.load(io.BytesIO(object_bytes(root + "/serving1-routes.npz")), allow_pickle=False) as source:
+        bank = {key: source[key] for key in source.files}
+    with np.load(io.BytesIO(object_bytes(root + "/serving2-routes.npz")), allow_pickle=False) as repeat:
+        if set(bank) != set(repeat.files) or set(bank) != {f"sample{index}" for index in range(64)}:
+            raise ValueError("Serving route banks changed the panel")
+        repeat_count = repeat_matches = 0
+        for key, values in bank.items():
+            probe = probes[int(key.removeprefix("sample"))]
+            expected_shape = (len(probe.prompt_token_ids) + len(probe.vllm_output_ids), 48, 8)
+            if values.shape != expected_shape or values.shape != repeat[key].shape:
+                raise ValueError("Serving repeats changed full-route lengths")
+            matched = np.all(values[:-1] == repeat[key][:-1], axis=-1)
+            repeat_count += matched.size
+            repeat_matches += int(matched.sum())
+    result = {"serving_repeat": {"rows": repeat_count, "ordered_matches": repeat_matches}}
+    for phase in ("policy_response", "policy_fresh_full"):
+        count = matched_count = response_count = response_matches = 0
+        seen = set()
+        for rank in range(NUM_TASKS * GPUS_PER_TASK):
+            prefix = f"{root}/{phase}/rank-{rank}"
+            metadata = json.loads(object_bytes(prefix + ".json"))
+            traces = decode_traces(object_bytes(prefix + ".npz"))
+            for layer, calls in traces.items():
+                for position, call in zip(metadata["sample_positions"], calls, strict=True):
+                    if (position, layer) in seen:
+                        raise ValueError("Megatron route audit contains duplicate sample/layer pairs")
+                    seen.add((position, layer))
+                    expected = bank[f"sample{position}"][:, layer, :]
+                    if call.experts.shape != expected.shape:
+                        raise ValueError("Serving and Megatron full-route positions disagree")
+                    matched = np.all(call.experts.numpy()[:-1] == expected[:-1], axis=-1)
+                    count += matched.size
+                    matched_count += int(matched.sum())
+                    response = matched[len(probes[position].prompt_token_ids) - 1 :]
+                    response_count += response.size
+                    response_matches += int(response.sum())
+        if seen != {(position, layer) for position in range(64) for layer in range(48)}:
+            raise ValueError("Megatron full-route audit is missing sample/layer pairs")
+        result[phase] = {
+            "full_prediction_rows": count,
+            "full_ordered_matches": matched_count,
+            "response_prediction_rows": response_count,
+            "response_ordered_matches": response_matches,
+        }
+    return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
@@ -104,7 +153,12 @@ def main() -> None:
         "bootstrap": {"draws": 1000, "seed": frozen.manifest.bootstrap_seed, "cluster": "prompt_id"},
         "comparisons": comparisons,
         "full_route_comparisons_against_policy_response": route_statistics(
-            args.root, sorted(set(scores) - {"generation", "historical_policy_response", "policy_response"})
+            args.root,
+            sorted(
+                phase
+                for phase in scores
+                if phase != "policy_response" and phase.startswith(("policy_", "reference_", "rounded_"))
+            ),
         ),
         "limits": [
             "PP2 forward-only scores do not qualify PP24 training",
@@ -112,6 +166,8 @@ def main() -> None:
             "Independent same-state optimizer-update repeat remains unmeasured",
         ],
     }
+    if "serving1" in scores:
+        report["fresh_serving_route_audit"] = serving_route_statistics(args.root, frozen.probes)
     args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     print(json.dumps({"output": str(args.output), "comparisons": comparisons}))
 
