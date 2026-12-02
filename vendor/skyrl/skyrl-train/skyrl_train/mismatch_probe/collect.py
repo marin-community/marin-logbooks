@@ -270,7 +270,9 @@ class ProbeCollector:
             )
             if self.source_manifest is None:
                 trajectory = trainer.postprocess_trajectory_batch(trajectory, uids)
-            training_input = trainer.convert_to_training_input(trajectory, uids)
+            # Score the sampled branch. FTPO repair tokens are a distinct learner branch,
+            # not the tokens whose generation logprobs and routes this archive freezes.
+            training_input = trainer.pad_batch(trainer.collate_sampled_training_input(trajectory, uids))
             if self.source_manifest is None:
                 training_input = trainer.compute_advantages(training_input)
         finally:

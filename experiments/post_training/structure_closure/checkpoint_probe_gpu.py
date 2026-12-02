@@ -43,11 +43,11 @@ from skyrl_train.checkpoint_exporter import CheckpointExporter, CheckpointExport
 from skyrl_train.distributed.megatron.megatron_utils import materialize_megatron_params, release_pinned_host_cache
 from skyrl_train.io import io
 from skyrl_train.tokenizer import tokenizer_from_config
+from skyrl_train.trainer_memory_profile import cgroup_memory
 from skyrl_train.utils.utils import initialize_ray, policy_spread_bundles
 from skyrl_train.workers.megatron.megatron_worker import MegatronPolicyWorkerBase
 from skyrl_train.workers.worker import PPORayActorGroup
 
-from experiments.post_training.structure_closure.checkpoint_probe import cgroup_memory
 from experiments.post_training.structure_closure.checkpoint_probe_config import (
     GPUS_PER_TASK,
     MODEL_IDENTITY,

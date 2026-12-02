@@ -28,6 +28,7 @@ from skyrl_train.batch_invariant import BATCH_INVARIANT_NCCL_ENV
 from skyrl_train.io import io
 from skyrl_train.telemetry import record_event
 from skyrl_train.trainer_memory_profile import (
+    cgroup_memory,
     preserve_training_state,
     sizing_ftpo_targets,
     sizing_replay_routes,
@@ -98,6 +99,7 @@ class _MegatronInitMode(StrEnum):
 SIZING_PASSED = "passed"
 SIZING_OOM = "oom"
 SIZING_INSUFFICIENT_HEADROOM = "insufficient_headroom"
+SIZING_INSUFFICIENT_HOST_HEADROOM = "insufficient_host_headroom"
 
 
 class MegatronWorker:
@@ -742,7 +744,11 @@ class MegatronPolicyWorkerBase(MegatronWorker, PolicyWorkerBase):
                 external_after = max(0, total - free_after - torch.cuda.memory_reserved(device))
                 estimated_used = reserved + max(external_before, external_after)
                 headroom = total - estimated_used
+                host = cgroup_memory()
                 report = {
+                    "host_cgroup": host,
+                    "host_peak_semantics": "container lifetime high-water, including startup and snapshot staging",
+                    "host_maximum_fraction": 0.90,
                     "valid_tokens": tokens,
                     "policy_loss_type": self.cfg.trainer.algorithm.policy_loss_type,
                     "router_routes": "balanced synthetic" if self.model.router_replay is not None else "disabled",
@@ -757,6 +763,8 @@ class MegatronPolicyWorkerBase(MegatronWorker, PolicyWorkerBase):
                 }
                 if outcome == SIZING_PASSED and headroom < total * config.minimum_headroom_fraction:
                     report["outcome"] = SIZING_INSUFFICIENT_HEADROOM
+                if outcome == SIZING_PASSED and host["peak_bytes"] > 0.90 * host["limit_bytes"]:
+                    report["outcome"] = SIZING_INSUFFICIENT_HOST_HEADROOM
                 reports.append(report)
                 record_event("trainer_memory_profile", report, attributes={"rank": str(self._rank)})
                 publish()

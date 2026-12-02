@@ -6,8 +6,7 @@
 from pathlib import Path
 
 import pytest
-
-from experiments.post_training.structure_closure.checkpoint_probe import cgroup_memory
+from skyrl_train.trainer_memory_profile import cgroup_memory
 
 
 @pytest.mark.parametrize("namespace_root", [False, True])

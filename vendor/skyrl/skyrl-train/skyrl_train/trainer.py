@@ -70,6 +70,7 @@ from skyrl_train.closure_training import (
     boundary_route_metrics,
     closure_target_metrics,
     closure_training_targets,
+    closure_replay_rows,
     mixed_boundary_modes,
 )
 from skyrl_train.ftpo import select_ftpo_candidates
@@ -2112,7 +2113,7 @@ class RayPPOTrainer:
         self._num_experts_cache: Optional[int] = num_experts
         return num_experts
 
-    def convert_to_training_input(
+    def collate_sampled_training_input(
         self,
         trajectory_batch: TrajectoryBatch,
         uids: List[str],
@@ -2120,7 +2121,7 @@ class RayPPOTrainer:
         rollout_staleness: List[int] | None = None,
         facts: tuple[RowFacts, ...] | None = None,
     ) -> TrainingInputBatch:
-        """Converts lists to a padded batch of tensors for training"""
+        """Collate sampled tokens and routes before objective-specific suffix replacement."""
         assert_training_groups_eligible(trajectory_batch, uids, self.group_advantage_invariant)
         facts = facts if facts is not None else (RowFacts.from_batch(trajectory_batch),)
         fields = BatchFields.from_batch(trajectory_batch)
@@ -2148,6 +2149,20 @@ class RayPPOTrainer:
             self.all_metrics.update(
                 token_staleness_metrics(training_input, facts if rollout_staleness is not None else ())
             )
+        return training_input
+
+    def convert_to_training_input(
+        self,
+        trajectory_batch: TrajectoryBatch,
+        uids: List[str],
+        *,
+        rollout_staleness: List[int] | None = None,
+        facts: tuple[RowFacts, ...] | None = None,
+    ) -> TrainingInputBatch:
+        """Adapt sampled trajectories to the objective, then pad for learner dispatch."""
+        training_input = self.collate_sampled_training_input(
+            trajectory_batch, uids, rollout_staleness=rollout_staleness, facts=facts
+        )
         rollout_staleness_tensor = training_input["rollout_staleness"]
         prompt_ids = trajectory_batch["prompt_token_ids"]
         response_ids = trajectory_batch["response_ids"]
@@ -2228,8 +2243,7 @@ class RayPPOTrainer:
                 if ftpo.repair_sft_weight is None:
                     raise ValueError("Verified suffix repairs require an explicit repair_sft_weight")
                 if (
-                    routed_experts is not None
-                    or "token_level_shaping" in training_input
+                    "token_level_shaping" in training_input
                     or "response_span_tags" in training_input
                     or trajectory_batch.get("loop_advantages") is not None
                 ):
@@ -2306,6 +2320,10 @@ class RayPPOTrainer:
                         "ftpo_repair_mask": repair_mask,
                     }
                 )
+                if training_input.routed_expert_rows is not None:
+                    training_input.routed_expert_rows = closure_replay_rows(
+                        training_input.routed_expert_rows, closure_targets.repairs, response_ids
+                    )
                 training_input.metadata["response_length"] = width
                 self.all_metrics["closure/repair_tokens"] = float(repair_mask.sum())
             training_input["student_topk_indices"] = candidates

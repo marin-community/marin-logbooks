@@ -5,42 +5,11 @@
 
 import argparse
 import json
-from pathlib import Path
 
 from cloud.iris.role_plan import derive_num_nodes, derive_policy_export_role_plan
 from omegaconf import OmegaConf
 
 from experiments.post_training.structure_closure.checkpoint_probe_config import probe_config
-
-
-def cgroup_memory(proc_root: Path = Path("/proc")) -> dict[str, int]:
-    """Read the current process's own v2 cgroup, including kernel high-water memory."""
-    own = next(
-        line.split(":", 2)[2] for line in (proc_root / "self/cgroup").read_text().splitlines() if line.startswith("0::")
-    )
-    for line in (proc_root / "self/mountinfo").read_text().splitlines():
-        mount, filesystem = line.split(" - ", 1)
-        if filesystem.split()[0] != "cgroup2":
-            continue
-        fields = mount.split()
-        if own == "/":
-            relative = Path(".")
-        elif Path(own).is_relative_to(Path(fields[3])):
-            relative = Path(own).relative_to(Path(fields[3]))
-        else:
-            continue
-        directory = Path(fields[4]) / relative
-        if not (directory / "memory.current").exists():
-            continue
-        return {
-            name: int((directory / filename).read_text())
-            for name, filename in (
-                ("current_bytes", "memory.current"),
-                ("peak_bytes", "memory.peak"),
-                ("limit_bytes", "memory.max"),
-            )
-        }
-    raise RuntimeError("Cannot measure the policy container's actual cgroup v2 memory")
 
 
 def main():

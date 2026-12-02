@@ -4,6 +4,7 @@
 """Build the structure-closure training graph; qualification and baseline precede submission."""
 
 from dataclasses import replace
+from enum import StrEnum
 
 import click
 import yaml
@@ -30,12 +31,19 @@ from experiments.post_training.structure_closure.checkpoint_probe_config import 
     TOKENIZER,
     TOKENIZER_REVISION,
 )
+from experiments.post_training.structure_closure.qualification import fixture_step, qualification_recipe
+
+
+class Stage(StrEnum):
+    QUALIFY = "qualify"
+    TRAIN = "train"
+
 
 REGIONAL_OUTPUT = "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/runs"
 
 
 def build_arm(
-    *, arm: Arm, version: str, training_data: str, marker_penalty: float | None = None
+    *, arm: Arm, version: str, training_data: str, marker_penalty: float | None = None, stage: Stage = Stage.TRAIN
 ) -> ArtifactStep[SkyRLRun]:
     """Bind immutable model/data handles to the explicit 176-GPU native recipe."""
     model = ArtifactStep.adopt(
@@ -55,14 +63,22 @@ def build_arm(
     training = ArtifactStep.adopt(
         user_owned_name("documents/mochi-structure-closure/train"), version, training_data, read_only=True
     )
+    if stage is Stage.QUALIFY:
+        if arm is not Arm.FTPO:
+            raise ValueError("The qualification gate exercises the FTPO objective")
+        training = validation = fixture_step(version, REGIONAL_OUTPUT)
     plan = role_plan()
-    recipe = training_recipe(arm, marker_penalty=marker_penalty)
+    recipe = (
+        qualification_recipe(f"{REGIONAL_OUTPUT}/qualification/{version}/mismatch")
+        if stage is Stage.QUALIFY
+        else training_recipe(arm, marker_penalty=marker_penalty)
+    )
     document = recipe.to_skyrl()
     # The artifact adapter renders this from the registered role plan.
     document.pop("entrypoint")
     result = skyrl_step(
         SkyRLSpec(
-            name=user_owned_name(f"checkpoints/mochi-structure-closure/{arm.value}"),
+            name=user_owned_name(f"checkpoints/mochi-structure-closure/{stage.value}-{arm.value}"),
             version=version,
             config_yaml=yaml.safe_dump(document, sort_keys=False),
             model=ArtifactHfModel(
@@ -88,25 +104,29 @@ def build_arm(
             max_retries=0,
             target_cluster="cw-us-east-08a",
             parent_cluster_config=IRIS_HUB_CLUSTER_CONFIG,
-            coordinator_timeout_hours=72,
-            job_timeout_seconds=72 * 3600,
+            coordinator_timeout_hours=8 if stage is Stage.QUALIFY else 72,
+            job_timeout_seconds=(8 if stage is Stage.QUALIFY else 72) * 3600,
             required_env_vars=("CW_KEY_ID", "CW_KEY_SECRET", "HF_TOKEN"),
         ),
-        export_hf=True,
+        export_hf=stage is Stage.TRAIN,
     )
     return replace(result, output_path_prefix=REGIONAL_OUTPUT)
 
 
 @click.command(help=__doc__)
 @click.option("--arm", type=click.Choice(tuple(Arm)), required=True)
-@click.option("--training-data", required=True, help="Frozen post-baseline family-filtered regional dataset directory.")
+@click.option("--stage", type=click.Choice(tuple(Stage)), required=True)
+@click.option("--training-data", default=None, help="Frozen post-baseline family-filtered regional dataset directory.")
 @click.option("--marker-penalty", type=click.Choice(("0.03", "0.10", "0.30")), default=None)
 @rl_build_options
-def main(arm: str, training_data: str, marker_penalty: str | None) -> ArtifactStep[SkyRLRun]:
+def main(arm: str, stage: str, training_data: str | None, marker_penalty: str | None) -> ArtifactStep[SkyRLRun]:
+    if Stage(stage) is Stage.TRAIN and training_data is None:
+        raise click.BadParameter("Arm training requires frozen post-baseline training data")
     return build_arm(
         arm=Arm(arm),
         version=resolve_version("mochi-structure-closure", None),
-        training_data=training_data,
+        training_data=training_data or DATA_ROOT,
+        stage=Stage(stage),
         marker_penalty=None if marker_penalty is None else float(marker_penalty),
     )
 

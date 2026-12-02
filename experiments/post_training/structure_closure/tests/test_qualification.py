@@ -1,0 +1,122 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Exercise the native FTPO/R3 collation and frozen-token qualification contract."""
+
+import copy
+from types import SimpleNamespace
+
+import numpy as np
+import pyarrow as pa
+import pytest
+from cloud.iris.rl_config_translation import compose_skyrl_config, parse_rl_config
+from omegaconf import OmegaConf
+from skyrl_gym.verification import VerificationResult, VerificationStatus
+from skyrl_train.config.ftpo import validate_ftpo
+from skyrl_train.config.mismatch_probe import validate_mismatch_probe_config
+from skyrl_train.group_admission import GroupAdvantageInvariant
+from skyrl_train.mismatch_probe.collect import ProbeCollector
+from skyrl_train.trainer import RayPPOTrainer
+from tokenizers import Tokenizer, decoders, models, pre_tokenizers
+from transformers import PreTrainedTokenizerFast
+
+from experiments.post_training.structure_closure.qualification import frozen_fixture, qualification_recipe
+
+
+def compiled_recipe():
+    recipe = qualification_recipe("s3://marin-us-east-08a/test/qualification")
+    return compose_skyrl_config(
+        parse_rl_config(recipe.to_skyrl()),
+        {
+            "num_nodes": 44,
+            "gpus_per_node": 4,
+            "job_name": "sc-cpu-test",
+            "model_path": "/tmp/model",
+            "seed": 42,
+            "checkpoint_root": "/tmp/ckpt",
+            "export_root": "/tmp/export",
+        },
+        SimpleNamespace(gpus_per_node=4),
+    ).config
+
+
+def test_neutral_raw_ftpo_probe_is_valid_but_filtered_probabilities_are_refused():
+    cfg = compiled_recipe()
+    validate_ftpo(cfg)
+    validate_mismatch_probe_config(OmegaConf.to_container(cfg, resolve=True))
+    cfg.generator.sampling_params.top_p = 0.8
+    with pytest.raises(ValueError, match="top_p"):
+        validate_mismatch_probe_config(OmegaConf.to_container(cfg, resolve=True))
+    cfg.generator.sampling_params.top_p = 1.0
+    cfg.trainer.algorithm.policy_loss_type = "regular"
+    with pytest.raises(ValueError, match="processed_logprobs"):
+        validate_mismatch_probe_config(OmegaConf.to_container(cfg, resolve=True))
+
+
+def test_fixture_uses_reproducible_train_identities_and_refuses_validation():
+    table = pa.table({"case_id": list(range(100)), "split": ["train"] * 100})
+    a, b = frozen_fixture(table), frozen_fixture(table)
+    assert a.equals(b) and len(set(a["case_id"].to_pylist())) == 64
+    with pytest.raises(ValueError, match="training rows"):
+        frozen_fixture(table.set_column(1, "split", pa.array(["validation"] * 100)))
+
+
+def test_repaired_learner_branch_and_frozen_sampled_branch_keep_separate_route_histories():
+    alphabet = sorted(pre_tokenizers.ByteLevel.alphabet())
+    backend = Tokenizer(models.BPE({char: index for index, char in enumerate(alphabet)}, []))
+    backend.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    backend.decoder = decoders.ByteLevel()
+    tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, pad_token="[PAD]")
+    cfg = compiled_recipe()
+    trainer = object.__new__(RayPPOTrainer)
+    trainer.cfg = cfg
+    trainer.tokenizer = tokenizer
+    trainer.global_step = 0
+    trainer.all_metrics = {}
+    trainer._training_metrics_enabled = False
+    trainer._num_experts_cache = 8
+    trainer.group_advantage_invariant = GroupAdvantageInvariant.no_group_advantage(physical_group_size=1)
+    trainer.policy_model = SimpleNamespace(actor_infos=[SimpleNamespace(rank=SimpleNamespace(dp_size=4))])
+    trainer.ref_model = None
+    prefix, expected = '{"a":[1', '{"a":[1]}'
+    prompt = tokenizer.encode(prefix, add_special_tokens=False)
+    response = tokenizer.encode("]", add_special_tokens=False)
+    verification = VerificationResult(
+        VerificationStatus.VERIFIED,
+        score=0,
+        passed=False,
+        diagnostics={
+            "closure": {
+                "prefix": prefix,
+                "expected": expected,
+                "format": "json",
+                "family": "json_nested",
+                "control": "close_required",
+            }
+        },
+    )
+    routes = np.array([[[1, 2], [3, 4]]], dtype=np.uint8)
+    batch = {
+        "prompt_token_ids": [prompt, prompt],
+        "response_ids": [response, response],
+        "loss_masks": [[1], [1]],
+        "rewards": [[0.0], [0.0]],
+        "rollout_logprobs": [np.array([-1.0], dtype=np.float32)] * 2,
+        "rollout_routed_experts": [routes.copy(), routes.copy()],
+        "student_topk_indices": [np.arange(32, dtype=np.int64)[None, :]] * 2,
+        "behavior_topk_logprobs": [np.full((1, 32), -1, dtype=np.float32)] * 2,
+        "verification_results": [verification, verification],
+        "stop_reasons": ["stop", "stop"],
+    }
+    learner = trainer.convert_to_training_input(copy.deepcopy(batch), ["a", "b"])
+    assert learner["ftpo_repair_mask"].sum() > 0
+    assert learner.metadata["response_length"] > len(response)
+    learned_routes = learner.routed_expert_rows.materialize()
+    np.testing.assert_array_equal(learned_routes[0, :1].numpy(), routes)
+    assert not learned_routes[0, 1:].any()
+    collector = ProbeCollector(cfg)
+    collector._collate_and_freeze(trainer, copy.deepcopy(batch), ["a", "b"], ["a:0", "b:0"], [11, 12])
+    for row in collector.probes:
+        assert row.vllm_output_ids == row.trainer_input_ids == response
+    assert collector.training_input.metadata["response_length"] == len(response)
+    np.testing.assert_array_equal(batch["rollout_routed_experts"][0], routes)

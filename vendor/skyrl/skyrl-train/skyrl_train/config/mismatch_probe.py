@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 
+from marinskyrl.runtime_options import PolicyLossType
+
 from skyrl_train.config.behavior_logprobs import (
     ROLLOUT_LOGPROB_ENGINE_OPTIONS,
     validate_behavior_logprob_sampling,
@@ -89,9 +91,14 @@ def validate_mismatch_probe_config(
     if sampling.get("temperature") != 1.0:
         raise ValueError("trainer.mismatch_probe requires generator.sampling_params.temperature=1")
     if sampling.get("logprobs") is None:
-        raise ValueError("trainer.mismatch_probe requires processed generation logprobs")
+        raise ValueError("trainer.mismatch_probe requires generation logprobs")
     engine_options = generator.get("engine_init_kwargs") or {}
-    for name, required in ROLLOUT_LOGPROB_ENGINE_OPTIONS.items():
+    expected_options = dict(ROLLOUT_LOGPROB_ENGINE_OPTIONS)
+    # At temperature1 with every processor neutral (validated above), raw and
+    # processed probabilities coincide. Standalone FTPO requires raw top-K logits.
+    if trainer.get("algorithm", {}).get("policy_loss_type") == PolicyLossType.FTPO:
+        expected_options["logprobs_mode"] = "raw_logprobs"
+    for name, required in expected_options.items():
         if engine_options.get(name) != required:
             raise ValueError(f"trainer.mismatch_probe requires generator.engine_init_kwargs.{name}={required!r}")
     if engine_options.get("override_generation_config") or engine_options.get("logits_processors"):
