@@ -191,6 +191,10 @@ def main() -> None:
     report = asyncio.run(main_async())
     output = Path(os.environ["IRIS_OUTPUT_DIR"])
     (output / "math-tir-boot-probe.json").write_text(json.dumps(report, indent=2) + "\n")
+    # The full report goes to stdout as well as the output file: a failed task's
+    # output archive may not be uploaded, and the per-row error strings are the
+    # diagnostic that distinguishes a factory failure from a pool-schema failure.
+    print(json.dumps(report, indent=2, default=str))
     print(json.dumps({"state": report["state"], "rows": len(report.get("rows") or []), "error": report.get("error")}))
     if report["state"] != "succeeded":
         raise SystemExit(1)
