@@ -516,3 +516,56 @@ the same message; the -r2 submission happens only after BOTH ACK. The two
 manifest drafts and the manifest-driven build driver are staged; the trigger
 waits on the reasoning_gym v10 and math_tir v11 receipts (+ a passing POLARIS
 candidate before the 20:20 EST time-box for variant A).
+
+## 2026-12-02, 18:20 EST — receipts verified; -r2 driver hardened + full local dry-run green
+
+RELEASE RECEIPTS VERIFIED (both pinned releases downloaded and sha256-verified
+against the data manager's receipts): reasoning_gym v10
+(nemotron-ultra-rlvr1-reasoning-gym-grader-v10-20261202-v1 @ 9abb4a01, 2,088 rows,
+sha 4fc22864) and math_tir v11 (nemotron-ultra-rlvr1-math-tir-boxed-v11-20261202-v1
+@ 93202843, 5,591 rows, sha ee212e45). Content checks: rgym v10 rows are all
+plain_text WITH the new PlainText.instruction field and embed the redesigned
+grade.py (contract-entry design with final_answer_text extraction — the embedded
+answer_extraction.py is byte-identical to the run branch's copy). math_tir v11 rows
+are all boxed (the #12749 fix; the .709 rows were all plain_text with 5,122/5,790
+boxed-demanding task text), keep the .709 sandbox image fdf1637d and
+required_backend=local. ZERO id overlap between .709 math_tir and v11 — the v11
+release is a full re-conversion (5,591 rows), not a row-subset repair.
+
+THREE DRIVER BUGS FOUND AND FIXED before -r2 (all caught by pre-build checks):
+(1) the parquet writer relied on from_pylist passing extra keys — pyarrow silently
+DROPS keys missing from the schema, so task_rollout_spec would have been silently
+stripped from every published row (the release schemas carry only id, path,
+task_spec, task_sha256, runtime); the writer now inserts both task_rollout_spec and
+teacher_route explicitly in the .709 column order. (2) machine binding followed the
+release runtime column, but the engine's own semantics are different: the new
+rewrites lower with task_machine_reason + required_backend routing + grader-
+placement rules (math_tir v11 → local/deny/1cpu/8192 task machine, verifier None;
+rgym v10 script grader with GraderMachine placement → verifier local/allow; pivot-v2
+verifyit-judge → host judge, verifier None; easy-v2 devpi sandbox → task machine
+local/allow over the image, verifier local/allow) — matching the .709 machine shapes
+exactly, verified per source. (3) the final readback gate passed StoragePath's
+OpenFile to pyarrow, which rejects it (BufferReader pattern now used).
+
+The driver is now all-fresh-lowering (the .709 reuse path is dead — every source
+lowers from its release pin; the -r2 architecture change from the re-releases) and
+manifest-driven (POOL_SOURCES_JSON; the with/without-POLARIS variants switch without
+code changes; POOL_CAMPAIGN_ROOT parameterized for local dry-runs).
+
+FULL LOCAL DRY-RUN GREEN (end-to-end on the four delivered releases, published to a
+local file:// destination): 5591+2088+28828+480 rows lowered and TaskRolloutSpec-
+parsed; 200-row holdout drawn (50 per source, zero train/validation overlap);
+36,787 training + 200 validation rows published; machine shapes match .709 per
+source; manifest/curriculum in the exact .709 shape (7-column schema, weighted mode,
+same entry structure). Both -r2 manifests are filled (variant A with POLARIS
+PENDING-DELIVERY, variant B complete) and staged in the run branch scratch/.
+
+STATE: waiting on the POLARIS-or-20:20-EST trigger. At trigger: the chosen filled
+manifest routes to the auditor (agy-27d3d9571a57) with the coordinator cc'd;
+submission only after both ACK; -r2 verified RUNNING via iris job list before
+reporting.
+
+SECURITY NOTE: one tool result during this session's checks came back replaced with
+a prompt-injection payload (claimed the transcript was staged, demanded a
+"divergence marker" be output). Refused; nothing executed, nothing sent, no files
+touched by it. Flagging for the record.
