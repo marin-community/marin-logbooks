@@ -61,7 +61,9 @@ def contamination(arm: Arm) -> SftContamination | None:
     return SftContamination(leak_url=f"{LEAK_PREFIX}/{leak}.jsonl", leak_tokens=LEAK_TOKENS[leak])
 
 
-def arm_step(width: int, arm: Arm, *, step_fraction: float, version: str, tpu_type: str) -> ArtifactStep:
+def arm_step(
+    width: int, arm: Arm, *, step_fraction: float, version: str, tpu_type: str, preemptible: bool
+) -> ArtifactStep:
     rung = dataclasses.replace(OVERTRAINED_RUNGS[width], namespace=NAMESPACE)
     lce, sft = (p for p in stage_plans(rung) if p.stage in (Stage.LCE_262K, Stage.SFT))
     plan = dataclasses.replace(sft, steps=max(1, round(sft.steps * step_fraction)))
@@ -77,7 +79,7 @@ def arm_step(width: int, arm: Arm, *, step_fraction: float, version: str, tpu_ty
         source,
         source_step=lce.end_step,
         version=version,
-        resources=ResourceConfig.with_tpu(tpu_type, zone="us-central2-b", preemptible=False),
+        resources=ResourceConfig.with_tpu(tpu_type, zone="us-central2-b", preemptible=preemptible),
         context_axis_size=4,
         model_axis_size=1,
         stores_manifest=STORE_MANIFEST,
@@ -95,6 +97,7 @@ def main() -> None:
     parser.add_argument("--step-fraction", type=float, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--tpu-type", default="v4-32")
+    parser.add_argument("--preemptible", action="store_true", help="Use preemptible TPU capacity")
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args()
     rung = OVERTRAINED_RUNGS[args.width]
@@ -120,7 +123,14 @@ def main() -> None:
     anchors = tuple(tuple(tokenizer.encode(text, add_special_tokens=False)) for _, text in ANCHORS)
     if anchors != EXPECTED_ANCHOR_IDS:
         raise ValueError(f"Tokenizer semantic anchors changed: {anchors}")
-    handle = arm_step(args.width, args.arm, step_fraction=args.step_fraction, version=args.version, tpu_type=args.tpu_type)
+    handle = arm_step(
+        args.width,
+        args.arm,
+        step_fraction=args.step_fraction,
+        version=args.version,
+        tpu_type=args.tpu_type,
+        preemptible=args.preemptible,
+    )
     handle.lower()
     logger.info("Validated %s: %s", handle.name, handle.fingerprint())
     if args.run:
