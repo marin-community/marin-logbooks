@@ -152,3 +152,58 @@ disposable Git workspace, fetches/materializes the exact source, checks for a
 clean tree, then executes tests/lint. This guard refuses an existing worktree.
 The v3 name notification was sent after submit was invoked; Coordinator was
 informed to register it. No GPU/model/data writes occurred.
+
+## 2026-12-02, 11:50 EST — v11 triage complete; v12 driver and catalog evidence
+
+v11 broad checks (source 0fcbf608f4) ended 27 failed / 1879 passed with an
+xdist session-timeout interruption at 624s, so part of the selection never
+ran. Full triage resolved all 27 into four root causes:
+
+1. Provenance family (20): the synthetic checkout reports no git identity,
+   so `Provenance.capture()` returned empty strings and both
+   `runner_models` (15, "controls require a clean checkout") and the
+   harbor evaluation tests (5, "requires Git provenance or
+   MARIN_PROVENANCE") refused to build experiments. v12 stamps
+   `MARIN_PROVENANCE` for the materialized tip (what a real submitting
+   client does) and configures a git identity in the checkout; verified
+   locally against the bbd3ef61b5 tip: both capture paths return the true
+   tree hash and `test_runner_models` passes 48/48.
+2. Session timeout: the root pyproject's `--session-timeout=600` is a CI
+   wall-clock assumption; the 60s per-test catalog stall inside
+   `test_verifier` consumed enough budget to interrupt the lane. v12
+   raises only the session budget to 2400 via `PYTEST_ADDOPTS` (applied
+   after config addopts, empirically verified), leaving the branch's own
+   60s per-test timeout untouched.
+3. `test_export_vllm` (1): Iris stamps `UV_PROJECT_ENVIRONMENT=/app/.venv`
+   into every task, which redirects the test's nested
+   `uv run --project vendor/skyrl --frozen` at the workspace venv; its
+   torchvision (built for the workspace torch) fails to register against
+   the skyrl-lock torch ("operator torchvision::nms does not exist").
+   v12 scrubs `UV_PROJECT_ENVIRONMENT` alongside `IRIS_*`; the nested run
+   then builds the skyrl env the test intends (skyrl `.venv` is
+   git-ignored, tree stays clean).
+4. Pre-existing (5): trivial_replies/tasktrove bwrap failures need user
+   namespaces that 08a task containers do not expose. Documented, not
+   fixed; they match the main-family baseline on that host.
+
+The catalog stall itself was measured, not assumed: micro-job
+`/benfeuer/mochi-loop-judge-catalog-reach-20261202-cpu` (first attempt
+failed mechanically — the `--include` glob is workspace-relative and the
+probe was initially written outside the research tree; fixed and
+resubmitted under the same registered name) fetched
+`https://public.oa.dev/shellsim/ports/catalog.json` from an 08a CPU node
+in 0.43s/0.42s (406694 B, schema 2) and completed a full default
+`shellsim.Context` CPython preparation in 9.1s. Conclusion: the v11 stall
+was transient or node-specific. v12 therefore uses the direct catalog
+path with NO offline fallback; the pre-authorized offline=True snapshot
+exception goes unused.
+
+v12 driver contract (submitted under the registered name
+/benfeuer/mochi-loop-judge-callback-checks-20261202-v12 after local
+dry-run): unchanged v11 isolation (fresh checkout of the exact tip,
+`IRIS_*` scrub, egress public-only, TMPDIR on executable disk,
+`PYTEST_ADDOPTS=-o asyncio_mode=auto`) plus the three fixes above, with
+the focused suites gaining the run-branch's post-visibility tests
+(verdict retention, rollout log, task error identity/handling; async
+tests get `pytest-asyncio==1.4.0` pinned to the vendor lock since the dev
+group is excluded).
