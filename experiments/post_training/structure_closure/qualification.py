@@ -15,6 +15,7 @@ from marin.execution.artifact import Artifact
 from marin.execution.lazy import ArtifactStep
 from marin.experiment.namespacing import user_owned_name
 from rigging.filesystem.storage_path import StoragePath
+from rolloutengine.models import TASK_ROLLOUT_COLUMN, TaskRolloutSpec
 from skyrlrecipe import SkyRLRecipe
 
 from experiments.post_training.structure_closure.arm_recipe import DATA_ROOT, Arm, training_recipe
@@ -23,6 +24,7 @@ TRAIN_SHA256 = "9e873b57c0794aa9e3c8b3b185c73b76b286f52f511ffddfa714b688926a226e
 FIXTURE_SIZE = 72
 MISMATCH_PROMPT_COUNT = 64
 FIXTURE_SEED = 42
+QUALIFICATION_MODEL_TIMEOUT = 900.0
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,20 @@ def prepare_fixture(config: FixtureConfig) -> None:
     if hashlib.sha256(content).hexdigest() != config.expected_sha256:
         raise ValueError("Frozen source train parquet changed")
     fixture = frozen_fixture(pq.read_table(BytesIO(content)))
+    specifications = []
+    for encoded in fixture[TASK_ROLLOUT_COLUMN].to_pylist():
+        spec = TaskRolloutSpec.model_validate_json(encoded)
+        limits = spec.limits.model_copy(
+            update={
+                "model_turn_timeout": QUALIFICATION_MODEL_TIMEOUT,
+                "total_turn_timeout": QUALIFICATION_MODEL_TIMEOUT + 60,
+                "attempt_timeout": QUALIFICATION_MODEL_TIMEOUT + 120,
+            }
+        )
+        specifications.append(spec.model_copy(update={"limits": limits}).model_dump_json())
+    fixture = fixture.set_column(
+        fixture.schema.get_field_index(TASK_ROLLOUT_COLUMN), TASK_ROLLOUT_COLUMN, pa.array(specifications)
+    )
     buffer = pa.BufferOutputStream()
     pq.write_table(fixture, buffer)
     payload = buffer.getvalue().to_pybytes()
@@ -66,6 +82,7 @@ def prepare_fixture(config: FixtureConfig) -> None:
         "source_task_ids": fixture["source_task_id"].to_pylist(),
         "parquet_sha256": hashlib.sha256(payload).hexdigest(),
         "development_validation_used": False,
+        "model_turn_timeout": QUALIFICATION_MODEL_TIMEOUT,
     }
     (destination / "qualification-manifest.json").write_bytes(json.dumps(manifest, indent=2).encode())
 

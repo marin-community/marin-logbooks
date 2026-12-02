@@ -19,6 +19,8 @@ from cloud.iris.launch_config import load_launch_config, validate_launch_driver_
 from cloud.iris.rl_config_translation import compose_skyrl_config, parse_rl_config
 from marin.execution.lazy import StepContext
 from omegaconf import OmegaConf
+from rolloutengine.models import TASK_ROLLOUT_COLUMN, TaskRolloutSpec
+from rolloutengine.test_support import arithmetic_task, rollout_spec
 from skyrl_gym.verification import VerificationResult, VerificationStatus
 from skyrl_train.config.driver_validation import validate_cfg
 from skyrl_train.config.ftpo import validate_ftpo
@@ -167,7 +169,16 @@ def test_public_cli_accepts_exact_submitted_argv(monkeypatch, stage):
 
 def test_fixture_io_seals_identical_training_only_probe_files(tmp_path):
     source = tmp_path / "source.parquet"
-    table = pa.table({"case_id": list(range(100)), "source_task_id": list(range(100)), "split": ["train"] * 100})
+    original = rollout_spec(arithmetic_task(), model_turn_timeout=180, total_turn_timeout=240, attempt_timeout=300)
+    table = pa.table(
+        {
+            "case_id": list(range(100)),
+            "source_task_id": list(range(100)),
+            "split": ["train"] * 100,
+            "prompt_token_sha256": [f"tokens-{i}" for i in range(100)],
+            TASK_ROLLOUT_COLUMN: [original.model_dump_json()] * 100,
+        }
+    )
     pq.write_table(table, source)
     output = tmp_path / "fixture"
     output.mkdir()
@@ -176,6 +187,15 @@ def test_fixture_io_seals_identical_training_only_probe_files(tmp_path):
     receipt = json.loads((output / "qualification-manifest.json").read_text())
     assert receipt["rows"] == FIXTURE_SIZE and receipt["development_validation_used"] is False
     assert receipt["parquet_sha256"] == hashlib.sha256((output / "train.parquet").read_bytes()).hexdigest()
+    stored = pq.read_table(output / "train.parquet")
+    assert stored["prompt_token_sha256"].to_pylist() == frozen_fixture(table)["prompt_token_sha256"].to_pylist()
+    for encoded in stored[TASK_ROLLOUT_COLUMN].to_pylist():
+        actual = TaskRolloutSpec.model_validate_json(encoded)
+        assert actual.task == original.task and actual.harness == original.harness
+        assert actual.limits.max_total_tokens == original.limits.max_total_tokens
+        assert actual.limits.max_turns == original.limits.max_turns
+        assert actual.limits.model_turn_timeout == 900
+        assert actual.limits.attempt_timeout > actual.limits.total_turn_timeout > actual.limits.model_turn_timeout
 
 
 @pytest.mark.parametrize("stage", [Stage.QUALIFY, Stage.GRAPHS])

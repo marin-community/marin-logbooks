@@ -58,7 +58,8 @@ def test_capture_requires_every_actual_worker(defect):
         validate_cuda_graph_capture(workers, expected_workers=16)
 
 
-def test_hash_pinned_graph_evidence_is_a_training_dependency(tmp_path):
+@pytest.mark.parametrize("stage", [Stage.TRAIN, Stage.QUALIFY])
+def test_hash_pinned_graph_evidence_is_a_training_dependency(tmp_path, stage):
     source = tmp_path / "capture.json"
     payload = json.dumps(receipt()).encode()
     source.write_bytes(payload)
@@ -71,12 +72,13 @@ def test_hash_pinned_graph_evidence_is_a_training_dependency(tmp_path):
         arm=Arm.FTPO,
         version="2026.12.02.9",
         training_data="s3://marin-us-east-08a/test/frozen",
-        stage=Stage.TRAIN,
+        stage=stage,
         cuda_graph_receipt=str(source),
         cuda_graph_receipt_sha256=digest,
     )
     gate = step.deps[-1]
     assert gate.run is accept_graph_capture
+    step.lower()
     corrupted = copy.deepcopy(receipt())
     corrupted["workers"][0]["graphs_captured"] = 0
     source.write_text(json.dumps(corrupted))

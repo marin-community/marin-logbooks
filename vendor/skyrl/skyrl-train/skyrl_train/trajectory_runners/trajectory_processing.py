@@ -3,6 +3,7 @@ from collections import defaultdict
 from math import fsum
 from enum import StrEnum
 import numpy as np
+from skyrl_train.distillation import INVALID_TOPK_INDEX
 from skyrl_train.group_admission import group_is_fully_excluded_from_training
 from skyrl_train.task_inputs import TaskInput, PreferenceInput
 from skyrl_train.trajectory_runners.types import (
@@ -262,13 +263,28 @@ def normalize_trajectory_batches(
     selected_topk_concat = None
     behavior_topk_concat = None
     if "student_topk_indices" in fields.present:
-        if any(
-            output.get("student_topk_indices") is None or output.get("behavior_topk_logprobs") is None
-            for output in trajectory_batches
-        ):
-            raise ValueError("student-selected top-K evidence cannot be concatenated with missing rollout scores")
-        selected_topk_concat = [row for output in trajectory_batches for row in output["student_topk_indices"]]
-        behavior_topk_concat = [row for output in trajectory_batches for row in output["behavior_topk_logprobs"]]
+        template = next(
+            row for output in trajectory_batches for row in (output.get("student_topk_indices") or [])
+        )
+        width = template.shape[1]
+        selected_topk_concat, behavior_topk_concat = [], []
+        for output in trajectory_batches:
+            indices, scores = output.get("student_topk_indices"), output.get("behavior_topk_logprobs")
+            if indices is None or scores is None:
+                if indices is not None or scores is not None or not group_is_fully_excluded_from_training(output):
+                    raise ValueError("student-selected top-K evidence cannot be concatenated with missing rollout scores")
+                # Failed groups contribute neither loss nor baseline. Match the projection's
+                # masked-row sentinel instead of fabricating selected-token evidence.
+                selected_topk_concat.extend(
+                    np.full((len(response), width), INVALID_TOPK_INDEX, dtype=template.dtype)
+                    for response in output["response_ids"]
+                )
+                behavior_topk_concat.extend(
+                    np.zeros((len(response), width), dtype=np.float32) for response in output["response_ids"]
+                )
+                continue
+            selected_topk_concat.extend(indices)
+            behavior_topk_concat.extend(scores)
     elif "behavior_topk_logprobs" in fields.present:
         raise ValueError("student-selected behavior scores require selected token IDs")
 

@@ -64,7 +64,7 @@ def build_arm(
 ) -> ArtifactStep[SkyRLRun]:
     """Bind immutable inputs and required serving evidence to the 192-GPU recipe."""
     gate = None
-    if stage is Stage.TRAIN:
+    if stage is Stage.TRAIN or cuda_graph_receipt is not None or cuda_graph_receipt_sha256 is not None:
         if cuda_graph_receipt is None or cuda_graph_receipt_sha256 is None:
             raise ValueError("Arm training requires a measured CUDA graph capture receipt and SHA256")
         gate = graph_gate_step(version, cuda_graph_receipt, cuda_graph_receipt_sha256, REGIONAL_OUTPUT)
