@@ -206,6 +206,12 @@ all exact Iris names before submission, INTERACTIVE; no local pollers.
   concurrency (e.g. 64 in-flight) and an explicit dollar-cost
   confirmation for 200M prompt tokens with the Coordinator before
   launching the 50-step arm.
+- 2026-12-02 — **Cost confirmed by coordinator 2026-12-02, tracked-only**
+  (rhizome message `0580b515e9e5a1e5278e0802addbe75d`): ~200M judge
+  prompt tokens for the 50-step run approved under the standing user
+  rule that budgets are tracked for monitoring, never a gate. The
+  sustained-concurrency burst check (429s at launch concurrency) remains
+  a real launch gate.
 
 
 ## Concurrent auditor conditions preserved
