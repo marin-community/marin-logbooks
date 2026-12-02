@@ -484,3 +484,26 @@ plus delivered pins).
 Parse-gate prep per the coordinator: modest concurrency first, 429-vs-parse
 split in fail-closed accounting, TOGETHER_API_KEY de-quoted, hold if the shared
 key is still in penalty.
+
+## 2026-12-02, 16:25 EST — POLARIS time-boxed; both -r2 manifests drafted
+
+USER RULING 16:17 EST: POLARIS is time-boxed to 4h — if no passing v5 candidate
+exists by 20:20 EST, POLARIS drops from v2-mix-105 and -r2 fires with the
+remaining sources. The first POLARIS v5 candidate was HELD (fixed only 7/44
+audit false negatives, 3 tilde-choice rows crash InvalidTask; weaverbot
+iteration on #12702); reasoning_gym v10 and math_tir v11 conversions were
+resubmitted after worker OOMs.
+
+Both -r2 manifests are drafted (pool-build-submission/r2-manifest-with-polaris
+.json and r2-manifest-without-polaris.json): variant A = 5 sources × 1/5
+(POLARIS PENDING a passing candidate, HELD rationale recorded in the manifest);
+variant B = 4 sources × 1/4 (drop rationale in the lineage: 7/44 FNs fixed by
+v5 per #12702, 3 tilde-choice InvalidTask crashes, no passing candidate at the
+time-box). Both carry the trigger logic, the fixed pins for terminal-pivot-v2
+and curriculum-easy-v2, the PENDING-DELIVERY fields for the math_tir v11 and
+reasoning_gym v10 receipts, the build mechanics, and the -r2 job spec. The
+build driver is manifest-driven now (POOL_SOURCES_JSON) — the variant switch
+needs no code change. At trigger time: fill the delivered pins, route the
+chosen manifest past the coordinator and auditor, submit -r2 (verified RUNNING
+before reporting), and record the drop rationale in this logbook if variant B
+applies. Milestone comment posted on marin-logbooks#105 (7358993109).
