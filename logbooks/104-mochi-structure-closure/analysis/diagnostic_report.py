@@ -17,17 +17,7 @@ from experiments.post_training.mismatch_probe.report import ComparisonRows
 from experiments.post_training.structure_closure.numerics_diag import ARCHIVE, GPUS_PER_TASK, NUM_TASKS
 from experiments.post_training.structure_closure.numerics_routing import decode_traces
 
-ROOT = "s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/qualification/numerics-diag-20261202-v1"
 MAX_OBJECT_BYTES = 128 * 2**20
-ROUTE_PHASES = (
-    "policy_native",
-    "policy_full_repeat1",
-    "policy_full_repeat2",
-    "reference_native",
-    "reference_response",
-    "reference_full",
-    "reference_fixed_mixture",
-)
 
 
 def object_bytes(uri: str) -> bytes:
@@ -39,9 +29,9 @@ def object_bytes(uri: str) -> bytes:
     return content
 
 
-def route_statistics(root: str) -> dict:
+def route_statistics(root: str, phases: list[str]) -> dict:
     result = {}
-    for phase in ROUTE_PHASES:
+    for phase in phases:
         count = ordered_count = set_count = 0
         weight_differences = []
         for rank in range(NUM_TASKS * GPUS_PER_TASK):
@@ -84,13 +74,14 @@ def route_statistics(root: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--root", required=True)
     args = parser.parse_args()
     configure_coreweave_s3()
-    receipt = json.loads(object_bytes(ROOT + "/receipt.json"))
+    receipt = json.loads(object_bytes(args.root + "/receipt.json"))
     if not receipt["passed"] or receipt["new_generations"] != 0 or receipt["optimizer_updates"] != 0:
         raise ValueError("Expected a completed scoring-only diagnostic with no generation or updates")
     frozen = read_frozen_probe(ARCHIVE)
-    scores = json.loads(object_bytes(ROOT + "/scores.json"))
+    scores = json.loads(object_bytes(args.root + "/scores.json"))
     if len(frozen.probes) != 64 or frozen.manifest.probe_hash != receipt["probe_hash"]:
         raise ValueError("Scoring diagnostic changed the sealed64-answer panel")
     masks = [row.loss_mask for row in frozen.probes]
@@ -112,7 +103,9 @@ def main() -> None:
         "receipt": receipt,
         "bootstrap": {"draws": 1000, "seed": frozen.manifest.bootstrap_seed, "cluster": "prompt_id"},
         "comparisons": comparisons,
-        "full_route_comparisons_against_policy_response": route_statistics(ROOT),
+        "full_route_comparisons_against_policy_response": route_statistics(
+            args.root, sorted(set(scores) - {"generation", "historical_policy_response", "policy_response"})
+        ),
         "limits": [
             "PP2 forward-only scores do not qualify PP24 training",
             "Historical generation-time prompt routes and mixture weights are unavailable",

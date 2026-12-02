@@ -604,3 +604,13 @@ V1's aggregate report and memory summary are now published under
 ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fusers%2Fbenfeuer%2Fmochi-structure-closure%2Fqualification%2Fnumerics-diag-20261202-v1%2Fanalysis%2Ff256d3b111%2F)).
 Arm A stays held; a favorable PP2 ablation would still require a maintained
 router fix and PP24 qualification. No v2 job has been submitted yet.
+
+V2 accepted09:32:57EST on published source
+`bf23ac8dc055fddf07774d0e94b94e5ad6670897`, with the exact registered bounds.
+All three routing/arithmetic tests also pass through the required affected
+safe-test runner. The operator invocation includes `--attempt v2 --priority
+interactive`; its checked plan and accepted receipt remain external. The
+same-token regional archive-read preflight passed. No numerical result is
+claimed until scoring receipts arrive. The aggregate report CLI now takes
+an explicit `--root` and discovers recorded scoring phases, so it can analyze
+both registered diagnostics without allocating accelerators.
