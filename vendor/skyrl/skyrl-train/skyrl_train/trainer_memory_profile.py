@@ -129,4 +129,3 @@ def cgroup_memory(proc_root: Path = Path("/proc")) -> dict[str, int]:
             )
         }
     raise RuntimeError("Cannot measure the policy container's actual cgroup v2 memory")
-
