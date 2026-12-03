@@ -1,6 +1,9 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import base64
+import json
+
 from agentic_repository_split import partition, repository_evidence
 from taskcompendium.models import (
     AnswerType,
@@ -60,3 +63,27 @@ def test_inline_bootstrap_is_evidence_but_missing_or_ambiguous_origins_are_not_g
         "git clone https://github.com/swesmith/org__two.abcdef12 .",
     )
     assert repository_evidence(ambiguous)["repository_group"] is None
+
+
+def test_encoded_bootstrap_repository_groups_snapshots_without_executing_setup():
+    tasks = []
+    for snapshot in ("abcdef12", "12345678"):
+        payload = {
+            "repository": f"https://github.com/swesmith/org__repo.{snapshot}",
+            "reference": "unused-private-label",
+        }
+        encoded = base64.b64encode(json.dumps(payload).encode()).decode()
+        task = _task(snapshot, "Fix the bug")
+        tasks.append(
+            task.model_copy(
+                update={
+                    "environment_requirements": EnvironmentRequirements(
+                        setup_commands=(f"python3 -I -S /opt/long-loop-swe/grading.py bootstrap {encoded}",)
+                    )
+                }
+            )
+        )
+    evidence = [repository_evidence(task) for task in tasks]
+    assert [row["repository_group"] for row in evidence] == ["org__repo", "org__repo"]
+    assert evidence[0]["bootstrap_command_sha256"] != evidence[1]["bootstrap_command_sha256"]
+    assert len({partition(row["repository_group"]) for row in evidence}) == 1
