@@ -265,6 +265,7 @@ _TRAIN_MEDIUM_30 = replace(
 _EVAL_DP12 = replace(
     ONE_RACK,
     name="mochi-eval-dp12",
+    role_topology=None,
     workload=Generation(
         SkyRLGenerationPlan(
             gpus_per_node=4,
