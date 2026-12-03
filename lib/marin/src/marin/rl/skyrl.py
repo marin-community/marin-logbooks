@@ -333,7 +333,18 @@ class SkyRLGenerationPlan(_InferenceGeometry):
         return RLEntrypoint.GENERATE.value
 
     @property
+    def uses_expert_parallel_placement(self) -> bool:
+        """Whether each engine spans hosts as one-GPU expert-parallel workers, as in training rollout."""
+        return (
+            self.inference_engine_tensor_parallel_size == 1
+            and self.inference_engine_pipeline_parallel_size == 1
+            and self.inference_engine_expert_parallel_size == self.inference_engine_data_parallel_size > self.gpus_per_node
+        )
+
+    @property
     def num_nodes(self) -> int:
+        if self.uses_expert_parallel_placement:
+            return (self.num_inference_engines * self.engine_gpus + self.gpus_per_node - 1) // self.gpus_per_node
         return _inference_nodes(self)
 
     def config_values(self) -> dict[str, object]:
@@ -347,7 +358,8 @@ class SkyRLGenerationPlan(_InferenceGeometry):
         _validate_inference_geometry(self)
         if self.num_inference_engines <= 0 or self.n_samples_per_prompt <= 0:
             raise ValueError("SkyRL generation engines and samples per prompt must be positive")
-        _validate_engine_fits_node(self, topology)
+        if not self.uses_expert_parallel_placement:
+            _validate_engine_fits_node(self, topology)
         if topology.num_nodes != self.num_nodes:
             raise ValueError("SkyRL generation topology must allocate exactly the inference engine nodes")
         if self.gpus_per_node != topology.gpus_per_node:
