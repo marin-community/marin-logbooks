@@ -133,3 +133,11 @@ Coordinator `186d4187cb827c246f5e0a0f0b509e15` resolved both prelaunch items. Ar
 #### Evaluation admission correction, 2026-12-02 20:34 EST
 
 Keep required train AND eval trajectory retention. Coordinator `98a15afb30b6ed7b0920a7337a9348fa` approves only `trajectory_runner.max_concurrent_tasks=14784`, matching the completed baseline. Required synchronous publication on one locked sink actor backpressured the inherited 1024-slot training evaluation pool and underfed serving. No shared-runtime changes or retention-phase restriction are approved. Baseline measured host peak at admission14784 is90.332 GiB; old Arm A peak103.855 GiB; host request813 GiB. Measure replacement peak and remaining sink drain before claiming performance success. Source17db17089c, fresh source-hashed root coordinator2b8a3243, submitted01:31:49Z December3; prior root661f9c01 and child killed through the guarded cancellation path. All scientific settings and the update timing gates remain unchanged.
+
+
+#### Repair-routing compatibility hold, 2026-12-03
+
+Arm A source17db17089c completed audited step0 (44,352 scored) but failed update1 input conversion before any optimizer update. The suffix-repair guard rejects captured routed-expert rows. Preserve completed step0 and its immutable identity/audit; do not report the incomplete317.49s step as a timing pass. Root and child failed with failure limit0, so no automatic retry is pending. Coordinator84223c27 requires one reviewed repair-routing/eval-reuse/regression proposal and explicit ACK before any resubmission. No R3-off fallback or marker-credit compatibility is implicitly approved.
+
+
+Candidate87f0c59c9e proposes prefix-only captured-route replay plus native routing for synthetic repair suffixes. Their serving equivalence is unmeasured; the original-answer k3 gate does not cover them. The fresh2026.12.03.1 recipe reuses the fully audited initial SFT panel fromabfb8a29e12e, skips both initial-evaluation callbacks and keeps three-seed evaluation after both updates. No optimizer state is resumed; the old initial SFT remains a selection candidate exactly once. This is a proposal, not an approved launch. See [proposal7374854139](https://github.com/marin-community/marin-logbooks/issues/104#issuecomment-7374854139). Coordinator ACK, fresh storage and root registration remain required before resubmission.
