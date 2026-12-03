@@ -1,0 +1,22 @@
+{
+  "release": "2026.11.26.1/release-v3-census",
+  "hf_revision": "26c0145ded93168b0d5d095420155901ad2d5a2f",
+  "population": 7207,
+  "distinct_prs": 7207,
+  "supplement_overlap": [
+    "aantron__lambdasoup-57",
+    "amperity__vault-clj-91",
+    "capnproto__capnp-ocaml-83",
+    "cjbooms__fabrikt-28",
+    "evant__kotlin-inject-83",
+    "goblint__cil-68",
+    "jonase__eastwood-353",
+    "jonase__eastwood-359",
+    "jonase__eastwood-373",
+    "mransan__ocaml-protoc-198",
+    "nvim-lua__plenary.nvim-348",
+    "paleolimbot__rbbt-39",
+    "plumatic__plumbing-146"
+  ],
+  "pilot_overlap": []
+}

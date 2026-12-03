@@ -1,0 +1,214 @@
+{
+  "revision": "fbf0ecf50f268d5344149e2f0097db6bede83737",
+  "seed": "marin-12757-pilot-v1",
+  "populations": {
+    "astropy/specutils": 14,
+    "pysal/libpysal": 12
+  },
+  "sample": {
+    "astropy/specutils": [
+      {
+        "repository": "astropy/specutils",
+        "instance_id": "astropy__specutils-1107",
+        "base_commit": "c646007fba23883bb796dd4975b0e4d1c1f60c2d",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00000-of-00003.parquet",
+        "row": 34600,
+        "split_row": 34600
+      },
+      {
+        "repository": "astropy/specutils",
+        "instance_id": "astropy__specutils-1180",
+        "base_commit": "becfe37b8721e8d5d3af406bbf2f527b80a36824",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00000-of-00003.parquet",
+        "row": 34607,
+        "split_row": 34607
+      },
+      {
+        "repository": "astropy/specutils",
+        "instance_id": "astropy__specutils-1145",
+        "base_commit": "d16d91a077417a7aacdee06d2b259fa887908b14",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00000-of-00003.parquet",
+        "row": 34604,
+        "split_row": 34604
+      },
+      {
+        "repository": "astropy/specutils",
+        "instance_id": "astropy__specutils-1156",
+        "base_commit": "a6fd06f975306b1c7a15337461e1e3873fe178a7",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00000-of-00003.parquet",
+        "row": 34606,
+        "split_row": 34606
+      },
+      {
+        "repository": "astropy/specutils",
+        "instance_id": "astropy__specutils-1185",
+        "base_commit": "a34ebb8d5552c3cfbea5843de9d7a02cdd29e898",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00000-of-00003.parquet",
+        "row": 34610,
+        "split_row": 34610
+      },
+      {
+        "repository": "astropy/specutils",
+        "instance_id": "astropy__specutils-1184",
+        "base_commit": "2329d114b755c5a96eaaafa05602012a0c16c768",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00000-of-00003.parquet",
+        "row": 34609,
+        "split_row": 34609
+      },
+      {
+        "repository": "astropy/specutils",
+        "instance_id": "astropy__specutils-1113",
+        "base_commit": "d16d91a077417a7aacdee06d2b259fa887908b14",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00000-of-00003.parquet",
+        "row": 34601,
+        "split_row": 34601
+      },
+      {
+        "repository": "astropy/specutils",
+        "instance_id": "astropy__specutils-1152",
+        "base_commit": "a6fd06f975306b1c7a15337461e1e3873fe178a7",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00000-of-00003.parquet",
+        "row": 34605,
+        "split_row": 34605
+      },
+      {
+        "repository": "astropy/specutils",
+        "instance_id": "astropy__specutils-1104",
+        "base_commit": "f24e19ccf61a8c55105ad40f56668c45eccc4c14",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00000-of-00003.parquet",
+        "row": 34599,
+        "split_row": 34599
+      },
+      {
+        "repository": "astropy/specutils",
+        "instance_id": "astropy__specutils-1141",
+        "base_commit": "28b0cdbac6436710d91915ea68dc3a9769f4f8c2",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00000-of-00003.parquet",
+        "row": 34603,
+        "split_row": 34603
+      }
+    ],
+    "pysal/libpysal": [
+      {
+        "repository": "pysal/libpysal",
+        "instance_id": "pysal__libpysal-742",
+        "base_commit": "3ef7b637f612f1a2c04be18949e5c6ac5964654c",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00002-of-00003.parquet",
+        "row": 16154,
+        "split_row": 100354
+      },
+      {
+        "repository": "pysal/libpysal",
+        "instance_id": "pysal__libpysal-640",
+        "base_commit": "79c4f821354c84b32883dc9b1c5061753d43f91a",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00002-of-00003.parquet",
+        "row": 16149,
+        "split_row": 100349
+      },
+      {
+        "repository": "pysal/libpysal",
+        "instance_id": "pysal__libpysal-761",
+        "base_commit": "98d4cee0b26d446b058573b9b433d3d2dfb1b1f2",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00002-of-00003.parquet",
+        "row": 16159,
+        "split_row": 100359
+      },
+      {
+        "repository": "pysal/libpysal",
+        "instance_id": "pysal__libpysal-746",
+        "base_commit": "546528732d328251b622a0df0db4b92c8bf0a5f5",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00002-of-00003.parquet",
+        "row": 16156,
+        "split_row": 100356
+      },
+      {
+        "repository": "pysal/libpysal",
+        "instance_id": "pysal__libpysal-721",
+        "base_commit": "6e2f63342fc92048fc007ebffcc57d156fb04fea",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00002-of-00003.parquet",
+        "row": 16153,
+        "split_row": 100353
+      },
+      {
+        "repository": "pysal/libpysal",
+        "instance_id": "pysal__libpysal-583",
+        "base_commit": "c33615a64612f44b6b7b423de106dd18cd017487",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00002-of-00003.parquet",
+        "row": 16148,
+        "split_row": 100348
+      },
+      {
+        "repository": "pysal/libpysal",
+        "instance_id": "pysal__libpysal-753",
+        "base_commit": "93b04c90eb1ca11bf80485708dbf38cbb8fa11a7",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00002-of-00003.parquet",
+        "row": 16158,
+        "split_row": 100358
+      },
+      {
+        "repository": "pysal/libpysal",
+        "instance_id": "pysal__libpysal-678",
+        "base_commit": "0ed4bf870dd880785c993e7cb5d1890930484ea5",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00002-of-00003.parquet",
+        "row": 16150,
+        "split_row": 100350
+      },
+      {
+        "repository": "pysal/libpysal",
+        "instance_id": "pysal__libpysal-743",
+        "base_commit": "01c1f8026fe8b52913116af0300bba239d58e310",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00002-of-00003.parquet",
+        "row": 16155,
+        "split_row": 100355
+      },
+      {
+        "repository": "pysal/libpysal",
+        "instance_id": "pysal__libpysal-709",
+        "base_commit": "8ce2a298656c3901b4af315297bdc176ed95c5c4",
+        "base": "python_base_310",
+        "parser": "parse_log_pytest",
+        "shard": "data/train-00002-of-00003.parquet",
+        "row": 16152,
+        "split_row": 100352
+      }
+    ]
+  }
+}

@@ -1,0 +1,182 @@
+[
+  {
+    "instance_id": "xgcm__xgcm-270",
+    "fetched_commit": "f362bf0a629712ac3f448fffb7f9be1bdc1c59bc",
+    "checks": {
+      "test_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "reference_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "test_after_reference": {
+        "applies": true,
+        "stderr": ""
+      }
+    }
+  },
+  {
+    "instance_id": "xgcm__xgcm-368",
+    "fetched_commit": "2ba82115065c5f1bc4792f80d60bcdeee415f46b",
+    "checks": {
+      "test_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "reference_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "test_after_reference": {
+        "applies": true,
+        "stderr": ""
+      }
+    }
+  },
+  {
+    "instance_id": "xgcm__xgcm-441",
+    "fetched_commit": "2b6da6a0f072dd05f71bfa81354be9520fb7b1a4",
+    "checks": {
+      "test_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "reference_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "test_after_reference": {
+        "applies": true,
+        "stderr": ""
+      }
+    }
+  },
+  {
+    "instance_id": "xgcm__xgcm-218",
+    "fetched_commit": "5634d71af4f45a86062d6b0bbb2138ea416b112a",
+    "checks": {
+      "test_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "reference_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "test_after_reference": {
+        "applies": true,
+        "stderr": ""
+      }
+    }
+  },
+  {
+    "instance_id": "xgcm__xgcm-456",
+    "fetched_commit": "480a642c83671d785317864ea7866f20159ee741",
+    "checks": {
+      "test_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "reference_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "test_after_reference": {
+        "applies": true,
+        "stderr": ""
+      }
+    }
+  },
+  {
+    "instance_id": "xgcm__xgcm-385",
+    "fetched_commit": "742be12401e9cafb09a11658e8f866d926d47938",
+    "checks": {
+      "test_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "reference_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "test_after_reference": {
+        "applies": true,
+        "stderr": ""
+      }
+    }
+  },
+  {
+    "instance_id": "xgcm__xgcm-418",
+    "fetched_commit": "f9575b3aa1d9421d7934496f90675d01b77128f4",
+    "checks": {
+      "test_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "reference_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "test_after_reference": {
+        "applies": true,
+        "stderr": ""
+      }
+    }
+  },
+  {
+    "instance_id": "xgcm__xgcm-354",
+    "fetched_commit": "f61edc455cc4a1c5d35e7f9ffaf88f408f333f65",
+    "checks": {
+      "test_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "reference_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "test_after_reference": {
+        "applies": true,
+        "stderr": ""
+      }
+    }
+  },
+  {
+    "instance_id": "xgcm__xgcm-383",
+    "fetched_commit": "742be12401e9cafb09a11658e8f866d926d47938",
+    "checks": {
+      "test_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "reference_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "test_after_reference": {
+        "applies": true,
+        "stderr": ""
+      }
+    }
+  },
+  {
+    "instance_id": "xgcm__xgcm-362",
+    "fetched_commit": "95f4f33d72d2add00136e27f6b3bedecb97d4d77",
+    "checks": {
+      "test_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "reference_at_base": {
+        "applies": true,
+        "stderr": ""
+      },
+      "test_after_reference": {
+        "applies": true,
+        "stderr": ""
+      }
+    }
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "source_revision": "fbf0ecf50f268d5344149e2f0097db6bede83737",
+  "main_revision": "d7608f017a29ab256400ad4b73d5248d97204966",
+  "adapter_revision": "5c189924504d39376e0618936885d49dcaf84bab",
+  "counts": {
+    "input_rows": 126300,
+    "distinct_ids": 122910,
+    "in_main_v2": 156,
+    "mapped_base": 122910,
+    "known_parser": 122738,
+    "has_named_f2p": 122910,
+    "static_candidates": 122738,
+    "repository_count": 3221,
+    "pilot_population": 13
+  }
+}

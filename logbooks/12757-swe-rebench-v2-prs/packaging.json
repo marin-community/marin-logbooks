@@ -1,0 +1,136 @@
+[
+  {
+    "instance_id": "xgcm__xgcm-270",
+    "task_id": "swe-rebench-v2-prs-0e81c1d2b40f1a7b412f43a5887db6a0bf438775febe64939e11e143fe85e7e7",
+    "row_sha256": "ab3e1380487fd1d7ed81eee1ac7fad5e1d06305270dfd85fc695c85d6fdda585",
+    "taskspec_sha256": "959694ada53dfc3321206f97d658fc6ac10e2099fb7db21f3b77e8adfe9ce358",
+    "test_patch_sha256": "645f59fe12e842541a4474657bd02c5dc335a5e3c93fdab666ed26ce66f620d4",
+    "base_image": "ghcr.io/marin-community/rl-data-swe-rebench-v2@sha256:1f112d4b64c60429c0a4ec5f4133f27c831445abc3743296ae66ff181964b364",
+    "fail_to_pass": 1,
+    "pass_to_pass": 2145,
+    "test_files": [
+      "xgcm/test/test_metric_ops_multi_axis.py",
+      "xgcm/test/test_metrics_ops_single_axis.py",
+      "xgcm/test/test_transform.py"
+    ]
+  },
+  {
+    "instance_id": "xgcm__xgcm-368",
+    "task_id": "swe-rebench-v2-prs-03f8ad1d06f45cae834bb5ad4e1a34a23806c1de4f67b3c50cbe85722a35d57f",
+    "row_sha256": "3730ea1c1ec65c28dd6c0002a1bf9b4db02d669fbcde6fb12ef3f473e13a9a16",
+    "taskspec_sha256": "abe131aaa91f093170e088389b19e550f8a75f539f63c2cf95be4e0f743b4b7c",
+    "test_patch_sha256": "00da46dc5cf37fa595db9fac5d577e69f407edd5645e86a0b19f6504917822d4",
+    "base_image": "ghcr.io/marin-community/rl-data-swe-rebench-v2@sha256:1f112d4b64c60429c0a4ec5f4133f27c831445abc3743296ae66ff181964b364",
+    "fail_to_pass": 27,
+    "pass_to_pass": 0,
+    "test_files": [
+      "xgcm/test/test_grid_ufunc.py"
+    ]
+  },
+  {
+    "instance_id": "xgcm__xgcm-441",
+    "task_id": "swe-rebench-v2-prs-0c12e1290708eaddd95f38c3aafde8fc1312fad7b0e84910b4968752f26bea6f",
+    "row_sha256": "c48d531863829f7128ddab281ba076393f9ff81e9edcd46474ce248002bb6d15",
+    "taskspec_sha256": "cee1d4f74b005fc02db603e53734b650d9770f006516ce470f8b42f35d154d6f",
+    "test_patch_sha256": "67993073b3c73b8cd0464243f2e682f4e5f8af99a1266089bd0230c1b3a2ee08",
+    "base_image": "ghcr.io/marin-community/rl-data-swe-rebench-v2@sha256:1f112d4b64c60429c0a4ec5f4133f27c831445abc3743296ae66ff181964b364",
+    "fail_to_pass": 37,
+    "pass_to_pass": 0,
+    "test_files": [
+      "xgcm/test/test_grid_ufunc.py"
+    ]
+  },
+  {
+    "instance_id": "xgcm__xgcm-218",
+    "task_id": "swe-rebench-v2-prs-53be433ec2c345503060733158faa17148cd171521207005fbe3a72d018827bb",
+    "row_sha256": "3b581230488b31be3687ad9019accc81c6edfca741042cd57e80821246ba7449",
+    "taskspec_sha256": "d0ff092c19dc29f1f5919e840102fbc541003d9df1828ea6f9774229c15b683d",
+    "test_patch_sha256": "7696f9c5c8f6852d5c3fbbb809a361516d4c1fe242d93a9781b09803c48bb6af",
+    "base_image": "ghcr.io/marin-community/rl-data-swe-rebench-v2@sha256:1f112d4b64c60429c0a4ec5f4133f27c831445abc3743296ae66ff181964b364",
+    "fail_to_pass": 4,
+    "pass_to_pass": 1421,
+    "test_files": [
+      "xgcm/test/test_grid.py"
+    ]
+  },
+  {
+    "instance_id": "xgcm__xgcm-456",
+    "task_id": "swe-rebench-v2-prs-82297259a805ecc778fbed70183d6f20299543438ed2b7f7274ce250cbcece3e",
+    "row_sha256": "9601278d2a91d330e5ade88b7ab2b4819ab813471d4f1a3141a096d2fe3533eb",
+    "taskspec_sha256": "6d16a5f916fcb6904ef37f16fc89ab2ce977e59290066b76eab26421392325fb",
+    "test_patch_sha256": "e0b6c9b555af1e5757f5b61ed20cc9ffb54f0e9a5e7305e29f62d6dd3738c31e",
+    "base_image": "ghcr.io/marin-community/rl-data-swe-rebench-v2@sha256:1f112d4b64c60429c0a4ec5f4133f27c831445abc3743296ae66ff181964b364",
+    "fail_to_pass": 1,
+    "pass_to_pass": 53,
+    "test_files": [
+      "xgcm/test/test_grid_ufunc.py"
+    ]
+  },
+  {
+    "instance_id": "xgcm__xgcm-385",
+    "task_id": "swe-rebench-v2-prs-8c8859fbef85b907db7819ebe937ac2d0cdb3169bd0ec76eae03d0a461a84f5f",
+    "row_sha256": "2fe0a763c9554e40f07057f758cb620836d6cfd04ba1c2e7d69cefc9525173e8",
+    "taskspec_sha256": "4279770159701355e8c860b83dfbcddf207b54f7cb1bac640b18815ce2a0a998",
+    "test_patch_sha256": "0b32e0b3d3f2d06b8c1c01ca1069df6eaa3fa3d01db5009c5daa599e2a101fef",
+    "base_image": "ghcr.io/marin-community/rl-data-swe-rebench-v2@sha256:1f112d4b64c60429c0a4ec5f4133f27c831445abc3743296ae66ff181964b364",
+    "fail_to_pass": 1,
+    "pass_to_pass": 1587,
+    "test_files": [
+      "xgcm/test/test_grid.py"
+    ]
+  },
+  {
+    "instance_id": "xgcm__xgcm-418",
+    "task_id": "swe-rebench-v2-prs-12c063d8f6a2cbd38d94d2ecfdab93fe788fae285521fe6e1165f9b7fc51ec9f",
+    "row_sha256": "3109841092d72bfa5006ac557dccd32cb96d7a6c5cb4f682f516106e8a261bed",
+    "taskspec_sha256": "2219fbb863e067d1bab540d88846d9462581e5e2d019820498c2ddf4b369ef16",
+    "test_patch_sha256": "0d966639d7ebd97dd6e78e3f1ad4c1331b8ef81b960065b31830475103732e54",
+    "base_image": "ghcr.io/marin-community/rl-data-swe-rebench-v2@sha256:1f112d4b64c60429c0a4ec5f4133f27c831445abc3743296ae66ff181964b364",
+    "fail_to_pass": 53,
+    "pass_to_pass": 0,
+    "test_files": [
+      "xgcm/test/test_grid_ufunc.py"
+    ]
+  },
+  {
+    "instance_id": "xgcm__xgcm-354",
+    "task_id": "swe-rebench-v2-prs-c327b0150fa7ea6d85acb175dac298299f91bc004781531326edd8475de08a09",
+    "row_sha256": "c3014cab68072b2617adea43f9a4bf6309a582d6f3a8d8a597131bec7a33d2cc",
+    "taskspec_sha256": "e87bed31663674ef42d71ad1dbb1b3f69be746068dbcba7d24fcaf4eefae99d9",
+    "test_patch_sha256": "e1ee54f3f9cd00332075e54dc59a45f39e86b885781c9b2f67d349e22f3e081d",
+    "base_image": "ghcr.io/marin-community/rl-data-swe-rebench-v2@sha256:1f112d4b64c60429c0a4ec5f4133f27c831445abc3743296ae66ff181964b364",
+    "fail_to_pass": 135,
+    "pass_to_pass": 1662,
+    "test_files": [
+      "xgcm/test/test_grid.py",
+      "xgcm/test/test_metric_ops_multi_axis.py",
+      "xgcm/test/test_metrics.py"
+    ]
+  },
+  {
+    "instance_id": "xgcm__xgcm-383",
+    "task_id": "swe-rebench-v2-prs-297518b30ba1881a7b27e60a4b72a95a110439c995aa394d1c419c8969b56cf8",
+    "row_sha256": "c3469cd5af41b9b2e0fab28b0593a7dc2d93afbfeef3e6ca572b02dd6a8b5aa7",
+    "taskspec_sha256": "074eaa54a76b38683efdbd3ed0805e92584e73e0d7463348fc17311224859bb7",
+    "test_patch_sha256": "0b32e0b3d3f2d06b8c1c01ca1069df6eaa3fa3d01db5009c5daa599e2a101fef",
+    "base_image": "ghcr.io/marin-community/rl-data-swe-rebench-v2@sha256:1f112d4b64c60429c0a4ec5f4133f27c831445abc3743296ae66ff181964b364",
+    "fail_to_pass": 1,
+    "pass_to_pass": 1587,
+    "test_files": [
+      "xgcm/test/test_grid.py"
+    ]
+  },
+  {
+    "instance_id": "xgcm__xgcm-362",
+    "task_id": "swe-rebench-v2-prs-36ac99a439315d1577c8fde1f7e8b50b956110ad001165c80736c55fe9e4d349",
+    "row_sha256": "4d17fc0deb5e3e5ffc5080b5e7f3650f3848c07c9ef63d36597ae5d19a538892",
+    "taskspec_sha256": "434b9d1126698845dc9842113fab4258c72d97017e6756f46fde69dc37ff359e",
+    "test_patch_sha256": "aac455d284e195fc3b8fb40554393f36162951cd4dabe96c743555b96a6aa14a",
+    "base_image": "ghcr.io/marin-community/rl-data-swe-rebench-v2@sha256:1f112d4b64c60429c0a4ec5f4133f27c831445abc3743296ae66ff181964b364",
+    "fail_to_pass": 21,
+    "pass_to_pass": 0,
+    "test_files": [
+      "xgcm/test/test_grid_ufunc.py"
+    ]
+  }
+]
