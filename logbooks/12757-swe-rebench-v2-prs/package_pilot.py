@@ -31,10 +31,10 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def package(item, row, importer):
-    repo = item.get("repository", REPO)
-    if row["repo"].casefold() != repo or row["install_config"]["log_parser"] != "parse_log_pytest":
-        raise ValueError("Expected the frozen repository and pytest runtime")
+def package(item, row, importer, *, language="python", cpus=4, memory_mb=8192):
+    repo = item.get("repo", item.get("repository", REPO)).casefold()
+    if row["repo"].casefold() != repo or row["install_config"]["log_parser"] != item.get("log_parser", "parse_log_pytest"):
+        raise ValueError("Expected the frozen repository and declared test parser")
     paths = shared_source.patch_paths(row["test_patch"])
     if not paths or not row["patch"].strip():
         raise ValueError("Missing patch or test paths")
@@ -42,7 +42,7 @@ def package(item, row, importer):
         row,
         **{k: row["install_config"][k] for k in ("test_cmd", "install", "log_parser")},
         workdir="/" + row["repo"].split("/")[1],
-        language="python",
+        language=language,
         test_files=paths,
         tags=[],
         quality_flags=[],
@@ -53,11 +53,14 @@ def package(item, row, importer):
     cfg = convert.family_config(flat)
     setup = convert.setup_command(flat, base, group)
     manifest = tomlkit.parse(convert.task_toml(flat, base, group, setup))
+    manifest["environment"]["cpus"] = cpus
+    manifest["environment"]["memory_mb"] = memory_mb
     manifest["metadata"]["author_name"] = "SWE-rebench V2-PRs (Nebius)"
     del manifest["metadata"]["author_email"]
     manifest["metadata"]["source_dataset"] = DATASET
     manifest["metadata"]["source_revision"] = SUPPLEMENT
     # Only redirect executable paths. Preserve all patch bytes and upstream prompt text.
+    original_workdir = flat["workdir"]
     flat["workdir"] = convert.WORKSPACE
     flat["test_cmd"] = cfg["test_cmd"]
     files = {
@@ -109,7 +112,7 @@ def package(item, row, importer):
         protected = json.loads(zlib.decompress(members[shared_source.SOURCE_ARCHIVE]))["tests"]
         assert bytes.fromhex(protected["test.patch"]) == row["test_patch"].encode()
         recovered = json.loads(bytes.fromhex(protected["config.json"]))
-        assert recovered == cfg and recovered["test_cmd"] == row["install_config"]["test_cmd"]
+        assert recovered == cfg and recovered["test_cmd"] == convert.to_workspace(row["install_config"]["test_cmd"], original_workdir)
         assert members["instruction.md"].endswith(row["problem_statement"].encode())
         assert members["solution/gold.patch"] == row["patch"].encode()
         assert not task.resources.worker and not task.resources.all
