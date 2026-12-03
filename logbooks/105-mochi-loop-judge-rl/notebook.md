@@ -689,3 +689,58 @@ row-by-row). Deterministic probe sample drawn (seed 20261020): 9 rows, all
 persisted with full envelopes. Manifest C' DRAFTED (not routed; gated on the
 oracle ruling + probe pass + auditor double-ACK): r2-manifest-c-prime-
 calibforge.json with the four filled sources + calibforge pending delivery.
+
+## 2026-12-02, 20:15 EST — user rulings: oracles withdrawn, probe cancelled, campaign plumbing mandated
+
+USER RULINGS (via coordinator, 19:25-19:50 EST): (1) oracles are NOT required
+for calibforge — the coordinator's oracle-pass condition withdrawn; oracle
+construction stopped (scratch files only, nothing committed or submitted);
+(2) the boot probe /benfeuer/mochi-105-calibforge-bootprobe-20261202-r1 is
+CANCELLED with no replacement — its checks already exist as calibforge's ingest
+and campaign receipts (1,357/1,357 admitted, 7 snapshots, 0 Daytona execution
+failures, 76/76 verifier liveness, 200/200 lowered through rollout_spec);
+(3) the /app-only verifier capture finding is a repair note, not a gate;
+(4) real failures are the test — fix forward; (5) NO #105-only "envelope
+driver extension" and no further pool_build_105.py growth: the pool builds
+through the standard campaign plumbing (CampaignMix -> campaign_graph ->
+prepare_pools, the .709/.715 path) consuming calibforge's declaration from
+dq-repair-contract's campaign_releases.py.
+
+CALIBFORGE RECEIPT (data manager): repo open-athena/calibforge-v2-rebuilt-
+taskcompendium-20261202 @ f21b133aac, tasks.parquet sha256 c4739df7..., 1,357
+rows, 7 digest-pinned bases (row counts match my independent verification
+exactly), task_machine == verifier_machine 2cpu/4096/10240, grader
+bash /tests/test.sh JSON_METRICS-first + number fallback, 76/76 verifier
+liveness post-#12730, 68 negative verdicts with 1-41 executed tests. The v3
+declaration exists at dq-repair-contract 68a7420e58 (calibforge-v2-rebuilt,
+expected_rows 1357, oracle_validation SKIPPED, oversight reviewed=admitted=
+1357).
+
+APP-CAPTURE REPAIR NOTE (sent to dq-repair-contract for #12730): static scan
+of all 1,357 rows — 63 flagged, 3 verified false positives (~60 true capture
+defects, 4.4%): rows whose verifiers check solve-produced artifacts outside
+output_paths=('/app',) — /usr/local/bin/jq, /usr/local/bin/tmux, /etc/nginx/
+nginx.conf, /var/lib/data-pipeline/..., PATH console scripts. False-positive
+classes documented: /opt/verifier/bin/python (interpreter fallback inside
+test.source.sh, 595 rows), /api/... URL endpoints, verifier-invoked analysis
+tools (valgrind run BY the tests against /app artifacts). Suggested fix at the
+next repair revision: extend output_paths or move the checked artifacts under
+/app.
+
+CAMPAIGN-PATH REFUSAL (reported to the coordinator with exact functions):
+the standard plumbing refuses the directed five-source mix at load_mix —
+(1) no mix-105 candidate row exists (mix_candidates_v2.csv ends at mix-050,
+sha-pinned against source_pins.json); (2) every catalog family across the 52
+campaign worktrees pins the five OLD releases (f88778fc math_tir, afd3cf55
+rgym, 20261115 terminal-pivot, 7a71017f easy, retained-20261116-v1 calibforge)
+— none carries today's five re-releases; (3) prepare_source reads
+columns=["task_spec","task_sha256"] but the calibforge release publishes the
+envelope schema (path + lowered_task_spec; verified: row keys exactly
+['lowered_task_spec','path'], envelope = task + runtime{task_machine
+2cpu/4096/10240, verifier_machine 2cpu/4096/10240}); bind_runtime also reads
+row["runtime"] which the envelope nests under lowered_task_spec.runtime.
+Calibforge's declared routing: required_backend None on all 1,357 rows,
+docker_image digest-pinned, output_paths ['/app']. DECISION pending with the
+coordinator: (A) data manager publishes a fresh catalog binding (mix-105 row
++ repinned sources + updated candidate_sha256), or (B) a pin_policy ruling
+for a local binding refresh. Recommended (A).
