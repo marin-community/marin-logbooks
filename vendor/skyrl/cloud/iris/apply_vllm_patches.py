@@ -2,11 +2,14 @@
 
 Local-only runtime patching (no wheel build). Each patch is a unified diff against one file under the
 installed ``vllm`` package; every hunk must match the installed text exactly once or the task fails.
-The file's sha256 is logged before and after so the logs record exactly what served.
+A file that already carries every hunk's result (and none of its original text) is accepted as is.
+The patched file replaces the installed one by rename, so a hard-linked package cache shared by later
+tasks on the node is left untouched. The file's sha256 is logged before and after.
 """
 
 import hashlib
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -46,12 +49,17 @@ def apply(patch: Path, site: Path) -> None:
     path = site / target
     text = path.read_text()
     before = sha(text)
+    if all(text.count(new) == 1 and old not in text for old, new in changes):
+        print(f"VLLM_SOURCE_PATCH already applied {patch.name} to {path}: sha256 {before}", flush=True)
+        return
     for old, new in changes:
         count = text.count(old)
         if count != 1:
             raise RuntimeError(f"VLLM_SOURCE_PATCH_FAILED {patch.name}: hunk matches {count} times in {path}: {old[:200]!r}")
         text = text.replace(old, new)
-    path.write_text(text)
+    staged = path.with_name(f".{path.name}.patched")
+    staged.write_text(text)
+    os.replace(staged, path)
     print(
         f"VLLM_SOURCE_PATCH applied {patch.name} to {path}: {len(changes)} hunks, "
         f"sha256 {before} -> {sha(text)}",
