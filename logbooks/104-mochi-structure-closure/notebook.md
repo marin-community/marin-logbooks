@@ -969,3 +969,31 @@ State: `scratch/20261203_122059_marker_smoke_state.json`. Native preflight logs,
 
 
 V3 startup follow-up: GPU child `a66209b08182` created12:22:01UTC. At12:26:38UTC it is RUNNING with48/48 tasks, zero failures/preemptions. Actual cluster log12:24:25.824UTC confirms `Total dataset size: 256`, passing the stage that killed v2. Model/optimizer smoke completion remains pending; no local wait or timer is armed.
+
+
+## 2026-12-03 — B smoke completes, but marker coverage fails qualification
+
+The source3c198c3473f8b286cab8cff7a2829ef9175e9729 smoke root coordinator-d03b3a7c and GPU child a66209b08182 succeeded with48/48 tasks, zero failures/preemptions, trainer seed42 and the same vendored runtime tree as A. Two64-row optimizer updates and both native saves completed. The terminal manifest reports succeeded, finished13:31:45Z; native latest checkpoint marker is2. No evaluation or HF export was requested.
+
+| Update | Full step | Eval | Native save | Subtractive core | Response tokens / rollout time |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1843.388 s | 0 | 836.710 s | 1006.678 s | 13,750 /319.790 s =43.00 tokens/s |
+| 2 | 1193.491 s | 0 | 862.666 s | 330.825 s | 12,614 /311.890 s =40.44 tokens/s |
+
+Core uses the agreed full-step minus eval minus save definition, rather than the slightly different emitted async core metric. Warm forward/policy times are3.106/9.563 seconds, versus371.806/308.911 at the cold first update. Raw gradient norms8.487 and4.375 show optimizer signal, not marker signal or learning benefit. Training verifier scores0.296875/0.15625 are not held-out comparisons.
+
+Both batches have zero reasoning-span incidence, zero reasoning penalty and zero marker credit. Pinned model_clients.py's assistant-prefix path bypasses the chat parser and constructs results without reasoning violation/location evidence. task_worker.py explicitly rejects reasoning_markup=reject for this transport because rejection cannot fire. Therefore this is regular-RL/checkpoint plumbing PASS only; marker mechanism qualification and train-only p calibration remain incomplete. A successful process exit must not be substituted for that qualification.
+
+The exact terminal artifact is `users/benfeuer/checkpoints/mochi-structure-closure/closure-marker-smoke-e9cca393c8-in-45179420@2026.12.03.3`. B's local state now records succeeded, two updates, checkpoint2 and no mechanism qualification. Coordinator and auditor received the result and the wiring diagnosis. No further job was submitted.
+
+## 2026-12-03 — Expand the design to normal agent tool execution
+
+The user identified ordinary SWE-bench Science evaluation as the motivating failure context and asked whether the current synthetic data elicits that failure without assistant-prefill continuation. The existing baseline does not answer that question. It measures completion of supplied partial answers, not normal agent generation or successful tool dispatch. The subsequent auditor review calls for expanded normal-chat coverage while preserving every conventional closure and capability guard; new long arms and smokes remain held for review.
+
+A reproducible observational classifier now separates parsed channel placement, strict tool JSON validity, envelope completeness, tag completion, finish reason and historical raw-token availability. Two behavioral fixture tests pass. The private diagnostic source/receipt is kept outside this public branch; neither raw contexts nor restricted report links are published here. Historical raw token IDs are absent in the inspected source attempts. This prevents exact historical parser replay and means a reconstructed missing closer must not be presented as observed raw text.
+
+The serving revision893498dcec776802e1d892e4fafe331ddb5aea3d's multi-think plugin uses different tool-handoff behavior for streaming and non-streaming extraction. A controlled execution of the pinned scanner source confirms that the same reconstructed unclosed-span fixture routes its tool tag differently under those settings; inserting the native closer routes it to content in either case. This is a source-level scanner check, not a full Hermes/engine replay and not recovery of the original completion. Full parser/request-mode replay remains a qualification item.
+
+DESIGN.md now proposes a second normal-chat stratum, a fixed32+32 draw mixture per64-row update, explicit reasoning-to-tool and JSON/action sub-modes, source-disjoint agentic training/generalization data, and a separate protocol evaluation panel at all seven curve points. Already-inspected Science contexts are development diagnostics. Both arms must use the same pinned real chat/parser path for this stratum; the conventional prefix-continuation panel remains intact. FTPO repairs require preserved sampled payload and verified authorized action; B's local credit needs observed sampled-token evidence and train-only calibration. Parser/runtime improvements require unchanged-weight baselines shared by both arms and cannot count as RL gains.
+
+The100-update horizon, seeds42/43/44, conventional monitor/full panels and content/capability gates remain. The new mixture and protocol gates are proposals requiring coordinator/auditor review, fresh panel manifests, measured natural-generation incidence and revised runtime estimates. Existing audited step0 data can cover only unchanged conventional inputs. The running narrow A pilot remains separately identified; this redesign neither cancels nor extends it. No new GPU job, background poller or blocking Iris wait is started.
