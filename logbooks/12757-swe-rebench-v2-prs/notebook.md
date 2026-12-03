@@ -138,3 +138,49 @@ python "$book/stage_candidate.py" --extension
 ```
 
 The sample uses the same seed and first-occurrence rule as xgcm. The [extension packager](executed/extension/package_pilot.py) preserves the source bytes used in the original package identities. [Row-level prompt review](extension-review.md)
+
+## Upstream diagnoses across the full supplement
+
+**An exact `meta.llm_metadata.code == "A"` filter selects 70,466 of 126,300 released rows (55.79%), or 68,608 of 122,910 distinct PRs (55.82%).** This covers every repository and language in the pinned PR supplement. The upstream LLM compared the task statement, test changes, and reference fix. Its structured `code` can be read directly. The separate `reasoning` field explains its judgment. [Authors’ diagnostic rubric, Appendix A.3.6](https://arxiv.org/pdf/2602.23866#page=19) · [Pinned release](https://huggingface.co/datasets/nebius/SWE-rebench-V2-PRs/tree/fbf0ecf50f268d5344149e2f0097db6bede83737)
+
+| Stored code | What the upstream judge flagged | Released rows | Distinct PRs | Share of distinct PRs |
+| --- | --- | ---: | ---: | ---: |
+| A | Solvable as written. The judge considered the requirements clear and the tests aligned. | 70,466 | 68,608 | 55.82% |
+| B1 | Coupled tests. An otherwise correct fix can fail a test for unrelated behavior. | 6,145 | 5,993 | 4.88% |
+| B2 | Implicit naming. Tests require a name or function signature the prompt leaves unspecified. | 7,529 | 7,356 | 5.98% |
+| B3 | External information. Solving the task requires material available only through an external link. | 1,418 | 1,370 | 1.11% |
+| B4 | Ambiguous specification. Expected behavior, reproduction details, or acceptance criteria are missing. | 28,826 | 27,996 | 22.78% |
+| B5 | Unrelated patch changes. Tests can require incidental edits bundled with the reference fix. | 7,749 | 7,548 | 6.14% |
+| B6 | Implicit knowledge. The solver needs information it cannot infer from the prompt or repository. | 626 | 609 | 0.50% |
+| B7 | Inline test. A test is included in the solution patch itself. | 0 | 0 | 0.00% |
+| Multiple B codes | Multiple B codes stored together, such as `B2\|B4`. | 2,333 | 2,250 | 1.83% |
+| A plus B codes | A and at least one B code stored together, such as `A\|B5`. | 127 | 123 | 0.10% |
+| Missing | The released row has no usable code. | 1,077 | 1,053 | 0.86% |
+| Unrecognized | An incomplete code or free text occurs in the code field. | 4 | 4 | <0.01% |
+| **Total** | | **126,300** | **122,910** | **100%** |
+
+The table counts each PR once using its first row in shard order after case-folding `instance_id`. Duplicate rows gave different code strings for 861 PRs. For 522 of those, the choice of row can change whether the PR passes the exact-A filter. The filter excludes mixed strings such as `A|B5`.
+
+**Multiple diagnoses can apply.** To find all PRs flagged for an issue, read the Boolean fields in `meta.llm_metadata.detected_issues`. For example, 30,461 distinct PRs have the ambiguity flag set, while 27,996 carry the single code `B4`. True-flag counts overlap across categories. B7 appears in the paper’s rubric. This release has zero B7 codes and no populated Boolean B7 field.
+
+**How this relates to the execution pilot.** An `A` is an upstream prediction about the task. A clean replay requires an observed named failure before the fix and a successful full test command after the fix, reproducibly. Of our 30 sampled PRs, 22 earned an upstream `A`, 22 passed clean replay as supplied, and only 16 met both criteria. Libpysal #721 met both even though adding the wrong dataset could satisfy its catalog-size assertion. The six shortlisted tasks reflect a separate, single-LLM review of the prompt and the behavior the tests reward. The full-supplement counts above measure label prevalence. Execution yield and training benefit across the full supplement remain open.
+
+On the first row for each distinct PR, the numbers of true Boolean flags were B1 (6,636), B2 (9,316), B3 (2,027), B4 (30,461), B5 (8,259), B6 (769). 6 exact-A PRs also had at least one true Boolean flag. Run `python logbooks/12757-swe-rebench-v2-prs/diagnosis_counts.py` with the same Python environment as the inventory. [Counting code](diagnosis_counts.py)
+
+## Which filters should we apply?
+
+Two decisions have the largest measured effect here. We can select tasks the upstream LLM considered clearly specified. Independently, we can select tasks whose reference fix runs cleanly in our environment. Both are deterministic filters once the annotations and replay logs are available. Their usefulness for training is an empirical question.
+
+| Choice | What changes if we require it? | Original pilot PRs retained |
+| --- | --- | ---: |
+| **Upstream annotation** | Include any code, keep only exact `A`, or exclude selected diagnoses. For example, a workflow with access to external material might keep B3. The choice also needs an explicit rule for mixed and missing codes. | **30/30** unrestricted, **22/30** exact A |
+| **Released reward** | Require the empty patch to earn 0 and the reference fix to earn 1 on both repeats. The reward checks the tests listed in the row. A missing test on the original code can still yield the expected reward of 0. | **30/30** |
+| **Observed failure on the original code** | In addition to the reward check, require at least one listed fail-to-pass test to actually run and fail at base, all listed pass-to-pass tests to stay green, and repeatable named outcomes. This excludes four collection errors and one test case discovered only after the fix. | **25/30** |
+| **Clean reference command** | Require the whole test command supplied in the row to exit 0 on both reference runs, including tests outside the named lists. A nonzero exit can also be routed to setup repair. Recording the exit code costs no extra run. | **23/30** on its own, **22/30** together with the observed-failure rule |
+| **Entire repository suite** | Run the project’s broader suite when the supplied command targets only selected files. This may catch unrelated regressions, takes additional compute, and needs a reproducible suite command per repository. A successful supplied command can also include skipped tests. | Not measured |
+| **Duplicate verification setups** | After filtering, optionally keep one PR per identical repository, base commit, install configuration, test patch and named-test lists. Different prompts can share the same reward signal. | **19 distinct setups** among the 22 PRs satisfying both execution rules |
+| **Prompt and grader quality** | Optionally review a sample, send flagged tasks for a second judgment, or require review for every candidate. Check whether a plausible wrong answer can earn credit and whether a correct answer needs information missing from the prompt. | One LLM reviewer shortlisted **5 of the 22** as supplied. A separately repaired xgcm task brought the shortlist to **6**. |
+
+**Combining rules.** Exact A plus both execution rules retains **16/30** as supplied. Six B-coded PRs passed both execution rules. Conversely, six A-coded PRs fell short on at least one execution rule. The 30 PRs were sampled from three Python repositories and cannot establish how many of the 68,608 exact-A PRs would pass at scale. [Pilot outcomes](https://github.com/marin-community/marin-logbooks/blob/fb254441cbbdf7cae991cfee8e08630ece174c6d/logbooks/12757-swe-rebench-v2-prs/results.md)
+
+For the next batch, record the upstream code and flags, named test outcomes, and full command exit separately. That lets us compare retention under several policies from the same runs. Sampling some B-coded PRs alongside exact-A PRs would show what an A-only policy discards. Keep a setup-repaired task as a separate version when reporting yield.
