@@ -128,3 +128,8 @@ Coordinator `2b0f2926ee39af2d42f42e8eb379f051` approves source1aaaa731c1 with de
 
 
 Coordinator `186d4187cb827c246f5e0a0f0b509e15` resolved both prelaunch items. Arm A submitted22:43:36Z as coordinator`661f9c01` on approved source1aaaa731c1. The confirmed stop metric is `timing/step − timing/eval − timing/save_checkpoints`; matching step1/2 references3225.248601/2401.004538s,1.5×limits4837.872902/3601.506806s. Keep the raw full-wall and serving-throughput reports. Canonical secret inheritance resolved required credentials without logger/source changes. Startup and final results remain pending.
+
+
+#### Evaluation admission correction, 2026-12-02 20:34 EST
+
+Keep required train AND eval trajectory retention. Coordinator `98a15afb30b6ed7b0920a7337a9348fa` approves only `trajectory_runner.max_concurrent_tasks=14784`, matching the completed baseline. Required synchronous publication on one locked sink actor backpressured the inherited 1024-slot training evaluation pool and underfed serving. No shared-runtime changes or retention-phase restriction are approved. Baseline measured host peak at admission14784 is90.332 GiB; old Arm A peak103.855 GiB; host request813 GiB. Measure replacement peak and remaining sink drain before claiming performance success. Source17db17089c, fresh source-hashed root coordinator2b8a3243, submitted01:31:49Z December3; prior root661f9c01 and child killed through the guarded cancellation path. All scientific settings and the update timing gates remain unchanged.
