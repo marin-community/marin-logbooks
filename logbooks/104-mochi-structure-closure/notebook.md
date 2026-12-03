@@ -902,3 +902,18 @@ The existing read-only footprint inventory gives a conservative native analogue4
 Admission therefore FAILS. No new job, cancellation, checkpoint deletion, retention change or source change occurred. Coordinator was sent the numbers as b645634066cdd9ea780766eef7608601. Need capacity freed and/or external growth stopped or bounded, followed by a fresh collector and recalculation. Preserve the approved source/root and all original experiment settings while waiting.
 
 Evidence: `s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/analysis/arm-a-repair-proposal-20261203/recovery-storage-admission-20261203.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fusers%2Fbenfeuer%2Fmochi-structure-closure%2Fanalysis%2Farm-a-repair-proposal-20261203%2Frecovery-storage-admission-20261203.json)); sibling `recovery-storage-samples-20261203.jsonl` preserves the complete provider/zone/bucket/storage-class snapshots. Query: hub Finelog, observed_at in[2026-12-03 08:00:00,11:00:00), zoneUS-EAST-08A, ORDER BY observed_at DESC,seq DESC LIMIT32. Sum each bucket's STANDARD used snapshot once per collected_at; subtract from the single quota snapshot.
+
+
+### 2026-12-03 05:32 EST — Storage gate withdrawn; approved recovery submitted
+
+Coordinator message `0e4221c3cdfae39c11b975dee34933c0` explicitly withdraws the through-run 10% condition as an invented gate and relays the user's ruling that the 10% threshold must not block work. Storage pressure is handled separately. This changes the admission instruction; the preceding measured storage projection remains valid and is not relabeled PASS. No storage was deleted or retention changed.
+
+The canonical artifact CLI accepted recovery at **10:31:57.820506 UTC**, exit 0, clean approved source `87f0c59c9e74ebf3626ffa2f9baa1c8fc6de547b`. Exact Iris root:
+`/benfeuer/users-benfeuer-checkpoints-mochi-structure-closure-closure-ftpo-7650b682e6-in-e8a4ec08-2026.12.03.1-coordinator-08751e78`.
+Artifact: `users/benfeuer/checkpoints/mochi-structure-closure/closure-ftpo-7650b682e6-in-e8a4ec08@2026.12.03.1`.
+
+The unchanged approved allocation is 192 GB200 on cw-us-east-08a via the Marin hub, INTERACTIVE, 72h; PP24/TP1/BF16, default placement, compiled mode 3/PIECEWISE, evaluation admission 14,784 and required train+eval retention. R3 remains on; captured prefixes are replayed and synthetic suffixes use native routing. Synthetic-suffix numerical equivalence remains **unmeasured**, and the original-answer k3 gate does not certify those tokens. Reuse the 44,352 audited initial-policy outputs from abfb8a29e12e; both initial-evaluation triggers are off and all three seeds remain at updates 1 and 2. No optimizer state is resumed.
+
+The full UUID root was sent immediately to coordinator (`ff5da02b650c41c06377c3a63ebefd3b`) for watchdog registration and auditor (`1c1c583adbcea3f6ef9e98cc4b2bef0e`). Initial Iris read reports root running with zero failures/preemptions. Child `aef05ebdddba` was created at 10:32:48 UTC and is pending on peer 08a. No optimizer, post-update eval or checkpoint success is claimed.
+
+Monitoring state is `scratch/20261203_103157_monitoring_state.json` in the external task directory; the old failed root's state links forward to it. Source snapshot and full submission output are preserved there. Keep the matching update-1/update-2 core limits 4837.872902/3601.506806s, using `timing/step − timing/eval − timing/save_checkpoints`; report full wall, eval, save and serving tokens/rollout wait separately. No silent tuning or automatic resubmission is authorized. The prior self-follow-up timer is known unreliable and is not rearmed.
