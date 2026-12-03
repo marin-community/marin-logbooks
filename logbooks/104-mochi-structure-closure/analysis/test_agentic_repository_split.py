@@ -1,0 +1,58 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+from agentic_repository_split import partition, repository_evidence
+from taskcompendium.models import (
+    AnswerType,
+    ConversationInput,
+    EnvironmentRequirements,
+    NoGrader,
+    PlainText,
+    ResourceGroups,
+    Source,
+    TaskSpec,
+    TextMessage,
+)
+from taskcompendium.runtime.resources import inline_resource
+
+
+def _task(identity, instruction, resources=ResourceGroups()):
+    return TaskSpec(
+        id=identity,
+        context=ConversationInput(events=(TextMessage(role="user", content=instruction),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=NoGrader(reason="Repository provenance fixture"),
+        source=Source(dataset="fixture", revision="1", row=identity, importer_revision="1"),
+        resources=resources,
+    )
+
+
+def test_repository_snapshots_and_task_variants_cannot_cross_the_split():
+    tasks = [
+        _task("case-a", "git clone https://github.com/swesmith/team__project.abcdef12 ."),
+        _task("case-b", "git clone https://github.com/swesmith/team__project.12345678.git ."),
+    ]
+    evidence = [repository_evidence(task) for task in tasks]
+    assert evidence[0]["mirrors"] != evidence[1]["mirrors"]
+    assert [item["repository_group"] for item in evidence] == ["team__project", "team__project"]
+    assert len({partition(item["repository_group"]) for item in evidence}) == 1
+
+
+def test_inline_bootstrap_is_evidence_but_missing_or_ambiguous_origins_are_not_guessed():
+    resources = ResourceGroups(
+        worker=(
+            inline_resource(
+                "taskcompendium-repository-setup.sh", b"git clone https://github.com/swesmith/org__repo.abcdef12 ."
+            ),
+        )
+    )
+    assert repository_evidence(_task("resource-only", "Fix the bug", resources))["repository_group"] == "org__repo"
+    assert repository_evidence(_task("no-origin", "Fix the bug"))["repository_group"] is None
+    ambiguous = _task(
+        "ambiguous",
+        "git clone https://github.com/swesmith/org__one.abcdef12 .\n"
+        "git clone https://github.com/swesmith/org__two.abcdef12 .",
+    )
+    assert repository_evidence(ambiguous)["repository_group"] is None

@@ -115,7 +115,11 @@ def main() -> None:
         for name in ["read", "bash", "write", "edit"]
     ]
     messages = [{"role": "user", "content": "Use the appropriate tool to inspect fixture.py."}]
-    prompt_ids = tokenizer.apply_chat_template(messages, tools=tools, add_generation_prompt=True, enable_thinking=True)
+    prompt_ids = tokenizer.apply_chat_template(
+        messages, tools=tools, add_generation_prompt=True, enable_thinking=True, return_dict=False
+    )
+    if not isinstance(prompt_ids, list) or not all(isinstance(token, int) for token in prompt_ids):
+        raise ValueError("Normal chat rendering must return a flat prompt token-ID list")
     fixtures = [
         ("control_valid_transition", START + "Plan" + END + TOOL),
         ("control_unclosed_transition", START + "Plan" + TOOL),
@@ -153,6 +157,7 @@ def main() -> None:
                     **result,
                 }
             )
+            args.output.write_text(json.dumps({"complete": False, "rows": rows}, indent=2) + "\n")
     control = {row["fixture"]: row for row in rows if row["chunk_tokens"] == 0 and row["fixture"].startswith("control_")}
     controls_pass = (
         len(control["control_valid_transition"]["calls"]) == 1
@@ -171,6 +176,7 @@ def main() -> None:
         "vllm_version": version,
         "installed_dependencies": {dist.metadata["Name"]: dist.version for dist in importlib.metadata.distributions()},
         "controls_pass": controls_pass,
+        "complete": True,
         "plugin_sha256": hashlib.sha256(args.plugin.read_bytes()).hexdigest(),
         "hermes_sha256": hermes_sha,
         "delegating_parser_sha256": delegating_sha,
