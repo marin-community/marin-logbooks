@@ -646,7 +646,9 @@ def build_config_task_command(args: SimpleNamespace) -> list[str]:
     launch_config = args.launch_config_bundle
     if not isinstance(launch_config, BundledLaunchConfig):
         raise RuntimeError("resolved launch config payload is missing")
-    single_domain = args.role_topology is not None and args.role_topology.locality.group_sizes == (args.num_nodes,)
+    # Local only: without a role topology (evaluation-only layouts), accept inter-host NVLink when the probe itself
+    # shows NVLS or MNNVL channels spanning every rank; the gate still requires all collectives to pass.
+    single_domain = args.role_topology is None or args.role_topology.locality.group_sizes == (args.num_nodes,)
     return [
         "bash",
         f"{MARINSKYRL_TASK_ROOT}/cloud/iris/node_entrypoint.sh",
