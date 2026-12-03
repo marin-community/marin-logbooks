@@ -1,0 +1,64 @@
+{
+  "key": "95f345f596f40f84b64cf57ad70cf53ea6493004a5ac71d6c24448da770b9fe2",
+  "recipe": {
+    "version": 1,
+    "inputs": {
+      "model": "open-athena/Marin-Snowball-67B-A2B-v0.1",
+      "model_revision": "adc0078a19a4383bc998fcdb43867b3360baf5f3",
+      "harness_version": "1.0.12",
+      "harness_source": "e4bb2f835ffedbbe6b76252ea5c93caec68c5faf",
+      "dataset": "semianalysisai/cc-traces-weka-062126-256k",
+      "dataset_loader": "semianalysis_cc_traces_weka_062126_256k",
+      "dataset_revision": "8fecd2fc56694469f758f0afbbb6335ad3043740",
+      "dataset_sha256": "e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef",
+      "sessions": 393,
+      "max_context": 65536,
+      "random_seed": 42,
+      "trace_idle_gap_cap_seconds": 300,
+      "tokenizer": "open-athena/Marin-Snowball-67B-A2B-v0.1",
+      "tokenizer_revision": "adc0078a19a4383bc998fcdb43867b3360baf5f3"
+    },
+    "code_sha256": {
+      "prepare.py": "d5e6346531005bf116f0586d4a6d44c9a63ee84a1196da6c371676e604fb4a88",
+      "recipe.py": "2d7e0ae66a0ddf1c8daaa1c77ccf35b49e97849ff4d8a50b294df37505a4b098"
+    },
+    "harness_requirements_sha256": "b44ab5090886f76aa44b5ae5206a1fc3ffdc63097b4629d077201d87a7822591"
+  },
+  "archive_uri": "gs://marin-us-central1/tmp/ttl=30d/agentx-workload/95f345f596f40f84b64cf57ad70cf53ea6493004a5ac71d6c24448da770b9fe2/workload-16b554c33632fe702852ccc2d4382f34733fad3fae394179b3e0932eec0b13f2.tar.zst",
+  "archive_sha256": "16b554c33632fe702852ccc2d4382f34733fad3fae394179b3e0932eec0b13f2",
+  "archive_bytes": 3355755,
+  "lineage": {
+    "dataset": "semianalysisai/cc-traces-weka-062126-256k",
+    "dataset_revision": "8fecd2fc56694469f758f0afbbb6335ad3043740",
+    "dataset_sha256": "e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef",
+    "sessions": 393,
+    "filtered_sessions": 385,
+    "tokenizer": "open-athena/Marin-Snowball-67B-A2B-v0.1",
+    "tokenizer_revision": "adc0078a19a4383bc998fcdb43867b3360baf5f3",
+    "tokenizer_files": {
+      ".gitattributes": "fcf8affe72f067d5ab2102bd1038d9954c76b77fd3e8732e4756d66f7c2cc478",
+      ".marinskyrl-model-manifest.json": "4322eaf9f4724859db4478f2244b742ed547866c1946e10eeb28cdcc39f4212a",
+      "LICENSE": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df",
+      "README.md": "9bd7241a07eada6f01297fb4ba550fe9f3203e404093cb404eaa316fcd933deb",
+      "chat_template.jinja": "b3f20bc21498407f2815dd1a6c26150192926ccf04f6324ca40a1209bff7d1de",
+      "config.json": "c7e1e7ac08e7b8b712d2728596765d2a5f954a7372ba1090cf87709e5fa9fbd5",
+      "evals/per-domain-reward-trends.csv": "985f8662a7b743fcabdbfc0a4378f5ac3fbb3584091904c3ef9cf0997041981f",
+      "evals/per-domain-reward-trends.png": "805a119ffe663002cb8f4909ae5b691225e0d285695f773f7aadf905ddb87dc5",
+      "evals/step14-aggregate.json": "e20756b82b57fce2dceada3416158e968535647c64b99264390b25ac56a7e8d7",
+      "generation_config.json": "fef404c3c02c0c5120a18a55820caac75222b507f27e1aef0e4cd482ba887d73",
+      "model.safetensors.index.json": "7737eed0ad5faa748e709ae9fb7dfb1baded1e5a18b2d811cf13f69776b4869d",
+      "tokenizer.json": "6a61ca2105a54e9984169b409581f31cc50330d1b47104af13c221b05e462e45",
+      "tokenizer_config.json": "7c11be094d34bd4bb5cf704584fb71b1164220bcfcc5963321bc6ec03d7ec853"
+    },
+    "native_cache_key": "61253815fe5f93bba304b7af5fe18edb",
+    "native_manifest_version": 26,
+    "conversations": 23,
+    "turns": 179,
+    "metadata_sha256": "3ede950114e744add9fd097bf678f5b65c328f5b4b297fd0b314e53ae96b2343",
+    "preparation_version": 1,
+    "harness_version": "1.0.12",
+    "harness_source": "e4bb2f835ffedbbe6b76252ea5c93caec68c5faf",
+    "preparation_seconds": 40.48698867300027,
+    "peak_memory_kib": 2074248
+  }
+}

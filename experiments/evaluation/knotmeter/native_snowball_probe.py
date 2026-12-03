@@ -180,7 +180,7 @@ def main() -> None:
     )
     with tempfile.TemporaryDirectory(prefix="snowball-agentx-") as directory:
         bundle = Path(directory) / "bundle"
-        restore_workload(receipt, bundle)
+        restore_workload(receipt, bundle, series=series)
         check_native_cache(bundle, SERIES_PATH, output / "workload-check.log")
         revision = series["model_revision"] if args.weights == series["model"] else None
         ref = RepoRef(args.weights, revision)
@@ -205,6 +205,7 @@ def main() -> None:
                 command = benchmark_command(series, args.concurrency, server_url, output / "aiperf_artifacts")
                 metrics_arg = command.index("--server-metrics")
                 del command[metrics_arg : metrics_arg + 2]
+                command.extend(("--export-level", "raw"))
                 if args.capture_routes:
                     command.extend(("--extra-inputs", json.dumps({"return_route_captures": True})))
                 evidence = {
