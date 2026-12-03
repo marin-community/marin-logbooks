@@ -6,20 +6,217 @@ related_issues: []
 research_branch: "codex/113-snowball-64k-agentx"
 marin_base_revision: "88f5e2579d0651ce268cf8762497ec502aa38af6"
 archive_template_revision: "a4ac990ec8f0be4cb6174c843c4643c1df1987e8"
-status: active
+status: complete
 ---
 
 # Frozen Snowball 64K AgentX serving replay
 
-Compare native Levanter with compiled vLLM on the same TPU type using the same
-checkpoint, tokenizer, and 180-second AgentX replay at offered concurrency 128.
-Use aggregate output tokens/s as the throughput metric and require native p90
-time to first token within 20% of compiled vLLM. Measure route capture separately
-and verify 65,535 exact prompt token IDs plus one generated token.
+Compare native Levanter and compiled vLLM at a 65,536-token context limit,
+using the same Snowball v0.1 weights, tokenizer, 180-second workload and offered
+concurrency of 128 on each hardware type. The targets are at least the
+compiled control's aggregate output throughput and p90 time to first token
+(TTFT) within 20% of the control. Measure expert-route capture in a separate arm.
+The exact context-boundary check sends 65,535 input token IDs and asks for
+one output token.
 
-The research checkout starts from the same-slice v6e serving source and merges
-[the final frozen workload source](https://github.com/marin-community/marin/commit/519efe680f74e0278c440e8aaaf71fcf2129c4c9).
-The original main base of that workload change was
-`e1742c045d2ce976c6c8a78d1cf9beb439f054c3`. See
-[issue #113](https://github.com/marin-community/marin-logbooks/issues/113) for
-the current conclusion.
+## Source and input pins
+
+| Input | Revision |
+| --- | --- |
+| Frozen workload | [Marin `519efe680f74e0278c440e8aaaf71fcf2129c4c9`](https://github.com/marin-community/marin/commit/519efe680f74e0278c440e8aaaf71fcf2129c4c9), originally based on [`e1742c045d2ce976c6c8a78d1cf9beb439f054c3`](https://github.com/marin-community/marin/commit/e1742c045d2ce976c6c8a78d1cf9beb439f054c3) |
+| Early native benchmark | [#12086 at `079ae48863f2de18c1ec2852660b8b48576a3dfe`](https://github.com/marin-community/marin/commit/079ae48863f2de18c1ec2852660b8b48576a3dfe), based on `c41810cfc4cfb9d35f05861f02410ecd643249c6` |
+| Exact gRPC boundary source | [#12118 at `4586cf2e6f0408c194e94d5b947decb201818854`](https://github.com/marin-community/marin/commit/4586cf2e6f0408c194e94d5b947decb201818854), based on `1202fbb8b6b393c77ec1031d64c6bb03c9114987` |
+| v6e same-slice server source | [#12169 at `88f5e2579d0651ce268cf8762497ec502aa38af6`](https://github.com/marin-community/marin/commit/88f5e2579d0651ce268cf8762497ec502aa38af6), based on [#12121 at `4f95f0caced32b206741e2af5ef232ad33c0ac2b`](https://github.com/marin-community/marin/commit/4f95f0caced32b206741e2af5ef232ad33c0ac2b) |
+| Earlier tuning and compiled launcher | [Marin `15bc5e751c75f41743b15ec8c99597f077fc9d26`](https://github.com/marin-community/marin/blob/15bc5e751c75f41743b15ec8c99597f077fc9d26/docs/reports/snowball-inference-status-2026-11-20.md) and [compiled launcher source](https://github.com/marin-community/marin/blob/15bc5e751c75f41743b15ec8c99597f077fc9d26/experiments/evaluation/knotmeter/tpu_probe.py) |
+| TPU vLLM | [vLLM `fb02daf1d7139d2adaeb0588448649591657d1e3`](https://github.com/marin-community/vllm/commit/fb02daf1d7139d2adaeb0588448649591657d1e3) and [tpu-inference `2f327d385a90347681a7de86472b4bace6e940b2`](https://github.com/marin-community/tpu-inference/commit/2f327d385a90347681a7de86472b4bace6e940b2) |
+| Model and tokenizer | [Snowball-67B-A2B v0.1 at `adc0078a19a4383bc998fcdb43867b3360baf5f3`](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.1/tree/adc0078a19a4383bc998fcdb43867b3360baf5f3) |
+| Trace | `semianalysisai/cc-traces-weka-062126-256k@8fecd2fc56694469f758f0afbbb6335ad3043740`, SHA-256 `e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef` |
+| AgentX client | `agentx-harness==1.0.12`, source `e4bb2f835ffedbbe6b76252ea5c93caec68c5faf`, Python 3.12 and the pinned [harness requirements](../../experiments/evaluation/knotmeter/requirements-harness.txt) |
+
+The [exact workload receipt](workload.json) identifies the 3,355,755-byte
+`us-central1` archive at SHA-256
+`16b554c33632fe702852ccc2d4382f34733fad3fae394179b3e0932eec0b13f2`. The
+pinned source contains 393 sessions. Preparation counted 385 whose peak
+context exceeded 65,536 tokens. The series sets `unsafe_override: true` to
+permit those over-limit source sessions through its input validation so
+AgentX can apply its own context filtering. The resulting native mmap cache
+contains 23 reconstructed conversations and 179 turns. Timed requests count
+replayed turns across lanes.
+
+## November 2026 results
+
+Earlier v5p-8 tuning on different workers found 575.55 versus 549.46 output
+tokens/s and 1.373 versus 1.339 s p90 TTFT. A separate earlier same-slice pair
+found 537.39 versus 536.72 output tokens/s and 3.00 versus 1.54 s p90 TTFT,
+with all 376 paired output lengths equal and zero profiling errors.
+These are different configurations. [Tuning report and run receipts](https://github.com/marin-community/marin/blob/15bc5e751c75f41743b15ec8c99597f077fc9d26/docs/reports/snowball-inference-status-2026-11-20.md)
+· [Same-slice v5p job](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-agentx-v5p8-c128-pair-20261122-v53-clean-retained-prompts)
+
+The 27 November v6e qualification ran three arms sequentially on one
+`us-east5` v6e-8 slice. Native used eight expert shards, 16,384 full-context
+pages, 2,880 sliding-window pages and bounded separate gate/up projections.
+Compiled vLLM used TP4/EP2, enabled prefix caching, an 8,192-token batch
+budget and 128 scheduler sequences. [Iris run](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-v6e-qualification-20261127)
+· [Retained arm receipts](v6e-qualification.json)
+
+| Arm | Timed requests | Output tokens/s | p90 TTFT | Profiling errors |
+| --- | ---: | ---: | ---: | ---: |
+| Native capture off | 390 | 570.91 | 1.805 s | 0 |
+| Compiled vLLM | 390 | 550.79 | 1.320 s | 0 |
+| Native capture on | 376 | 544.42 | 1.944 s | 0 |
+
+All three arms accepted 65,535 exact prompt token IDs and produced one output
+token in a separate boundary check. The native capture-on check verified
+route-mask alignment and a finite policy score. Capture-off throughput was
+3.7% above compiled vLLM. Its p90 TTFT was 221 ms over the 20% allowance.
+All 386 trace turns paired between capture-off and compiled matched output
+lengths. AgentX salted the cache-busting markers per run, so the timed arms
+used different token payloads. An exact-request timed comparison remains open.
+
+The later native-only admission diagnostic used seed 42 and C128 with the
+same v6e server source. AgentX selected first-turn-prefix cache busting. It
+completed 367 timed requests at 530.28 output tokens/s, 2.071 s p90 TTFT and
+zero profiling errors. It did not include a compiled control. In the separate
+native stage diagnostic, the 39 requests in the highest TTFT decile had
+median 1.54 s enqueue to prefill and 0.97 s prefill batch, with 47% prompt
+token reuse versus 78% overall.
+[Admission diagnostic](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-v6e-admission-deterministic-20261127)
+· [Stage diagnostic](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-v6e-stage-qualification-20261127)
+
+The 30 November v5p-8 attempt ran exact source
+[`faccb7c51a669d2664b233c84804701184450093`](https://github.com/marin-community/marin-logbooks/commit/faccb7c51a669d2664b233c84804701184450093)
+with native capture off and the pinned AgentX Iris environment. It loaded the
+checkpoint and KV in 378 s and warmed the buckets in 865 s. The 40-minute
+task cap expired in AgentX warmup with 0/256 returned and 128 sent. This
+attempt yielded no timed measurements and no post-replay wire acceptance
+result. [Iris attempt](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-v5p-agentx-dispatch-review)
+· [v5p profile source](https://github.com/marin-community/marin/pull/12092)
+
+## Reproduce in the input region
+
+The archive branch uses the gRPC boundary check after the timed HTTP replay.
+Check out [binary HTTP source `f1936fde049eccec5a062baef862d386a0cf8911`](https://github.com/marin-community/marin-logbooks/tree/f1936fde049eccec5a062baef862d386a0cf8911)
+for the native binary boundary used by the v6e qualification. The original
+three-arm result used the isolated `uvx` client invocation retained in its
+receipts. The archived launchers run AgentX from `.agentx-venv` in both
+transport variants. The compiled server uses Marin's isolated TPU vLLM and
+tpu-inference forks, with compilation enabled.
+
+Install the archived workspace and AgentX venv from the repository root. Use
+the historical receipt on `us-central1` while the object is within its 30-day
+TTL. For another region, prepare on CPU in that region using the fixed recipe
+and a regional cache root. Point both arms at the same exported manifest URI.
+Resolve the pinned checkpoint from the existing mirror in the worker's region.
+The v6e receipts record the existing `us-east5` mirror. A retained workload
+restore uses the regional cache archive and leaves the model at its serving
+mirror. If the archive expires, CPU
+preparation uses the pinned corpus and tokenizer to reconstruct it. Check the
+native cache key and metadata hash and record the newly published archive
+digest. Tar metadata can change the digest on a rebuild.
+
+```bash
+uv sync --extra cpu --frozen
+bash experiments/evaluation/knotmeter/setup-agentx.sh
+
+logbook=logbooks/113-snowball-64k-agentx
+series=experiments/evaluation/knotmeter/snowball-v01-tpu-64k.yaml
+workload="$logbook/workload.json"
+
+# If a new receipt is needed, prepare it on a CPU worker in the target region.
+# Example for us-east5. The two servers must share the resulting receipt.
+region=us-east5
+regional_agentx_cache_root=gs://marin-us-east5/tmp/ttl=30d/agentx-workload
+uv run --no-sync python -m experiments.evaluation.knotmeter.workload \
+  --series "$series" --output /tmp/snowball-64k-prepared \
+  --cache-root "$regional_agentx_cache_root"
+workload=/tmp/snowball-64k-prepared/workload.json
+
+# Profile an existing, colocated OpenAI-compatible endpoint.
+uv run --no-sync python -m experiments.evaluation.knotmeter.profile \
+  --workload "$workload" --url http://127.0.0.1:38197 --concurrency 128 \
+  --output /tmp/snowball-64k-profile
+```
+
+The following v6e commands submit two independent Iris placements. Load the
+existing mirror URI from the run receipt and pass the CPU export's remote
+manifest URI so both workers see the same workload. Set
+`profile=snowball_agentx_v5p` and use the v5p region's own mirror and receipt
+for v5p-8. Add `--capture-routes` only for a separate native arm.
+
+```bash
+profile=snowball_agentx_v6e
+regional_weights=$(jq -er .regional_weights_uri "$logbook/v6e-qualification.json")
+workload=$(jq -er .manifest_uri /tmp/snowball-64k-prepared/workload.json)
+for backend in native compiled; do
+  uv run --no-sync python -m experiments.evaluation.knotmeter.iris_replay \
+    --name "snowball-64k-$backend" --backend "$backend" \
+    --profile "$profile" --region "$region" --weights "$regional_weights" \
+    --workload "$workload" --concurrency 128
+done
+```
+
+To reproduce the same-slice design, use the archived binary-HTTP checkout on
+one allocated v6e-8 host. Run native capture off, compiled vLLM, and native
+capture on in that order. Set a fresh `IRIS_OUTPUT_DIR` for each invocation
+and add `--capture-routes` to the third arm. The v5p-8 worker exposes four
+dual-core chips to JAX. For v5p use `--profile snowball_agentx_v5p`, scoped
+VMEM 50,000 KiB, and compiled `--chips 4`.
+
+```bash
+# Arm 1. Repeat with --capture-routes and a fresh output directory for arm 3.
+JAX_PLATFORMS=tpu \
+LIBTPU_INIT_ARGS="--xla_tpu_scoped_vmem_limit_kib=98304 --xla_tpu_use_enhanced_launch_barrier=true" \
+  uv run --no-sync python -m experiments.evaluation.knotmeter.native_snowball_probe \
+  --weights "$regional_weights" --workload "$workload" --profile snowball_agentx_v6e --concurrency 128
+
+# Arm 2. Set a separate IRIS_OUTPUT_DIR.
+JAX_PLATFORMS=tpu,cpu NEW_MODEL_DESIGN=1 \
+  uv run --no-sync python -m experiments.evaluation.knotmeter.tpu_probe \
+  --weights "$regional_weights" --workload "$workload" --chips 8 --concurrency 128
+```
+
+Use `probe.json` for effective settings and
+`aiperf_artifacts/profile_export_aiperf.json` for measured metrics.
+Iris attempt outputs have independent TTLs. The archived v6e receipts include
+the exact command arguments, per-arm export hashes, source revision and
+attempt archive checksum. The raw exports have seven-day retention.
+[Regional attempt archive](https://filer.marina.oa.dev/#gs%3A%2F%2Fmarin-us-east5%2Ftmp%2Fttl%3D7d%2Firis%2Ftask-outputs%2Fdlwh%2Fsnowball-v6e-qualification-20261127%2F0%2Fd8670bc75dac43fd%2Foutputs.tar.zst)
+
+## Archive checks and disposition
+
+The prior [Iris restore smoke](https://iris.oa.dev/#/job/%2Fdlwh%2Fagentx-pinned-iris-archive-review)
+verified the original digest and offline native-cache hit. The earlier
+[CPU Iris profiler smoke](https://iris.oa.dev/#/job/%2Fdlwh%2Fagentx-pinned-iris-profile-review)
+used the pinned venv and a loopback server and recorded profiler setup and
+summary metrics. The earlier local loopback replay completed 38 timed requests
+and checked each retained FineStore blob against its local export.
+
+On the [archived gRPC source `0e7683a6ca5de55444bddf807af8db1a4df59b07`](https://github.com/marin-community/marin-logbooks/commit/0e7683a6ca5de55444bddf807af8db1a4df59b07),
+all five entry points accepted `--help`, and the pinned venv reported AgentX
+1.0.12. A local copy of the exact archive restored with the expected SHA-256 and
+the offline `61253815fe5f93bba304b7af5fe18edb` cache hit. An isolated local
+FineStore test seeded the current recipe with those same bytes and renewed
+twice. Each renewal created a new manifest, the previous manifest was deleted,
+and the current manifest and native cache still resolved. Metadata for the
+historical regional archive and the v6e mirror's `config.json` remained
+readable at archive time. The complete regional workload downloaded and matched
+both the SHA-256 and the local copy. The archive passed 72 artifact/storage
+tests and two CPU gRPC wire and route-replay tests. No new TPU run was launched.
+
+The research branch carries the benchmark programs from #12086 and #12118.
+Keep the Levanter server and weight-loader prerequisites in Marin independently.
+The production targets are the regular-scoring [v5p serving profile #12092](https://github.com/marin-community/marin/pull/12092)
+and the [bounded v6e projections #12169](https://github.com/marin-community/marin/pull/12169).
+Both require an inference-only base. Their original heads still include
+research or RL ancestry and need a production restack before landing.
+
+The pending cut is concrete. #12089 currently targets #12086 at
+`079ae48863f2de18c1ec2852660b8b48576a3dfe`. Extract the layerwise serving
+weight loader from #12086 and bring expert-sharded compact KV (#12089) onto
+the inference-only runtime prerequisites. #12092 currently targets #12091
+at `c27285f14f86ab5a56f6659a02562d87d4518f78`. Move its seven serving,
+documentation, and test files onto the clean compact-KV base and drop its
+probe delta. #12121 can then carry the reusable v6e geometry, followed by
+the seven production files from #12169. The v6e owner will handle that
+restack. #12098 and both old probe PRs still reference the Marin benchmark
+tree and should use the archived replay for future diagnostics.

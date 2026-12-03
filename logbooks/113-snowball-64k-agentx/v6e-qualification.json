@@ -311,5 +311,16 @@
         ]
       }
     }
+  },
+  "regional_weights_uri": "gs://marin-us-east5/tmp/ttl=14d/quick-serve-models/open-athena_Marin-Snowball-67B-A2B-v0.1_adc0078a19a4383bc998fcdb43867b3360baf5f3-411f95258e671a69",
+  "native_admission_diagnostic": {
+    "job": "https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-v6e-admission-deterministic-20261127",
+    "server_source": "88f5e2579d0651ce268cf8762497ec502aa38af6",
+    "iris_output_archive_sha256": "e4785ceb82d6146e557c37f7f4fb2513ac429595f4d48add9077955c0bf85031",
+    "profile_export_sha256": "95b22005d0635d8b61f896b1c6a72771a8ffc8a59e8388224b3ea6b110525725",
+    "output_tokens_per_second": 530.2755162607789,
+    "p90_ttft_ms": 2071.4458394,
+    "requests": 367,
+    "profiling_error_count": 0
   }
 }
