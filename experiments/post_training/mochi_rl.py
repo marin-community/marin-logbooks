@@ -7,7 +7,13 @@ from dataclasses import replace
 from pathlib import Path
 
 from marin.execution.lazy import ArtifactStep
-from marin.rl.skyrl import ArtifactHfModel, MegatronGeometry, SkyRLRetentionPolicy, SkyRLRolePlan
+from marin.rl.skyrl import (
+    ArtifactHfModel,
+    MegatronGeometry,
+    SkyRLGenerationPlan,
+    SkyRLRetentionPolicy,
+    SkyRLRolePlan,
+)
 from skyrlrecipe import ContextBudget, RecipePatch, sections
 from skyrlrecipe.declared import EvaluationProfile
 from skyrlrecipe.locality import RoleTopologyMode
@@ -26,6 +32,7 @@ from experiments.post_training.rl_presets import (
     STOP_TOKEN_IDS,
     UPDATE_SECONDS_METRIC,
     Evaluation,
+    Generation,
     Layout,
     Metric,
     ModelPresets,
@@ -253,6 +260,34 @@ _TRAIN_MEDIUM_30 = replace(
     evaluations=(replace(_EVALUATION, every=None),),
 )
 
+# Local only (score-centering FP8 engine split): evaluation-only eval-lite, 8 answers per task, on the
+# stage-2 rollout engine layout (one DP12/EP12 engine on 3 nodes). The policy comes from --init / Python init.
+_EVAL_DP12 = replace(
+    ONE_RACK,
+    name="mochi-eval-dp12",
+    workload=Generation(
+        SkyRLGenerationPlan(
+            gpus_per_node=4,
+            num_inference_engines=1,
+            inference_engine_tensor_parallel_size=1,
+            inference_engine_pipeline_parallel_size=1,
+            inference_engine_data_parallel_size=12,
+            inference_engine_expert_parallel_size=12,
+            n_samples_per_prompt=8,
+        )
+    ),
+)
+_EVAL_LITE_8 = replace(
+    _TRAIN_MEDIUM,
+    name="eval-lite-8",
+    recipe=replace(_TRAIN_MEDIUM.recipe, layout=_EVAL_DP12, training_plan=_ONE_RACK_PLAN),
+    updates=0,
+    measured=range(1),
+    accepts_init=True,
+    evaluations=(replace(_EVALUATION, profile=_EVALUATION.profile.replace(n_samples_per_prompt=8), every=None),),
+    budget="~40 min on 12 GB200",
+)
+
 _UPDATE_SECONDS = Metric(UPDATE_SECONDS_METRIC, False, WindowStatistic.PHASE_SUM_MEDIAN)
 _SPEED_MEDIUM = replace(
     _TRAIN_MEDIUM.with_updates(10),
@@ -282,6 +317,7 @@ MOCHI = ModelPresets(
         _LEARNING_MEDIUM,
         _TRAIN_MEDIUM,
         _TRAIN_MEDIUM_30,
+        _EVAL_LITE_8,
         _TRAIN_LONG,
         _TRAIN_LONG_3RACK,
         agentic_preset(_TRAIN_MEDIUM, name="train-medium-agentic", limits=_AGENTIC_LIMITS),
