@@ -744,3 +744,56 @@ docker_image digest-pinned, output_paths ['/app']. DECISION pending with the
 coordinator: (A) data manager publishes a fresh catalog binding (mix-105 row
 + repinned sources + updated candidate_sha256), or (B) a pin_policy ruling
 for a local binding refresh. Recommended (A).
+
+## 2026-12-03, 01:10 EST — rulings received; snapshot math corrected; manifest C2 drafted
+
+COORDINATOR RULING (option A CONFIRMED): the data manager publishes the fresh
+catalog binding (v2-mix-105 candidates row + five label repins + refreshed
+candidate_sha256) on long-loop-prototype via loop-push, using the documented
+binding procedure (same-label repin precedent: Polaris grader-v4, Math-TIR
+multiarch). They also own the campaign_data envelope fix (LoweredSpec.from_document
+consumption of [path, lowered_task_spec], task_sha256 over the literal task JSON
+bytes, runtime from lowered_task_spec.runtime) with a test, upstreamed as a draft
+PR. Option B (local pin_policy refresh) is dead.
+
+SNAPSHOT MATH (corrected, coordinator's pivot premise was wrong): BOTH
+terminal-pivot releases declare ZERO images and ZERO machines (verified
+row-by-row: v1 31,104 rows, v2 28,828 rows; judge-graded, verifier None).
+The mix's daytona demand: 7 calibforge images (all 7 snapshots PRESENT in the
+RL org, stale-classified but active — ensure is create-or-get) + 1 NEW
+curriculum-easy-v2 image ghcr.io/marin-community/rollout-images@sha256:dfb2079a
+-> shellbox-89008a57 (MISSING today; .709's easy used python:3.10-slim ->
+shellbox-df179339bece). Total 8 distinct images; 1 new. Daytona-routed rows:
+1,837 (1,357 calibforge + 480 easy). Fit: org at 36/40 (22 non-general + 14
+general, 2026-12-03 00:57Z); headroom 4; new 1 <= headroom-20% = 3.2 -> PASS.
+
+ROUTING PARITY (verified row-by-row vs the .709 pools): easy task_machine
+daytona 2cpu/4096/10240 / verifier local via bind_runtime's image_verifier
+overlay (easy-v2's runtime column carries null-numeric machine dicts +
+gpus/network — my earlier reading that it was empty was wrong); calibforge
+task==verifier daytona 2cpu/4096/10240; math_tir task local; rgym local
+package verifier; pivot no machines.
+
+MANIFEST C2 drafted (campaign-path variant replacing C'; stale oracle/probe
+language dropped, unsuffixed labels, VALIDATION_SIZE=0 per campaign protocol,
+verifier_timeout=600 recorded as the global session override —
+canonical_task_spec has no per-dataset hook):
+~/Documents/experiments/active/mochi-105-bootprobe/pool-build-submission/campaign-manifest-c2-v2-mix-105.json
+Row totals: 38,344 training (5591+2088+28828+480+1357), 0 validation.
+Divergences recorded: no-holdout protocol, Pending-status admission, easy-v2
+480 rows under the <500 small-source screen, session verifier_timeout 600.
+
+MERGE-BASE ANSWER (sent): the coordinator's compose commit f91f537a63 is
+unresolvable (no local object store, no origin ref, gh API 422; the branch
+benfeuer/mochi-campaign-agent-20261128 does not exist on origin — the local
+worktree is detached at 827878353a). Campaign-agent tip 827878353a IS an
+ancestor of long-loop-prototype tip 874e903306 (the build branch carries the
+placement work); the compose commits #12578/#12343 are in neither tip (#12343
+is in my run branch; merge-base with loop-prototype tip = 18a6cd6463, 11-22).
+Pool build does not compose, so this blocks only the launch step.
+
+NEXT: waiting on the data manager's binding + envelope fix landing on
+long-loop-prototype; then the campaign graph builds (planned job name
+/benfeuer/mochi-105-campaign-pool-20261203-r1), the auditor packet (manifest
+C2 + campaign-plan.json + pool receipt) routes to agy-27d3d9571a57, and the
+launch proceeds via launch-rl after ACK.
