@@ -260,6 +260,14 @@ _TRAIN_MEDIUM_30 = replace(
     evaluations=(replace(_EVALUATION, every=None),),
 )
 
+# Local only (score-centering FP8 stage 2, seed 2): new seed, eval-lite with 8 answers per task at updates 15 and 30.
+_TRAIN_MEDIUM_30_S2 = replace(
+    _TRAIN_MEDIUM_30,
+    name="train-medium-30-s2",
+    seed=20261021,
+    evaluations=(replace(_EVALUATION, profile=_EVALUATION.profile.replace(n_samples_per_prompt=8), every=15),),
+)
+
 # Local only (score-centering FP8 engine split): evaluation-only eval-lite, 8 answers per task, on the
 # stage-2 rollout engine layout (one DP12/EP12 engine on 3 nodes). The policy comes from --init / Python init.
 _EVAL_DP12 = replace(
@@ -318,6 +326,7 @@ MOCHI = ModelPresets(
         _LEARNING_MEDIUM,
         _TRAIN_MEDIUM,
         _TRAIN_MEDIUM_30,
+        _TRAIN_MEDIUM_30_S2,
         _EVAL_LITE_8,
         _TRAIN_LONG,
         _TRAIN_LONG_3RACK,
