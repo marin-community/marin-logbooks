@@ -21,6 +21,9 @@ ARCHIVE = "s3://marin-us-east-02a/marin/evals/pipeline-mochi-sft-step400407-sweb
 ARCHIVE_COMMIT = "cf213aadcec94f66ab0b6f7825165816"
 TAXONOMY_SHA256 = "efbbd32c97843130fb04b2128892266d35273360de7e499a0cd7c3a0a6758d35"
 PLUGIN_SHA256 = "b29b39b3f2ea0ff95e916474abad887129429848a43cbd506624756acaba0219"
+CPU_AUDIO_WHEEL = (
+    "https://download-r2.pytorch.org/whl/cpu/" "torchaudio-2.11.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl"
+)
 
 
 def main() -> None:
@@ -61,6 +64,8 @@ def main() -> None:
     if hashlib.sha256(plugin.read_bytes()).hexdigest() != PLUGIN_SHA256:
         raise ValueError("Pinned historical plugin changed")
     release = tomllib.loads((directory / "parser_assets/gpu.toml").read_text())
+    if platform.machine() != "x86_64":
+        raise ValueError("This CPU parser qualification pins the x86_64 audio wheel")
     wheel = next(wheel for wheel in release["wheels"] if wheel["architecture"] == platform.machine())
     with tempfile.TemporaryDirectory(prefix="mochi-parser-readiness-") as temporary:
         stage = Path(temporary)
@@ -85,6 +90,8 @@ def main() -> None:
             f"vllm @ {wheel['url']}#sha256={wheel['sha256']}",
             "--with",
             f"torch=={release['torch_version']}",
+            "--with",
+            f"torchaudio @ {CPU_AUDIO_WHEEL}",
             "python",
             str(directory / "tool_parser_replay.py"),
             "--input",
