@@ -917,3 +917,18 @@ The unchanged approved allocation is 192 GB200 on cw-us-east-08a via the Marin h
 The full UUID root was sent immediately to coordinator (`ff5da02b650c41c06377c3a63ebefd3b`) for watchdog registration and auditor (`1c1c583adbcea3f6ef9e98cc4b2bef0e`). Initial Iris read reports root running with zero failures/preemptions. Child `aef05ebdddba` was created at 10:32:48 UTC and is pending on peer 08a. No optimizer, post-update eval or checkpoint success is claimed.
 
 Monitoring state is `scratch/20261203_103157_monitoring_state.json` in the external task directory; the old failed root's state links forward to it. Source snapshot and full submission output are preserved there. Keep the matching update-1/update-2 core limits 4837.872902/3601.506806s, using `timing/step − timing/eval − timing/save_checkpoints`; report full wall, eval, save and serving tokens/rollout wait separately. No silent tuning or automatic resubmission is authorized. The prior self-follow-up timer is known unreliable and is not rearmed.
+
+
+### 2026-12-03 06:30 EST — First optimizer update and checkpoint complete; evaluation running
+
+A user-requested bounded status check at 11:28–11:30 UTC found root `08751e78` and child `aef05ebdddba` RUNNING, zero failures/preemptions. Startup reused the prior initial-policy panel as intended: after initial weight sync, step-1 rollout admission began at 10:50:39 UTC without initial evaluation. The previous failing conversion returned successfully in 0.69s with 384-expert captured routes.
+
+The first optimizer update completed at **11:13:00.051 UTC** and serving weight sync at **11:13:05.859 UTC**. Forward/reference scoring took 690.59s, policy training 342.42s, and the full training window 1033.31s. The 64 rollouts produced 15,037 response tokens in 306.985s (48.982849 tokens/s); Doom S1 reference is 213.676642 tokens/s, with a 32K response budget versus closure's 1K and different first-request compilation/length overhead. Do not infer a controlled throughput ratio from those different workloads. No tuning occurred.
+
+The checkpoint-save phase finished at 11:27:17 UTC after 851.01s. An independent `fsutil cat --raw` read of the new run's `checkpoints/latest_ckpt_global_step.txt` returned **1**, verifying a committed native checkpoint. Post-update three-seed evaluation began at 11:27:17.355 UTC and remains incomplete. Step 2 has not begun. The full step-1 mirror/timing record is not emitted until callbacks finish, so **final subtractive core_seconds remains unavailable**; no PASS against 4837.872902s is claimed from partial timers.
+
+Logged objective diagnostics: FTPO active-example fraction 0.09375, final loss 6.2106625, replay hit fraction 1.0 and sentinel fraction 0.0174127. These confirm execution and masked routing, not native synthetic-suffix numerical equivalence or improved held-out performance. The audited initial-policy mean remains 0.276605339; no trained-policy score is available yet.
+
+Progress receipt: `s3://marin-us-east-08a/marin/users/benfeuer/mochi-structure-closure/analysis/arm-a-repair-proposal-20261203/arm-a-update1-progress-20261203.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fusers%2Fbenfeuer%2Fmochi-structure-closure%2Fanalysis%2Farm-a-repair-proposal-20261203%2Farm-a-update1-progress-20261203.json)). Coordinator notified as `5d3aa1c8228671fd9acb4d1f032dc145`.
+
+Coordinator `07e2e24c0d84585d279d5028cf2548a2` confirmed root registration, killed the attached local Iris wait under the house rule that blocking waits count as pollers, and owns milestone/failure wakes through watchdog/codex-relaunch. This status read does not rearm any local wait or timer. Active monitoring state records that handoff and the pending final timing/evaluation checks.
