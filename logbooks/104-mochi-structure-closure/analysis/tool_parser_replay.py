@@ -137,11 +137,19 @@ def main() -> None:
                 chat_template_kwargs={"enable_thinking": True},
             )
             result = replay(text, chunk, request, parser_class, tokenizer, prompt_ids)
+            json_argument_objects = 0
+            for call in result["calls"]:
+                try:
+                    arguments = json.loads(call["arguments"])
+                except json.JSONDecodeError:
+                    continue
+                json_argument_objects += isinstance(arguments, dict)
             rows.append(
                 {
                     "fixture": label,
                     "chunk_tokens": chunk,
                     "raw_fixture_sha256": hashlib.sha256(text.encode()).hexdigest(),
+                    "json_argument_objects": json_argument_objects,
                     **result,
                 }
             )
@@ -151,6 +159,7 @@ def main() -> None:
         and not control["control_invalid_json"]["calls"]
         and not control["control_no_tool"]["calls"]
         and all(len(row["calls"]) == 1 for row in rows if row["fixture"] == "control_valid_transition")
+        and all(row["json_argument_objects"] == 1 for row in rows if row["fixture"] == "control_valid_transition")
         and all(not row["calls"] for row in rows if row["fixture"] == "control_no_tool")
     )
     result = {
@@ -160,6 +169,7 @@ def main() -> None:
         ),
         "request_schemas": "Permissive parser-only fixtures, not historical schemas or semantic/action acceptance",
         "vllm_version": version,
+        "installed_dependencies": {dist.metadata["Name"]: dist.version for dist in importlib.metadata.distributions()},
         "controls_pass": controls_pass,
         "plugin_sha256": hashlib.sha256(args.plugin.read_bytes()).hexdigest(),
         "hermes_sha256": hermes_sha,

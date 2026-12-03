@@ -71,6 +71,8 @@ def main() -> None:
             "uv",
             "run",
             "--no-project",
+            "--prerelease",
+            "allow",
             "--python",
             "3.12",
             "--index",
