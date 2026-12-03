@@ -1029,3 +1029,12 @@ For the subsequent data audit, the maintained agentic_preset already supplies Pi
 
 
 The next requested metadata root is `/benfeuer/mochi-sc-agentic-inventory-20261203-v1`,02a CPU2/16GiB/32GiB,1h,zero retries,INTERACTIVE,at most64MiB outputs. It reads the one sealed SWE parquet and derivation manifest, verifies SHA/row count, and reports current TaskSpec validation, source identities, duplicate IDs and explicit repository fields. It never rewrites schema tags or infers repository independence from different task IDs. Source compilation, CLI help and required lint are preflights; regional execution and verifiable source/repository grouping are not yet claimed.
+
+
+## 2026-12-03 — Parallel regional readiness jobs submitted
+
+Coordinator8726de0f0dbdb935cd96fbd27f73c4fd registered both follow-up roots. Clean published source2fa872ec6411782acd3d75327196f3b1f50eb4ea submitted `/benfeuer/mochi-sc-parser-readiness-20261203-v2` at18:22:10Z and `/benfeuer/mochi-sc-agentic-inventory-20261203-v1` at18:22:28Z, via Marin to02a. Both are CPU-only,INTERACTIVE,zero retries,with their2h/1h bounds respectively. Coordinator and auditor received both exact names immediately after submission.
+
+Outputs are the corresponding `analysis/parser-readiness-20261203-v2/` and `analysis/agentic-inventory-20261203-v1/` prefixes under the task's02a analysis root. This entry records submission, not completion or qualification. All named-object bulk reads happen in-region. No model weights, new generation, optimizer, new GPU run or training smoke was launched. No local poller or Iris job wait is installed; registered watchdog/coordinator owns terminal wakes.
+
+The next scientific decisions depend on real receipts: installed-parser/mode behavior,source/repository/schema evidence,then a frozen independent panel with adequate baseline failures and train-only category-specific gradient calibration. Until those are present,the100-update launch remains held. Aupdate1 passes the agreed core-time stop check and its three profile mirror results are reported above;Aupdate2 remains under the existing watchdog.
