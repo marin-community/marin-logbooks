@@ -797,3 +797,48 @@ long-loop-prototype; then the campaign graph builds (planned job name
 /benfeuer/mochi-105-campaign-pool-20261203-r1), the auditor packet (manifest
 C2 + campaign-plan.json + pool receipt) routes to agy-27d3d9571a57, and the
 launch proceeds via launch-rl after ACK.
+
+---
+
+## 2026-12-02 20:55 EST — Envelope fix landed; schema-0.31 blocker escalated
+
+The data manager's binding landed (fe93b4de57 on benfeuer/long-loop-prototype,
+verified in my worktree: five labels repinned to the directed releases,
+mix-105 row present, candidate_sha256 v2 = c66f884d63cc...). My envelope fix
+landed next on the same line: ca184741ad "Normalize envelope cohorts to the
+retained schema at publication" (loop-push, fast-forward over the binding).
+Single-point normalization in campaign_data.py (retained_cohort): the
+calibforge [path, lowered_task_spec] envelope rows are read through
+LoweredSpec.from_document and rewritten to the retained [id, path, task_spec,
+task_sha256, runtime] schema — checksum over the literal reserialized task
+bytes, runtime kept as the envelope's literal runtime sub-document. Test in
+test_campaign.py covers normalization, checksum, runtime passthrough, the
+daytona task-machine overlay via bind_runtime, and already-retained
+pass-through. 15/15 test_campaign.py, 36/36 across campaign + envelope
+consumers, pre-commit OK, pyrefly clean on campaign_data.py. Lane PR #11120
+carries it (still draft, agent-generated, no logbook line yet — body update
+is pending my remaining PR-work).
+
+NEW BLOCKER (escalated to the coordinator, msg 217eeb026064cf4b3a08f573c0ad83ec):
+FOUR OF FIVE SOURCES PUBLISH TASKSPEC 0.31 — measured per release: math_tir
+v11 (5,591) 0.31, reasoning_gym v10 (2,088) 0.31, terminal-pivot v2 (28,828)
+0.31, calibforge v3 (1,357) 0.31, curriculum-easy v2 (480) 0.30. That is
+37,864 of 38,344 rows the line's 0.30 taskcompendium hard-rejects
+("Unsupported TaskSpec schema"). The re-releases were cut by the main-based
+post-#12167 repair pipeline; #12167 (merged 11-25) bumped TaskSpec 0.30→0.31
+with an upgrade path. All five releases validate full-population on 0.31
+models (run branch checkout). Escape options measured: (A) land the prepared
+#12167 port benfeuer/long-loop-12167-port @ 3da617ca5e — now conflicts in 33
+files vs the line tip (line moved 248 commits since its base); (B) merge
+current main into the line — 138 conflicted files; (C) port only the 0.31
+schema surface into this line's taskcompendium (bounded models.py +
+dependencies port, keeps the fe93b4de57 binding intact); (D) re-release the
+four 0.31 sources as 0.30 — data-manager churn plus a fresh catalog
+re-pin. My recommendation sent: C, but the schema surface is what the whole
+consumer stack compiles against, so I asked for a ruling before writing code.
+
+Lane state: nothing submitted; only the known failed r1 build. Reserved job
+name /benfeuer/mochi-105-campaign-pool-20261203-r1 (not submitted). Next:
+coordinator ruling on the schema lane, then the pool build through campaign.py
+unmodified, auditor packet (manifest C2 + campaign-plan.json + pool receipt)
+to agy-27d3d9571a57, then launch-rl.
