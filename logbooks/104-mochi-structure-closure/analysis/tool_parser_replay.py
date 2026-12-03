@@ -106,7 +106,9 @@ def main() -> None:
     assert spec is not None and spec.loader is not None
     plugin = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(plugin)
-    parser_class = ParserManager.get_parser(tool_parser_name="hermes", reasoning_parser_name="grug_multi_think")
+    parser_class = ParserManager.get_parser(
+        tool_parser_name="hermes", reasoning_parser_name="grug_multi_think", enable_auto_tools=True
+    )
     assert parser_class is not None
     tokenizer = AutoTokenizer.from_pretrained(TOKENIZER, revision=TOKENIZER_REVISION)
     # Permissive schemas expose parsing only; these are not recovered historical tool contracts.

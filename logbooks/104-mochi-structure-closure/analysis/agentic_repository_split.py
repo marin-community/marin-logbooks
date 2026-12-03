@@ -39,7 +39,7 @@ def repository_evidence(task: TaskSpec) -> dict:
             ".toml",
             ".json",
         }
-        if setup_script or path.name == "dockerfile":
+        if setup_script or path.name in {"dockerfile", "instruction.md"}:
             texts.append(resource_bytes(resource).decode("utf-8"))
     mirrors = set()
     for text in texts:
@@ -81,11 +81,29 @@ def main() -> None:
         if parquet.metadata.num_rows != SOURCE_ROWS:
             raise ValueError("Unexpected source row count")
         rows = []
+        structure_examples = []
         excluded = []
         panels = {"train": [], "heldout": []}
         for batch in parquet.iter_batches(batch_size=64, columns=["task_spec"]):
             for serialized in batch.column(0).to_pylist():
                 task = TaskSpec.model_validate_json(serialized)
+                if len(structure_examples) < 3:
+                    structure_examples.append(
+                        {
+                            "task_id": task.id,
+                            "context_event_types": [event.type for event in task.context.events],
+                            "setup_commands": list(task.environment_requirements.setup_commands),
+                            "resources": {
+                                group: [resource.path for resource in getattr(task.resources, group)]
+                                for group in ("all", "worker", "verifier")
+                            },
+                            "actor_build_files": (
+                                [resource.path for resource in task.environment_requirements.docker_build.files]
+                                if task.environment_requirements.docker_build is not None
+                                else []
+                            ),
+                        }
+                    )
                 evidence = repository_evidence(task)
                 if evidence["repository_group"] is None:
                     excluded.append({"task_id": task.id, **evidence})
@@ -123,6 +141,7 @@ def main() -> None:
             pq.write_table(pa.Table.from_pylist(data), path)
             files[path.name] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "bytes": path.stat().st_size}
         result = {
+            "structure_examples": structure_examples,
             "source_uri": SOURCE,
             "source_sha256": SOURCE_SHA256,
             "namespace": SPLIT_NAMESPACE,
@@ -152,6 +171,8 @@ def main() -> None:
             raise ValueError("Candidate output exceeds2GiB")
         for name in [*files, "manifest.json"]:
             copy(str(stage / name), args.output_uri.rstrip("/") + "/" + name)
+        if len(panel) < PANEL_CASES or len(qualification) < 32:
+            raise ValueError("Source allocation is insufficient; manifest preserved for provenance diagnosis")
 
 
 if __name__ == "__main__":

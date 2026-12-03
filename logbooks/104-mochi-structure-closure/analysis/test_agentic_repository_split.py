@@ -49,6 +49,10 @@ def test_inline_bootstrap_is_evidence_but_missing_or_ambiguous_origins_are_not_g
         )
     )
     assert repository_evidence(_task("resource-only", "Fix the bug", resources))["repository_group"] == "org__repo"
+    archive = ResourceGroups(
+        verifier=(inline_resource("instruction.md", b"git clone https://github.com/swesmith/org__repo.abcdef12 ."),)
+    )
+    assert repository_evidence(_task("archived-instruction", "Fix the bug", archive))["repository_group"] == "org__repo"
     assert repository_evidence(_task("no-origin", "Fix the bug"))["repository_group"] is None
     ambiguous = _task(
         "ambiguous",
