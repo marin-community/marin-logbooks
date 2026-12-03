@@ -3,51 +3,63 @@
 
 """Atomic records and checksum-addressed bundles for preparation and result delivery."""
 
-import hashlib
 import json
-import shutil
+import logging
 import tarfile
 from pathlib import Path
+from uuid import uuid4
 
 import zstandard
-from fsspec.implementations.local import LocalFileSystem
+from finestore.reader import ReadView
+from finestore.store import DataStore
 from marin.profiling.trace_summary import sha256_for_path
-from rigging.filesystem import atomic
+from rigging.filesystem import transfer
+from rigging.filesystem.atomic import atomic_rename
 from rigging.filesystem.buckets import filesystem_for
 from rigging.filesystem.storage_path import prefix_join
 
 PROFILE_EXPORT_RELATIVE_PATH = Path("aiperf_artifacts/profile_export_aiperf.json")
 SERVER_METRICS_RELATIVE_PATH = Path("aiperf_artifacts/server_metrics_export.json")
-_COPY_BUFFER_BYTES = 8 * 1024 * 1024
+CLIENT_RESOURCE_SAMPLES_RELATIVE_PATH = Path("client-resource-samples.jsonl")
+WORKLOAD_RECEIPT = "workload.json"
+_MANIFEST_POINTER = "latest-manifest"
+_MAX_RETAINED_FILE_BYTES = 8 * 1024 * 1024
+
+logger = logging.getLogger(__name__)
 
 
 def read_record(uri: str) -> dict:
-    # Bucket routing supplies CoreWeave's endpoint and virtual-host addressing.
+    """Read a committed FineStore workload manifest or an exported JSON receipt."""
+    if uri.rstrip("/").endswith(".finestore"):
+        contents = ReadView(uri).read_blob(WORKLOAD_RECEIPT)
+        if contents is None:
+            raise FileNotFoundError(f"No workload receipt in {uri}")
+        return json.loads(contents)
     filesystem, path = filesystem_for(uri)
     with filesystem.open(path, "rt") as stream:
         return json.load(stream)
 
 
-def write_record(uri: str, record: dict) -> None:
-    filesystem, path = filesystem_for(uri)
-    if isinstance(filesystem, LocalFileSystem):
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-    with atomic.atomic_rename(path, filesystem=filesystem) as temporary:
-        # fsspec.open's automatic mkdir issues CreateBucket on S3. The existing
-        # bucket is infrastructure; writing an object must not try to create it.
-        with filesystem.open(temporary, "wt") as stream:
-            json.dump(record, stream, indent=2)
+def read_cached_manifest(prefix: str) -> dict:
+    """Resolve the latest published FineStore manifest for a recipe."""
+    filesystem, path = filesystem_for(prefix_join(prefix, _MANIFEST_POINTER))
+    with filesystem.open(path, "rt") as stream:
+        name = stream.read().strip()
+    return read_record(prefix_join(prefix, name))
 
 
-def copy_file(source: str, destination: str) -> None:
-    """Copy a file atomically; an existing destination changes only on success."""
-    source_fs, source_path = filesystem_for(source)
-    destination_fs, destination_path = filesystem_for(destination)
-    if isinstance(destination_fs, LocalFileSystem):
-        Path(destination_path).parent.mkdir(parents=True, exist_ok=True)
-    with atomic.atomic_rename(destination_path, filesystem=destination_fs) as temporary:
-        with source_fs.open(source_path, "rb") as reader, destination_fs.open(temporary, "wb") as writer:
-            shutil.copyfileobj(reader, writer, length=_COPY_BUFFER_BYTES)
+def publish_manifest(prefix: str, receipt: dict) -> str:
+    """Commit a fresh store before updating the recipe's cache locator."""
+    name = f"manifest-{uuid4().hex}.finestore"
+    uri = prefix_join(prefix, name)
+    # Object-store TTL applies to the schema files as well as the receipt.
+    with DataStore.open(uri) as store, store.transaction() as transaction:
+        transaction.write_object(WORKLOAD_RECEIPT, json.dumps(receipt, sort_keys=True).encode())
+
+    filesystem, path = filesystem_for(prefix_join(prefix, _MANIFEST_POINTER))
+    with atomic_rename(path, filesystem=filesystem) as staged, filesystem.open(staged, "wt") as stream:
+        stream.write(name + "\n")
+    return uri
 
 
 def unpack(archive: Path, destination: Path) -> None:
@@ -58,35 +70,30 @@ def unpack(archive: Path, destination: Path) -> None:
 
 
 def retain_artifacts(artifacts: Path, bundle: Path, prefix: str, *, name: str) -> tuple[str, str]:
-    """Archive output under its checksum so earlier result descriptors remain readable."""
+    """Publish a checksum-addressed archive and return its URI and SHA-256."""
     with bundle.open("wb") as encoded, zstandard.ZstdCompressor().stream_writer(encoded) as compressed:
         with tarfile.open(fileobj=compressed, mode="w|") as contents:
             contents.add(artifacts, arcname=".")
     digest = sha256_for_path(bundle)
     uri = prefix_join(prefix, f"{name}-{digest}.tar.zst")
-    copy_file(str(bundle), uri)
+    transfer.copy(str(bundle), uri)
     return uri, digest
 
 
-def pack_server_metrics(point: Path) -> None:
-    """Compress server metrics and check the decompressed bytes before replacing the JSON."""
-    source = point / SERVER_METRICS_RELATIVE_PATH
-    if not source.is_file():
-        return
-    encoded = source.with_suffix(".json.zst")
-    expected = sha256_for_path(source)
-    with source.open("rb") as reader, encoded.open("wb") as writer:
-        with zstandard.ZstdCompressor().stream_writer(writer) as compressed:
-            shutil.copyfileobj(reader, compressed, length=_COPY_BUFFER_BYTES)
-    with encoded.open("rb") as compressed, zstandard.ZstdDecompressor().stream_reader(compressed) as decoded:
-        if hashlib.file_digest(decoded, "sha256").hexdigest() != expected:
-            raise ValueError("Compressed server metrics differ from the original bytes")
-    receipt = {
-        "raw_sha256": expected,
-        "raw_bytes": source.stat().st_size,
-        "compressed_sha256": sha256_for_path(encoded),
-        "compressed_bytes": encoded.stat().st_size,
-        "codec": "zstandard",
-    }
-    encoded.with_suffix(".receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
-    source.unlink()
+def retain_profile_results(output: Path, uri: str) -> None:
+    """Commit bounded profiler exports and leave larger files in the run directory."""
+    with DataStore.open(uri) as store, store.transaction() as transaction:
+        for relative in (
+            PROFILE_EXPORT_RELATIVE_PATH,
+            SERVER_METRICS_RELATIVE_PATH,
+            CLIENT_RESOURCE_SAMPLES_RELATIVE_PATH,
+        ):
+            path = output / relative
+            if not path.is_file():
+                continue
+            with path.open("rb") as stream:
+                contents = stream.read(_MAX_RETAINED_FILE_BYTES + 1)
+            if len(contents) > _MAX_RETAINED_FILE_BYTES:
+                logger.info("Leaving large AgentX output at %s", path)
+                continue
+            transaction.write_object(relative.as_posix(), contents)

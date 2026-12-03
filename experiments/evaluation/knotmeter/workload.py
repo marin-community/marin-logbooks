@@ -11,15 +11,17 @@ import shutil
 from pathlib import Path
 
 from marin.profiling.trace_summary import sha256_for_path
+from rigging.filesystem import transfer
+from rigging.filesystem.buckets import filesystem_for
 from rigging.filesystem.cluster_config import marin_temp_bucket
 from rigging.filesystem.storage_path import prefix_join
 
 from experiments.evaluation.knotmeter.artifacts import (
-    copy_file,
-    read_record,
+    WORKLOAD_RECEIPT,
+    publish_manifest,
+    read_cached_manifest,
     retain_artifacts,
     unpack,
-    write_record,
 )
 from experiments.evaluation.knotmeter.processes import run_logged
 from experiments.evaluation.knotmeter.recipe import (
@@ -70,18 +72,24 @@ def preparation_recipe(series: dict) -> dict:
 def check_native_cache(bundle: Path, series_path: Path, log: Path) -> None:
     series = load_series(series_path)
     run_logged(
-        [*preparation_command(series, series_path, bundle), "--check"],
+        [*preparation_command(series_path, bundle), "--check"],
         workload_environment(bundle, series),
         log,
         timeout=300,
     )
 
 
-def restore_workload(receipt: dict, bundle: Path) -> None:
-    """Restore exact bytes from the frozen publication."""
+def restore_workload(receipt: dict, bundle: Path, *, series: dict) -> None:
+    """Verify the requested workload inputs before restoring the archived data."""
+    expected_inputs = preparation_recipe(series)["inputs"]
+    if any(receipt["recipe"]["inputs"].get(key) != expected for key, expected in expected_inputs.items()):
+        raise ValueError("Prepared workload inputs differ from the profiling recipe")
+    if not series.get("unsafe_override") and receipt["lineage"]["filtered_sessions"]:
+        raise ValueError("Strict workload restore cannot reuse a corpus with filtered sessions")
     bundle.mkdir(parents=True, exist_ok=False)
     archive = bundle.parent / "workload.tar.zst"
-    copy_file(receipt["archive_uri"], str(archive))
+    filesystem, path = filesystem_for(receipt["archive_uri"])
+    filesystem.get_file(path, str(archive))
     digest = sha256_for_path(archive)
     if digest != receipt["archive_sha256"]:
         raise ValueError("Prepared workload bundle differs from its retained digest")
@@ -95,14 +103,14 @@ def prepare_workload(work: Path, *, series_path: Path, cache_root: str | None = 
     recipe = preparation_recipe(series)
     key = hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()
     root = cache_root or marin_temp_bucket(WORKLOAD_TTL_DAYS, "agentx-workload")
-    pointer = prefix_join(root, f"{key}/workload.json")
+    recipe_prefix = prefix_join(root, key)
     bundle = work / "bundle"
     try:
-        receipt = read_record(pointer)
+        receipt = read_cached_manifest(recipe_prefix)
         if receipt["recipe"] != recipe:
             raise ValueError("Prepared workload pointer differs from its recipe")
-        logger.info("AgentX workload cache HIT: %s", pointer)
-        restore_workload(receipt, bundle)
+        logger.info("AgentX workload cache HIT: %s", recipe_prefix)
+        restore_workload(receipt, bundle, series=series)
     except FileNotFoundError:
         # TTL may remove either the pointer or its data first. Rebuild only here,
         # on CPU; children receive a frozen archive URI and never reconstruct.
@@ -112,9 +120,9 @@ def prepare_workload(work: Path, *, series_path: Path, cache_root: str | None = 
         check_native_cache(bundle, series_path, work / "native-cache-check.log")
         # Renew the 30-day lifetime before a child can spend 48 hours queued.
         # The URI remains content-addressed and these are the verified same bytes.
-        copy_file(str(work / "workload.tar.zst"), receipt["archive_uri"])
-        write_record(pointer, receipt)
-        return receipt | {"cache_status": "hit"}
+        transfer.copy(str(work / "workload.tar.zst"), receipt["archive_uri"])
+        manifest_uri = publish_manifest(recipe_prefix, receipt)
+        return receipt | {"manifest_uri": manifest_uri, "cache_status": "hit"}
     logger.info("AgentX workload cache MISS: preparing all %s sessions on CPU", series["sessions"])
     bundle.mkdir()
     environment = workload_environment(bundle, series) | {
@@ -126,14 +134,14 @@ def prepare_workload(work: Path, *, series_path: Path, cache_root: str | None = 
     for variable in ("HF_HUB_OFFLINE", "HF_DATASETS_OFFLINE", "TRANSFORMERS_OFFLINE"):
         environment.pop(variable, None)
     run_logged(
-        preparation_command(series, series_path, bundle),
+        preparation_command(series_path, bundle),
         environment,
         work / "preparation.log",
         timeout=series["prepare_timeout"],
     )
     check_native_cache(bundle, series_path, work / "native-cache-check.log")
     archive = work / "workload.tar.zst"
-    uri, digest = retain_artifacts(bundle, archive, prefix_join(root, key), name="workload")
+    uri, digest = retain_artifacts(bundle, archive, recipe_prefix, name="workload")
     receipt = {
         "key": key,
         "recipe": recipe,
@@ -142,9 +150,9 @@ def prepare_workload(work: Path, *, series_path: Path, cache_root: str | None = 
         "archive_bytes": archive.stat().st_size,
         "lineage": json.loads((bundle / "lineage.json").read_text()),
     }
-    write_record(pointer, receipt)
-    logger.info("Published AgentX workload: %s", uri)
-    return receipt | {"cache_status": "built"}
+    manifest_uri = publish_manifest(recipe_prefix, receipt)
+    logger.info("Published AgentX workload manifest: %s", manifest_uri)
+    return receipt | {"manifest_uri": manifest_uri, "cache_status": "built"}
 
 
 def main() -> None:
@@ -155,8 +163,9 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     receipt = prepare_workload(args.output, series_path=args.series, cache_root=args.cache_root)
-    write_record(str(args.output / "workload.json"), receipt)
-    print(f"Prepared workload receipt: {args.output / 'workload.json'}", flush=True)
+    local_receipt = args.output / WORKLOAD_RECEIPT
+    local_receipt.write_text(json.dumps(receipt, indent=2) + "\n")
+    logger.info("Exported AgentX workload receipt to %s", local_receipt)
 
 
 if __name__ == "__main__":
