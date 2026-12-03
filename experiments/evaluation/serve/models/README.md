@@ -224,6 +224,8 @@ profile, and slot count. In `LIBTPU_INIT_ARGS`, set
 worker environment. Both profiles use BF16 weights and raw policy log
 probabilities. The v5p-8 profile uses four expert shards, and the v6e-8
 profile uses eight. Streaming chat callers can request
-`return_route_captures` to receive a binary generation frame in the final
-choice event. Token-ID clients can request the same frame through
-`POST /v1/levanter/generate`.
+`return_route_captures` to receive a base64-encoded protobuf
+`GenerateResponse` in the final SSE event's `levanter_generation` field.
+For exact token IDs, use `marin-serve local --backend levanter --grpc-port 50051`
+with the same model and profile, then call
+`levanter.inference.v1.Inference/Generate`.

@@ -480,6 +480,7 @@ class LevanterEngineConfig:
     expert_parallel_size: int = DEFAULT_LEVANTER_EXPERT_PARALLEL_SIZE
     checkpoint_load_mode: Literal["standard", "snowball_layerwise"] = "standard"
     profile: LevanterServingProfile = "standard"
+    grpc_port: int | None = None
 
     @property
     def snowball_agentx_geometry(self) -> SnowballAgentxGeometry | None:
