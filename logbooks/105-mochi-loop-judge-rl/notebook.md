@@ -623,3 +623,69 @@ NOTE: the raw ibragim-bad/SWE-rebench-V2.1 HF repo has no revision named
 sealed-20261124 — the sealed tag is the data manager's release pin (default
 branch sha 26c0145d exists; the pool consumes the sealed TaskTrove conversion,
 not the raw upstream parquet).
+
+## 2026-12-02, 19:40 EST — SWE-rebench blocked, calibforge pivot; snapshot ruling passes; oracle blocker found
+
+COORDINATOR RULING 19:14 EST: SWE-rebench is BLOCKED for #105 (the RL Daytona
+org allows at most 40 snapshots and no declarative builds — the sealed
+conversion's 17,706 per-task images cannot fit; local per-host docker builds
+ruled out as the math_tir failure mode scaled up). The replacement is calibforge
+v3 (#12730, repaired by dq-repair-contract): open-athena/
+calibforge-v2-rebuilt-taskcompendium-20261202 @ f21b133a, 1,357 tasks on seven
+digest-pinned bases. Boot probe /benfeuer/mochi-105-calibforge-bootprobe-
+20261202-r1 registered (08a CPU, interactive, timeout 14400, >= 9 rows,
+ORACLE PASS reward 1 + NOOP FAIL reward 0, Daytona RL org for both task and
+verifier machines, oracle-run-in-sandbox approved).
+
+SNAPSHOT RULING (step 1, PASSES decisively): the 1,357 rows carry SEVEN
+distinct digest-pinned images; each row's task and verifier environments use
+the SAME image; declared runtime 2cpu/4096MB/10240MB on both machines — exactly
+seven distinct SnapshotRequests. The RL org holds 35 snapshots against the
+40 cap. All seven expected snapshot names (computed with the production
+snapshot_name over the exact image refs + Resources(2,4,10)) ALREADY EXIST —
+the dq-repair-contract liveness run created them at the same resource shape.
+The probe creates ZERO new snapshots.
+
+ORACLE BLOCKER (evidence chain): no oracle exists anywhere in the calibforge
+lineage — (a) release rows carry resources.oracle = [] on all 1,357;
+(b) upstream task-trove parquet @ 6a6429cc records has_solution = False on all
+5,431 rows with solution_binary = None; (c) the AweAI-Team/CalibForge upstream
+repo (43,843 files) ships only environment/, tests/, instruction.md and
+task.toml per task — no solution/oracle/expected files anywhere; (d) the
+release README states verbatim "The cohort ships no oracle solutions, so
+execution was qualified without one" (76/76 delivery, 68/76 negative verdicts
+with structured executed-test counts, no positive reward ever observed);
+(e) only 18/1,357 rows carry any ground-truth file inside verifier resources.
+The coordinator's oracle-pass requirement therefore needs CONSTRUCTED
+per-row oracles. Proposal sent: hand-author one oracle per sampled row
+(three difficulty tiers: embedded ground truth, deterministic data contracts
+writable from fixture bytes, and real software builds like jq 1.7.1 static);
+each oracle arm records full verifier diagnostics (exit code, reward.json,
+CTRF test count, stderr) to separate oracle bugs from grader defects.
+Awaiting the coordinator's ruling (construct vs waive vs other source).
+
+TIMEOUT-FIT RISK flagged: the pool's grading limit for these rows is
+min(SESSION verifier_timeout 300, grader.timeout 600) = 300s, but the
+verifier command (test.source.sh) runs apt-get + the uv 0.9.5 install +
+uvx pulling Python 3.13 + pytest every grading (fresh machine from snapshot
+= cold caches). The dq lane qualified at 900s. The probe measures the actual
+grading wall-time at the 300s limit; if it does not fit, the proposal is a
+release-level verifier_timeout=600 for calibforge rows in the pool build
+(needs signoff).
+
+RELEASE SCHEMA GAP (driver extension needed, no row patching): this release
+publishes path + lowered_task_spec (pre-lowered envelopes: task + runtime
+shapes), not the id/task_spec/task_sha256 shape the other four sources carry.
+Driver extension: consume the envelope, checksum the exact lowered_task_spec
+string bytes into task_sha256 (provenance byte-faithful), lower through
+rollout_spec with SESSION + the daytona machine binding (2cpu/4096/10240
+allow both machines, per the release's declared runtime, the .131
+image_verifier default, and the .709 source-4 daytona precedent).
+
+Receipt verified locally: tasks.parquet sha256 c4739df7... (1,357 rows,
+TaskSpec parses on the run branch; task set == verifier set confirmed
+row-by-row). Deterministic probe sample drawn (seed 20261020): 9 rows, all
+7 bases covered, both families (4 multi_solver, 5 contrastive_solver),
+persisted with full envelopes. Manifest C' DRAFTED (not routed; gated on the
+oracle ruling + probe pass + auditor double-ACK): r2-manifest-c-prime-
+calibforge.json with the four filled sources + calibforge pending delivery.
