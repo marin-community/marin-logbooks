@@ -184,3 +184,11 @@ Two decisions have the largest measured effect here. We can select tasks the ups
 **Combining rules.** Exact A plus both execution rules retains **16/30** as supplied. Six B-coded PRs passed both execution rules. Conversely, six A-coded PRs fell short on at least one execution rule. The 30 PRs were sampled from three Python repositories and cannot establish how many of the 68,608 exact-A PRs would pass at scale. [Pilot outcomes](https://github.com/marin-community/marin-logbooks/blob/fb254441cbbdf7cae991cfee8e08630ece174c6d/logbooks/12757-swe-rebench-v2-prs/results.md)
 
 For the next batch, record the upstream code and flags, named test outcomes, and full command exit separately. That lets us compare retention under several policies from the same runs. Sampling some B-coded PRs alongside exact-A PRs would show what an A-only policy discards. Keep a setup-repaired task as a separate version when reporting yield.
+
+## December 3 · Cross-repository exact-A panel
+
+We froze 100 distinct PRs across 87 repositories after upstream code-A selection. The manifest and seed are in [exact-a](exact-a/README.md). The experiment measures execution-based yield and the cost of verification across the sampled population. Source fields were staged for all 100. Native package validation succeeded on 97 standard packages and all ten smaller-worker variants. The three first-pass holds stay in the yield denominator.
+
+The coordinator runs up to four isolated Harbor controls concurrently under a cumulative 24 sandbox-hour allowance. NoP and oracle each get a fresh checkout. The first Rust pair produced two zeros after both test commands failed to locate Cargo. In contrast, geopy #483 supplied positive evidence on both controls. The reference fix on dtsgenerator #244 earned reward 1 and exited 1. These are individual examples; the population estimate requires the complete panel.
+
+[Source reader](fetch_exact_a.py) · [Native packaging](package_exact_a.py) · [Control dispatcher](replay_exact_a.py) · [Pair and resource accounting](summarize_exact_a.py)
