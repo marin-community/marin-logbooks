@@ -1,0 +1,46 @@
+{
+  "chanzuckerberg__fogg-318": {
+    "basis": "The CLI adds a noninteractive migration option.",
+    "sha256": "8c2c7cd15e76aa3add357f3449da6f9a77922fd9e30edb6b034708cf34df348b"
+  },
+  "crypto-org-chain__chain-main-830": {
+    "basis": "A dependency file contains a historical pinning comment.",
+    "sha256": "0b972bda1147a2b2c5caff7a1107859ebfc886b7f5132e2d7d199bf50a049285"
+  },
+  "diskfs__go-diskfs-195": {
+    "basis": "Directory traversal refers to normal iteration in a filesystem.",
+    "sha256": "feaf4e92247ff065a9a7b8d60710e5a4b161bc7449248c9343fe89f4bd663252"
+  },
+  "dynamoosejs__dynamoose-749": {
+    "basis": "Attribute removal skips a schema conversion.",
+    "sha256": "4545bcf9b795675867974b7d2c169b719909f36a11dd6c27e6d6e9da21c5853c"
+  },
+  "grafana__tanka-235": {
+    "basis": "Existing redirect confirmation message is moved during a CLI refactor.",
+    "sha256": "26c4428aa9a5c9f91d8972591466ca085eba52b6e1814446cf82403723981032"
+  },
+  "gridtools__gt4py-1443": {
+    "basis": "Skipping a missing neighbor avoids calling the reduction operator.",
+    "sha256": "6b4f84eb4fd62e52d2e9f2a1d3c33560f0a80a62bba398de7bb963f8cc2473e7"
+  },
+  "juhaku__utoipa-45": {
+    "basis": "Documentation includes an example response header name.",
+    "sha256": "d5cfcc9ee44ac006f8600cdfd8bbd8abaf99b93ffa7141043837005cc0a83d48"
+  },
+  "linkerd__linkerd2-5302": {
+    "basis": "A test uses rce as the local name for a restart-count error.",
+    "sha256": "2a5c8720529ed9c34d6b7982455ed3f762d16b59d13142f4d6c3c3969b0279de"
+  },
+  "sabnzbd__sabnzbd-2241": {
+    "basis": "File-renaming behavior depends on relative file size.",
+    "sha256": "e64c1b62fbc37aa63dfb75ff28ed44135991fabc899733f4a9cb481e67e27fa5"
+  },
+  "scionproto__scion-3729": {
+    "basis": "Networking terminology is renamed in existing comments.",
+    "sha256": "2df947d70ca9a68fc7ec2bbdb0c0318a443a7e85bfa38d797b8ce0e48b2ea00f"
+  },
+  "sigstore__cosign-3245": {
+    "basis": "Matched string belongs to a Go module checksum.",
+    "sha256": "af6c05aabcab900d6cec64c0dec573e58486b23d7f3cadd5ad01c3077a1473f8"
+  }
+}

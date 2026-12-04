@@ -21,11 +21,13 @@ BUDGET_SECONDS = 4 * 3600
 TEARDOWN_RESERVE = 180
 
 
-async def run(config_path, deadline):
+async def run(config_path, deadline, *, sandbox_ttl_minutes=None, attempt_limit=1200):
     data = json.loads(config_path.read_text())
-    seconds = min(1200, int(deadline - time.time() - TEARDOWN_RESERVE))
+    seconds = min(attempt_limit, int(deadline - time.time() - TEARDOWN_RESERVE))
     if seconds < 60:
         raise ValueError("The approved allocation window is exhausted")
+    if sandbox_ttl_minutes is not None:
+        data["environment"]["kwargs"]["ttl_minutes"] = sandbox_ttl_minutes
     data["trial_attempt_timeout_sec"] = seconds
     config_path.write_text(json.dumps(data, indent=2) + "\n")
     config = TrialConfig.model_validate(data)
