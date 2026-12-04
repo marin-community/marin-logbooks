@@ -107,7 +107,7 @@ def exact_weights(counts: dict[str, int]) -> dict[str, float]:
     return weights
 
 
-def data_config(arm: Arm, inputs: PlatformInputs, plan: StagePlan, run_id: str) -> LmDataConfig:
+def data_config(arm: Arm, inputs: PlatformInputs, plan: StagePlan, run_id: str, pivot_url: str) -> LmDataConfig:
     block_size = plan.steps * plan.batch
     components, counts = baseline_counts(inputs, block_size // 2)
     if arm == Arm.CONTROL:
@@ -115,8 +115,8 @@ def data_config(arm: Arm, inputs: PlatformInputs, plan: StagePlan, run_id: str) 
     else:
         counts[PIVOT_COMPONENT] = block_size // 2
         components[PIVOT_COMPONENT] = DatasetComponent(
-            source=UrlDatasetSourceConfig(train_urls=[PIVOT_URL]),
-            cache_dir=f"{PIVOT_URL.rsplit('/', 1)[0]}/cache/{run_id}",
+            source=UrlDatasetSourceConfig(train_urls=[pivot_url]),
+            cache_dir=f"{pivot_url.rsplit('/', 1)[0]}/cache/{run_id}",
             format=TextLmDatasetFormat(),
             pack=plan.context,
         )
@@ -142,17 +142,21 @@ def arm_step(
     context_axis_size: int,
     expert_axis_size: int,
     seed: int,
+    width: int = WIDTH,
+    steps: int = STEPS,
+    pivot_url: str = PIVOT_URL,
+    tag: str = "",
 ) -> ArtifactStep:
     inputs = PLATFORM_INPUTS[platform]
-    rung = dataclasses.replace(OVERTRAINED_RUNGS[WIDTH], namespace=NAMESPACE)
+    rung = dataclasses.replace(OVERTRAINED_RUNGS[width], namespace=NAMESPACE)
     plans = stage_plans(rung)
     lce = next(plan for plan in plans if plan.stage == Stage.LCE_262K)
     sft = next(plan for plan in plans if plan.stage == Stage.SFT)
-    plan = dataclasses.replace(sft, start_step=lce.end_step, steps=STEPS)
+    plan = dataclasses.replace(sft, start_step=lce.end_step, steps=steps)
     source = ArtifactStep.adopt(
-        f"users/held/snowball-overtrained/d{WIDTH}/lce-262k",
+        f"users/held/snowball-overtrained/d{width}/lce-262k",
         SOURCE_VERSION,
-        inputs.source_prefix.format(width=WIDTH),
+        inputs.source_prefix.format(width=width),
         kind=Artifact,
     )
     return stage_step(
@@ -166,12 +170,12 @@ def arm_step(
         model_axis_size=1,
         stores_manifest=inputs.stores_manifest,
         # Seed 0 keeps the original arm names; other seeds change data order and draws.
-        arm=arm.value if seed == 0 else f"{arm.value}-seed{seed}",
+        arm=f"{arm.value}{tag}" if seed == 0 else f"{arm.value}{tag}-seed{seed}",
         wandb_project=WANDB_PROJECT,
         replay_file=inputs.replay_file,
         attention_implementation=GPU_ATTENTION if platform == Platform.GPU else None,
         expert_axis_size=expert_axis_size,
-        sft_data_config=lambda stage_plan, run_id: data_config(arm, inputs, stage_plan, run_id),
+        sft_data_config=lambda stage_plan, run_id: data_config(arm, inputs, stage_plan, run_id, pivot_url),
         seed=seed,
     )
 
@@ -187,6 +191,11 @@ def main() -> None:
     parser.add_argument("--context-axis-size", type=int, default=2)
     parser.add_argument("--expert-axis-size", type=int, default=4)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--width", type=int, choices=OVERTRAINED_RUNGS, default=WIDTH)
+    # Half of steps x 4 sequences must not exceed the pivot file's packed sequences.
+    parser.add_argument("--steps", type=int, default=STEPS)
+    parser.add_argument("--pivot-url", default=PIVOT_URL)
+    parser.add_argument("--tag", default="", help="Suffix for the arm name, to keep variants' outputs apart.")
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args()
     inputs = PLATFORM_INPUTS[args.platform]
@@ -204,6 +213,10 @@ def main() -> None:
         context_axis_size=args.context_axis_size,
         expert_axis_size=args.expert_axis_size,
         seed=args.seed,
+        width=args.width,
+        steps=args.steps,
+        pivot_url=args.pivot_url,
+        tag=args.tag,
     )
     handle.lower()
     logger.info("Validated %s: %s", handle.name, handle.fingerprint())
