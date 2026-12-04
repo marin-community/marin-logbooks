@@ -467,6 +467,7 @@ def stage_step(
     attention_implementation: str | None = None,
     expert_axis_size: int = 1,
     sft_data_config: Callable[[StagePlan, str], LmDataConfig] | None = None,
+    seed: int = 0,
 ) -> ArtifactStep[LevanterCheckpoint]:
     stage_name = plan.stage if arm is None else f"{plan.stage}-{arm}"
     run_id = f"{rung.namespace.replace('/', '-')}-d{rung.width}-{stage_name}-{version}"
@@ -480,7 +481,7 @@ def stage_step(
             mesh_axes["model"] = model_axis_size
         trainer = TrainerConfig(
             id=run_id,
-            seed=0,
+            seed=seed,
             train_batch_size=plan.batch,
             per_device_parallelism=1,
             num_train_steps=plan.end_step,

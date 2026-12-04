@@ -141,6 +141,7 @@ def arm_step(
     gpu_nodes: int,
     context_axis_size: int,
     expert_axis_size: int,
+    seed: int,
 ) -> ArtifactStep:
     inputs = PLATFORM_INPUTS[platform]
     rung = dataclasses.replace(OVERTRAINED_RUNGS[WIDTH], namespace=NAMESPACE)
@@ -164,12 +165,14 @@ def arm_step(
         context_axis_size=context_axis_size,
         model_axis_size=1,
         stores_manifest=inputs.stores_manifest,
-        arm=arm.value,
+        # Seed 0 keeps the original arm names; other seeds change data order and draws.
+        arm=arm.value if seed == 0 else f"{arm.value}-seed{seed}",
         wandb_project=WANDB_PROJECT,
         replay_file=inputs.replay_file,
         attention_implementation=GPU_ATTENTION if platform == Platform.GPU else None,
         expert_axis_size=expert_axis_size,
         sft_data_config=lambda stage_plan, run_id: data_config(arm, inputs, stage_plan, run_id),
+        seed=seed,
     )
 
 
@@ -183,6 +186,7 @@ def main() -> None:
     parser.add_argument("--gpu-nodes", type=int, default=1)
     parser.add_argument("--context-axis-size", type=int, default=2)
     parser.add_argument("--expert-axis-size", type=int, default=4)
+    parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args()
     inputs = PLATFORM_INPUTS[args.platform]
@@ -199,6 +203,7 @@ def main() -> None:
         gpu_nodes=args.gpu_nodes,
         context_axis_size=args.context_axis_size,
         expert_axis_size=args.expert_axis_size,
+        seed=args.seed,
     )
     handle.lower()
     logger.info("Validated %s: %s", handle.name, handle.fingerprint())
