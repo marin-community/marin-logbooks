@@ -268,6 +268,19 @@ _TRAIN_MEDIUM_30_S2 = replace(
     evaluations=(replace(_EVALUATION, profile=_EVALUATION.profile.replace(n_samples_per_prompt=8), every=15),),
 )
 
+# Local only (score-centering FP8 long comparison): 120 updates, eval-lite with 8 answers per task every 30
+# updates, one resumable checkpoint every 30 updates. Seeds 3 and 4 of the FP8 vs bf16 pair.
+_TRAIN_LONG_120_S3 = replace(
+    _TRAIN_LONG.with_updates(120),
+    name="train-long-120-s3",
+    seed=20261022,
+    evaluations=(replace(_EVALUATION, profile=_EVALUATION.profile.replace(n_samples_per_prompt=8), every=30),),
+    checkpoints="latest",
+    checkpoint_every=30,
+    retention=replace(_TRAIN_LONG.retention, resume_checkpoint_count=1),
+)
+_TRAIN_LONG_120_S4 = replace(_TRAIN_LONG_120_S3, name="train-long-120-s4", seed=20261023)
+
 # Local only (score-centering FP8 engine split): evaluation-only eval-lite, 8 answers per task, on the
 # stage-2 rollout engine layout (one DP12/EP12 engine on 3 nodes). The policy comes from --init / Python init.
 _EVAL_DP12 = replace(
@@ -327,6 +340,8 @@ MOCHI = ModelPresets(
         _TRAIN_MEDIUM,
         _TRAIN_MEDIUM_30,
         _TRAIN_MEDIUM_30_S2,
+        _TRAIN_LONG_120_S3,
+        _TRAIN_LONG_120_S4,
         _EVAL_LITE_8,
         _TRAIN_LONG,
         _TRAIN_LONG_3RACK,
