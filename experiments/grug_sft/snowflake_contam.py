@@ -118,6 +118,7 @@ def arm_step(
     version: str,
     resources: ResourceConfig,
     context_axis_size: int,
+    expert_axis_size: int = 1,
     batch_tokens: int = DEFAULT_BATCH_TOKENS,
 ) -> ArtifactStep:
     inputs = PLATFORM_INPUTS[platform]
@@ -147,6 +148,7 @@ def arm_step(
         wandb_project=WANDB_PROJECT,
         replay_file=inputs.replay_file,
         attention_implementation=GPU_ATTENTION if platform == Platform.GPU else None,
+        expert_axis_size=expert_axis_size,
     )
 
 
@@ -164,6 +166,9 @@ def main() -> None:
     parser.add_argument("--gpu-nodes", type=int, default=2)
     # Will ran context 4 on v4-32 (data 4 = the 4-sequence batch); larger slices need a larger context axis.
     parser.add_argument("--context-axis-size", type=int, default=4)
+    # Expert parallelism shards the 256 experts (Will ran 1: every device holds all of them). The batch spans
+    # data x expert, so with the 4-sequence batch data x expert must divide 4.
+    parser.add_argument("--expert-axis-size", type=int, default=1)
     # Diagnostics only: a smaller batch (multiple of 262144 tokens) to fit smaller slices.
     parser.add_argument("--batch-tokens", type=int, default=DEFAULT_BATCH_TOKENS)
     parser.add_argument("--run", action="store_true")
@@ -207,6 +212,7 @@ def main() -> None:
             args.platform, tpu_type=args.tpu_type, preemptible=args.preemptible, gpu_nodes=args.gpu_nodes
         ),
         context_axis_size=args.context_axis_size,
+        expert_axis_size=args.expert_axis_size,
         batch_tokens=args.batch_tokens,
     )
     handle.lower()
