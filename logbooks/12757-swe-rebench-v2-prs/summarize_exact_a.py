@@ -141,13 +141,30 @@ def compute():
             baseline_seconds=sum(b["seconds"] for a, b in paired),
             alternative_seconds=sum(a["seconds"] for a, b in paired),
         )
+    receipts = [
+        *(PANEL / "replay").glob("*/provider-usage.json"),
+        *(PANEL / "interrupted").glob("*/*/provider-usage.json"),
+    ]
+    billed_seconds = sum(
+        (datetime.fromisoformat(period["endAt"]) - datetime.fromisoformat(period["startAt"])).total_seconds()
+        for receipt in receipts
+        for period in json.loads(receipt.read_bytes())
+    )
+    additional_seconds = sum(
+        json.loads(f.read_bytes())["reserved_elapsed_seconds"]
+        for f in (PANEL / "replay").glob("*/record.json")
+        if not (f.parent / "provider-usage.json").exists()
+    )
     return dict(
+        interrupted_attempts=len(list((PANEL / "interrupted").glob("*/*/provider-reconciliation.json"))),
+        attempts_with_provider_usage=len(receipts),
+        provider_reconciled_hours=billed_seconds / 3600,
         trials=len(results),
         confirmed_teardowns=len(sandbox_names),
         matched=matched,
         graded=sum(r["graded"] for r in results),
         sandbox_hours=sum(r["sandbox_seconds"] for r in results) / 3600,
-        conservative_budget_hours=sum(r["reserved_elapsed_seconds"] for r in results) / 3600,
+        conservative_budget_hours=(billed_seconds + additional_seconds) / 3600,
         standard_packaging=dict(Counter(r["state"] for r in packages if r["profile"] == "standard")),
         panels=panels,
         controls=results,

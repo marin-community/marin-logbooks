@@ -1,0 +1,420 @@
+{
+  "artifacts/issue-12757/atlas-sample/agent-smoke/remote.sh": {
+    "public_path": "run-files/atlas-sample/agent-smoke/remote.sh",
+    "sha256": "067f1af921e39fd9aa03fd7a5ffcc882df27424a9fcdf9acbc4d5e39885af888"
+  },
+  "artifacts/issue-12757/atlas-sample/agent-smoke/smoke_atlas_agent.py": {
+    "public_path": "run-files/atlas-sample/agent-smoke/smoke_atlas_agent.py",
+    "sha256": "600aa7168e34d672259fce860f711dbde3883021e5ca4b1d4f61eea0eacdc878"
+  },
+  "artifacts/issue-12757/atlas-sample/agent-smoke/submit.sh": {
+    "public_path": "run-files/atlas-sample/agent-smoke/submit.sh",
+    "sha256": "b581f25635337b00d86538791384bb262e4bafb55ad0495b6455cabf7c8fdd20"
+  },
+  "artifacts/issue-12757/atlas-sample/difficulty-panel/run.sh": {
+    "public_path": "run-files/atlas-sample/difficulty-panel/run.sh",
+    "sha256": "1d73e5b63fb1bdbe4ae2c8b2a761fe03855eacd575e3d7b62931170794a017f4"
+  },
+  "artifacts/issue-12757/atlas-sample/difficulty-panel/run_atlas_difficulty.py": {
+    "public_path": "run-files/atlas-sample/difficulty-panel/run_atlas_difficulty.py",
+    "sha256": "d5384157e80c43998caf211c5d3d3e7b226b72eae9461f63f3fed4d35450cbaf"
+  },
+  "artifacts/issue-12757/atlas-sample/difficulty-panel/smoke_atlas_agent.py": {
+    "public_path": "run-files/atlas-sample/difficulty-panel/smoke_atlas_agent.py",
+    "sha256": "cd3d6582d15829f9472f68a8525147f53217abe3fc561254092e6ffb01ebd905"
+  },
+  "artifacts/issue-12757/atlas-sample/fill-open-slots.py": {
+    "public_path": "run-files/atlas-sample/fill-open-slots.py",
+    "sha256": "30e2f6326050a9eb75bf4c06817881dc6f8fd9a11a20ed7979ff20e67c351a5b"
+  },
+  "artifacts/issue-12757/atlas-sample/finish-controls.py": {
+    "public_path": "run-files/atlas-sample/finish-controls.py",
+    "sha256": "0ccc177443dbbed5c2e344d21d92f47dbb90045f630fe2b1bba9456408b8e948"
+  },
+  "artifacts/issue-12757/atlas-sample/first-dispatch-inputs.json": {
+    "sha256": "fb498666bf3ceb3024d817bfdd49c604e3926e424b977d5f847df7a3dc69bf4f"
+  },
+  "artifacts/issue-12757/atlas-sample/inventory-diagnostic/inventory_atlas_sample.py": {
+    "public_path": "run-files/atlas-sample/inventory-diagnostic/inventory_atlas_sample.py",
+    "sha256": "7c4dff985e8b522543ccd173e0dde33e213d6397824c764daa764ae7fe85fecc"
+  },
+  "artifacts/issue-12757/atlas-sample/inventory-diagnostic/run.sh": {
+    "public_path": "run-files/atlas-sample/inventory-diagnostic/run.sh",
+    "sha256": "76cd8a3e4b592d97c09861d82062c38dc6d55549606ad820016eb27f152a3dfe"
+  },
+  "artifacts/issue-12757/atlas-sample/inventory-final/export_atlas_inputs.py": {
+    "public_path": "run-files/atlas-sample/inventory-final/export_atlas_inputs.py",
+    "sha256": "f08ce84d40aac2912762c7638ed6fd2a2d9f8d18df377722812edbc08d2761ab"
+  },
+  "artifacts/issue-12757/atlas-sample/inventory-final/inventory_atlas_sample.py": {
+    "public_path": "run-files/atlas-sample/inventory-final/inventory_atlas_sample.py",
+    "sha256": "7c4dff985e8b522543ccd173e0dde33e213d6397824c764daa764ae7fe85fecc"
+  },
+  "artifacts/issue-12757/atlas-sample/inventory-final/qualify_inventory.py": {
+    "public_path": "run-files/atlas-sample/inventory-final/qualify_inventory.py",
+    "sha256": "5c02c6dcabb63724e9b2fc21ec976a17df1fc82dce1b738ef75723e2a8dc993a"
+  },
+  "artifacts/issue-12757/atlas-sample/inventory-final/run.sh": {
+    "public_path": "run-files/atlas-sample/inventory-final/run.sh",
+    "sha256": "386e51d12a865a5d265d7aab051a9c15b7375459dc70c76dc86efa2b64fc106d"
+  },
+  "artifacts/issue-12757/atlas-sample/lighthouse-deadline/launch.py": {
+    "public_path": "run-files/atlas-sample/lighthouse-deadline/launch.py",
+    "sha256": "bae7ad28a30e0f9941a74b07c601b658a0957c94d1b0c30bda8d4a06f3934e5a"
+  },
+  "artifacts/issue-12757/atlas-sample/lighthouse-deadline/observe.py": {
+    "public_path": "run-files/atlas-sample/lighthouse-deadline/observe.py",
+    "sha256": "9dce86abb30c014042431dc665e7b91ddeea440b7236e2586a774a1461a14215"
+  },
+  "artifacts/issue-12757/atlas-sample/lighthouse-deadline/observe.sh": {
+    "public_path": "run-files/atlas-sample/lighthouse-deadline/observe.sh",
+    "sha256": "e1c1da4a43ebff6f38f3a26ccf3306e0871fea615962bca9d1164b4a0c1fa947"
+  },
+  "artifacts/issue-12757/atlas-sample/lighthouse-deadline/report.py": {
+    "public_path": "run-files/atlas-sample/lighthouse-deadline/report.py",
+    "sha256": "b1c78dcf10ab5139f1e1487603bbc0824453a0c44949ad03d4c843bd3fba523a"
+  },
+  "artifacts/issue-12757/atlas-sample/lighthouse-deadline/run.sh": {
+    "public_path": "run-files/atlas-sample/lighthouse-deadline/run.sh",
+    "sha256": "22c0463705e44db6a32f8f7d71bc435ed502e45adb1aef2841b9703a59e3fe75"
+  },
+  "artifacts/issue-12757/atlas-sample/manifest.json": {
+    "sha256": "864e51fd613ae036c3ba3ef2d005c8d0be232d03ee61583938060a137ed9ae73"
+  },
+  "artifacts/issue-12757/atlas-sample/parquet-groups.py": {
+    "public_path": "run-files/atlas-sample/parquet-groups.py",
+    "sha256": "72bdc3e03c532a32602419f08ad27dbaae1c92d978097609acffc67123a79f73"
+  },
+  "artifacts/issue-12757/atlas-sample/quality-panel/review.py": {
+    "public_path": "run-files/atlas-sample/quality-panel/review.py",
+    "sha256": "1454fc2d1e5293748011af11f31714c8973e40cc4cf4d82a1f36b3dd3e08c925"
+  },
+  "artifacts/issue-12757/atlas-sample/quality-panel/run.sh": {
+    "public_path": "run-files/atlas-sample/quality-panel/run.sh",
+    "sha256": "346a20d7f1173a8828be8e3482172f8914f5207d2456409af98fb571cc97b606"
+  },
+  "artifacts/issue-12757/atlas-sample/queue-difficulty.sh": {
+    "public_path": "run-files/atlas-sample/queue-difficulty.sh",
+    "sha256": "3966a0d7a3f1655d74c51bec4e4ac3c7d9cdae0b948c6a70dcc72243dbfe8b7c"
+  },
+  "artifacts/issue-12757/atlas-sample/queue-inventory.sh": {
+    "public_path": "run-files/atlas-sample/queue-inventory.sh",
+    "sha256": "0ead9c8b565182e528ce1ce9d2fb96af217e0f3fefa912d6b378c3eea5a28f9b"
+  },
+  "artifacts/issue-12757/atlas-sample/queue-quality.sh": {
+    "public_path": "run-files/atlas-sample/queue-quality.sh",
+    "sha256": "f978ebd7e0a6538768410fa7af4c959834fdbea49014d433aa18c519242a7c08"
+  },
+  "artifacts/issue-12757/atlas-sample/run-controls.sh": {
+    "public_path": "run-files/atlas-sample/run-controls.sh",
+    "sha256": "71373355eb60b010af419cf46aa50072ed60752613c93d1210c5adc203c78768"
+  },
+  "artifacts/issue-12757/atlas-sample/run-staging.sh": {
+    "public_path": "run-files/atlas-sample/run-staging.sh",
+    "sha256": "848c5de74868f1488c79bb955a88e53b086740dc22a1252b4afbb671c6357f4d"
+  },
+  "artifacts/issue-12757/atlas-sample/stage-missing.py": {
+    "public_path": "run-files/atlas-sample/stage-missing.py",
+    "sha256": "4b31898fa02fab9cdd6ab580223119bc1b07e9aff19078e96c0524c978b69919"
+  },
+  "artifacts/issue-12757/duplicate-audit/count.py": {
+    "public_path": "run-files/duplicate-audit/count.py",
+    "sha256": "92cb08a8a655d8e5193d5f3d3b3bec3afa0d43fd8b1af88da1999cd107d0bfad"
+  },
+  "artifacts/issue-12757/exact-a-pilot/check_resumed_ttl.py": {
+    "public_path": "run-files/exact-a-pilot/check_resumed_ttl.py",
+    "sha256": "73569c7649a87796f2beec7fa0b0a4ca6b14871e11dbf43255387449ed3e4270"
+  },
+  "artifacts/issue-12757/exact-a-pilot/check_usage.py": {
+    "public_path": "run-files/exact-a-pilot/check_usage.py",
+    "sha256": "aaa45633171fd37bca25d5139f960c1030199f3fa9b2e884153c34b50c6de8a9"
+  },
+  "artifacts/issue-12757/exact-a-pilot/finish-one-cpu.sh": {
+    "public_path": "run-files/exact-a-pilot/finish-one-cpu.sh",
+    "sha256": "6e99de573e70dcd307f6e08ce3ac8dc2de70d2cdfe5e9079c02b203f9594f4b9"
+  },
+  "artifacts/issue-12757/exact-a-pilot/freeze.py": {
+    "public_path": "run-files/exact-a-pilot/freeze.py",
+    "sha256": "9b2cd1f7ebfc791ebb0ade27ec3d1843141b64266c5c3a3f0b4f1f4ff935eb6d"
+  },
+  "artifacts/issue-12757/exact-a-pilot/headroom.sh": {
+    "public_path": "run-files/exact-a-pilot/headroom.sh",
+    "sha256": "cff5422ae25b30ee001c08102c2602d47395a4fcf87df8f77d158a99a279d6b1"
+  },
+  "artifacts/issue-12757/exact-a-pilot/launch-eight.sh": {
+    "public_path": "run-files/exact-a-pilot/launch-eight.sh",
+    "sha256": "380d63114ae20f424fe1719b752116b49dd8d6f683d9df23dc694bb2b0497006"
+  },
+  "artifacts/issue-12757/exact-a-pilot/launch.sh": {
+    "public_path": "run-files/exact-a-pilot/launch.sh",
+    "sha256": "98561d72f52ca3736f5a7b135be2d9c4423b39a8f9907d2ced0b020c22fc871b"
+  },
+  "artifacts/issue-12757/exact-a-pilot/manifest.json": {
+    "sha256": "6d3fdf20da43b9c3010d5c732d4f405fc606eabc6bc15105108a4799674ced52"
+  },
+  "artifacts/issue-12757/exact-a-pilot/matched-usage.sh": {
+    "public_path": "run-files/exact-a-pilot/matched-usage.sh",
+    "sha256": "9c7176bd719953ae444e111b078d49b2919c18352d7286e8abe187b1aeefbfb5"
+  },
+  "artifacts/issue-12757/exact-a-pilot/matched_usage.py": {
+    "public_path": "run-files/exact-a-pilot/matched_usage.py",
+    "sha256": "93325ca636e09cdbdb649a462d9f9cea3fdc27a493674d9ee19392aba596f893"
+  },
+  "artifacts/issue-12757/exact-a-pilot/reconcile.sh": {
+    "public_path": "run-files/exact-a-pilot/reconcile.sh",
+    "sha256": "268401bae3db50daff4490bb4ac962cafc70cf35c6c94013a3d296773354e7b7"
+  },
+  "artifacts/issue-12757/exact-a-pilot/reconcile_interrupted.py": {
+    "public_path": "run-files/exact-a-pilot/reconcile_interrupted.py",
+    "sha256": "aaaf6472356c67e26aaa8b282394be3811dd6822109c10952dfe998b48779e0d"
+  },
+  "artifacts/issue-12757/exact-a-pilot/resume-eight.sh": {
+    "public_path": "run-files/exact-a-pilot/resume-eight.sh",
+    "sha256": "673d284aa0c4984b5710aa6c5889eaaea473db37018a1e1cada4e421873b2561"
+  },
+  "artifacts/issue-12757/exact-a-pilot/resume.sh": {
+    "public_path": "run-files/exact-a-pilot/resume.sh",
+    "sha256": "6bc7fd3735688cb4f4a17cd423225888bee7a7375aa1540e90963951154b03e4"
+  },
+  "artifacts/issue-12757/exact-a-pilot/run-one-cpu.sh": {
+    "public_path": "run-files/exact-a-pilot/run-one-cpu.sh",
+    "sha256": "02b511e0ed5552e444151a2a32e70c8f540f47c7284570355370ff4502a390bb"
+  },
+  "artifacts/issue-12757/exact-a-pilot/switch_to_eight.py": {
+    "public_path": "run-files/exact-a-pilot/switch_to_eight.py",
+    "sha256": "e2dbcc3035c1d7f164fc54620f93366d01b26b0365be8631c8c83cea9623a2c2"
+  },
+  "artifacts/issue-12757/exact-a-pilot/ttl.sh": {
+    "public_path": "run-files/exact-a-pilot/ttl.sh",
+    "sha256": "47e600687e95c18396d7f8a069946e67ea1532b6705d07c194c33c6f19e6ad7e"
+  },
+  "artifacts/issue-12757/exact-a-pilot/usage.sh": {
+    "public_path": "run-files/exact-a-pilot/usage.sh",
+    "sha256": "6882dd357e3d86d13bdfbe9d8ca6710f810f5138388047f6186bdf51e0da0dea"
+  },
+  "artifacts/issue-12757/launch-extension.sh": {
+    "public_path": "run-files/launch-extension.sh",
+    "sha256": "fcff4301f58c07cd4bb62898c854a1f4bab49764d7ed8a57b1391422a061ddc3"
+  },
+  "artifacts/issue-12757/launch-one.sh": {
+    "public_path": "run-files/launch-one.sh",
+    "sha256": "8462213a58aea9fcabffef77c2c60f63a1d0c7c5c3359b30ccd55db3a8008dac"
+  },
+  "artifacts/issue-12757/launch-panel.sh": {
+    "public_path": "run-files/launch-panel.sh",
+    "sha256": "2f6d735ac28dfa154e0918d5977deba160dd13a39015309b036633dec55e1516"
+  },
+  "artifacts/issue-12757/run-scipy-remaining.sh": {
+    "public_path": "run-files/run-scipy-remaining.sh",
+    "sha256": "c47c3422cc6faf28bff4bcd09aa5294b244480dfe2c86f69e237060594f45a32"
+  },
+  "historical/extension/check_patches.py": {
+    "sha256": "8687a8353b1c5e2e8a561cba6ae18aee538f7b05f1ceb52729b9d7ac0140d732"
+  },
+  "historical/extension/extend_sample.py": {
+    "sha256": "a9c742ea37741c4303887f93ce2235be5f787806e78f6100e273baccdd065511"
+  },
+  "historical/extension/extension_packages.py": {
+    "sha256": "162107a0b093aa71e2edcc95563bf48ab6b925a22db188c60c3e29c777adc773"
+  },
+  "historical/extension/extension_replay.py": {
+    "sha256": "6dfcc05a19c6bcedb772f59cb6ce1df7ed9713231a88ebbfac1bbfc17e2e70ff"
+  },
+  "historical/extension/inventory.py": {
+    "sha256": "17802609b8ed93533a31ff827238283a7c8af8d9810fe2210fcccdb672351879"
+  },
+  "historical/extension/package_pilot.py": {
+    "sha256": "d8d76ccbc5c783568894e4f2c705baef46e4837833f80e6b8cc5206d9cc48496"
+  },
+  "historical/extension/prepare_control.py": {
+    "sha256": "0c55dae7e06a0f2b68f3d39433d7c5470b2bf155d5873dc90e8af40e4c183aea"
+  },
+  "historical/extension/read_control.py": {
+    "sha256": "180660a1a70ede9363a231b18fa2661ba41c7307b030523e1e078f0a7639ea4d"
+  },
+  "historical/extension/run_control.py": {
+    "sha256": "0f6eb4d86d1f5449b0d1e83e69bbeabd4016d6f5554fa6af25578d1027ffc32d"
+  },
+  "historical/initial-pilot/atlas_overlap.py": {
+    "sha256": "4cae09e376a461430527de06a4e73bb7b2fce6ad209dd2bf9e7d713da3417da9"
+  },
+  "historical/initial-pilot/check_patches.py": {
+    "sha256": "b135b22ba190852bb7940f420115404ef4d721c2a1c36133ce97120e6568fb56"
+  },
+  "historical/initial-pilot/fetch_pilot.py": {
+    "sha256": "6e6876fef2d01045e47511409ea3f7f3e87c7013d5e59d0790081faae9d69119"
+  },
+  "historical/initial-pilot/inventory.py": {
+    "sha256": "f4165e95be087f17778dc088e4eacd75987a72e929f85106d82849e32a309c14"
+  },
+  "historical/initial-pilot/package_pilot.py": {
+    "sha256": "7c2aa313e724c3ff9dbb5fc1fa2f69f544eb386e84b85cb94124187c04eca66f"
+  },
+  "historical/initial-pilot/prepare_adapter.sh": {
+    "sha256": "6312d31e90ee09b8196e2cefbb79899ef60c489fdd194bad7d37cfb41f7a1b90"
+  },
+  "historical/initial-pilot/prepare_control.py": {
+    "sha256": "7d2471aa617e0fc32149bea04b44a960599e6f94e9823bcb282fb957838750a7"
+  },
+  "historical/initial-pilot/read_control.py": {
+    "sha256": "38765cfd261cbf9278c5c7fad4d2f53ff9a5097a7eb525cec9fd2ae15bdda8b2"
+  },
+  "historical/initial-pilot/repair_setup.py": {
+    "sha256": "184578b22f13d13bb4088aa16aeec543c7322b2f6ef33c5d8f1183b9acd1acc5"
+  },
+  "historical/initial-pilot/replay_panel.py": {
+    "sha256": "795f5d01f9b9469dcfc66c6af104f16094f1742bd2565d9bc2a1458258298f66"
+  },
+  "historical/initial-pilot/run_control.py": {
+    "sha256": "7896408b3524bff6bf783a54ff1c6be2ae681a669e8e267d116e77730ab2fce3"
+  },
+  "historical/initial-pilot/run_package.sh": {
+    "sha256": "febb2b4b4782f17b3b927fff829d07826798e17bd012d80baed3a8de17d5d67b"
+  },
+  "historical/initial-pilot/stage_candidate.py": {
+    "sha256": "57c2f02d3c282e8e0a84ae1d0f8e4975ba7733285edc7be70765b4b6c14a348a"
+  },
+  "historical/initial-pilot/summarize_replay.py": {
+    "sha256": "3bad20bf8e327fd0fb79ae54db81bcaa2d114619a69c96abbf448817e28b4497"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/atlas-reviewed-rows.json": {
+    "public_path": "atlas-reviewed-rows.json",
+    "sha256": "eef545e65cc3f486236f6646693377a7a9406df2e172e188d62378b4afbe923b"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/atlas_overlap.py": {
+    "public_path": "atlas_overlap.py",
+    "sha256": "3dd9660008817e42f1ee99f7e88a2f9be2182863efc4a075f6e65d2791d2661b"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/atlas_qualification.py": {
+    "public_path": "atlas_qualification.py",
+    "sha256": "98c2fa53193834162b37717bfa551c6361f32b776fd3a6163c44327d2fa5ef9e"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/check_patches.py": {
+    "public_path": "check_patches.py",
+    "sha256": "504a873ff4914b430b88fb0a736ac15511024c5e70b7f6433a86cdaae5951e2a"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/compare_one_cpu.py": {
+    "public_path": "compare_one_cpu.py",
+    "sha256": "409eaa30aa3d42df83a6ec50f6e3480a81d785b3ccdce03d737c20d8437a8169"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/compare_repositories.py": {
+    "public_path": "compare_repositories.py",
+    "sha256": "2b03f10939cc53e59b8a5767f54b39ac33e5eec722d9f797567fc1c1a5066fbb"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/diagnosis_counts.py": {
+    "public_path": "diagnosis_counts.py",
+    "sha256": "2fe361c1a7b419dfc5ace4566e8bd2334e4d678e8cc1345516e6d19a505fa90f"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/export_atlas_inputs.py": {
+    "public_path": "export_atlas_inputs.py",
+    "sha256": "f08ce84d40aac2912762c7638ed6fd2a2d9f8d18df377722812edbc08d2761ab"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/extend_sample.py": {
+    "public_path": "extend_sample.py",
+    "sha256": "f0c5f97eda72374abe03aeefc2d1038ac9cd720209831ae020cf33d3985d02b2"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/extension_packages.py": {
+    "public_path": "extension_packages.py",
+    "sha256": "1260f855fd72e9ff904b1b82e3249f554c5cd45d4b39f3f3af88be0582bd2814"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/extension_replay.py": {
+    "public_path": "extension_replay.py",
+    "sha256": "5fe9234c05089a2b0bf81738699a9deafb4171dee16aa42280989278392c130f"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/fetch_atlas_rows.py": {
+    "public_path": "fetch_atlas_rows.py",
+    "sha256": "08537ef2ebc8256bd35fd3963719ccc0856b2b11dd473bf2a6065cf760c1738c"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/fetch_exact_a.py": {
+    "public_path": "fetch_exact_a.py",
+    "sha256": "d4fc5aebd5cd55f70b2b64205e1f0414f4e9b0d15a1b64e00844094e89a1763d"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/fetch_pilot.py": {
+    "public_path": "fetch_pilot.py",
+    "sha256": "fd4093a4ea2f7f0279ded91abb3de416220e1f0f3578f2e63c1a22414bf5b093"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/freeze_atlas_sample.py": {
+    "public_path": "freeze_atlas_sample.py",
+    "sha256": "4034936a2741e25656469e3c5884c21ef621b29e1c94da98015ce00fbaef9f86"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/inventory.py": {
+    "public_path": "inventory.py",
+    "sha256": "17802609b8ed93533a31ff827238283a7c8af8d9810fe2210fcccdb672351879"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/inventory_atlas_sample.py": {
+    "public_path": "inventory_atlas_sample.py",
+    "sha256": "7c4dff985e8b522543ccd173e0dde33e213d6397824c764daa764ae7fe85fecc"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/package_atlas_sample.py": {
+    "public_path": "package_atlas_sample.py",
+    "sha256": "78c63cc0ef2edc0ee2b917ec964da0e2084273c334e733c6f9be72a8a1c016cc"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/package_exact_a.py": {
+    "public_path": "package_exact_a.py",
+    "sha256": "9b9a4b74f2278fd94356c77f842b26aded0dc900fac481ea805bcc2e533b78a6"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/package_one_cpu.py": {
+    "public_path": "package_one_cpu.py",
+    "sha256": "e4ae99b341bb0d5edaa5ce876933fc6e71dc8d012e99708918462533ae1b592d"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/package_pilot.py": {
+    "public_path": "package_pilot.py",
+    "sha256": "ba150fbadd208ab9ba62991c93ae5ff23ea25046e750d4bf45b4b2688227409e"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/prepare_adapter.sh": {
+    "public_path": "prepare_adapter.sh",
+    "sha256": "6312d31e90ee09b8196e2cefbb79899ef60c489fdd194bad7d37cfb41f7a1b90"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/prepare_control.py": {
+    "public_path": "prepare_control.py",
+    "sha256": "0c55dae7e06a0f2b68f3d39433d7c5470b2bf155d5873dc90e8af40e4c183aea"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/read_control.py": {
+    "public_path": "read_control.py",
+    "sha256": "180660a1a70ede9363a231b18fa2661ba41c7307b030523e1e078f0a7639ea4d"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/repair_setup.py": {
+    "public_path": "repair_setup.py",
+    "sha256": "ee99bfc79106b1a9c24975109e2552ee7ccd6defa7a24a897673d97b0e7ae193"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/replay_atlas_sample.py": {
+    "public_path": "replay_atlas_sample.py",
+    "sha256": "cb758d394a2c1fb4444cc4fc4b703cb647b05683e66178a4bc52b0b1138cc483"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/replay_exact_a.py": {
+    "public_path": "replay_exact_a.py",
+    "sha256": "f4800e3ded49590949db315a6d9ce796199b0f436a0c92757df2f58f883a15ba"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/replay_panel.py": {
+    "public_path": "replay_panel.py",
+    "sha256": "be3aa4a7c41e27acfb29e18a261373d52cd88c10941711574ef7c6eaca8a93b4"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/run_atlas_difficulty.py": {
+    "public_path": "run_atlas_difficulty.py",
+    "sha256": "d5384157e80c43998caf211c5d3d3e7b226b72eae9461f63f3fed4d35450cbaf"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/run_control.py": {
+    "public_path": "run_control.py",
+    "sha256": "232d60d0431d94dd0af85a88df9ab0c81bc24afe34eae5bc27ba1e0d3617a35d"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/run_package.sh": {
+    "public_path": "run_package.sh",
+    "sha256": "febb2b4b4782f17b3b927fff829d07826798e17bd012d80baed3a8de17d5d67b"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/smoke_atlas_agent.py": {
+    "public_path": "smoke_atlas_agent.py",
+    "sha256": "cd3d6582d15829f9472f68a8525147f53217abe3fc561254092e6ffb01ebd905"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/stage_candidate.py": {
+    "public_path": "stage_candidate.py",
+    "sha256": "be7dfef4c451b26fe84ac7f0cd65f60845e64efbfaeba568fe3f40339a7c4209"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/summarize_exact_a.py": {
+    "public_path": "summarize_exact_a.py",
+    "sha256": "4f13b7f3b81d083971efbb4ce0e33860d214bb8403d2cc715522ab886e7fc265"
+  },
+  "logbooks/12757-swe-rebench-v2-prs/summarize_replay.py": {
+    "public_path": "summarize_replay.py",
+    "sha256": "138f6d33a85b9af0724e25d211bdc6294279727bc5a7c6a7952467e03200e689"
+  }
+}

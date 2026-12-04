@@ -14,9 +14,9 @@ from replay_exact_a import RESERVATION, execute
 
 PANEL = Path("artifacts/issue-12757/atlas-sample")
 ROOT = PANEL / "replay"
-# The remainder of the additional 48 h is reserved for agent attempts.
-FILTER_BUDGET = 32 * 3600
-CONCURRENCY = 7  # one further slot is available for the concurrent solver smoke
+# The 96-hour expansion allowance includes filtering, staging and agent attempts.
+FILTER_BUDGET = 80 * 3600
+CONCURRENCY = 16
 
 
 def missing_setup(directory):

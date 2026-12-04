@@ -1,0 +1,22 @@
+# Source for the SWE-rebench V2-PRs experiment
+
+The experiment takes the upstream exact-A PRs in seeded order, packages their supplied verifier and reference fix, and measures how many can produce a test-based reward. The Atlas sample uses the qualified population.
+
+| Stage | Entry points | Execution at the December 4 checkpoint |
+| --- | --- | --- |
+| Source inventory and sampling | [Diagnosis counts](diagnosis_counts.py), [duplicate audit](run-files/duplicate-audit/count.py), [100-PR pilot draw](exact-a/freeze.py), [250-PR expansion](freeze_atlas_sample.py) | Both draws frozen |
+| Staging and packaging | [Viewer reader](fetch_atlas_rows.py), [Parquet fallback](run-files/atlas-sample/stage-missing.py), [one-core packager](package_atlas_sample.py) | All 250 expansion rows retrieved, 241 packaged |
+| Controls and resource comparison | [Trial runner](replay_exact_a.py), [one-core packaging](package_one_cpu.py), [matched provider usage](compare_one_cpu.py), [Lighthouse deadline diagnostic](run-files/atlas-sample/lighthouse-deadline/launch.py) | Pilot and matched resource comparison completed |
+| Expansion qualification | [Dispatcher](replay_atlas_sample.py), [concurrent processing of later packages](run-files/atlas-sample/fill-open-slots.py), [acceptance rule](atlas_qualification.py) | Expansion running with up to 16 sandboxes. Each PR gets an unchanged-checkout control and a reference-fix control. The expansion ceiling is 96 cumulative sandbox-hours, with up to 80 allocated to filtering. |
+| Coding-agent smoke test | [Original geopy runner](run-files/atlas-sample/agent-smoke/smoke_atlas_agent.py), [submission](run-files/atlas-sample/agent-smoke/submit.sh) | One GLM-5.3 attempt graded, reward 1 |
+| Atlas inventory | [Export qualified tasks](export_atlas_inputs.py), [freeze the Atlas sample](inventory_atlas_sample.py), [inventory launcher](run-files/atlas-sample/queue-inventory.sh) | Three tasks passed the inventory diagnostic. The 100-task panel awaits the completed draw. |
+| Difficulty | [Panel runner](run_atlas_difficulty.py), [solver](smoke_atlas_agent.py), [launcher and allowance](run-files/atlas-sample/queue-difficulty.sh) | Three tasks were materialized in the CPU preflight. The full panel is queued. |
+| Quality review | [Pinned reviewer and serving deadline](run-files/atlas-sample/quality-panel/review.py), [launcher](run-files/atlas-sample/queue-quality.sh) | CPU preflight passed. The full review is queued for the same frozen task IDs, on eight H100s for up to two hours. |
+
+## Reproduction inputs
+
+The [source manifest](source-manifest.json) lists original paths and SHA-256 digests for 107 scripts or historical script copies and four frozen inputs. It includes saved versions from the first two pilots. The public scripts use environment variables for deployment settings. The experiment's restricted artifact store holds a Git bundle of the original bytes under the experiment output root at `source/8da9615294533da4462701dfa3403f51566e7d807ee5d2f4adb42baec34005bc.bundle`. Its SHA-256 is the filename stem. Its Git commit is `4d8f4a99d141c702fa91d2eccac9bf6337a30400`. For exact historical task IDs, use those bytes: several importers include their own source text in the task ID.
+
+The [run files](run-files) mirror the layout expected under `artifacts/issue-12757/`. To inspect or reproduce a stage, work from a fresh Marin checkout and copy the required files under that directory. Control scripts use the [pinned converter](prepare_adapter.sh). The Atlas jobs fetch Marin revision `8a628d6e192db35fb2fee335174d29b5e940259f`. Bundled worker scripts appear in their submission directories so each worker can be inspected independently. Some monitoring scripts depend on a systemd user service or an existing control receipt.
+
+The public launchers expect an activated Marin environment, service credentials in the environment, and deployment-specific settings. Submit each Iris worker from its own small Git working directory containing only the worker scripts and intended inputs. Set `SUPPLEMENT_OUTPUT_ROOT` to the experiment storage prefix, `REVIEW_CLUSTER` to the intended Iris root cluster, and `IRIS_JOB_USER` to the rooted Iris user prefix. The default V6 reviewer accepts the reserved H100 cluster. The smoke launcher expects the packaged `geopy.tar.gz` alongside its worker script. Raw dataset rows, task bundles, trajectories and credentials are outside this source archive. One-off interactive shell commands were not recorded comprehensively.
