@@ -8,6 +8,7 @@ import dataclasses
 import json
 import logging
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
@@ -464,6 +465,8 @@ def stage_step(
     wandb_project: str = "snowball-ladder-lce-sft",
     replay_file: str = "replay_skew8.json",
     attention_implementation: str | None = None,
+    expert_axis_size: int = 1,
+    sft_data_config: Callable[[StagePlan, str], LmDataConfig] | None = None,
 ) -> ArtifactStep[LevanterCheckpoint]:
     stage_name = plan.stage if arm is None else f"{plan.stage}-{arm}"
     run_id = f"{rung.namespace.replace('/', '-')}-d{rung.width}-{stage_name}-{version}"
@@ -472,7 +475,7 @@ def stage_step(
         source_path = ctx.artifact_path(source)
         if source_step is not None:
             source_path = f"{source_path}/checkpoints/step-{source_step}"
-        mesh_axes = {"expert": 1, "context": context_axis_size}
+        mesh_axes = {"expert": expert_axis_size, "context": context_axis_size}
         if model_axis_size != 1:
             mesh_axes["model"] = model_axis_size
         trainer = TrainerConfig(
@@ -516,12 +519,17 @@ def stage_step(
         if plan.stage == Stage.SFT:
             return sft_train.GrugRunConfig(
                 **common,
-                data=sft_data(plan, stores_manifest, contamination, run_id, replay_file),
+                data=(
+                    sft_data(plan, stores_manifest, contamination, run_id, replay_file)
+                    if sft_data_config is None
+                    else sft_data_config(plan, run_id)
+                ),
                 trainer=sft_train.GrugTrainerConfig(
                     trainer=trainer,
                     data_start_step=plan.start_step,
                     max_data_epochs=1,
                     replica_axis_size=1,
+                    expert_axis_size=expert_axis_size,
                     context_axis_size=context_axis_size,
                     model_axis_size=model_axis_size,
                     z_loss_weight=1e-4,

@@ -1,0 +1,210 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Ablate the rebuilt PivotRL teacher trajectories in the Snowflake SFT stage (marin#12857).
+
+Both arms rerun the Snowflake SFT stage from the released lce-262k checkpoint for 240 updates of four
+262,144-token sequences, with the stage's recipe and schedule shape:
+
+- ``control``: the 10.05 SFT mix with its replay.
+- ``pivot50``: half the sequences from the same mix, half from the pivot trajectories.
+
+The baseline mix is apportioned over 480 sequences with whole per-component counts. ``pivot50`` draws
+those counts and ``control`` draws twice them, so the baseline composition is identical in both arms.
+480 pivot sequences are 98% of the pivot file's packed sequences, read once.
+"""
+
+import argparse
+import dataclasses
+import json
+import logging
+from enum import StrEnum
+
+import numpy as np
+from levanter.compat.hf_checkpoints import load_tokenizer
+from levanter.data.text.datasets import DatasetComponent, DatasetComponentBase, LmDataConfig, UrlDatasetSourceConfig
+from levanter.data.text.formats import TextLmDatasetFormat
+from marin.execution.artifact import Artifact
+from marin.execution.lazy import ArtifactStep, run
+from rigging.filesystem.storage_path import StoragePath
+from rigging.log_setup import configure_logging
+
+from experiments.grug_sft import special_token_lr
+from experiments.grug_sft.ladder import OVERTRAINED_RUNGS, SFT_FRACTION, Stage, StagePlan, stage_plans, stage_step
+from experiments.grug_sft.snowflake_contam import (
+    GPU_ATTENTION,
+    PLATFORM_INPUTS,
+    SOURCE_VERSION,
+    Platform,
+    PlatformInputs,
+    platform_resources,
+)
+from experiments.grug_sft.special_token_full_ab_grouped import MIX_PATH
+from experiments.grug_sft.special_token_lr import (
+    ANCHORS,
+    EXPECTED_ANCHOR_IDS,
+    _sft_components,
+    _store_info,
+    replay_components,
+)
+
+logger = logging.getLogger(__name__)
+NAMESPACE = "users/dml/pivot-ablation"
+WANDB_PROJECT = "pivot-ablation"
+WIDTH = 768
+STEPS = 240
+PIVOT_COMPONENT = "pivot/teacher-trajectories"
+# 7,154 documents, 121,396,524 tokens with the 2026.09.18 SFT tokenizer; they pack into about 488 sequences.
+PIVOT_URL = "s3://marin-us-east-02a/experiments/pivot-sft/2026-12-04/pivot.jsonl"
+# Mixture weights are normalized and truncated to whole counts per block, with the remainder given to the
+# largest component. This offset keeps every other component's product just above its whole count.
+COUNT_EPSILON = 1e-6
+
+
+class Arm(StrEnum):
+    CONTROL = "control"
+    PIVOT50 = "pivot50"
+
+
+def baseline_counts(
+    inputs: PlatformInputs, sequences: int
+) -> tuple[dict[str, DatasetComponentBase], dict[str, int]]:
+    """Apportion ``sequences`` draws over the 10.05 SFT mix and its replay by largest remainder."""
+    stores = {
+        name: _store_info(name, record)
+        for name, record in json.loads(StoragePath(inputs.stores_manifest).read_text()).items()
+    }
+    allocations = json.loads(MIX_PATH.read_text())["allocations_tokens"]
+    components, weights = _sft_components(stores, allocations, sft_fraction=SFT_FRACTION, block_size=sequences)
+    replay, replay_weights = replay_components(SFT_FRACTION, sequences, inputs.replay_file)
+    components.update(replay)
+    weights.update(replay_weights)
+    total = sum(weights.values())
+    targets = {name: weight / total * sequences for name, weight in weights.items()}
+    counts = {name: int(target) for name, target in targets.items()}
+    by_remainder = sorted(targets, key=lambda name: targets[name] % 1, reverse=True)
+    for name in by_remainder[: sequences - sum(counts.values())]:
+        counts[name] += 1
+    assert sum(counts.values()) == sequences and all(count > 0 for count in counts.values())
+    return components, counts
+
+
+def exact_weights(counts: dict[str, int]) -> dict[str, float]:
+    """Weights that Levanter's mixture turns into exactly ``counts`` draws per block."""
+    block_size = sum(counts.values())
+    largest = max(counts, key=counts.__getitem__)
+    weights = {name: count + COUNT_EPSILON for name, count in counts.items()}
+    weights[largest] = counts[largest] - COUNT_EPSILON * (len(counts) - 1)
+    # Mirror MixtureDataset._compute_expected_counts_per_block.
+    names = list(weights)
+    total = sum(weights.values())
+    planned = np.zeros(len(names), dtype=np.int32)
+    for index, name in enumerate(names):
+        planned[index] = weights[name] / total * block_size
+    planned[np.argmax(planned)] += block_size - planned.sum()
+    if dict(zip(names, planned.tolist(), strict=True)) != counts:
+        raise ValueError("Mixture rounding does not reproduce the planned per-component counts")
+    return weights
+
+
+def data_config(arm: Arm, inputs: PlatformInputs, plan: StagePlan, run_id: str) -> LmDataConfig:
+    block_size = plan.steps * plan.batch
+    components, counts = baseline_counts(inputs, block_size // 2)
+    if arm == Arm.CONTROL:
+        counts = {name: 2 * count for name, count in counts.items()}
+    else:
+        counts[PIVOT_COMPONENT] = block_size // 2
+        components[PIVOT_COMPONENT] = DatasetComponent(
+            source=UrlDatasetSourceConfig(train_urls=[PIVOT_URL]),
+            cache_dir=f"{PIVOT_URL.rsplit('/', 1)[0]}/cache/{run_id}",
+            format=TextLmDatasetFormat(),
+            pack=plan.context,
+        )
+    logger.info("Per-component sequence counts for %s: %s", arm, json.dumps(counts, sort_keys=True))
+    return LmDataConfig(
+        tokenizer=special_token_lr.TOKENIZER,
+        components=components,
+        train_weights=exact_weights(counts),
+        # Only the pivot component has a source; every other component has a prebuilt cache.
+        auto_build_caches=arm == Arm.PIVOT50,
+        shuffle=True,
+        block_cross_document_attention=True,
+        mixture_block_size=block_size,
+    )
+
+
+def arm_step(
+    arm: Arm,
+    *,
+    platform: Platform,
+    version: str,
+    gpu_nodes: int,
+    context_axis_size: int,
+    expert_axis_size: int,
+) -> ArtifactStep:
+    inputs = PLATFORM_INPUTS[platform]
+    rung = dataclasses.replace(OVERTRAINED_RUNGS[WIDTH], namespace=NAMESPACE)
+    plans = stage_plans(rung)
+    lce = next(plan for plan in plans if plan.stage == Stage.LCE_262K)
+    sft = next(plan for plan in plans if plan.stage == Stage.SFT)
+    plan = dataclasses.replace(sft, start_step=lce.end_step, steps=STEPS)
+    source = ArtifactStep.adopt(
+        f"users/held/snowball-overtrained/d{WIDTH}/lce-262k",
+        SOURCE_VERSION,
+        inputs.source_prefix.format(width=WIDTH),
+        kind=Artifact,
+    )
+    return stage_step(
+        rung,
+        plan,
+        source,
+        source_step=lce.end_step,
+        version=version,
+        resources=platform_resources(platform, tpu_type="v4-32", preemptible=False, gpu_nodes=gpu_nodes),
+        context_axis_size=context_axis_size,
+        model_axis_size=1,
+        stores_manifest=inputs.stores_manifest,
+        arm=arm.value,
+        wandb_project=WANDB_PROJECT,
+        replay_file=inputs.replay_file,
+        attention_implementation=GPU_ATTENTION if platform == Platform.GPU else None,
+        expert_axis_size=expert_axis_size,
+        sft_data_config=lambda stage_plan, run_id: data_config(arm, inputs, stage_plan, run_id),
+    )
+
+
+def main() -> None:
+    configure_logging(logging.INFO)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--arm", type=Arm, choices=list(Arm), required=True)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--platform", type=Platform, choices=list(Platform), default=Platform.GPU)
+    # The layout the d768 contamination arms ran on Reno: one 8-GPU node, context 2, expert 4.
+    parser.add_argument("--gpu-nodes", type=int, default=1)
+    parser.add_argument("--context-axis-size", type=int, default=2)
+    parser.add_argument("--expert-axis-size", type=int, default=4)
+    parser.add_argument("--run", action="store_true")
+    args = parser.parse_args()
+    inputs = PLATFORM_INPUTS[args.platform]
+    # The store records and the data config compare against and load this tokenizer.
+    special_token_lr.TOKENIZER = inputs.tokenizer
+    tokenizer = load_tokenizer(inputs.tokenizer)
+    anchors = tuple(tuple(tokenizer.encode(text, add_special_tokens=False)) for _, text in ANCHORS)
+    if anchors != EXPECTED_ANCHOR_IDS:
+        raise ValueError(f"Tokenizer semantic anchors changed: {anchors}")
+    handle = arm_step(
+        args.arm,
+        platform=args.platform,
+        version=args.version,
+        gpu_nodes=args.gpu_nodes,
+        context_axis_size=args.context_axis_size,
+        expert_axis_size=args.expert_axis_size,
+    )
+    handle.lower()
+    logger.info("Validated %s: %s", handle.name, handle.fingerprint())
+    if args.run:
+        run(handle, max_concurrent=1)
+
+
+if __name__ == "__main__":
+    main()
