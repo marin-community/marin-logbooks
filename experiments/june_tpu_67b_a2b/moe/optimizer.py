@@ -239,6 +239,10 @@ class GrugMoeMuonHConfig(OptimizerConfig):
     NS + a single-Frobenius hyperball over the whole ``(num_layers, hidden_dim)``
     slab — which doesn't correspond to a meaningful update for RMSNorm scales.
     Defaults to False to keep behaviour bit-equivalent to the unstacked path."""
+    expert_banks_to_adam: bool = False
+    """Route routed MoE expert banks (``expert_mlp`` weights) to Adam at ``adam_lr`` instead of muonh (marin#11858)."""
+    global_grad_norm: float | None = None
+    """Clip the whole gradient tree to this global norm before the per-group transforms."""
     schedule_num_train_steps_override: int | None = None
     """When set, the LR scheduler (warmup + decay span + min_lr_ratio anchor)
     is parameterized by this value instead of the trainer's ``num_train_steps``.
@@ -290,7 +294,14 @@ class GrugMoeMuonHConfig(OptimizerConfig):
                 "adamh": adamh_transform_at(learning_rate),
                 "adam": adam_transform_at(adam_lr),
             }
-            return optax.multi_transform(transforms, self.create_mask)
+            if self.expert_banks_to_adam:
+                # Expert-sharded banks need the same update resharding as muonh, or the Adam moments
+                # follow the unsharded gradient layout.
+                transforms["bank_adam"] = optax.chain(adam_transform_at(adam_lr), _match_named_update_sharding())
+            grouped = optax.multi_transform(transforms, self.create_mask)
+            if self.global_grad_norm:
+                return optax.chain(optax.clip_by_global_norm(self.global_grad_norm), grouped)
+            return grouped
 
         return optax.inject_hyperparams(optimizer)(
             learning_rate=learning_rate_schedule,
@@ -312,6 +323,8 @@ class GrugMoeMuonHConfig(OptimizerConfig):
                 return "adam"
             if "output_proj" in path_lower or "lm_head" in path_lower:
                 return "adamh"
+            if self.expert_banks_to_adam and ".expert_mlp." in path_lower:
+                return "bank_adam"
             # Optionally route stacked RMSNorm scales to adam instead of letting
             # them fall into the matrix bucket below.
             if self.rmsnorm_to_adam and ("rms_attn" in path_lower or "rms_mlp" in path_lower):

@@ -468,6 +468,8 @@ def stage_step(
     expert_axis_size: int = 1,
     sft_data_config: Callable[[StagePlan, str], LmDataConfig] | None = None,
     seed: int = 0,
+    optimizer: GrugMoeMuonHConfig | None = None,
+    sft_weights_only_init: bool = False,
 ) -> ArtifactStep[LevanterCheckpoint]:
     stage_name = plan.stage if arm is None else f"{plan.stage}-{arm}"
     run_id = f"{rung.namespace.replace('/', '-')}-d{rung.width}-{stage_name}-{version}"
@@ -513,7 +515,7 @@ def stage_step(
         )
         common = dict(
             model=model_config(rung, plan, attention_implementation),
-            optimizer=optimizer_config(rung, plan),
+            optimizer=optimizer or optimizer_config(rung, plan),
             resources=ctx.runtime_arg("resources"),
             eval=None,
         )
@@ -538,6 +540,7 @@ def stage_step(
                     special_token_lr_multiplier=math.sqrt(32),
                     reinitialize_token_ids=tuple(token for token, _ in ANCHORS),
                     reinitialize_token_anchors=EXPECTED_ANCHOR_IDS,
+                    sft_weights_only_init=sft_weights_only_init,
                 ),
             )
         return lce_train.GrugRunConfig(

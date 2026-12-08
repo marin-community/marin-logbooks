@@ -32,7 +32,15 @@ from rigging.filesystem.storage_path import StoragePath
 from rigging.log_setup import configure_logging
 
 from experiments.grug_sft import special_token_lr
-from experiments.grug_sft.ladder import OVERTRAINED_RUNGS, SFT_FRACTION, Stage, StagePlan, stage_plans, stage_step
+from experiments.grug_sft.ladder import (
+    OVERTRAINED_RUNGS,
+    SFT_FRACTION,
+    Stage,
+    StagePlan,
+    optimizer_config,
+    stage_plans,
+    stage_step,
+)
 from experiments.grug_sft.snowflake_contam import (
     GPU_ATTENTION,
     PLATFORM_INPUTS,
@@ -85,8 +93,26 @@ class Arm(StrEnum):
     PIVOT50 = "pivot50"
 
 
+class Recipe(StrEnum):
+    """SFT optimizer recipe.
+
+    ``lce-warm``: the Snowflake stage recipe; full restore of the lce-262k optimizer state, muonh expert banks,
+    stable LR with linear decay over the last 10% of updates, about 20% replay.
+    ``cold-bank-adam``: the Snowball recipe of marin#11858 (arm P3); fresh optimizer state over the lce-262k
+    weights, routed expert banks on Adam, one LR for every group, linear decay to 0.1x over all updates, global
+    gradient clip 1.0, 10% replay.
+    """
+
+    LCE_WARM = "lce-warm"
+    COLD_BANK_ADAM = "cold-bank-adam"
+
+
+COLD_BANK_ADAM_SFT_FRACTION = 0.9
+COLD_BANK_ADAM_GRAD_NORM = 1.0
+
+
 def baseline_counts(
-    inputs: PlatformInputs, sequences: int
+    inputs: PlatformInputs, sequences: int, sft_fraction: float
 ) -> tuple[dict[str, DatasetComponentBase], dict[str, int]]:
     """Apportion ``sequences`` draws over the 10.05 SFT mix and its replay by largest remainder."""
     stores = {
@@ -94,8 +120,8 @@ def baseline_counts(
         for name, record in json.loads(StoragePath(inputs.stores_manifest).read_text()).items()
     }
     allocations = json.loads(MIX_PATH.read_text())["allocations_tokens"]
-    components, weights = _sft_components(stores, allocations, sft_fraction=SFT_FRACTION, block_size=sequences)
-    replay, replay_weights = replay_components(SFT_FRACTION, sequences, inputs.replay_file)
+    components, weights = _sft_components(stores, allocations, sft_fraction=sft_fraction, block_size=sequences)
+    replay, replay_weights = replay_components(sft_fraction, sequences, inputs.replay_file)
     components.update(replay)
     weights.update(replay_weights)
     total = sum(weights.values())
@@ -126,9 +152,11 @@ def exact_weights(counts: dict[str, int]) -> dict[str, float]:
     return weights
 
 
-def data_config(arm: Arm, inputs: PlatformInputs, plan: StagePlan, run_id: str, pivot_url: str) -> LmDataConfig:
+def data_config(
+    arm: Arm, inputs: PlatformInputs, plan: StagePlan, run_id: str, pivot_url: str, sft_fraction: float
+) -> LmDataConfig:
     block_size = plan.steps * plan.batch
-    components, counts = baseline_counts(inputs, block_size // 2)
+    components, counts = baseline_counts(inputs, block_size // 2, sft_fraction)
     if arm == Arm.CONTROL:
         counts = {name: 2 * count for name, count in counts.items()}
     else:
@@ -165,22 +193,34 @@ def arm_step(
     steps: int = STEPS,
     pivot_url: str = PIVOT_URL,
     tag: str = "",
-    lr_multiplier: float = 1.0,
+    recipe: Recipe = Recipe.LCE_WARM,
+    learning_rate: float | None = None,
+    wandb_project: str = WANDB_PROJECT,
 ) -> ArtifactStep:
     inputs = PLATFORM_INPUTS[platform]
     rung = dataclasses.replace(OVERTRAINED_RUNGS[width], namespace=NAMESPACE)
     plans = stage_plans(rung)
     lce = next(plan for plan in plans if plan.stage == Stage.LCE_262K)
     sft = next(plan for plan in plans if plan.stage == Stage.SFT)
-    plan = dataclasses.replace(
-        sft,
-        start_step=lce.end_step,
-        steps=steps,
-        learning_rate=sft.learning_rate * lr_multiplier,
-        adam_lr=sft.adam_lr * lr_multiplier,
-    )
-    if lr_multiplier != 1.0:
-        tag = f"{tag}-lr{lr_multiplier:g}x"
+    plan = dataclasses.replace(sft, start_step=lce.end_step, steps=steps)
+    if learning_rate is not None:
+        plan = dataclasses.replace(plan, learning_rate=learning_rate, adam_lr=learning_rate)
+        tag = f"{tag}-lr{learning_rate:g}"
+    optimizer = None
+    sft_fraction = SFT_FRACTION
+    if recipe == Recipe.COLD_BANK_ADAM:
+        if learning_rate is None:
+            raise ValueError("The cold-bank-adam recipe needs an explicit learning rate")
+        # A weights-only start restarts the step counter, so the run's own steps begin at 0.
+        plan = dataclasses.replace(plan, start_step=0)
+        optimizer = dataclasses.replace(
+            optimizer_config(rung, plan),
+            decay=plan.steps,
+            expert_banks_to_adam=True,
+            global_grad_norm=COLD_BANK_ADAM_GRAD_NORM,
+        )
+        sft_fraction = COLD_BANK_ADAM_SFT_FRACTION
+        tag = f"-{recipe.value}{tag}"
     source = ArtifactStep.adopt(
         f"users/held/snowball-overtrained/d{width}/lce-262k",
         SOURCE_VERSION,
@@ -199,12 +239,16 @@ def arm_step(
         stores_manifest=inputs.stores_manifest,
         # Seed 0 keeps the original arm names; other seeds change data order and draws.
         arm=f"{arm.value}{tag}" if seed == 0 else f"{arm.value}{tag}-seed{seed}",
-        wandb_project=WANDB_PROJECT,
+        wandb_project=wandb_project,
         replay_file=inputs.replay_file,
         attention_implementation=GPU_ATTENTION if platform == Platform.GPU else None,
         expert_axis_size=expert_axis_size,
-        sft_data_config=lambda stage_plan, run_id: data_config(arm, inputs, stage_plan, run_id, pivot_url),
+        sft_data_config=lambda stage_plan, run_id: data_config(
+            arm, inputs, stage_plan, run_id, pivot_url, sft_fraction
+        ),
         seed=seed,
+        optimizer=optimizer,
+        sft_weights_only_init=recipe == Recipe.COLD_BANK_ADAM,
     )
 
 
@@ -224,8 +268,10 @@ def main() -> None:
     parser.add_argument("--steps", type=int, default=STEPS)
     parser.add_argument("--pivot-url", default=PIVOT_URL)
     parser.add_argument("--tag", default="", help="Suffix for the arm name, to keep variants' outputs apart.")
-    # Scales the stage's Muon and Adam learning rates together; non-unit values add "-lr{m}x" to the arm name.
-    parser.add_argument("--lr-multiplier", type=float, default=1.0)
+    parser.add_argument("--recipe", type=Recipe, choices=list(Recipe), default=Recipe.LCE_WARM)
+    # Sets every optimizer group's peak LR and adds "-lr{value}" to the arm name; default is the rung's stage LR.
+    parser.add_argument("--learning-rate", type=float, default=None)
+    parser.add_argument("--wandb-project", default=WANDB_PROJECT)
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args()
     inputs = PLATFORM_INPUTS[args.platform]
@@ -247,7 +293,9 @@ def main() -> None:
         steps=args.steps,
         pivot_url=args.pivot_url,
         tag=args.tag,
-        lr_multiplier=args.lr_multiplier,
+        recipe=args.recipe,
+        learning_rate=args.learning_rate,
+        wandb_project=args.wandb_project,
     )
     handle.lower()
     logger.info("Validated %s: %s", handle.name, handle.fingerprint())

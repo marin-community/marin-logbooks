@@ -700,6 +700,14 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                     mesh=mesh,
                     load_ema=config.trainer.ema_beta is not None,
                 )
+                if config.trainer.reinitialize_token_ids:
+                    state = reinitialize_token_rows(
+                        state, config.trainer.reinitialize_token_ids, config.trainer.reinitialize_token_anchors
+                    )
+                    logger.info(
+                        "Reinitialized %d LM-head special-token rows on a weights-only start",
+                        len(config.trainer.reinitialize_token_ids),
+                    )
         elif config.trainer.reinitialize_token_ids:
             if trainer.initialize_from is None or config.trainer.ema_beta is not None:
                 raise ValueError("Token reinitialization requires a base checkpoint and no EMA")
