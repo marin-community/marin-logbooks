@@ -146,13 +146,22 @@ def arm_step(
     steps: int = STEPS,
     pivot_url: str = PIVOT_URL,
     tag: str = "",
+    lr_multiplier: float = 1.0,
 ) -> ArtifactStep:
     inputs = PLATFORM_INPUTS[platform]
     rung = dataclasses.replace(OVERTRAINED_RUNGS[width], namespace=NAMESPACE)
     plans = stage_plans(rung)
     lce = next(plan for plan in plans if plan.stage == Stage.LCE_262K)
     sft = next(plan for plan in plans if plan.stage == Stage.SFT)
-    plan = dataclasses.replace(sft, start_step=lce.end_step, steps=steps)
+    plan = dataclasses.replace(
+        sft,
+        start_step=lce.end_step,
+        steps=steps,
+        learning_rate=sft.learning_rate * lr_multiplier,
+        adam_lr=sft.adam_lr * lr_multiplier,
+    )
+    if lr_multiplier != 1.0:
+        tag = f"{tag}-lr{lr_multiplier:g}x"
     source = ArtifactStep.adopt(
         f"users/held/snowball-overtrained/d{width}/lce-262k",
         SOURCE_VERSION,
@@ -196,6 +205,8 @@ def main() -> None:
     parser.add_argument("--steps", type=int, default=STEPS)
     parser.add_argument("--pivot-url", default=PIVOT_URL)
     parser.add_argument("--tag", default="", help="Suffix for the arm name, to keep variants' outputs apart.")
+    # Scales the stage's Muon and Adam learning rates together; non-unit values add "-lr{m}x" to the arm name.
+    parser.add_argument("--lr-multiplier", type=float, default=1.0)
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args()
     inputs = PLATFORM_INPUTS[args.platform]
@@ -217,6 +228,7 @@ def main() -> None:
         steps=args.steps,
         pivot_url=args.pivot_url,
         tag=args.tag,
+        lr_multiplier=args.lr_multiplier,
     )
     handle.lower()
     logger.info("Validated %s: %s", handle.name, handle.fingerprint())
