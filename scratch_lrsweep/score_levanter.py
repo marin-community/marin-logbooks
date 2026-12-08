@@ -11,6 +11,7 @@ Usage: python -m scratch_lrsweep.score_levanter --width W --checkpoint s3://.../
 
 import argparse
 import csv
+import dataclasses
 import io
 import json
 import logging
@@ -39,6 +40,7 @@ from scratch_lrsweep.score_loss import BOS, assistant_mask
 logger = logging.getLogger(__name__)
 
 PAD_SEGMENT = -1
+DROPLESS_CAPACITY_FACTOR = 4.0
 MIXED_PRECISION = jmp.get_policy("params=float32,compute=bfloat16,output=bfloat16")
 
 
@@ -68,10 +70,11 @@ def pack(lengths: list[int], row_len: int) -> list[list[int]]:
     return rows
 
 
-def load_model(width: int, checkpoint: str, mesh) -> Transformer:
+def load_model(width: int, checkpoint: str, mesh, capacity_factor: float) -> Transformer:
     rung = OVERTRAINED_RUNGS[width]
     plan = next(p for p in stage_plans(rung) if p.stage == Stage.SFT)
     config = model_config(rung, plan, GPU_ATTENTION)
+    config = dataclasses.replace(config, capacity_factor=capacity_factor)
     shape = jax.eval_shape(lambda: MIXED_PRECISION.cast_to_param(Transformer.init(config, key=jax.random.PRNGKey(0))))
     num_moe = sum(1 for b in shape.blocks if isinstance(b, Block) and b.mlp is not None)
     exemplar = {"params": shape, "pending_qb_betas": jax.ShapeDtypeStruct((num_moe, config.num_experts), jnp.float32)}
@@ -90,6 +93,11 @@ def main() -> None:
     parser.add_argument("--out", required=True)
     parser.add_argument("--context-axis-size", type=int, default=2)
     parser.add_argument("--expert-axis-size", type=int, default=4)
+    # Training drops tokens past expert capacity (factor 1.0). Held-out loss scores the dropless model, as vLLM
+    # serves it: at 4.0 the d512 scores match vLLM to 5e-4 per set, while 1.0 reads 0.039 nats higher.
+    parser.add_argument("--capacity-factor", type=float, default=DROPLESS_CAPACITY_FACTOR)
+    # Diagnostic: one document per row instead of packing.
+    parser.add_argument("--one-doc-per-row", action="store_true")
     args = parser.parse_args()
     configure_coreweave_s3()
 
@@ -103,7 +111,7 @@ def main() -> None:
 
     rung = OVERTRAINED_RUNGS[args.width]
     row_len = next(p for p in stage_plans(rung) if p.stage == Stage.SFT).context
-    rows = pack([len(x) for x in ids], row_len)
+    rows = [[i] for i in range(len(ids))] if args.one_doc_per_row else pack([len(x) for x in ids], row_len)
     mesh = compact_grug_mesh(expert_axis_size=args.expert_axis_size, context_axis_size=args.context_axis_size)
     batch_rows = int(np.prod([mesh.shape[a] for a in _BATCH_AXES if a in mesh.shape]))
     rows += [[] for _ in range(-len(rows) % batch_rows)]
@@ -115,7 +123,7 @@ def main() -> None:
     sharding = NamedSharding(mesh, P(_BATCH_AXES, None))
 
     with set_mesh(mesh):
-        model = load_model(args.width, args.checkpoint, mesh)
+        model = load_model(args.width, args.checkpoint, mesh, args.capacity_factor)
 
         @jax.jit
         def per_token_loss(model: Transformer, tokens: jax.Array, segments: jax.Array) -> jax.Array:
