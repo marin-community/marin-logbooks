@@ -18,7 +18,9 @@ import argparse
 import dataclasses
 import json
 import logging
+import os
 from enum import StrEnum
+from pathlib import Path
 
 import numpy as np
 from levanter.compat.hf_checkpoints import load_tokenizer
@@ -59,6 +61,23 @@ PIVOT_URL = "s3://marin-us-east-02a/experiments/pivot-sft/2026-12-04/pivot.jsonl
 # Mixture weights are normalized and truncated to whole counts per block, with the remainder given to the
 # largest component. This offset keeps every other component's product just above its whole count.
 COUNT_EPSILON = 1e-6
+
+
+# The CoreWeave hub mounts each task's minted storage keys here. This branch's Iris client predates secret
+# forwarding, so child jobs receive them only through the parent's job environment.
+SECRETS_DIR = Path("/run/rigging/secrets")
+STORAGE_SECRET_NAMES = ("CW_KEY_ID", "CW_KEY_SECRET")
+
+
+def forward_storage_secrets_to_children() -> None:
+    """Add this task's mounted CoreWeave keys to the job environment that child jobs inherit."""
+    if not all((SECRETS_DIR / name).is_file() for name in STORAGE_SECRET_NAMES):
+        return
+    job_env = json.loads(os.environ.get("IRIS_JOB_ENV") or "{}")
+    for name in STORAGE_SECRET_NAMES:
+        job_env[name] = (SECRETS_DIR / name).read_text().strip()
+    os.environ["IRIS_JOB_ENV"] = json.dumps(job_env)
+    logger.info("Forwarding mounted storage keys to child jobs")
 
 
 class Arm(StrEnum):
@@ -233,6 +252,7 @@ def main() -> None:
     handle.lower()
     logger.info("Validated %s: %s", handle.name, handle.fingerprint())
     if args.run:
+        forward_storage_secrets_to_children()
         run(handle, max_concurrent=1)
 
 
