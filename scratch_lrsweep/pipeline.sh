@@ -1,5 +1,6 @@
 #!/bin/bash
-# Usage: pipeline.sh <width> <arm dir> <version> <final step> <training job> <label>
+# Usage: pipeline.sh <width> <arm dir> <version> <final step> <training job or -> <label>
+# A "-" training job skips the wait; CKPT overrides the checkpoint path (used to score the untuned base).
 # Waits for one Snowflake SFT run, exports its final checkpoint to HF, serves it on two H100x1 vLLM replicas,
 # scores the held-out 10.05 documents (pivot-ablation docs_v2.jsonl), and stops the servers.
 # Every Iris call holds one lock so parallel drivers do not exhaust local memory.
@@ -13,7 +14,7 @@ LOCK=$TMP/iris.lock
 OWNER=/david.lundgren@openathena.ai
 CL=cw-us-east-02a
 OUT=s3://marin-us-east-02a/marin/experiments/snowflake-lr-sweep
-ckpt=s3://marin-us-east-02a/marin/users/dml/pivot-ablation/d$w/$arm/$version/checkpoints/step-$step
+ckpt=${CKPT:-s3://marin-us-east-02a/marin/users/dml/pivot-ablation/d$w/$arm/$version/checkpoints/step-$step}
 id=d$w-${arm#sft-}-$version
 id=${id//./-}
 hf=$OUT/hf/$id
@@ -34,8 +35,10 @@ wait_job() {
 }
 urls() { iris endpoints list "$1" 2>/dev/null | awk -v r="$1" 'index($1, r) > 0 {print $4}' | grep -E '^https?://' | paste -sd, -; }
 
-s=$(wait_job "$train_job"); log "train $s"
-[ "$s" = succeeded ] || exit 1
+if [ "$train_job" != - ]; then
+  s=$(wait_job "$train_job"); log "train $s"
+  [ "$s" = succeeded ] || exit 1
+fi
 
 cd "$WT"
 for attempt in 1 2; do
