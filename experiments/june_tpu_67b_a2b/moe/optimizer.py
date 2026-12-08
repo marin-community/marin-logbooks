@@ -295,9 +295,11 @@ class GrugMoeMuonHConfig(OptimizerConfig):
                 "adam": adam_transform_at(adam_lr),
             }
             if self.expert_banks_to_adam:
-                # Expert-sharded banks need the same update resharding as muonh, or the Adam moments
-                # follow the unsharded gradient layout.
-                transforms["bank_adam"] = optax.chain(adam_transform_at(adam_lr), _match_named_update_sharding())
+                # Expert-bank gradients leave the shard_map transpose unsharded. Reshard them to the parameter
+                # layout before Adam, or the moments and updates are materialized whole on every device.
+                transforms["bank_adam"] = optax.chain(
+                    _match_named_update_sharding(), adam_transform_at(adam_lr), _match_named_update_sharding()
+                )
             grouped = optax.multi_transform(transforms, self.create_mask)
             if self.global_grad_norm:
                 return optax.chain(optax.clip_by_global_norm(self.global_grad_norm), grouped)
