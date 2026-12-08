@@ -27,9 +27,12 @@ iris() { flock -x "$LOCK" timeout 300 "$IRIS" "$@"; }
 log() { echo "$(date -u +%T) $label: $*"; }
 state() { iris job list --prefix "$1" --limit 50 2>/dev/null | awk -v j="$1" '$1==j {print $2}' | head -1; }
 wait_job() {
+  missing=0
   while true; do
     s=$(state "$1")
     case "$s" in succeeded|failed|killed|worker_failed|unschedulable) echo "$s"; return;; esac
+    # A job that never appears was not submitted.
+    if [ -z "$s" ]; then missing=$((missing + 1)); [ $missing -ge 5 ] && { echo missing; return; }; else missing=0; fi
     sleep 60
   done
 }
@@ -69,7 +72,7 @@ log "endpoints up: $u"
 cd "$WT"
 for attempt in 1 2 3; do
   job=lrsweep-loss-$id-a$attempt
-  iris job run --no-wait --target-cluster $CL --priority interactive --cpu 4 --memory 16g \
+  iris job run --no-wait --target-cluster $CL --priority interactive --cpu 4 --memory 16g --enable-extra-resources \
     --job-name $job -- python -m scratch_lrsweep.score_loss --label $label --urls "$(urls /serve/lrs-$id-r)" \
     --docs s3://marin-us-east-02a/marin/experiments/pivot-ablation/loss-eval/docs_v2.jsonl \
     --tokenizer s3://marin-us-east-02a/marin/grug_sft/tokenizer/2026.09.18/tokenizer.json \
