@@ -302,7 +302,10 @@ class GrugMoeMuonHConfig(OptimizerConfig):
                 )
             grouped = optax.multi_transform(transforms, self.create_mask)
             if self.global_grad_norm:
-                return optax.chain(optax.clip_by_global_norm(self.global_grad_norm), grouped)
+                # Reshard first: clipping the raw (unsharded) expert-bank gradients materializes them whole.
+                return optax.chain(
+                    _match_named_update_sharding(), optax.clip_by_global_norm(self.global_grad_norm), grouped
+                )
             return grouped
 
         return optax.inject_hyperparams(optimizer)(
