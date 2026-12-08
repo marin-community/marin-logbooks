@@ -673,10 +673,11 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                 ema_beta=config.trainer.ema_beta,
             )
 
-        # A full checkpoint supplies every array; avoid materializing a throwaway model.
+        # A full checkpoint supplies every array; avoid materializing a throwaway model. A weights-only start
+        # keeps the fresh optimizer state, so it needs the concrete one.
         state = (
             eqx.filter_eval_shape(_init_state, model_key)
-            if config.trainer.reinitialize_token_ids
+            if config.trainer.reinitialize_token_ids and not config.trainer.sft_weights_only_init
             else _init_state(model_key)
         )
 
