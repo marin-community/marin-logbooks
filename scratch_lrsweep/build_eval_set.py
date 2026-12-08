@@ -6,7 +6,10 @@ replays the real ``LmDataConfig.train_sets`` shuffle and ``MixtureDataset`` assi
 items are ``(cache path, sequence index)``, then maps packed sequences to document ranges and flat replay sequences
 to token windows.
 
-Usage: python scratch_lrsweep/build_eval_set.py --out s3://.../docs_v3.jsonl
+Each row carries the cached ``input_ids`` exactly as stored (BOS and EOS included) next to decoded ``text``. The caches
+store no loss mask, so rows have none.
+
+Usage: python scratch_lrsweep/build_eval_set.py --out s3://.../docs_v4.jsonl
 """
 
 import argparse
@@ -51,7 +54,9 @@ from experiments.grug_sft.special_token_full_ab_grouped import MIX_PATH
 logger = logging.getLogger(__name__)
 
 CONTEXT = 262144
-MIN_TOKENS, MAX_TOKENS = 300, 60_000
+MIN_TOKENS, MAX_TOKENS = 300, CONTEXT
+# Lengths reported for the eligible population, to show what the earlier serving caps cut.
+LENGTH_THRESHOLDS = (16_384, 60_000, 131_072)
 SFT_FLOOR_DOCS = 4
 SFT_PROPORTIONAL_DOCS = 1400
 REPLAY_DOCS = 250
@@ -221,6 +226,13 @@ def decode(tokenizer, ids: np.ndarray) -> str:
     return text[:-1] if text.endswith(" ") else text
 
 
+def length_profile(lengths: np.ndarray) -> dict[str, int]:
+    eligible = lengths[lengths >= MIN_TOKENS]
+    profile = {"eligible": len(eligible)}
+    profile.update({f"over_{t}": int((eligible > t).sum()) for t in LENGTH_THRESHOLDS})
+    return profile
+
+
 def flat_document_ends(store: FlatStore) -> np.ndarray:
     """End token of every document in the cache's flat stream; document i starts at ends[i - 1] (0 for i = 0)."""
     offsets = store.cache._ensure_flat_field_offsets("input_ids")
@@ -269,7 +281,14 @@ def main() -> None:
         run_stats[run.label] = {"sequences": len(items), "sft_documents": sum(map(len, docs.values()))}
         logger.info("%s: %s", run.label, run_stats[run.label])
 
-    rows = []
+    out = fsspec.open(args.out, "w").open()
+    rows = []  # row metadata only; ids and text stream to ``out``
+    length_table = {}
+
+    def emit(row: dict, ids: np.ndarray) -> None:
+        out.write(json.dumps({**row, "text": decode(tokenizer, ids), "input_ids": ids.tolist()}, ensure_ascii=False) + "\n")
+        rows.append(row)
+
     sft_weights = {name: tokens / sum(allocations.values()) for name, tokens in allocations.items()}
     sft_quota = quotas(sft_weights, SFT_PROPORTIONAL_DOCS, SFT_FLOOR_DOCS)
     shortfalls = {}
@@ -278,6 +297,7 @@ def main() -> None:
         store = stores[path]
         assert isinstance(store, PackedStore)
         rng = np.random.default_rng(int(hashlib.sha256(f"{SEED}/{name}".encode()).hexdigest()[:16], 16))
+        length_table[f"sft/{name}"] = length_profile(store.lengths)
         eligible = np.flatnonzero((store.lengths >= MIN_TOKENS) & (store.lengths <= MAX_TOKENS))
         picked = [int(d) for d in rng.permutation(eligible) if int(d) not in used_docs[path]][:quota]
         if len(picked) < quota:
@@ -286,7 +306,7 @@ def main() -> None:
         for doc, ids in zip(picked, cache.get_batch_sync(picked)):
             ids = np.asarray(ids["input_ids"])
             weight = COLD_BANK_ADAM_SFT_FRACTION * sft_weights[name] / len(picked)
-            rows.append({"set": f"sft/{name}", "id": f"{name}/{doc}", "text": decode(tokenizer, ids), "tokens": len(ids), "weight": weight})
+            emit({"set": f"sft/{name}", "id": f"{name}/{doc}", "tokens": len(ids), "weight": weight}, ids)
 
     replay_weights = {name: record["weight"] for name, record in replay.items()}
     replay_total = sum(replay_weights.values())
@@ -296,6 +316,7 @@ def main() -> None:
         store = stores[path]
         assert isinstance(store, FlatStore)
         ends = flat_document_ends(store)
+        length_table[f"replay/{name}"] = length_profile(np.diff(ends, prepend=0))
         rng = random.Random(f"{SEED}/{name}")
         picked, tries = [], 0
         while len(picked) < quota and tries < 50 * quota:
@@ -312,17 +333,17 @@ def main() -> None:
         for doc, ids in zip(picked, store.cache.get_batch_sync(picked)):
             ids = np.asarray(ids["input_ids"])
             weight = (1 - COLD_BANK_ADAM_SFT_FRACTION) * replay_weights[name] / replay_total / len(picked)
-            rows.append({"set": f"replay/{name}", "id": f"{path}/{doc}", "text": decode(tokenizer, ids), "tokens": len(ids), "weight": weight})
+            emit({"set": f"replay/{name}", "id": f"{path}/{doc}", "tokens": len(ids), "weight": weight}, ids)
 
-    with fsspec.open(args.out, "w") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    out.close()
     tokens = np.array([row["tokens"] for row in rows])
     summary = {
         "out": args.out,
         "documents": len(rows),
         "tokens": int(tokens.sum()),
         "token_quantiles": {q: int(np.quantile(tokens, q)) for q in (0.5, 0.9, 0.99, 1.0)},
+        "documents_over": {t: int((tokens > t).sum()) for t in LENGTH_THRESHOLDS},
+        "tokens_over": {t: int(tokens[tokens > t].sum()) for t in LENGTH_THRESHOLDS},
         "sft_documents": sum(row["set"].startswith("sft/") for row in rows),
         "replay_documents": sum(row["set"].startswith("replay/") for row in rows),
         "sources": len({row["set"] for row in rows}),
@@ -330,6 +351,14 @@ def main() -> None:
         "excluded_sft_documents": sum(map(len, used_docs.values())),
         "excluded_replay_windows": sum(map(len, used_windows.values())),
         "runs": run_stats,
+        "length_thresholds": LENGTH_THRESHOLDS,
+        "eligible_length_profile": {
+            "sft_total": {k: sum(v[k] for n, v in length_table.items() if n.startswith("sft/")) for k in next(iter(length_table.values()))},
+            "replay_sampled_caches_total": {
+                k: sum(v[k] for n, v in length_table.items() if n.startswith("replay/")) for k in next(iter(length_table.values()))
+            },
+            "per_source": length_table,
+        },
     }
     with fsspec.open(args.out.removesuffix(".jsonl") + ".summary.json", "w") as handle:
         handle.write(json.dumps(summary, indent=1))
