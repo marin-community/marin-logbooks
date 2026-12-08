@@ -2,7 +2,7 @@
 # Usage: pipeline.sh <width> <arm dir> <version> <final step> <training job or -> <label>
 # A "-" training job skips the wait; CKPT overrides the checkpoint path (used to score the untuned base).
 # Waits for one Snowflake SFT run, exports its final checkpoint to HF, serves it on two H100x1 vLLM replicas,
-# scores the held-out 10.05 documents (pivot-ablation docs_v2.jsonl), and stops the servers.
+# scores the held-out 10.05 documents (the sft1005 sets of the pivot-ablation docs_v2.jsonl), and stops the servers.
 # Every Iris call holds one lock so parallel drivers do not exhaust local memory.
 set -u
 w=$1 arm=$2 version=$3 step=$4 train_job=$5 label=$6
@@ -71,10 +71,10 @@ log "endpoints up: $u"
 
 cd "$WT"
 for attempt in 1 2 3; do
-  job=lrsweep-loss-$id-a$attempt
+  job=lrsweep-l1005-$id-a$attempt
   iris job run --no-wait --target-cluster $CL --priority interactive --cpu 4 --memory 16g --enable-extra-resources \
     --job-name $job -- python -m scratch_lrsweep.score_loss --label $label --urls "$(urls /serve/lrs-$id-r)" \
-    --docs s3://marin-us-east-02a/marin/experiments/pivot-ablation/loss-eval/docs_v2.jsonl \
+    --docs $OUT/loss-eval/docs_sft1005.jsonl \
     --tokenizer s3://marin-us-east-02a/marin/grug_sft/tokenizer/2026.09.18/tokenizer.json \
     --out $OUT/loss-eval --concurrency 16 >/dev/null 2>&1
   s=$(wait_job $OWNER/$job); log "loss attempt $attempt $s"
