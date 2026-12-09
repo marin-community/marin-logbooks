@@ -65,7 +65,7 @@ from marinskyrl.distillation import (
 )
 from skyrl_train.objective.teacher import teacher_advantages
 from skyrl_train.config.placement_geometry import num_rollout_gpus
-from skyrl_train.objective.score_centering import collate_score_centering
+from skyrl_train.objective.score_centering import collate_score_centering, score_centering_metrics
 from skyrl_train.config.ftpo import FTPOBoundary, ftpo_config
 from skyrl_train.closure_training import (
     boundary_route_metrics,
@@ -124,7 +124,7 @@ from skyrl_train.utils.trainer_utils import (
 from skyrl_train.utils.utils import configure_ray_worker_logging, policy_per_gpu_bundles_enabled, policy_force_cvd_mask_enabled
 from skyrl_train.config.driver_validation import moe_router_replay_requested
 
-from skyrl_train.config.objective_spec import rollout_logprobs_required
+from skyrl_train.config.objective_spec import rollout_logprobs_required, score_centering_tis_cap
 from skyrl_train.utils.algorithm_registry import PolicyLossRegistry
 from skyrl_train.metric_names import PROMPTS_DROPPED_TOO_LONG_METRIC
 from skyrl_train.evaluation_profiles import (
@@ -1752,6 +1752,20 @@ class RayPPOTrainer:
         with Timer("compute_advantages_and_returns", self.all_timings):
             training_input = self.compute_advantages(training_input)
             training_input = self.finalize_advantages_for_training(training_input)
+
+        if "score_old_logprobs" in training_input:
+            algorithm = self.cfg.trainer.algorithm
+            self.all_metrics.update(
+                score_centering_metrics(
+                    training_input["score_old_logprobs"],
+                    training_input["score_behavior_logprobs"],
+                    training_input["advantages"],
+                    training_input["loss_mask"],
+                    tis_cap=score_centering_tis_cap(algorithm),
+                    eps_clip_low=algorithm.eps_clip_low,
+                    eps_clip_high=algorithm.eps_clip_high,
+                )
+            )
 
         if self.cfg.trainer.dump_data_batch:
             if step_wall is not None:

@@ -174,3 +174,39 @@ def collate_score_centering(
     if not torch.allclose(scores[matched], expected[matched], rtol=0, atol=1e-4):
         raise ValueError("behavior top-k and sampled-token logprobs disagree for the same token IDs")
     return {"score_topk_indices": indices, "score_behavior_logprobs": behavior}
+
+
+def score_centering_metrics(
+    old_topk_logprobs: torch.Tensor,
+    behavior_topk_logprobs: torch.Tensor,
+    advantages: torch.Tensor,
+    loss_mask: torch.Tensor,
+    *,
+    tis_cap: float,
+    eps_clip_low: float,
+    eps_clip_high: float,
+) -> dict[str, float]:
+    """Summarize one batch's heads and its correction before optimization, where current equals old."""
+    valid = loss_mask.to(torch.bool)
+    old = old_topk_logprobs[valid].float().unsqueeze(0)
+    behavior = behavior_topk_logprobs[valid].float().unsqueeze(0)
+    behavior_mass = behavior.exp().sum(-1)
+    old_mass = old.exp().sum(-1)
+    terms = ppo_tis_score_centering_correction(
+        old,
+        old,
+        behavior,
+        advantages[valid].float().unsqueeze(0),
+        torch.ones(old.shape[:2], dtype=torch.bool),
+        tis_cap=tis_cap,
+        eps_clip_low=eps_clip_low,
+        eps_clip_high=eps_clip_high,
+    )
+    return {
+        "score_centering/head_tokens": float(old.shape[1]),
+        "score_centering/behavior_head_mass_mean": behavior_mass.mean().item(),
+        "score_centering/behavior_head_mass_min": behavior_mass.min().item(),
+        "score_centering/old_head_mass_mean": old_mass.mean().item(),
+        "score_centering/coefficient_l1_mean": terms.head_coefficients.abs().sum(-1).mean().item(),
+        "score_centering/correction_abs_mean": terms.loss.abs().mean().item(),
+    }

@@ -1,9 +1,10 @@
 """Behavior evidence survives the learner boundary."""
 
 import numpy as np
+import pytest
 import torch
 
-from skyrl_train.objective.score_centering import collate_score_centering
+from skyrl_train.objective.score_centering import collate_score_centering, score_centering_metrics
 from skyrl_train.training_batch import TrainingBatchIterator, TrainingInputBatch
 
 
@@ -64,3 +65,13 @@ def test_score_evidence_survives_collation_serialization_and_microbatching(tmp_p
             torch.testing.assert_close(
                 getattr(experience, name), expected[row : row + 1], atol=0, rtol=0, equal_nan=True
             )
+
+
+def test_metrics_report_head_mass_and_zero_correction_on_policy():
+    head = torch.log(torch.tensor([[[0.5, 0.3], [0.6, 0.2]]]))
+    metrics = score_centering_metrics(
+        head, head, torch.tensor([[1.0, -1.0]]), torch.tensor([[1, 1]]), tis_cap=2.0, eps_clip_low=0.2, eps_clip_high=0.2
+    )
+    assert metrics["score_centering/head_tokens"] == 2.0
+    assert metrics["score_centering/behavior_head_mass_mean"] == pytest.approx(0.8)
+    assert metrics["score_centering/correction_abs_mean"] == pytest.approx(0.0, abs=1e-6)
