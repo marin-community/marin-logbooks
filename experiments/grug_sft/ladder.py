@@ -262,12 +262,19 @@ def model_config(rung: Rung, plan: StagePlan, attention_implementation: str | No
     )
 
 
+def heuristic_optimizer_config(rung: Rung, plan: StagePlan) -> GrugMoeMuonHConfig:
+    """The rung's heuristic MuonH config at the plan's batch and context: the constants the LCE stages train with."""
+    return MoeMuonHHeuristic().build_muonh_config(plan.batch, float(rung.pretrain_tokens), rung.width, seq_len=plan.context)
+
+
 def optimizer_config(rung: Rung, plan: StagePlan) -> GrugMoeMuonHConfig:
     # On unstacked models RMSNorm scales are already 1D and route to Adam.
-    base = MoeMuonHHeuristic().build_muonh_config(
-        plan.batch, float(rung.pretrain_tokens), rung.width, seq_len=plan.context
+    base = dataclasses.replace(
+        heuristic_optimizer_config(rung, plan),
+        learning_rate=plan.learning_rate,
+        adam_lr=plan.adam_lr,
+        rmsnorm_to_adam=True,
     )
-    base = dataclasses.replace(base, learning_rate=plan.learning_rate, adam_lr=plan.adam_lr, rmsnorm_to_adam=True)
     if plan.stage == Stage.MIGRATE:
         return base
     if plan.stage == Stage.SFT:

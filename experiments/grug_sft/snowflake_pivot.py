@@ -37,6 +37,7 @@ from experiments.grug_sft.ladder import (
     SFT_FRACTION,
     Stage,
     StagePlan,
+    heuristic_optimizer_config,
     optimizer_config,
     stage_plans,
     stage_step,
@@ -102,14 +103,22 @@ class Recipe(StrEnum):
     ``cold-bank-adam``: the Snowball recipe of marin#11858 (arm P3); fresh optimizer state over the lce-262k
     weights, routed expert banks on Adam, one LR for every group, linear decay to 0.1x over all updates, global
     gradient clip 1.0, 10% replay.
+    ``mochi-aligned``: ``lce-warm`` with the settings Mochi's hero SFT used: global gradient clip 1.0 and the
+    rung's own Adam beta1/epsilon (the constants its restored optimizer state was built with) instead of
+    Snowball's. LRs are set per group: Muon as a fraction of the rung's peak pretraining Muon LR, Adam as a
+    ratio to the Muon LR.
     """
 
     LCE_WARM = "lce-warm"
     COLD_BANK_ADAM = "cold-bank-adam"
+    MOCHI_ALIGNED = "mochi-aligned"
 
 
 COLD_BANK_ADAM_SFT_FRACTION = 0.9
 COLD_BANK_ADAM_GRAD_NORM = 1.0
+MOCHI_GRAD_NORM = 1.0
+# Overtrained rungs record their final pretraining LR as 5% of peak.
+PRETRAIN_FINAL_LR_RATIO = 0.05
 
 
 def baseline_counts(
@@ -196,6 +205,8 @@ def arm_step(
     tag: str = "",
     recipe: Recipe = Recipe.LCE_WARM,
     learning_rate: float | None = None,
+    muon_peak_fraction: float | None = None,
+    adam_muon_ratio: float | None = None,
     wandb_project: str = WANDB_PROJECT,
 ) -> ArtifactStep:
     inputs = PLATFORM_INPUTS[platform]
@@ -222,6 +233,23 @@ def arm_step(
         )
         sft_fraction = COLD_BANK_ADAM_SFT_FRACTION
         tag = f"-{recipe.value}{tag}"
+    if recipe == Recipe.MOCHI_ALIGNED:
+        if learning_rate is not None or muon_peak_fraction is None or adam_muon_ratio is None:
+            raise ValueError("mochi-aligned takes --muon-peak-fraction and --adam-muon-ratio, not --learning-rate")
+        muon_lr = muon_peak_fraction * rung.final_learning_rate / PRETRAIN_FINAL_LR_RATIO
+        plan = dataclasses.replace(plan, learning_rate=muon_lr, adam_lr=adam_muon_ratio * muon_lr)
+        # The restored optimizer state was built by the lce-262k stage, so take its constants.
+        constants = heuristic_optimizer_config(rung, lce)
+        optimizer = dataclasses.replace(
+            optimizer_config(rung, plan),
+            beta1=constants.beta1,
+            beta2=constants.beta2,
+            epsilon=constants.epsilon,
+            max_grad_norm=MOCHI_GRAD_NORM,
+        )
+        tag = f"-{recipe.value}{tag}-mf{muon_peak_fraction:g}-ar{adam_muon_ratio:.3g}"
+    elif muon_peak_fraction is not None or adam_muon_ratio is not None:
+        raise ValueError("--muon-peak-fraction and --adam-muon-ratio apply only to the mochi-aligned recipe")
     source = ArtifactStep.adopt(
         f"users/held/snowball-overtrained/d{width}/lce-262k",
         SOURCE_VERSION,
@@ -272,6 +300,8 @@ def main() -> None:
     parser.add_argument("--recipe", type=Recipe, choices=list(Recipe), default=Recipe.LCE_WARM)
     # Sets every optimizer group's peak LR and adds "-lr{value}" to the arm name; default is the rung's stage LR.
     parser.add_argument("--learning-rate", type=float, default=None)
+    parser.add_argument("--muon-peak-fraction", type=float, default=None, help="Muon LR / peak pretraining Muon LR.")
+    parser.add_argument("--adam-muon-ratio", type=float, default=None, help="Adam LR / Muon LR.")
     parser.add_argument("--wandb-project", default=WANDB_PROJECT)
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args()
@@ -296,6 +326,8 @@ def main() -> None:
         tag=args.tag,
         recipe=args.recipe,
         learning_rate=args.learning_rate,
+        muon_peak_fraction=args.muon_peak_fraction,
+        adam_muon_ratio=args.adam_muon_ratio,
         wandb_project=args.wandb_project,
     )
     handle.lower()
