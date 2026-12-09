@@ -281,6 +281,18 @@ _TRAIN_LONG_120_S3 = replace(
 )
 _TRAIN_LONG_120_S4 = replace(_TRAIN_LONG_120_S3, name="train-long-120-s4", seed=20261023)
 
+# Local only (score-centering FP8 arm): the train-long-120-s3 control with PPO/TIS score centering enabled.
+_SCORE_CENTERING = RecipePatch(trainer=sections.Trainer(algorithm=sections.Algorithm(score_centering_enabled=True)))
+
+
+def _with_score_centering(preset, name):
+    return replace(preset, name=name, recipe=replace(preset.recipe, config=preset.recipe.config.merge(_SCORE_CENTERING)))
+
+
+_TRAIN_LONG_120_S3_SC = _with_score_centering(_TRAIN_LONG_120_S3, "train-long-120-s3-sc")
+# Local only: 2-update smoke of the score-centering path on the same layout.
+_TRAIN_MEDIUM_SC = _with_score_centering(_TRAIN_MEDIUM, "train-medium-sc")
+
 # Local only (score-centering FP8 engine split): evaluation-only eval-lite, 8 answers per task, on the
 # stage-2 rollout engine layout (one DP12/EP12 engine on 3 nodes). The policy comes from --init / Python init.
 _EVAL_DP12 = replace(
@@ -342,6 +354,8 @@ MOCHI = ModelPresets(
         _TRAIN_MEDIUM_30_S2,
         _TRAIN_LONG_120_S3,
         _TRAIN_LONG_120_S4,
+        _TRAIN_LONG_120_S3_SC,
+        _TRAIN_MEDIUM_SC,
         _EVAL_LITE_8,
         _TRAIN_LONG,
         _TRAIN_LONG_3RACK,

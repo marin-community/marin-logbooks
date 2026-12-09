@@ -426,6 +426,9 @@ class Algorithm(Section):
         None
     )
     off_policy_correction_rules: tuple[CorrectionRule, ...] | None = field(None)
+    score_centering_enabled: bool = field(False)
+    """PPO/TIS score centering; SkyRL validates its trainer, sampler and correction requirements at launch."""
+    score_centering_top_k: PositiveInt = field(128)
     enable_token_reward_channel: bool = field(False)
     think_token_weight: int | float = field(1.0)
     sapo: Sapo = Field(default_factory=Sapo)
