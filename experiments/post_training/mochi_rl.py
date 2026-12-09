@@ -163,6 +163,9 @@ _ONE_TURN = RL_TRAINING_BASE.merge(
         ),
         extra_env={
             "OT_AGENT_RAY_OBJECT_STORE_CAP_GIB": "32",
+            # Hub task credentials are a credential_process profile in AWS_SHARED_CREDENTIALS_FILE, which the
+            # Run:ai streamer's C++ SDK does not read; resolve them through boto3 instead.
+            "RUNAI_STREAMER_NO_BOTO3_SESSION": "0",
         },
     )
 )
