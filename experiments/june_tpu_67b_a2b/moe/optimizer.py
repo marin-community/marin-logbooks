@@ -51,6 +51,23 @@ def _match_named_update_sharding() -> optax.GradientTransformation:
     return optax.GradientTransformation(init_fn, update_fn)
 
 
+def _clip_global_norm_before(inner: optax.GradientTransformation, max_norm: float) -> optax.GradientTransformation:
+    """Clip the gradient tree to ``max_norm`` before ``inner``, keeping ``inner``'s state tree unchanged.
+
+    Clipping is stateless, so wrapping instead of chaining lets a run restore optimizer state saved without a clip.
+    """
+    reshard = _match_named_update_sharding()
+    clip = optax.clip_by_global_norm(max_norm)
+
+    def update_fn(updates, state, params=None):
+        # Reshard first: clipping the raw (unsharded) expert-bank gradients materializes them whole.
+        updates, _ = reshard.update(updates, optax.EmptyState(), params)
+        updates, _ = clip.update(updates, optax.EmptyState(), params)
+        return inner.update(updates, state, params)
+
+    return optax.GradientTransformation(inner.init, update_fn)
+
+
 def _match_named_sharding_to_params(updates, params):
     def match_sharding(update, param):
         if update is None:
@@ -242,7 +259,8 @@ class GrugMoeMuonHConfig(OptimizerConfig):
     expert_banks_to_adam: bool = False
     """Route routed MoE expert banks (``expert_mlp`` weights) to Adam at ``adam_lr`` instead of muonh (marin#11858)."""
     global_grad_norm: float | None = None
-    """Clip the whole gradient tree to this global norm before the per-group transforms."""
+    """Clip the whole gradient tree to this global norm before the per-group transforms. Leaves the optimizer
+    state tree unchanged, so a run can restore state saved without a clip."""
     schedule_num_train_steps_override: int | None = None
     """When set, the LR scheduler (warmup + decay span + min_lr_ratio anchor)
     is parameterized by this value instead of the trainer's ``num_train_steps``.
@@ -302,10 +320,7 @@ class GrugMoeMuonHConfig(OptimizerConfig):
                 )
             grouped = optax.multi_transform(transforms, self.create_mask)
             if self.global_grad_norm:
-                # Reshard first: clipping the raw (unsharded) expert-bank gradients materializes them whole.
-                return optax.chain(
-                    _match_named_update_sharding(), optax.clip_by_global_norm(self.global_grad_norm), grouped
-                )
+                return _clip_global_norm_before(grouped, self.global_grad_norm)
             return grouped
 
         return optax.inject_hyperparams(optimizer)(

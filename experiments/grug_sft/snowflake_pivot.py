@@ -245,7 +245,7 @@ def arm_step(
             beta1=constants.beta1,
             beta2=constants.beta2,
             epsilon=constants.epsilon,
-            max_grad_norm=MOCHI_GRAD_NORM,
+            global_grad_norm=MOCHI_GRAD_NORM,
         )
         tag = f"-{recipe.value}{tag}-mf{muon_peak_fraction:g}-ar{adam_muon_ratio:.3g}"
     elif muon_peak_fraction is not None or adam_muon_ratio is not None:
