@@ -290,6 +290,8 @@ def _with_score_centering(preset, name):
 
 
 _TRAIN_LONG_120_S3_SC = _with_score_centering(_TRAIN_LONG_120_S3, "train-long-120-s3-sc")
+# Local only: the same arm for 60 updates, inside the hub's 12 h job-credential lifetime.
+_TRAIN_LONG_60_S3_SC = replace(_TRAIN_LONG_120_S3_SC.with_updates(60), name="train-long-60-s3-sc")
 # Local only: 2-update smoke of the score-centering path on the same layout.
 _TRAIN_MEDIUM_SC = _with_score_centering(_TRAIN_MEDIUM, "train-medium-sc")
 
@@ -355,6 +357,7 @@ MOCHI = ModelPresets(
         _TRAIN_LONG_120_S3,
         _TRAIN_LONG_120_S4,
         _TRAIN_LONG_120_S3_SC,
+        _TRAIN_LONG_60_S3_SC,
         _TRAIN_MEDIUM_SC,
         _EVAL_LITE_8,
         _TRAIN_LONG,
