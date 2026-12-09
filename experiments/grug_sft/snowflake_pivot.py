@@ -59,7 +59,8 @@ from experiments.grug_sft.special_token_lr import (
 )
 
 logger = logging.getLogger(__name__)
-NAMESPACE = "users/dml/pivot-ablation"
+# Run ids and output paths start with this. Runs launched before 2026-12-09 used users/dml/pivot-ablation.
+NAMESPACE = "users/dml/snowflake-lr-sweep"
 WANDB_PROJECT = "pivot-ablation"
 WIDTH = 768
 STEPS = 240
