@@ -291,7 +291,15 @@ def _with_score_centering(preset, name):
 
 _TRAIN_LONG_120_S3_SC = _with_score_centering(_TRAIN_LONG_120_S3, "train-long-120-s3-sc")
 # Local only: the same arm for 60 updates, inside the hub's 12 h job-credential lifetime.
-_TRAIN_LONG_60_S3_SC = replace(_TRAIN_LONG_120_S3_SC.with_updates(60), name="train-long-60-s3-sc")
+# Local only: the gang's Iris timeout (11 h) bounds the run inside the hub's 12 h job S3 credentials.
+_TRAIN_LONG_60_S3_SC = replace(
+    _TRAIN_LONG_120_S3_SC.with_updates(60),
+    name="train-long-60-s3-sc",
+    recipe=replace(
+        _TRAIN_LONG_120_S3_SC.recipe,
+        layout=replace(_TRAIN_LONG_120_S3_SC.recipe.layout, job_timeout_seconds=11 * 3600),
+    ),
+)
 # Local only: 2-update smoke of the score-centering path on the same layout.
 _TRAIN_MEDIUM_SC = _with_score_centering(_TRAIN_MEDIUM, "train-medium-sc")
 
