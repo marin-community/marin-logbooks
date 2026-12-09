@@ -28,7 +28,7 @@ from collections import defaultdict, deque
 import numpy as np
 from skyrl_train.dataset import PromptDataset
 from skyrl_train.utils.tracking import Tracking
-from skyrl_train.training_batch import TrainingInputBatch, TrainingOutputBatch
+from skyrl_train.training_batch import ROUTED_EXPERTS_KEY, TrainingInputBatch, TrainingOutputBatch
 from skyrl_train.rollouts.buffer import RolloutGroup
 from skyrl_train.rollouts.context import TrainingContext, TrainingContextState
 from skyrl_train.trajectory_selection import trajectory_selector_from_config
@@ -238,6 +238,21 @@ def batch_summary(plan: BatchPlan) -> BatchSummary:
 
 
 EVALUATION_TIMER_KEY = "eval"
+
+
+# Padded [batch, response, top_k] score-centering heads are ~6 GB per Mochi update.
+# Training dumps omit them so dumps keep the control run's fields and size.
+SCORE_CENTERING_HEAD_KEYS = ("score_topk_indices", "score_behavior_logprobs", "score_old_logprobs")
+
+
+def without_score_centering_heads(data: TrainingInputBatch) -> TrainingInputBatch:
+    """Return the batch without score-centering head tensors, keeping metadata and routed-expert rows."""
+    if not any(key in data for key in SCORE_CENTERING_HEAD_KEYS):
+        return data
+    keys = [key for key in data if key not in SCORE_CENTERING_HEAD_KEYS]
+    if data.routed_expert_rows is not None and ROUTED_EXPERTS_KEY not in keys:
+        keys.append(ROUTED_EXPERTS_KEY)
+    return data.select(keys)
 
 
 class RayPPOTrainer:
@@ -1742,7 +1757,10 @@ class RayPPOTrainer:
             if step_wall is not None:
                 step_wall.start("training_preparation")
             with Timer("dump_data_batch", self.all_timings):
-                self.dump_data(training_input, file_name=f"global_step_{self.global_step}_training_input")
+                self.dump_data(
+                    without_score_centering_heads(training_input),
+                    file_name=f"global_step_{self.global_step}_training_input",
+                )
 
         if step_wall is not None:
             step_wall.start("policy_training")
