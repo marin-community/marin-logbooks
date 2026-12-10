@@ -274,3 +274,30 @@ Pass `--arms native-first --native-engine rank-local --routing striped
 `marin-vllm-gpu-20261118-47a8e415bff1` for its second arm. The original
 paired job used the September wheel. Evaluate the 20% makespan target
 against the November wheel's measured result on the combined pair.
+
+## Rank-local decode bucket trial
+
+The rank-local worker uses a fixed number of query rows per expert rank
+and indexes each row by its assigned sequence slot. The experimental
+patch compacts rows within each rank, chooses a width from the busiest
+rank, and restores the decode queue order after sampling. This keeps
+each KV write with its original owner. Two-rank CPU generation matched
+the reference fixture. Seven sparse EP4 CPU cases preserved owners,
+positions, page destinations, and sample order.
+
+The two-H100 synthetic model used four BF16 layers, long and sliding
+attention, two KV-owning ranks, and the real GPU kernels. The smaller
+buckets produced identical greedy tokens on both loads and failed the
+original score tolerance (`atol=rtol=1e-4`).
+
+| Case | Generated tokens | Full width, median | Bucketed, median | Max policy score delta |
+| --- | ---: | ---: | ---: | ---: |
+| Singleton | 256 | 180.1 ms | 185.0 ms | 0.001930 nats |
+| Three requests with different lengths | 390 | 187.5 ms | 195.2 ms | 0.001965 nats |
+
+Leave the measured cohort on full-width rank-local decode. To reproduce
+the diagnostic, apply `rank-local-decode-buckets.patch` on
+`3ca3c1ace32309094e817464064523bfeb296a46` and run
+`rank_decode_bucket_smoke.py` under the pinned GPU environment on two
+H100s. The runner writes the diagnostic and then applies the strict
+score gate. It uses synthetic weights and tokens.

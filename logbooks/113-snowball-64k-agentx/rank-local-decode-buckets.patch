@@ -1,0 +1,132 @@
+diff --git a/lib/levanter/src/levanter/inference/engine.py b/lib/levanter/src/levanter/inference/engine.py
+index 8c3c7fd9c6..1de2240c1f 100644
+--- a/lib/levanter/src/levanter/inference/engine.py
++++ b/lib/levanter/src/levanter/inference/engine.py
+@@ -7,6 +7,7 @@ import logging
+ import math
+ import os
+ import time
++from collections import Counter
+ from dataclasses import dataclass, field
+ from typing import Callable, Literal, Optional, Sequence
+ 
+@@ -985,17 +986,38 @@ def _rank_order_decode_batch(batch: PageBatchInfo, order: jax.Array, slots: jax.
+ 
+ 
+ def _pack_rank_local_decode(
+-    tokens: NamedArray, positions: NamedArray, slots: NamedArray, batch: PageBatchInfo, window: PageBatchInfo
+-) -> tuple[NamedArray, NamedArray, NamedArray, PageBatchInfo, PageBatchInfo]:
+-    # Slot ranges belong to expert ranks. Preserve holes until sampling completes.
+-    rank_slots = jnp.arange(slots.size, dtype=jnp.int32)
+-    order = jnp.full((slots.size,), slots.size, dtype=jnp.int32).at[slots.array].set(rank_slots, mode="drop")
++    tokens: NamedArray,
++    positions: NamedArray,
++    slots: NamedArray,
++    batch: PageBatchInfo,
++    window: PageBatchInfo,
++    table: PageTable,
++) -> tuple[NamedArray, NamedArray, NamedArray, PageBatchInfo, PageBatchInfo, NamedArray]:
++    row_indices = jnp.arange(slots.size, dtype=jnp.int32)
++    if slots.size == table.max_seqs:
++        rank_slots = row_indices
++        order = jnp.full_like(row_indices, slots.size).at[slots.array].set(row_indices, mode="drop")
++        restore_order = slots.array
++    else:
++        # Compact within each KV owner's rows while keeping a fixed number of rows per expert rank.
++        rows_per_rank = slots.size // table.ranks
++        owner = slots.array // table.slots_per_rank
++
++        def rows_for_rank(rank):
++            return jnp.nonzero(owner == rank, size=rows_per_rank, fill_value=slots.size)[0]
++
++        order = jax.vmap(rows_for_rank)(jnp.arange(table.ranks)).reshape(-1)
++        padding_slots = (row_indices // rows_per_rank) * table.slots_per_rank
++        rank_slots = slots.array.at[order].get(mode="fill", fill_value=INVALID)
++        rank_slots = jnp.where(order < slots.size, rank_slots, padding_slots)
++        restore_order = jnp.zeros_like(row_indices).at[order].set(row_indices, mode="drop")
+     return (
+         hax.named(tokens.array.at[order].get(mode="fill", fill_value=0), tokens.axes),
+         hax.named(positions.array.at[order].get(mode="fill", fill_value=0), positions.axes),
+         hax.named(rank_slots, slots.axes),
+         _rank_order_decode_batch(batch, order, rank_slots),
+         _rank_order_decode_batch(window, order, rank_slots),
++        hax.named(restore_order, slots.axes),
+     )
+ 
+ 
+@@ -1067,12 +1089,13 @@ def _run_generation_loop(
+             binfo = binfo.with_seq_capacity(max_sample_indices)
+ 
+         gen_state, window_info = gen_state.remap_window_pages(decode_state.sequences, binfo)
+-        order_by_rank = decode_state.page_table.ranks > 1
++        table = decode_state.page_table
++        order_by_rank = table.ranks > 1
+         compact_slots = slot_ids
+         if order_by_rank:
+             assert window_info is not None
+-            tokens, pos_ids, slot_ids, binfo, window_info = _pack_rank_local_decode(
+-                tokens, pos_ids, slot_ids, binfo, window_info
++            tokens, pos_ids, slot_ids, binfo, window_info, restore_order = _pack_rank_local_decode(
++                tokens, pos_ids, slot_ids, binfo, window_info, table
+             )
+ 
+         # Decode logits and sample new tokens
+@@ -1141,10 +1164,10 @@ def _run_generation_loop(
+             )
+ 
+         if order_by_rank:
+-            new_tokens = new_tokens["position", compact_slots]
+-            log_probs = log_probs["position", compact_slots]
++            new_tokens = new_tokens["position", restore_order]
++            log_probs = log_probs["position", restore_order]
+             if policy_logprobs is not None:
+-                policy_logprobs = policy_logprobs["position", compact_slots]
++                policy_logprobs = policy_logprobs["position", restore_order]
+             new_slot_ids = compact_slots
+ 
+         # Update decode state with the freshly sampled tokens (also enqueues them)
+@@ -1442,8 +1465,8 @@ class InferenceEngine:
+                 raise ValueError(
+                     "Token-local Snowball KV requires BF16, full-width decode, and explicit split KV pools"
+                 )
+-            if config.decode_bucket_sizes:
+-                raise ValueError("Token-local Snowball KV does not support decode buckets")
++            if any(size % ranks for size in config.decode_bucket_sizes):
++                raise ValueError("Token-local Snowball decode buckets must divide evenly across KV ranks")
+         if config.max_pages is None:
+             inferred_pages = _infer_max_pages_from_hbm(model, config, axis_resources)
+             config = dataclasses.replace(config, max_pages=int(inferred_pages))
+@@ -2079,7 +2102,18 @@ class InferenceEngine:
+             # the full decode graph when the live batch fits in a smaller bucket.
+             active = len(self.local_map)
+             round_tokens = self.config.imputed_max_tokens_per_round
+-            round_tokens = next((size for size in self.config.decode_bucket_sizes if size >= active), round_tokens)
++            if self.config.decode_bucket_sizes:
++                table = self.gen_state.decode_state.page_table
++                if table.ranks == 1:
++                    minimum_rows = active
++                elif replay is None:
++                    rank_counts = Counter(slot // table.slots_per_rank for slot in self.local_map)
++                    minimum_rows = table.ranks * max(rank_counts.values(), default=0)
++                else:
++                    minimum_rows = round_tokens
++                round_tokens = next(
++                    (size for size in self.config.decode_bucket_sizes if size >= minimum_rows), round_tokens
++                )
+             replicated_single_token = (
+                 active == 1
+                 and self.config.max_seqs > 1
+diff --git a/lib/levanter/tests/inference/test_window_page_map.py b/lib/levanter/tests/inference/test_window_page_map.py
+index 4ac1cebf0a..7e546f19a1 100644
+--- a/lib/levanter/tests/inference/test_window_page_map.py
++++ b/lib/levanter/tests/inference/test_window_page_map.py
+@@ -203,7 +203,8 @@ def test_rank_local_window_pool_matches_head_sharding_during_admission(
+         local = SnowballLMHeadModel.init(hax.Axis("vocab", config.vocab_size), local_config, key=jax.random.key(41))
+         local = jax.tree.map(lambda weight: weight.astype(jnp.bfloat16), local)
+         baseline_engine = InferenceEngine.from_model_with_config(reference, None, serving)
+-        local_engine = InferenceEngine.from_model_with_config(local, None, serving)
++        bucketed = dataclasses.replace(serving, decode_bucket_sizes=(2,))
++        local_engine = InferenceEngine.from_model_with_config(local, None, bucketed)
+         expected = [baseline_engine.generate([request(i)]) for i in range(6)]
+         pending = [request(i) for i in range(2, 6)]
+         completed = {}
