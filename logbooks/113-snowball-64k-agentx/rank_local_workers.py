@@ -56,7 +56,9 @@ WORKER_OPTIONS = (
 
 
 @contextmanager
-def native_servers(weights: Path, output: Path, _client_concurrency: int, devices: list[str]):
+def native_servers(
+    weights: Path, output: Path, _client_concurrency: int, devices: list[str], *, retained_prompts: int | None = None
+):
     folders = [output / f"replica-{rank}" for rank in range(H100_COUNT // GPUS_PER_REPLICA)]
     workers = []
     try:
@@ -79,6 +81,8 @@ def native_servers(weights: Path, output: Path, _client_concurrency: int, device
                 str(folder / "ready"),
                 *WORKER_OPTIONS,
             ]
+            if retained_prompts is not None:
+                command.extend(("--max-retained-prompts", str(retained_prompts)))
             with (folder / "worker.log").open("w") as log:
                 workers.append(subprocess.Popen(command, env=environment, stdout=log, stderr=subprocess.STDOUT))
         yield wait_ready(workers, folders)

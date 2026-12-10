@@ -173,3 +173,22 @@ The first layerwise EP8 retry stopped before checkpoint conversion because
 the Hugging Face Hub rate-limited public metadata requests. The launcher
 now honors the server's reset delay and retries up to twice before
 propagating the error. The timed engine stays unchanged.
+
+## Rank-local results and index capacity
+
+The rank-local engine completed the exact cohort in 1,510.263 seconds
+with unrestricted striped routing and 1,036.422 seconds with a 12-tree
+window. Measured prefix reuse was 6.5% and 82.4%, respectively.
+The historical 12-tree run finished in 1,003.544 seconds at 91.5%
+reuse. At the same emitted decode-token count, the rank-local 12-tree
+run spent 1,512.81 summed replica-seconds inside decode iterations
+and the historical run spent 1,703.86. These sums overlap across
+replicas and are separate from cohort makespan.
+
+The rank-local launch has 32 internal sequence slots. Its prefix
+index defaults to that slot count, while the historical launch uses
+128. Test `--arms native --native-engine rank-local --routing striped
+--active-traces-per-replica 12 --rank-local-retained-prompts 128` to
+match the historical index size. The experiment retains 8,192 full
+KV pages and 4,096 separate window pages per replica. It measures
+whether the index cap explains part of the prefix reuse loss.

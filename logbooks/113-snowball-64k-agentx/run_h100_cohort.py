@@ -131,6 +131,7 @@ def main() -> None:
     parser.add_argument("--active-traces-per-replica", type=int)
     parser.add_argument("--trace-priority", type=TracePriority, choices=list(TracePriority), default=TracePriority.FIFO)
     parser.add_argument("--native-engine", choices=("historical", "rank-local"), default="historical")
+    parser.add_argument("--rank-local-retained-prompts", type=int)
     parser.add_argument("--gpus-per-native-replica", type=int, choices=(4, 8), default=GPUS_PER_REPLICA)
     args = parser.parse_args()
     if args.copies < 1 or args.concurrency < 1:
@@ -141,6 +142,10 @@ def main() -> None:
         parser.error("--trace-priority critical-path requires --active-traces-per-replica")
     if args.native_engine == "rank-local" and args.gpus_per_native_replica != GPUS_PER_REPLICA:
         parser.error("The qualified rank-local worker uses four GPUs per replica")
+    if args.rank_local_retained_prompts is not None and (
+        args.native_engine != "rank-local" or args.rank_local_retained_prompts < 1
+    ):
+        parser.error("--rank-local-retained-prompts requires the rank-local engine and a positive count")
     if not args.weights.is_absolute() or not (args.weights / "config.json").is_file():
         parser.error("--weights must point to a staged local checkpoint")
     pinned_metadata = {
@@ -178,7 +183,7 @@ def main() -> None:
     }[args.arms]
     summaries = {}
     serve_native = (
-        rank_local_servers
+        partial(rank_local_servers, retained_prompts=args.rank_local_retained_prompts)
         if args.native_engine == "rank-local"
         else partial(native_servers, gpus_per_replica=args.gpus_per_native_replica)
     )
@@ -223,6 +228,7 @@ def main() -> None:
             trace_priority=priority.value,
             native_engine=args.native_engine if arm == "native" else None,
             gpus_per_native_replica=args.gpus_per_native_replica if arm == "native" else None,
+            rank_local_retained_prompts=args.rank_local_retained_prompts if arm == "native" else None,
             worker_log_offsets=worker_log_offsets,
             vllm_release=VLLM_GPU_RELEASE.release_tag if arm == "vllm" else None,
         )
