@@ -420,3 +420,19 @@ contexts and eight prompts per prefill at 20 live traces per replica.
 It keeps the same native engine pin, prior timing hints and external
 C128. Run both arms with `--arms native-first`,
 `--rank-local-kv-cache-contexts 24` and `--rank-local-prefill-seqs 8`.
+
+### Scheduling control for compiled vLLM
+
+The matched November pairs use the default compiled vLLM admission at
+external C128. An additional control keeps that wheel, checkpoint,
+concurrency and cohort, and passes `--arms vllm --vllm-active-traces 40
+--trace-cost-hints <sidecar>`. This applies the same prior-timing order
+and the aggregate live-trace limit used by two 20-trace native replicas.
+vLLM still uses its existing eight-rank routing behind a single ingress.
+
+To independently verify a paired receipt after extraction, run
+`audit_h100_cohort.py` with the restored bundle, the `agentx-makespan`
+result directory, the expected cohort SHA-256, the release tag, and the
+prior-timing sidecar if used. The audit reconstructs the expected turns
+and checks each arm's membership, dependencies, output lengths,
+makespan and configured concurrency.

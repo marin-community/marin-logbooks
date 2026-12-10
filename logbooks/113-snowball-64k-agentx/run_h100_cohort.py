@@ -130,6 +130,7 @@ def main() -> None:
     parser.add_argument("--arms", choices=("native-first", "vllm-first", "native", "vllm"), default="native-first")
     parser.add_argument("--routing", type=TraceRouting, choices=list(TraceRouting), default=TraceRouting.HASH)
     parser.add_argument("--active-traces-per-replica", type=int)
+    parser.add_argument("--vllm-active-traces", type=int, help="Maximum live traces on the vLLM ingress")
     parser.add_argument("--trace-priority", type=TracePriority, choices=list(TracePriority), default=TracePriority.FIFO)
     parser.add_argument("--trace-cost-hints", type=Path, help="JSON mapping task families to prior service seconds")
     parser.add_argument("--native-engine", choices=("historical", "rank-local"), default="historical")
@@ -142,12 +143,15 @@ def main() -> None:
         parser.error("--copies and --concurrency must be positive")
     if args.active_traces_per_replica is not None and args.active_traces_per_replica < 1:
         parser.error("--active-traces-per-replica must be positive")
+    if args.vllm_active_traces is not None and args.vllm_active_traces < 1:
+        parser.error("--vllm-active-traces must be positive")
     if args.trace_priority is TracePriority.CRITICAL_PATH and args.active_traces_per_replica is None:
         parser.error("--trace-priority critical-path requires --active-traces-per-replica")
     if args.native_engine == "rank-local" and args.gpus_per_native_replica != GPUS_PER_REPLICA:
         parser.error("The qualified rank-local worker uses four GPUs per replica")
     if args.trace_cost_hints is not None and (
-        args.active_traces_per_replica is None or args.trace_priority is not TracePriority.FIFO
+        (args.active_traces_per_replica is None and args.vllm_active_traces is None)
+        or args.trace_priority is not TracePriority.FIFO
     ):
         parser.error("--trace-cost-hints requires a bounded trace window and FIFO trace priority")
     if args.rank_local_retained_prompts is not None and (
@@ -176,7 +180,7 @@ def main() -> None:
 
     args.output.mkdir(parents=True, exist_ok=False)
     turns, cohort = freeze_turns(args.bundle, args.copies, args.namespace)
-    native_turns = turns
+    cost_ordered_turns = turns
     cost_hint_sha256 = None
     if args.trace_cost_hints is not None:
         hint_bytes = args.trace_cost_hints.read_bytes()
@@ -187,7 +191,7 @@ def main() -> None:
             for family in families
         ):
             parser.error("--trace-cost-hints requires a positive finite cost for every task family")
-        native_turns = sorted(turns, key=lambda turn: hints[turn.root.split("/", 1)[1]], reverse=True)
+        cost_ordered_turns = sorted(turns, key=lambda turn: hints[turn.root.split("/", 1)[1]], reverse=True)
         cost_hint_sha256 = hashlib.sha256(hint_bytes).hexdigest()
     warm_turns, _ = freeze_turns(args.bundle, 1, args.namespace + "-warmup")
     longest = {}
@@ -234,13 +238,14 @@ def main() -> None:
             routing = args.routing if arm == "native" else TraceRouting.HASH
             worker_logs = sorted(out.glob("replica-*/worker.log"))
             worker_log_offsets = {str(path.relative_to(out)): path.stat().st_size for path in worker_logs}
-            active_traces = args.active_traces_per_replica if arm == "native" else None
+            active_traces = args.active_traces_per_replica if arm == "native" else args.vllm_active_traces
+            use_cost_hints = cost_hint_sha256 is not None and active_traces is not None
             priority = args.trace_priority if arm == "native" else TracePriority.FIFO
             result = asyncio.run(
                 replay(
                     urls,
                     MODEL,
-                    native_turns if arm == "native" else turns,
+                    cost_ordered_turns if use_cost_hints else turns,
                     args.concurrency,
                     progress=True,
                     routing=routing,
@@ -255,8 +260,8 @@ def main() -> None:
             backend=arm,
             routing=routing.value,
             active_traces_per_replica=active_traces,
-            trace_priority="historical-cost" if arm == "native" and cost_hint_sha256 else priority.value,
-            trace_cost_hints_sha256=cost_hint_sha256 if arm == "native" else None,
+            trace_priority="historical-cost" if use_cost_hints else priority.value,
+            trace_cost_hints_sha256=cost_hint_sha256 if use_cost_hints else None,
             native_engine=args.native_engine if arm == "native" else None,
             gpus_per_native_replica=args.gpus_per_native_replica if arm == "native" else None,
             rank_local_retained_prompts=args.rank_local_retained_prompts if arm == "native" else None,
