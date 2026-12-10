@@ -112,6 +112,8 @@ class Recipe(StrEnum):
     LCE_WARM = "lce-warm"
     COLD_BANK_ADAM = "cold-bank-adam"
     MOCHI_ALIGNED = "mochi-aligned"
+    # mochi-aligned without the global clip, which runs Snowflake d1024 out of memory on one node.
+    MOCHI_ALIGNED_NO_CLIP = "mochi-aligned-noclip"
 
 
 COLD_BANK_ADAM_SFT_FRACTION = 0.9
@@ -233,7 +235,7 @@ def arm_step(
         )
         sft_fraction = COLD_BANK_ADAM_SFT_FRACTION
         tag = f"-{recipe.value}{tag}"
-    if recipe == Recipe.MOCHI_ALIGNED:
+    if recipe in (Recipe.MOCHI_ALIGNED, Recipe.MOCHI_ALIGNED_NO_CLIP):
         if learning_rate is not None or muon_peak_fraction is None or adam_muon_ratio is None:
             raise ValueError("mochi-aligned takes --muon-peak-fraction and --adam-muon-ratio, not --learning-rate")
         muon_lr = muon_peak_fraction * rung.final_learning_rate / PRETRAIN_FINAL_LR_RATIO
@@ -245,11 +247,11 @@ def arm_step(
             beta1=constants.beta1,
             beta2=constants.beta2,
             epsilon=constants.epsilon,
-            global_grad_norm=MOCHI_GRAD_NORM,
+            global_grad_norm=MOCHI_GRAD_NORM if recipe == Recipe.MOCHI_ALIGNED else None,
         )
         tag = f"-{recipe.value}{tag}-mf{muon_peak_fraction:g}-ar{adam_muon_ratio:.3g}"
     elif muon_peak_fraction is not None or adam_muon_ratio is not None:
-        raise ValueError("--muon-peak-fraction and --adam-muon-ratio apply only to the mochi-aligned recipe")
+        raise ValueError("--muon-peak-fraction and --adam-muon-ratio apply only to the mochi-aligned recipes")
     source = ArtifactStep.adopt(
         f"users/held/snowball-overtrained/d{width}/lce-262k",
         SOURCE_VERSION,
