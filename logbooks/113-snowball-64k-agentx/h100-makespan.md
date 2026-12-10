@@ -401,3 +401,22 @@ matched pair. The eight-prompt run was native-only. It would be 13.9%
 shorter against the earlier vLLM measurement on that host. Its receipt
 matched all 2,864 request IDs and output lengths. KV reuse was 90.7%
 and summed decode iteration time was 999.13 s.
+
+### Larger full KV cache at 20 active traces
+
+The rank-local 20-tree run with 24 full-cache contexts completed in
+654.556 s (2,339.39 output tokens/s). All 2,864 request IDs and
+1,531,264 output tokens matched the fixed cohort. Prefix reuse
+recovered to 103,728,000 tokens (91.1%). The summed decode iteration
+time stayed at 912.228 s and median output tokens per decode
+iteration reached 318. The pool restored reuse while preserving
+the denser decode batches.
+
+This native-only run used a different H100 host from the November
+pair. Its makespan was 19.0% shorter than the earlier 807.632 s
+control, 8.450 s above the 646.106 s target. Its throughput was
+23.4% higher. The confirmatory November pair combines 24 full-cache
+contexts and eight prompts per prefill at 20 live traces per replica.
+It keeps the same native engine pin, prior timing hints and external
+C128. Run both arms with `--arms native-first`,
+`--rank-local-kv-cache-contexts 24` and `--rank-local-prefill-seqs 8`.
