@@ -301,3 +301,33 @@ the diagnostic, apply `rank-local-decode-buckets.patch` on
 `rank_decode_bucket_smoke.py` under the pinned GPU environment on two
 H100s. The runner writes the diagnostic and then applies the strict
 score gate. It uses synthetic weights and tokens.
+
+## Split-K paged decode on Hopper
+
+The synthetic sweep used the pinned checkpoint's five KV heads, four
+query groups, 128-dimensional heads, 128-token pages and a 2,048-token
+sliding window. It passed the inputs through the existing rank-local
+append and paged read on one H100. Each call donated the cache and
+passed the updated pages into the next call, as the production decode
+loop does. The first invocation took up to 0.394 s including compile.
+All 30 trials matched cache writes exactly and passed the existing
+dense attention tolerance. The largest attention delta was 0.000489.
+
+| Live rows out of eight | Context and window | 16 splits | 32 splits |
+| ---: | --- | ---: | ---: |
+| 1 | 4,096 full | 103 µs | 101 µs |
+| 2 | 65,535 full | 295 µs | 226 µs |
+| 4 | 32,767 full | 219 µs | 229 µs |
+| 8 | 16,383 full | 221 µs | 223 µs |
+| 2 | 65,535 with 2,048 window | 93 µs | 91 µs |
+| 8 | 32,767 with 2,048 window | 103 µs | 109 µs |
+
+The 32-split choice cut two-row, near-64K full-attention kernel time by
+23.4%. With more active rows, or a sliding window, 16 was comparable or
+faster. Keep 16 for the cohort and use the table to select shapes for
+any future adaptive split policy. This single-device kernel result
+does not measure replica collectives or cohort makespan.
+
+Run `rank_decode_splits.py` under the pinned GPU environment on one
+H100 to reproduce the 4, 8, 16, 32 and 64-split sweep. It uses the
+unchanged kernels at `3ca3c1ace32309094e817464064523bfeb296a46`.
