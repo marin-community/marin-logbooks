@@ -2645,13 +2645,8 @@ class RayPPOTrainer:
         data_fwd_pass.metadata["global_step"] = self.global_step
         policy_fwd_pass = data_fwd_pass
         if "score_topk_indices" in training_input:
-            policy_fwd_pass = training_input.select(
-                keys=[
-                    *fwd_keys,
-                    "score_topk_indices",
-                ],
-                metadata_keys=["response_length"],
-            )
+            policy_fwd_pass = forward_input(training_input)
+            policy_fwd_pass["score_topk_indices"] = training_input["score_topk_indices"]
             policy_fwd_pass.metadata["global_step"] = self.global_step
 
         def collect_results(actor_infos, results, key):
