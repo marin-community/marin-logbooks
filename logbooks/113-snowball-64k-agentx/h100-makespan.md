@@ -436,3 +436,44 @@ result directory, the expected cohort SHA-256, the release tag, and the
 prior-timing sidecar if used. The audit reconstructs the expected turns
 and checks each arm's membership, dependencies, output lengths,
 makespan and configured concurrency.
+
+## Final same-host H100 comparison
+
+| Server | Fixed-cohort makespan | Output tokens/s |
+| --- | ---: | ---: |
+| Rank-local Snowball | 651.539 s | 2,350.23 |
+| Compiled November vLLM | 864.362 s | 1,771.55 |
+
+Native finished 212.823 s sooner, a 24.62% shorter makespan and
+32.66% higher output throughput. Both arms ran on the same eight
+H100s in one task, with external C128, the same pinned BF16 checkpoint,
+and the same 2,864 turns and 1,531,264 output tokens per arm.
+
+The native runtime is
+`3ca3c1ace32309094e817464064523bfeb296a46`. It uses two EP4 replicas
+with rank-local KV, direct paged prefill and separate KV append.
+The fixed-cohort recipe uses prior timing by task family, 20 traces
+per replica, 24 full-cache contexts, 128 retained prompts and eight
+prompts per prefill. The runtime receipts show 12,288 full pages and
+4,096 window pages per replica. Native reused 103,716,992 input tokens.
+
+The vLLM logs show the November `47a8e415bff1` release, eight
+data-parallel workers, `enforce_eager=False` and
+`FULL_AND_PIECEWISE` CUDA graphs. An independent replay of the same
+compiled wheel with a 40-trace cap and prior timing ran in 889.250 s.
+That was 10.1% slower than the unbounded trace control measured
+earlier on its host (807.632 s). Against that faster, separate-host
+vLLM result, the final native time was 19.3% shorter.
+
+The native run completed 90% of the turns by 582.51 s, compared with
+640.26 s for vLLM. It spent 415.93 s reaching median turn completion,
+compared with 310.63 s for vLLM. The tuned ordering primarily helps
+the end of the cohort.
+
+Use the pinned launcher and restore the same frozen bundle and
+historical timing sidecar. Run with
+`--arms native-first --native-engine rank-local --routing striped
+--active-traces-per-replica 20 --rank-local-kv-cache-contexts 24
+--rank-local-prefill-seqs 8 --rank-local-retained-prompts 128
+--trace-cost-hints <sidecar>`. Audit the extracted pair with
+`audit_h100_cohort.py` and the same bundle and sidecar.
