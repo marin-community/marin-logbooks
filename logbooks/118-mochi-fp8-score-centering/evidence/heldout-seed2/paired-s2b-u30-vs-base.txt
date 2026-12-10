@@ -1,0 +1,14 @@
+tasks: bf16 100, fp8 100, paired 100
+samples: {'bf16': 800, 'fp8': 800}; length-stop fraction: bf16 0.048, fp8 0.040
+| family | n | pass@1 bf16 | pass@1 fp8 | fp8 - bf16 | SE |
+|---|---|---|---|---|---|
+| AIME24 | 1 | 0.875 | 1.000 | +0.125 | nan |
+| HuggingFaceH4_MATH-500 | 34 | 0.974 | 0.978 | +0.004 | 0.010 |
+| Idavidrein_gpqa | 4 | 0.750 | 0.750 | +0.000 | 0.000 |
+| TIGER-Lab_MMLU-Pro | 13 | 0.788 | 0.760 | -0.029 | 0.025 |
+| allenai_IFBench_test | 10 | 0.700 | 0.713 | +0.013 | 0.071 |
+| evalplus_humanevalplus | 12 | 0.854 | 0.875 | +0.021 | 0.026 |
+| evalplus_mbppplus | 6 | 0.854 | 0.854 | +0.000 | 0.032 |
+| google_IFEval | 9 | 0.806 | 0.861 | +0.056 | 0.073 |
+| nvidia_Nemotron-RL-Agentic-Conversational-Tool-Use-Pivot-v1 | 11 | 0.466 | 0.341 | -0.125 | 0.045 |
+| ALL | 100 | 0.820 | 0.814 | -0.006 | 0.013 |

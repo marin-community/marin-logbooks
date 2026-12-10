@@ -1,0 +1,12 @@
+source: sc-arm/arm60-train-metrics.jsonl (RSS control column: long/train-metrics-s3fp8-final.jsonl)
+| window | head mass min (min) | head mass min (mean) | behavior head mass mean | coefficient_l1_mean | correction_abs_mean | driver RSS GB (start-end) | control RSS GB | step s (median) | control step s (median) |
+|---|---|---|---|---|---|---|---|---|---|
+| u1-10 | 0.635 | 0.840 | 0.9999989 | 1.52e-05 | 3.41e-06 | 31.6-46.9 | 7.2-9.6 | 349 | 407 |
+| u11-20 | 0.659 | 0.851 | 0.9999987 | 1.83e-05 | 4.52e-06 | 47.6-55.1 | 9.7-10.1 | 327 | 375 |
+| u21-30 | 0.365 | 0.823 | 0.9999986 | 2.05e-05 | 5.28e-06 | 53.1-59.6 | 10.2-10.9 | 400 | 401 |
+| u31-40 | 0.487 | 0.838 | 0.9999983 | 3.44e-05 | 5.36e-06 | 59.9-57.0 | 11.2-11.5 | 254 | 310 |
+| u41-50 | 0.371 | 0.779 | 0.9999983 | 2.19e-05 | 5.00e-06 | 57.0-60.0 | 11.5-11.6 | 346 | 351 |
+| u51-60 | 0.230 | 0.827 | 0.9999983 | 2.23e-05 | 4.47e-06 | 62.1-63.6 | 11.4-11.3 | 366 | 396 |
+RSS: u1 31.6, max 68.6 at u52, u60 63.6
+median step u2-60: SC 340 s, control 372 s
+zero coefficient_l1 updates: 0

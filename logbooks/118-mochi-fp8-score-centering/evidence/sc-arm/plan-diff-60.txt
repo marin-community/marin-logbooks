@@ -1,0 +1,22 @@
+3c3
+<   id: users/marin/checkpoints/mochi-rl/train-long-120-s3-ad49b2f13f6-in-563dfe69-2026.11.25
+---
+>   id: users/marin/checkpoints/mochi-rl/train-long-60-s3-sc-77e24cb70bd-in-563dfe69-2026.11.25
+17a18
+>     RUNAI_STREAMER_NO_BOTO3_SESSION: '0'
+21c22
+<   job_name: users-marin-checkpoints-mochi-rl-train-long-120-s3-ad49b2f13f6-in-563dfe69-2026.11.25--attempt_id
+---
+>   job_name: users-marin-checkpoints-mochi-rl-train-long-60-s3-sc-77e24cb70bd-in-563dfe69-2026.11.25--attempt_id
+122a124
+>       score_centering_enabled: true
+138c140
+<     max_steps: 120
+---
+>     max_steps: 60
+145c147
+<     eval_interval: 120
+---
+>     eval_interval: 60
+265a268
+>     RUNAI_STREAMER_NO_BOTO3_SESSION: '0'

@@ -1,0 +1,11 @@
+Source: long/train-metrics-{s3fp8,s3bf16,s4fp8,s4bf16}-final.jsonl (WANDB_MIRROR train lines, finished runs). Means over u1-120.
+| arm | updates | mean reward | mean pass@8 | mean kl_k1 |
+|---|---|---|---|---|
+| s3fp8 | 120 | 0.6145 | 0.7625 | 0.001011 |
+| s3bf16 | 120 | 0.6212 | 0.7612 | 0.000612 |
+| s4fp8 | 120 | 0.6150 | 0.7573 | 0.000911 |
+| s4bf16 | 120 | 0.6097 | 0.7503 | 0.000584 |
+
+Paired per-update reward difference, FP8 minus bf16 (same seed, same task order), over updates present in both:
+s3: n=120 mean -0.0067 sd 0.0249 SEM 0.0023
+s4: n=120 mean +0.0052 sd 0.0230 SEM 0.0021

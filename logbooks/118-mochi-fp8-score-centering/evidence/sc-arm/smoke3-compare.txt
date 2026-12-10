@@ -1,0 +1,39 @@
+sources: smoke sc-arm/smoke3-train-metrics.jsonl | stage1E mochi-e-train-metrics.jsonl | control long/train-metrics-s3fp8-final.jsonl
+
+== update 1
+  score_centering/behavior_head_mass_mean: 0.9999993443489075
+  score_centering/behavior_head_mass_min: 0.8858133554458618
+  score_centering/coefficient_l1_mean: 2.1134272174094804e-05
+  score_centering/correction_abs_mean: 8.437525139015634e-06
+  score_centering/head_tokens: 1881831.0
+  score_centering/old_head_mass_mean: 0.9999993443489075
+  policy/mismatch/pooled/kl_k1: smoke 0.0009399709944800493 | 1E u1 0.0009391831572895264 | control u1 0.0008782992347749293 | control median u1-120 0.0009744493766900648
+  reward/avg_raw_reward: smoke 0.383329300185553 | 1E u1 0.35340128975241425 | control u1 0.5042509597612137 | control median u1-120 0.620112099527311
+  generate/task_rollout/generated_tokens: smoke 1882373.0 | 1E u1 1797242.0 | control u1 1320449.0 | control median u1-120 1232038.5
+  timing/step: smoke 1815.326612494886 | 1E u1 1735.1607772260904 | control u1 1789.6293529178947 | control median u1-120 339.95153430476785
+  timing/wait_for_generation_buffer: smoke 872.0231242559385 | 1E u1 827.1127384565771 | control u1 912.4848174396902 | control median u1-120 156.37905311957002
+  timing/policy_train: smoke 574.2698074739892 | 1E u1 538.4065507054329 | control u1 536.377460995689 | control median u1-120 115.00107655022293
+  timing/fwd_logprobs_values_reward: smoke 333.8351123239845 | 1E u1 347.21146589145064 | control u1 321.2539763171226 | control median u1-120 35.628527676686645
+  timing/convert_to_training_input: smoke 6.069266393082216 | 1E u1 0.8201966974884272 | control u1 0.6783919241279364 | control median u1-120 0.6065179947763681
+  timing/dump_data_batch: smoke 7.727563987951726 | 1E u1 8.81465908139944 | control u1 5.678657546639442 | control median u1-120 5.796158093959093
+  timing/sync_weights: smoke 12.992907888023183 | 1E u1 12.295031813904643 | control u1 12.679341830313206 | control median u1-120 12.809681880287826
+  memory keys: {"system/process_rss_gb": 35.64727783203125}
+
+== update 2
+  score_centering/behavior_head_mass_mean: 0.9999966621398926
+  score_centering/behavior_head_mass_min: 0.7385055422782898
+  score_centering/coefficient_l1_mean: 1.4091604498389643e-05
+  score_centering/correction_abs_mean: 1.8541090867074672e-06
+  score_centering/head_tokens: 1282039.0
+  score_centering/old_head_mass_mean: 0.9999966025352478
+  policy/mismatch/pooled/kl_k1: smoke 0.0007940186195661825 | 1E u2 0.0008461265476249634 | control u2 0.0008184543930204216 | control median u1-120 0.0009744493766900648
+  reward/avg_raw_reward: smoke 0.51171875 | 1E u2 0.53515625 | control u2 0.555857600354787 | control median u1-120 0.620112099527311
+  generate/task_rollout/generated_tokens: smoke 1282039.0 | 1E u2 1313678.0 | control u2 1425681.0 | control median u1-120 1232038.5
+  timing/step: smoke 248.64264574297704 | 1E u2 176.9243864249438 | control u2 160.97434653528035 | control median u1-120 339.95153430476785
+  timing/wait_for_generation_buffer: smoke 0.14252866501919925 | 1E u2 0.1268222238868475 | control u2 0.15221228636801243 | control median u1-120 156.37905311957002
+  timing/policy_train: smoke 163.83376512583345 | 1E u2 120.64606229774654 | control u2 109.73848011530936 | control median u1-120 115.00107655022293
+  timing/fwd_logprobs_values_reward: smoke 55.23983795684762 | 1E u2 32.176092429086566 | control u2 31.26235780492425 | control median u1-120 35.628527676686645
+  timing/convert_to_training_input: smoke 4.464610269060358 | 1E u2 0.6259010974317789 | control u2 0.7229826636612415 | control median u1-120 0.6065179947763681
+  timing/dump_data_batch: smoke 5.608198387082666 | 1E u2 10.43033555150032 | control u2 5.973682217299938 | control median u1-120 5.796158093959093
+  timing/sync_weights: smoke 13.049924226943403 | 1E u2 12.252188757061958 | control u2 12.487089516595006 | control median u1-120 12.809681880287826
+  memory keys: {"system/process_rss_gb": 38.8232421875}

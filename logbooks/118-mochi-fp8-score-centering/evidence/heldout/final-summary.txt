@@ -1,0 +1,9 @@
+Held-out eval-lite x8 (100 tasks, paired per task). Each cell: difference (SE), read from the named long/paired-*.txt file's ALL row.
+| comparison | u30 | u60 | u90 | u120 |
+|---|---|---|---|---|
+| s3 FP8 - s3 bf16 | -0.009 (SE 0.014) | -0.004 (SE 0.012) | +0.007 (SE 0.012) | +0.001 (SE 0.015) |
+| s4 FP8 - s4 bf16 | -0.005 (SE 0.014) | +0.000 (SE 0.014) | +0.006 (SE 0.011) | -0.004 (SE 0.014) |
+| s3 FP8 vs base FP8 | +0.006 (SE 0.013) | +0.006 (SE 0.014) | +0.014 (SE 0.015) | +0.007 (SE 0.017) |
+| s3 bf16 vs base bf16 | +0.007 (SE 0.012) | +0.003 (SE 0.014) | -0.001 (SE 0.014) | -0.001 (SE 0.016) |
+| s4 FP8 vs base FP8 | -0.001 (SE 0.014) | +0.000 (SE 0.014) | +0.021 (SE 0.017) | +0.016 (SE 0.017) |
+| s4 bf16 vs base bf16 | -0.004 (SE 0.013) | -0.007 (SE 0.014) | +0.007 (SE 0.013) | +0.013 (SE 0.017) |
