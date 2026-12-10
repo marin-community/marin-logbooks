@@ -1,0 +1,203 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Run both fixed-cohort arms on one H100 host from the historical benchmark checkout."""
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
+
+from cohort_makespan import MAX_CONTEXT, MODEL, MODEL_REVISION, TraceRouting, freeze_turns, replay
+from marin.external_dependencies import VLLM_GPU_RELEASE
+from marin.inference.config import ServedModelConfig, VllmEngineConfig, VllmLauncherType, VllmSource
+from marin.inference.serve import local_inference
+
+from experiments.evaluation.knotmeter.replicated_h100_probe import REPLICA_OPTIONS, wait_ready
+
+H100_COUNT = 8
+GPUS_PER_REPLICA = 4
+
+
+@contextmanager
+def native_servers(weights: Path, output: Path, concurrency: int, devices: list[str]):
+    folders = [output / f"replica-{rank}" for rank in range(H100_COUNT // GPUS_PER_REPLICA)]
+    workers = []
+    try:
+        for rank, folder in enumerate(folders):
+            folder.mkdir()
+            start = rank * GPUS_PER_REPLICA
+            environment = os.environ | {
+                "CUDA_VISIBLE_DEVICES": ",".join(devices[start : start + GPUS_PER_REPLICA]),
+                "IRIS_OUTPUT_DIR": str(folder),
+                "JAX_PLATFORMS": "cuda,cpu",
+                "XLA_PYTHON_CLIENT_MEM_FRACTION": ".95",
+            }
+            tokens = min(32, ((concurrency + GPUS_PER_REPLICA - 1) // GPUS_PER_REPLICA) * GPUS_PER_REPLICA)
+            command = [
+                sys.executable,
+                "-m",
+                "experiments.evaluation.knotmeter.native_snowball_probe",
+                "--accelerator",
+                "h100x4",
+                "--weights",
+                str(weights),
+                "--ready-file",
+                str(folder / "ready"),
+                "--concurrency",
+                str(concurrency),
+                "--max-rounds",
+                "16",
+                "--max-tokens-per-round",
+                str(tokens),
+                *REPLICA_OPTIONS.split(),
+            ]
+            buckets = [str(size) for size in (4, 8, 16) if size < tokens]
+            if buckets:
+                command.extend(("--decode-buckets", *buckets))
+            workers.append(subprocess.Popen(command, env=environment, stderr=subprocess.STDOUT))
+        yield wait_ready(workers, folders)
+    finally:
+        for worker in workers:
+            if worker.poll() is None:
+                worker.terminate()
+        for worker in workers:
+            try:
+                worker.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                worker.kill()
+                worker.wait()
+
+
+@contextmanager
+def vllm_server(weights: Path):
+    model = ServedModelConfig(
+        weights=str(weights),
+        api_model=MODEL,
+        tokenizer=str(weights),
+        tokenizer_revision=MODEL_REVISION,
+        tensor_parallel_size=1,
+        dtype="bfloat16",
+        max_model_len=MAX_CONTEXT,
+    )
+    engine = VllmEngineConfig(
+        launcher=VllmLauncherType.CUDA,
+        source=VllmSource.MARIN_FORK,
+        max_num_batched_tokens=8192,
+        max_num_seqs=16,
+        extra_args=(
+            "--enable-prefix-caching",
+            "--gpu-memory-utilization",
+            "0.9",
+            "--data-parallel-size",
+            str(H100_COUNT),
+            "--enable-expert-parallel",
+            "--all2all-backend",
+            "allgather_reducescatter",
+            "--attention-backend",
+            "FLASH_ATTN",
+        ),
+    )
+    with local_inference(model, engine, num_chips=H100_COUNT) as session:
+        yield [session.model.endpoint.base_url.removesuffix("/v1")]
+        session.check_alive()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--weights", type=Path, required=True, help="Local path to staged regional weights")
+    parser.add_argument("--bundle", type=Path, required=True, help="The checksum-verified restored AgentX bundle")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--copies", type=int, default=16)
+    parser.add_argument("--concurrency", type=int, default=128)
+    parser.add_argument("--namespace", default="h100-makespan-1")
+    parser.add_argument("--arms", choices=("native-first", "vllm-first", "native", "vllm"), default="native-first")
+    parser.add_argument("--routing", type=TraceRouting, choices=list(TraceRouting), default=TraceRouting.HASH)
+    args = parser.parse_args()
+    if args.copies < 1 or args.concurrency < 1:
+        parser.error("--copies and --concurrency must be positive")
+    if not args.weights.is_absolute() or not (args.weights / "config.json").is_file():
+        parser.error("--weights must point to a staged local checkpoint")
+    pinned_metadata = {
+        "config.json": "c7e1e7ac08e7b8b712d2728596765d2a5f954a7372ba1090cf87709e5fa9fbd5",
+        "model.safetensors.index.json": "7737eed0ad5faa748e709ae9fb7dfb1baded1e5a18b2d811cf13f69776b4869d",
+    }
+    for name, expected_digest in pinned_metadata.items():
+        if hashlib.sha256((args.weights / name).read_bytes()).hexdigest() != expected_digest:
+            raise ValueError(f"Regional checkpoint has unexpected {name} for {MODEL_REVISION}")
+    devices = os.environ.get("CUDA_VISIBLE_DEVICES", "0,1,2,3,4,5,6,7").split(",")
+    gpu_info = subprocess.check_output(
+        ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"], text=True
+    ).splitlines()
+    if len(devices) != H100_COUNT or len(gpu_info) != H100_COUNT or any("H100" not in gpu for gpu in gpu_info):
+        raise RuntimeError("Expected one host with exactly eight admitted H100 GPUs")
+
+    args.output.mkdir(parents=True, exist_ok=False)
+    turns, cohort = freeze_turns(args.bundle, args.copies, args.namespace)
+    warm_turns, _ = freeze_turns(args.bundle, 1, args.namespace + "-warmup")
+    longest = {}
+    for turn in warm_turns:
+        if turn.root not in longest or len(longest[turn.root].prompt) < len(turn.prompt):
+            longest[turn.root] = turn
+    warm = [replace(turn, predecessors=(), output_tokens=2) for turn in longest.values()]
+    cohort.update(
+        concurrency=args.concurrency, namespace=args.namespace, devices=gpu_info, model_revision=MODEL_REVISION
+    )
+    (args.output / "cohort.json").write_text(json.dumps(cohort, indent=2) + "\n")
+    print(f"AGENTX_COHORT_PREPARED {cohort['cohort_sha256']} {len(turns)} turns", flush=True)
+    arms = {
+        "native-first": ("native", "vllm"),
+        "vllm-first": ("vllm", "native"),
+        "native": ("native",),
+        "vllm": ("vllm",),
+    }[args.arms]
+    summaries = {}
+
+    for arm in arms:
+        out = args.output / arm
+        out.mkdir()
+        server = (
+            native_servers(args.weights, out, args.concurrency, devices)
+            if arm == "native"
+            else vllm_server(args.weights)
+        )
+        boot_started = time.monotonic()
+        with server as urls:
+            boot_seconds = time.monotonic() - boot_started
+            warm_started = time.monotonic()
+            asyncio.run(replay(urls, MODEL, warm, args.concurrency))
+            warm_seconds = time.monotonic() - warm_started
+            print(f"AGENTX_COHORT_RELEASE {arm} {cohort['cohort_sha256']}", flush=True)
+            routing = args.routing if arm == "native" else TraceRouting.HASH
+            result = asyncio.run(replay(urls, MODEL, turns, args.concurrency, progress=True, routing=routing))
+        result.update(
+            cohort_sha256=cohort["cohort_sha256"],
+            server_ready_seconds=boot_seconds,
+            warmup_seconds=warm_seconds,
+            backend=arm,
+            routing=routing.value,
+            vllm_release=VLLM_GPU_RELEASE.release_tag if arm == "vllm" else None,
+        )
+        (out / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        summaries[arm] = {key: val for key, val in result.items() if key != "requests"}
+        print("AGENTX_COHORT_ARM " + json.dumps(summaries[arm], sort_keys=True), flush=True)
+
+    if len(summaries) < 2:
+        return
+    result = {
+        "arms": summaries,
+        "native_over_vllm_makespan": summaries["native"]["makespan_seconds"] / summaries["vllm"]["makespan_seconds"],
+    }
+    (args.output / "comparison.json").write_text(json.dumps(result, indent=2) + "\n")
+    print("AGENTX_COHORT_COMPARISON " + json.dumps(result, sort_keys=True), flush=True)
+
+
+if __name__ == "__main__":
+    main()
