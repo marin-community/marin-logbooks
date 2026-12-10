@@ -132,3 +132,15 @@ estimate from the task and its observed work.
 The rank-local engine is also running with the same striped 12-tree limit
 and FIFO ordering. Its source pin and worker flags are unchanged from the
 unrestricted rank-local run.
+
+## Pool the eight H100s behind one native queue
+
+The EP8 control uses the historical engine with
+`--arms native --gpus-per-native-replica 8 --routing striped --active-traces-per-replica 24 --trace-priority critical-path`.
+Compare it with two EP4 replicas using 12 trees per replica and the same
+critical-path priority. Both release the same C128 cohort with 24 active trace
+trees, 32 full-context equivalents, and a 64-token aggregate decode-round cap.
+EP8 uses one expert mesh, scheduler queue, and KV pool. Its buckets align to
+eight experts. The per-call prefill caps and decode round length are unchanged.
+This measures whether pooled work can reduce the drain tail enough to offset
+collectives across the wider expert mesh.

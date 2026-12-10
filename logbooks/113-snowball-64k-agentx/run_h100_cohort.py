@@ -13,6 +13,7 @@ import sys
 import time
 from contextlib import contextmanager
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 from cohort_makespan import MAX_CONTEXT, MODEL, MODEL_REVISION, TracePriority, TraceRouting, freeze_turns, replay
@@ -28,26 +29,31 @@ GPUS_PER_REPLICA = 4
 
 
 @contextmanager
-def native_servers(weights: Path, output: Path, concurrency: int, devices: list[str]):
-    folders = [output / f"replica-{rank}" for rank in range(H100_COUNT // GPUS_PER_REPLICA)]
+def native_servers(weights: Path, output: Path, concurrency: int, devices: list[str], *, gpus_per_replica: int):
+    folders = [output / f"replica-{rank}" for rank in range(H100_COUNT // gpus_per_replica)]
+    worker_opts = REPLICA_OPTIONS.split()
+    cache_contexts = worker_opts.index("--kv-cache-contexts") + 1
+    worker_opts[cache_contexts] = str(int(worker_opts[cache_contexts]) * gpus_per_replica // GPUS_PER_REPLICA)
+    packed_tokens = ((concurrency + gpus_per_replica - 1) // gpus_per_replica) * gpus_per_replica
+    tokens = min(8 * gpus_per_replica, packed_tokens)
+    buckets = [str(size) for size in (4, 8, 16, 32) if size < tokens and size % gpus_per_replica == 0]
     workers = []
     try:
         for rank, folder in enumerate(folders):
             folder.mkdir()
-            start = rank * GPUS_PER_REPLICA
+            start = rank * gpus_per_replica
             environment = os.environ | {
-                "CUDA_VISIBLE_DEVICES": ",".join(devices[start : start + GPUS_PER_REPLICA]),
+                "CUDA_VISIBLE_DEVICES": ",".join(devices[start : start + gpus_per_replica]),
                 "IRIS_OUTPUT_DIR": str(folder),
                 "JAX_PLATFORMS": "cuda,cpu",
                 "XLA_PYTHON_CLIENT_MEM_FRACTION": ".95",
             }
-            tokens = min(32, ((concurrency + GPUS_PER_REPLICA - 1) // GPUS_PER_REPLICA) * GPUS_PER_REPLICA)
             command = [
                 sys.executable,
                 "-m",
                 "experiments.evaluation.knotmeter.native_snowball_probe",
                 "--accelerator",
-                "h100x4",
+                f"h100x{gpus_per_replica}",
                 "--weights",
                 str(weights),
                 "--ready-file",
@@ -58,9 +64,8 @@ def native_servers(weights: Path, output: Path, concurrency: int, devices: list[
                 "16",
                 "--max-tokens-per-round",
                 str(tokens),
-                *REPLICA_OPTIONS.split(),
+                *worker_opts,
             ]
-            buckets = [str(size) for size in (4, 8, 16) if size < tokens]
             if buckets:
                 command.extend(("--decode-buckets", *buckets))
             workers.append(subprocess.Popen(command, env=environment, stderr=subprocess.STDOUT))
@@ -124,6 +129,7 @@ def main() -> None:
     parser.add_argument("--active-traces-per-replica", type=int)
     parser.add_argument("--trace-priority", type=TracePriority, choices=list(TracePriority), default=TracePriority.FIFO)
     parser.add_argument("--native-engine", choices=("historical", "rank-local"), default="historical")
+    parser.add_argument("--gpus-per-native-replica", type=int, choices=(4, 8), default=GPUS_PER_REPLICA)
     args = parser.parse_args()
     if args.copies < 1 or args.concurrency < 1:
         parser.error("--copies and --concurrency must be positive")
@@ -131,6 +137,8 @@ def main() -> None:
         parser.error("--active-traces-per-replica must be positive")
     if args.trace_priority is TracePriority.CRITICAL_PATH and args.active_traces_per_replica is None:
         parser.error("--trace-priority critical-path requires --active-traces-per-replica")
+    if args.native_engine == "rank-local" and args.gpus_per_native_replica != GPUS_PER_REPLICA:
+        parser.error("The qualified rank-local worker uses four GPUs per replica")
     if not args.weights.is_absolute() or not (args.weights / "config.json").is_file():
         parser.error("--weights must point to a staged local checkpoint")
     pinned_metadata = {
@@ -167,7 +175,11 @@ def main() -> None:
         "vllm": ("vllm",),
     }[args.arms]
     summaries = {}
-    serve_native = rank_local_servers if args.native_engine == "rank-local" else native_servers
+    serve_native = (
+        rank_local_servers
+        if args.native_engine == "rank-local"
+        else partial(native_servers, gpus_per_replica=args.gpus_per_native_replica)
+    )
 
     for arm in arms:
         out = args.output / arm
@@ -208,6 +220,7 @@ def main() -> None:
             active_traces_per_replica=active_traces,
             trace_priority=priority.value,
             native_engine=args.native_engine if arm == "native" else None,
+            gpus_per_native_replica=args.gpus_per_native_replica if arm == "native" else None,
             worker_log_offsets=worker_log_offsets,
             vllm_release=VLLM_GPU_RELEASE.release_tag if arm == "vllm" else None,
         )
