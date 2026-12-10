@@ -41,12 +41,33 @@ if [[ "$weights_uri" == hf://* ]]; then
         exit 2
     fi
     uv run --no-sync python - "${model_ref%@*}" "${model_ref##*@}" "$stage/weights" <<'PYTHON'
+import re
 import sys
+import time
 
 from huggingface_hub import snapshot_download
+from huggingface_hub.errors import HfHubHTTPError, LocalEntryNotFoundError
 
 model_id, revision, output_dir = sys.argv[1:]
-snapshot_download(repo_id=model_id, revision=revision, local_dir=output_dir, token=False)
+for attempt in range(3):
+    try:
+        snapshot_download(repo_id=model_id, revision=revision, local_dir=output_dir, token=False)
+        break
+    except (HfHubHTTPError, LocalEntryNotFoundError) as error:
+        http_error = error.__cause__ if isinstance(error, LocalEntryNotFoundError) else error
+        if not isinstance(http_error, HfHubHTTPError) or http_error.response.status_code != 429 or attempt == 2:
+            raise
+        headers = http_error.response.headers
+        restart = re.search(r"\bt=(\d+)", headers.get("RateLimit", ""))
+        retry_after = headers.get("Retry-After", "")
+        limits = [0]
+        if retry_after.isdecimal():
+            limits.append(int(retry_after))
+        if restart is not None:
+            limits.append(int(restart[1]))
+        delay = (max(limits) if len(limits) > 1 else 300) + 1
+        print(f"Hugging Face rate limited checkpoint staging. Retrying in {delay}s.", file=sys.stderr, flush=True)
+        time.sleep(delay)
 PYTHON
 else
     uv run --no-sync fsutil cp -r "$weights_uri" "$stage/weights"

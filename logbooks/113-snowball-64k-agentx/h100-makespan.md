@@ -168,3 +168,8 @@ control. Only the active tree limit changes. GPU placement, serving
 engine, token counts, and FIFO admission order are fixed. Record
 makespan, prefix reuse, and emitted tokens per decode iteration to
 quantify the cost of the larger KV working set.
+
+The first layerwise EP8 retry stopped before checkpoint conversion because
+the Hugging Face Hub rate-limited public metadata requests. The launcher
+now honors the server's reset delay and retries up to twice before
+propagating the error. The timed engine stays unchanged.
