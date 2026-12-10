@@ -160,3 +160,11 @@ run emitted only 52,840 decode tokens during its last 135 seconds.
 Prefix residency reduced prefill work and moved more of the remaining
 cost to low-occupancy decode. A 16-tree control can test whether a wider
 window recovers occupancy while retaining most of the prefix hits.
+
+The occupancy control uses
+`--arms native --routing striped --active-traces-per-replica 16`
+on the historical EP4 pair. Compare it with the measured 12-tree FIFO
+control. Only the active tree limit changes. GPU placement, serving
+engine, token counts, and FIFO admission order are fixed. Record
+makespan, prefix reuse, and emitted tokens per decode iteration to
+quantify the cost of the larger KV working set.
