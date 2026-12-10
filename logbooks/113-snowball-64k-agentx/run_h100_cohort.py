@@ -66,6 +66,8 @@ def native_servers(weights: Path, output: Path, concurrency: int, devices: list[
                 str(tokens),
                 *worker_opts,
             ]
+            if gpus_per_replica == H100_COUNT:
+                command.append("--layerwise-load")
             if buckets:
                 command.extend(("--decode-buckets", *buckets))
             workers.append(subprocess.Popen(command, env=environment, stderr=subprocess.STDOUT))

@@ -144,3 +144,19 @@ EP8 uses one expert mesh, scheduler queue, and KV pool. Its buckets align to
 eight experts. The per-call prefill caps and decode round length are unchanged.
 This measures whether pooled work can reduce the drain tail enough to offset
 collectives across the wider expert mesh.
+
+The first EP8 attempt ran out of GPU memory in NCCL all-to-all during
+whole-checkpoint conversion, before cohort release. The retry uses the
+probe's existing layerwise loader. It converts the same BF16 weights one
+transformer layer at a time and keeps the timed configuration unchanged.
+
+## Decode occupancy with a bounded cache working set
+
+Decode logs cover 1,528,401 emitted tokens in each of the two completed
+routing controls. The striped control's median iteration emitted 390
+tokens before its last 135 seconds and 128 during that interval. With
+12 active trees per replica, those medians were 192 and 32. The 12-tree
+run emitted only 52,840 decode tokens during its last 135 seconds.
+Prefix residency reduced prefill work and moved more of the remaining
+cost to low-occupancy decode. A 16-tree control can test whether a wider
+window recovers occupancy while retaining most of the prefix hits.
