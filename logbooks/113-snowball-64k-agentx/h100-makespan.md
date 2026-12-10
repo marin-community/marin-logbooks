@@ -222,3 +222,19 @@ priority quality for novel tasks.
 The layerwise EP8 retry reached model conversion after the Hub rate limit
 cleared. It still ran out of GPU memory in NCCL all-to-all during
 `jit_snowball_block_from_state_dict`. No EP8 attempt reached cohort release.
+
+## Combine wider occupancy with longest-tree-first admission
+
+After the first 1,068 admissions, the historical 16-tree FIFO control
+had reused 35,649,664 of 40,349,822 input tokens and emitted a median
+249 tokens per decode iteration. The completed 12-tree control reused
+91.5% of its inputs and emitted a median 192 tokens per iteration before
+its last 135 seconds. The 16-tree sample is partial and has no final
+makespan yet.
+
+Test `--arms native --routing striped --active-traces-per-replica 16
+--trace-priority critical-path` on the historical EP4 pair. This combines
+the higher observed occupancy with the near-parity ordering and retains
+the same C128 cohort. Priority uses the replay's declared budgets. The
+same-host historical-cost control separately tests a task-family signal
+available before admission.
