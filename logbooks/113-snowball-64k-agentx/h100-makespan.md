@@ -391,3 +391,13 @@ full-attention layers. The separate sliding-window pool remains at 4,096
 pages, and the 128-prompt index and four-sequence prefill stay fixed.
 The comparison tests whether the larger full pool recovers prefix
 reuse while retaining the denser decode batches.
+
+### Eight prompts per prefill
+
+The rank-local 16-tree run with eight prompts per prefill completed in
+695.119 s (2,202.88 output tokens/s), 2.1% shorter than the four-prompt
+native arm. It ran on the same host as the 710.042 s vs 807.632 s
+matched pair. The eight-prompt run was native-only. It would be 13.9%
+shorter against the earlier vLLM measurement on that host. Its receipt
+matched all 2,864 request IDs and output lengths. KV reuse was 90.7%
+and summed decode iteration time was 999.13 s.
