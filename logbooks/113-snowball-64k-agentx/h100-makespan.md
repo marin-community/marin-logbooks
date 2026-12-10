@@ -94,3 +94,10 @@ trace requests twice with exact output lengths. The longest request
 had 64,782 input and 94 output tokens. The full-cohort experiment
 measures this engine with unrestricted striped routing before combining
 it with a trace-window limit.
+
+The first full rank-local attempt stopped before cohort release. Iris
+provided a shared `HF_HUB_CACHE` that took precedence over the restored
+bundle's `HF_HOME`. The launcher now sets both paths. A CPU check
+resolved the pinned tokenizer by repository and revision offline and
+matched its vocabulary and chat template against the bundle's local
+snapshot.

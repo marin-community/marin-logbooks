@@ -52,6 +52,7 @@ else
     uv run --no-sync fsutil cp -r "$weights_uri" "$stage/weights"
 fi
 export HF_HOME="$stage/bundle/hf"
+export HF_HUB_CACHE="$HF_HOME/hub"
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HUB_DISABLE_PROGRESS_BARS=1
 export TOKENIZERS_PARALLELISM=false VLLM_NO_USAGE_STATS=1 RAY_USAGE_STATS_ENABLED=0
 export PYTHONPATH="$PWD"
