@@ -364,3 +364,8 @@ The 20-tree follow-up keeps the rank-local engine, checkpoint, prompt
 retention, external C128 and prior timing hints. It changes only
 `--active-traces-per-replica 20`. Compare its full drain and prefix reuse
 before choosing the next paired run.
+
+The prefill batch follow-up holds admission at 16 traces per EP4 replica
+with the same prior timings and prompt retention above. It uses
+`--rank-local-prefill-seqs 8`, compared with the default four. The
+65,536-token cap and both KV pools stay fixed.

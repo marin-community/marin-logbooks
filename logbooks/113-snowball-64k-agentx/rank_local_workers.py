@@ -36,8 +36,6 @@ WORKER_OPTIONS = (
     "recent_prompts",
     "--concurrency",
     "32",
-    "--max-seqs-in-prefill",
-    "4",
     "--max-tokens-per-round",
     "32",
     "--max-rounds",
@@ -57,7 +55,13 @@ WORKER_OPTIONS = (
 
 @contextmanager
 def native_servers(
-    weights: Path, output: Path, _client_concurrency: int, devices: list[str], *, retained_prompts: int | None = None
+    weights: Path,
+    output: Path,
+    _client_concurrency: int,
+    devices: list[str],
+    *,
+    retained_prompts: int | None = None,
+    max_seqs_in_prefill: int = 4,
 ):
     folders = [output / f"replica-{rank}" for rank in range(H100_COUNT // GPUS_PER_REPLICA)]
     workers = []
@@ -80,6 +84,8 @@ def native_servers(
                 "--ready-file",
                 str(folder / "ready"),
                 *WORKER_OPTIONS,
+                "--max-seqs-in-prefill",
+                str(max_seqs_in_prefill),
             ]
             if retained_prompts is not None:
                 command.extend(("--max-retained-prompts", str(retained_prompts)))
