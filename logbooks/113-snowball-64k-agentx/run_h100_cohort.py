@@ -7,6 +7,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -130,6 +131,7 @@ def main() -> None:
     parser.add_argument("--routing", type=TraceRouting, choices=list(TraceRouting), default=TraceRouting.HASH)
     parser.add_argument("--active-traces-per-replica", type=int)
     parser.add_argument("--trace-priority", type=TracePriority, choices=list(TracePriority), default=TracePriority.FIFO)
+    parser.add_argument("--trace-cost-hints", type=Path, help="JSON mapping task families to prior service seconds")
     parser.add_argument("--native-engine", choices=("historical", "rank-local"), default="historical")
     parser.add_argument("--rank-local-retained-prompts", type=int)
     parser.add_argument("--gpus-per-native-replica", type=int, choices=(4, 8), default=GPUS_PER_REPLICA)
@@ -142,6 +144,10 @@ def main() -> None:
         parser.error("--trace-priority critical-path requires --active-traces-per-replica")
     if args.native_engine == "rank-local" and args.gpus_per_native_replica != GPUS_PER_REPLICA:
         parser.error("The qualified rank-local worker uses four GPUs per replica")
+    if args.trace_cost_hints is not None and (
+        args.active_traces_per_replica is None or args.trace_priority is not TracePriority.FIFO
+    ):
+        parser.error("--trace-cost-hints requires a bounded trace window and FIFO trace priority")
     if args.rank_local_retained_prompts is not None and (
         args.native_engine != "rank-local" or args.rank_local_retained_prompts < 1
     ):
@@ -164,6 +170,19 @@ def main() -> None:
 
     args.output.mkdir(parents=True, exist_ok=False)
     turns, cohort = freeze_turns(args.bundle, args.copies, args.namespace)
+    native_turns = turns
+    cost_hint_sha256 = None
+    if args.trace_cost_hints is not None:
+        hint_bytes = args.trace_cost_hints.read_bytes()
+        hints = json.loads(hint_bytes)
+        families = {turn.root.split("/", 1)[1] for turn in turns}
+        if not isinstance(hints, dict) or any(
+            type(hints.get(family)) not in (int, float) or not math.isfinite(hints[family]) or hints[family] <= 0
+            for family in families
+        ):
+            parser.error("--trace-cost-hints requires a positive finite cost for every task family")
+        native_turns = sorted(turns, key=lambda turn: hints[turn.root.split("/", 1)[1]], reverse=True)
+        cost_hint_sha256 = hashlib.sha256(hint_bytes).hexdigest()
     warm_turns, _ = freeze_turns(args.bundle, 1, args.namespace + "-warmup")
     longest = {}
     for turn in warm_turns:
@@ -210,7 +229,7 @@ def main() -> None:
                 replay(
                     urls,
                     MODEL,
-                    turns,
+                    native_turns if arm == "native" else turns,
                     args.concurrency,
                     progress=True,
                     routing=routing,
@@ -225,7 +244,8 @@ def main() -> None:
             backend=arm,
             routing=routing.value,
             active_traces_per_replica=active_traces,
-            trace_priority=priority.value,
+            trace_priority="historical-cost" if arm == "native" and cost_hint_sha256 else priority.value,
+            trace_cost_hints_sha256=cost_hint_sha256 if arm == "native" else None,
             native_engine=args.native_engine if arm == "native" else None,
             gpus_per_native_replica=args.gpus_per_native_replica if arm == "native" else None,
             rank_local_retained_prompts=args.rank_local_retained_prompts if arm == "native" else None,

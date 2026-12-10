@@ -192,3 +192,33 @@ index defaults to that slot count, while the historical launch uses
 match the historical index size. The experiment retains 8,192 full
 KV pages and 4,096 separate window pages per replica. It measures
 whether the index cap explains part of the prefix reuse loss.
+
+## Critical-path result and task-family timing hints
+
+The historical EP4 pair with a 12-tree window and declared critical-path
+priority finished in 832.575 seconds at 1,839.19 output tokens/s. It ran on
+the same host as the FIFO 12-tree attempt. Both reused 104,182,400 prompt
+tokens. Priority reduced makespan by 17.0% and narrowed the two replica
+completion gap to 1.32 seconds. It finished within 0.5% of the earlier
+compiled-vLLM control on a separate host.
+
+To test a signal available at admission for repeated task families, compute
+each family's median elapsed service time from its first request to last
+reply using four copies from the earlier verified FIFO run. Those estimates
+ranked the five largest families in the same order as the replay's declared
+critical-path budgets. The three smallest families changed order.
+
+Use `derive_trace_cost_hints.py --copies 16 --calibration-copies 4
+--namespace h100-makespan-1` with the frozen bundle and the prior FIFO
+result receipt. All eight task families must appear in the generated hints.
+The historical cost file SHA-256 is
+`7d5e10f492b9aa22c5c52cca4e2021304eb0f6b3f2a1978df186437e529b6754`.
+The paired control uses `--arms native-first --routing striped
+--active-traces-per-replica 12 --trace-cost-hints <sidecar>`.
+It compares against compiled vLLM on the same physical host. These
+hints apply to this repeated workload. The result does not establish
+priority quality for novel tasks.
+
+The layerwise EP8 retry reached model conversion after the Hub rate limit
+cleared. It still ran out of GPU memory in NCCL all-to-all during
+`jit_snowball_block_from_state_dict`. No EP8 attempt reached cohort release.
