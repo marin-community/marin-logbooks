@@ -331,3 +331,36 @@ does not measure replica collectives or cohort makespan.
 Run `rank_decode_splits.py` under the pinned GPU environment on one
 H100 to reproduce the 4, 8, 16, 32 and 64-split sweep. It uses the
 unchanged kernels at `3ca3c1ace32309094e817464064523bfeb296a46`.
+
+## Matched November vLLM result
+
+Both arms used the same eight H100s and the frozen cohort.
+
+| Backend and admission | Makespan | Output tokens/s |
+| --- | ---: | ---: |
+| Rank-local native, 16 live traces per EP4 replica, prior-timing order | 710.042 s | 2,156.58 |
+| Compiled November vLLM, C128 baseline admission | 807.632 s | 1,895.99 |
+
+The two arms ran in sequence on one host. Both completed the same
+2,864 request IDs across 128 traces and returned 1,531,264 output
+tokens. The November vLLM logs confirmed `enforce_eager=False` and
+`FULL_AND_PIECEWISE` CUDA graph mode. Timed makespan starts after
+each arm is ready and warm.
+
+Native used 12.1% less time and delivered 13.7% more output tokens/s.
+The 20%-shorter target on this host is 646.106 s. The tuned worker
+reused 90.5% of the inputs and emitted a median 256 tokens per decode
+iteration. Summed replica time inside decode iterations was 1,015.781 s.
+vLLM completed 90% of turns first (606.65 s versus 659.46 s).
+Native's final 1% took 10.03 s, compared with 24.67 s for vLLM.
+
+In a separate test the historical EP4 pair with declared replay path
+lengths and a 16-tree window finished in 703.740 s. That result uses
+the frozen replay's known dependency graph and output budgets. The
+matched 710.042 s run used only earlier service time by task family
+for its initial order.
+
+The 20-tree follow-up keeps the rank-local engine, checkpoint, prompt
+retention, external C128 and prior timing hints. It changes only
+`--active-traces-per-replica 20`. Compare its full drain and prefix reuse
+before choosing the next paired run.
