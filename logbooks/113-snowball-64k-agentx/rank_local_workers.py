@@ -28,8 +28,6 @@ WORKER_OPTIONS = (
     "expert_local",
     "--kv-append",
     "separate",
-    "--kv-cache-contexts",
-    "16",
     "--window-cache-pages",
     "4096",
     "--prefix-cache",
@@ -62,6 +60,7 @@ def native_servers(
     *,
     retained_prompts: int | None = None,
     max_seqs_in_prefill: int = 4,
+    kv_cache_contexts: int = 16,
 ):
     folders = [output / f"replica-{rank}" for rank in range(H100_COUNT // GPUS_PER_REPLICA)]
     workers = []
@@ -84,6 +83,8 @@ def native_servers(
                 "--ready-file",
                 str(folder / "ready"),
                 *WORKER_OPTIONS,
+                "--kv-cache-contexts",
+                str(kv_cache_contexts),
                 "--max-seqs-in-prefill",
                 str(max_seqs_in_prefill),
             ]

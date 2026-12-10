@@ -135,6 +135,7 @@ def main() -> None:
     parser.add_argument("--native-engine", choices=("historical", "rank-local"), default="historical")
     parser.add_argument("--rank-local-retained-prompts", type=int)
     parser.add_argument("--rank-local-prefill-seqs", type=int, choices=(4, 8))
+    parser.add_argument("--rank-local-kv-cache-contexts", type=int, choices=(16, 24))
     parser.add_argument("--gpus-per-native-replica", type=int, choices=(4, 8), default=GPUS_PER_REPLICA)
     args = parser.parse_args()
     if args.copies < 1 or args.concurrency < 1:
@@ -155,6 +156,8 @@ def main() -> None:
         parser.error("--rank-local-retained-prompts requires the rank-local engine and a positive count")
     if args.rank_local_prefill_seqs is not None and args.native_engine != "rank-local":
         parser.error("--rank-local-prefill-seqs requires the rank-local engine")
+    if args.rank_local_kv_cache_contexts is not None and args.native_engine != "rank-local":
+        parser.error("--rank-local-kv-cache-contexts requires the rank-local engine")
     if not args.weights.is_absolute() or not (args.weights / "config.json").is_file():
         parser.error("--weights must point to a staged local checkpoint")
     pinned_metadata = {
@@ -209,6 +212,7 @@ def main() -> None:
             rank_local_servers,
             retained_prompts=args.rank_local_retained_prompts,
             max_seqs_in_prefill=args.rank_local_prefill_seqs or 4,
+            kv_cache_contexts=args.rank_local_kv_cache_contexts or 16,
         )
         if args.native_engine == "rank-local"
         else partial(native_servers, gpus_per_replica=args.gpus_per_native_replica)
@@ -258,6 +262,11 @@ def main() -> None:
             rank_local_retained_prompts=args.rank_local_retained_prompts if arm == "native" else None,
             rank_local_prefill_seqs=(
                 (args.rank_local_prefill_seqs or 4) if arm == "native" and args.native_engine == "rank-local" else None
+            ),
+            rank_local_kv_cache_contexts=(
+                (args.rank_local_kv_cache_contexts or 16)
+                if arm == "native" and args.native_engine == "rank-local"
+                else None
             ),
             worker_log_offsets=worker_log_offsets,
             vllm_release=VLLM_GPU_RELEASE.release_tag if arm == "vllm" else None,

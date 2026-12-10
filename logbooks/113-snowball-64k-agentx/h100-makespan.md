@@ -369,3 +369,25 @@ The prefill batch follow-up holds admission at 16 traces per EP4 replica
 with the same prior timings and prompt retention above. It uses
 `--rank-local-prefill-seqs 8`, compared with the default four. The
 65,536-token cap and both KV pools stay fixed.
+
+## Admission pressure and KV reuse
+
+The older pre-RPA worker with prior-timing priority and 12 trees reached
+845.133 s against 839.784 s for the September vLLM release on its paired
+host. The exact-cohort result confirms near parity with an earlier,
+simpler worker. The rank-local 16-tree November pair remains the best
+verified matched result.
+
+With the rank-local worker and 20 live trees, makespan rose to 912.388 s.
+It emitted a median 304 tokens per decode iteration versus 256 at 16
+trees, and summed decode iteration time fell from 1,015.781 to 911.350 s.
+Prefix reuse fell from 103,025,408 tokens (90.5%) to 77,687,552 (68.2%),
+and the replica completion gap increased to 45.5 s.
+
+Test the 20-tree setting with `--rank-local-kv-cache-contexts 24`. The
+original trial used 16 contexts. The full pool grows from 8,192 to
+12,288 pages per replica, adding 2.19 GiB per GPU across seven BF16
+full-attention layers. The separate sliding-window pool remains at 4,096
+pages, and the 128-prompt index and four-sequence prefill stay fixed.
+The comparison tests whether the larger full pool recovers prefix
+reuse while retaining the denser decode batches.
