@@ -178,6 +178,7 @@ async def replay(
     *,
     progress: bool = False,
     routing: TraceRouting = TraceRouting.HASH,
+    active_traces_per_replica: int | None = None,
 ) -> dict:
     limits = httpx.Limits(max_connections=concurrency, max_keepalive_connections=concurrency)
     occupied = asyncio.Semaphore(concurrency)
@@ -186,6 +187,17 @@ async def replay(
     trace_times = defaultdict(float)
 
     endpoints = [url.rstrip("/") + "/v1/completions" for url in urls]
+    trace_windows = []
+    trace_turns = defaultdict(list)
+    if active_traces_per_replica is not None:
+        if active_traces_per_replica < 1:
+            raise ValueError("active_traces_per_replica must be positive")
+        roots = {turn.key: turn.root for turn in turns}
+        for turn in turns:
+            if any(roots[parent] != turn.root for parent in turn.predecessors):
+                raise ValueError("Trace windows require dependencies to stay within a trace tree")
+            trace_turns[turn.root].append(turn)
+        trace_windows = [asyncio.Semaphore(active_traces_per_replica) for _ in endpoints]
     async with httpx.AsyncClient(timeout=600, limits=limits, trust_env=False) as client:
         start = time.monotonic()
 
@@ -234,9 +246,19 @@ async def replay(
                 if progress and (len(completed) % 128 == 0 or len(completed) == len(turns)):
                     print(f"AGENTX_COHORT_PROGRESS {len(completed)}/{len(turns)} turns in {finished:.2f} s", flush=True)
 
+        async def dispatch_trace(root_turns: list[Turn]) -> None:
+            replica = routing.replica(root_turns[0], len(endpoints))
+            async with trace_windows[replica], asyncio.TaskGroup() as trace_group:
+                for turn in root_turns:
+                    trace_group.create_task(dispatch(turn))
+
         async with asyncio.TaskGroup() as group:
-            for turn in turns:
-                group.create_task(dispatch(turn))
+            if trace_windows:
+                for root_turns in trace_turns.values():
+                    group.create_task(dispatch_trace(root_turns))
+            else:
+                for turn in turns:
+                    group.create_task(dispatch(turn))
     makespan = max(trace_times.values())
     output_tokens = sum(item["output_tokens"] for item in completed)
     return {

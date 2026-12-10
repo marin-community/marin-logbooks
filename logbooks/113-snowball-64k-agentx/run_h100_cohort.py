@@ -120,9 +120,12 @@ def main() -> None:
     parser.add_argument("--namespace", default="h100-makespan-1")
     parser.add_argument("--arms", choices=("native-first", "vllm-first", "native", "vllm"), default="native-first")
     parser.add_argument("--routing", type=TraceRouting, choices=list(TraceRouting), default=TraceRouting.HASH)
+    parser.add_argument("--active-traces-per-replica", type=int)
     args = parser.parse_args()
     if args.copies < 1 or args.concurrency < 1:
         parser.error("--copies and --concurrency must be positive")
+    if args.active_traces_per_replica is not None and args.active_traces_per_replica < 1:
+        parser.error("--active-traces-per-replica must be positive")
     if not args.weights.is_absolute() or not (args.weights / "config.json").is_file():
         parser.error("--weights must point to a staged local checkpoint")
     pinned_metadata = {
@@ -176,13 +179,25 @@ def main() -> None:
             warm_seconds = time.monotonic() - warm_started
             print(f"AGENTX_COHORT_RELEASE {arm} {cohort['cohort_sha256']}", flush=True)
             routing = args.routing if arm == "native" else TraceRouting.HASH
-            result = asyncio.run(replay(urls, MODEL, turns, args.concurrency, progress=True, routing=routing))
+            active_traces = args.active_traces_per_replica if arm == "native" else None
+            result = asyncio.run(
+                replay(
+                    urls,
+                    MODEL,
+                    turns,
+                    args.concurrency,
+                    progress=True,
+                    routing=routing,
+                    active_traces_per_replica=active_traces,
+                )
+            )
         result.update(
             cohort_sha256=cohort["cohort_sha256"],
             server_ready_seconds=boot_seconds,
             warmup_seconds=warm_seconds,
             backend=arm,
             routing=routing.value,
+            active_traces_per_replica=active_traces,
             vllm_release=VLLM_GPU_RELEASE.release_tag if arm == "vllm" else None,
         )
         (out / "result.json").write_text(json.dumps(result, indent=2) + "\n")

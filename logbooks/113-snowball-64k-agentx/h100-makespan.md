@@ -48,3 +48,31 @@ bash experiments/evaluation/knotmeter/cohort/launch_h100_cohort.sh \
     hf://open-athena/Marin-Snowball-67B-A2B-v0.1@adc0078a19a4383bc998fcdb43867b3360baf5f3 \
     path/to/workload.tar.zst 16 128 --arms native --routing striped
 ```
+
+## Trace-local cache working set
+
+The historical native run logged 166 hits and reused 8,758,016 out of
+113,889,568 input tokens (7.7%). Its last trace's critical path spent
+1,310.11 seconds inside 22 requests and 13.38 seconds waiting at the
+client after predecessors finished. The vLLM critical path spent
+818.49 seconds in 22 requests and 9.91 seconds waiting at the client.
+The longest-input requests had a median of 31.85 seconds on native
+and 13.24 seconds on vLLM.
+
+On one copy of the exact cohort, 148 of 156 continuations shared at
+least one 128-token page with the preceding prompt in the same
+conversation. The median page-aligned prefix was 43,904 tokens.
+Those prefixes account for 90.7% of all input tokens if every
+preceding prompt stays reusable. This counts textual overlap before
+cache capacity, sliding-window residency, or admission constraints.
+
+A second native experiment sets
+`--arms native --routing striped --active-traces-per-replica 12`.
+Release all 128 trace trees when timing starts and allow up to 12
+unfinished trees per replica to send requests. A tree retains its
+slot until all its requests finish. Children inherit the tree's slot.
+The existing concurrency cap still applies to the individual requests.
+The 12-tree limit is a first estimate based on the 16 full-context
+equivalents in each replica and the extra sequences from child branches.
+Compare makespan, replica drain time, and reused prompt tokens with
+unrestricted striped routing to measure the trade-off.
