@@ -238,3 +238,39 @@ the higher observed occupancy with the near-parity ordering and retains
 the same C128 cohort. Priority uses the replay's declared budgets. The
 same-host historical-cost control separately tests a task-family signal
 available before admission.
+
+## Wider admission and rank-local retention results
+
+| Native EP4 pair | Live traces per replica | Reused input tokens | Makespan |
+| --- | ---: | ---: | ---: |
+| Historical FIFO | 12 | 104,182,400 (91.5%) | 1,003.544 s |
+| Historical FIFO | 16 | 103,707,520 (91.1%) | 868.686 s |
+| Rank-local FIFO, 32 retained prompts | 12 | 93,856,128 (82.4%) | 1,036.422 s |
+| Rank-local FIFO, 128 retained prompts | 12 | 104,146,944 (91.4%) | 947.221 s |
+
+Every run completed all 2,864 fixed request IDs with the expected
+1,531,264 output tokens. The historical 16-tree configuration cut FIFO
+makespan by 13.4%, with little change in reuse. It emitted a median 240
+tokens per decode iteration overall and 48 in the last 135 seconds.
+The trace that finished last started at 525.7 s, 120 s earlier than in
+the historical 12-tree FIFO run. Ordered by the declared critical path
+at the 12-tree limit, the final trace was shorter and the interval from
+the 99th percentile completion to drain fell to 5.2 s from FIFO's 96.1 s.
+
+On the rank-local worker, retaining 128 recent prompts restored 10.29M
+reused tokens while keeping the 8,192 full and 4,096 window page pools.
+Makespan fell by 8.6% from the default 32-prompt index. The 128-prompt
+run spent 1,486.139 summed replica-seconds in decode and used the same
+host as the historical 12-tree run. Its makespan was 5.6% shorter
+than that historical FIFO control. The direct Hopper paged prefill path
+and the rank-local KV implementation were both enabled.
+
+The combined paired test uses the rank-local
+`3ca3c1ace32309094e817464064523bfeb296a46` source, 16 live trees per
+replica, 128 retained prompts, and the prior-timing hint digest above.
+Pass `--arms native-first --native-engine rank-local --routing striped
+--active-traces-per-replica 16 --rank-local-retained-prompts 128
+--trace-cost-hints <sidecar>`. This checkout selects compiled
+`marin-vllm-gpu-20261118-47a8e415bff1` for its second arm. The original
+paired job used the September wheel. Evaluate the 20% makespan target
+against the November wheel's measured result on the combined pair.
