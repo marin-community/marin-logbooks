@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Run both fixed-cohort arms on one H100 host from the historical benchmark checkout."""
+"""Run exact fixed-cohort AgentX on one eight-H100 host."""
 
 import argparse
 import asyncio
@@ -19,6 +19,7 @@ from cohort_makespan import MAX_CONTEXT, MODEL, MODEL_REVISION, TraceRouting, fr
 from marin.external_dependencies import VLLM_GPU_RELEASE
 from marin.inference.config import ServedModelConfig, VllmEngineConfig, VllmLauncherType, VllmSource
 from marin.inference.serve import local_inference
+from rank_local_workers import native_servers as rank_local_servers
 
 from experiments.evaluation.knotmeter.replicated_h100_probe import REPLICA_OPTIONS, wait_ready
 
@@ -121,6 +122,7 @@ def main() -> None:
     parser.add_argument("--arms", choices=("native-first", "vllm-first", "native", "vllm"), default="native-first")
     parser.add_argument("--routing", type=TraceRouting, choices=list(TraceRouting), default=TraceRouting.HASH)
     parser.add_argument("--active-traces-per-replica", type=int)
+    parser.add_argument("--native-engine", choices=("historical", "rank-local"), default="historical")
     args = parser.parse_args()
     if args.copies < 1 or args.concurrency < 1:
         parser.error("--copies and --concurrency must be positive")
@@ -162,14 +164,13 @@ def main() -> None:
         "vllm": ("vllm",),
     }[args.arms]
     summaries = {}
+    serve_native = rank_local_servers if args.native_engine == "rank-local" else native_servers
 
     for arm in arms:
         out = args.output / arm
         out.mkdir()
         server = (
-            native_servers(args.weights, out, args.concurrency, devices)
-            if arm == "native"
-            else vllm_server(args.weights)
+            serve_native(args.weights, out, args.concurrency, devices) if arm == "native" else vllm_server(args.weights)
         )
         boot_started = time.monotonic()
         with server as urls:
@@ -179,6 +180,8 @@ def main() -> None:
             warm_seconds = time.monotonic() - warm_started
             print(f"AGENTX_COHORT_RELEASE {arm} {cohort['cohort_sha256']}", flush=True)
             routing = args.routing if arm == "native" else TraceRouting.HASH
+            worker_logs = sorted(out.glob("replica-*/worker.log"))
+            worker_log_offsets = {str(path.relative_to(out)): path.stat().st_size for path in worker_logs}
             active_traces = args.active_traces_per_replica if arm == "native" else None
             result = asyncio.run(
                 replay(
@@ -198,6 +201,8 @@ def main() -> None:
             backend=arm,
             routing=routing.value,
             active_traces_per_replica=active_traces,
+            native_engine=args.native_engine if arm == "native" else None,
+            worker_log_offsets=worker_log_offsets,
             vllm_release=VLLM_GPU_RELEASE.release_tag if arm == "vllm" else None,
         )
         (out / "result.json").write_text(json.dumps(result, indent=2) + "\n")

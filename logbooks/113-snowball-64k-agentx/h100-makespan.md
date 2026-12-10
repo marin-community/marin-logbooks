@@ -36,7 +36,7 @@ turns, and 765,632 output tokens. It tests the effect of known balance
 on the repeated trace cohort. Production routing has to estimate future
 work from the live requests and cache state.
 
-Copy the three runner files in this notebook directory into
+Copy the runner files in this notebook directory into
 `experiments/evaluation/knotmeter/cohort/` in the pinned Marin checkout.
 Run the launcher on one Iris host with 8 H100 GPUs, 32 CPUs, 600 GB of RAM,
 and 320 GB of disk. Provide the checksum-verified archive as a local job
@@ -76,3 +76,21 @@ The 12-tree limit is a first estimate based on the 16 full-context
 equivalents in each replica and the extra sequences from child branches.
 Compare makespan, replica drain time, and reused prompt tokens with
 unrestricted striped routing to measure the trade-off.
+
+## Rank-local Hopper serving
+
+Use [Marin `3ca3c1ace3`](https://github.com/marin-community/marin/commit/3ca3c1ace32309094e817464064523bfeb296a46)
+for the first full-cohort rank-local measurement. Run
+`--arms native --native-engine rank-local --routing striped` with the
+same archive and C128 release. The [worker options](rank_local_workers.py)
+pin two EP4 replicas with rank-owned KV pages, direct paged Hopper
+prefill, separate KV append, 32 internal sequence slots and decode rows
+per replica, and 4,096 separate sliding-window pages. The external
+request cap remains 128. The run retains worker log byte offsets at
+cohort release for counting prompt reuse during the timed interval.
+
+A one-replica smoke on that engine source completed four actual long
+trace requests twice with exact output lengths. The longest request
+had 64,782 input and 94 output tokens. The full-cohort experiment
+measures this engine with unrestricted striped routing before combining
+it with a trace-window limit.
