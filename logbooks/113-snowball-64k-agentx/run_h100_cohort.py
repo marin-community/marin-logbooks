@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
-from cohort_makespan import MAX_CONTEXT, MODEL, MODEL_REVISION, TraceRouting, freeze_turns, replay
+from cohort_makespan import MAX_CONTEXT, MODEL, MODEL_REVISION, TracePriority, TraceRouting, freeze_turns, replay
 from marin.external_dependencies import VLLM_GPU_RELEASE
 from marin.inference.config import ServedModelConfig, VllmEngineConfig, VllmLauncherType, VllmSource
 from marin.inference.serve import local_inference
@@ -122,12 +122,15 @@ def main() -> None:
     parser.add_argument("--arms", choices=("native-first", "vllm-first", "native", "vllm"), default="native-first")
     parser.add_argument("--routing", type=TraceRouting, choices=list(TraceRouting), default=TraceRouting.HASH)
     parser.add_argument("--active-traces-per-replica", type=int)
+    parser.add_argument("--trace-priority", type=TracePriority, choices=list(TracePriority), default=TracePriority.FIFO)
     parser.add_argument("--native-engine", choices=("historical", "rank-local"), default="historical")
     args = parser.parse_args()
     if args.copies < 1 or args.concurrency < 1:
         parser.error("--copies and --concurrency must be positive")
     if args.active_traces_per_replica is not None and args.active_traces_per_replica < 1:
         parser.error("--active-traces-per-replica must be positive")
+    if args.trace_priority is TracePriority.CRITICAL_PATH and args.active_traces_per_replica is None:
+        parser.error("--trace-priority critical-path requires --active-traces-per-replica")
     if not args.weights.is_absolute() or not (args.weights / "config.json").is_file():
         parser.error("--weights must point to a staged local checkpoint")
     pinned_metadata = {
@@ -183,6 +186,7 @@ def main() -> None:
             worker_logs = sorted(out.glob("replica-*/worker.log"))
             worker_log_offsets = {str(path.relative_to(out)): path.stat().st_size for path in worker_logs}
             active_traces = args.active_traces_per_replica if arm == "native" else None
+            priority = args.trace_priority if arm == "native" else TracePriority.FIFO
             result = asyncio.run(
                 replay(
                     urls,
@@ -192,6 +196,7 @@ def main() -> None:
                     progress=True,
                     routing=routing,
                     active_traces_per_replica=active_traces,
+                    trace_priority=priority,
                 )
             )
         result.update(
@@ -201,6 +206,7 @@ def main() -> None:
             backend=arm,
             routing=routing.value,
             active_traces_per_replica=active_traces,
+            trace_priority=priority.value,
             native_engine=args.native_engine if arm == "native" else None,
             worker_log_offsets=worker_log_offsets,
             vllm_release=VLLM_GPU_RELEASE.release_tag if arm == "vllm" else None,

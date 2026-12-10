@@ -170,6 +170,24 @@ class TraceRouting(StrEnum):
         return int(turn.affinity, 16) % replicas
 
 
+class TracePriority(StrEnum):
+    FIFO = "fifo"
+    CRITICAL_PATH = "critical-path"
+
+
+def critical_path_budgets(turns: list[Turn]) -> dict[str, int]:
+    """Sum the declared output budgets along the longest dependency path per trace."""
+    by_key = {turn.key: turn for turn in turns}
+    graph = TopologicalSorter({turn.key: turn.predecessors for turn in turns})
+    path_cost = {}
+    trace_cost = defaultdict(int)
+    for key in graph.static_order():
+        turn = by_key[key]
+        path_cost[key] = turn.output_tokens + max((path_cost[parent] for parent in turn.predecessors), default=0)
+        trace_cost[turn.root] = max(trace_cost[turn.root], path_cost[key])
+    return dict(trace_cost)
+
+
 async def replay(
     urls: list[str],
     model: str,
@@ -179,6 +197,7 @@ async def replay(
     progress: bool = False,
     routing: TraceRouting = TraceRouting.HASH,
     active_traces_per_replica: int | None = None,
+    trace_priority: TracePriority = TracePriority.FIFO,
 ) -> dict:
     limits = httpx.Limits(max_connections=concurrency, max_keepalive_connections=concurrency)
     occupied = asyncio.Semaphore(concurrency)
@@ -187,8 +206,8 @@ async def replay(
     trace_times = defaultdict(float)
 
     endpoints = [url.rstrip("/") + "/v1/completions" for url in urls]
-    trace_windows = []
-    trace_turns = defaultdict(list)
+    trace_windows: list[asyncio.Semaphore] = []
+    trace_turns: dict[str, list[Turn]] = defaultdict(list)
     if active_traces_per_replica is not None:
         if active_traces_per_replica < 1:
             raise ValueError("active_traces_per_replica must be positive")
@@ -198,6 +217,12 @@ async def replay(
                 raise ValueError("Trace windows require dependencies to stay within a trace tree")
             trace_turns[turn.root].append(turn)
         trace_windows = [asyncio.Semaphore(active_traces_per_replica) for _ in endpoints]
+    trace_order = list(trace_turns)
+    if trace_priority is TracePriority.CRITICAL_PATH:
+        if not trace_windows:
+            raise ValueError("Critical-path priority requires a bounded trace window")
+        path_budgets = critical_path_budgets(turns)
+        trace_order.sort(key=path_budgets.__getitem__, reverse=True)
     async with httpx.AsyncClient(timeout=600, limits=limits, trust_env=False) as client:
         start = time.monotonic()
 
@@ -254,8 +279,8 @@ async def replay(
 
         async with asyncio.TaskGroup() as group:
             if trace_windows:
-                for root_turns in trace_turns.values():
-                    group.create_task(dispatch_trace(root_turns))
+                for root in trace_order:
+                    group.create_task(dispatch_trace(trace_turns[root]))
             else:
                 for turn in turns:
                     group.create_task(dispatch(turn))

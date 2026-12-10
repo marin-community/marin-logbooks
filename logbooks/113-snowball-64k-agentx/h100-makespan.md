@@ -101,3 +101,34 @@ bundle's `HF_HOME`. The launcher now sets both paths. A CPU check
 resolved the pinned tokenizer by repository and revision offline and
 matched its vocabulary and chat template against the bundle's local
 snapshot.
+
+## Dec 10, 2026 routing results
+
+| Native engine and routing | Makespan (s) | Reused input tokens | Replica completion gap (s) |
+| --- | ---: | ---: | ---: |
+| Historical, hash | 1,323.489 | 8,758,016 (7.7%) | 315.84 |
+| Historical, striped | 1,163.211 | 10,134,784 (8.9%) | 14.23 |
+| Historical, striped with 12 active trace trees per replica | 1,003.544 | 104,182,400 (91.5%) | 20.10 |
+
+The hash and striped measurements used the same physical worker. The
+12-tree run used another eight-H100 host in the same CoreWeave region.
+All runs completed the same 2,864 request IDs with the same output counts.
+The 12-tree result was 24.2% shorter than the historical hash result
+and 21.1% longer than compiled vLLM.
+
+The last 48 turns of the 12-tree run took 134.89 seconds. The two longest
+trace families have 29,206 and 22,559 output tokens along their critical
+paths. The last four trace completions came from those two families.
+They started 636 to 722 seconds into the run.
+
+The next control adds `--trace-priority critical-path` to the historical
+striped 12-tree run. It admits trees by the sum of declared output budgets
+along the longest dependency path. A list-scheduling replay using measured
+tree durations projects 859.1 seconds. Changes in occupancy and cache reuse
+can change those durations. The priority control uses the frozen trace graph,
+which is available for this replay. An online scheduler would need a path-cost
+estimate from the task and its observed work.
+
+The rank-local engine is also running with the same striped 12-tree limit
+and FIFO ordering. Its source pin and worker flags are unchanged from the
+unrestricted rank-local run.
