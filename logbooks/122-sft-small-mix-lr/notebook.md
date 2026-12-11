@@ -249,3 +249,30 @@ The measured hero run is within one seed spread of the forecast at the rule. See
 - Environment and hardware when relevant: 8×H100 nodes on `cw-rno2a`; three d1536 runs on `cw-us-east-02a`.
 - Result, including failure or restart: 48 training runs and 96 scoring jobs succeeded; no failures.
 - Evidence: the figures above, drawn by [analysis/seed_analysis.py](analysis/seed_analysis.py).
+
+### 2026-12-12 03:00 UTC - Note: how to read the replay panels
+
+The replay-loss forecasts in the entries above should not be read as a trend in width. The ordering of the learning rates is solid; the extrapolated hero values are not.
+
+**Truncation on the hero's held-out set.** The ladder's context is 65K tokens, so every replay document longer than that is scored on its first 65,536 tokens only. The hero is scored on the full documents. The cut is large and uneven:
+
+| Replay set | Documents | Truncated | Tokens scored on the ladder | Full tokens | Kept |
+|---|---|---|---|---|---|
+| c13q3 | 73 | 32 | 2.65M | 2.96M | 90% |
+| c28q4 | 154 | 8 | 1.41M | 2.50M | 56% |
+| c30q4 | 69 | 16 | 1.31M | 3.55M | 37% |
+| c32q3 | 238 | 24 | 2.36M | 2.79M | 85% |
+| All replay | 534 | 80 | 7.74M | 11.81M | 66% |
+| All SFT, for comparison | 24,945 | 21 | 21.63M | 22.15M | 98% |
+
+- The ladder's replay loss on this set covers two thirds of the tokens the hero's does, so the ladder and hero replay ratios are not measured on the same text.
+- The set that loses most is c30q4, which keeps 37%. In marin#12610, c30q4 is the replay set that degrades first and most as the learning rate rises. Its share of the scored replay tokens falls from 30% on the hero to 17% on the ladder, so the ladder is likely to understate the replay cost of a high rate.
+- The lost text is the far end of long documents, beyond anything the 65K-context ladder models can attend to. Rescoring cannot recover it; it needs rungs trained to a longer context.
+
+**No width trend to fit.** The replay ratios are flat across the three wider rungs and low at d512, which trains for only 9 updates (at 10× on the hero's set: 1.025, 1.031, 1.030, 1.029). On the hero's set that one low point tilts the power-law fit upward; on the sweep's set d768 is the high point and the same fit tilts downward. The sign of the slope changes with the set.
+
+**The sweep's replay sample is thin:** 250 documents, 0.58M tokens.
+
+**How to state the result.** The hero's replay cost should be about what the rungs show, with no width scaling claimed: about 3% at 10×, 3.5–4% at 12× and 4.5–5.5% at 16×, against under 0.5% at the rule, and possibly more given the c30q4 truncation. The ordering 1× < 10× < 12× < 16× holds on every rung and both sets by about ten times the seed noise. The one measured hero point, 1.012 at the rule, is within half a percent of the rungs.
+
+- Evidence: [analysis/trunc_stats.py](analysis/trunc_stats.py), run on the hero's held-out documents and the d1536 base score file.
