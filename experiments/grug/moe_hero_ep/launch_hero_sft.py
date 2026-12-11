@@ -93,6 +93,8 @@ logger = logging.getLogger(__name__)
 SFT_WANDB_PROJECT = "marin_moe_sft"
 # CoreWeave copies of gs://marin-us-central2/grug_sft/stores/full-ab-packed-2026.09.29.json, the 10.05 stores.
 SFT_STORES_MANIFEST = Path(__file__).with_name("hero_sft_stores_2026_09_29.json")
+# The 10.05 stores with the #12738 data fixes: built by `experiments/sft_new_mix/exp12738_mochi_sft_stores.py`.
+SFT_STORES_MANIFEST_2026_12_08 = Path(__file__).with_name("hero_sft_stores_2026_12_08.json")
 SFT_TOKENIZER = SFT_MIX_TOKENIZER
 # The 10.05 run's 64,000-sequence mixture blocks, rounded up to whole training steps.
 SFT_TARGET_BLOCK_SIZE = 64_000
@@ -620,6 +622,14 @@ def build_sft_run(
         deps=data_deps,
         runtime_args={"train_resources": train_resources},
     )
+
+
+def _stores_tag(manifest: Path) -> str:
+    """W&B tag of a store manifest: ``hero_sft_stores_2026_09_29.json`` is ``full-ab-2026.09.29``."""
+    date = manifest.stem.removeprefix("hero_sft_stores_")
+    if date == manifest.stem:
+        raise ValueError(f"store manifest {manifest.name} is not named hero_sft_stores_<date>.json")
+    return f"full-ab-{date.replace('_', '.')}"
 
 
 def _placement_label(placement: ExpertPlacement) -> str:
