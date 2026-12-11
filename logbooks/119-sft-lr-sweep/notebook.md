@@ -117,3 +117,63 @@ The first entry forecast 5e-4 to 1e-3 for the hero at the full budget. The tenth
 - Environment and hardware when relevant: 8×H100 nodes on CoreWeave `cw-rno2a`; d1536 on 4 nodes, the other rungs on 1 or 2.
 - Result, including failure or restart: all 32 runs trained and were scored on both sets; no failures.
 - Evidence: the figures above, drawn by [analysis/plot_tenth.py](analysis/plot_tenth.py).
+
+### 2026-12-11 03:00 UTC - Forecast check against the measured Mochi hero
+
+The ladder forecast of hero loss is 14–34% too low in absolute terms. Stated as ratios to the pre-SFT loss it misses by 11%, and the gain from a higher learning rate is the same 14–17% at every rung.
+
+![Ladder points, power-law forecasts and the hero's measured losses on the hero's held-out set](figures/hero_forecast_check.png)
+
+#### Setup
+
+The Mochi hero's original 10.05 SFT checkpoint (step 400407, Mochi rule LR 3.29e-5) had never been scored on SFT documents. It is scored here on the validation split of the 10.05 stores: 10 SFT sources plus the pooled SFT stream (22M tokens) and 4 pretraining replay sets (12M tokens). The pre-SFT hero (step 393491) was already scored on the same split. All 39 Mix25 ladder checkpoints of the full-budget sweep were then scored on the same documents, so ladder and hero share one set.
+
+#### Absolute levels
+
+Loss in nats per token. The forecast is a power law in width fit to the four rungs.
+
+| | d512 | d768 | d1024 | d1536 | Hero forecast | Hero measured | Error |
+|---|---|---|---|---|---|---|---|
+| SFT loss, before SFT | 1.638 | 1.424 | 1.183 | 0.913 | 0.443 | 0.595 | −26% |
+| SFT loss, Mochi rule LR | 1.358 | 1.061 | 0.790 | 0.585 | 0.199 | 0.301 | −34% |
+| SFT loss, best LR (16×) | 1.164 | 0.886 | 0.660 | 0.484 | 0.157 | not run | |
+| Replay loss, before SFT | 1.460 | 1.279 | 1.098 | 0.932 | 0.525 | 0.620 | −15% |
+| Replay loss, Mochi rule LR | 1.471 | 1.289 | 1.105 | 0.939 | 0.528 | 0.615 | −14% |
+| Replay loss, best LR (16×) | 1.551 | 1.347 | 1.163 | 1.003 | 0.571 | not run | |
+
+The miss is present before any SFT, so it comes from the ladder and the fit, not from the learning rate. A fit on d512–d1024 predicts d1536 at the rule LR to within 2% (0.594 against 0.585); the error appears over the 4× jump in width to the hero.
+
+#### Ratios
+
+![The same forecasts as ratios to the pre-SFT loss](figures/ratio_forecast.png)
+
+| Ratio | d512 | d768 | d1024 | d1536 | Hero forecast | Hero measured |
+|---|---|---|---|---|---|---|
+| SFT: rule LR ÷ before SFT | 0.829 | 0.745 | 0.668 | 0.642 | 0.448 | 0.506 |
+| SFT: best LR ÷ before SFT | 0.711 | 0.622 | 0.558 | 0.530 | 0.354 | not run |
+| SFT: best LR ÷ rule LR | 0.857 | 0.835 | 0.836 | 0.826 | 0.790 | not run |
+| Replay: rule LR ÷ before SFT | 1.007 | 1.008 | 1.006 | 1.007 | 1.006 | 0.992 |
+| Replay: best LR ÷ before SFT | 1.062 | 1.054 | 1.059 | 1.075 | 1.087 | not run |
+
+- The rule-LR ratio forecasts 0.448 against 0.506 measured. The ladder's ratio flattens at its last step, and the hero says it flattens further.
+- Best ÷ rule is 0.83–0.86 on every rung. Applied to the hero's measured 0.301, a ratio between 0.79 (extrapolated) and 0.83 (held flat) gives 0.24–0.25, a gain of 0.05–0.06 nats.
+- At the rule LR the ladder forecasts a 0.6% rise in replay loss; the hero's fell 0.8%. At the best LR the ladder puts replay loss 5–8% above base.
+- The hero's own SFT run logged Paloma every 500 steps and it did not move (macro 2.038 to 2.040).
+
+#### What this does not show
+
+- **Only the rule LR was run on the hero.** The best-LR ratios are validated on the ladder alone.
+- **Ladder documents are truncated at 65K tokens,** the ladder's context. That affects 2% of SFT tokens and a third of replay tokens.
+- **The set is small and uneven.** Ten of 216 sources. Per source the errors go both ways: the hero ends at 0.023 on finance, which suggests near-duplicates across that source's train and validation splits, and at 0.495 on identity-data against a forecast of 0.126.
+- **The split was not verified per document.** That the hero never trained on these documents rests on how the stores were built.
+- **The 10%-budget sweep and the Snowflake ladder are not scored on this set.**
+
+#### Record
+
+- Question or hypothesis and reason for trying it: how far is the ladder's forecast of hero SFT loss from a measurement?
+- Published source revision: hero scoring from Marin branch `chukar/mochi-continuation-wiring` at `4540eedb1c` (`launch_hero_sft.py --eval-only-output`); ladder scoring from `dml/mix25-sft-lr-sweep` at `47270f7c666aa1781ebf0f85cb08e4fa74e0335a`.
+- Command or material configuration: [analysis/hero_check/hero_score.sh](analysis/hero_check/hero_score.sh) for the hero, with the data config, train weights and expert placement taken from the W&B configs of `sftval-mochi-base-step393491` and `hero-sft-fullab-step393k-v2`; [analysis/hero_check/hero_ladder_score.sh](analysis/hero_check/hero_ladder_score.sh) and [analysis/hero_check/npz_to_docs.py](analysis/hero_check/npz_to_docs.py) for the ladder.
+- External inputs and artifact references: hero checkpoint `s3://marin-us-east-02a/marin/grug/hero-sft-fullab-step393k-v2/2026.11.10/expert-placement-1e80fa529585/checkpoints/step-400407`; hero scores in [analysis/hero_check/](analysis/hero_check/); ladder documents `s3://marin-us-east-02a/marin/experiments/mix25-lr-sweep/loss-eval/docs_hero_heldout.jsonl`; per-document ladder scores in the sibling `loss-eval-levanter/` directory, labels `h_d<W>_<arm>`.
+- Environment and hardware when relevant: hero on one GB200 rack, CoreWeave `cw-us-east-08a`; ladder on 8×H100 nodes, `cw-rno2a`.
+- Result, including failure or restart: the first ladder submission failed on a document one token over the context after a start token was added; truncation was fixed and all 39 succeeded.
+- Evidence: the figures above, drawn by [analysis/hero_check/ratios.py](analysis/hero_check/ratios.py).
