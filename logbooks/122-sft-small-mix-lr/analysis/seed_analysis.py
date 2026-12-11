@@ -39,7 +39,7 @@ for name, (fn, pre, basef, d0) in SETS.items():
             res[name, g, m] = dict(n=len(R), mean=R.mean(0), sd=R.std(0, ddof=1), fc=np.mean(f), fc_sd=np.std(f, ddof=1), fcs=f)
             print(f"{name:5s} {g:6s} {m:>3}x n={len(R)} mean " + " ".join(f"{x:.3f}" for x in R.mean(0)) + " | sd " + " ".join(f"{x:.3f}" for x in R.std(0, ddof=1)) + f" | hero {np.mean(f):.3f} ± {np.std(f, ddof=1):.3f}")
             if m in (8, 32): continue
-            c = COL[m]; mu = R.mean(0); b, a = np.polyfit(np.log(W), np.log(mu), 1); span = np.array([450, 7000])
+            c = COL[m]; mu = R.mean(0); b, a = np.polyfit(np.log(W), np.log(mu), 1); span = np.geomspace(450, 7000, 100)
             ax.plot(span, np.exp(a + b * np.log(span)), "--", color=c, lw=1.2)
             for r in R: ax.plot(W, r, "o", color=c, ms=4.5, alpha=0.45, mew=0)
             ax.errorbar(W, mu, yerr=[mu - R.min(0), R.max(0) - mu], fmt="o", color=c, ms=7, capsize=3, lw=1.2, label=f"{m}×" + (" (Mochi rule, the original LR)" if m == 1 else ""))

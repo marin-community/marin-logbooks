@@ -20,7 +20,7 @@ for ax, g, title in zip(axes, ("sft", "replay"), ("Held-out SFT loss ÷ pre-SFT 
     meas = hm[f"eval_dropless/{g}/loss"] / hb[f"eval_dropless/{g}/loss"]
     for m, c, name in ARMS:
         r = np.array([agg(D / f"ht_d{w}_lr{m}x.csv")[g] / base[w][g] for w in W])
-        b, a = np.polyfit(np.log(W), np.log(r), 1); f = float(np.exp(a + b * np.log(H))); span = np.array([450, 7000])
+        b, a = np.polyfit(np.log(W), np.log(r), 1); f = float(np.exp(a + b * np.log(H))); span = np.geomspace(450, 7000, 100)
         ax.plot(span, np.exp(a + b * np.log(span)), "--", color=c, lw=1.3); ax.plot(W, r, "o", color=c, ms=8, label=name)
         ax.plot([H], [f], "*", color=c, ms=17, mec="white"); ax.annotate(f"{f:.3f}", (H, f), textcoords="offset points", xytext=(9, -4), color=c, fontsize=10)
         print(g, m, np.round(r, 3), "hero forecast", round(f, 3), "| measured" if m == 1 else "", round(meas, 3) if m == 1 else "")

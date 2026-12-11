@@ -22,7 +22,7 @@ for ax, key, title in zip(axes, ("sft_mix", "replay"), ("Held-out SFT loss ÷ pr
     for m, c, name in ARMS:
         vals = [loss(w, m, key) for w in W]; base = np.array([R[f"d{w}_base"][key] for w in W])
         r = np.array([v for v, _ in vals]) / base; meas = all(ok for _, ok in vals)
-        b, a = np.polyfit(np.log(W), np.log(r), 1); f = float(np.exp(a + b * np.log(H))); span = np.array([450, 7000])
+        b, a = np.polyfit(np.log(W), np.log(r), 1); f = float(np.exp(a + b * np.log(H))); span = np.geomspace(450, 7000, 100)
         ax.plot(span, np.exp(a + b * np.log(span)), "--", color=c, lw=1.3)
         ax.plot(W, r, "o", color=c, ms=8, mfc=c if meas else "white", mew=1.8, label=name + ("" if meas else " (interpolated)"))
         ax.plot([H], [f], "*", color=c, ms=17, mec="white")
