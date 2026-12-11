@@ -12,7 +12,7 @@ extra=()
 [ "$cluster" != cw-us-east-02a ] && extra+=(-e MARIN_PREFIX s3://marin-us-east-02a/marin)
 uv run iris --cluster=marin job run --no-wait --target-cluster "$cluster" --priority "${PRIORITY:-interactive}" \
   --cpu 1 --memory 3g --max-retries "${RETRIES:-3}" -e WANDB_MODE disabled ${extra[@]+"${extra[@]}"} \
-  -e XLA_PYTHON_CLIENT_MEM_FRACTION 0.95 -e XLA_FLAGS --xla_gpu_per_fusion_autotune_cache_dir=/cache/xla/local-autotune \
+  -e XLA_PYTHON_CLIENT_MEM_FRACTION 0.95 ${SF_EXTRA_ENV:-} -e XLA_FLAGS --xla_gpu_per_fusion_autotune_cache_dir=/cache/xla/local-autotune \
   --tracking-category sft --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/125 \
   --description "Snowflake ladder SFT for the ladder-forecast study: d$w, $n updates, seed $s, flags: $*" \
   --job-name "$name" -- python -m experiments.grug_sft.snowflake_pivot --arm control --width "$w" --steps "$n" --seed "$s" \
