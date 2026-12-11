@@ -115,6 +115,19 @@ Interactive page: https://claude.ai/artifact/T2W43ujgX7ma7xEnKJGL4A. Every point
 - Interpretation and limitations: SFT loss is the better predictor across recipe changes. Replay loss carries information only where it moves, which in this data is the learning-rate sweep; with 8 checkpoints, |ρ| below about 0.71 is within chance. Mochi has too few scored checkpoints for the comparison. The 12-08 Mochi job read its checkpoint across CoreWeave regions, and both jobs ran with W&B offline.
 - Decision and next action: keep SFT loss as the primary screening signal and treat a replay-loss rise as a learning-rate warning. Continue the vLLM calibration.
 
+### 2026-12-11 19:10 UTC - vLLM scorer calibrated; seven fully trained Snowball checkpoints scored
+
+- Question or hypothesis and reason for trying it: does a served-model scorer reproduce the trainer's held-out SFT loss, so that checkpoints that exist only as HF exports can be placed on the x-axis?
+- Published source revision: `scripts/dump_heldout.py`, `scripts/score_vllm.py`, `scripts/serve.sh`; results in `page/fullpol_loss.json`.
+- Command or material configuration: each checkpoint served with `marin-serve iris` on 8 H100 (data-parallel 8, expert parallel, 262,144 max length, prefix caching off, compilation and CUDA graphs on), then scored with `score_vllm.py` on the 11 SFT sets (24,945 documents, 22.1M tokens, about 7 minutes). The serve needed a local change so object-store weights are staged to disk before vLLM starts; that change is not in Marin.
+- Result, including failure or restart:
+  - Calibration: 0.4888 against the trainer's 0.4884, and 0.6172 against 0.6165. Per-set token weights equal the trainer's on all 11 sets.
+  - Losses: SFT 10.05 0.350, SFT-continue control 0.350, RL policy step 20 0.350, SFT 09.21 0.557, DARE linear merge 0.642, Snowball v0.1.1 0.708, Snowball v0.1 0.733.
+  - Failures on the way: streaming weights from object storage failed on every shard (fixed by staging locally); the streaming-only `distributed` loader option then broke the staged load (removed); a borrowed tokenizer repo was pinned to the model's revision for HF models (now only S3 exports borrow it); the first scoring run died when a Cloudflare Access token expired.
+- Evidence: the two "Full eval policy" groups in the per-benchmark section of `page/index.html`; `data/fullpol.json`.
+- Interpretation and limitations: across training stages the loss does not track eval scores. v0.1 (0.733) averages 50.1% over the 39 shared November-policy benchmarks, against 48.4% and 49.2% for the two 0.350 checkpoints; on the October policy the DARE merge (0.642) averages 48.3% beside SFT 10.05 (0.350) at 49.4% over 25 shared benchmarks. Groups have 3 and 4 checkpoints, one run each on most benchmarks. SFT 09.21 and 10.05 trained on earlier mixes that were not checked for overlap with the held-out sets. No replay loss was scored for these seven.
+- Decision and next action: held-out SFT loss is a screening signal within SFT recipe sweeps, not a cross-stage quality measure.
+
 ## Final decision
 
 - Selected approach and evidence:

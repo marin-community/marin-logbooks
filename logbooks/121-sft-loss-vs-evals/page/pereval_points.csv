@@ -803,3 +803,231 @@ mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,GSM8K,100.0,1,10
 mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,MRCR,42.32,1,10
 mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,TruthfulQA,100.0,1,10
 mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,AIME24,63.0,1,100
+snowball,full,SFT 09.21,0.5568,,full-1023,aime24,73.33,1,30
+snowball,full,SFT 09.21,0.5568,,full-1023,boolq,86.36,1,3270
+snowball,full,SFT 09.21,0.5568,,full-1023,cruxeval,55.56,1,1600
+snowball,full,SFT 09.21,0.5568,,full-1023,financebench,60.0,1,50
+snowball,full,SFT 09.21,0.5568,,full-1023,gpqa-diamond,62.96,1,198
+snowball,full,SFT 09.21,0.5568,,full-1023,gsm8k-0shot,42.04,1,1319
+snowball,full,SFT 09.21,0.5568,,full-1023,humanevalplus,65.24,1,164
+snowball,full,SFT 09.21,0.5568,,full-1023,ifbench,23.83,1,300
+snowball,full,SFT 09.21,0.5568,,full-1023,math500,96.0,1,500
+snowball,full,SFT 09.21,0.5568,,full-1023,mbppplus,65.61,1,378
+snowball,full,SFT 09.21,0.5568,,full-1023,mmlu-pro,70.17,1,12032
+snowball,full,SFT 09.21,0.5568,,full-1023,mrcr,18.68,1,1196
+snowball,full,SFT 09.21,0.5568,,full-1023,nupa,1.38,1,5000
+snowball,full,SFT 09.21,0.5568,,full-1023,olympiadbench,16.67,1,30
+snowball,full,SFT 09.21,0.5568,,full-1023,piqa,83.35,1,1838
+snowball,full,SFT 09.21,0.5568,,full-1023,triviaqa,60.24,1,17944
+snowball,full,SFT 09.21,0.5568,,full-1023,truthfulqa,48.97,1,817
+snowball,full,SFT 09.21,0.5568,,full-1023,winogrande,76.56,1,1267
+snowball,full,SFT 09.21,0.5568,,full-1023,bfclparity-pi,32.52,1,123
+snowball,full,SFT 09.21,0.5568,,full-1023,bixbench-pi,10.24,1,205
+snowball,full,SFT 09.21,0.5568,,full-1023,ds-1000-local,19.0,1,200
+snowball,full,SFT 09.21,0.5568,,full-1023,ot-tblite-recovery,12.08,1,100
+snowball,full,SFT 09.21,0.5568,,full-1023,sotopia-hard,61.7,1,100
+snowball,full,SFT 09.21,0.5568,,full-1023,swebench-verified,0.2,1,498
+snowball,full,SFT 09.21,0.5568,,full-1023,tb2-recovery,5.99,1,89
+snowball,full,SFT 09.21,0.5568,,full-1023,tau3-pi,6.52,1,353
+snowball,full,SFT 10.05,0.3498,,full-1023,aime24,79.33,1,30
+snowball,full,SFT 10.05,0.3498,,full-1023,boolq,85.99,1,3270
+snowball,full,SFT 10.05,0.3498,,full-1023,cruxeval,59.12,1,1600
+snowball,full,SFT 10.05,0.3498,,full-1023,financebench,63.27,1,49
+snowball,full,SFT 10.05,0.3498,,full-1023,gpqa-diamond,66.33,1,198
+snowball,full,SFT 10.05,0.3498,,full-1023,gsm8k-0shot,38.59,1,1319
+snowball,full,SFT 10.05,0.3498,,full-1023,humanevalplus,70.73,1,164
+snowball,full,SFT 10.05,0.3498,,full-1023,ifbench,26.83,1,300
+snowball,full,SFT 10.05,0.3498,,full-1023,math500,96.6,1,500
+snowball,full,SFT 10.05,0.3498,,full-1023,mbppplus,66.14,1,378
+snowball,full,SFT 10.05,0.3498,,full-1023,mmlu-pro,70.55,1,12032
+snowball,full,SFT 10.05,0.3498,,full-1023,mrcr,18.18,1,1196
+snowball,full,SFT 10.05,0.3498,,full-1023,nupa,3.96,1,5000
+snowball,full,SFT 10.05,0.3498,,full-1023,olympiadbench,23.33,1,30
+snowball,full,SFT 10.05,0.3498,,full-1023,piqa,83.24,1,1838
+snowball,full,SFT 10.05,0.3498,,full-1023,triviaqa,58.84,1,17944
+snowball,full,SFT 10.05,0.3498,,full-1023,truthfulqa,48.03,1,817
+snowball,full,SFT 10.05,0.3498,,full-1023,winogrande,76.32,1,1267
+snowball,full,SFT 10.05,0.3498,,full-1023,bfclparity-pi,55.28,1,123
+snowball,full,SFT 10.05,0.3498,,full-1023,bixbench-pi,15.12,1,205
+snowball,full,SFT 10.05,0.3498,,full-1023,ds-1000-local,31.0,1,200
+snowball,full,SFT 10.05,0.3498,,full-1023,ot-tblite-recovery,26.05,1,100
+snowball,full,SFT 10.05,0.3498,,full-1023,sotopia-hard,61.94,1,100
+snowball,full,SFT 10.05,0.3498,,full-1023,swebench-verified,0.2,1,498
+snowball,full,SFT 10.05,0.3498,,full-1023,tb2-recovery,9.74,1,89
+snowball,full,SFT 10.05,0.3498,,full-1023,tau3-pi,4.93,1,365
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,aime24,74.0,1,30
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,boolq,84.74,1,3270
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,cruxeval,56.88,1,1600
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,financebench,50.0,1,50
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,gpqa-diamond,67.34,1,198
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,gsm8k-0shot,41.7,1,1319
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,humanevalplus,75.0,1,164
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,ifbench,33.33,1,300
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,math500,95.0,1,500
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,mbppplus,65.87,1,378
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,mmlu-pro,71.02,1,12032
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,mrcr,16.59,1,1196
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,nupa,0.26,1,5000
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,olympiadbench,25.67,1,30
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,piqa,83.24,1,1838
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,triviaqa,58.88,1,17944
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,truthfulqa,48.08,1,817
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,winogrande,77.03,1,1267
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,bfclparity-pi,32.52,1,123
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,bixbench-pi,15.12,1,205
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,ds-1000-local,36.73,1,196
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,ot-tblite-recovery,23.43,1,100
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,sotopia-hard,63.36,1,100
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,swebench-verified,0.2,1,498
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,tb2-recovery,12.5,1,88
+snowball,full,DARE linear merge (10.12),0.6425,,full-1023,tau3-pi,4.66,1,365
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,aime24,70.67,1,30
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,boolq,83.21,1,3270
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,cruxeval,27.25,1,1600
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,financebench,48.0,1,50
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,gpqa-diamond,54.55,1,198
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,gsm8k-0shot,32.41,1,1319
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,humanevalplus,56.71,1,164
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,ifbench,28.17,1,300
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,math500,84.0,1,500
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,mbppplus,65.08,1,378
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,mmlu-pro,52.78,1,12032
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,mrcr,13.22,1,1196
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,nupa,1.36,1,5000
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,olympiadbench,33.0,1,30
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,piqa,83.51,1,1838
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,triviaqa,56.54,1,17944
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,truthfulqa,56.23,1,817
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,winogrande,75.22,1,1267
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,bfclparity-pi,26.02,1,123
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,bixbench-pi,4.88,1,205
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,ds-1000-local,7.5,1,200
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,ot-tblite-recovery,1.8,1,100
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,sotopia-hard,65.23,1,100
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,swebench-verified,0.2,1,498
+snowball,full,Snowball v0.1.1,0.7077,,full-1023,tb2-recovery,0.38,1,88
+snowball,full,Snowball v0.1,0.7331,,full-1130,aime24,74.0,2,30
+snowball,full,Snowball v0.1,0.7331,,full-1130,arc-agi-2,0.0,3,167
+snowball,full,Snowball v0.1,0.7331,,full-1130,bfcl-pi,18.36,3,123
+snowball,full,Snowball v0.1,0.7331,,full-1130,bixbench-pi,7.8,1,205
+snowball,full,Snowball v0.1,0.7331,,full-1130,boolq,83.32,2,3270
+snowball,full,Snowball v0.1,0.7331,,full-1130,chembench,62.76,1,2785
+snowball,full,Snowball v0.1,0.7331,,full-1130,cruxeval,77.09,2,1600
+snowball,full,Snowball v0.1,0.7331,,full-1130,ds-1000,39.5,1,200
+snowball,full,Snowball v0.1,0.7331,,full-1130,econevals-occupation-sampled-o3,21.61,1,258
+snowball,full,Snowball v0.1,0.7331,,full-1130,facts-grounding-v2,48.17,3,856
+snowball,full,Snowball v0.1,0.7331,,full-1130,facts-parametric,6.08,2,1052
+snowball,full,Snowball v0.1,0.7331,,full-1130,frontierscience-olympiad,35.5,2,100
+snowball,full,Snowball v0.1,0.7331,,full-1130,frontierscience-research,1.67,1,60
+snowball,full,Snowball v0.1,0.7331,,full-1130,genomeqa,38.25,1,5200
+snowball,full,Snowball v0.1,0.7331,,full-1130,gpqa-diamond,63.15,4,198
+snowball,full,Snowball v0.1,0.7331,,full-1130,graphwalks,67.32,4,650
+snowball,full,Snowball v0.1,0.7331,,full-1130,gsm8k-cot-8shot,80.52,1,1319
+snowball,full,Snowball v0.1,0.7331,,full-1130,humanevalplus,90.85,1,164
+snowball,full,Snowball v0.1,0.7331,,full-1130,ifbench,35.67,5,300
+snowball,full,Snowball v0.1,0.7331,,full-1130,imo-answerbench,50.06,2,399
+snowball,full,Snowball v0.1,0.7331,,full-1130,imo-proofbench,11.27,3,60
+snowball,full,Snowball v0.1,0.7331,,full-1130,livecodebench,80.21,4,1055
+snowball,full,Snowball v0.1,0.7331,,full-1130,livecodebench-hero-clean,57.78,1,379
+snowball,full,Snowball v0.1,0.7331,,full-1130,livecodebench-pro,29.94,1,678
+snowball,full,Snowball v0.1,0.7331,,full-1130,longbench-v2,40.76,1,503
+snowball,full,Snowball v0.1,0.7331,,full-1130,math500,94.0,4,500
+snowball,full,Snowball v0.1,0.7331,,full-1130,mbppplus,81.22,1,378
+snowball,full,Snowball v0.1,0.7331,,full-1130,mmlu-pro,77.13,2,12032
+snowball,full,Snowball v0.1,0.7331,,full-1130,mrcr-32k,22.26,1,602
+snowball,full,Snowball v0.1,0.7331,,full-1130,mrcr-65k,28.28,4,901
+snowball,full,Snowball v0.1,0.7331,,full-1130,mrcr,22.22,1,1196
+snowball,full,Snowball v0.1,0.7331,,full-1130,multichallenge,40.12,4,266
+snowball,full,Snowball v0.1,0.7331,,full-1130,nupa,19.55,2,5000
+snowball,full,Snowball v0.1,0.7331,,full-1130,olympiadbench-oe-to-math,79.56,1,675
+snowball,full,Snowball v0.1,0.7331,,full-1130,pdbthink,25.0,1,88
+snowball,full,Snowball v0.1,0.7331,,full-1130,physics-verified,54.32,1,602
+snowball,full,Snowball v0.1,0.7331,,full-1130,piqa,85.59,3,1838
+snowball,full,Snowball v0.1,0.7331,,full-1130,simpleqa-verified,10.93,4,1000
+snowball,full,Snowball v0.1,0.7331,,full-1130,supergpqa-2500,47.76,1,2500
+snowball,full,Snowball v0.1,0.7331,,full-1130,swebench-multilingual,7.0,1,100
+snowball,full,Snowball v0.1,0.7331,,full-1130,swebench-pro-200,30.25,2,200
+snowball,full,Snowball v0.1,0.7331,,full-1130,swebench-pro-hard,0.0,1,51
+snowball,full,Snowball v0.1,0.7331,,full-1130,swebench-science,0.85,1,118
+snowball,full,Snowball v0.1,0.7331,,full-1130,tb2,6.25,2,89
+snowball,full,Snowball v0.1,0.7331,,full-1130,truthfulqa,48.64,2,817
+snowball,full,Snowball v0.1,0.7331,,full-1130,truthfulqa-binary,80.25,2,790
+snowball,full,Snowball v0.1,0.7331,,full-1130,winogrande,79.83,2,1267
+snowball,full,SFT-continue control,0.3497,,full-1130,aime24,84.42,2,30
+snowball,full,SFT-continue control,0.3497,,full-1130,arc-agi-2,2.8,2,167
+snowball,full,SFT-continue control,0.3497,,full-1130,boolq,88.13,2,3270
+snowball,full,SFT-continue control,0.3497,,full-1130,chembench,44.16,2,2785
+snowball,full,SFT-continue control,0.3497,,full-1130,cruxeval,59.81,2,1600
+snowball,full,SFT-continue control,0.3497,,full-1130,econevals-occupation-sampled-o3,15.73,2,258
+snowball,full,SFT-continue control,0.3497,,full-1130,facts-grounding-v2,46.55,2,856
+snowball,full,SFT-continue control,0.3497,,full-1130,facts-parametric,6.44,2,1052
+snowball,full,SFT-continue control,0.3497,,full-1130,frontierscience-olympiad,37.0,2,100
+snowball,full,SFT-continue control,0.3497,,full-1130,frontierscience-research,5.83,2,60
+snowball,full,SFT-continue control,0.3497,,full-1130,genomeqa,46.09,2,5200
+snowball,full,SFT-continue control,0.3497,,full-1130,gpqa-diamond,71.84,2,198
+snowball,full,SFT-continue control,0.3497,,full-1130,graphwalks,66.98,2,650
+snowball,full,SFT-continue control,0.3497,,full-1130,gsm8k-cot-8shot,81.24,2,1319
+snowball,full,SFT-continue control,0.3497,,full-1130,humanevalplus,80.91,2,164
+snowball,full,SFT-continue control,0.3497,,full-1130,ifbench,40.0,2,300
+snowball,full,SFT-continue control,0.3497,,full-1130,imo-answerbench,37.21,2,399
+snowball,full,SFT-continue control,0.3497,,full-1130,imo-proofbench,37.71,2,60
+snowball,full,SFT-continue control,0.3497,,full-1130,livecodebench,86.13,2,1055
+snowball,full,SFT-continue control,0.3497,,full-1130,livecodebench-hero-clean,79.43,2,379
+snowball,full,SFT-continue control,0.3497,,full-1130,livecodebench-pro,36.06,2,678
+snowball,full,SFT-continue control,0.3497,,full-1130,longbench-v2,30.09,2,503
+snowball,full,SFT-continue control,0.3497,,full-1130,math500,92.9,2,500
+snowball,full,SFT-continue control,0.3497,,full-1130,mbppplus,68.07,2,378
+snowball,full,SFT-continue control,0.3497,,full-1130,mmlu-pro,81.35,2,12032
+snowball,full,SFT-continue control,0.3497,,full-1130,mrcr-32k,24.29,2,602
+snowball,full,SFT-continue control,0.3497,,full-1130,mrcr,17.26,2,1196
+snowball,full,SFT-continue control,0.3497,,full-1130,mrcr-65k,22.4,2,901
+snowball,full,SFT-continue control,0.3497,,full-1130,multichallenge,23.4,2,266
+snowball,full,SFT-continue control,0.3497,,full-1130,nupa,7.13,2,5000
+snowball,full,SFT-continue control,0.3497,,full-1130,olympiadbench-oe-to-math,51.39,2,675
+snowball,full,SFT-continue control,0.3497,,full-1130,pdbthink,10.3,2,88
+snowball,full,SFT-continue control,0.3497,,full-1130,physics-verified,54.07,2,602
+snowball,full,SFT-continue control,0.3497,,full-1130,piqa,89.23,2,1838
+snowball,full,SFT-continue control,0.3497,,full-1130,simpleqa-verified,11.4,2,1000
+snowball,full,SFT-continue control,0.3497,,full-1130,supergpqa-2500,27.0,2,2500
+snowball,full,SFT-continue control,0.3497,,full-1130,truthfulqa-binary,89.34,2,790
+snowball,full,SFT-continue control,0.3497,,full-1130,truthfulqa,50.02,2,817
+snowball,full,SFT-continue control,0.3497,,full-1130,winogrande,82.48,2,1267
+snowball,full,"RL policy, step 20",0.3504,,full-1130,aime24,84.67,2,30
+snowball,full,"RL policy, step 20",0.3504,,full-1130,arc-agi-2,0.3,2,167
+snowball,full,"RL policy, step 20",0.3504,,full-1130,boolq,87.97,2,3270
+snowball,full,"RL policy, step 20",0.3504,,full-1130,chembench,39.86,2,2785
+snowball,full,"RL policy, step 20",0.3504,,full-1130,cruxeval,55.22,2,1600
+snowball,full,"RL policy, step 20",0.3504,,full-1130,econevals-occupation-sampled-o3,27.5,1,20
+snowball,full,"RL policy, step 20",0.3504,,full-1130,facts-grounding-v2,43.93,2,856
+snowball,full,"RL policy, step 20",0.3504,,full-1130,facts-parametric,9.33,2,1052
+snowball,full,"RL policy, step 20",0.3504,,full-1130,frontierscience-olympiad,43.5,2,100
+snowball,full,"RL policy, step 20",0.3504,,full-1130,frontierscience-research,10.0,1,60
+snowball,full,"RL policy, step 20",0.3504,,full-1130,genomeqa,32.21,2,5200
+snowball,full,"RL policy, step 20",0.3504,,full-1130,gpqa-diamond,69.93,2,198
+snowball,full,"RL policy, step 20",0.3504,,full-1130,graphwalks,68.92,2,650
+snowball,full,"RL policy, step 20",0.3504,,full-1130,gsm8k-cot-8shot,79.73,2,1319
+snowball,full,"RL policy, step 20",0.3504,,full-1130,humanevalplus,83.48,2,164
+snowball,full,"RL policy, step 20",0.3504,,full-1130,ifbench,43.33,2,300
+snowball,full,"RL policy, step 20",0.3504,,full-1130,imo-answerbench,46.16,2,399
+snowball,full,"RL policy, step 20",0.3504,,full-1130,imo-proofbench,36.16,2,60
+snowball,full,"RL policy, step 20",0.3504,,full-1130,livecodebench,86.84,2,1055
+snowball,full,"RL policy, step 20",0.3504,,full-1130,livecodebench-hero-clean,81.14,2,379
+snowball,full,"RL policy, step 20",0.3504,,full-1130,livecodebench-pro,34.59,2,678
+snowball,full,"RL policy, step 20",0.3504,,full-1130,longbench-v2,31.09,2,503
+snowball,full,"RL policy, step 20",0.3504,,full-1130,math500,95.7,2,500
+snowball,full,"RL policy, step 20",0.3504,,full-1130,mbppplus,73.6,2,378
+snowball,full,"RL policy, step 20",0.3504,,full-1130,mmlu-pro,79.1,2,12032
+snowball,full,"RL policy, step 20",0.3504,,full-1130,mrcr-32k,23.3,2,602
+snowball,full,"RL policy, step 20",0.3504,,full-1130,mrcr,20.58,2,1196
+snowball,full,"RL policy, step 20",0.3504,,full-1130,mrcr-65k,18.84,2,901
+snowball,full,"RL policy, step 20",0.3504,,full-1130,multichallenge,14.34,2,266
+snowball,full,"RL policy, step 20",0.3504,,full-1130,nupa,17.34,2,5000
+snowball,full,"RL policy, step 20",0.3504,,full-1130,olympiadbench-oe-to-math,52.65,2,675
+snowball,full,"RL policy, step 20",0.3504,,full-1130,pdbthink,15.08,2,88
+snowball,full,"RL policy, step 20",0.3504,,full-1130,physics-verified,58.15,2,602
+snowball,full,"RL policy, step 20",0.3504,,full-1130,piqa,89.07,2,1838
+snowball,full,"RL policy, step 20",0.3504,,full-1130,simpleqa-verified,10.8,2,1000
+snowball,full,"RL policy, step 20",0.3504,,full-1130,supergpqa-2500,31.8,2,2500
+snowball,full,"RL policy, step 20",0.3504,,full-1130,truthfulqa,50.28,2,817
+snowball,full,"RL policy, step 20",0.3504,,full-1130,truthfulqa-binary,91.27,2,790
+snowball,full,"RL policy, step 20",0.3504,,full-1130,winogrande,82.83,2,1267

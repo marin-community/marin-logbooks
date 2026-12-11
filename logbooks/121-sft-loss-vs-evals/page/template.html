@@ -172,6 +172,16 @@ code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
 <h3 class="pe-h">Mini-eval agent benchmarks</h3>
 <p class="sub">These have 6–40 items each and most one-hour Snowball checkpoints score zero, so treat their panels as noise.</p>
 <div class="pe-grid" id="pe-mini-agent"></div>
+<div id="pe-wrap-full-1023">
+<h3 class="pe-h">Full eval policy, October: four fully trained Snowball checkpoints</h3>
+<p class="sub">SFT 09.21, SFT 10.05, a DARE linear merge, and Snowball v0.1.1, on the <code>eval-policy-2026-10-23-verified</code> policy, one run each. Loss is scored through a served model and matches the trainer's scorer to within 0.001 on two calibration checkpoints. With four checkpoints the correlations are descriptive only.</p>
+<div class="pe-grid" id="pe-full-1023"></div>
+</div>
+<div id="pe-wrap-full-1130">
+<h3 class="pe-h">Full eval policy, November: three fully trained Snowball checkpoints</h3>
+<p class="sub">Snowball v0.1, an SFT-continue control and an RL policy at step 20, on the full <code>marin-2026-11-30</code> policy, one to three runs each. Loss scored the same way.</p>
+<div class="pe-grid" id="pe-full-1130"></div>
+</div>
 
 <h2>What the charts show</h2>
 <ul class="notes">
@@ -182,6 +192,7 @@ code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
 <li><b>Per mini-eval benchmark, the Snowball relation holds on most chat benchmarks but not all.</b> Of 17 chat benchmarks, 11 have Spearman ρ at or below −0.5 (strongest: frontierscience-research, facts-grounding, imo-answerbench, livecodebench). simpleqa, supergpqa, mrcr and multichallenge show no trend, nobody solves arc-agi-2, and genomeqa runs the other way because the lowest-loss data-mix control hit the 65,536-token reply cap on most genomeqa items. With 10 checkpoints, |ρ| below about 0.63 is within what chance produces, and the 0.65-loss Muon-H 1x checkpoint anchors the right side of most panels.</li>
 <li><b>Replay loss barely moves unless a learning rate is too high.</b> Most Snowball checkpoints sit at 0.850–0.865 against 0.856 for the base, whatever their replay share. The exceptions are high learning rates on the expert weights (Adam at 3x and 10x reach 0.90 and 1.17; Muon-H at 300x reaches 1.03) and Adam on all weights (0.88).</li>
 <li><b>Within that narrow band, replay loss runs opposite to Micro210</b> (<span id="st-micro-r"></span>): the Muon-H runs stay closest to the base on pretraining text and score lowest, while the Adam runs drift slightly further and score higher. On the mini-eval (<span id="st-mini-r"></span>) the sign comes from the few high-learning-rate runs.</li>
+<li><b>Among fully trained checkpoints, held-out SFT loss does not track eval scores.</b> SFT 10.05, the SFT-continue control and the RL step-20 policy all sit at 0.350. SFT 09.21 is at 0.557, and the merged and released models are higher still (DARE merge 0.642, v0.1.1 0.708, v0.1 0.733), after RL or merging on top of SFT. Yet v0.1 averages 50% over the 39 shared November-policy benchmarks against 48–49% for the two 0.350 checkpoints, and the DARE merge (48%) sits beside SFT 10.05 (49%) on the October policy. Loss ranks SFT recipes; it does not rank models across training stages.</li>
 <li><b>SFT loss is the better predictor where the evidence is strongest.</b> Over the 30 Snowball checkpoints with Micro210, SFT loss has the expected sign on all 14 sources and the stronger correlation on all 14; replay loss points the wrong way on 13. On the mini-eval, over the 8 learning-rate-sweep checkpoints, the two are closer: SFT loss is stronger on 9 of 16 chat benchmarks and replay loss on 7 (clearest on simpleqa, mrcr and imo-proofbench), because that sweep is where replay loss actually moves. Holding the other loss fixed changes little.</li>
 <li><b>Mochi shows the same pattern at smaller scale.</b> Its SFT checkpoints sit at 0.615–0.626 replay loss against 0.620 for the base, except Muon-H on the expert weights at 100x (0.684). The full SFT run is the only one below the base.</li>
 <li><b>Mochi's SFT checkpoints sit at 0.30–0.37 loss against 0.60 for its pretrained base,</b> and at 55–64% Micro210 against 24%. The six short from-base runs (1000–1500 updates) span 0.32–0.37 in loss and 30–34% in mini-eval chat, too narrow to show a trend; the full SFT run is lower in loss (0.30) and higher in score (40%).</li>
@@ -225,7 +236,8 @@ code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
 <li>The Mochi losses were scored with a data configuration rebuilt from a Snowball run's logged settings. It scores the same number of sequences per set as an earlier Mochi score file, but was not otherwise cross-checked.</li>
 <li>The run with an assistant-only loss mask (0.817) is scored on all tokens like the rest; on assistant tokens alone it is 0.561 against 0.574 for its control.</li>
 <li>In the learning-rate sweep the Muon-H 1x checkpoint scored 0 on all six agent evaluations, which its source calls a single low draw.</li>
-<li>Other checkpoints have a Micro210 or mini-eval score but no SFT validation loss and are not shown: five Snowball SFT stages and the Mochi checkpoints that continued from SFT into reinforcement learning.</li>
+<li>The fully trained Snowball checkpoints have no replay loss (only the SFT sets were scored through the served model), and SFT 09.21 and 10.05 trained on earlier mixes that were not checked for overlap with the held-out sets.</li>
+<li>Other checkpoints have a Micro210 or mini-eval score but no SFT validation loss and are not shown: four Snowball long-loop SFT stages and the Mochi checkpoints that continued from SFT into reinforcement learning.</li>
 </ul>
 
 <details>
@@ -247,7 +259,8 @@ const SERIES = {
   mint:{name:"Earlier Micro210 policy",color:"var(--s2)"},
   mprod:{name:"Full SFT run",color:"var(--s1)"},
   mfb:{name:"From-base, 1000–1500 updates",color:"var(--s2)"},
-  mother:{name:"Base, full SFT run and V5 SFT stage",color:"var(--s3)"}
+  mother:{name:"Base, full SFT run and V5 SFT stage",color:"var(--s3)"},
+  full:{name:"Fully trained checkpoint",color:"var(--s4,#9b6ad6)"}
 };
 const NS="http://www.w3.org/2000/svg";
 function el(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;if(parent)parent.appendChild(e);return e;}
@@ -376,6 +389,7 @@ function renderPE(){
   for(const [suite,evs] of PEORDER){
     const g=document.getElementById("pe-"+suite);while(g.firstChild)g.removeChild(g.firstChild);
     const grp=PD.filter(p=>p.model===peModel&&p.suite===suite);
+    const wrap=document.getElementById("pe-wrap-"+suite);if(wrap){wrap.style.display=grp.length?"":"none";if(!grp.length)continue;}
     const xs=grp.map(p=>p.x), pad=xs.length?Math.max(0.01,(Math.max(...xs)-Math.min(...xs))*0.06):0.01;
     const xr=xs.length?[Math.min(...xs)-pad,Math.max(...xs)+pad]:[0,1];
     const sub=document.getElementById("pe-sub-"+suite);
