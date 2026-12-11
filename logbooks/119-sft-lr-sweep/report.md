@@ -39,7 +39,7 @@ The bottom row shows the price. Replay loss rises steadily with the Muon LR what
 
 ## Snowflake: Adam wants about 1/16 of the Muon LR
 
-The Snowflake SFT recipe we started from had four defects. It tied the Adam LR to the Muon LR. It ran Adam with β₂ 0.95, while the restored optimizer state was built with 0.992. It had no gradient clipping. And its width-scaling formula gave d1024 half the intended LR. The results below use a fixed recipe: LR set per rung as a fraction of peak, Adam set separately, β₂ and ε from the restored state, and clipping at 1.0.
+The Snowflake SFT recipe we started from had four defects. It tied the Adam LR to the Muon LR. It ran Adam with β₂ 0.95, while the restored optimizer state was built with 0.992. It had no gradient clipping. And its width-scaling formula gave d1024 half the intended LR. The results below use a fixed recipe: LR set per rung as a fraction of peak, Adam set separately, β₂ and ε from the restored state, and clipping at 1.0. d1024 runs the same recipe without the clip, which runs out of memory at that width on one node.
 
 ![Snowflake held-out SFT loss vs width at Adam = Muon and at the best Muon × Adam point](figures/forecast_sf.png)
 
@@ -47,14 +47,19 @@ The Snowflake SFT recipe we started from had four defects. It tied the Adam LR t
 |---|---|---|---|
 | d512 | 1.122 | 1.101 | Muon 10% of peak, Adam = Muon/16 |
 | d768 | 0.981 | 0.913 | Muon 5% of peak, Adam = Muon/16 |
+| d1024 (no clip) | 0.793 | 0.760 | Muon 1.25% of peak, Adam = Muon/16 (lowest LR in the grid) |
 
-Unlike Mix25, the Adam ratio matters a lot here. At d768, Adam at 1/16 of Muon beats equal LRs by 0.068 nats, and the gap grows with width (0.021 at d512). The β₂/ε fix and the clip alone did not help: with Adam equal to Muon, the fixed recipe scores 1.122 vs 1.120 for the original at d512 and 0.981 vs 0.972 at d768.
+Unlike Mix25, the Adam ratio matters a lot here. Adam at 1/16 of Muon beats equal LRs by 0.021 nats at d512, 0.068 at d768 and 0.033 at d1024, and it is the best row at every width. The β₂/ε fix and the clip alone did not help: with Adam equal to Muon, the fixed recipe scores 1.122 vs 1.120 for the original at d512 and 0.981 vs 0.972 at d768.
 
 ![Snowflake LR sweeps per rung by Adam/Muon ratio](figures/recipes_sf.png)
 
 ![Snowflake Muon × Adam grid: held-out SFT loss and replay loss](figures/grid_sf.png)
 
-The Snowflake optimum also keeps retention. Replay loss at the best point is 2.219 against 2.184 for the base model at d512, and 1.896 against 1.924 at d768.
+The best Muon LR falls steeply with width: 10% of peak at d512 (5.3e-4), 5% at d768 (1.6e-4), and 1.25% or less at d1024 (5.5e-5 or less). The d1024 minimum sits on the lowest LR in the grid, so it is a bound, not a bracketed optimum (hollow markers in the sweep figure). Without the clip, d1024 diverges at 20% and 40% of peak.
+
+The Snowball forecast is loose. The Adam = Muon arm extrapolates to 0.52 at d2560. The gain from lowering Adam is not monotone in width (0.021, 0.068, 0.033), so the 0.10 gain the figure draws at d2560 is not supported; the measured range is 0.02–0.07.
+
+The Snowflake optimum also keeps retention. Replay loss at the best point is 2.219 against 2.184 for the base model at d512, 1.896 against 1.924 at d768, and 1.667 against 1.672 at d1024.
 
 ## Caveats
 
@@ -62,4 +67,4 @@ The Snowflake optimum also keeps retention. Replay loss at the best point is 2.2
 - **Horizon and batch.** The hero's SFT ran 6,916 updates of 176 × 262K tokens, far longer than these budgets. Longer training moved the optimum lower in our two-horizon comparison, so the hero's true optimum is likely below the forecast.
 - **Held-out loss is not capability.** A high-LR optimum that costs 0.2 nats of retention should be checked on downstream evals before it changes a production recipe.
 - **Snowball does not use this optimizer.** Its production SFT is Adam-only from Hugging Face weights, so the Snowflake Muon optima do not transfer to it directly.
-- **Snowflake d1024 is still training,** on the fixed recipe without the clip, which runs out of memory at d1024 on one node. The Snowball forecast needs it.
+- **Snowflake d1024 is not bracketed and ran without the clip.** Its best point is the lowest Muon LR in the grid, and its recipe differs from d512 and d768 by the missing clip. The clip did not change loss at d512 or d768 with equal LRs.

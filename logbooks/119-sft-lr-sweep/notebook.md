@@ -18,7 +18,7 @@ status: active
 - Goal and why it matters: find the SFT learning rate with the lowest held-out SFT loss on two small-model ladders, and how it scales with width, to forecast the setting for the Mochi hero (from Mix25) and Snowball (from Snowflake).
 - Baseline and alternatives: the Mochi rule (Muon LR at 1% of the rung's peak pretraining Muon LR, Adam equal to Muon) on Mix25; the original Snowflake SFT recipe on Snowflake.
 - Evidence needed to choose: a bracketed loss minimum at every rung, with replay loss reported as a retention check.
-- Constraints and unresolved questions: one seed per point; Snowflake d1024 on the fixed recipe is still training.
+- Constraints and unresolved questions: one seed per point; Snowflake d1024 ran without the gradient clip and its optimum is not bracketed.
 
 ## Baseline
 
@@ -177,3 +177,13 @@ The miss is present before any SFT, so it comes from the ladder and the fit, not
 - Environment and hardware when relevant: hero on one GB200 rack, CoreWeave `cw-us-east-08a`; ladder on 8×H100 nodes, `cw-rno2a`.
 - Result, including failure or restart: the first ladder submission failed on a document one token over the context after a start token was added; truncation was fixed and all 39 succeeded.
 - Evidence: the figures above, drawn by [analysis/hero_check/ratios.py](analysis/hero_check/ratios.py).
+
+### 2026-12-11 02:25 UTC - Snowflake d1024 on the fixed recipe, without the clip
+
+- Question or hypothesis and reason for trying it: the Snowball forecast needs a third Snowflake rung on the fixed recipe.
+- Published source revision: `75ec3d7a8cafce87738bd5446b976bbed2f229b5` (this branch).
+- Command or material configuration: `experiments/grug_sft/snowflake_pivot.py --width 1024 --steps 2301 --recipe mochi-aligned-noclip --muon-peak-fraction F --adam-muon-ratio R`, F in 1.25–40% of peak (4.3949e-3), R in 1/16, 1/4.33, 1/2, 1; 24 runs, one 8×H100 node each, `XLA_PYTHON_CLIENT_MEM_FRACTION=0.95`.
+- External inputs and artifact references: checkpoints under `s3://marin-us-east-02a/marin/users/dml/snowflake-lr-sweep/d1024/sft-control-mochi-aligned-noclip-s10-mf<F>-ar<R>/2026.12.10.5/`; scores `g_sfnc_d1024_*` in the Snowflake `loss-eval-levanter/` directory; per-run summaries in [analysis/snowflake_grid_summaries.jsonl](analysis/snowflake_grid_summaries.jsonl).
+- Environment and hardware when relevant: `cw-rno2a`, production priority.
+- Result, including failure or restart: the clipped recipe ran out of memory at the first step at d1024 (67 GiB allocation on one GPU) and two-node layouts do not fit a batch of 4 sequences, so this grid drops the clip. All 24 runs trained and were scored. Best held-out SFT loss is 0.760 at Muon 1.25% of peak with Adam = Muon/16, the lowest LR in the grid, against 0.793 for the best Adam = Muon point and 0.910 for the base model. Replay loss at the best point is 1.667 against 1.672 for the base. Runs at 20% and 40% of peak diverge (SFT loss 1.0–17.5). The best Muon fraction falls from 10% (d512) to 5% (d768) to 1.25% or less (d1024).
+- Evidence: [figures/grid_sf.png](figures/grid_sf.png), [figures/recipes_sf.png](figures/recipes_sf.png), [figures/forecast_sf.png](figures/forecast_sf.png); plotting scripts in [analysis/](analysis/).
