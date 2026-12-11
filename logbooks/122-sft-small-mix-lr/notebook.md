@@ -131,7 +131,7 @@ The first entry forecast 5e-4 to 1e-3 for the hero at the full budget. The tenth
 
 #### What this does not show
 
-- **10× and 12× are interpolated** from a quadratic in log learning rate through the 4×, 8×, 16× and 32× runs. Runs at both rates are training.
+- **10× and 12× were interpolated** in this entry from a quadratic in log learning rate through the 4×, 8×, 16× and 32× runs. The next entry replaces them with measured runs.
 - **No hero point yet.** These ratios are on the sweep's own held-out set (2,510 documents from the 10.05 stores that no ladder run read), which the hero trained on. The ladder checkpoints and the hero's 1,500-update run at the rule rate are being scored on the hero's validation split.
 - **One seed per point,** and d512 and d768 train for only 9 and 27 updates.
 
@@ -144,3 +144,43 @@ The first entry forecast 5e-4 to 1e-3 for the hero at the full budget. The tenth
 - Environment and hardware when relevant: as in the baseline.
 - Result, including failure or restart: no failures.
 - Evidence: the figure above, drawn by [analysis/plot_tenth_ratio.py](analysis/plot_tenth_ratio.py).
+
+### 2026-12-11 03:00 UTC - Measured 10× and 12×, and a hero measurement at the rule
+
+On the hero's own held-out set, the ladder forecasts the hero's SFT-loss ratio at the Mochi rule as 0.543; the hero's 1,500-update run measures 0.537.
+
+![Loss after SFT as a ratio to before on the hero's held-out set, with the measured hero run](figures/tenth_ratio_hero.png)
+
+Runs at 10× and 12× replaced the interpolated points of the previous entry ([figures/tenth_ratio_ladder.png](figures/tenth_ratio_ladder.png) is redrawn with them; they moved by at most 0.004). The 1×, 10×, 12× and 16× checkpoints of every rung were then scored on the hero's validation split of the 10.05 stores, the set used for the forecast check in [#119](https://github.com/marin-community/marin-logbooks/issues/119). The hero point is `mochi-sft-1208-4-rack-1500`: 1,500 updates on 4 racks at the Mochi rule (3.29e-5), scored on the same split.
+
+| Loss after SFT ÷ before, hero's set | d512 | d768 | d1024 | d1536 | Hero forecast | Hero measured |
+|---|---|---|---|---|---|---|
+| SFT loss, 1× (Mochi rule) | 0.993 | 0.880 | 0.850 | 0.756 | 0.543 | 0.537 |
+| SFT loss, 10× | 0.887 | 0.760 | 0.719 | 0.673 | 0.468 | not run |
+| SFT loss, 12× | 0.885 | 0.755 | 0.715 | 0.669 | 0.464 | not run |
+| SFT loss, 16× | 0.884 | 0.751 | 0.710 | 0.667 | 0.459 | not run |
+| Replay loss, 1× | 1.001 | 1.004 | 1.004 | 1.004 | 1.009 | 1.012 |
+| Replay loss, 10× | 1.025 | 1.031 | 1.030 | 1.030 | 1.036 | not run |
+| Replay loss, 12× | 1.030 | 1.036 | 1.037 | 1.035 | 1.044 | not run |
+| Replay loss, 16× | 1.041 | 1.048 | 1.049 | 1.047 | 1.058 | not run |
+
+- In absolute terms the hero went from 0.595 to 0.319 on SFT loss and from 0.620 to 0.627 on replay loss. The full 10.05 SFT at the same rate reached 0.301.
+- The forecast for 10–16× is 0.46–0.47, which would put the hero near 0.275, below the full-budget run.
+- 10×, 12× and 16× stay within 0.006 of each other on SFT loss at every rung. Replay loss rises about 3%, 3.5% and 4.5%, and the forecast for the hero is 3.6%, 4.4% and 5.8%.
+
+#### What this does not show
+
+- **The hero run is not the ladder's recipe exactly.** It used 13.6% replay and the 2026.12.08 SFT stores; the ladder used 10% and the 2026.09.29 stores. Whether the 2026.12.08 stores keep this validation split out of training was not checked.
+- **The close match may be partly luck.** The d512 point at the rule (9 updates) sits above the fitted line and steepens it; the full-budget forecast of the same ratio missed by 11%.
+- **No hero run above the rule.** The 10–16× forecasts are validated on the ladder alone.
+- **Ladder documents are truncated at 65K tokens,** and the set covers 10 of 216 sources.
+
+#### Record
+
+- Question or hypothesis and reason for trying it: do measured 10× and 12× runs match the interpolation, and does the ladder's ratio forecast match a hero run of this length?
+- Published source revision: ladder as in the baseline; hero scoring from Marin branch `chukar/mochi-continuation-wiring` at `4540eedb1c`.
+- Command or material configuration: ladder runs as in the baseline with `--lr-multiplier 10` and `12`; hero scoring with `launch_hero_sft.py --eval-only-output` on the checkpoint below.
+- External inputs and artifact references: hero checkpoint `s3://marin-us-east-02a/marin/grug/mochi-sft-1208-4-rack-1500/2026.12.09/expert-placement-1e80fa529585/checkpoints/step-394991`; hero scores in [analysis/](analysis/); ladder documents `s3://marin-us-east-02a/marin/experiments/mix25-lr-sweep/loss-eval/docs_hero_heldout.jsonl`, per-document scores in the sibling `loss-eval-levanter/` directory, labels `ht_d<W>_lr<M>x` and `h_d<W>_base`.
+- Environment and hardware when relevant: ladder on 8×H100 nodes, `cw-rno2a`; hero on one GB200 rack, `cw-us-east-08a`.
+- Result, including failure or restart: 8 training runs and 24 scoring jobs succeeded; no failures.
+- Evidence: the figure above, drawn by [analysis/plot_tenth_ratio_hero.py](analysis/plot_tenth_ratio_hero.py).
