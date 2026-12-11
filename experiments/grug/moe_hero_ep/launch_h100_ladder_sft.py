@@ -9,7 +9,7 @@ of its own pretraining tokens (4K schedule plus both LCE phases), so it sees a u
 stores rather than a full epoch. Everything else follows Mochi's run:
 
 - learning rate 1% of the rung's peak Muon rate for both Muon and Adam, constant, then a linear decay to
-  0.1x over the final tenth, no warmup, no weight decay;
+  0.1x over the final tenth, no warmup, no weight decay, optimizer state restored from the checkpoint;
 - global gradient-norm clip 1.0, frozen router bias, routed capacity factor 1.625;
 - the seven chat special-token LM-head columns reseeded from their anchors, at sqrt(32)x learning rate;
 - replay from the first stage of the Harrier long-context mix;
@@ -17,10 +17,16 @@ stores rather than a full epoch. Everything else follows Mochi's run:
 
 The rung trains at its 65K context with the LCE batch (64 sequences, 4M tokens per step). The stores
 were packed at 262K, so documents longer than 65K keep only their first 65,536 tokens.
+
+Mochi's later SFT recipes changed the optimizer, and the options here reproduce them: a fresh optimizer
+state on the checkpoint's weights (``OptimizerState.FRESH``), a linear warmup, an explicit decay length,
+the routed expert banks on Adam or at a multiple of the Muon rate, and the 2026.12.08 stores.
 """
 
 import dataclasses
 import logging
+from enum import StrEnum
+from pathlib import Path
 
 import click
 import jmp
@@ -76,14 +82,18 @@ from experiments.grug.moe_hero_ep.launch_hero_sft import (
     SFT_DECAY_FRACTION,
     SFT_MIN_LR_RATIO,
     SFT_POOLED_COMPONENT,
+    SFT_STORES_MANIFEST,
+    SFT_STORES_MANIFEST_2026_12_08,
     SFT_TOKENIZER,
     SFT_WANDB_PROJECT,
     _store_component,
+    _stores_tag,
     checkpoint_step,
     load_sft_stores,
     special_token_init,
 )
 from experiments.grug.moe_hero_ep.launch_scaling_ladder import TOKENS_PER_ACTIVE_PARAM
+from experiments.grug.moe_hero_ep.optimizer import BankOptimizer
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SEQ_LEN, _active_params
 from experiments.grug.moe_hero_ep.train import (
     GrugRunConfig,
@@ -107,6 +117,19 @@ SFT_REPLAY_FRACTION = 0.2035
 SFT_LR_RATIO = 0.01
 SFT_SEQ_LEN = LCE_PHASES[-1].seq_len
 LEAK_COMPONENT = "contamination/leak"
+SFT_STORES_MANIFESTS = {"2026.09.29": SFT_STORES_MANIFEST, "2026.12.08": SFT_STORES_MANIFEST_2026_12_08}
+
+
+class OptimizerState(StrEnum):
+    """Where the SFT's optimizer state comes from.
+
+    ``RESTORE`` continues the checkpoint: its moments, and its step count, which the SFT's steps follow.
+    ``FRESH`` reads only the checkpoint's weights and pending router bias; moments and the step count start
+    at zero, so the SFT's own updates are steps 0 to ``steps``.
+    """
+
+    RESTORE = "restore"
+    FRESH = "fresh"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -167,12 +190,23 @@ def build_h100_ladder_sft_run(
     lr_multiplier: float = 1.0,
     adam_muon_ratio: float = 1.0,
     replay_fraction: float = SFT_REPLAY_FRACTION,
+    optimizer_state: OptimizerState = OptimizerState.RESTORE,
+    warmup: int = 0,
+    decay_steps: int | None = None,
+    bank_optimizer: BankOptimizer = BankOptimizer.MUONH,
+    expert_bank_lr_multiplier: float = 1.0,
+    stores_manifest: Path = SFT_STORES_MANIFEST,
     wandb_project: str = SFT_WANDB_PROJECT,
 ) -> ArtifactStep[HeroThroughputResult]:
     """SFT ``size`` from ``initialize_from``, its 65K phase's final checkpoint.
 
     ``nodes`` overrides the rung's 8-GPU node count; the global batch is unchanged. ``context_axis_size``
     splits each sequence over that many GPUs of a node, leaving the rest of the node to the expert axis.
+    ``warmup`` is a linear warmup over the SFT's first updates, which needs a fresh optimizer state: a
+    restored state is already past the schedule's warmup. ``decay_steps`` is the length of the final linear
+    decay to 0.1x, and 0 keeps the rate constant; unset, a restored state decays over the final tenth and a
+    fresh one does not decay. ``bank_optimizer`` moves the routed expert banks to Adam, at the Adam rate,
+    which also needs a fresh state. ``expert_bank_lr_multiplier`` scales the Muon rate of those banks only.
     """
     rung = _h100_ladder_rung(size)
     if nodes is not None:
@@ -210,6 +244,19 @@ def build_h100_ladder_sft_run(
         raise ValueError(f"lr_multiplier must be positive, got {lr_multiplier}")
     if adam_muon_ratio <= 0:
         raise ValueError(f"adam_muon_ratio must be positive, got {adam_muon_ratio}")
+    fresh = optimizer_state == OptimizerState.FRESH
+    if warmup < 0 or warmup > plan.steps:
+        raise ValueError(f"warmup must be within the {plan.steps} updates, got {warmup}")
+    if warmup and not fresh:
+        raise ValueError("warmup needs a fresh optimizer state; a restored state is past the schedule's warmup")
+    if bank_optimizer != BankOptimizer.MUONH and not fresh:
+        raise ValueError(f"banks on {bank_optimizer.value} need a fresh optimizer state; the checkpoint's is Muon's")
+    if decay_steps is None:
+        decay_steps = 0 if fresh else plan.decay_steps
+    if not 0 <= decay_steps <= plan.steps - warmup:
+        raise ValueError(f"decay_steps must fit in the {plan.steps - warmup} updates after warmup, got {decay_steps}")
+    # A fresh state counts the SFT's updates from zero; a restored one continues the checkpoint's count.
+    first_step = 0 if fresh else plan.start_step
     # LR sweeps scale Mochi's recipe rate (1% of the rung's peak Muon rate). Mochi set Adam equal to Muon
     # (adam_muon_ratio=1); pretraining ran Adam at Muon / (13/3).
     sft_lr = lr_multiplier * SFT_LR_RATIO * pretrain_optimizer.learning_rate
@@ -218,15 +265,17 @@ def build_h100_ladder_sft_run(
         use_syrk=True,
         learning_rate=sft_lr,
         adam_lr=adam_muon_ratio * sft_lr,
-        warmup=0,
-        decay=plan.decay_steps,
+        warmup=warmup,
+        decay=decay_steps,
         min_lr_ratio=SFT_MIN_LR_RATIO,
         weight_decay=0.0,
         gate_router_weight_decay=0.0,
         schedule_extension=None,
+        bank_optimizer=bank_optimizer,
+        expert_bank_lr_multiplier=expert_bank_lr_multiplier,
     )
-    num_train_steps = plan.start_step + plan.steps
-    stores = load_sft_stores()
+    num_train_steps = first_step + plan.steps
+    stores = load_sft_stores(stores_manifest)
     grug_trainer = GrugTrainerConfig(
         data_seed=data_seed,
         log_every=1,
@@ -242,7 +291,7 @@ def build_h100_ladder_sft_run(
         replica_axis_size=rung.task_count,
         max_grad_norm=HERO_MAX_GRAD_NORM,
         router_bias_mode=RouterBiasMode.FROZEN,
-        special_tokens=special_token_init(plan.start_step),
+        special_tokens=special_token_init(first_step),
         sharding_dump_path=None,
     )
     train_resources = ResourceConfig.with_gpu(
@@ -252,14 +301,21 @@ def build_h100_ladder_sft_run(
     version = resolve_version(name, version)
     length_statistics = harrier_length_statistics()
     logger.info(
-        "Ladder SFT %s: %d updates of %d x %d tokens from step %d, lr %.3g, decay over the last %d",
+        "Ladder SFT %s: %d updates of %d x %d tokens from step %d (%s optimizer state), Muon lr %.3g, "
+        "Adam lr %.3g, banks on %s at %gx, warmup %d, decay over the last %d, stores %s",
         run_id,
         plan.steps,
         plan.batch_size,
         SFT_SEQ_LEN,
         plan.start_step,
+        optimizer_state.value,
         sft_lr,
-        plan.decay_steps,
+        optimizer.adam_lr,
+        bank_optimizer.value,
+        expert_bank_lr_multiplier,
+        warmup,
+        decay_steps,
+        stores_manifest.name,
     )
 
     def build_config(ctx: StepContext) -> GrugRunConfig:
@@ -275,7 +331,7 @@ def build_h100_ladder_sft_run(
                 save_code=False,
                 entity="marin-community",
                 project=wandb_project,
-                tags=["grug", "moe", "sft", "scaling-ladder", "h100", f"shape-{size}", "full-ab-2026.09.29"],
+                tags=["grug", "moe", "sft", "scaling-ladder", "h100", f"shape-{size}", _stores_tag(stores_manifest)],
                 group="h100-ladder-sft",
                 name=run_id,
                 replicate_path=ctx.output_path,
@@ -291,8 +347,11 @@ def build_h100_ladder_sft_run(
             use_explicit_mesh_axes=True,
             require_accelerator=True,
             allow_nondivisible_batch_size=False,
-            load_checkpoint_path=[*checkpoint_resume_paths(ctx.output_path), initialize_from],
-            load_checkpoint=True,
+            # A fresh state resumes only its own saves, from the checkpointer's roots, and otherwise reads the
+            # weights of `initialize_from`.
+            load_checkpoint_path=None if fresh else [*checkpoint_resume_paths(ctx.output_path), initialize_from],
+            load_checkpoint=None if fresh else True,
+            initialize_from=initialize_from if fresh else None,
             checkpointer=CheckpointerConfig(
                 base_path=permanent_checkpoint_path,
                 temporary_base_path=temporary_checkpoint_base_path(ctx.output_path),
@@ -353,7 +412,7 @@ def build_h100_ladder_sft_run(
             shuffle=True,
             block_cross_document_attention=True,
             stop_strategy=StopStrategy.RESTART_STRATEGY,
-            mixture_start_step=plan.start_step,
+            mixture_start_step=first_step,
         )
         return GrugRunConfig(
             model=model,
@@ -423,6 +482,48 @@ def build_h100_ladder_sft_run(
     show_default=True,
     help="Share of the mixture drawn from long-context replay.",
 )
+@click.option(
+    "--optimizer-state",
+    type=click.Choice([state.value for state in OptimizerState]),
+    default=OptimizerState.RESTORE.value,
+    show_default=True,
+    help="Restore the checkpoint's optimizer state, or read only its weights and start the state fresh.",
+)
+@click.option(
+    "--warmup",
+    type=click.IntRange(min=0),
+    default=0,
+    show_default=True,
+    help="Updates of linear warmup; needs --optimizer-state fresh.",
+)
+@click.option(
+    "--decay-steps",
+    type=click.IntRange(min=0),
+    default=None,
+    help="Updates of final linear decay to 0.1x; 0 for none. Default: the final tenth when restored, none when fresh.",
+)
+@click.option(
+    "--bank-optimizer",
+    type=click.Choice([bank.value for bank in BankOptimizer]),
+    default=BankOptimizer.MUONH.value,
+    show_default=True,
+    help="Optimizer of the routed expert banks; adam trains them at the Adam rate and needs a fresh state.",
+)
+@click.option(
+    "--bank-lr-multiplier",
+    "expert_bank_lr_multiplier",
+    type=click.FloatRange(min=0, min_open=True),
+    default=1.0,
+    show_default=True,
+    help="Scale the Muon learning rate of the routed expert banks only.",
+)
+@click.option(
+    "--stores-manifest",
+    type=click.Choice(list(SFT_STORES_MANIFESTS)),
+    default="2026.09.29",
+    show_default=True,
+    help="Release of the SFT stores.",
+)
 @click.option("--wandb-project", default=SFT_WANDB_PROJECT, show_default=True, help="W&B project for the run.")
 @build_options
 def main(
@@ -439,6 +540,12 @@ def main(
     lr_multiplier: float,
     adam_muon_ratio: float,
     replay_fraction: float,
+    optimizer_state: str,
+    warmup: int,
+    decay_steps: int | None,
+    bank_optimizer: str,
+    expert_bank_lr_multiplier: float,
+    stores_manifest: str,
     wandb_project: str,
 ) -> ArtifactStep[HeroThroughputResult]:
     contamination = None
@@ -456,6 +563,12 @@ def main(
         lr_multiplier=lr_multiplier,
         adam_muon_ratio=adam_muon_ratio,
         replay_fraction=replay_fraction,
+        optimizer_state=OptimizerState(optimizer_state),
+        warmup=warmup,
+        decay_steps=decay_steps,
+        bank_optimizer=BankOptimizer(bank_optimizer),
+        expert_bank_lr_multiplier=expert_bank_lr_multiplier,
+        stores_manifest=SFT_STORES_MANIFESTS[stores_manifest],
         wandb_project=wandb_project,
     )
 
