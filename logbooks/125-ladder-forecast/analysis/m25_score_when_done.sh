@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../../.."
 state=$1; touch "$state"
 start() { case $1 in 512) echo 5267 ;; 768) echo 15303 ;; 1024) echo 40941 ;; 1536) echo 121631 ;; esac; }
 for i in $(seq 1 240); do
-  jobs=$(env -u MARIN_PREFIX uv run iris --cluster=marin job list --prefix /dml/lf125- 2>/dev/null | grep -v '^I2026' | awk 'NR>1{print $1, $2}' | grep -v -e '/grug-train' -e 'lf125-score')
+  jobs=$(env -u MARIN_PREFIX uv run iris --cluster=marin job list --limit 500 --prefix /dml/lf125-m 2>/dev/null | grep -v '^I2026' | awk 'NR>1{print $1, $2}' | grep -v -e '/grug-train' -e 'lf125-score')
   [ -z "$jobs" ] && { sleep 300; continue; }
   echo "$jobs" | while read -r job st; do
     name=${job#/dml/}; label=${name#lf125-}
@@ -18,4 +18,4 @@ for i in $(seq 1 240); do
   echo "$jobs" | awk '{print $2}' | grep -q -E 'running|pending|building' || break
   sleep 300
 done
-echo "final:"; env -u MARIN_PREFIX uv run iris --cluster=marin job list --prefix /dml/lf125- 2>/dev/null | grep -v '^I2026' | awk 'NR>1{print $2}' | sort | uniq -c
+echo "final:"; env -u MARIN_PREFIX uv run iris --cluster=marin job list --limit 500 --prefix /dml/lf125-m 2>/dev/null | grep -v '^I2026' | awk 'NR>1{print $2}' | sort | uniq -c
