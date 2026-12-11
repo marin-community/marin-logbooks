@@ -106,6 +106,10 @@ def main() -> None:
     ticks = list(ws) + [tw]
     ax.set_xticks(ticks, [f"d{int(t)}" for t in ticks])
     ax.minorticks_off()
+    # A log axis spanning less than a decade labels only 10^0; label the losses themselves.
+    low, high = ax.get_ylim()
+    yticks = [t for t in (0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.2, 1.5) if low <= t <= high]
+    ax.set_yticks(yticks, [f"{t:g}" for t in yticks])
     ax.set_xlabel("Model width")
     ax.set_ylabel("Held-out SFT loss")
     ax.set_title(f"{spec['title']} ({tname.split()[-1]})", loc="left", fontsize=13, fontweight="bold")
