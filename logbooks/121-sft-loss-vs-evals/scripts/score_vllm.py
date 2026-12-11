@@ -49,6 +49,9 @@ docs.sort(key=lambda d: -len(d[1]))
 print(f"{len(docs)} documents, {sum(len(d[1]) for d in docs)} tokens", flush=True)
 
 session = requests.Session()
+# Iris proxy capability URLs also need a Cloudflare Access token (cloudflared access token -app=https://iris.oa.dev).
+if os.environ.get("CF_ACCESS_TOKEN"):
+    session.headers["cf-access-token"] = os.environ["CF_ACCESS_TOKEN"]
 
 
 def score(doc):

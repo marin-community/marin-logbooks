@@ -1,19 +1,17 @@
-"""Static figures for the notebook, drawn from points.csv and pereval_points.csv (run build.py first).
+"""Static figures for the logbook, drawn from points.csv and pereval_points.csv (run build.py first).
 
-usage: python figures.py   (from this directory; writes ../figures/*.png)
+Imported by ../analysis.ipynb; run directly to write ../figures/*.png.
 """
 
 import csv
 import os
 from collections import defaultdict
 
-import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from scipy.stats import spearmanr
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "figures")
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "..", "figures")
 INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 SERIES = {
     "muonh": ("Expert weights on Muon-H", "#257de0"),
@@ -48,7 +46,7 @@ XLABEL = "Held-out SFT loss (nats/token)"
 
 
 def read(path):
-    with open(path) as f:
+    with open(os.path.join(HERE, path)) as f:
         return list(csv.DictReader(f))
 
 
@@ -93,10 +91,10 @@ def aggregate():
     legend(fig, ["muonh", "adam", "nov18"], y=0.0)
     fig.text(0.5, 0.035, "Mochi losses use a different (dropless GB200) scorer; compare within a panel only. Vertical bars span each Snowball checkpoint's two Micro210 runs.", ha="center", color=INK2, fontsize=8)
     fig.tight_layout(rect=(0, 0.06, 1, 1))
-    fig.savefig(os.path.join(OUT, "aggregate.png"), dpi=160)
+    return fig
 
 
-def per_benchmark(suite, title, fname, model="snowball", ncols=5):
+def per_benchmark(suite, title, model="snowball", ncols=5):
     rows = [r for r in read("pereval_points.csv") if r["suite"] == suite and r["model"] == model]
     by = defaultdict(list)
     for r in rows:
@@ -120,13 +118,19 @@ def per_benchmark(suite, title, fname, model="snowball", ncols=5):
     fig.supylabel("Score (%)", color=INK2, fontsize=9)
     legend(fig, sorted({r["series"] for r in rows}, key=list(SERIES).index), y=0.0)
     fig.tight_layout(rect=(0.01, 0.06, 1, 0.98))
-    fig.savefig(os.path.join(OUT, fname), dpi=160)
+    return fig
 
 
-os.makedirs(OUT, exist_ok=True)
-aggregate()
-per_benchmark("micro210", "Snowball: Micro210 score by source (32 checkpoints, mean of two runs)", "snowball_micro210_by_source.png")
-per_benchmark("mini-chat", "Snowball: mini-eval chat benchmarks (10 checkpoints)", "snowball_mini_chat.png")
-per_benchmark("mini-agent", "Snowball: mini-eval agent benchmarks (6–40 items each; mostly noise)", "snowball_mini_agent.png", ncols=3)
-per_benchmark("mini-chat", "Mochi: mini-eval chat benchmarks (4 from-base checkpoints)", "mochi_mini_chat.png", model="mochi")
-per_benchmark("micro210", "Mochi: Micro210 score by source (base, full SFT run, V5 SFT stage)", "mochi_micro210_by_source.png", model="mochi")
+FIGURES = {
+    "aggregate.png": lambda: aggregate(),
+    "snowball_micro210_by_source.png": lambda: per_benchmark("micro210", "Snowball: Micro210 score by source (32 checkpoints, mean of two runs)"),
+    "snowball_mini_chat.png": lambda: per_benchmark("mini-chat", "Snowball: mini-eval chat benchmarks (10 checkpoints)"),
+    "snowball_mini_agent.png": lambda: per_benchmark("mini-agent", "Snowball: mini-eval agent benchmarks (6–40 items each; mostly noise)", ncols=3),
+    "mochi_mini_chat.png": lambda: per_benchmark("mini-chat", "Mochi: mini-eval chat benchmarks (4 from-base checkpoints)", model="mochi"),
+    "mochi_micro210_by_source.png": lambda: per_benchmark("micro210", "Mochi: Micro210 score by source (base, full SFT run, V5 SFT stage)", model="mochi"),
+}
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    for name, make in FIGURES.items():
+        make().savefig(os.path.join(OUT, name), dpi=160)

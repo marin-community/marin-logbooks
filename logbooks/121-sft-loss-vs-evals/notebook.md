@@ -16,7 +16,7 @@ status: active
 
 # Held-out SFT loss vs downstream eval accuracy (Snowball and Mochi)
 
-Static figures are below and in `figures/`. The same charts, with hover tooltips and source links, are in the interactive page `page/index.html`; download or check out the branch and open it in a browser. To rebuild, run `python3 build.py` (page, `points.csv`, `pereval_points.csv`) and then `python3 figures.py` (PNGs) from inside `page/`.
+For a rendered walkthrough with figures and correlation tables, open [`analysis.ipynb`](analysis.ipynb). Static figures are also below and in `figures/`. The same charts, with hover tooltips and source links, are in the interactive page `page/index.html`; download or check out the branch and open it in a browser. To rebuild, run `python3 build.py` (page, `points.csv`, `pereval_points.csv`) and then `python3 figures.py` (PNGs) from inside `page/`; `page/make_notebook.py` regenerates `analysis.ipynb`.
 
 ## Figures
 
