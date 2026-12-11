@@ -183,3 +183,69 @@ The 1×, 10×, 12× and 16× checkpoints of every rung were then scored on the h
 - Environment and hardware when relevant: ladder on 8×H100 nodes, `cw-rno2a`; hero on one GB200 rack, `cw-us-east-08a`.
 - Result, including failure or restart: 8 training runs and 24 scoring jobs succeeded; no failures.
 - Evidence: the figure above, drawn by [analysis/plot_tenth_ratio_hero.py](analysis/plot_tenth_ratio_hero.py).
+
+### 2026-12-11 06:00 UTC - Three data seeds per point
+
+Seed noise is far smaller than the gaps between learning rates: 10×, 12× and 16× stay tied on held-out SFT loss, and their retention ordering holds.
+
+![Loss after SFT as a ratio to before on the sweep's held-out set, three seeds per point](figures/seeds_ratio_sweep.png)
+
+Two more data seeds were run at 1×, 8×, 10×, 12×, 16× and 32× on every rung (48 runs). Every run starts from the same checkpoint, so a seed changes only the data order and which documents are drawn. Values below are means over three seeds; the hero forecast is the mean and standard deviation of the three per-seed power-law forecasts.
+
+**Sweep's held-out set**
+
+| Loss after SFT ÷ before | d512 | d768 | d1024 | d1536 | Hero forecast |
+|---|---|---|---|---|---|
+| SFT loss, 1× (Mochi rule) | 0.962 | 0.928 | 0.902 | 0.859 | 0.747 ± 0.000 |
+| SFT loss, 8× | 0.923 | 0.873 | 0.855 | 0.812 | 0.694 ± 0.001 |
+| SFT loss, 10× | 0.919 | 0.870 | 0.852 | 0.807 | 0.689 ± 0.002 |
+| SFT loss, 12× | 0.918 | 0.869 | 0.850 | 0.804 | 0.684 ± 0.002 |
+| SFT loss, 16× | 0.920 | 0.869 | 0.850 | 0.801 | 0.677 ± 0.002 |
+| SFT loss, 32× | 0.967 | 0.890 | 0.863 | 0.806 | 0.643 ± 0.006 |
+| Replay loss, 1× | 1.003 | 1.005 | 1.003 | 1.003 | 1.003 ± 0.000 |
+| Replay loss, 8× | 1.022 | 1.033 | 1.025 | 1.020 | 1.019 ± 0.001 |
+| Replay loss, 10× | 1.027 | 1.042 | 1.032 | 1.026 | 1.025 ± 0.001 |
+| Replay loss, 12× | 1.034 | 1.051 | 1.040 | 1.032 | 1.031 ± 0.003 |
+| Replay loss, 16× | 1.050 | 1.069 | 1.058 | 1.045 | 1.042 ± 0.005 |
+| Replay loss, 32× | 1.151 | 1.159 | 1.145 | 1.110 | 1.069 ± 0.020 |
+
+The standard deviation across seeds is 0.001 or less on the SFT ratio from 1× to 16×, and 0.001–0.004 on the replay ratio.
+
+- 10× beats the rule by 0.043–0.058 on the SFT ratio, about 50 times the seed noise.
+- 12× and 16× are within 0.003 of 10× on the three narrower rungs. At d1536, 16× is ahead of 10× by 0.006.
+- Replay loss at 16× is 0.019–0.027 above 10× on every rung, about ten times the seed noise.
+- 32× is worse than 16× on SFT loss at every rung and costs 11–16% on replay. Its low hero forecast comes from a steeper fitted slope, not from better measured points.
+
+**Hero's held-out set**
+
+![The same on the hero's held-out set, with the measured hero run](figures/seeds_ratio_hero.png)
+
+| Loss after SFT ÷ before | d512 | d768 | d1024 | d1536 | Hero forecast | Hero measured |
+|---|---|---|---|---|---|---|
+| SFT loss, 1× (Mochi rule) | 0.995 | 0.893 | 0.845 | 0.747 | 0.526 ± 0.015 | 0.537 |
+| SFT loss, 10× | 0.893 | 0.809 | 0.714 | 0.674 | 0.457 ± 0.010 | not run |
+| SFT loss, 12× | 0.890 | 0.806 | 0.710 | 0.670 | 0.453 ± 0.009 | not run |
+| SFT loss, 16× | 0.892 | 0.804 | 0.706 | 0.667 | 0.447 ± 0.011 | not run |
+| Replay loss, 1× | 1.001 | 1.004 | 1.004 | 1.004 | 1.010 ± 0.000 | 1.012 |
+| Replay loss, 10× | 1.025 | 1.031 | 1.030 | 1.029 | 1.034 ± 0.003 | not run |
+| Replay loss, 12× | 1.031 | 1.037 | 1.037 | 1.035 | 1.041 ± 0.003 | not run |
+| Replay loss, 16× | 1.044 | 1.048 | 1.050 | 1.048 | 1.054 ± 0.004 | not run |
+
+The measured hero run is within one seed spread of the forecast at the rule. Seed noise on this set is larger, 0.005–0.015 on the SFT ratio, with one outlier: d768 at 10–16× varies by 0.04. That comes from the identity-data source, whose loss is 1.8 on one seed and 2.9 on the other two. marin#12610 reports the same source carrying its seed noise. The set has 10 sources, so one unstable source shows.
+
+#### What this does not show
+
+- **Data seeds only.** No run varies initialization; all start from the same checkpoint.
+- **A small leak on the sweep set.** It excludes the documents the original seed read. The new seeds may have read a few of its 2,510 documents; the overlap was not counted. The hero's set is a separate split and is unaffected.
+- **8× and 32× on the hero's set have two seeds,** because the original seed was not scored there at those rates. They are left out of that table.
+- **No hero run above the rule,** as before.
+
+#### Record
+
+- Question or hypothesis and reason for trying it: is the tie between 10×, 12× and 16×, and their retention ordering, larger than seed noise?
+- Published source revision: as in the baseline.
+- Command or material configuration: as in the baseline with `--data-seed 1` and `2`; run ids `mix25-sft10-d<W>-lr<M>x-s<seed>`.
+- External inputs and artifact references: per-document scores in `s3://marin-us-east-02a/marin/experiments/mix25-lr-sweep/loss-eval-levanter/`, labels `t_d<W>_lr<M>x_s<seed>` (sweep set) and `ht_d<W>_lr<M>x_s<seed>` (hero's set); the printed summary is [analysis/seed_summary.txt](analysis/seed_summary.txt).
+- Environment and hardware when relevant: 8×H100 nodes on `cw-rno2a`; three d1536 runs on `cw-us-east-02a`.
+- Result, including failure or restart: 48 training runs and 96 scoring jobs succeeded; no failures.
+- Evidence: the figures above, drawn by [analysis/seed_analysis.py](analysis/seed_analysis.py).
