@@ -92,7 +92,7 @@ Interactive page: https://claude.ai/artifact/T2W43ujgX7ma7xEnKJGL4A. Every point
 
 - Question or hypothesis and reason for trying it: does the loss on held-out pretraining text (replay loss), scored in the same pass as the SFT loss, relate to eval accuracy?
 - Published source revision: `page/build.py`, `page/replay.json` (Snowball) and `page/replay_mochi.json` (Mochi).
-- Command or material configuration: replay loss is the token-weighted loss over the 4 pretraining replay sets (`eval/replay/loss`). Snowball values come from 26 score files and 14 values reported in marin#11783, #11858 and #12610; Mochi values come from the nine score files of the 2026-12-09 entry. The page gained a "Replay loss" section and an x-axis toggle on the per-benchmark panels.
+- Command or material configuration: replay loss is the token-weighted loss over the 4 pretraining replay sets (`eval/replay/loss`). Snowball values come from the held-out score files (26 plotted checkpoints) and 13 values reported in marin#11783, #11858 and #12610; Mochi values come from the nine score files of the 2026-12-09 entry. The page gained a "Replay loss" section and an x-axis toggle on the per-benchmark panels.
 - Result, including failure or restart:
   - Snowball replay loss sits at 0.850–0.865 for most checkpoints, against 0.856 for the base, whatever the replay share. It rises only with high learning rates on the expert weights (Adam 3× 0.90 and 10× 1.17; Muon-H 300× 1.03) and with Adam on all weights (0.88).
   - Within the narrow band, replay loss runs opposite to Micro210 (30 checkpoints, Spearman +0.50): Muon-H runs stay closest to the base and score lowest. On the mini-eval (8 checkpoints, −0.71) the sign comes from the few high-learning-rate runs.
