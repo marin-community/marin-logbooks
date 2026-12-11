@@ -136,6 +136,12 @@ Interactive page: https://claude.ai/artifact/T2W43ujgX7ma7xEnKJGL4A. Every point
 - Interpretation and limitations: two points are not a trend. The earlier statement that loss "does not track eval scores across training stages" is narrowed: later models land anywhere from 0.35 to 0.73 on the SFT held-out sets with similar eval averages, so the loss should not be used to compare models across stages; that is a scope limit, not a finding about SFT.
 - Decision and next action: conclusions about SFT loss rest on the SFT ablations and the two full SFT runs only.
 
+### 2026-12-11 22:10 UTC - Full-eval-policy checkpoints removed from the page
+
+- Question or hypothesis and reason for trying it: five of the seven vLLM-scored checkpoints are not SFT checkpoints, and two SFT points add little.
+- Result, including failure or restart: both "Full eval policy" groups, their finding and their caveat are removed from the page, and `page/fullpol.json` and `page/fullpol_loss.json` are deleted. The scorer scripts and `data/fullpol.json` stay as a record of the two entries above.
+- Decision and next action: the study covers SFT ablations and SFT runs only.
+
 ## Final decision
 
 - Selected approach and evidence:
