@@ -77,15 +77,17 @@ MOCHI_MICRO = [
 ]
 MOCHI_MINI = [
  ("mprod","Full SFT run, step 400407",0.3013,40.00),
- ("mfb","From-base Adam banks, 20% replay",0.3424,32.71),
- ("mfb","From-base Muon-H banks, 20% replay",0.3730,29.56),
- ("mfb","From-base Muon-H, 100x bank LR",0.3507,33.18),
+ ("mfb","From-base Adam banks, 20% replay",0.3424,33.67),
+ ("mfb","From-base Muon-H banks, 20% replay",0.3730,29.94),
+ ("mfb","From-base Muon-H, 100x bank LR",0.3507,34.04),
  ("mfb","From-base Adam banks + long-context rows",0.3456,32.39),
+ ("mfb","From-base Muon-H, 10x bank LR",0.3375,32.80),
+ ("mfb","SFT 12-08 mix, Muon-H 10x bank LR, 1500 updates",0.3194,34.40),
 ]
 for s, label, x, y in MOCHI_MICRO:
     points.append(dict(panel="mochi_micro", series=s, label=label, x=x, y=y, src=(I + "11783#issuecomment-7291663724") if s == "mint" else None))
 for s, label, x, y in MOCHI_MINI:
-    points.append(dict(panel="mochi_mini", series=s, label=label, x=x, y=y, src=(I + ("12772#issuecomment-7485836173" if "long-context" in label else "12610#issuecomment-7475474920")) if s == "mfb" else None))
+    points.append(dict(panel="mochi_mini", series=s, label=label, x=x, y=y, src=(I + ("12772#issuecomment-7485836173" if "long-context" in label else "13158#issuecomment-7602495983" if "12-08" in label else "12610#issuecomment-7604892328")) if s == "mfb" else None))
 
 # Per-benchmark mini-eval scores: item mean per run, averaged over runs (pereval.json, from the eval result stores)
 MINI_EVALS = ["arc-agi-2","facts-grounding-v2","frontierscience-olympiad","frontierscience-research","genomeqa","gpqa-diamond","ifbench",
@@ -148,5 +150,8 @@ print(stats)
 cols = ["panel", "series", "label", "updates", "mix", "x", "xr", "y", "r1", "r2", "chat", "agent", "src"]
 with open("points.csv", "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=cols); w.writeheader(); w.writerows(points)
-html = Path("template.html").read_text().replace("/*DATA*/", json.dumps(points)).replace("/*STATS*/", json.dumps(stats)).replace("/*PEDATA*/", json.dumps(pe_points)).replace("/*PEORDER*/", json.dumps(PE_GROUPS))
+import predictors
+PRED = predictors.build(points, pe_points)
+Path("predictors.json").write_text(json.dumps(PRED, indent=1))
+html = Path("template.html").read_text().replace("/*DATA*/", json.dumps(points)).replace("/*STATS*/", json.dumps(stats)).replace("/*PEDATA*/", json.dumps(pe_points)).replace("/*PEORDER*/", json.dumps(PE_GROUPS)).replace("/*PRED*/", json.dumps(PRED))
 Path("index.html").write_text(html)

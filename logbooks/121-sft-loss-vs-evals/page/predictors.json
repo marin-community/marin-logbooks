@@ -1,0 +1,332 @@
+[
+ {
+  "group": "aggregate",
+  "name": "Micro210, 14-source mean",
+  "n": 30,
+  "items": null,
+  "rho_sft": -0.76,
+  "rho_replay": 0.5,
+  "partial_sft": -0.68,
+  "partial_replay": 0.25
+ },
+ {
+  "group": "aggregate",
+  "name": "mini-eval, pooled",
+  "n": 8,
+  "items": null,
+  "rho_sft": -0.57,
+  "rho_replay": -0.71,
+  "partial_sft": -0.68,
+  "partial_replay": -0.78
+ },
+ {
+  "group": "mini-chat",
+  "name": "arc-agi-2",
+  "n": 8,
+  "items": 30,
+  "rho_sft": null,
+  "rho_replay": null,
+  "partial_sft": null,
+  "partial_replay": null
+ },
+ {
+  "group": "mini-chat",
+  "name": "facts-grounding-v2",
+  "n": 8,
+  "items": 30,
+  "rho_sft": -0.75,
+  "rho_replay": 0.12,
+  "partial_sft": -0.78,
+  "partial_replay": 0.35
+ },
+ {
+  "group": "mini-chat",
+  "name": "frontierscience-olympiad",
+  "n": 8,
+  "items": 30,
+  "rho_sft": -0.55,
+  "rho_replay": -0.7,
+  "partial_sft": -0.64,
+  "partial_replay": -0.75
+ },
+ {
+  "group": "mini-chat",
+  "name": "frontierscience-research",
+  "n": 8,
+  "items": 20,
+  "rho_sft": -0.79,
+  "rho_replay": -0.37,
+  "partial_sft": -0.8,
+  "partial_replay": -0.42
+ },
+ {
+  "group": "mini-chat",
+  "name": "genomeqa",
+  "n": 8,
+  "items": 100,
+  "rho_sft": 0.4,
+  "rho_replay": -0.63,
+  "partial_sft": 0.64,
+  "partial_replay": -0.76
+ },
+ {
+  "group": "mini-chat",
+  "name": "gpqa-diamond",
+  "n": 8,
+  "items": 30,
+  "rho_sft": -0.62,
+  "rho_replay": -0.6,
+  "partial_sft": -0.68,
+  "partial_replay": -0.66
+ },
+ {
+  "group": "mini-chat",
+  "name": "ifbench",
+  "n": 8,
+  "items": 100,
+  "rho_sft": -0.51,
+  "rho_replay": -0.61,
+  "partial_sft": -0.55,
+  "partial_replay": -0.63
+ },
+ {
+  "group": "mini-chat",
+  "name": "imo-answerbench",
+  "n": 8,
+  "items": 30,
+  "rho_sft": -0.77,
+  "rho_replay": -0.55,
+  "partial_sft": -0.84,
+  "partial_replay": -0.7
+ },
+ {
+  "group": "mini-chat",
+  "name": "imo-proofbench",
+  "n": 8,
+  "items": 30,
+  "rho_sft": -0.5,
+  "rho_replay": -0.79,
+  "partial_sft": -0.64,
+  "partial_replay": -0.84
+ },
+ {
+  "group": "mini-chat",
+  "name": "livecodebench-sample",
+  "n": 8,
+  "items": 30,
+  "rho_sft": -0.71,
+  "rho_replay": -0.57,
+  "partial_sft": -0.78,
+  "partial_replay": -0.68
+ },
+ {
+  "group": "mini-chat",
+  "name": "longbench-v2",
+  "n": 8,
+  "items": 100,
+  "rho_sft": -0.5,
+  "rho_replay": -0.21,
+  "partial_sft": -0.49,
+  "partial_replay": -0.17
+ },
+ {
+  "group": "mini-chat",
+  "name": "mrcr",
+  "n": 8,
+  "items": 30,
+  "rho_sft": -0.05,
+  "rho_replay": -0.72,
+  "partial_sft": 0.08,
+  "partial_replay": -0.72
+ },
+ {
+  "group": "mini-chat",
+  "name": "multichallenge",
+  "n": 8,
+  "items": 30,
+  "rho_sft": 0.36,
+  "rho_replay": 0.31,
+  "partial_sft": 0.33,
+  "partial_replay": 0.28
+ },
+ {
+  "group": "mini-chat",
+  "name": "pdbthink",
+  "n": 8,
+  "items": 30,
+  "rho_sft": -0.65,
+  "rho_replay": -0.45,
+  "partial_sft": -0.66,
+  "partial_replay": -0.48
+ },
+ {
+  "group": "mini-chat",
+  "name": "physics-verified",
+  "n": 8,
+  "items": 30,
+  "rho_sft": -0.67,
+  "rho_replay": -0.67,
+  "partial_sft": -0.77,
+  "partial_replay": -0.77
+ },
+ {
+  "group": "mini-chat",
+  "name": "simpleqa-verified",
+  "n": 8,
+  "items": 30,
+  "rho_sft": -0.23,
+  "rho_replay": -0.9,
+  "partial_sft": -0.24,
+  "partial_replay": -0.9
+ },
+ {
+  "group": "mini-chat",
+  "name": "supergpqa-2500",
+  "n": 8,
+  "items": 30,
+  "rho_sft": -0.23,
+  "rho_replay": -0.03,
+  "partial_sft": -0.22,
+  "partial_replay": 0.01
+ },
+ {
+  "group": "micro210",
+  "name": "NUPA",
+  "n": 30,
+  "items": 10,
+  "rho_sft": -0.73,
+  "rho_replay": 0.43,
+  "partial_sft": -0.66,
+  "partial_replay": 0.14
+ },
+ {
+  "group": "micro210",
+  "name": "MATH-500",
+  "n": 30,
+  "items": 10,
+  "rho_sft": -0.54,
+  "rho_replay": -0.09,
+  "partial_sft": -0.67,
+  "partial_replay": -0.47
+ },
+ {
+  "group": "micro210",
+  "name": "GPQA",
+  "n": 30,
+  "items": 30,
+  "rho_sft": -0.57,
+  "rho_replay": 0.27,
+  "partial_sft": -0.52,
+  "partial_replay": 0.0
+ },
+ {
+  "group": "micro210",
+  "name": "MMLU-Pro",
+  "n": 30,
+  "items": 10,
+  "rho_sft": -0.75,
+  "rho_replay": 0.58,
+  "partial_sft": -0.66,
+  "partial_replay": 0.39
+ },
+ {
+  "group": "micro210",
+  "name": "IFBench",
+  "n": 30,
+  "items": 10,
+  "rho_sft": -0.57,
+  "rho_replay": 0.1,
+  "partial_sft": -0.59,
+  "partial_replay": -0.22
+ },
+ {
+  "group": "micro210",
+  "name": "CruxEval",
+  "n": 30,
+  "items": 10,
+  "rho_sft": -0.29,
+  "rho_replay": 0.2,
+  "partial_sft": -0.22,
+  "partial_replay": 0.07
+ },
+ {
+  "group": "micro210",
+  "name": "HumanEval+",
+  "n": 30,
+  "items": 10,
+  "rho_sft": -0.42,
+  "rho_replay": 0.36,
+  "partial_sft": -0.3,
+  "partial_replay": 0.21
+ },
+ {
+  "group": "micro210",
+  "name": "MBPP+",
+  "n": 30,
+  "items": 10,
+  "rho_sft": -0.55,
+  "rho_replay": 0.12,
+  "partial_sft": -0.57,
+  "partial_replay": -0.19
+ },
+ {
+  "group": "micro210",
+  "name": "OlympiadBench",
+  "n": 30,
+  "items": 100,
+  "rho_sft": -0.76,
+  "rho_replay": 0.47,
+  "partial_sft": -0.69,
+  "partial_replay": 0.19
+ },
+ {
+  "group": "micro210",
+  "name": "TriviaQA",
+  "n": 30,
+  "items": 10,
+  "rho_sft": -0.83,
+  "rho_replay": 0.54,
+  "partial_sft": -0.77,
+  "partial_replay": 0.31
+ },
+ {
+  "group": "micro210",
+  "name": "GSM8K",
+  "n": 30,
+  "items": 10,
+  "rho_sft": -0.74,
+  "rho_replay": 0.28,
+  "partial_sft": -0.72,
+  "partial_replay": -0.12
+ },
+ {
+  "group": "micro210",
+  "name": "MRCR",
+  "n": 30,
+  "items": 10,
+  "rho_sft": -0.27,
+  "rho_replay": 0.04,
+  "partial_sft": -0.29,
+  "partial_replay": -0.11
+ },
+ {
+  "group": "micro210",
+  "name": "TruthfulQA",
+  "n": 30,
+  "items": 10,
+  "rho_sft": -0.54,
+  "rho_replay": 0.18,
+  "partial_sft": -0.53,
+  "partial_replay": -0.1
+ },
+ {
+  "group": "micro210",
+  "name": "AIME24",
+  "n": 30,
+  "items": 100,
+  "rho_sft": -0.57,
+  "rho_replay": 0.15,
+  "partial_sft": -0.57,
+  "partial_replay": -0.16
+ }
+]

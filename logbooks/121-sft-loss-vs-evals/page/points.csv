@@ -51,7 +51,9 @@ mochi_micro,mint,"From-base Adam banks, 20% replay, step 1000",,,0.3424,0.6241,5
 mochi_micro,mint,"From-base Adam banks, 10% replay, step 1000",,,0.3344,0.6253,63.9,,,,,https://github.com/marin-community/marin/issues/11783#issuecomment-7291663724
 mochi_micro,mint,"From-base Adam banks, 5% replay, step 1000",,,0.3357,0.6262,56.2,,,,,https://github.com/marin-community/marin/issues/11783#issuecomment-7291663724
 mochi_mini,mprod,"Full SFT run, step 400407",,,0.3013,0.6146,40.0,,,,,
-mochi_mini,mfb,"From-base Adam banks, 20% replay",,,0.3424,0.6241,32.71,,,,,https://github.com/marin-community/marin/issues/12610#issuecomment-7475474920
-mochi_mini,mfb,"From-base Muon-H banks, 20% replay",,,0.373,0.6211,29.56,,,,,https://github.com/marin-community/marin/issues/12610#issuecomment-7475474920
-mochi_mini,mfb,"From-base Muon-H, 100x bank LR",,,0.3507,0.6842,33.18,,,,,https://github.com/marin-community/marin/issues/12610#issuecomment-7475474920
+mochi_mini,mfb,"From-base Adam banks, 20% replay",,,0.3424,0.6241,33.67,,,,,https://github.com/marin-community/marin/issues/12610#issuecomment-7604892328
+mochi_mini,mfb,"From-base Muon-H banks, 20% replay",,,0.373,0.6211,29.94,,,,,https://github.com/marin-community/marin/issues/12610#issuecomment-7604892328
+mochi_mini,mfb,"From-base Muon-H, 100x bank LR",,,0.3507,0.6842,34.04,,,,,https://github.com/marin-community/marin/issues/12610#issuecomment-7604892328
 mochi_mini,mfb,From-base Adam banks + long-context rows,,,0.3456,0.6248,32.39,,,,,https://github.com/marin-community/marin/issues/12772#issuecomment-7485836173
+mochi_mini,mfb,"From-base Muon-H, 10x bank LR",,,0.3375,0.6216,32.8,,,,,https://github.com/marin-community/marin/issues/12610#issuecomment-7604892328
+mochi_mini,mfb,"SFT 12-08 mix, Muon-H 10x bank LR, 1500 updates",,,0.3194,0.6271,34.4,,,,,https://github.com/marin-community/marin/issues/13158#issuecomment-7602495983

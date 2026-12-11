@@ -101,6 +101,20 @@ Interactive page: https://claude.ai/artifact/T2W43ujgX7ma7xEnKJGL4A. Every point
 - Interpretation and limitations: replay loss is nearly constant across these runs, so it separates only the over-aggressive learning rates. The two Snowball data-mix variants have no replay loss on record.
 - Decision and next action: two new Mochi checkpoints have mini-eval results (marin#13158 SFT 12-08 at step 394991; marin#12610 bank Muon-H 10× at step 1000). Held-out scoring jobs for both were launched on 16 GB200 nodes; add them when scored, and switch the Mochi from-base mini-eval scores to the regraded table in marin#12610. The vLLM calibration serve was relaunched after the first serve timed out mid-scoring.
 
+### 2026-12-11 18:20 UTC - SFT loss vs replay loss as predictors; two Mochi checkpoints scored
+
+- Question or hypothesis and reason for trying it: which loss ranks checkpoints by downstream score better?
+- Published source revision: `page/predictors.py` (output in `page/predictors.json`).
+- Command or material configuration: for each score, Spearman ρ with held-out SFT loss and with replay loss over the Snowball checkpoints that have both, plus Spearman partial correlations holding the other loss fixed. Micro210 rows use 30 checkpoints; mini-eval rows use the 8 checkpoints of the expert-weight learning-rate sweep.
+- Result, including failure or restart:
+  - Micro210 (30 checkpoints): SFT loss has the expected negative sign and the stronger correlation on all 14 sources (aggregate −0.76). Replay loss is positive on 13 of 14 (aggregate +0.50).
+  - Mini-eval chat (8 checkpoints): both losses are negative on 14 of 16 benchmarks. SFT loss is stronger on 9 and replay loss on 7, most clearly simpleqa-verified (−0.90 vs −0.23), mrcr (−0.72 vs −0.05) and imo-proofbench (−0.79 vs −0.50). Pooled: replay −0.71, SFT −0.57.
+  - Partial correlations change little: Micro210 aggregate −0.68 for SFT loss and +0.25 for replay loss.
+  - The two new Mochi checkpoints scored: bank Muon-H 10× at step 1000 has SFT loss 0.3375 and replay loss 0.6216; SFT 12-08 at step 394991 has 0.3194 and 0.6271. Their mini-eval chat averages are 32.8% and 34.4%. The other from-base arms now use the regraded table in marin#12610 (Adam 33.7%, Muon-H 29.9%, Muon-H 100× 34.0%).
+- Evidence: the "Which loss predicts scores better" section of `page/index.html`.
+- Interpretation and limitations: SFT loss is the better predictor across recipe changes. Replay loss carries information only where it moves, which in this data is the learning-rate sweep; with 8 checkpoints, |ρ| below about 0.71 is within chance. Mochi has too few scored checkpoints for the comparison. The 12-08 Mochi job read its checkpoint across CoreWeave regions, and both jobs ran with W&B offline.
+- Decision and next action: keep SFT loss as the primary screening signal and treat a replay-loss rise as a learning-rate warning. Continue the vLLM calibration.
+
 ## Final decision
 
 - Selected approach and evidence:
