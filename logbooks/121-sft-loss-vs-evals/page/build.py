@@ -111,9 +111,19 @@ for k, (model, series, label, x) in PE_CK.items():
 MICRO_SOURCES = ["AIME24","OlympiadBench","MATH-500","GSM8K","NUPA","GPQA","MMLU-Pro","TriviaQA","TruthfulQA","IFBench","HumanEval+","MBPP+","CruxEval","MRCR"]
 # Per-source Micro210 scores (avg_score from each run's aggregated_results.jsonl; mean of the two runs for Snowball)
 pe_points += json.loads(Path("micro210_persource.json").read_text())
+# Replay loss: token-weighted loss on the 4 pretraining replay sets scored alongside the SFT sets (eval/replay/loss),
+# keyed by the checkpoint's held-out SFT loss (replay.json: score files and issue tables). Snowball only for now.
+REPLAY = {k: v["replay"] for k, v in json.loads(Path("replay.json").read_text()).items()}
+REPLAY_MOCHI = json.loads(Path("replay_mochi.json").read_text())  # same pass, dropless scorer
+for p_ in points + pe_points:
+    kind = p_["panel" if "panel" in p_ else "model"]
+    if kind in ("micro", "mini", "snowball"):
+        p_["xr"] = REPLAY.get(f'{p_["x"]:.4f}')
+    elif kind.startswith("mochi"):
+        p_["xr"] = REPLAY_MOCHI.get(f'{p_["x"]:.4f}')
 PE_GROUPS = [["micro210", MICRO_SOURCES], ["mini-chat", [e for e in MINI_EVALS if e not in AGENT_EVALS]], ["mini-agent", [e for e in MINI_EVALS if e in AGENT_EVALS]]]
 with open("pereval_points.csv", "w", newline="") as f:
-    w = csv.DictWriter(f, fieldnames=["model","series","label","x","suite","eval","y","runs","items"]); w.writeheader(); w.writerows(pe_points)
+    w = csv.DictWriter(f, fieldnames=["model","series","label","x","xr","suite","eval","y","runs","items"]); w.writeheader(); w.writerows(pe_points)
 
 def rank(v):
     o = sorted(range(len(v)), key=lambda i: v[i]); r = [0.0] * len(v)
@@ -129,9 +139,13 @@ for panel in ("micro", "mini"):
     stats[panel] = dict(n=len(ps), pearson=round(pearson(xs, ys), 2), spearman=round(pearson(rank(xs), rank(ys)), 2))
 sub = [p for p in points if p["panel"] == "micro" and p["x"] < 0.6]
 stats["micro_below_0.6"] = dict(n=len(sub), pearson=round(pearson([p["x"] for p in sub], [p["y"] for p in sub]), 2), spearman=round(pearson(rank([p["x"] for p in sub]), rank([p["y"] for p in sub])), 2))
+for panel in ("micro", "mini"):
+    ps = [p for p in points if p["panel"] == panel and p.get("xr") is not None]
+    xs, ys = [p["xr"] for p in ps], [p["y"] for p in ps]
+    stats[panel + "_replay"] = dict(n=len(ps), pearson=round(pearson(xs, ys), 2), spearman=round(pearson(rank(xs), rank(ys)), 2))
 print(stats)
 
-cols = ["panel", "series", "label", "updates", "mix", "x", "y", "r1", "r2", "chat", "agent", "src"]
+cols = ["panel", "series", "label", "updates", "mix", "x", "xr", "y", "r1", "r2", "chat", "agent", "src"]
 with open("points.csv", "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=cols); w.writeheader(); w.writerows(points)
 html = Path("template.html").read_text().replace("/*DATA*/", json.dumps(points)).replace("/*STATS*/", json.dumps(stats)).replace("/*PEDATA*/", json.dumps(pe_points)).replace("/*PEORDER*/", json.dumps(PE_GROUPS))

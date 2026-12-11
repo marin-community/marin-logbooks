@@ -88,6 +88,19 @@ Interactive page: https://claude.ai/artifact/T2W43ujgX7ma7xEnKJGL4A. Every point
 - Interpretation and limitations: vLLM serves in bf16 and may not reproduce the trainer's loss exactly. The calibration decides whether the two are comparable.
 - Decision and next action: finish calibration, then score the seven targets and add their panels.
 
+### 2026-12-11 18:00 UTC - Replay loss as the x-axis, and two new Mochi checkpoints
+
+- Question or hypothesis and reason for trying it: does the loss on held-out pretraining text (replay loss), scored in the same pass as the SFT loss, relate to eval accuracy?
+- Published source revision: `page/build.py`, `page/replay.json` (Snowball) and `page/replay_mochi.json` (Mochi).
+- Command or material configuration: replay loss is the token-weighted loss over the 4 pretraining replay sets (`eval/replay/loss`). Snowball values come from 26 score files and 14 values reported in marin#11783, #11858 and #12610; Mochi values come from the nine score files of the 2026-12-09 entry. The page gained a "Replay loss" section and an x-axis toggle on the per-benchmark panels.
+- Result, including failure or restart:
+  - Snowball replay loss sits at 0.850–0.865 for most checkpoints, against 0.856 for the base, whatever the replay share. It rises only with high learning rates on the expert weights (Adam 3× 0.90 and 10× 1.17; Muon-H 300× 1.03) and with Adam on all weights (0.88).
+  - Within the narrow band, replay loss runs opposite to Micro210 (30 checkpoints, Spearman +0.50): Muon-H runs stay closest to the base and score lowest. On the mini-eval (8 checkpoints, −0.71) the sign comes from the few high-learning-rate runs.
+  - Mochi SFT checkpoints sit at 0.615–0.626 against 0.620 for the base, except Muon-H at 100× on the expert weights (0.684).
+- Evidence: the "Replay loss" section of `page/index.html`; `xr` column in `page/points.csv` and `page/pereval_points.csv`.
+- Interpretation and limitations: replay loss is nearly constant across these runs, so it separates only the over-aggressive learning rates. The two Snowball data-mix variants have no replay loss on record.
+- Decision and next action: two new Mochi checkpoints have mini-eval results (marin#13158 SFT 12-08 at step 394991; marin#12610 bank Muon-H 10× at step 1000). Held-out scoring jobs for both were launched on 16 GB200 nodes; add them when scored, and switch the Mochi from-base mini-eval scores to the regraded table in marin#12610. The vLLM calibration serve was relaunched after the first serve timed out mid-scoring.
+
 ## Final decision
 
 - Selected approach and evidence:

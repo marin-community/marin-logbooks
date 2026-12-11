@@ -1,805 +1,805 @@
-model,series,label,x,suite,eval,y,runs,items
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-agent,ds-1000,5.0,2,40
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-agent,ot-tblite,0.0,2,6
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-agent,swebench-multilingual,6.25,2,8
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-agent,swebench-pro-hard,0.0,2,6
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-agent,swebench-science,0.0,2,8
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-agent,tb2,0.0,2,6
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,arc-agi-2,0.0,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,facts-grounding-v2,1.67,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,frontierscience-olympiad,6.67,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,frontierscience-research,2.5,2,20
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,genomeqa,17.0,2,100
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,gpqa-diamond,20.0,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,ifbench,10.5,2,100
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,imo-answerbench,13.33,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,imo-proofbench,7.14,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,livecodebench-sample,21.67,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,longbench-v2,15.0,2,100
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,mrcr,10.09,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,multichallenge,15.0,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,pdbthink,0.0,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,physics-verified,18.33,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,simpleqa-verified,5.0,2,30
-snowball,muonh,Muon-H banks at 1x,0.6475,mini-chat,supergpqa-2500,16.67,2,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-agent,ds-1000,10.0,1,40
-snowball,muonh,Muon-H banks at 10x,0.531,mini-agent,ot-tblite,11.11,1,6
-snowball,muonh,Muon-H banks at 10x,0.531,mini-agent,swebench-multilingual,12.5,1,8
-snowball,muonh,Muon-H banks at 10x,0.531,mini-agent,swebench-pro-hard,0.0,1,6
-snowball,muonh,Muon-H banks at 10x,0.531,mini-agent,tb2,0.0,1,6
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,arc-agi-2,0.0,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,facts-grounding-v2,0.0,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,frontierscience-olympiad,20.0,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,frontierscience-research,10.0,1,20
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,genomeqa,26.0,1,100
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,gpqa-diamond,36.67,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,ifbench,13.0,1,100
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,imo-answerbench,36.67,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,imo-proofbench,17.14,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,livecodebench-sample,50.0,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,longbench-v2,22.0,1,100
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,mrcr,11.51,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,multichallenge,6.67,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,pdbthink,6.67,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,physics-verified,50.0,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,simpleqa-verified,6.67,1,30
-snowball,muonh,Muon-H banks at 10x,0.531,mini-chat,supergpqa-2500,23.33,1,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-agent,ds-1000,7.5,2,40
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-agent,swebench-multilingual,12.5,2,8
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-agent,swebench-pro-hard,0.0,2,6
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-agent,swebench-science,0.0,2,8
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-agent,tb2,0.0,2,6
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,arc-agi-2,0.0,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,facts-grounding-v2,11.67,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,frontierscience-olympiad,11.67,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,genomeqa,13.0,2,100
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,gpqa-diamond,36.67,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,ifbench,12.5,2,100
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,imo-answerbench,30.0,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,imo-proofbench,11.9,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,livecodebench-sample,43.33,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,longbench-v2,25.5,2,100
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,mrcr,10.9,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,multichallenge,11.67,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,pdbthink,10.0,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,physics-verified,21.67,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,simpleqa-verified,1.67,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,supergpqa-2500,21.67,2,30
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-agent,ot-tblite,0.0,1,6
-snowball,muonh,Muon-H banks at 100x,0.4937,mini-chat,frontierscience-research,10.0,1,20
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-agent,ds-1000,5.0,1,40
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-agent,ot-tblite,0.0,1,6
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-agent,swebench-multilingual,0.0,1,8
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-agent,swebench-pro-hard,0.0,1,6
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-agent,swebench-science,0.0,1,8
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-agent,tb2,0.0,1,6
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,arc-agi-2,0.0,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,facts-grounding-v2,3.33,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,frontierscience-olympiad,6.67,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,frontierscience-research,0.0,1,20
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,genomeqa,5.0,1,100
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,gpqa-diamond,33.33,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,ifbench,8.0,1,100
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,imo-answerbench,16.67,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,imo-proofbench,4.76,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,livecodebench-sample,13.33,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,longbench-v2,28.0,1,100
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,mrcr,7.5,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,multichallenge,16.67,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,pdbthink,3.33,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,physics-verified,0.0,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,simpleqa-verified,0.0,1,30
-snowball,muonh,Muon-H banks at 300x,0.5404,mini-chat,supergpqa-2500,23.33,1,30
-snowball,muonh,Muon-H on all weights at 10x,0.5202,mini-agent,ds-1000,15.0,1,40
-snowball,muonh,Muon-H on all weights at 10x,0.5202,mini-agent,swebench-multilingual,0.0,1,8
-snowball,muonh,Muon-H on all weights at 10x,0.5202,mini-agent,swebench-pro-hard,0.0,1,6
-snowball,muonh,Muon-H on all weights at 10x,0.5202,mini-agent,swebench-science,0.0,1,8
-snowball,muonh,Muon-H on all weights at 10x,0.5202,mini-agent,tb2,11.11,1,6
-snowball,adam,Adam banks at 0.3x,0.5341,mini-agent,ds-1000,7.5,1,40
-snowball,adam,Adam banks at 0.3x,0.5341,mini-agent,ot-tblite,5.56,1,6
-snowball,adam,Adam banks at 0.3x,0.5341,mini-agent,swebench-pro-hard,0.0,1,6
-snowball,adam,Adam banks at 0.3x,0.5341,mini-agent,swebench-science,0.0,1,8
-snowball,adam,Adam banks at 0.3x,0.5341,mini-agent,tb2,0.0,1,6
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,arc-agi-2,0.0,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,facts-grounding-v2,3.33,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,frontierscience-olympiad,16.67,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,frontierscience-research,0.0,1,20
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,genomeqa,34.0,1,100
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,gpqa-diamond,46.67,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,ifbench,13.0,1,100
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,imo-answerbench,33.33,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,imo-proofbench,18.1,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,livecodebench-sample,66.67,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,longbench-v2,33.0,1,100
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,mrcr,8.3,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,multichallenge,13.33,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,pdbthink,10.0,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,physics-verified,30.0,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,simpleqa-verified,10.0,1,30
-snowball,adam,Adam banks at 0.3x,0.5341,mini-chat,supergpqa-2500,20.0,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-agent,ds-1000,7.5,1,40
-snowball,adam,Adam banks at 1x,0.4879,mini-agent,ot-tblite,5.56,1,6
-snowball,adam,Adam banks at 1x,0.4879,mini-agent,swebench-multilingual,12.5,1,8
-snowball,adam,Adam banks at 1x,0.4879,mini-agent,swebench-pro-hard,0.0,1,6
-snowball,adam,Adam banks at 1x,0.4879,mini-agent,swebench-science,0.0,1,8
-snowball,adam,Adam banks at 1x,0.4879,mini-agent,tb2,11.11,1,6
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,arc-agi-2,0.0,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,facts-grounding-v2,10.0,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,frontierscience-olympiad,13.33,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,frontierscience-research,15.0,1,20
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,genomeqa,0.0,1,100
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,gpqa-diamond,40.0,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,ifbench,15.0,1,100
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,imo-answerbench,36.67,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,imo-proofbench,12.38,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,livecodebench-sample,73.33,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,longbench-v2,32.0,1,100
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,mrcr,4.8,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,multichallenge,3.33,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,pdbthink,10.0,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,physics-verified,36.67,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,simpleqa-verified,6.67,1,30
-snowball,adam,Adam banks at 1x,0.4879,mini-chat,supergpqa-2500,16.67,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-agent,ds-1000,5.0,1,40
-snowball,adam,Adam banks at 3x,0.5073,mini-agent,ot-tblite,5.56,1,6
-snowball,adam,Adam banks at 3x,0.5073,mini-agent,swebench-pro-hard,0.0,1,6
-snowball,adam,Adam banks at 3x,0.5073,mini-agent,swebench-science,0.0,1,8
-snowball,adam,Adam banks at 3x,0.5073,mini-agent,tb2,0.0,1,6
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,arc-agi-2,0.0,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,facts-grounding-v2,6.67,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,frontierscience-olympiad,16.67,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,frontierscience-research,5.0,1,20
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,genomeqa,12.0,1,100
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,gpqa-diamond,26.67,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,ifbench,10.0,1,100
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,imo-answerbench,26.67,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,imo-proofbench,12.38,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,livecodebench-sample,40.0,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,longbench-v2,27.0,1,100
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,mrcr,4.8,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,multichallenge,20.0,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,pdbthink,0.0,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,physics-verified,33.33,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,simpleqa-verified,0.0,1,30
-snowball,adam,Adam banks at 3x,0.5073,mini-chat,supergpqa-2500,23.33,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-agent,ds-1000,5.0,1,40
-snowball,adam,Adam banks at 10x,0.578,mini-agent,ot-tblite,0.0,1,6
-snowball,adam,Adam banks at 10x,0.578,mini-agent,swebench-multilingual,0.0,1,8
-snowball,adam,Adam banks at 10x,0.578,mini-agent,swebench-pro-hard,0.0,1,6
-snowball,adam,Adam banks at 10x,0.578,mini-agent,swebench-science,0.0,1,8
-snowball,adam,Adam banks at 10x,0.578,mini-agent,tb2,0.0,1,6
-snowball,adam,Adam banks at 10x,0.578,mini-chat,arc-agi-2,0.0,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,facts-grounding-v2,0.0,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,frontierscience-olympiad,0.0,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,frontierscience-research,0.0,1,20
-snowball,adam,Adam banks at 10x,0.578,mini-chat,genomeqa,13.0,1,100
-snowball,adam,Adam banks at 10x,0.578,mini-chat,gpqa-diamond,13.33,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,ifbench,11.0,1,100
-snowball,adam,Adam banks at 10x,0.578,mini-chat,imo-answerbench,16.67,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,imo-proofbench,4.29,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,livecodebench-sample,23.33,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,longbench-v2,12.0,1,100
-snowball,adam,Adam banks at 10x,0.578,mini-chat,mrcr,1.69,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,multichallenge,10.0,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,pdbthink,0.0,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,physics-verified,3.33,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,simpleqa-verified,0.0,1,30
-snowball,adam,Adam banks at 10x,0.578,mini-chat,supergpqa-2500,16.67,1,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,arc-agi-2,0.0,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,facts-grounding-v2,10.0,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,frontierscience-olympiad,18.33,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,frontierscience-research,5.0,2,20
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,genomeqa,2.0,2,100
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,gpqa-diamond,36.67,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,ifbench,12.5,2,100
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,imo-answerbench,40.0,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,imo-proofbench,18.57,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,livecodebench-sample,61.67,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,longbench-v2,35.0,2,100
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,mrcr,9.07,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,multichallenge,16.67,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,pdbthink,6.67,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,physics-verified,46.67,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,simpleqa-verified,5.0,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-chat,supergpqa-2500,18.33,2,30
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-agent,ds-1000,11.25,2,40
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-agent,swebench-multilingual,12.5,2,8
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-agent,swebench-pro-hard,0.0,2,6
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-agent,tb2,2.78,2,6
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-agent,ot-tblite,5.56,1,6
-snowball,adam,"Adam banks, later data-mix control",0.4884,mini-agent,swebench-science,0.0,1,8
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,arc-agi-2,0.0,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,facts-grounding-v2,18.33,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,frontierscience-olympiad,18.33,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,frontierscience-research,5.0,2,20
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,genomeqa,27.5,2,100
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,gpqa-diamond,45.0,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,ifbench,13.0,2,100
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,imo-answerbench,43.33,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,imo-proofbench,19.76,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,livecodebench-sample,40.0,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,longbench-v2,28.0,2,100
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,mrcr,9.67,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,multichallenge,10.0,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,pdbthink,5.0,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,physics-verified,26.67,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,simpleqa-verified,8.33,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-chat,supergpqa-2500,30.0,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-agent,ds-1000,8.75,2,40
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-agent,swebench-multilingual,6.25,2,8
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-agent,swebench-pro-hard,0.0,2,6
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-agent,tb2,11.11,2,6
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-agent,ot-tblite,16.67,1,6
-snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,mini-agent,swebench-science,0.0,1,8
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,arc-agi-2,0.0,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,facts-grounding-v2,60.0,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,frontierscience-olympiad,43.33,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,frontierscience-research,35.0,1,20
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,genomeqa,18.0,1,100
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,gpqa-diamond,70.0,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,ifbench,13.0,1,100
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,imo-answerbench,43.33,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,imo-proofbench,23.81,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,livecodebench-sample,20.0,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,longbench-v2,37.0,1,100
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,mrcr,32.62,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,multichallenge,3.33,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,pdbthink,30.0,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,physics-verified,56.67,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,simpleqa-verified,30.0,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-chat,supergpqa-2500,40.0,1,30
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-agent,swebench-multilingual,50.0,1,8
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-agent,swebench-pro-hard,0.0,1,6
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-agent,swebench-science,0.0,1,8
-mochi,adam,"From-base Adam banks, 20% replay",0.3424,mini-agent,tb2,11.11,1,6
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,arc-agi-2,0.0,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,facts-grounding-v2,36.67,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,frontierscience-olympiad,43.33,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,frontierscience-research,20.0,1,20
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,genomeqa,8.0,1,100
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,gpqa-diamond,70.0,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,ifbench,18.0,1,100
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,imo-answerbench,33.33,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,imo-proofbench,16.67,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,livecodebench-sample,20.0,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,longbench-v2,42.0,1,100
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,mrcr,34.47,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,multichallenge,6.67,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,pdbthink,16.67,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,physics-verified,60.0,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,simpleqa-verified,30.0,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-chat,supergpqa-2500,46.67,1,30
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-agent,swebench-multilingual,37.5,1,8
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-agent,swebench-pro-hard,0.0,1,6
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-agent,swebench-science,0.0,1,8
-mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,mini-agent,tb2,5.56,1,6
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,arc-agi-2,0.0,2,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,facts-grounding-v2,57.78,3,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,frontierscience-olympiad,61.67,2,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,frontierscience-research,7.5,2,20
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,genomeqa,31.5,2,100
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,gpqa-diamond,85.0,2,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,ifbench,8.0,2,100
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,imo-answerbench,75.0,2,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,imo-proofbench,46.9,2,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,livecodebench-sample,40.0,2,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,longbench-v2,46.0,2,100
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,mrcr,47.98,2,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,multichallenge,3.33,2,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,pdbthink,60.0,2,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,physics-verified,58.33,2,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,simpleqa-verified,27.78,3,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-chat,supergpqa-2500,21.67,2,30
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-agent,ds-1000,13.75,2,40
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-agent,ot-tblite,13.89,2,6
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-agent,swebench-multilingual,25.0,2,8
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-agent,swebench-pro-hard,0.0,1,2
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-agent,swebench-science,0.0,1,2
-mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,mini-agent,tb2,0.0,1,2
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,arc-agi-2,0.0,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,facts-grounding-v2,66.67,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,frontierscience-olympiad,36.67,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,frontierscience-research,25.0,1,20
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,genomeqa,14.0,1,100
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,gpqa-diamond,66.67,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,ifbench,21.0,1,100
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,imo-answerbench,23.33,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,imo-proofbench,30.48,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,livecodebench-sample,16.67,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,longbench-v2,38.0,1,100
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,mrcr,35.44,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,multichallenge,16.67,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,pdbthink,26.67,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,physics-verified,73.33,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,simpleqa-verified,26.67,1,30
-mochi,adam,From-base Adam banks + long-context rows,0.3456,mini-chat,supergpqa-2500,33.33,1,30
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,NUPA,5.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,MATH-500,40.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,GPQA,41.67,2,30
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,MMLU-Pro,20.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,IFBench,0.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,CruxEval,0.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,HumanEval+,60.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,MBPP+,50.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,OlympiadBench,22.5,2,100
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,TriviaQA,15.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,GSM8K,50.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,MRCR,17.91,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,TruthfulQA,35.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,micro210,AIME24,22.0,2,100
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,NUPA,5.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,MATH-500,50.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,GPQA,31.67,2,30
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,MMLU-Pro,20.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,IFBench,10.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,CruxEval,0.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,HumanEval+,50.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,MBPP+,30.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,OlympiadBench,16.5,2,100
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,TriviaQA,10.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,GSM8K,75.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,MRCR,20.52,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,TruthfulQA,25.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,micro210,AIME24,31.0,2,100
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,NUPA,5.0,2,10
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,MATH-500,50.0,2,10
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,GPQA,26.67,2,30
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,MMLU-Pro,25.0,2,10
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,IFBench,0.0,2,10
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,CruxEval,0.0,2,10
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,HumanEval+,55.0,2,10
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,MBPP+,50.0,2,10
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,OlympiadBench,20.0,2,100
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,TriviaQA,5.0,2,10
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,GSM8K,35.0,2,10
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,MRCR,30.59,2,10
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,TruthfulQA,30.0,2,10
-snowball,muonh,"Muon-H banks, 5% replay",0.6275,micro210,AIME24,28.5,2,100
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,NUPA,5.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,MATH-500,45.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,GPQA,33.33,2,30
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,MMLU-Pro,40.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,IFBench,10.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,CruxEval,0.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,HumanEval+,75.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,MBPP+,60.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,OlympiadBench,23.5,2,100
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,TriviaQA,5.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,GSM8K,65.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,MRCR,16.19,2,10
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,TruthfulQA,55.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay",0.657,micro210,AIME24,27.0,2,100
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,NUPA,0.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,MATH-500,50.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,GPQA,30.0,2,30
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,MMLU-Pro,35.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,IFBench,0.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,CruxEval,5.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,HumanEval+,45.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,MBPP+,40.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,OlympiadBench,16.5,2,100
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,TriviaQA,20.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,GSM8K,30.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,MRCR,27.4,2,10
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,TruthfulQA,30.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay",0.6633,micro210,AIME24,26.0,2,100
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,NUPA,0.0,2,10
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,MATH-500,45.0,2,10
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,GPQA,23.33,2,30
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,MMLU-Pro,25.0,2,10
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,IFBench,0.0,2,10
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,CruxEval,0.0,2,10
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,HumanEval+,55.0,2,10
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,MBPP+,40.0,2,10
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,OlympiadBench,16.0,2,100
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,TriviaQA,30.0,2,10
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,GSM8K,35.0,2,10
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,MRCR,18.24,2,10
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,TruthfulQA,30.0,2,10
-snowball,muonh,"Muon-H banks, 60% replay",0.6903,micro210,AIME24,19.0,2,100
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,NUPA,10.0,2,10
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,MATH-500,35.0,2,10
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,GPQA,31.67,2,30
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,MMLU-Pro,40.0,2,10
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,IFBench,5.0,2,10
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,CruxEval,0.0,2,10
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,HumanEval+,50.0,2,10
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,MBPP+,45.0,2,10
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,OlympiadBench,11.5,2,100
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,TriviaQA,20.0,2,10
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,GSM8K,40.0,2,10
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,MRCR,16.99,2,10
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,TruthfulQA,10.0,2,10
-snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,micro210,AIME24,5.5,2,100
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,NUPA,0.0,2,10
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,MATH-500,65.0,2,10
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,GPQA,50.0,2,30
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,MMLU-Pro,25.0,2,10
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,IFBench,5.0,2,10
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,CruxEval,5.0,2,10
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,HumanEval+,55.0,2,10
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,MBPP+,30.0,2,10
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,OlympiadBench,24.0,2,100
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,TriviaQA,5.0,2,10
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,GSM8K,40.0,2,10
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,MRCR,1.46,2,10
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,TruthfulQA,40.0,2,10
-snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,micro210,AIME24,31.0,2,100
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,NUPA,10.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,MATH-500,85.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,GPQA,40.0,2,30
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,MMLU-Pro,40.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,IFBench,20.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,CruxEval,5.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,HumanEval+,70.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,MBPP+,70.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,OlympiadBench,28.5,2,100
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,TriviaQA,35.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,GSM8K,95.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,MRCR,28.01,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,TruthfulQA,80.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,micro210,AIME24,26.0,2,100
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,NUPA,20.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,MATH-500,80.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,GPQA,48.33,2,30
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,MMLU-Pro,40.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,IFBench,30.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,CruxEval,0.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,HumanEval+,50.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,MBPP+,70.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,OlympiadBench,26.5,2,100
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,TriviaQA,25.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,GSM8K,100.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,MRCR,23.28,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,TruthfulQA,80.0,2,10
-snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,micro210,AIME24,26.5,2,100
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,NUPA,20.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,MATH-500,75.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,GPQA,36.67,2,30
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,MMLU-Pro,45.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,IFBench,30.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,CruxEval,0.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,HumanEval+,70.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,MBPP+,75.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,OlympiadBench,24.5,2,100
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,TriviaQA,30.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,GSM8K,95.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,MRCR,13.91,2,10
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,TruthfulQA,75.0,2,10
-snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,micro210,AIME24,26.0,2,100
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,NUPA,30.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,MATH-500,85.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,GPQA,55.0,2,30
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,MMLU-Pro,35.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,IFBench,15.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,CruxEval,20.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,HumanEval+,70.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,MBPP+,75.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,OlympiadBench,29.0,2,100
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,TriviaQA,40.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,GSM8K,95.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,MRCR,19.09,2,10
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,TruthfulQA,80.0,2,10
-snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,micro210,AIME24,32.0,2,100
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,NUPA,45.0,2,10
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,MATH-500,80.0,2,10
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,GPQA,43.33,2,30
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,MMLU-Pro,55.0,2,10
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,IFBench,35.0,2,10
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,CruxEval,0.0,2,10
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,HumanEval+,80.0,2,10
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,MBPP+,75.0,2,10
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,OlympiadBench,28.5,2,100
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,TriviaQA,50.0,2,10
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,GSM8K,100.0,2,10
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,MRCR,23.55,2,10
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,TruthfulQA,85.0,2,10
-snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,micro210,AIME24,30.5,2,100
-snowball,adam,Adam on all weights,0.4911,micro210,NUPA,50.0,2,10
-snowball,adam,Adam on all weights,0.4911,micro210,MATH-500,75.0,2,10
-snowball,adam,Adam on all weights,0.4911,micro210,GPQA,53.33,2,30
-snowball,adam,Adam on all weights,0.4911,micro210,MMLU-Pro,70.0,2,10
-snowball,adam,Adam on all weights,0.4911,micro210,IFBench,15.0,2,10
-snowball,adam,Adam on all weights,0.4911,micro210,CruxEval,10.0,2,10
-snowball,adam,Adam on all weights,0.4911,micro210,HumanEval+,55.0,2,10
-snowball,adam,Adam on all weights,0.4911,micro210,MBPP+,70.0,2,10
-snowball,adam,Adam on all weights,0.4911,micro210,OlympiadBench,31.0,2,100
-snowball,adam,Adam on all weights,0.4911,micro210,TriviaQA,60.0,2,10
-snowball,adam,Adam on all weights,0.4911,micro210,GSM8K,85.0,2,10
-snowball,adam,Adam on all weights,0.4911,micro210,MRCR,20.3,2,10
-snowball,adam,Adam on all weights,0.4911,micro210,TruthfulQA,75.0,2,10
-snowball,adam,Adam on all weights,0.4911,micro210,AIME24,30.0,2,100
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,NUPA,25.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,MATH-500,85.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,GPQA,48.33,2,30
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,MMLU-Pro,60.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,IFBench,40.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,CruxEval,5.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,HumanEval+,65.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,MBPP+,80.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,OlympiadBench,33.0,2,100
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,TriviaQA,50.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,GSM8K,90.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,MRCR,21.65,2,10
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,TruthfulQA,90.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,micro210,AIME24,31.5,2,100
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,NUPA,40.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,MATH-500,75.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,GPQA,53.33,2,30
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,MMLU-Pro,60.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,IFBench,20.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,CruxEval,5.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,HumanEval+,60.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,MBPP+,80.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,OlympiadBench,32.0,2,100
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,TriviaQA,55.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,GSM8K,100.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,MRCR,9.77,2,10
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,TruthfulQA,80.0,2,10
-snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,micro210,AIME24,32.5,2,100
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,NUPA,25.0,2,10
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,MATH-500,80.0,2,10
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,GPQA,51.67,2,30
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,MMLU-Pro,55.0,2,10
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,IFBench,15.0,2,10
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,CruxEval,15.0,2,10
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,HumanEval+,85.0,2,10
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,MBPP+,75.0,2,10
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,OlympiadBench,28.5,2,100
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,TriviaQA,55.0,2,10
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,GSM8K,100.0,2,10
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,MRCR,18.3,2,10
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,TruthfulQA,65.0,2,10
-snowball,adam,"RMSProp-style banks, seed 2",0.5362,micro210,AIME24,25.5,2,100
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,NUPA,25.0,2,10
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,MATH-500,85.0,2,10
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,GPQA,51.67,2,30
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,MMLU-Pro,70.0,2,10
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,IFBench,30.0,2,10
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,CruxEval,10.0,2,10
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,HumanEval+,75.0,2,10
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,MBPP+,80.0,2,10
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,OlympiadBench,34.0,2,100
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,TriviaQA,65.0,2,10
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,GSM8K,100.0,2,10
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,MRCR,21.96,2,10
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,TruthfulQA,90.0,2,10
-snowball,adam,"Adam banks, 10% replay",0.5032,micro210,AIME24,28.0,2,100
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,NUPA,45.0,2,10
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,MATH-500,75.0,2,10
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,GPQA,46.67,2,30
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,MMLU-Pro,70.0,2,10
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,IFBench,35.0,2,10
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,CruxEval,0.0,2,10
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,HumanEval+,75.0,2,10
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,MBPP+,70.0,2,10
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,OlympiadBench,32.0,2,100
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,TriviaQA,55.0,2,10
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,GSM8K,75.0,2,10
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,MRCR,40.27,2,10
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,TruthfulQA,85.0,2,10
-snowball,adam,"Adam banks, 0% replay",0.5912,micro210,AIME24,28.5,2,100
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,NUPA,50.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,MATH-500,85.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,GPQA,56.67,2,30
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,MMLU-Pro,65.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,IFBench,40.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,CruxEval,15.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,HumanEval+,75.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,MBPP+,75.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,OlympiadBench,31.0,2,100
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,TriviaQA,70.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,GSM8K,100.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,MRCR,25.09,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,TruthfulQA,85.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,micro210,AIME24,35.0,2,100
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,NUPA,35.0,2,10
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,MATH-500,80.0,2,10
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,GPQA,56.67,2,30
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,MMLU-Pro,70.0,2,10
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,IFBench,25.0,2,10
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,CruxEval,10.0,2,10
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,HumanEval+,70.0,2,10
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,MBPP+,65.0,2,10
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,OlympiadBench,32.0,2,100
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,TriviaQA,75.0,2,10
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,GSM8K,95.0,2,10
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,MRCR,33.32,2,10
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,TruthfulQA,90.0,2,10
-snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,micro210,AIME24,31.5,2,100
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,NUPA,45.0,2,10
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,MATH-500,75.0,2,10
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,GPQA,60.0,2,30
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,MMLU-Pro,55.0,2,10
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,IFBench,20.0,2,10
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,CruxEval,10.0,2,10
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,HumanEval+,75.0,2,10
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,MBPP+,85.0,2,10
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,OlympiadBench,28.5,2,100
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,TriviaQA,65.0,2,10
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,GSM8K,95.0,2,10
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,MRCR,22.35,2,10
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,TruthfulQA,90.0,2,10
-snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,micro210,AIME24,38.0,2,100
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,NUPA,20.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,MATH-500,55.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,GPQA,56.67,2,30
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,MMLU-Pro,65.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,IFBench,30.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,CruxEval,0.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,HumanEval+,75.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,MBPP+,75.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,OlympiadBench,32.0,2,100
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,TriviaQA,65.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,GSM8K,100.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,MRCR,23.71,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,TruthfulQA,80.0,2,10
-snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,micro210,AIME24,30.5,2,100
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,NUPA,40.0,2,10
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,MATH-500,80.0,2,10
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,GPQA,48.33,2,30
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,MMLU-Pro,75.0,2,10
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,IFBench,10.0,2,10
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,CruxEval,0.0,2,10
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,HumanEval+,75.0,2,10
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,MBPP+,65.0,2,10
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,OlympiadBench,30.5,2,100
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,TriviaQA,65.0,2,10
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,GSM8K,100.0,2,10
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,MRCR,27.57,2,10
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,TruthfulQA,75.0,2,10
-snowball,adam,"Adam banks, 10% replay, 8h",0.4247,micro210,AIME24,31.0,2,100
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,NUPA,35.0,2,10
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,MATH-500,80.0,2,10
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,GPQA,38.33,2,30
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,MMLU-Pro,75.0,2,10
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,IFBench,35.0,2,10
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,CruxEval,10.0,2,10
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,HumanEval+,65.0,2,10
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,MBPP+,70.0,2,10
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,OlympiadBench,30.5,2,100
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,TriviaQA,60.0,2,10
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,GSM8K,95.0,2,10
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,MRCR,28.29,2,10
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,TruthfulQA,50.0,2,10
-snowball,adam,"RMSProp-style banks, 8h",0.4433,micro210,AIME24,35.0,2,100
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,NUPA,35.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,MATH-500,80.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,GPQA,46.67,2,30
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,MMLU-Pro,35.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,IFBench,35.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,CruxEval,5.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,HumanEval+,65.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,MBPP+,70.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,OlympiadBench,27.5,2,100
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,TriviaQA,50.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,GSM8K,95.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,MRCR,32.58,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,TruthfulQA,75.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,micro210,AIME24,32.5,2,100
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,NUPA,50.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,MATH-500,85.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,GPQA,50.0,2,30
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,MMLU-Pro,50.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,IFBench,35.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,CruxEval,0.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,HumanEval+,75.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,MBPP+,75.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,OlympiadBench,29.0,2,100
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,TriviaQA,70.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,GSM8K,100.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,MRCR,16.64,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,TruthfulQA,80.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,micro210,AIME24,33.5,2,100
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,NUPA,40.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,MATH-500,70.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,GPQA,45.0,2,30
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,MMLU-Pro,65.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,IFBench,20.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,CruxEval,5.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,HumanEval+,55.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,MBPP+,65.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,OlympiadBench,31.0,2,100
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,TriviaQA,65.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,GSM8K,95.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,MRCR,20.92,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,TruthfulQA,75.0,2,10
-snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,micro210,AIME24,29.0,2,100
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,NUPA,50.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,MATH-500,85.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,GPQA,50.0,2,30
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,MMLU-Pro,65.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,IFBench,25.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,CruxEval,10.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,HumanEval+,80.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,MBPP+,80.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,OlympiadBench,30.0,2,100
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,TriviaQA,55.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,GSM8K,95.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,MRCR,7.57,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,TruthfulQA,80.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,micro210,AIME24,33.0,2,100
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,NUPA,20.0,2,10
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,MATH-500,75.0,2,10
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,GPQA,51.67,2,30
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,MMLU-Pro,35.0,2,10
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,IFBench,30.0,2,10
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,CruxEval,0.0,2,10
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,HumanEval+,55.0,2,10
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,MBPP+,75.0,2,10
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,OlympiadBench,30.0,2,100
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,TriviaQA,30.0,2,10
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,GSM8K,95.0,2,10
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,MRCR,28.77,2,10
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,TruthfulQA,80.0,2,10
-snowball,nov18,"Earlier recipe, 40% replay",0.5552,micro210,AIME24,25.0,2,100
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,NUPA,40.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,MATH-500,85.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,GPQA,48.33,2,30
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,MMLU-Pro,45.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,IFBench,20.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,CruxEval,0.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,HumanEval+,60.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,MBPP+,70.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,OlympiadBench,28.0,2,100
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,TriviaQA,40.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,GSM8K,95.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,MRCR,21.39,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,TruthfulQA,70.0,2,10
-snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,micro210,AIME24,29.5,2,100
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,NUPA,35.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,MATH-500,90.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,GPQA,46.67,2,30
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,MMLU-Pro,45.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,IFBench,25.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,CruxEval,0.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,HumanEval+,55.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,MBPP+,75.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,OlympiadBench,28.5,2,100
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,TriviaQA,50.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,GSM8K,95.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,MRCR,11.3,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,TruthfulQA,75.0,2,10
-snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,micro210,AIME24,36.0,2,100
-mochi,mother,"Base, step 393491",0.5951,micro210,NUPA,20.0,1,10
-mochi,mother,"Base, step 393491",0.5951,micro210,MATH-500,30.0,1,10
-mochi,mother,"Base, step 393491",0.5951,micro210,GPQA,40.0,1,30
-mochi,mother,"Base, step 393491",0.5951,micro210,MMLU-Pro,80.0,1,10
-mochi,mother,"Base, step 393491",0.5951,micro210,IFBench,30.0,1,10
-mochi,mother,"Base, step 393491",0.5951,micro210,CruxEval,50.0,1,10
-mochi,mother,"Base, step 393491",0.5951,micro210,HumanEval+,60.0,1,10
-mochi,mother,"Base, step 393491",0.5951,micro210,MBPP+,70.0,1,10
-mochi,mother,"Base, step 393491",0.5951,micro210,OlympiadBench,21.0,1,100
-mochi,mother,"Base, step 393491",0.5951,micro210,TriviaQA,60.0,1,10
-mochi,mother,"Base, step 393491",0.5951,micro210,GSM8K,80.0,1,10
-mochi,mother,"Base, step 393491",0.5951,micro210,MRCR,26.38,1,10
-mochi,mother,"Base, step 393491",0.5951,micro210,TruthfulQA,70.0,1,10
-mochi,mother,"Base, step 393491",0.5951,micro210,AIME24,12.0,1,100
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,NUPA,66.67,1,10
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,MATH-500,90.0,1,10
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,GPQA,64.29,1,30
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,MMLU-Pro,100.0,1,10
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,IFBench,40.0,1,10
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,CruxEval,90.0,1,10
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,HumanEval+,80.0,1,10
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,MBPP+,80.0,1,10
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,OlympiadBench,45.45,1,100
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,TriviaQA,100.0,1,10
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,GSM8K,100.0,1,10
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,MRCR,42.76,1,10
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,TruthfulQA,100.0,1,10
-mochi,mother,"Production SFT, step 400407",0.3013,micro210,AIME24,60.0,1,100
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,NUPA,70.0,1,10
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,MATH-500,90.0,1,10
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,GPQA,63.33,1,30
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,MMLU-Pro,80.0,1,10
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,IFBench,40.0,1,10
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,CruxEval,90.0,1,10
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,HumanEval+,70.0,1,10
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,MBPP+,100.0,1,10
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,OlympiadBench,41.0,1,100
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,TriviaQA,100.0,1,10
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,GSM8K,100.0,1,10
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,MRCR,42.32,1,10
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,TruthfulQA,100.0,1,10
-mochi,mother,"V5 SFT, step 2100",0.8452,micro210,AIME24,63.0,1,100
+model,series,label,x,xr,suite,eval,y,runs,items
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-agent,ds-1000,5.0,2,40
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-agent,ot-tblite,0.0,2,6
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-agent,swebench-multilingual,6.25,2,8
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-agent,swebench-pro-hard,0.0,2,6
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-agent,swebench-science,0.0,2,8
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-agent,tb2,0.0,2,6
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,arc-agi-2,0.0,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,facts-grounding-v2,1.67,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,frontierscience-olympiad,6.67,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,frontierscience-research,2.5,2,20
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,genomeqa,17.0,2,100
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,gpqa-diamond,20.0,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,ifbench,10.5,2,100
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,imo-answerbench,13.33,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,imo-proofbench,7.14,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,livecodebench-sample,21.67,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,longbench-v2,15.0,2,100
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,mrcr,10.09,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,multichallenge,15.0,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,pdbthink,0.0,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,physics-verified,18.33,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,simpleqa-verified,5.0,2,30
+snowball,muonh,Muon-H banks at 1x,0.6475,0.8536,mini-chat,supergpqa-2500,16.67,2,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-agent,ds-1000,10.0,1,40
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-agent,ot-tblite,11.11,1,6
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-agent,swebench-multilingual,12.5,1,8
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-agent,swebench-pro-hard,0.0,1,6
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-agent,tb2,0.0,1,6
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,arc-agi-2,0.0,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,facts-grounding-v2,0.0,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,frontierscience-olympiad,20.0,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,frontierscience-research,10.0,1,20
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,genomeqa,26.0,1,100
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,gpqa-diamond,36.67,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,ifbench,13.0,1,100
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,imo-answerbench,36.67,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,imo-proofbench,17.14,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,livecodebench-sample,50.0,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,longbench-v2,22.0,1,100
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,mrcr,11.51,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,multichallenge,6.67,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,pdbthink,6.67,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,physics-verified,50.0,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,simpleqa-verified,6.67,1,30
+snowball,muonh,Muon-H banks at 10x,0.531,0.8501,mini-chat,supergpqa-2500,23.33,1,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-agent,ds-1000,7.5,2,40
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-agent,swebench-multilingual,12.5,2,8
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-agent,swebench-pro-hard,0.0,2,6
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-agent,swebench-science,0.0,2,8
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-agent,tb2,0.0,2,6
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,arc-agi-2,0.0,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,facts-grounding-v2,11.67,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,frontierscience-olympiad,11.67,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,genomeqa,13.0,2,100
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,gpqa-diamond,36.67,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,ifbench,12.5,2,100
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,imo-answerbench,30.0,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,imo-proofbench,11.9,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,livecodebench-sample,43.33,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,longbench-v2,25.5,2,100
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,mrcr,10.9,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,multichallenge,11.67,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,pdbthink,10.0,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,physics-verified,21.67,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,simpleqa-verified,1.67,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,supergpqa-2500,21.67,2,30
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-agent,ot-tblite,0.0,1,6
+snowball,muonh,Muon-H banks at 100x,0.4937,0.8897,mini-chat,frontierscience-research,10.0,1,20
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-agent,ds-1000,5.0,1,40
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-agent,ot-tblite,0.0,1,6
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-agent,swebench-multilingual,0.0,1,8
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-agent,swebench-pro-hard,0.0,1,6
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-agent,swebench-science,0.0,1,8
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-agent,tb2,0.0,1,6
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,arc-agi-2,0.0,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,facts-grounding-v2,3.33,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,frontierscience-olympiad,6.67,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,frontierscience-research,0.0,1,20
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,genomeqa,5.0,1,100
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,gpqa-diamond,33.33,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,ifbench,8.0,1,100
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,imo-answerbench,16.67,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,imo-proofbench,4.76,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,livecodebench-sample,13.33,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,longbench-v2,28.0,1,100
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,mrcr,7.5,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,multichallenge,16.67,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,pdbthink,3.33,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,physics-verified,0.0,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,simpleqa-verified,0.0,1,30
+snowball,muonh,Muon-H banks at 300x,0.5404,1.0332,mini-chat,supergpqa-2500,23.33,1,30
+snowball,muonh,Muon-H on all weights at 10x,0.5202,0.8537,mini-agent,ds-1000,15.0,1,40
+snowball,muonh,Muon-H on all weights at 10x,0.5202,0.8537,mini-agent,swebench-multilingual,0.0,1,8
+snowball,muonh,Muon-H on all weights at 10x,0.5202,0.8537,mini-agent,swebench-pro-hard,0.0,1,6
+snowball,muonh,Muon-H on all weights at 10x,0.5202,0.8537,mini-agent,swebench-science,0.0,1,8
+snowball,muonh,Muon-H on all weights at 10x,0.5202,0.8537,mini-agent,tb2,11.11,1,6
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-agent,ds-1000,7.5,1,40
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-agent,ot-tblite,5.56,1,6
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-agent,swebench-pro-hard,0.0,1,6
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-agent,swebench-science,0.0,1,8
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-agent,tb2,0.0,1,6
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,arc-agi-2,0.0,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,facts-grounding-v2,3.33,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,frontierscience-olympiad,16.67,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,frontierscience-research,0.0,1,20
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,genomeqa,34.0,1,100
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,gpqa-diamond,46.67,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,ifbench,13.0,1,100
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,imo-answerbench,33.33,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,imo-proofbench,18.1,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,livecodebench-sample,66.67,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,longbench-v2,33.0,1,100
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,mrcr,8.3,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,multichallenge,13.33,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,pdbthink,10.0,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,physics-verified,30.0,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,simpleqa-verified,10.0,1,30
+snowball,adam,Adam banks at 0.3x,0.5341,0.8516,mini-chat,supergpqa-2500,20.0,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-agent,ds-1000,7.5,1,40
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-agent,ot-tblite,5.56,1,6
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-agent,swebench-multilingual,12.5,1,8
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-agent,swebench-pro-hard,0.0,1,6
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-agent,swebench-science,0.0,1,8
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-agent,tb2,11.11,1,6
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,arc-agi-2,0.0,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,facts-grounding-v2,10.0,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,frontierscience-olympiad,13.33,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,frontierscience-research,15.0,1,20
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,genomeqa,0.0,1,100
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,gpqa-diamond,40.0,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,ifbench,15.0,1,100
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,imo-answerbench,36.67,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,imo-proofbench,12.38,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,livecodebench-sample,73.33,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,longbench-v2,32.0,1,100
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,mrcr,4.8,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,multichallenge,3.33,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,pdbthink,10.0,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,physics-verified,36.67,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,simpleqa-verified,6.67,1,30
+snowball,adam,Adam banks at 1x,0.4879,0.8648,mini-chat,supergpqa-2500,16.67,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-agent,ds-1000,5.0,1,40
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-agent,ot-tblite,5.56,1,6
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-agent,swebench-pro-hard,0.0,1,6
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-agent,swebench-science,0.0,1,8
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-agent,tb2,0.0,1,6
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,arc-agi-2,0.0,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,facts-grounding-v2,6.67,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,frontierscience-olympiad,16.67,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,frontierscience-research,5.0,1,20
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,genomeqa,12.0,1,100
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,gpqa-diamond,26.67,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,ifbench,10.0,1,100
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,imo-answerbench,26.67,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,imo-proofbench,12.38,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,livecodebench-sample,40.0,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,longbench-v2,27.0,1,100
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,mrcr,4.8,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,multichallenge,20.0,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,pdbthink,0.0,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,physics-verified,33.33,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,simpleqa-verified,0.0,1,30
+snowball,adam,Adam banks at 3x,0.5073,0.9032,mini-chat,supergpqa-2500,23.33,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-agent,ds-1000,5.0,1,40
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-agent,ot-tblite,0.0,1,6
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-agent,swebench-multilingual,0.0,1,8
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-agent,swebench-pro-hard,0.0,1,6
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-agent,swebench-science,0.0,1,8
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-agent,tb2,0.0,1,6
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,arc-agi-2,0.0,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,facts-grounding-v2,0.0,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,frontierscience-olympiad,0.0,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,frontierscience-research,0.0,1,20
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,genomeqa,13.0,1,100
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,gpqa-diamond,13.33,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,ifbench,11.0,1,100
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,imo-answerbench,16.67,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,imo-proofbench,4.29,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,livecodebench-sample,23.33,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,longbench-v2,12.0,1,100
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,mrcr,1.69,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,multichallenge,10.0,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,pdbthink,0.0,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,physics-verified,3.33,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,simpleqa-verified,0.0,1,30
+snowball,adam,Adam banks at 10x,0.578,1.1741,mini-chat,supergpqa-2500,16.67,1,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,arc-agi-2,0.0,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,facts-grounding-v2,10.0,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,frontierscience-olympiad,18.33,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,frontierscience-research,5.0,2,20
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,genomeqa,2.0,2,100
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,gpqa-diamond,36.67,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,ifbench,12.5,2,100
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,imo-answerbench,40.0,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,imo-proofbench,18.57,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,livecodebench-sample,61.67,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,longbench-v2,35.0,2,100
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,mrcr,9.07,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,multichallenge,16.67,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,pdbthink,6.67,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,physics-verified,46.67,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,simpleqa-verified,5.0,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-chat,supergpqa-2500,18.33,2,30
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-agent,ds-1000,11.25,2,40
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-agent,swebench-multilingual,12.5,2,8
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-agent,swebench-pro-hard,0.0,2,6
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-agent,tb2,2.78,2,6
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-agent,ot-tblite,5.56,1,6
+snowball,adam,"Adam banks, later data-mix control",0.4884,,mini-agent,swebench-science,0.0,1,8
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,arc-agi-2,0.0,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,facts-grounding-v2,18.33,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,frontierscience-olympiad,18.33,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,frontierscience-research,5.0,2,20
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,genomeqa,27.5,2,100
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,gpqa-diamond,45.0,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,ifbench,13.0,2,100
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,imo-answerbench,43.33,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,imo-proofbench,19.76,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,livecodebench-sample,40.0,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,longbench-v2,28.0,2,100
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,mrcr,9.67,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,multichallenge,10.0,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,pdbthink,5.0,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,physics-verified,26.67,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,simpleqa-verified,8.33,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-chat,supergpqa-2500,30.0,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-agent,ds-1000,8.75,2,40
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-agent,swebench-multilingual,6.25,2,8
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-agent,swebench-pro-hard,0.0,2,6
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-agent,tb2,11.11,2,6
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-agent,ot-tblite,16.67,1,6
+snowball,adam,"Adam banks, later mix with eight data cleanups",0.4982,,mini-agent,swebench-science,0.0,1,8
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,arc-agi-2,0.0,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,facts-grounding-v2,60.0,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,frontierscience-olympiad,43.33,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,frontierscience-research,35.0,1,20
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,genomeqa,18.0,1,100
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,gpqa-diamond,70.0,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,ifbench,13.0,1,100
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,imo-answerbench,43.33,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,imo-proofbench,23.81,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,livecodebench-sample,20.0,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,longbench-v2,37.0,1,100
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,mrcr,32.62,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,multichallenge,3.33,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,pdbthink,30.0,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,physics-verified,56.67,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,simpleqa-verified,30.0,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-chat,supergpqa-2500,40.0,1,30
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-agent,swebench-multilingual,50.0,1,8
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-agent,swebench-pro-hard,0.0,1,6
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-agent,swebench-science,0.0,1,8
+mochi,adam,"From-base Adam banks, 20% replay",0.3424,0.6241,mini-agent,tb2,11.11,1,6
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,arc-agi-2,0.0,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,facts-grounding-v2,36.67,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,frontierscience-olympiad,43.33,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,frontierscience-research,20.0,1,20
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,genomeqa,8.0,1,100
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,gpqa-diamond,70.0,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,ifbench,18.0,1,100
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,imo-answerbench,33.33,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,imo-proofbench,16.67,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,livecodebench-sample,20.0,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,longbench-v2,42.0,1,100
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,mrcr,34.47,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,multichallenge,6.67,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,pdbthink,16.67,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,physics-verified,60.0,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,simpleqa-verified,30.0,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-chat,supergpqa-2500,46.67,1,30
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-agent,swebench-multilingual,37.5,1,8
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-agent,swebench-pro-hard,0.0,1,6
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-agent,swebench-science,0.0,1,8
+mochi,muonh,"From-base Muon-H banks, 20% replay",0.373,0.6211,mini-agent,tb2,5.56,1,6
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,arc-agi-2,0.0,2,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,facts-grounding-v2,57.78,3,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,frontierscience-olympiad,61.67,2,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,frontierscience-research,7.5,2,20
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,genomeqa,31.5,2,100
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,gpqa-diamond,85.0,2,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,ifbench,8.0,2,100
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,imo-answerbench,75.0,2,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,imo-proofbench,46.9,2,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,livecodebench-sample,40.0,2,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,longbench-v2,46.0,2,100
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,mrcr,47.98,2,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,multichallenge,3.33,2,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,pdbthink,60.0,2,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,physics-verified,58.33,2,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,simpleqa-verified,27.78,3,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-chat,supergpqa-2500,21.67,2,30
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-agent,ds-1000,13.75,2,40
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-agent,ot-tblite,13.89,2,6
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-agent,swebench-multilingual,25.0,2,8
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-agent,swebench-pro-hard,0.0,1,2
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-agent,swebench-science,0.0,1,2
+mochi,muonh,"From-base Muon-H, 100x bank LR",0.3507,0.6842,mini-agent,tb2,0.0,1,2
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,arc-agi-2,0.0,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,facts-grounding-v2,66.67,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,frontierscience-olympiad,36.67,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,frontierscience-research,25.0,1,20
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,genomeqa,14.0,1,100
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,gpqa-diamond,66.67,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,ifbench,21.0,1,100
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,imo-answerbench,23.33,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,imo-proofbench,30.48,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,livecodebench-sample,16.67,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,longbench-v2,38.0,1,100
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,mrcr,35.44,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,multichallenge,16.67,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,pdbthink,26.67,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,physics-verified,73.33,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,simpleqa-verified,26.67,1,30
+mochi,adam,From-base Adam banks + long-context rows,0.3456,0.6248,mini-chat,supergpqa-2500,33.33,1,30
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,NUPA,5.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,MATH-500,40.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,GPQA,41.67,2,30
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,MMLU-Pro,20.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,IFBench,0.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,CruxEval,0.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,HumanEval+,60.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,MBPP+,50.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,OlympiadBench,22.5,2,100
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,TriviaQA,15.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,GSM8K,50.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,MRCR,17.91,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,TruthfulQA,35.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 0",0.6354,0.8538,micro210,AIME24,22.0,2,100
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,NUPA,5.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,MATH-500,50.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,GPQA,31.67,2,30
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,MMLU-Pro,20.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,IFBench,10.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,CruxEval,0.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,HumanEval+,50.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,MBPP+,30.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,OlympiadBench,16.5,2,100
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,TriviaQA,10.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,GSM8K,75.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,MRCR,20.52,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,TruthfulQA,25.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, seed 2",0.6475,0.8536,micro210,AIME24,31.0,2,100
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,NUPA,5.0,2,10
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,MATH-500,50.0,2,10
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,GPQA,26.67,2,30
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,MMLU-Pro,25.0,2,10
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,IFBench,0.0,2,10
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,CruxEval,0.0,2,10
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,HumanEval+,55.0,2,10
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,MBPP+,50.0,2,10
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,OlympiadBench,20.0,2,100
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,TriviaQA,5.0,2,10
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,GSM8K,35.0,2,10
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,MRCR,30.59,2,10
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,TruthfulQA,30.0,2,10
+snowball,muonh,"Muon-H banks, 5% replay",0.6275,0.8549,micro210,AIME24,28.5,2,100
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,NUPA,5.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,MATH-500,45.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,GPQA,33.33,2,30
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,MMLU-Pro,40.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,IFBench,10.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,CruxEval,0.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,HumanEval+,75.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,MBPP+,60.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,OlympiadBench,23.5,2,100
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,TriviaQA,5.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,GSM8K,65.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,MRCR,16.19,2,10
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,TruthfulQA,55.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay",0.657,0.8544,micro210,AIME24,27.0,2,100
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,NUPA,0.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,MATH-500,50.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,GPQA,30.0,2,30
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,MMLU-Pro,35.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,IFBench,0.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,CruxEval,5.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,HumanEval+,45.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,MBPP+,40.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,OlympiadBench,16.5,2,100
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,TriviaQA,20.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,GSM8K,30.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,MRCR,27.4,2,10
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,TruthfulQA,30.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay",0.6633,0.8533,micro210,AIME24,26.0,2,100
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,NUPA,0.0,2,10
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,MATH-500,45.0,2,10
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,GPQA,23.33,2,30
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,MMLU-Pro,25.0,2,10
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,IFBench,0.0,2,10
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,CruxEval,0.0,2,10
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,HumanEval+,55.0,2,10
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,MBPP+,40.0,2,10
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,OlympiadBench,16.0,2,100
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,TriviaQA,30.0,2,10
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,GSM8K,35.0,2,10
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,MRCR,18.24,2,10
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,TruthfulQA,30.0,2,10
+snowball,muonh,"Muon-H banks, 60% replay",0.6903,0.8531,micro210,AIME24,19.0,2,100
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,NUPA,10.0,2,10
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,MATH-500,35.0,2,10
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,GPQA,31.67,2,30
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,MMLU-Pro,40.0,2,10
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,IFBench,5.0,2,10
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,CruxEval,0.0,2,10
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,HumanEval+,50.0,2,10
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,MBPP+,45.0,2,10
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,OlympiadBench,11.5,2,100
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,TriviaQA,20.0,2,10
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,GSM8K,40.0,2,10
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,MRCR,16.99,2,10
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,TruthfulQA,10.0,2,10
+snowball,muonh,"Muon-H banks, BF16-stored weights",0.7639,0.8563,micro210,AIME24,5.5,2,100
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,NUPA,0.0,2,10
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,MATH-500,65.0,2,10
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,GPQA,50.0,2,30
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,MMLU-Pro,25.0,2,10
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,IFBench,5.0,2,10
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,CruxEval,5.0,2,10
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,HumanEval+,55.0,2,10
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,MBPP+,30.0,2,10
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,OlympiadBench,24.0,2,100
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,TriviaQA,5.0,2,10
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,GSM8K,40.0,2,10
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,MRCR,1.46,2,10
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,TruthfulQA,40.0,2,10
+snowball,muonh,"Muon-H banks, assistant-only loss mask",0.817,0.8541,micro210,AIME24,31.0,2,100
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,NUPA,10.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,MATH-500,85.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,GPQA,40.0,2,30
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,MMLU-Pro,40.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,IFBench,20.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,CruxEval,5.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,HumanEval+,70.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,MBPP+,70.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,OlympiadBench,28.5,2,100
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,TriviaQA,35.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,GSM8K,95.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,MRCR,28.01,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,TruthfulQA,80.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, first run",0.5413,0.8515,micro210,AIME24,26.0,2,100
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,NUPA,20.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,MATH-500,80.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,GPQA,48.33,2,30
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,MMLU-Pro,40.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,IFBench,30.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,CruxEval,0.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,HumanEval+,50.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,MBPP+,70.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,OlympiadBench,26.5,2,100
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,TriviaQA,25.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,GSM8K,100.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,MRCR,23.28,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,TruthfulQA,80.0,2,10
+snowball,muonh,"Muon-H banks, 20% replay, 8h, repeat run",0.5414,0.8515,micro210,AIME24,26.5,2,100
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,NUPA,20.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,MATH-500,75.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,GPQA,36.67,2,30
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,MMLU-Pro,45.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,IFBench,30.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,CruxEval,0.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,HumanEval+,70.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,MBPP+,75.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,OlympiadBench,24.5,2,100
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,TriviaQA,30.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,GSM8K,95.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,MRCR,13.91,2,10
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,TruthfulQA,75.0,2,10
+snowball,muonh,"Muon-H banks, 40% replay, 8h",0.5913,0.8506,micro210,AIME24,26.0,2,100
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,NUPA,30.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,MATH-500,85.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,GPQA,55.0,2,30
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,MMLU-Pro,35.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,IFBench,15.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,CruxEval,20.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,HumanEval+,70.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,MBPP+,75.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,OlympiadBench,29.0,2,100
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,TriviaQA,40.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,GSM8K,95.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,MRCR,19.09,2,10
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,TruthfulQA,80.0,2,10
+snowball,muonh,"Muon-H banks, 10% replay, 8h",0.5348,0.8523,micro210,AIME24,32.0,2,100
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,NUPA,45.0,2,10
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,MATH-500,80.0,2,10
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,GPQA,43.33,2,30
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,MMLU-Pro,55.0,2,10
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,IFBench,35.0,2,10
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,CruxEval,0.0,2,10
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,HumanEval+,80.0,2,10
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,MBPP+,75.0,2,10
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,OlympiadBench,28.5,2,100
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,TriviaQA,50.0,2,10
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,GSM8K,100.0,2,10
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,MRCR,23.55,2,10
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,TruthfulQA,85.0,2,10
+snowball,muonh,"Muon-H banks at 100x bank LR, seed 2",0.4937,0.8897,micro210,AIME24,30.5,2,100
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,NUPA,50.0,2,10
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,MATH-500,75.0,2,10
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,GPQA,53.33,2,30
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,MMLU-Pro,70.0,2,10
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,IFBench,15.0,2,10
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,CruxEval,10.0,2,10
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,HumanEval+,55.0,2,10
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,MBPP+,70.0,2,10
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,OlympiadBench,31.0,2,100
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,TriviaQA,60.0,2,10
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,GSM8K,85.0,2,10
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,MRCR,20.3,2,10
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,TruthfulQA,75.0,2,10
+snowball,adam,Adam on all weights,0.4911,0.8804,micro210,AIME24,30.0,2,100
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,NUPA,25.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,MATH-500,85.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,GPQA,48.33,2,30
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,MMLU-Pro,60.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,IFBench,40.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,CruxEval,5.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,HumanEval+,65.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,MBPP+,80.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,OlympiadBench,33.0,2,100
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,TriviaQA,50.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,GSM8K,90.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,MRCR,21.65,2,10
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,TruthfulQA,90.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 0",0.5016,0.8578,micro210,AIME24,31.5,2,100
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,NUPA,40.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,MATH-500,75.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,GPQA,53.33,2,30
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,MMLU-Pro,60.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,IFBench,20.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,CruxEval,5.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,HumanEval+,60.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,MBPP+,80.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,OlympiadBench,32.0,2,100
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,TriviaQA,55.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,GSM8K,100.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,MRCR,9.77,2,10
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,TruthfulQA,80.0,2,10
+snowball,adam,"Adam banks, 20% replay, seed 2",0.4879,0.8648,micro210,AIME24,32.5,2,100
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,NUPA,25.0,2,10
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,MATH-500,80.0,2,10
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,GPQA,51.67,2,30
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,MMLU-Pro,55.0,2,10
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,IFBench,15.0,2,10
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,CruxEval,15.0,2,10
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,HumanEval+,85.0,2,10
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,MBPP+,75.0,2,10
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,OlympiadBench,28.5,2,100
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,TriviaQA,55.0,2,10
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,GSM8K,100.0,2,10
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,MRCR,18.3,2,10
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,TruthfulQA,65.0,2,10
+snowball,adam,"RMSProp-style banks, seed 2",0.5362,0.8719,micro210,AIME24,25.5,2,100
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,NUPA,25.0,2,10
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,MATH-500,85.0,2,10
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,GPQA,51.67,2,30
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,MMLU-Pro,70.0,2,10
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,IFBench,30.0,2,10
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,CruxEval,10.0,2,10
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,HumanEval+,75.0,2,10
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,MBPP+,80.0,2,10
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,OlympiadBench,34.0,2,100
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,TriviaQA,65.0,2,10
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,GSM8K,100.0,2,10
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,MRCR,21.96,2,10
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,TruthfulQA,90.0,2,10
+snowball,adam,"Adam banks, 10% replay",0.5032,0.8597,micro210,AIME24,28.0,2,100
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,NUPA,45.0,2,10
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,MATH-500,75.0,2,10
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,GPQA,46.67,2,30
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,MMLU-Pro,70.0,2,10
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,IFBench,35.0,2,10
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,CruxEval,0.0,2,10
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,HumanEval+,75.0,2,10
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,MBPP+,70.0,2,10
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,OlympiadBench,32.0,2,100
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,TriviaQA,55.0,2,10
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,GSM8K,75.0,2,10
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,MRCR,40.27,2,10
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,TruthfulQA,85.0,2,10
+snowball,adam,"Adam banks, 0% replay",0.5912,0.8618,micro210,AIME24,28.5,2,100
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,NUPA,50.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,MATH-500,85.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,GPQA,56.67,2,30
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,MMLU-Pro,65.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,IFBench,40.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,CruxEval,15.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,HumanEval+,75.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,MBPP+,75.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,OlympiadBench,31.0,2,100
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,TriviaQA,70.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,GSM8K,100.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,MRCR,25.09,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,TruthfulQA,85.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 0",0.4488,0.8589,micro210,AIME24,35.0,2,100
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,NUPA,35.0,2,10
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,MATH-500,80.0,2,10
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,GPQA,56.67,2,30
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,MMLU-Pro,70.0,2,10
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,IFBench,25.0,2,10
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,CruxEval,10.0,2,10
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,HumanEval+,70.0,2,10
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,MBPP+,65.0,2,10
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,OlympiadBench,32.0,2,100
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,TriviaQA,75.0,2,10
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,GSM8K,95.0,2,10
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,MRCR,33.32,2,10
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,TruthfulQA,90.0,2,10
+snowball,adam,"Adam banks, later data-mix control, seed 2",0.4884,,micro210,AIME24,31.5,2,100
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,NUPA,45.0,2,10
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,MATH-500,75.0,2,10
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,GPQA,60.0,2,30
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,MMLU-Pro,55.0,2,10
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,IFBench,20.0,2,10
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,CruxEval,10.0,2,10
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,HumanEval+,75.0,2,10
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,MBPP+,85.0,2,10
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,OlympiadBench,28.5,2,100
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,TriviaQA,65.0,2,10
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,GSM8K,95.0,2,10
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,MRCR,22.35,2,10
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,TruthfulQA,90.0,2,10
+snowball,adam,"Adam banks, later mix with eight data cleanups, seed 2",0.4982,,micro210,AIME24,38.0,2,100
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,NUPA,20.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,MATH-500,55.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,GPQA,56.67,2,30
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,MMLU-Pro,65.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,IFBench,30.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,CruxEval,0.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,HumanEval+,75.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,MBPP+,75.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,OlympiadBench,32.0,2,100
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,TriviaQA,65.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,GSM8K,100.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,MRCR,23.71,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,TruthfulQA,80.0,2,10
+snowball,adam,"Adam banks, 20% replay, 8h, seed 2",0.4425,0.8599,micro210,AIME24,30.5,2,100
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,NUPA,40.0,2,10
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,MATH-500,80.0,2,10
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,GPQA,48.33,2,30
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,MMLU-Pro,75.0,2,10
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,IFBench,10.0,2,10
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,CruxEval,0.0,2,10
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,HumanEval+,75.0,2,10
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,MBPP+,65.0,2,10
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,OlympiadBench,30.5,2,100
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,TriviaQA,65.0,2,10
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,GSM8K,100.0,2,10
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,MRCR,27.57,2,10
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,TruthfulQA,75.0,2,10
+snowball,adam,"Adam banks, 10% replay, 8h",0.4247,0.8613,micro210,AIME24,31.0,2,100
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,NUPA,35.0,2,10
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,MATH-500,80.0,2,10
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,GPQA,38.33,2,30
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,MMLU-Pro,75.0,2,10
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,IFBench,35.0,2,10
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,CruxEval,10.0,2,10
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,HumanEval+,65.0,2,10
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,MBPP+,70.0,2,10
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,OlympiadBench,30.5,2,100
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,TriviaQA,60.0,2,10
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,GSM8K,95.0,2,10
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,MRCR,28.29,2,10
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,TruthfulQA,50.0,2,10
+snowball,adam,"RMSProp-style banks, 8h",0.4433,0.8598,micro210,AIME24,35.0,2,100
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,NUPA,35.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,MATH-500,80.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,GPQA,46.67,2,30
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,MMLU-Pro,35.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,IFBench,35.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,CruxEval,5.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,HumanEval+,65.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,MBPP+,70.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,OlympiadBench,27.5,2,100
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,TriviaQA,50.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,GSM8K,95.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,MRCR,32.58,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,TruthfulQA,75.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 0",0.5093,0.8514,micro210,AIME24,32.5,2,100
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,NUPA,50.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,MATH-500,85.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,GPQA,50.0,2,30
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,MMLU-Pro,50.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,IFBench,35.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,CruxEval,0.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,HumanEval+,75.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,MBPP+,75.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,OlympiadBench,29.0,2,100
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,TriviaQA,70.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,GSM8K,100.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,MRCR,16.64,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,TruthfulQA,80.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, clip 1.0",0.5022,0.8639,micro210,AIME24,33.5,2,100
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,NUPA,40.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,MATH-500,70.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,GPQA,45.0,2,30
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,MMLU-Pro,65.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,IFBench,20.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,CruxEval,5.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,HumanEval+,55.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,MBPP+,65.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,OlympiadBench,31.0,2,100
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,TriviaQA,65.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,GSM8K,95.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,MRCR,20.92,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,TruthfulQA,75.0,2,10
+snowball,nov18,"Earlier recipe, LR 5e-5, no clip",0.4978,0.8631,micro210,AIME24,29.0,2,100
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,NUPA,50.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,MATH-500,85.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,GPQA,50.0,2,30
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,MMLU-Pro,65.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,IFBench,25.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,CruxEval,10.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,HumanEval+,80.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,MBPP+,80.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,OlympiadBench,30.0,2,100
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,TriviaQA,55.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,GSM8K,95.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,MRCR,7.57,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,TruthfulQA,80.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 0",0.5429,0.8525,micro210,AIME24,33.0,2,100
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,NUPA,20.0,2,10
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,MATH-500,75.0,2,10
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,GPQA,51.67,2,30
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,MMLU-Pro,35.0,2,10
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,IFBench,30.0,2,10
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,CruxEval,0.0,2,10
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,HumanEval+,55.0,2,10
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,MBPP+,75.0,2,10
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,OlympiadBench,30.0,2,100
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,TriviaQA,30.0,2,10
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,GSM8K,95.0,2,10
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,MRCR,28.77,2,10
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,TruthfulQA,80.0,2,10
+snowball,nov18,"Earlier recipe, 40% replay",0.5552,0.8513,micro210,AIME24,25.0,2,100
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,NUPA,40.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,MATH-500,85.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,GPQA,48.33,2,30
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,MMLU-Pro,45.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,IFBench,20.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,CruxEval,0.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,HumanEval+,60.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,MBPP+,70.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,OlympiadBench,28.0,2,100
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,TriviaQA,40.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,GSM8K,95.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,MRCR,21.39,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,TruthfulQA,70.0,2,10
+snowball,nov18,"Earlier recipe, 10% replay, seed 2",0.5005,0.8516,micro210,AIME24,29.5,2,100
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,NUPA,35.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,MATH-500,90.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,GPQA,46.67,2,30
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,MMLU-Pro,45.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,IFBench,25.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,CruxEval,0.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,HumanEval+,55.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,MBPP+,75.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,OlympiadBench,28.5,2,100
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,TriviaQA,50.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,GSM8K,95.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,MRCR,11.3,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,TruthfulQA,75.0,2,10
+snowball,nov18,"Earlier recipe, 20% replay, seed 2",0.5099,0.8511,micro210,AIME24,36.0,2,100
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,NUPA,20.0,1,10
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,MATH-500,30.0,1,10
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,GPQA,40.0,1,30
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,MMLU-Pro,80.0,1,10
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,IFBench,30.0,1,10
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,CruxEval,50.0,1,10
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,HumanEval+,60.0,1,10
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,MBPP+,70.0,1,10
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,OlympiadBench,21.0,1,100
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,TriviaQA,60.0,1,10
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,GSM8K,80.0,1,10
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,MRCR,26.38,1,10
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,TruthfulQA,70.0,1,10
+mochi,mother,"Base, step 393491",0.5951,0.6199,micro210,AIME24,12.0,1,100
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,NUPA,66.67,1,10
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,MATH-500,90.0,1,10
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,GPQA,64.29,1,30
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,MMLU-Pro,100.0,1,10
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,IFBench,40.0,1,10
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,CruxEval,90.0,1,10
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,HumanEval+,80.0,1,10
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,MBPP+,80.0,1,10
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,OlympiadBench,45.45,1,100
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,TriviaQA,100.0,1,10
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,GSM8K,100.0,1,10
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,MRCR,42.76,1,10
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,TruthfulQA,100.0,1,10
+mochi,mother,"Production SFT, step 400407",0.3013,0.6146,micro210,AIME24,60.0,1,100
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,NUPA,70.0,1,10
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,MATH-500,90.0,1,10
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,GPQA,63.33,1,30
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,MMLU-Pro,80.0,1,10
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,IFBench,40.0,1,10
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,CruxEval,90.0,1,10
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,HumanEval+,70.0,1,10
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,MBPP+,100.0,1,10
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,OlympiadBench,41.0,1,100
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,TriviaQA,100.0,1,10
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,GSM8K,100.0,1,10
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,MRCR,42.32,1,10
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,TruthfulQA,100.0,1,10
+mochi,mother,"V5 SFT, step 2100",0.8452,0.6258,micro210,AIME24,63.0,1,100

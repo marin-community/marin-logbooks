@@ -1,0 +1,182 @@
+{
+ "0.4247": {
+  "replay": 0.8613,
+  "src": "score file"
+ },
+ "0.4425": {
+  "replay": 0.8599,
+  "src": "score file"
+ },
+ "0.4433": {
+  "replay": 0.8598,
+  "src": "score file"
+ },
+ "0.4488": {
+  "replay": 0.8589,
+  "src": "score file"
+ },
+ "0.4765": {
+  "replay": 0.8586,
+  "src": "score file"
+ },
+ "0.4821": {
+  "replay": 0.8606,
+  "src": "score file"
+ },
+ "0.4865": {
+  "replay": 0.8591,
+  "src": "score file"
+ },
+ "0.4879": {
+  "replay": 0.8648,
+  "src": "score file"
+ },
+ "0.4911": {
+  "replay": 0.8804,
+  "src": "issue 11858"
+ },
+ "0.4937": {
+  "replay": 0.8897,
+  "src": "score file"
+ },
+ "0.4953": {
+  "replay": 0.8914,
+  "src": "score file"
+ },
+ "0.4957": {
+  "replay": 0.8617,
+  "src": "score file"
+ },
+ "0.4978": {
+  "replay": 0.8631,
+  "src": "score file"
+ },
+ "0.5005": {
+  "replay": 0.8516,
+  "src": "score file"
+ },
+ "0.5016": {
+  "replay": 0.8578,
+  "src": "score file"
+ },
+ "0.5019": {
+  "replay": 0.9087,
+  "src": "score file"
+ },
+ "0.5022": {
+  "replay": 0.8639,
+  "src": "issue 11858"
+ },
+ "0.5032": {
+  "replay": 0.8597,
+  "src": "score file"
+ },
+ "0.5073": {
+  "replay": 0.9032,
+  "src": "score file"
+ },
+ "0.5093": {
+  "replay": 0.8514,
+  "src": "issue 11858"
+ },
+ "0.5099": {
+  "replay": 0.8511,
+  "src": "score file"
+ },
+ "0.5114": {
+  "replay": 0.8511,
+  "src": "score file"
+ },
+ "0.5202": {
+  "replay": 0.8537,
+  "src": "issue 12610 (1x control 0.8536 + 0.0001)"
+ },
+ "0.5310": {
+  "replay": 0.8501,
+  "src": "score file"
+ },
+ "0.5341": {
+  "replay": 0.8516,
+  "src": "score file"
+ },
+ "0.5348": {
+  "replay": 0.8523,
+  "src": "score file"
+ },
+ "0.5362": {
+  "replay": 0.8719,
+  "src": "score file"
+ },
+ "0.5404": {
+  "replay": 1.0332,
+  "src": "score file"
+ },
+ "0.5413": {
+  "replay": 0.8515,
+  "src": "score file"
+ },
+ "0.5414": {
+  "replay": 0.8515,
+  "src": "issue 11783"
+ },
+ "0.5429": {
+  "replay": 0.8525,
+  "src": "score file"
+ },
+ "0.5552": {
+  "replay": 0.8513,
+  "src": "score file"
+ },
+ "0.5780": {
+  "replay": 1.1741,
+  "src": "score file"
+ },
+ "0.5821": {
+  "replay": 1.1075,
+  "src": "score file"
+ },
+ "0.5875": {
+  "replay": 0.8532,
+  "src": "score file"
+ },
+ "0.5912": {
+  "replay": 0.8618,
+  "src": "score file"
+ },
+ "0.5913": {
+  "replay": 0.8506,
+  "src": "issue 11783"
+ },
+ "0.6275": {
+  "replay": 0.8549,
+  "src": "issue 11783"
+ },
+ "0.6354": {
+  "replay": 0.8538,
+  "src": "issue 11783"
+ },
+ "0.6475": {
+  "replay": 0.8536,
+  "src": "score file"
+ },
+ "0.6570": {
+  "replay": 0.8544,
+  "src": "issue 11783"
+ },
+ "0.6633": {
+  "replay": 0.8533,
+  "src": "issue 11783"
+ },
+ "0.6903": {
+  "replay": 0.8531,
+  "src": "issue 11783"
+ },
+ "0.7639": {
+  "replay": 0.8563,
+  "src": "issue 11858"
+ },
+ "0.8170": {
+  "replay": 0.8541,
+  "src": "issue 11858"
+ }
+}
