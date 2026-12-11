@@ -1,0 +1,1633 @@
+{
+ "sb-muonh1x": {
+  "ds-1000": {
+   "score": 0.05,
+   "runs": 2,
+   "items": 40
+  },
+  "ot-tblite": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 6
+  },
+  "swebench-multilingual": {
+   "score": 0.0625,
+   "runs": 2,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 8
+  },
+  "tb2": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 6
+  },
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.016666666666666666,
+   "runs": 2,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.06666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.025,
+   "runs": 2,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.17,
+   "runs": 2,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.2,
+   "runs": 2,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.10500000000000001,
+   "runs": 2,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.13333333333333333,
+   "runs": 2,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.07142857142857142,
+   "runs": 2,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.21666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.15,
+   "runs": 2,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.10094940750960907,
+   "runs": 2,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.15,
+   "runs": 2,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.18333333333333332,
+   "runs": 2,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.05,
+   "runs": 2,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.16666666666666669,
+   "runs": 2,
+   "items": 30
+  }
+ },
+ "sb-bank100x": {
+  "ds-1000": {
+   "score": 0.075,
+   "runs": 2,
+   "items": 40
+  },
+  "swebench-multilingual": {
+   "score": 0.125,
+   "runs": 2,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 8
+  },
+  "tb2": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 6
+  },
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.11666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.11666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "genomeqa": {
+   "score": 0.13,
+   "runs": 2,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.3666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.125,
+   "runs": 2,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.3,
+   "runs": 2,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.11904761904761904,
+   "runs": 2,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.43333333333333335,
+   "runs": 2,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.255,
+   "runs": 2,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.10904458838497026,
+   "runs": 2,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.11666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.1,
+   "runs": 2,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.21666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.016666666666666666,
+   "runs": 2,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.21666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "ot-tblite": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "frontierscience-research": {
+   "score": 0.1,
+   "runs": 1,
+   "items": 20
+  }
+ },
+ "sb-muonh10x": {
+  "ds-1000": {
+   "score": 0.1,
+   "runs": 1,
+   "items": 40
+  },
+  "ot-tblite": {
+   "score": 0.1111111111111111,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-multilingual": {
+   "score": 0.125,
+   "runs": 1,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "tb2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.2,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.1,
+   "runs": 1,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.26,
+   "runs": 1,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.36666666666666664,
+   "runs": 1,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.13,
+   "runs": 1,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.36666666666666664,
+   "runs": 1,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.1714285714285714,
+   "runs": 1,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.5,
+   "runs": 1,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.22,
+   "runs": 1,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.11508124894312075,
+   "runs": 1,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.06666666666666667,
+   "runs": 1,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.06666666666666667,
+   "runs": 1,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.5,
+   "runs": 1,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.06666666666666667,
+   "runs": 1,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.23333333333333334,
+   "runs": 1,
+   "items": 30
+  }
+ },
+ "sb-muonh300x": {
+  "ds-1000": {
+   "score": 0.05,
+   "runs": 1,
+   "items": 40
+  },
+  "ot-tblite": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-multilingual": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  },
+  "tb2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.03333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.06666666666666667,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.05,
+   "runs": 1,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.3333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.08,
+   "runs": 1,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.04761904761904761,
+   "runs": 1,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.13333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.28,
+   "runs": 1,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.07502314823211302,
+   "runs": 1,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.03333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.23333333333333334,
+   "runs": 1,
+   "items": 30
+  }
+ },
+ "sb-adam0p3x": {
+  "ds-1000": {
+   "score": 0.075,
+   "runs": 1,
+   "items": 40
+  },
+  "ot-tblite": {
+   "score": 0.05555555555555555,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  },
+  "tb2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.03333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.34,
+   "runs": 1,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.4666666666666667,
+   "runs": 1,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.13,
+   "runs": 1,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.3333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.18095238095238095,
+   "runs": 1,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.6666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.33,
+   "runs": 1,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.08296411812819322,
+   "runs": 1,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.13333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.1,
+   "runs": 1,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.3,
+   "runs": 1,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.1,
+   "runs": 1,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.2,
+   "runs": 1,
+   "items": 30
+  }
+ },
+ "sb-adam1x": {
+  "ds-1000": {
+   "score": 0.075,
+   "runs": 1,
+   "items": 40
+  },
+  "ot-tblite": {
+   "score": 0.05555555555555555,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-multilingual": {
+   "score": 0.125,
+   "runs": 1,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  },
+  "tb2": {
+   "score": 0.1111111111111111,
+   "runs": 1,
+   "items": 6
+  },
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.1,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.13333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.15,
+   "runs": 1,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.4,
+   "runs": 1,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.15,
+   "runs": 1,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.36666666666666664,
+   "runs": 1,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.1238095238095238,
+   "runs": 1,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.7333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.32,
+   "runs": 1,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.04802538413485855,
+   "runs": 1,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.03333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.1,
+   "runs": 1,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.36666666666666664,
+   "runs": 1,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.06666666666666667,
+   "runs": 1,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 30
+  }
+ },
+ "sb-adam3x": {
+  "ds-1000": {
+   "score": 0.05,
+   "runs": 1,
+   "items": 40
+  },
+  "ot-tblite": {
+   "score": 0.05555555555555555,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  },
+  "tb2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.06666666666666667,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.05,
+   "runs": 1,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.12,
+   "runs": 1,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.26666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.1,
+   "runs": 1,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.26666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.12380952380952381,
+   "runs": 1,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.4,
+   "runs": 1,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.27,
+   "runs": 1,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.04795718091280367,
+   "runs": 1,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.2,
+   "runs": 1,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.3333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.23333333333333334,
+   "runs": 1,
+   "items": 30
+  }
+ },
+ "sb-adam10x": {
+  "ds-1000": {
+   "score": 0.05,
+   "runs": 1,
+   "items": 40
+  },
+  "ot-tblite": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-multilingual": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  },
+  "tb2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.13,
+   "runs": 1,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.13333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.11,
+   "runs": 1,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.04285714285714285,
+   "runs": 1,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.23333333333333334,
+   "runs": 1,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.12,
+   "runs": 1,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.01689828931184566,
+   "runs": 1,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.1,
+   "runs": 1,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.03333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 30
+  }
+ },
+ "sb-mixctl": {
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.1,
+   "runs": 2,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.18333333333333335,
+   "runs": 2,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.05,
+   "runs": 2,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.02,
+   "runs": 2,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.3666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.125,
+   "runs": 2,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.4,
+   "runs": 2,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.18571428571428572,
+   "runs": 2,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.6166666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.35,
+   "runs": 2,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.09072387220591115,
+   "runs": 2,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.16666666666666669,
+   "runs": 2,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.06666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.4666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.05,
+   "runs": 2,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.18333333333333335,
+   "runs": 2,
+   "items": 30
+  },
+  "ds-1000": {
+   "score": 0.1125,
+   "runs": 2,
+   "items": 40
+  },
+  "swebench-multilingual": {
+   "score": 0.125,
+   "runs": 2,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 6
+  },
+  "tb2": {
+   "score": 0.027777777777777776,
+   "runs": 2,
+   "items": 6
+  },
+  "ot-tblite": {
+   "score": 0.05555555555555555,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  }
+ },
+ "sb-mixclean": {
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.18333333333333335,
+   "runs": 2,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.18333333333333335,
+   "runs": 2,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.05,
+   "runs": 2,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.275,
+   "runs": 2,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.45,
+   "runs": 2,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.13,
+   "runs": 2,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.43333333333333335,
+   "runs": 2,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.1976190476190476,
+   "runs": 2,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.4,
+   "runs": 2,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.28,
+   "runs": 2,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.09665091973400051,
+   "runs": 2,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.1,
+   "runs": 2,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.05,
+   "runs": 2,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.26666666666666666,
+   "runs": 2,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.08333333333333334,
+   "runs": 2,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.3,
+   "runs": 2,
+   "items": 30
+  },
+  "ds-1000": {
+   "score": 0.0875,
+   "runs": 2,
+   "items": 40
+  },
+  "swebench-multilingual": {
+   "score": 0.0625,
+   "runs": 2,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 6
+  },
+  "tb2": {
+   "score": 0.1111111111111111,
+   "runs": 2,
+   "items": 6
+  },
+  "ot-tblite": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  }
+ },
+ "sb-wmh10x": {
+  "ds-1000": {
+   "score": 0.15,
+   "runs": 1,
+   "items": 40
+  },
+  "swebench-multilingual": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  },
+  "tb2": {
+   "score": 0.1111111111111111,
+   "runs": 1,
+   "items": 6
+  }
+ },
+ "mo-r20": {
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.6,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.43333333333333335,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.35,
+   "runs": 1,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.18,
+   "runs": 1,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.7,
+   "runs": 1,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.13,
+   "runs": 1,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.43333333333333335,
+   "runs": 1,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.23809523809523808,
+   "runs": 1,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.2,
+   "runs": 1,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.37,
+   "runs": 1,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.32619404607713814,
+   "runs": 1,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.03333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.3,
+   "runs": 1,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.5666666666666667,
+   "runs": 1,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.3,
+   "runs": 1,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.4,
+   "runs": 1,
+   "items": 30
+  },
+  "longbench-v2-thinking": {
+   "score": 0.47912524850894633,
+   "runs": 1,
+   "items": 503
+  },
+  "mrcr-32k": {
+   "score": 0.3633539444053107,
+   "runs": 1,
+   "items": 602
+  },
+  "mrcr-65k": {
+   "score": 0.33663882539855156,
+   "runs": 1,
+   "items": 901
+  },
+  "swebench-multilingual": {
+   "score": 0.5,
+   "runs": 1,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  },
+  "tb2": {
+   "score": 0.1111111111111111,
+   "runs": 1,
+   "items": 6
+  }
+ },
+ "mo-muonh": {
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.36666666666666664,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.43333333333333335,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.2,
+   "runs": 1,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.08,
+   "runs": 1,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.7,
+   "runs": 1,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.18,
+   "runs": 1,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.3333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.2,
+   "runs": 1,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.42,
+   "runs": 1,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.344683417961108,
+   "runs": 1,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.06666666666666667,
+   "runs": 1,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.6,
+   "runs": 1,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.3,
+   "runs": 1,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.4666666666666667,
+   "runs": 1,
+   "items": 30
+  },
+  "swebench-multilingual": {
+   "score": 0.375,
+   "runs": 1,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 6
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 8
+  },
+  "tb2": {
+   "score": 0.05555555555555555,
+   "runs": 1,
+   "items": 6
+  }
+ },
+ "mo-bank100x": {
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 2,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.5777777777777778,
+   "runs": 3,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.6166666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.075,
+   "runs": 2,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.315,
+   "runs": 2,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.85,
+   "runs": 2,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.08,
+   "runs": 2,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.75,
+   "runs": 2,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.46904761904761905,
+   "runs": 2,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.4,
+   "runs": 2,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.45999999999999996,
+   "runs": 2,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.4798230362559771,
+   "runs": 2,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.03333333333333333,
+   "runs": 2,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.6,
+   "runs": 2,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.5833333333333333,
+   "runs": 2,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.2777777777777778,
+   "runs": 3,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.21666666666666667,
+   "runs": 2,
+   "items": 30
+  },
+  "ds-1000": {
+   "score": 0.1375,
+   "runs": 2,
+   "items": 40
+  },
+  "ot-tblite": {
+   "score": 0.1388888888888889,
+   "runs": 2,
+   "items": 6
+  },
+  "swebench-multilingual": {
+   "score": 0.25,
+   "runs": 2,
+   "items": 8
+  },
+  "swebench-pro-hard": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 2
+  },
+  "swebench-science": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 2
+  },
+  "tb2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 2
+  }
+ },
+ "mo-684v4e": {
+  "arc-agi-2": {
+   "score": 0.0,
+   "runs": 1,
+   "items": 30
+  },
+  "facts-grounding-v2": {
+   "score": 0.6666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-olympiad": {
+   "score": 0.36666666666666664,
+   "runs": 1,
+   "items": 30
+  },
+  "frontierscience-research": {
+   "score": 0.25,
+   "runs": 1,
+   "items": 20
+  },
+  "genomeqa": {
+   "score": 0.14,
+   "runs": 1,
+   "items": 100
+  },
+  "gpqa-diamond": {
+   "score": 0.6666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "ifbench": {
+   "score": 0.21,
+   "runs": 1,
+   "items": 100
+  },
+  "imo-answerbench": {
+   "score": 0.23333333333333334,
+   "runs": 1,
+   "items": 30
+  },
+  "imo-proofbench": {
+   "score": 0.30476190476190473,
+   "runs": 1,
+   "items": 30
+  },
+  "livecodebench-sample": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "longbench-v2": {
+   "score": 0.38,
+   "runs": 1,
+   "items": 100
+  },
+  "mrcr": {
+   "score": 0.3544218990413301,
+   "runs": 1,
+   "items": 30
+  },
+  "multichallenge": {
+   "score": 0.16666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "pdbthink": {
+   "score": 0.26666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "physics-verified": {
+   "score": 0.7333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "simpleqa-verified": {
+   "score": 0.26666666666666666,
+   "runs": 1,
+   "items": 30
+  },
+  "supergpqa-2500": {
+   "score": 0.3333333333333333,
+   "runs": 1,
+   "items": 30
+  },
+  "longbench-v2-thinking": {
+   "score": 0.4592445328031809,
+   "runs": 1,
+   "items": 503
+  },
+  "mrcr-32k": {
+   "score": 0.39514383409818615,
+   "runs": 1,
+   "items": 602
+  },
+  "mrcr-65k": {
+   "score": 0.3640452897967173,
+   "runs": 1,
+   "items": 901
+  }
+ },
+ "mo-400407": {}
+}

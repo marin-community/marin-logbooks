@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SFT Loss vs Eval Score</title>
+<meta name="claude:search" content="Scatter plots of held-out supervised fine-tuning (SFT) validation loss against Micro210 and mini-eval benchmark scores for checkpoints of Marin's Snowball and Mochi language models. Five charts with hover details, followed by findings, definitions, caveats and a table of every plotted point.">
+<style>
+:root{
+  --page:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink2:#666666; --grid:#e7e7e7; --axis:#c2c2c2;
+  --border:rgba(11,11,11,0.10); --s1:#257de0; --s2:#f47230; --s3:#00b894; --link:#1b64be;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --grid:#303030; --axis:#474747;
+    --border:rgba(255,255,255,0.10); --s1:#338ced; --s2:#e76624; --s3:#00a888; --link:#6aabf1;
+  }
+}
+:root[data-theme="dark"]{
+  --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --grid:#303030; --axis:#474747;
+  --border:rgba(255,255,255,0.10); --s1:#338ced; --s2:#e76624; --s3:#00a888; --link:#6aabf1;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 16px 56px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px;font-weight:650}
+h2{font-size:17px;margin:36px 0 8px;font-weight:650}
+p{margin:0 0 10px;max-width:78ch}
+.sub{color:var(--ink2)}
+a{color:var(--link)}
+.finding{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin:18px 0 6px}
+.finding ul{margin:0;padding-left:18px}
+.finding li{margin:4px 0;max-width:80ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:16px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 14px 10px;min-width:0;position:relative}
+.card.wide{grid-column:1/-1}
+.card h3{font-size:15px;margin:0 0 2px;font-weight:650}
+.card .cap{font-size:12.5px;color:var(--ink2);margin:0 0 6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--ink2);margin:6px 0 2px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend svg{flex:none}
+svg.chart{display:block;width:100%;height:auto;overflow:visible}
+svg text{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--ink2)}
+svg text.lbl{fill:var(--ink);font-size:11.5px}
+svg .pt{cursor:pointer}
+.tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;
+  box-shadow:0 4px 16px rgba(0,0,0,.18);padding:8px 10px;font-size:12.5px;line-height:1.4;max-width:260px;z-index:5;display:none}
+.tip b{display:block;margin-bottom:2px}
+.tip .k{color:var(--ink2)}
+ul.notes{margin:0 0 10px;padding-left:18px}
+ul.notes li{margin:5px 0;max-width:80ch}
+.scroll{overflow-x:auto}
+.toolbar{display:flex;gap:6px;margin:10px 0 4px}
+.seg{font:13px system-ui,-apple-system,"Segoe UI",sans-serif;padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink2);cursor:pointer}
+.seg.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.pe-h{font-size:14px;margin:16px 0 6px;font-weight:650}
+.pe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.pe-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 8px 4px;position:relative;min-width:0}
+.pe-card h4{font-size:12.5px;margin:0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pe-card .meta{font-size:11px;color:var(--ink2);margin:0 0 2px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--grid);vertical-align:top}
+th{color:var(--ink2);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+details{margin-top:14px}
+summary{cursor:pointer;color:var(--ink2);font-size:13.5px}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
+</style>
+</head>
+<body>
+<main>
+<h1>SFT validation loss vs Micro210 and mini-eval score</h1>
+<p class="sub">Each point is one supervised fine-tuning (SFT) checkpoint of Snowball or Mochi, Marin's mixture-of-experts language models, placed by its loss on held-out SFT conversations and its score on a benchmark suite. Hover a point for the run; definitions, findings and caveats follow the charts.</p>
+
+<div class="grid" id="charts">
+  <div class="card wide" id="c-micro">
+    <h3>Snowball SFT ablations: Micro210</h3>
+    <p class="cap">32 checkpoints fine-tuned from the same pretrained Snowball base. Y is the mean of two Micro210 runs of the same checkpoint.</p>
+    <div class="legend" id="lg-micro"></div>
+    <svg class="chart" id="svg-micro" role="img" aria-label="Scatter of held-out SFT loss against Micro210 score for 32 Snowball SFT ablation checkpoints"></svg>
+    <div class="tip"></div>
+  </div>
+  <div class="card" id="c-mini">
+    <h3>Snowball one-hour SFT runs: mini-eval</h3>
+    <p class="cap">10 checkpoints, 150 updates each, one training seed: an 8-point sweep of the expert learning rate, scored once, and two data-mix variants, scored twice (bars span the two runs). Y is the pooled score over the 23 evaluations of the mini-eval suite.</p>
+    <div class="legend" id="lg-mini"></div>
+    <svg class="chart" id="svg-mini" role="img" aria-label="Scatter of held-out SFT loss against mini-eval score for 10 Snowball checkpoints"></svg>
+    <div class="tip"></div>
+  </div>
+  <div class="card" id="c-prod">
+    <h3>Snowball long-loop SFT stages: Micro210</h3>
+    <p class="cap">3 checkpoints from SFT stages of longer SFT-then-RL runs. X is each run's own in-training validation loss; the runs used different data mixes, so their validation sets differ.</p>
+    <svg class="chart" id="svg-prod" role="img" aria-label="Scatter of in-training SFT validation loss against Micro210 score for three long-loop SFT checkpoints"></svg>
+    <div class="tip"></div>
+  </div>
+  <div class="card" id="c-mochi-micro">
+    <h3>Mochi SFT checkpoints: Micro210</h3>
+    <p class="cap">6 checkpoints, one Micro210 run each. The two colours are different Micro210 scoring policies.</p>
+    <div class="legend" id="lg-mochi-micro"></div>
+    <svg class="chart" id="svg-mochi-micro" role="img" aria-label="Scatter of held-out SFT loss against Micro210 score for six Mochi checkpoints"></svg>
+    <div class="tip"></div>
+  </div>
+  <div class="card" id="c-mochi-mini">
+    <h3>Mochi SFT checkpoints: mini-eval chat</h3>
+    <p class="cap">5 checkpoints. Y is the average over the 17 chat evaluations of the mini-eval suite, one run each.</p>
+    <div class="legend" id="lg-mochi-mini"></div>
+    <svg class="chart" id="svg-mochi-mini" role="img" aria-label="Scatter of held-out SFT loss against mini-eval chat score for five Mochi checkpoints"></svg>
+    <div class="tip"></div>
+  </div>
+</div>
+<p class="sub" style="margin-top:10px">Scores are comparable within a chart only: the charts use different judges, aggregations and, for Mochi, a different loss scorer.</p>
+
+<h2>Per-benchmark scores</h2>
+<p>One panel per benchmark: every checkpoint that has a held-out SFT loss and a score on that benchmark. Coverage varies by checkpoint, so each panel says how many it has. Snowball and Mochi use different loss scorers, so they are shown separately. Within each group, Snowball panels are ordered by how strongly scores fall as loss rises.</p>
+<div class="toolbar" role="group" aria-label="Model">
+  <button type="button" class="seg on" data-model="snowball">Snowball</button>
+  <button type="button" class="seg" data-model="mochi">Mochi</button>
+</div>
+<div class="legend" id="lg-pe"></div>
+<h3 class="pe-h">Micro210 sources</h3>
+<p class="sub" id="pe-sub-micro210"></p>
+<div class="pe-grid" id="pe-micro210"></div>
+<h3 class="pe-h">Mini-eval chat benchmarks</h3>
+<p class="sub" id="pe-sub-mini-chat"></p>
+<div class="pe-grid" id="pe-mini-chat"></div>
+<h3 class="pe-h">Mini-eval agent benchmarks</h3>
+<p class="sub">These have 6–40 items each and most one-hour Snowball checkpoints score zero, so treat their panels as noise.</p>
+<div class="pe-grid" id="pe-mini-agent"></div>
+
+<h2>What the charts show</h2>
+<ul class="notes">
+<li><b>Across the Snowball ablations, lower held-out SFT loss goes with higher Micro210</b> (<span id="st-all"></span>). Most of that is the gap between two clusters: one-hour runs with the expert weights on Muon-H sit near 0.63–0.82 loss and 23–33%; everything else sits below 0.60 loss and at 44–58%.</li>
+<li><b>Below 0.60 loss the relation is weaker</b> (<span id="st-low"></span>). A 0.59-loss run scores 52%, the same as runs at 0.49. Two Micro210 runs of one checkpoint differ by up to 7 points.</li>
+<li><b>On the mini-eval the lowest loss is not the best score.</b> Among the one-hour runs the best score (21%) is at 0.53 loss; the four checkpoints at 0.49–0.50 loss score 15–20%. Two mini-eval runs of one checkpoint differ by about 2 points.</li>
+<li><b>Per Micro210 source, the Snowball relation is strongest on knowledge recall.</b> Across all 32 checkpoints, 10 of 14 sources have Spearman ρ at or below −0.5, led by TriviaQA (−0.83), MMLU-Pro (−0.76) and OlympiadBench (−0.75). Much of that comes from the high-loss Muon-H runs. Among the 24 checkpoints below 0.60 loss, only TriviaQA (−0.66), MMLU-Pro (−0.57), AIME24 (−0.46) and OlympiadBench (−0.44) keep a clear trend; MATH-500, IFBench, MBPP+, HumanEval+ and TruthfulQA go flat.</li>
+<li><b>Per mini-eval benchmark, the Snowball relation holds on most chat benchmarks but not all.</b> Of 17 chat benchmarks, 11 have Spearman ρ at or below −0.5 (strongest: frontierscience-research, facts-grounding, imo-answerbench, livecodebench). simpleqa, supergpqa, mrcr and multichallenge show no trend, nobody solves arc-agi-2, and genomeqa runs the other way because the lowest-loss data-mix control hit the 65,536-token reply cap on most genomeqa items. With 10 checkpoints, |ρ| below about 0.63 is within what chance produces, and the 0.65-loss Muon-H 1x checkpoint anchors the right side of most panels.</li>
+<li><b>Mochi's SFT checkpoints sit at 0.30–0.37 loss against 0.60 for its pretrained base,</b> and at 55–64% Micro210 against 24%. The four 1000-update runs span only 0.03 in loss and 4 points in mini-eval chat, too narrow to show a trend.</li>
+<li><b>One Mochi checkpoint is an outlier.</b> The checkpoint trained on the V5 data mix scores 57% on Micro210 but has a higher loss than the base (0.85), most of it on two of the eleven sets. Its training data is probably formatted differently from this validation set.</li>
+</ul>
+
+<h2>Terms</h2>
+<div class="scroll">
+<table>
+<tr><th>Term</th><th>Meaning here</th></tr>
+<tr><td>Snowball, Mochi</td><td>Two mixture-of-experts language models trained in the open-source <a href="https://github.com/marin-community/marin">Marin</a> project. Mochi is the larger. Each chart covers checkpoints of one model.</td></tr>
+<tr><td>Held-out SFT loss</td><td>Cross-entropy in nats per token, over all tokens, on 11 validation sets taken from the tail of SFT data sources and kept out of training. Computed by one forward-only pass per checkpoint.</td></tr>
+<tr><td>Micro210</td><td>A 210-task sample spanning 20 benchmark sources, graded by an LLM judge. The Snowball ablation chart reports the equal-weight mean over 14 of the sources.</td></tr>
+<tr><td>mini-eval</td><td>The <code>marin-2026-11-30-mini</code> suite: 17 chat and 6 agent evaluations.</td></tr>
+<tr><td>Replay</td><td>The share of each training batch drawn from pretraining data instead of SFT data.</td></tr>
+<tr><td>Banks; Muon-H, Adam, RMSProp-style</td><td>"Banks" are the routed expert weights. Muon-H, Adam and RMSProp-style name the optimizer applied to them during SFT. "1x", "100x" and similar give that optimizer's learning rate as a multiple of the default.</td></tr>
+<tr><td>From-base</td><td>Fine-tuned directly from the pretrained base checkpoint, for the stated number of updates.</td></tr>
+<tr><td>150 and 500 updates</td><td>About one hour and eight hours of training on 64 H100 GPUs.</td></tr>
+</table>
+</div>
+
+<h2>What each axis is</h2>
+<div class="scroll">
+<table>
+<tr><th>Chart</th><th>X: SFT validation loss</th><th>Y: score</th></tr>
+<tr><td>Snowball ablations</td><td>Held-out SFT loss on the 11 validation sets.</td><td>Micro210, equal-weight mean over 14 sources, mean of two runs.</td></tr>
+<tr><td>Snowball one-hour runs</td><td>Same sets and scorer as the ablations.</td><td>mini-eval, pooled over all 23 evaluations; one run, or the mean of two for the data-mix variants.</td></tr>
+<tr><td>Snowball long-loop stages</td><td>Validation loss logged during training on each data mix's own held-out rows.</td><td>Micro210 under a later scoring policy: mean score over 19 benchmarks, different judge.</td></tr>
+<tr><td>Mochi, Micro210</td><td>Held-out SFT loss on the same 11 sets, with a scorer that evaluates without dropping tokens at expert capacity. The Snowball charts use the training-time routing, so the two loss scales differ.</td><td>Blue: the same later Micro210 policy as the long-loop chart. Orange: an earlier policy.</td></tr>
+<tr><td>Mochi, mini-eval</td><td>Same as the Mochi Micro210 chart.</td><td>mini-eval, average over the 17 chat evaluations, one run.</td></tr>
+</table>
+</div>
+
+<h2>Caveats</h2>
+<ul class="notes">
+<li>Most checkpoints come from one training seed, and most mini-eval scores are a single run.</li>
+<li>The 11 validation sets are held out from the data mix the Snowball ablations trained on. Three Mochi checkpoints (the full SFT run, the V5-mix checkpoint and the long-context run) trained on other mixes, which were not checked for overlap with these sets.</li>
+<li>The Mochi losses were scored with a data configuration rebuilt from a Snowball run's logged settings. It scores the same number of sequences per set as an earlier Mochi score file, but was not otherwise cross-checked.</li>
+<li>The run with an assistant-only loss mask (0.817) is scored on all tokens like the rest; on assistant tokens alone it is 0.561 against 0.574 for its control.</li>
+<li>In the learning-rate sweep the Muon-H 1x checkpoint scored 0 on all six agent evaluations, which its source calls a single low draw.</li>
+<li>Other checkpoints have a Micro210 or mini-eval score but no SFT validation loss and are not shown: five Snowball SFT stages and the Mochi checkpoints that continued from SFT into reinforcement learning.</li>
+</ul>
+
+<details>
+<summary>All plotted points</summary>
+<div class="scroll"><table id="tbl"></table></div>
+</details>
+<p class="sub" style="margin-top:22px">Data as of 9 December 2026. Sources link to public issues in <a href="https://github.com/marin-community/marin">marin-community/marin</a>.</p>
+</main>
+
+<script>
+const DATA = /*DATA*/;
+const STATS = /*STATS*/;
+const SERIES = {
+  muonh:{name:"Expert weights on Muon-H",color:"var(--s1)"},
+  adam:{name:"Expert weights on Adam or RMSProp",color:"var(--s2)"},
+  nov18:{name:"Earlier recipe (Adam on expert weights, BF16-stored)",color:"var(--s3)"},
+  prod:{name:"Long-loop SFT stage",color:"var(--s1)"},
+  m1123:{name:"Later Micro210 policy (19-benchmark mean)",color:"var(--s1)"},
+  mint:{name:"Earlier Micro210 policy",color:"var(--s2)"},
+  mprod:{name:"Full SFT run",color:"var(--s1)"},
+  mfb:{name:"From-base, 1000 updates",color:"var(--s2)"},
+  mother:{name:"Base, full SFT run and V5 SFT stage",color:"var(--s3)"}
+};
+const NS="http://www.w3.org/2000/svg";
+function el(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;if(parent)parent.appendChild(e);return e;}
+function marker(parent,p,cx,cy,r){
+  const c=SERIES[p.series].color;
+  const a={fill:c,stroke:"var(--surface)","stroke-width":2,class:"pt"};
+  if(p.updates===500){return el("rect",Object.assign({x:cx-r,y:cy-r,width:2*r,height:2*r,rx:1.5},a),parent);}
+  return el("circle",Object.assign({cx,cy,r},a),parent);
+}
+function chart(id,pts,o){
+  const svg=document.getElementById(id), card=svg.parentElement, tip=card.querySelector(".tip");
+  while(svg.firstChild)svg.removeChild(svg.firstChild);
+  const W=Math.max(300,Math.round(svg.getBoundingClientRect().width)||o.W),H=o.H,m={l:44,r:18,t:30,b:44};
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.setAttribute("height",H);
+  const xStep=W<520&&o.xStepNarrow?o.xStepNarrow:o.xStep, showLabels=W>=(o.labelMinW||0);
+  const sx=v=>m.l+(v-o.x0)/(o.x1-o.x0)*(W-m.l-m.r), sy=v=>H-m.b-(v-o.y0)/(o.y1-o.y0)*(H-m.t-m.b);
+  for(let v=o.y0;v<=o.y1+1e-9;v+=o.yStep){el("line",{x1:m.l,x2:W-m.r,y1:sy(v),y2:sy(v),stroke:"var(--grid)","stroke-width":1},svg);
+    el("text",{x:m.l-8,y:sy(v)+4,"text-anchor":"end"},svg,v+"%");}
+  for(let v=o.x0;v<=o.x1+1e-9;v+=xStep){el("line",{x1:sx(v),x2:sx(v),y1:H-m.b,y2:H-m.b+4,stroke:"var(--axis)"},svg);
+    el("text",{x:sx(v),y:H-m.b+18,"text-anchor":"middle"},svg,v.toFixed(2));}
+  el("line",{x1:m.l,x2:W-m.r,y1:H-m.b,y2:H-m.b,stroke:"var(--axis)"},svg);
+  el("text",{x:(m.l+W-m.r)/2,y:H-6,"text-anchor":"middle"},svg,o.xTitle);
+  el("text",{x:4,y:13,"text-anchor":"start"},svg,o.yTitle);
+  for(const p of pts){
+    const cx=sx(p.x),cy=sy(p.y);
+    if(p.r1!=null) el("line",{x1:cx,x2:cx,y1:sy(p.r1),y2:sy(p.r2),stroke:SERIES[p.series].color,"stroke-width":1.5,opacity:.45},svg);
+  }
+  for(const p of pts){
+    const cx=sx(p.x),cy=sy(p.y);
+    const mk=marker(svg,p,cx,cy,5);
+    const hit=el("circle",{cx,cy,r:13,fill:"transparent",class:"pt",tabindex:0},svg);
+    const show=()=>{
+      let h=`<b>${p.label}</b><span class="k">SFT loss</span> ${p.x.toFixed(4)}<br><span class="k">${o.yName}</span> ${p.y.toFixed(1)}%`;
+      if(p.r1!=null) h+=` <span class="k">(runs ${p.r1.toFixed(1)} / ${p.r2.toFixed(1)})</span>`;
+      if(p.chat!=null) h+=`<br><span class="k">chat</span> ${p.chat.toFixed(1)}% · <span class="k">agent</span> ${p.agent.toFixed(1)}%`;
+      if(p.updates) h+=`<br><span class="k">updates</span> ${p.updates}`;
+      if(p.mix) h+=`<br><span class="k">mix</span> ${p.mix}`;
+      tip.innerHTML=h; tip.style.display="block";
+      const cr=card.getBoundingClientRect(), pr=hit.getBoundingClientRect();
+      let left=pr.left-cr.left+pr.width/2+12, top=pr.top-cr.top-10;
+      if(left+tip.offsetWidth>cr.width-6) left=pr.left-cr.left-tip.offsetWidth-6;
+      tip.style.left=Math.max(6,left)+"px"; tip.style.top=Math.max(6,top)+"px";
+      mk.setAttribute("stroke","var(--ink)");
+    };
+    const hide=()=>{tip.style.display="none";mk.setAttribute("stroke","var(--surface)");};
+    hit.addEventListener("mouseenter",show);hit.addEventListener("mouseleave",hide);
+    hit.addEventListener("focus",show);hit.addEventListener("blur",hide);
+    hit.addEventListener("click",()=>{if(p.src)window.open(p.src,"_blank","noopener");});
+    const L=(o.labels||{})[p.label];
+    if(L&&showLabels) el("text",{x:cx+L[1],y:cy+L[2],"text-anchor":L[3]||"start",class:"lbl"},svg,L[0]);
+  }
+}
+function legend(id,keys,shapes){
+  const box=document.getElementById(id);
+  for(const k of keys){const s=document.createElement("span");
+    s.innerHTML=`<svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="${SERIES[k].color}"/></svg>${SERIES[k].name}`;box.appendChild(s);}
+  if(shapes){for(const [shape,name] of [["c","150 updates"],["r","500 updates"]]){const s=document.createElement("span");
+    s.innerHTML=`<svg width="12" height="12">${shape==="c"?'<circle cx="6" cy="6" r="4.5" fill="none" stroke="var(--ink2)" stroke-width="1.5"/>':'<rect x="1.5" y="1.5" width="9" height="9" rx="1.5" fill="none" stroke="var(--ink2)" stroke-width="1.5"/>'}</svg>${name}`;box.appendChild(s);}
+    const s=document.createElement("span");s.innerHTML=`<svg width="12" height="12"><line x1="6" x2="6" y1="1" y2="11" stroke="var(--ink2)" stroke-width="1.5"/></svg>spread of the two runs`;box.appendChild(s);}
+}
+const by=k=>DATA.filter(p=>p.panel===k);
+const PE=/*PEDATA*/, PEORDER=/*PEORDER*/;
+function spearman(a,b){const rk=v=>{const o=v.map((x,i)=>[x,i]).sort((p,q)=>p[0]-q[0]);const r=new Array(v.length);let i=0;while(i<o.length){let j=i;while(j+1<o.length&&o[j+1][0]===o[i][0])j++;for(let k=i;k<=j;k++)r[o[k][1]]=(i+j)/2;i=j+1;}return r;};
+  const x=rk(a),y=rk(b),n=x.length,mx=x.reduce((s,v)=>s+v,0)/n,my=y.reduce((s,v)=>s+v,0)/n;let sxy=0,sxx=0,syy=0;for(let i=0;i<n;i++){sxy+=(x[i]-mx)*(y[i]-my);sxx+=(x[i]-mx)**2;syy+=(y[i]-my)**2;}return sxx&&syy?sxy/Math.sqrt(sxx*syy):NaN;}
+const PE_RHO={};
+for(const [suite,evs] of PEORDER){for(const ev of evs){const ps=PE.filter(p=>p.model==="snowball"&&p.suite===suite&&p.eval===ev);PE_RHO[suite+"/"+ev]=ps.length>=4?spearman(ps.map(p=>p.x),ps.map(p=>p.y)):NaN;}}
+const rhoKey=v=>isNaN(v)?9:v;
+let peModel="snowball";
+function niceTicks(lo,hi){const span=hi-lo,step=span>0.3?0.1:span>0.12?0.05:0.02;const out=[];for(let v=Math.ceil(lo/step)*step;v<=hi+1e-9;v+=step)out.push(+v.toFixed(2));return out;}
+function peChart(card,pts,ev,xr){
+  const NS2=NS,W=Math.max(180,Math.round(card.getBoundingClientRect().width)-16),H=150,m={l:30,r:8,t:8,b:24};
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,class:"chart",role:"img","aria-label":`Held-out SFT loss against ${ev} score`},card);
+  const xt=niceTicks(xr[0],xr[1]);
+  const ymax=Math.max(10,Math.ceil(Math.max(...pts.map(p=>p.y),0)/10)*10);
+  const sx=v=>m.l+(v-xr[0])/(xr[1]-xr[0])*(W-m.l-m.r), sy=v=>H-m.b-v/ymax*(H-m.t-m.b);
+  for(const v of [0,ymax/2,ymax]){el("line",{x1:m.l,x2:W-m.r,y1:sy(v),y2:sy(v),stroke:"var(--grid)"},svg);el("text",{x:m.l-5,y:sy(v)+4,"text-anchor":"end"},svg,v+"%");}
+  for(const v of xt){el("text",{x:sx(v),y:H-m.b+15,"text-anchor":"middle"},svg,v.toFixed(2));}
+  el("line",{x1:m.l,x2:W-m.r,y1:H-m.b,y2:H-m.b,stroke:"var(--axis)"},svg);
+  const tip=card.querySelector(".tip");
+  for(const p of pts){
+    const cx=sx(p.x),cy=sy(p.y);
+    const mk=el("circle",{cx,cy,r:4,fill:SERIES[p.series].color,stroke:"var(--surface)","stroke-width":1.5,class:"pt"},svg);
+    const hit=el("circle",{cx,cy,r:10,fill:"transparent",class:"pt",tabindex:0},svg);
+    const show=()=>{tip.innerHTML=`<b>${p.label}</b><span class="k">SFT loss</span> ${p.x.toFixed(4)}<br><span class="k">${ev}</span> ${p.y.toFixed(1)}%<br><span class="k">${p.suite==="micro210"?p.items+" rollouts":p.items+" items"}, ${p.runs} run${p.runs>1?"s":""}</span>`;tip.style.display="block";
+      const cr=card.getBoundingClientRect(),pr=hit.getBoundingClientRect();let left=pr.left-cr.left+14;if(left+tip.offsetWidth>cr.width-4)left=pr.left-cr.left-tip.offsetWidth-4;tip.style.left=Math.max(4,left)+"px";tip.style.top=Math.max(4,pr.top-cr.top-6)+"px";mk.setAttribute("stroke","var(--ink)");};
+    const hide=()=>{tip.style.display="none";mk.setAttribute("stroke","var(--surface)");};
+    hit.addEventListener("mouseenter",show);hit.addEventListener("mouseleave",hide);hit.addEventListener("focus",show);hit.addEventListener("blur",hide);
+  }
+}
+function renderPE(){
+  for(const [suite,evs] of PEORDER){
+    const g=document.getElementById("pe-"+suite);while(g.firstChild)g.removeChild(g.firstChild);
+    const grp=PE.filter(p=>p.model===peModel&&p.suite===suite);
+    const xs=grp.map(p=>p.x), pad=xs.length?Math.max(0.01,(Math.max(...xs)-Math.min(...xs))*0.06):0.01;
+    const xr=xs.length?[Math.min(...xs)-pad,Math.max(...xs)+pad]:[0,1];
+    const sub=document.getElementById("pe-sub-"+suite);
+    if(sub){const n=new Set(grp.map(p=>p.label)).size;sub.textContent=suite==="micro210"
+      ?(peModel==="snowball"?`${n} one-hour and eight-hour SFT checkpoints, two Micro210 runs each. Most sources have 10 rollouts; GPQA has 30, AIME24 and OlympiadBench 100, so most panels move in steps of 5 points.`:`${n} checkpoints, one Micro210 run each under the later policy. The three span 0.30–0.85 loss, and the 0.85 point (V5) is likely off-format on the held-out sets.`)
+      :`${n} checkpoints. Item counts are given per panel.`;}
+    const order=peModel==="snowball"?[...evs].sort((a,b)=>rhoKey(PE_RHO[suite+"/"+a])-rhoKey(PE_RHO[suite+"/"+b])):evs;
+    for(const ev of order){
+      const pts=PE.filter(p=>p.model===peModel&&p.suite===suite&&p.eval===ev);
+      const all=PE.filter(p=>p.suite===suite&&p.eval===ev), items=all.length?Math.max(...all.map(p=>p.items)):0;
+      const card=document.createElement("div");card.className="pe-card";
+      const r=PE_RHO[suite+"/"+ev], rho=peModel==="snowball"&&!isNaN(r)?`, Spearman ρ = ${r.toFixed(2)}`:"";
+      card.innerHTML=`<h4>${ev}</h4><p class="meta">${items} ${suite==="micro210"?"rollouts":"items"}, ${pts.length} checkpoints${rho}</p><div class="tip"></div>`;
+      g.appendChild(card);
+      if(pts.length) peChart(card,pts,ev,xr); else {const p=document.createElement("p");p.className="meta";p.textContent="No results for this model.";card.appendChild(p);}
+    }
+  }
+  const box=document.getElementById("lg-pe");while(box.firstChild)box.removeChild(box.firstChild);
+  for(const k of [...new Set(PE.filter(p=>p.model===peModel).map(p=>p.series))]){const s=document.createElement("span");s.innerHTML=`<svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="${SERIES[k].color}"/></svg>${SERIES[k].name}`;box.appendChild(s);}
+  const s=document.createElement("span");s.textContent="X: held-out SFT loss (nats per token). Y: share of items solved.";box.appendChild(s);
+}
+document.querySelectorAll(".seg").forEach(b=>b.addEventListener("click",()=>{peModel=b.dataset.model;document.querySelectorAll(".seg").forEach(x=>x.classList.toggle("on",x===b));renderPE();}));
+legend("lg-micro",["muonh","adam","nov18"],true);
+legend("lg-mini",["muonh","adam"],false);
+legend("lg-mochi-micro",["m1123","mint"],false);
+legend("lg-mochi-mini",["mprod","mfb"],false);
+function render(){
+chart("svg-micro",by("micro"),{W:1100,H:440,labelMinW:700,xStepNarrow:0.10,x0:0.40,x1:0.85,xStep:0.05,y0:20,y1:60,yStep:10,
+  xTitle:"Held-out SFT loss (nats per token)",yTitle:"Micro210, 14 clean sources",yName:"Micro210",
+  labels:{"Adam banks, 20% replay, 8h, seed 0":["Adam, 8h",10,4],"Adam banks, 0% replay":["Adam, 0% replay",10,4],
+    "Muon-H banks, assistant-only loss mask":["Assistant-only mask",0,-12,"middle"],"Muon-H banks, BF16-stored weights":["BF16-stored",0,20,"middle"],
+    "Muon-H banks at 100x bank LR, seed 2":["Muon-H, 100x LR",-10,-8,"end"],"Muon-H banks, 10% replay, 8h":["Muon-H 8h, 10% replay",10,-6],
+    "Muon-H banks, 60% replay":["Muon-H 1h, 60% replay",10,10]}});
+chart("svg-mini",by("mini"),{W:540,H:360,labelMinW:420,x0:0.45,x1:0.70,xStep:0.05,y0:0,y1:25,yStep:5,
+  xTitle:"Held-out SFT loss (nats per token)",yTitle:"mini-eval, pooled",yName:"mini-eval",
+  labels:{"Muon-H banks at 1x":["Muon-H 1x",-9,4,"end"],"Muon-H banks at 10x":["Muon-H 10x",9,12],"Muon-H banks at 100x":["Muon-H 100x",0,18,"middle"],"Muon-H banks at 300x":["Muon-H 300x",9,4],
+    "Adam banks at 0.3x":["Adam 0.3x",9,-4],"Adam banks at 1x":["Adam 1x",-9,10,"end"],"Adam banks, later data-mix control":["Mix control",-9,-6,"end"],"Adam banks, later mix with eight data cleanups":["Cleaned mix",-9,-8,"end"],"Adam banks at 3x":["Adam 3x",9,-6],"Adam banks at 10x":["Adam 10x",9,4]}});
+chart("svg-prod",by("prod"),{W:540,H:360,labelMinW:420,x0:0.45,x1:0.60,xStep:0.05,y0:25,y1:45,yStep:5,
+  xTitle:"In-training SFT validation loss (nats per token)",yTitle:"Micro210, 19-benchmark mean",yName:"Micro210",
+  labels:{"Long-loop run 3, SFT step 388":["V5 mix, step 388",-9,-8,"end"],"Long-loop run 4, SFT step 359":["V7 mix, step 359",-9,4,"end"],"Long-loop run 6, SFT step 565":["V9 mix, step 565",10,4]}});
+chart("svg-mochi-micro",by("mochi_micro"),{W:540,H:360,labelMinW:420,x0:0.20,x1:0.90,xStep:0.10,y0:20,y1:70,yStep:10,
+  xTitle:"Held-out SFT loss (nats per token)",yTitle:"Micro210",yName:"Micro210",
+  labels:{"Pretrained base, step 393491":["Pretrained base",0,-11,"middle"],"Full SFT run, step 400407":["Full SFT run",-9,4,"end"],"SFT on the V5 mix, step 2100":["V5 mix, step 2100",-9,4,"end"],
+    "From-base Adam banks, 20% replay, step 1000":["20% replay",10,14],"From-base Adam banks, 10% replay, step 1000":["10% replay",10,4],"From-base Adam banks, 5% replay, step 1000":["5% replay",10,0]}});
+chart("svg-mochi-mini",by("mochi_mini"),{W:540,H:360,labelMinW:420,x0:0.28,x1:0.40,xStep:0.02,y0:25,y1:45,yStep:5,
+  xTitle:"Held-out SFT loss (nats per token)",yTitle:"mini-eval, chat",yName:"mini-eval chat",
+  labels:{"Full SFT run, step 400407":["Full SFT run",10,4],"From-base Adam banks, 20% replay":["Adam",-9,-6,"end"],"From-base Muon-H banks, 20% replay":["Muon-H",0,18,"middle"],
+    "From-base Muon-H, 100x bank LR":["Muon-H, 100x LR",10,-6],"From-base Adam banks + long-context rows":["+ long-context rows",8,16]}});
+}
+render();renderPE();let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{render();renderPE();},120);});
+const f=s=>`n = ${s.n}, Pearson r = ${s.pearson.toFixed(2)}, Spearman ρ = ${s.spearman.toFixed(2)}`;
+document.getElementById("st-all").textContent=f(STATS.micro);
+document.getElementById("st-low").textContent=f(STATS["micro_below_0.6"]);
+const tbl=document.getElementById("tbl");
+const names={micro:"Snowball ablations",mini:"Snowball one-hour runs",prod:"Snowball long-loop",mochi_micro:"Mochi, Micro210",mochi_mini:"Mochi, mini-eval chat"};
+let h="<tr><th>Chart</th><th>Run</th><th class='n'>Updates</th><th class='n'>SFT loss</th><th class='n'>Score</th><th class='n'>Run 1 / run 2</th><th>Source</th></tr>";
+for(const p of DATA){h+=`<tr><td>${names[p.panel]}</td><td>${p.label}</td><td class="n">${p.updates||""}</td><td class="n">${p.x.toFixed(4)}</td><td class="n">${p.y.toFixed(1)}%</td><td class="n">${p.r1!=null?p.r1.toFixed(1)+" / "+p.r2.toFixed(1):""}</td><td>${p.src?`<a href="${p.src}">issue</a>`:""}</td></tr>`;}
+tbl.innerHTML=h;
+</script>
+</body>
+</html>
