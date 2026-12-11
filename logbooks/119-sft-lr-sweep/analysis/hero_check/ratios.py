@@ -29,7 +29,7 @@ fig, axes = plt.subplots(1, 2, figsize=(12.5, 5), sharex=True)
 C = {"rule / before": "#f47230", "best / before": "#257de0"}
 for ax, g, t in zip(axes, ("sft", "replay"), ("Held-out SFT loss after SFT ÷ before SFT", "Held-out replay loss after SFT ÷ before SFT")):
     for n, c in C.items():
-        r = rows[g, n]; f, b, a = ext(r); span = np.array([450, 7000])
+        r = rows[g, n]; f, b, a = ext(r); span = np.geomspace(450, 7000, 100)
         ax.plot(span, np.exp(a + b * np.log(span)), "--", color=c, lw=1.3); ax.plot(W, r, "o", color=c, ms=8, label={"rule / before": "Mochi rule LR", "best / before": "best LR"}[n])
         ax.plot([H], [f], "*", color=c, ms=17, mec="white"); ax.annotate(f"{f:.2f}", (H, f), textcoords="offset points", xytext=(8, -4), color=c, fontsize=10)
     m = hf[g] / hb[g]; ax.plot([H], [m], "D", color="#f47230", mec="black", mew=1.4, ms=10); ax.annotate(f"{m:.2f}", (H, m), textcoords="offset points", xytext=(8, 4), fontsize=10, fontweight="bold")
