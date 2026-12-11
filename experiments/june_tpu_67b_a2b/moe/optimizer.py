@@ -53,6 +53,26 @@ def _match_named_update_sharding() -> optax.GradientTransformation:
     return optax.GradientTransformation(init_fn, update_fn)
 
 
+def _clip_global_norm_before(inner: optax.GradientTransformation, max_norm: float) -> optax.GradientTransformation:
+    """Clip the gradient tree to ``max_norm`` before ``inner``, keeping ``inner``'s state tree unchanged.
+
+    Clipping is stateless, so wrapping instead of chaining lets a run restore optimizer state saved without a clip.
+    """
+    reshard = _match_named_update_sharding()
+
+    def update_fn(updates, state, params=None):
+        # Reshard first: clipping the raw (unsharded) expert-bank gradients materializes them whole.
+        updates, _ = reshard.update(updates, optax.EmptyState(), params)
+        # One scalar scale per step, applied in place of optax.clip_by_global_norm, whose select keeps the clipped
+        # and unclipped copy of every leaf alive at once.
+        squared_norm = sum(jnp.sum(jnp.square(leaf.astype(jnp.float32))) for leaf in jax.tree.leaves(updates))
+        scale = jnp.minimum(1.0, max_norm / jnp.maximum(jnp.sqrt(squared_norm), 1e-16))
+        updates = jax.tree.map(lambda leaf: leaf * scale.astype(leaf.dtype), updates)
+        return inner.update(updates, state, params)
+
+    return optax.GradientTransformation(inner.init, update_fn)
+
+
 def _match_named_sharding_to_params(updates, params):
     def match_sharding(update, param):
         if update is None:
@@ -243,6 +263,11 @@ class GrugMoeMuonHConfig(OptimizerConfig):
     NS + a single-Frobenius hyperball over the whole ``(num_layers, hidden_dim)``
     slab — which doesn't correspond to a meaningful update for RMSNorm scales.
     Defaults to False to keep behaviour bit-equivalent to the unstacked path."""
+    expert_banks_to_adam: bool = False
+    """Route routed MoE expert banks (``expert_mlp`` weights) to Adam at ``adam_lr`` instead of muonh (marin#11858)."""
+    global_grad_norm: float | None = None
+    """Clip the whole gradient tree to this global norm before the per-group transforms. Leaves the optimizer
+    state tree unchanged, so a run can restore state saved without a clip."""
     schedule_num_train_steps_override: int | None = None
     """When set, the LR scheduler (warmup + decay span + min_lr_ratio anchor)
     is parameterized by this value instead of the trainer's ``num_train_steps``.
@@ -329,7 +354,16 @@ class GrugMoeMuonHConfig(OptimizerConfig):
                 "adamh": adamh_transform_at(learning_rate),
                 "adam": adam_transform_at(adam_lr),
             }
-            return optax.multi_transform(transforms, self.create_mask)
+            if self.expert_banks_to_adam:
+                # Expert-bank gradients leave the shard_map transpose unsharded. Reshard them to the parameter
+                # layout before Adam, or the moments and updates are materialized whole on every device.
+                transforms["bank_adam"] = optax.chain(
+                    _match_named_update_sharding(), adam_transform_at(adam_lr), _match_named_update_sharding()
+                )
+            grouped = optax.multi_transform(transforms, self.create_mask)
+            if self.global_grad_norm:
+                return _clip_global_norm_before(grouped, self.global_grad_norm)
+            return grouped
 
         return optax.inject_hyperparams(optimizer)(
             learning_rate=learning_rate_schedule,
@@ -351,6 +385,8 @@ class GrugMoeMuonHConfig(OptimizerConfig):
                 return "adam"
             if "output_proj" in path_lower or "lm_head" in path_lower:
                 return "adamh"
+            if self.expert_banks_to_adam and ".expert_mlp." in path_lower:
+                return "bank_adam"
             # Optionally route stacked RMSNorm scales to adam instead of letting
             # them fall into the matrix bucket below.
             if self.rmsnorm_to_adam and ("rms_attn" in path_lower or "rms_mlp" in path_lower):

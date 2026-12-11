@@ -70,6 +70,8 @@ class GrugTrainerConfig:
 
     trainer: TrainerConfig = field(default_factory=lambda: TrainerConfig(use_explicit_mesh_axes=True))
     data_seed: int | None = None
+    data_start_step: int = 0
+    """Optimizer step corresponding to the beginning of this stage's data."""
     log_every: int = 1
     ema_beta: float | None = None  # EMA coefficient for eval/checkpoint model; None disables EMA.
     z_loss_weight: float = 0.0  # Weight on logsumexp (z-loss) stabilization term.
@@ -85,6 +87,7 @@ class GrugTrainerConfig:
     expert_axis_size: int = 1
     replica_axis_size: int | None = None
     model_axis_size: int = 1
+    context_axis_size: int = 1
     save_checkpoints: bool = True
     """False skips the checkpointer entirely, including the forced final save; for benchmarks."""
 
@@ -527,6 +530,7 @@ def _run_grug_local(config: GrugRunConfig) -> None:
         expert_axis_size=config.trainer.expert_axis_size,
         replica_axis_size=config.trainer.replica_axis_size,
         model_axis_size=config.trainer.model_axis_size,
+        context_axis_size=config.trainer.context_axis_size,
     )
     with set_mesh(mesh):
         batch_schedule = trainer.batch_schedule
@@ -605,7 +609,10 @@ def _run_grug_local(config: GrugRunConfig) -> None:
         profiler_enabled = profiler_cfg.is_enabled and profiler_num_steps > 0
 
         log_every = max(1, config.trainer.log_every)
-        iterator = LoadingTimeTrackerIterator(train_loader.iter_from_step(int(state.step)))
+        data_step = int(state.step) - config.trainer.data_start_step
+        if data_step < 0:
+            raise ValueError("Restored optimizer step precedes the configured data start")
+        iterator = LoadingTimeTrackerIterator(train_loader.iter_from_step(data_step))
 
         state_callbacks = StateCallbackRunner[GrugTrainState](
             step_getter=lambda s: s.step,

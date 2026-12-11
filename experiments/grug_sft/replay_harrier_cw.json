@@ -1,0 +1,1196 @@
+{
+ "c00q0": {
+  "weight": 2.0345052083333332e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=0/quality=0": 1
+  }
+ },
+ "c00q1": {
+  "weight": 0.0016072591145833333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=0/quality=1": 1
+  }
+ },
+ "c00q2": {
+  "weight": 0.013285319010416666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=0/quality=2": 1
+  }
+ },
+ "c00q3": {
+  "weight": 0.00091552734375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=0/quality=3": 1
+  }
+ },
+ "c00q4": {
+  "weight": 0.0022176106770833335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=0/quality=4": 1
+  }
+ },
+ "c01q0": {
+  "weight": 0.0011393229166666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=1/quality=0": 1
+  }
+ },
+ "c01q1": {
+  "weight": 0.0019938151041666665,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=1/quality=1": 1
+  }
+ },
+ "c01q2": {
+  "weight": 0.0026448567708333335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=1/quality=2": 1
+  }
+ },
+ "c01q3": {
+  "weight": 0.006449381510416667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=1/quality=3": 1
+  }
+ },
+ "c01q4": {
+  "weight": 0.010965983072916666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=1/quality=4": 1
+  }
+ },
+ "c02q0": {
+  "weight": 4.0690104166666664e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=2/quality=0": 1
+  }
+ },
+ "c02q1": {
+  "weight": 0.0007731119791666666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=2/quality=1": 1
+  }
+ },
+ "c02q2": {
+  "weight": 0.00262451171875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=2/quality=2": 1
+  }
+ },
+ "c02q3": {
+  "weight": 0.0007120768229166666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=2/quality=3": 1
+  }
+ },
+ "c02q4": {
+  "weight": 0.0013427734375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=2/quality=4": 1
+  }
+ },
+ "c03q0": {
+  "weight": 0.0004069010416666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=3/quality=0": 1
+  }
+ },
+ "c03q1": {
+  "weight": 0.006144205729166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=3/quality=1": 1
+  }
+ },
+ "c03q2": {
+  "weight": 0.007222493489583333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=3/quality=2": 1
+  }
+ },
+ "c03q3": {
+  "weight": 0.0115966796875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=3/quality=3": 1
+  }
+ },
+ "c03q4": {
+  "weight": 0.00244140625,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=3/quality=4": 1
+  }
+ },
+ "c04q0": {
+  "weight": 4.0690104166666664e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=4/quality=0": 1
+  }
+ },
+ "c04q1": {
+  "weight": 0.0020955403645833335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=4/quality=1": 1
+  }
+ },
+ "c04q2": {
+  "weight": 0.00103759765625,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=4/quality=2": 1
+  }
+ },
+ "c04q3": {
+  "weight": 0.0011189778645833333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=4/quality=3": 1
+  }
+ },
+ "c04q4": {
+  "weight": 0.00016276041666666666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=4/quality=4": 1
+  }
+ },
+ "c05q0": {
+  "weight": 0.00010172526041666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=5/quality=0": 1
+  }
+ },
+ "c05q1": {
+  "weight": 0.00079345703125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=5/quality=1": 1
+  }
+ },
+ "c05q2": {
+  "weight": 0.007771809895833333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=5/quality=2": 1
+  }
+ },
+ "c05q3": {
+  "weight": 0.0048828125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=5/quality=3": 1
+  }
+ },
+ "c05q4": {
+  "weight": 0.025675455729166668,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=5/quality=4": 1
+  }
+ },
+ "c06q0": {
+  "weight": 4.0690104166666664e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=6/quality=0": 1
+  }
+ },
+ "c06q1": {
+  "weight": 6.103515625e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=6/quality=1": 1
+  }
+ },
+ "c06q2": {
+  "weight": 0.004374186197916667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=6/quality=2": 1
+  }
+ },
+ "c06q3": {
+  "weight": 0.004536946614583333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=6/quality=3": 1
+  }
+ },
+ "c06q4": {
+  "weight": 0.001953125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=6/quality=4": 1
+  }
+ },
+ "c07q0": {
+  "weight": 0.00016276041666666666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=7/quality=0": 1
+  }
+ },
+ "c07q1": {
+  "weight": 0.0008341471354166666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=7/quality=1": 1
+  }
+ },
+ "c07q2": {
+  "weight": 0.004903157552083333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=7/quality=2": 1
+  }
+ },
+ "c07q3": {
+  "weight": 0.008992513020833334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=7/quality=3": 1
+  }
+ },
+ "c07q4": {
+  "weight": 0.00048828125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=7/quality=4": 1
+  }
+ },
+ "c08q0": {
+  "weight": 6.103515625e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=8/quality=0": 1
+  }
+ },
+ "c08q1": {
+  "weight": 0.00010172526041666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=8/quality=1": 1
+  }
+ },
+ "c08q2": {
+  "weight": 0.0022379557291666665,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=8/quality=2": 1
+  }
+ },
+ "c08q3": {
+  "weight": 0.005940755208333333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=8/quality=3": 1
+  }
+ },
+ "c08q4": {
+  "weight": 0.0003865559895833333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=8/quality=4": 1
+  }
+ },
+ "c09q0": {
+  "weight": 0.00128173828125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=9/quality=0": 1
+  }
+ },
+ "c09q1": {
+  "weight": 0.0008341471354166666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=9/quality=1": 1
+  }
+ },
+ "c09q2": {
+  "weight": 0.0030110677083333335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=9/quality=2": 1
+  }
+ },
+ "c09q3": {
+  "weight": 0.00213623046875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=9/quality=3": 1
+  }
+ },
+ "c09q4": {
+  "weight": 0.00020345052083333334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=9/quality=4": 1
+  }
+ },
+ "c10q0": {
+  "weight": 8.138020833333333e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=10/quality=0": 1
+  }
+ },
+ "c10q1": {
+  "weight": 0.0030924479166666665,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=10/quality=1": 1
+  }
+ },
+ "c10q2": {
+  "weight": 0.007954915364583334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=10/quality=2": 1
+  }
+ },
+ "c10q3": {
+  "weight": 0.0007731119791666666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=10/quality=3": 1
+  }
+ },
+ "c10q4": {
+  "weight": 0.0007731119791666666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=10/quality=4": 1
+  }
+ },
+ "c11q0": {
+  "weight": 4.0690104166666664e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=11/quality=0": 1
+  }
+ },
+ "c11q1": {
+  "weight": 0.00067138671875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=11/quality=1": 1
+  }
+ },
+ "c11q2": {
+  "weight": 0.005167643229166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=11/quality=2": 1
+  }
+ },
+ "c11q3": {
+  "weight": 0.0027262369791666665,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=11/quality=3": 1
+  }
+ },
+ "c11q4": {
+  "weight": 8.138020833333333e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=11/quality=4": 1
+  }
+ },
+ "c12q0": {
+  "weight": 4.0690104166666664e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=12/quality=0": 1
+  }
+ },
+ "c12q1": {
+  "weight": 0.01617431640625,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=12/quality=1": 1
+  }
+ },
+ "c12q2": {
+  "weight": 0.002197265625,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=12/quality=2": 1
+  }
+ },
+ "c12q3": {
+  "weight": 0.015177408854166666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=12/quality=3": 1
+  }
+ },
+ "c12q4": {
+  "weight": 0.0005289713541666666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=12/quality=4": 1
+  }
+ },
+ "c13q0": {
+  "weight": 4.0690104166666664e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=13/quality=0": 1
+  }
+ },
+ "c13q1": {
+  "weight": 0.008931477864583334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=13/quality=1": 1
+  }
+ },
+ "c13q2": {
+  "weight": 0.005900065104166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=13/quality=2": 1
+  }
+ },
+ "c13q3": {
+  "weight": 0.039143880208333336,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=13/quality=3": 1
+  }
+ },
+ "c13q4": {
+  "weight": 0.01153564453125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=13/quality=4": 1
+  }
+ },
+ "c14q0": {
+  "weight": 0.0005696614583333334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=14/quality=0": 1
+  }
+ },
+ "c14q1": {
+  "weight": 0.011149088541666666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=14/quality=1": 1
+  }
+ },
+ "c14q2": {
+  "weight": 0.00457763671875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=14/quality=2": 1
+  }
+ },
+ "c14q3": {
+  "weight": 0.013346354166666666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=14/quality=3": 1
+  }
+ },
+ "c14q4": {
+  "weight": 0.0010782877604166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=14/quality=4": 1
+  }
+ },
+ "c15q0": {
+  "weight": 0.0003458658854166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=15/quality=0": 1
+  }
+ },
+ "c15q1": {
+  "weight": 0.0031534830729166665,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=15/quality=1": 1
+  }
+ },
+ "c15q2": {
+  "weight": 0.005716959635416667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=15/quality=2": 1
+  }
+ },
+ "c15q3": {
+  "weight": 0.0010579427083333333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=15/quality=3": 1
+  }
+ },
+ "c15q4": {
+  "weight": 0.0018513997395833333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=15/quality=4": 1
+  }
+ },
+ "c16q0": {
+  "weight": 0.0009765625,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=16/quality=0": 1
+  }
+ },
+ "c16q1": {
+  "weight": 0.0018107096354166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=16/quality=1": 1
+  }
+ },
+ "c16q2": {
+  "weight": 0.003946940104166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=16/quality=2": 1
+  }
+ },
+ "c16q3": {
+  "weight": 0.013773600260416666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=16/quality=3": 1
+  }
+ },
+ "c16q4": {
+  "weight": 0.001708984375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=16/quality=4": 1
+  }
+ },
+ "c17q0": {
+  "weight": 0.00311279296875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=17/quality=0": 1
+  }
+ },
+ "c17q1": {
+  "weight": 0.0025431315104166665,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=17/quality=1": 1
+  }
+ },
+ "c17q2": {
+  "weight": 0.008015950520833334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=17/quality=2": 1
+  }
+ },
+ "c17q3": {
+  "weight": 0.011332194010416666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=17/quality=3": 1
+  }
+ },
+ "c17q4": {
+  "weight": 0.0011393229166666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=17/quality=4": 1
+  }
+ },
+ "c18q0": {
+  "weight": 0.0003662109375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=18/quality=0": 1
+  }
+ },
+ "c18q1": {
+  "weight": 0.00238037109375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=18/quality=1": 1
+  }
+ },
+ "c18q2": {
+  "weight": 0.0048828125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=18/quality=2": 1
+  }
+ },
+ "c18q3": {
+  "weight": 0.0015665690104166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=18/quality=3": 1
+  }
+ },
+ "c18q4": {
+  "weight": 0.0022786458333333335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=18/quality=4": 1
+  }
+ },
+ "c19q0": {
+  "weight": 0.0009765625,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=19/quality=0": 1
+  }
+ },
+ "c19q1": {
+  "weight": 0.00091552734375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=19/quality=1": 1
+  }
+ },
+ "c19q2": {
+  "weight": 0.0016072591145833333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=19/quality=2": 1
+  }
+ },
+ "c19q3": {
+  "weight": 0.004374186197916667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=19/quality=3": 1
+  }
+ },
+ "c19q4": {
+  "weight": 0.0010579427083333333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=19/quality=4": 1
+  }
+ },
+ "c20q0": {
+  "weight": 0.00020345052083333334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=20/quality=0": 1
+  }
+ },
+ "c20q1": {
+  "weight": 0.00390625,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=20/quality=1": 1
+  }
+ },
+ "c20q2": {
+  "weight": 0.0015665690104166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=20/quality=2": 1
+  }
+ },
+ "c20q3": {
+  "weight": 0.0016072591145833333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=20/quality=3": 1
+  }
+ },
+ "c20q4": {
+  "weight": 0.0008341471354166666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=20/quality=4": 1
+  }
+ },
+ "c21q0": {
+  "weight": 0.0001220703125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=21/quality=0": 1
+  }
+ },
+ "c21q1": {
+  "weight": 0.0008748372395833334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=21/quality=1": 1
+  }
+ },
+ "c21q2": {
+  "weight": 0.012776692708333334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=21/quality=2": 1
+  }
+ },
+ "c21q3": {
+  "weight": 0.003987630208333333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=21/quality=3": 1
+  }
+ },
+ "c21q4": {
+  "weight": 0.0023193359375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=21/quality=4": 1
+  }
+ },
+ "c22q1": {
+  "weight": 0.00010172526041666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=22/quality=1": 1
+  }
+ },
+ "c22q2": {
+  "weight": 0.0004069010416666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=22/quality=2": 1
+  }
+ },
+ "c22q3": {
+  "weight": 0.0003865559895833333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=22/quality=3": 1
+  }
+ },
+ "c22q4": {
+  "weight": 0.0004069010416666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=22/quality=4": 1
+  }
+ },
+ "c23q0": {
+  "weight": 0.0005086263020833334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=23/quality=0": 1
+  }
+ },
+ "c23q1": {
+  "weight": 0.005635579427083333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=23/quality=1": 1
+  }
+ },
+ "c23q2": {
+  "weight": 0.00714111328125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=23/quality=2": 1
+  }
+ },
+ "c23q3": {
+  "weight": 0.0024210611979166665,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=23/quality=3": 1
+  }
+ },
+ "c23q4": {
+  "weight": 0.0029093424479166665,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=23/quality=4": 1
+  }
+ },
+ "c24q0": {
+  "weight": 0.0010782877604166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=24/quality=0": 1
+  }
+ },
+ "c24q1": {
+  "weight": 0.0018310546875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=24/quality=1": 1
+  }
+ },
+ "c24q2": {
+  "weight": 0.005533854166666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=24/quality=2": 1
+  }
+ },
+ "c24q3": {
+  "weight": 0.0034383138020833335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=24/quality=3": 1
+  }
+ },
+ "c24q4": {
+  "weight": 0.0018107096354166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=24/quality=4": 1
+  }
+ },
+ "c25q0": {
+  "weight": 0.004679361979166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=25/quality=0": 1
+  }
+ },
+ "c25q1": {
+  "weight": 0.009053548177083334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=25/quality=1": 1
+  }
+ },
+ "c25q2": {
+  "weight": 0.0174560546875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=25/quality=2": 1
+  }
+ },
+ "c25q3": {
+  "weight": 0.007527669270833333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=25/quality=3": 1
+  }
+ },
+ "c25q4": {
+  "weight": 0.009053548177083334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=25/quality=4": 1
+  }
+ },
+ "c26q0": {
+  "weight": 0.0006917317708333334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=26/quality=0": 1
+  }
+ },
+ "c26q1": {
+  "weight": 0.008280436197916666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=26/quality=1": 1
+  }
+ },
+ "c26q2": {
+  "weight": 0.00311279296875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=26/quality=2": 1
+  }
+ },
+ "c26q3": {
+  "weight": 0.004292805989583333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=26/quality=3": 1
+  }
+ },
+ "c26q4": {
+  "weight": 0.00848388671875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=26/quality=4": 1
+  }
+ },
+ "c27q0": {
+  "weight": 4.0690104166666664e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=27/quality=0": 1
+  }
+ },
+ "c27q1": {
+  "weight": 0.0001220703125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=27/quality=1": 1
+  }
+ },
+ "c27q2": {
+  "weight": 0.0004679361979166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=27/quality=2": 1
+  }
+ },
+ "c27q3": {
+  "weight": 0.0003662109375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=27/quality=3": 1
+  }
+ },
+ "c27q4": {
+  "weight": 0.00020345052083333334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=27/quality=4": 1
+  }
+ },
+ "c28q0": {
+  "weight": 0.0001220703125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=28/quality=0": 1
+  }
+ },
+ "c28q1": {
+  "weight": 0.008321126302083334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=28/quality=1": 1
+  }
+ },
+ "c28q2": {
+  "weight": 0.009663899739583334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=28/quality=2": 1
+  }
+ },
+ "c28q3": {
+  "weight": 0.042256673177083336,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=28/quality=3": 1
+  }
+ },
+ "c28q4": {
+  "weight": 0.053202311197916664,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=28/quality=4": 1
+  }
+ },
+ "c29q0": {
+  "weight": 0.007222493489583333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=29/quality=0": 1
+  }
+ },
+ "c29q1": {
+  "weight": 0.0031941731770833335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=29/quality=1": 1
+  }
+ },
+ "c29q2": {
+  "weight": 0.013285319010416666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=29/quality=2": 1
+  }
+ },
+ "c29q3": {
+  "weight": 0.014933268229166666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=29/quality=3": 1
+  }
+ },
+ "c29q4": {
+  "weight": 0.00091552734375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=29/quality=4": 1
+  }
+ },
+ "c30q0": {
+  "weight": 0.00030517578125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=30/quality=0": 1
+  }
+ },
+ "c30q1": {
+  "weight": 0.0005086263020833334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=30/quality=1": 1
+  }
+ },
+ "c30q2": {
+  "weight": 0.006876627604166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=30/quality=2": 1
+  }
+ },
+ "c30q3": {
+  "weight": 0.01397705078125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=30/quality=3": 1
+  }
+ },
+ "c30q4": {
+  "weight": 0.09116617838541667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=30/quality=4": 1
+  }
+ },
+ "c31q0": {
+  "weight": 8.138020833333333e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=31/quality=0": 1
+  }
+ },
+ "c31q1": {
+  "weight": 0.0009562174479166666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=31/quality=1": 1
+  }
+ },
+ "c31q2": {
+  "weight": 0.0024007161458333335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=31/quality=2": 1
+  }
+ },
+ "c31q3": {
+  "weight": 0.0022176106770833335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=31/quality=3": 1
+  }
+ },
+ "c31q4": {
+  "weight": 0.0006917317708333334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=31/quality=4": 1
+  }
+ },
+ "c32q0": {
+  "weight": 0.0013631184895833333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=32/quality=0": 1
+  }
+ },
+ "c32q1": {
+  "weight": 0.015177408854166666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=32/quality=1": 1
+  }
+ },
+ "c32q2": {
+  "weight": 0.013936360677083334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=32/quality=2": 1
+  }
+ },
+ "c32q3": {
+  "weight": 0.034403483072916664,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=32/quality=3": 1
+  }
+ },
+ "c32q4": {
+  "weight": 0.015523274739583334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=32/quality=4": 1
+  }
+ },
+ "c33q0": {
+  "weight": 6.103515625e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=33/quality=0": 1
+  }
+ },
+ "c33q1": {
+  "weight": 0.0020751953125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=33/quality=1": 1
+  }
+ },
+ "c33q2": {
+  "weight": 0.0027872721354166665,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=33/quality=2": 1
+  }
+ },
+ "c33q3": {
+  "weight": 0.00396728515625,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=33/quality=3": 1
+  }
+ },
+ "c33q4": {
+  "weight": 0.003173828125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=33/quality=4": 1
+  }
+ },
+ "c34q0": {
+  "weight": 6.103515625e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=34/quality=0": 1
+  }
+ },
+ "c34q1": {
+  "weight": 0.0002644856770833333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=34/quality=1": 1
+  }
+ },
+ "c34q2": {
+  "weight": 0.00030517578125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=34/quality=2": 1
+  }
+ },
+ "c34q3": {
+  "weight": 0.0010172526041666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=34/quality=3": 1
+  }
+ },
+ "c34q4": {
+  "weight": 0.0003662109375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=34/quality=4": 1
+  }
+ },
+ "c35q0": {
+  "weight": 0.0010986328125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=35/quality=0": 1
+  }
+ },
+ "c35q1": {
+  "weight": 0.007161458333333333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=35/quality=1": 1
+  }
+ },
+ "c35q2": {
+  "weight": 0.0032145182291666665,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=35/quality=2": 1
+  }
+ },
+ "c35q3": {
+  "weight": 0.00238037109375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=35/quality=3": 1
+  }
+ },
+ "c35q4": {
+  "weight": 0.00146484375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=35/quality=4": 1
+  }
+ },
+ "c36q0": {
+  "weight": 0.00014241536458333334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=36/quality=0": 1
+  }
+ },
+ "c36q1": {
+  "weight": 0.004292805989583333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=36/quality=1": 1
+  }
+ },
+ "c36q2": {
+  "weight": 0.0018717447916666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=36/quality=2": 1
+  }
+ },
+ "c36q3": {
+  "weight": 0.0028279622395833335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=36/quality=3": 1
+  }
+ },
+ "c36q4": {
+  "weight": 0.00018310546875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=36/quality=4": 1
+  }
+ },
+ "c37q0": {
+  "weight": 0.0004069010416666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=37/quality=0": 1
+  }
+ },
+ "c37q1": {
+  "weight": 0.0010986328125,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=37/quality=1": 1
+  }
+ },
+ "c37q2": {
+  "weight": 0.006673177083333333,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=37/quality=2": 1
+  }
+ },
+ "c37q3": {
+  "weight": 0.013529459635416666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=37/quality=3": 1
+  }
+ },
+ "c37q4": {
+  "weight": 0.007059733072916667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=37/quality=4": 1
+  }
+ },
+ "c38q0": {
+  "weight": 0.0012003580729166667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=38/quality=0": 1
+  }
+ },
+ "c38q1": {
+  "weight": 0.0068359375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=38/quality=1": 1
+  }
+ },
+ "c38q2": {
+  "weight": 0.015482584635416666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=38/quality=2": 1
+  }
+ },
+ "c38q3": {
+  "weight": 0.0034993489583333335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=38/quality=3": 1
+  }
+ },
+ "c38q4": {
+  "weight": 0.00970458984375,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=38/quality=4": 1
+  }
+ },
+ "c39q0": {
+  "weight": 0.00018310546875,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=39/quality=0": 1
+  }
+ },
+ "c39q1": {
+  "weight": 0.00103759765625,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=39/quality=1": 1
+  }
+ },
+ "c39q2": {
+  "weight": 0.00494384765625,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=39/quality=2": 1
+  }
+ },
+ "c39q3": {
+  "weight": 0.005533854166666667,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=39/quality=3": 1
+  }
+ },
+ "c39q4": {
+  "weight": 0.0023396809895833335,
+  "copies": {
+   "s3://marin-us-east-02a/marin/datakit/store_4d2e363d/cluster=39/quality=4": 1
+  }
+ }
+}
