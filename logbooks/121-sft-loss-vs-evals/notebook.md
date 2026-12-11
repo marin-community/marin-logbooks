@@ -16,7 +16,32 @@ status: active
 
 # Held-out SFT loss vs downstream eval accuracy (Snowball and Mochi)
 
-The interactive page is `page/index.html`. Rebuild it with `python3 page/build.py` from inside `page/`; that also writes `points.csv` and `pereval_points.csv`.
+Static figures are below and in `figures/`. The same charts, with hover tooltips and source links, are in the interactive page `page/index.html`; download or check out the branch and open it in a browser. To rebuild, run `python3 build.py` (page, `points.csv`, `pereval_points.csv`) and then `python3 figures.py` (PNGs) from inside `page/`.
+
+## Figures
+
+Aggregate scores. Snowball and Mochi losses come from different scorers, so compare within a panel only.
+
+![Held-out SFT loss vs Micro210 and mini-eval](figures/aggregate.png)
+
+Snowball Micro210 by source, sorted by Spearman ρ. Most of the trend comes from the high-loss Muon-H runs; below 0.60 loss, only TriviaQA, MMLU-Pro, AIME24 and OlympiadBench keep a clear slope.
+
+![Snowball Micro210 by source](figures/snowball_micro210_by_source.png)
+
+Snowball mini-eval chat benchmarks (10 checkpoints; |ρ| below about 0.63 is within chance).
+
+![Snowball mini-eval chat benchmarks](figures/snowball_mini_chat.png)
+
+<details>
+<summary>More per-benchmark figures</summary>
+
+![Snowball mini-eval agent benchmarks](figures/snowball_mini_agent.png)
+
+![Mochi mini-eval chat benchmarks](figures/mochi_mini_chat.png)
+
+![Mochi Micro210 by source](figures/mochi_micro210_by_source.png)
+
+</details>
 
 ## Question and decision criteria
 
