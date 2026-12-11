@@ -173,13 +173,13 @@ code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
 <p class="sub">These have 6–40 items each and most one-hour Snowball checkpoints score zero, so treat their panels as noise.</p>
 <div class="pe-grid" id="pe-mini-agent"></div>
 <div id="pe-wrap-full-1023">
-<h3 class="pe-h">Full eval policy, October: four fully trained Snowball checkpoints</h3>
-<p class="sub">SFT 09.21, SFT 10.05, a DARE linear merge, and Snowball v0.1.1, on the <code>eval-policy-2026-10-23-verified</code> policy, one run each. Loss is scored through a served model and matches the trainer's scorer to within 0.001 on two calibration checkpoints. With four checkpoints the correlations are descriptive only.</p>
+<h3 class="pe-h">Full eval policy, October: two SFT checkpoints, with two later models for context</h3>
+<p class="sub">SFT 09.21 and SFT 10.05 are the only SFT checkpoints here. The grey points, a DARE linear merge and Snowball v0.1.1, were produced by RL and merging after SFT, so their loss on SFT data says little about SFT quality. All ran the <code>eval-policy-2026-10-23-verified</code> policy once. Loss is scored through a served model and matches the trainer's scorer to within 0.001 on two calibration checkpoints.</p>
 <div class="pe-grid" id="pe-full-1023"></div>
 </div>
 <div id="pe-wrap-full-1130">
-<h3 class="pe-h">Full eval policy, November: three fully trained Snowball checkpoints</h3>
-<p class="sub">Snowball v0.1, an SFT-continue control and an RL policy at step 20, on the full <code>marin-2026-11-30</code> policy, one to three runs each. Loss scored the same way.</p>
+<h3 class="pe-h">Full eval policy, November: three later Snowball models, for context</h3>
+<p class="sub">None of these is an SFT checkpoint: Snowball v0.1, an SFT-continue control and an RL policy at step 20, on the full <code>marin-2026-11-30</code> policy, one to three runs each. They show where later models land on the SFT held-out sets, not how SFT loss relates to scores.</p>
 <div class="pe-grid" id="pe-full-1130"></div>
 </div>
 
@@ -192,7 +192,7 @@ code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
 <li><b>Per mini-eval benchmark, the Snowball relation holds on most chat benchmarks but not all.</b> Of 17 chat benchmarks, 11 have Spearman ρ at or below −0.5 (strongest: frontierscience-research, facts-grounding, imo-answerbench, livecodebench). simpleqa, supergpqa, mrcr and multichallenge show no trend, nobody solves arc-agi-2, and genomeqa runs the other way because the lowest-loss data-mix control hit the 65,536-token reply cap on most genomeqa items. With 10 checkpoints, |ρ| below about 0.63 is within what chance produces, and the 0.65-loss Muon-H 1x checkpoint anchors the right side of most panels.</li>
 <li><b>Replay loss barely moves unless a learning rate is too high.</b> Most Snowball checkpoints sit at 0.850–0.865 against 0.856 for the base, whatever their replay share. The exceptions are high learning rates on the expert weights (Adam at 3x and 10x reach 0.90 and 1.17; Muon-H at 300x reaches 1.03) and Adam on all weights (0.88).</li>
 <li><b>Within that narrow band, replay loss runs opposite to Micro210</b> (<span id="st-micro-r"></span>): the Muon-H runs stay closest to the base on pretraining text and score lowest, while the Adam runs drift slightly further and score higher. On the mini-eval (<span id="st-mini-r"></span>) the sign comes from the few high-learning-rate runs.</li>
-<li><b>Among fully trained checkpoints, held-out SFT loss does not track eval scores.</b> SFT 10.05, the SFT-continue control and the RL step-20 policy all sit at 0.350. SFT 09.21 is at 0.557, and the merged and released models are higher still (DARE merge 0.642, v0.1.1 0.708, v0.1 0.733), after RL or merging on top of SFT. Yet v0.1 averages 50% over the 39 shared November-policy benchmarks against 48–49% for the two 0.350 checkpoints, and the DARE merge (48%) sits beside SFT 10.05 (49%) on the October policy. Loss ranks SFT recipes; it does not rank models across training stages.</li>
+<li><b>Two full-run SFT checkpoints have full-eval-policy results, and they agree with the ablations.</b> SFT 10.05 (0.350 loss) averages 49% over the 25 shared October-policy benchmarks against 46% for SFT 09.21 (0.557). Two points cannot show a trend. The five grey points in those groups are not SFT checkpoints: models that went through RL, merging or release after SFT sit anywhere from 0.35 to 0.73 on the SFT held-out sets with similar eval averages, so held-out SFT loss should not be used to compare models across training stages.</li>
 <li><b>SFT loss is the better predictor where the evidence is strongest.</b> Over the 30 Snowball checkpoints with Micro210, SFT loss has the expected sign on all 14 sources and the stronger correlation on all 14; replay loss points the wrong way on 13. On the mini-eval, over the 8 learning-rate-sweep checkpoints, the two are closer: SFT loss is stronger on 9 of 16 chat benchmarks and replay loss on 7 (clearest on simpleqa, mrcr and imo-proofbench), because that sweep is where replay loss actually moves. Holding the other loss fixed changes little.</li>
 <li><b>Mochi shows the same pattern at smaller scale.</b> Its SFT checkpoints sit at 0.615–0.626 replay loss against 0.620 for the base, except Muon-H on the expert weights at 100x (0.684). The full SFT run is the only one below the base.</li>
 <li><b>Mochi's SFT checkpoints sit at 0.30–0.37 loss against 0.60 for its pretrained base,</b> and at 55–64% Micro210 against 24%. The six short from-base runs (1000–1500 updates) span 0.32–0.37 in loss and 30–34% in mini-eval chat, too narrow to show a trend; the full SFT run is lower in loss (0.30) and higher in score (40%).</li>
@@ -236,7 +236,7 @@ code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
 <li>The Mochi losses were scored with a data configuration rebuilt from a Snowball run's logged settings. It scores the same number of sequences per set as an earlier Mochi score file, but was not otherwise cross-checked.</li>
 <li>The run with an assistant-only loss mask (0.817) is scored on all tokens like the rest; on assistant tokens alone it is 0.561 against 0.574 for its control.</li>
 <li>In the learning-rate sweep the Muon-H 1x checkpoint scored 0 on all six agent evaluations, which its source calls a single low draw.</li>
-<li>The fully trained Snowball checkpoints have no replay loss (only the SFT sets were scored through the served model), and SFT 09.21 and 10.05 trained on earlier mixes that were not checked for overlap with the held-out sets.</li>
+<li>The seven checkpoints in the full-eval-policy groups have no replay loss (only the SFT sets were scored through the served model), and SFT 09.21 and 10.05 trained on earlier mixes that were not checked for overlap with the held-out sets.</li>
 <li>Other checkpoints have a Micro210 or mini-eval score but no SFT validation loss and are not shown: four Snowball long-loop SFT stages and the Mochi checkpoints that continued from SFT into reinforcement learning.</li>
 </ul>
 
@@ -260,7 +260,8 @@ const SERIES = {
   mprod:{name:"Full SFT run",color:"var(--s1)"},
   mfb:{name:"From-base, 1000–1500 updates",color:"var(--s2)"},
   mother:{name:"Base, full SFT run and V5 SFT stage",color:"var(--s3)"},
-  full:{name:"Fully trained checkpoint",color:"var(--s4,#9b6ad6)"}
+  full:{name:"SFT checkpoint (full run)",color:"var(--s4,#9b6ad6)"},
+  post:{name:"Not an SFT checkpoint: RL, merge or release after SFT",color:"var(--ink2)"}
 };
 const NS="http://www.w3.org/2000/svg";
 function el(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;if(parent)parent.appendChild(e);return e;}
@@ -357,7 +358,7 @@ const PE=/*PEDATA*/, PEORDER=/*PEORDER*/;
 function spearman(a,b){const rk=v=>{const o=v.map((x,i)=>[x,i]).sort((p,q)=>p[0]-q[0]);const r=new Array(v.length);let i=0;while(i<o.length){let j=i;while(j+1<o.length&&o[j+1][0]===o[i][0])j++;for(let k=i;k<=j;k++)r[o[k][1]]=(i+j)/2;i=j+1;}return r;};
   const x=rk(a),y=rk(b),n=x.length,mx=x.reduce((s,v)=>s+v,0)/n,my=y.reduce((s,v)=>s+v,0)/n;let sxy=0,sxx=0,syy=0;for(let i=0;i<n;i++){sxy+=(x[i]-mx)*(y[i]-my);sxx+=(x[i]-mx)**2;syy+=(y[i]-my)**2;}return sxx&&syy?sxy/Math.sqrt(sxx*syy):NaN;}
 const PE_RHO={x:{},xr:{}};
-for(const xk of ["x","xr"])for(const [suite,evs] of PEORDER){for(const ev of evs){const ps=PE.filter(p=>p.model==="snowball"&&p.suite===suite&&p.eval===ev&&p[xk]!=null);PE_RHO[xk][suite+"/"+ev]=ps.length>=4?spearman(ps.map(p=>p[xk]),ps.map(p=>p.y)):NaN;}}
+for(const xk of ["x","xr"])for(const [suite,evs] of PEORDER){for(const ev of evs){const ps=PE.filter(p=>p.model==="snowball"&&p.suite===suite&&p.eval===ev&&p[xk]!=null&&p.series!=="post");PE_RHO[xk][suite+"/"+ev]=ps.length>=4?spearman(ps.map(p=>p[xk]),ps.map(p=>p.y)):NaN;}}
 let peX="x";
 const X_NAME={x:"SFT loss",xr:"replay loss"};
 const peData=()=>PE.filter(p=>p[peX]!=null).map(p=>Object.assign({},p,{x:p[peX],xo:peX==="x"?p.xr:p.x}));

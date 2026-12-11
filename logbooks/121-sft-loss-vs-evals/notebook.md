@@ -128,6 +128,14 @@ Interactive page: https://claude.ai/artifact/T2W43ujgX7ma7xEnKJGL4A. Every point
 - Interpretation and limitations: across training stages the loss does not track eval scores. v0.1 (0.733) averages 50.1% over the 39 shared November-policy benchmarks, against 48.4% and 49.2% for the two 0.350 checkpoints; on the October policy the DARE merge (0.642) averages 48.3% beside SFT 10.05 (0.350) at 49.4% over 25 shared benchmarks. Groups have 3 and 4 checkpoints, one run each on most benchmarks. SFT 09.21 and 10.05 trained on earlier mixes that were not checked for overlap with the held-out sets. No replay loss was scored for these seven.
 - Decision and next action: held-out SFT loss is a screening signal within SFT recipe sweeps, not a cross-stage quality measure.
 
+### 2026-12-11 21:45 UTC - Correction: only two of the seven full-policy checkpoints are SFT checkpoints
+
+- Question or hypothesis and reason for trying it: the previous entry read all seven vLLM-scored checkpoints as evidence about SFT loss. Only SFT 09.21 and SFT 10.05 are SFT checkpoints; the DARE merge, v0.1.1, v0.1, the SFT-continue control and the RL step-20 policy went through RL, merging or release after SFT.
+- Published source revision: `page/build.py` (`FULL_SFT`), `page/template.html`.
+- Result, including failure or restart: the page now draws the five later models in grey as context, leaves them out of the per-benchmark correlations, and retitles both groups. The two SFT checkpoints agree in direction with the ablations: SFT 10.05 (0.350) averages 49.4% over 25 shared October-policy benchmarks against 45.9% for SFT 09.21 (0.557).
+- Interpretation and limitations: two points are not a trend. The earlier statement that loss "does not track eval scores across training stages" is narrowed: later models land anywhere from 0.35 to 0.73 on the SFT held-out sets with similar eval averages, so the loss should not be used to compare models across stages; that is a scope limit, not a finding about SFT.
+- Decision and next action: conclusions about SFT loss rest on the SFT ablations and the two full SFT runs only.
+
 ## Final decision
 
 - Selected approach and evidence:

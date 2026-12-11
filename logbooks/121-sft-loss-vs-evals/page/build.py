@@ -117,6 +117,8 @@ pe_points += json.loads(Path("micro210_persource.json").read_text())
 # 11 SFT sets (fullpol_loss.json); calibrated against two trainer-scored checkpoints (0.4888 vs 0.4884, 0.6172 vs 0.6165).
 FULL_CK = {"sft0921": "SFT 09.21", "sft1005": "SFT 10.05", "dare": "DARE linear merge (10.12)", "v011": "Snowball v0.1.1",
            "v01": "Snowball v0.1", "f000": "SFT-continue control", "inv20": "RL policy, step 20"}
+# Only these two are SFT checkpoints. The other five went through RL, merging or release after SFT and are context only.
+FULL_SFT = {"sft0921", "sft1005"}
 FULL_POL = {"eval-policy-2026-10-23-verified": "full-1023", "marin-2026-11-30": "full-1130"}
 FULL_LOSS = json.loads(Path("fullpol_loss.json").read_text())
 FULL = json.loads(Path("fullpol.json").read_text())
@@ -124,7 +126,7 @@ full_groups = {v: [] for v in FULL_POL.values()}
 for key, evs in FULL.items():
     ck, pol = key.split("|")
     for ev, v in evs.items():
-        pe_points.append(dict(model="snowball", series="full", label=FULL_CK[ck], x=FULL_LOSS[ck], suite=FULL_POL[pol], eval=ev, y=round(v["score"], 2), runs=v["runs"], items=v["items"]))
+        pe_points.append(dict(model="snowball", series="full" if ck in FULL_SFT else "post", label=FULL_CK[ck], x=FULL_LOSS[ck], suite=FULL_POL[pol], eval=ev, y=round(v["score"], 2), runs=v["runs"], items=v["items"]))
         if ev not in full_groups[FULL_POL[pol]]: full_groups[FULL_POL[pol]].append(ev)
 # Replay loss: token-weighted loss on the 4 pretraining replay sets scored alongside the SFT sets (eval/replay/loss),
 # keyed by the checkpoint's held-out SFT loss (replay.json: score files and issue tables). Snowball only for now.
