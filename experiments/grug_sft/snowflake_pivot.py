@@ -30,9 +30,12 @@ from rigging.filesystem.storage_path import StoragePath
 from rigging.log_setup import configure_logging
 
 from experiments.grug_sft import special_token_lr
+from experiments.grug_sft.cold_optimizer import BankOptimizer, OptimizerFamily, bank_ablation_config
 from experiments.grug_sft.ladder import (
     OVERTRAINED_RUNGS,
     SFT_FRACTION,
+    ParamDtype,
+    Rung,
     Stage,
     StagePlan,
     heuristic_optimizer_config,
@@ -52,10 +55,12 @@ from experiments.grug_sft.special_token_full_ab_grouped import MIX_PATH
 from experiments.grug_sft.special_token_lr import (
     ANCHORS,
     EXPECTED_ANCHOR_IDS,
+    PRETRAIN_COMPONENT_PREFIX,
     _sft_components,
     _store_info,
     replay_components,
 )
+from experiments.june_tpu_67b_a2b.moe.optimizer import GrugMoeMuonHConfig
 
 logger = logging.getLogger(__name__)
 # Run ids and output paths start with this. Runs launched before 2026-12-09 used users/dml/pivot-ablation.
@@ -81,9 +86,11 @@ class Recipe(StrEnum):
 
     ``lce-warm``: the Snowflake stage recipe; full restore of the lce-262k optimizer state, muonh expert banks,
     stable LR with linear decay over the last 10% of updates, about 20% replay.
-    ``cold-bank-adam``: the Snowball recipe of marin#11858 (arm P3); fresh optimizer state over the lce-262k
-    weights, routed expert banks on Adam, one LR for every group, linear decay to 0.1x over all updates, global
-    gradient clip 1.0, 10% replay.
+    ``cold``: the Snowball cold-start family of marin#11783, marin#11858 and marin#12610; fresh optimizer state
+    over the lce-262k weights, linear decay to 0.1x over all updates, global gradient clip 1.0. ``ColdStart``
+    holds what its arms vary.
+    ``cold-bank-adam``: ``cold`` with the routed expert banks on Adam, one LR for every group and 10% replay
+    (marin#11858 arm P3).
     ``mochi-aligned``: ``lce-warm`` with the settings Mochi's hero SFT used: global gradient clip 1.0 and the
     rung's own Adam beta1/epsilon (the constants its restored optimizer state was built with) instead of
     Snowball's. LRs are set per group: Muon as a fraction of the rung's peak pretraining Muon LR, Adam as a
@@ -91,17 +98,68 @@ class Recipe(StrEnum):
     """
 
     LCE_WARM = "lce-warm"
+    COLD = "cold"
     COLD_BANK_ADAM = "cold-bank-adam"
     MOCHI_ALIGNED = "mochi-aligned"
     # mochi-aligned without the global clip, which runs Snowflake d1024 out of memory on one node.
     MOCHI_ALIGNED_NO_CLIP = "mochi-aligned-noclip"
 
 
-COLD_BANK_ADAM_SFT_FRACTION = 0.9
-COLD_BANK_ADAM_GRAD_NORM = 1.0
+COLD_BANK_ADAM_REPLAY_FRACTION = 0.1
+COLD_GRAD_NORM = 1.0
 MOCHI_GRAD_NORM = 1.0
 # Overtrained rungs record their final pretraining LR as 5% of peak.
 PRETRAIN_FINAL_LR_RATIO = 0.05
+
+
+@dataclasses.dataclass(frozen=True)
+class ColdStart:
+    """What a cold-start arm varies.
+
+    ``learning_rate`` is the peak rate of the Adam group; the MuonH group and the AdamH output projection run at
+    ``muonh_lr_multiplier`` times it. The banks run at ``bank_lr_multiplier`` times the rate of their rule's group.
+    """
+
+    learning_rate: float
+    bank_optimizer: BankOptimizer
+    replay_fraction: float
+    muonh_lr_multiplier: float = 1.0
+    bank_lr_multiplier: float = 1.0
+    family: OptimizerFamily = OptimizerFamily.GROUPED
+    param_dtype: ParamDtype = ParamDtype.FLOAT32
+
+    def __post_init__(self):
+        if not 0.0 <= self.replay_fraction < 1.0:
+            raise ValueError(f"Replay fraction {self.replay_fraction} is outside [0, 1)")
+        if self.family == OptimizerFamily.ADAM and self.muonh_lr_multiplier != 1.0:
+            raise ValueError("The adam family has no MuonH group to scale")
+
+    @property
+    def muonh_lr(self) -> float:
+        return self.learning_rate * self.muonh_lr_multiplier
+
+    @property
+    def label(self) -> str:
+        """Names every setting, so no two cold starts share an arm name."""
+        parts = ["alladam" if self.family == OptimizerFamily.ADAM else f"b{self.bank_optimizer.value}"]
+        if self.bank_lr_multiplier != 1.0:
+            parts.append(f"bx{self.bank_lr_multiplier:g}")
+        if self.muonh_lr_multiplier != 1.0:
+            parts.append(f"mx{self.muonh_lr_multiplier:g}")
+        parts.append(f"rp{self.replay_fraction:g}")
+        if self.param_dtype != ParamDtype.FLOAT32:
+            parts.append(self.param_dtype.value)
+        return "-".join(parts)
+
+
+def cold_optimizer_config(rung: Rung, plan: StagePlan, cold: ColdStart) -> GrugMoeMuonHConfig:
+    base = dataclasses.replace(optimizer_config(rung, plan), decay=plan.steps, global_grad_norm=COLD_GRAD_NORM)
+    return bank_ablation_config(
+        base,
+        bank_optimizer=cold.bank_optimizer,
+        bank_lr_multiplier=cold.bank_lr_multiplier,
+        family=cold.family,
+    )
 
 
 def baseline_counts(
@@ -114,9 +172,10 @@ def baseline_counts(
     }
     allocations = json.loads(MIX_PATH.read_text())["allocations_tokens"]
     components, weights = _sft_components(stores, allocations, sft_fraction=sft_fraction, block_size=sequences)
-    replay, replay_weights = replay_components(sft_fraction, sequences, inputs.replay_file)
-    components.update(replay)
-    weights.update(replay_weights)
+    if sft_fraction < 1.0:
+        replay, replay_weights = replay_components(sft_fraction, sequences, inputs.replay_file)
+        components.update(replay)
+        weights.update(replay_weights)
     total = sum(weights.values())
     targets = {name: weight / total * sequences for name, weight in weights.items()}
     counts = {name: int(target) for name, target in targets.items()}
@@ -161,6 +220,8 @@ def data_config(
             pack=plan.context,
         )
     logger.info("Per-component sequence counts for %s: %s", arm, json.dumps(counts, sort_keys=True))
+    replay_rows = sum(count for name, count in counts.items() if name.startswith(PRETRAIN_COMPONENT_PREFIX))
+    logger.info("Replay rows: %d of %d (%.2f%%)", replay_rows, block_size, 100 * replay_rows / block_size)
     return LmDataConfig(
         tokenizer=special_token_lr.TOKENIZER,
         components=components,
@@ -188,6 +249,7 @@ def arm_step(
     tag: str = "",
     recipe: Recipe = Recipe.LCE_WARM,
     learning_rate: float | None = None,
+    cold: ColdStart | None = None,
     muon_peak_fraction: float | None = None,
     adam_muon_ratio: float | None = None,
     wandb_project: str = WANDB_PROJECT,
@@ -198,24 +260,26 @@ def arm_step(
     lce = next(plan for plan in plans if plan.stage == Stage.LCE_262K)
     sft = next(plan for plan in plans if plan.stage == Stage.SFT)
     plan = dataclasses.replace(sft, start_step=lce.end_step, steps=steps)
+    if recipe in (Recipe.COLD, Recipe.COLD_BANK_ADAM):
+        if cold is None or learning_rate is not None:
+            raise ValueError("The cold recipes take their learning rate from the cold start")
+        learning_rate = cold.learning_rate
+    elif cold is not None:
+        raise ValueError("A cold start applies only to the cold recipes")
     if learning_rate is not None:
         plan = dataclasses.replace(plan, learning_rate=learning_rate, adam_lr=learning_rate)
         tag = f"{tag}-lr{learning_rate:g}"
     optimizer = None
     sft_fraction = SFT_FRACTION
-    if recipe == Recipe.COLD_BANK_ADAM:
-        if learning_rate is None:
-            raise ValueError("The cold-bank-adam recipe needs an explicit learning rate")
+    param_dtype = ParamDtype.FLOAT32
+    if cold is not None:
         # A weights-only start restarts the step counter, so the run's own steps begin at 0.
-        plan = dataclasses.replace(plan, start_step=0)
-        optimizer = dataclasses.replace(
-            optimizer_config(rung, plan),
-            decay=plan.steps,
-            expert_banks_to_adam=True,
-            global_grad_norm=COLD_BANK_ADAM_GRAD_NORM,
-        )
-        sft_fraction = COLD_BANK_ADAM_SFT_FRACTION
-        tag = f"-{recipe.value}{tag}"
+        plan = dataclasses.replace(plan, start_step=0, learning_rate=cold.muonh_lr)
+        optimizer = cold_optimizer_config(rung, plan, cold)
+        sft_fraction = 1.0 - cold.replay_fraction
+        param_dtype = cold.param_dtype
+        # cold-bank-adam is one fixed cold start, named by its recipe alone.
+        tag = f"-{recipe.value}{tag}" if recipe == Recipe.COLD_BANK_ADAM else f"-{recipe.value}-{cold.label}{tag}"
     if recipe in (Recipe.MOCHI_ALIGNED, Recipe.MOCHI_ALIGNED_NO_CLIP):
         if learning_rate is not None or muon_peak_fraction is None or adam_muon_ratio is None:
             raise ValueError("mochi-aligned takes --muon-peak-fraction and --adam-muon-ratio, not --learning-rate")
@@ -258,7 +322,44 @@ def arm_step(
         sft_data_config=lambda stage_plan, run_id: data_config(arm, inputs, stage_plan, run_id, pivot_url, sft_fraction),
         seed=seed,
         optimizer=optimizer,
-        sft_weights_only_init=recipe == Recipe.COLD_BANK_ADAM,
+        sft_weights_only_init=cold is not None,
+        param_dtype=param_dtype,
+    )
+
+
+def cold_start(args: argparse.Namespace) -> ColdStart | None:
+    """The cold start the command line selects, or None for a warm recipe."""
+    flags = {
+        "--bank-optimizer": args.bank_optimizer,
+        "--replay-fraction": args.replay_fraction,
+        "--bank-lr-multiplier": args.bank_lr_multiplier,
+        "--muonh-lr-multiplier": args.muonh_lr_multiplier,
+        "--optimizer-family": args.optimizer_family,
+        "--param-dtype": args.param_dtype,
+    }
+    given = sorted(name for name, value in flags.items() if value is not None)
+    if args.recipe != Recipe.COLD:
+        if given:
+            raise ValueError(f"{', '.join(given)} apply only to the cold recipe")
+        if args.recipe != Recipe.COLD_BANK_ADAM:
+            return None
+        if args.learning_rate is None:
+            raise ValueError("The cold-bank-adam recipe needs an explicit learning rate")
+        return ColdStart(
+            learning_rate=args.learning_rate,
+            bank_optimizer=BankOptimizer.ADAM,
+            replay_fraction=COLD_BANK_ADAM_REPLAY_FRACTION,
+        )
+    if args.learning_rate is None or args.bank_optimizer is None or args.replay_fraction is None:
+        raise ValueError("The cold recipe needs --learning-rate, --bank-optimizer and --replay-fraction")
+    return ColdStart(
+        learning_rate=args.learning_rate,
+        bank_optimizer=args.bank_optimizer,
+        replay_fraction=args.replay_fraction,
+        muonh_lr_multiplier=1.0 if args.muonh_lr_multiplier is None else args.muonh_lr_multiplier,
+        bank_lr_multiplier=1.0 if args.bank_lr_multiplier is None else args.bank_lr_multiplier,
+        family=args.optimizer_family or OptimizerFamily.GROUPED,
+        param_dtype=args.param_dtype or ParamDtype.FLOAT32,
     )
 
 
@@ -280,7 +381,23 @@ def main() -> None:
     parser.add_argument("--tag", default="", help="Suffix for the arm name, to keep variants' outputs apart.")
     parser.add_argument("--recipe", type=Recipe, choices=list(Recipe), default=Recipe.LCE_WARM)
     # Sets every optimizer group's peak LR and adds "-lr{value}" to the arm name; default is the rung's stage LR.
+    # The cold recipe's multipliers scale its groups from this rate.
     parser.add_argument("--learning-rate", type=float, default=None)
+    cold_flags = parser.add_argument_group("cold recipe", "Each setting is part of the arm name.")
+    cold_flags.add_argument("--bank-optimizer", type=BankOptimizer, choices=list(BankOptimizer), default=None)
+    cold_flags.add_argument("--replay-fraction", type=float, default=None, help="Pretraining replay share of rows.")
+    cold_flags.add_argument(
+        "--bank-lr-multiplier", type=float, default=None, help="Bank LR / the LR of the bank rule's group; default 1."
+    )
+    cold_flags.add_argument(
+        "--muonh-lr-multiplier", type=float, default=None, help="MuonH and AdamH LR / --learning-rate; default 1."
+    )
+    cold_flags.add_argument(
+        "--optimizer-family", type=OptimizerFamily, choices=list(OptimizerFamily), default=None, help="Default grouped."
+    )
+    cold_flags.add_argument(
+        "--param-dtype", type=ParamDtype, choices=list(ParamDtype), default=None, help="Stored dtype; default float32."
+    )
     parser.add_argument("--muon-peak-fraction", type=float, default=None, help="Muon LR / peak pretraining Muon LR.")
     parser.add_argument("--adam-muon-ratio", type=float, default=None, help="Adam LR / Muon LR.")
     parser.add_argument("--wandb-project", default=WANDB_PROJECT)
@@ -293,6 +410,7 @@ def main() -> None:
     anchors = tuple(tuple(tokenizer.encode(text, add_special_tokens=False)) for _, text in ANCHORS)
     if anchors != EXPECTED_ANCHOR_IDS:
         raise ValueError(f"Tokenizer semantic anchors changed: {anchors}")
+    cold = cold_start(args)
     handle = arm_step(
         args.arm,
         platform=args.platform,
@@ -306,7 +424,8 @@ def main() -> None:
         pivot_url=args.pivot_url,
         tag=args.tag,
         recipe=args.recipe,
-        learning_rate=args.learning_rate,
+        learning_rate=None if cold is not None else args.learning_rate,
+        cold=cold,
         muon_peak_fraction=args.muon_peak_fraction,
         adam_muon_ratio=args.adam_muon_ratio,
         wandb_project=args.wandb_project,

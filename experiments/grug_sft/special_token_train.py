@@ -3,9 +3,12 @@
 
 from __future__ import annotations
 
+import collections
 import dataclasses
 import functools
+import json
 import logging
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -40,7 +43,7 @@ from levanter.models.lm_model import LmExample
 from levanter.optim.config import AdamConfig, OptimizerConfig
 from levanter.schedule import BatchSchedule
 from levanter.trainer import TrainerConfig
-from levanter.utils.jax_utils import parameter_count
+from levanter.utils.jax_utils import leaf_key_paths, parameter_count
 from levanter.utils.logging import LoadingTimeTrackerIterator
 
 from experiments.june_tpu_67b_a2b.checkpointing import restore_grug_state_from_checkpoint
@@ -603,6 +606,16 @@ def reinitialize_token_rows(
     return reset(state)
 
 
+def array_layout(tree: object) -> dict[str, int]:
+    """Count a tree's array leaves by path and dtype, with list indices such as the layer number collapsed."""
+    paths = jax.tree.leaves(leaf_key_paths(tree))
+    leaves = jax.tree.leaves(tree)
+    counts = collections.Counter(
+        f"{re.sub(r'[0-9]+', '*', path)} [{leaf.dtype}]" for path, leaf in zip(paths, leaves, strict=True)
+    )
+    return dict(sorted(counts.items()))
+
+
 def _run_grug_local(config: GrugRunConfig) -> None:
     """Entry point for the grug template training loop."""
     trainer = config.trainer.trainer
@@ -701,6 +714,11 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                     mesh=mesh,
                     load_ema=config.trainer.ema_beta is not None,
                 )
+                # A checkpoint restores in its stored dtype, which need not be this run's.
+                params = trainer.mp.cast_to_param(state.params)
+                state = dataclasses.replace(
+                    state, params=params, ema_params=None if state.ema_params is None else params
+                )
                 if config.trainer.reinitialize_token_ids:
                     state = reinitialize_token_rows(
                         state, config.trainer.reinitialize_token_ids, config.trainer.reinitialize_token_anchors
@@ -745,6 +763,9 @@ def _run_grug_local(config: GrugRunConfig) -> None:
             )
 
         levanter.tracker.log_summary({"parameter_count": parameter_count(state.params)})
+        logger.info("Stored parameters: %s", json.dumps(array_layout(state.params)))
+        # Each path names the optimizer group and moment slot a parameter trains with.
+        logger.info("Optimizer state: %s", json.dumps(array_layout(state.opt_state)))
 
         flops_per_example, flops_summary = _compute_flops(model_config=config.model)
         levanter.tracker.log_summary(flops_summary)
@@ -830,6 +851,12 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                     logger.error(f"NaN loss at step {int(state.step)}. Stopping training.")
                     break
                 duration = time.perf_counter() - step_start
+                logger.info(
+                    "Update %d: loss %.4f, optimizer hyperparameters %s",
+                    step,
+                    float(metrics["train/loss"]),
+                    json.dumps({name: float(value) for name, value in state.opt_state.hyperparams.items()}),
+                )
                 hook_start = time.perf_counter()
                 with jax.profiler.TraceAnnotation("callbacks"):
                     state_callbacks.run(state, loss=metrics["train/loss"], step_duration=duration)

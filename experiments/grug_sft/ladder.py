@@ -76,6 +76,13 @@ class CheckpointLayout(StrEnum):
     NATIVE = "native-expert-mlp"
 
 
+class ParamDtype(StrEnum):
+    """Dtype parameters and optimizer state are stored in; the forward pass computes in bfloat16 either way."""
+
+    FLOAT32 = "float32"
+    BFLOAT16 = "bfloat16"
+
+
 class Stage(StrEnum):
     MIGRATE = "migrate"
     LCE_64K = "lce-64k"
@@ -479,6 +486,7 @@ def stage_step(
     seed: int = 0,
     optimizer: GrugMoeMuonHConfig | None = None,
     sft_weights_only_init: bool = False,
+    param_dtype: ParamDtype = ParamDtype.FLOAT32,
 ) -> ArtifactStep[LevanterCheckpoint]:
     stage_name = plan.stage if arm is None else f"{plan.stage}-{arm}"
     run_id = f"{rung.namespace.replace('/', '-')}-d{rung.width}-{stage_name}-{version}"
@@ -497,7 +505,7 @@ def stage_step(
             per_device_parallelism=1,
             num_train_steps=plan.end_step,
             initialize_from=source_path,
-            mp=jmp.get_policy("params=float32,compute=bfloat16,output=bfloat16"),
+            mp=jmp.get_policy(f"params={param_dtype.value},compute=bfloat16,output=bfloat16"),
             use_explicit_mesh_axes=True,
             mesh=MeshConfig(
                 axes=mesh_axes,

@@ -53,7 +53,7 @@ def _match_named_update_sharding() -> optax.GradientTransformation:
     return optax.GradientTransformation(init_fn, update_fn)
 
 
-def _clip_global_norm_before(inner: optax.GradientTransformation, max_norm: float) -> optax.GradientTransformation:
+def clip_global_norm_before(inner: optax.GradientTransformation, max_norm: float) -> optax.GradientTransformation:
     """Clip the gradient tree to ``max_norm`` before ``inner``, keeping ``inner``'s state tree unchanged.
 
     Clipping is stateless, so wrapping instead of chaining lets a run restore optimizer state saved without a clip.
@@ -71,6 +71,15 @@ def _clip_global_norm_before(inner: optax.GradientTransformation, max_norm: floa
         return inner.update(updates, state, params)
 
     return optax.GradientTransformation(inner.init, update_fn)
+
+
+def resharded(inner: optax.GradientTransformation) -> optax.GradientTransformation:
+    """Run ``inner`` on gradients resharded to the parameter layout, and reshard its updates.
+
+    Expert-bank gradients leave the shard_map transpose unsharded. Without the reshard, a transform that keeps
+    per-coordinate moments materializes them and its updates whole on every device.
+    """
+    return optax.chain(_match_named_update_sharding(), inner, _match_named_update_sharding())
 
 
 def _match_named_sharding_to_params(updates, params):
@@ -279,90 +288,85 @@ class GrugMoeMuonHConfig(OptimizerConfig):
     """Frobenius sphere of the layer-stacked expert banks: one per layer (``all_experts``), as the June 67B run
     trained, or one per expert (``per_expert``), as each layer's expert bank gets without stacking."""
 
+    def muonh_transform(self, learning_rate) -> optax.GradientTransformation:
+        """MuonH for the ``muonh`` group at ``learning_rate``."""
+        components = []
+        if self.max_grad_norm:
+            components.append(optax.clip_by_global_norm(self.max_grad_norm))
+        common = dict(
+            momentum=self.momentum,
+            nesterov=self.nesterov,
+            steps=self.backend_steps,
+            muon_eps=self.muon_epsilon,
+            learning_rate=learning_rate,
+            coefficient_type=self.coefficient_type,
+        )
+        generic = scale_with_grug_muonh(**common)
+        # Levanter's generic Newton-Schulz passes 4-D directions through unorthogonalised.
+        hero = scale_with_hero_muonh(**common, use_syrk=False, expert_normalization=self.expert_normalization)
+
+        def update_fn(updates, state, params=None):
+            if params is None:
+                raise ValueError("MuonH requires params for norm-preserving updates")
+
+            def select(tree, four_dimensional):
+                return jax.tree.map(
+                    lambda x: x if (getattr(x, "ndim", None) == 4) == four_dimensional else None,
+                    tree,
+                    is_leaf=lambda x: x is None,
+                )
+
+            def apply(transform, four_dimensional):
+                substate = state._replace(momentum_buffer=select(state.momentum_buffer, four_dimensional))
+                return transform.update(select(updates, four_dimensional), substate, select(params, four_dimensional))
+
+            generic_updates, generic_state = apply(generic, False)
+            hero_updates, hero_state = apply(hero, True)
+
+            def merge(a, b):
+                return a if a is not None else b
+
+            result = jax.tree.map(merge, generic_updates, hero_updates, is_leaf=lambda x: x is None)
+            momentum = jax.tree.map(
+                merge, generic_state.momentum_buffer, hero_state.momentum_buffer, is_leaf=lambda x: x is None
+            )
+            return result, state._replace(momentum_buffer=momentum)
+
+        components.append(optax.GradientTransformation(generic.init, update_fn))
+        components.append(_match_named_update_sharding())
+        return optax.chain(*components)
+
+    def adamh_transform(self, learning_rate) -> optax.GradientTransformation:
+        components = []
+        if self.max_grad_norm:
+            components.append(optax.clip_by_global_norm(self.max_grad_norm))
+        components.append(scale_by_adamh(self.beta1, self.beta2, self.epsilon, learning_rate))
+        return optax.chain(*components)
+
+    def adam_transform(self, learning_rate) -> optax.GradientTransformation:
+        components = []
+        if self.max_grad_norm:
+            components.append(optax.clip_by_global_norm(self.max_grad_norm))
+        components.append(optax.scale_by_adam(self.beta1, self.beta2, self.epsilon))
+        components.append(optax.scale(-learning_rate))
+        return optax.chain(*components)
+
     def build(self, num_train_steps):
         n = self.schedule_num_train_steps_override or num_train_steps
         learning_rate_schedule = self.lr_scheduler(n)
         adam_lr_schedule = self.lr_scheduler(n, override_lr=self.adam_lr)
 
         def optimizer(learning_rate, adam_lr):
-            def muonh_transform():
-                components = []
-                if self.max_grad_norm:
-                    components.append(optax.clip_by_global_norm(self.max_grad_norm))
-                common = dict(
-                    momentum=self.momentum,
-                    nesterov=self.nesterov,
-                    steps=self.backend_steps,
-                    muon_eps=self.muon_epsilon,
-                    learning_rate=learning_rate,
-                    coefficient_type=self.coefficient_type,
-                )
-                generic = scale_with_grug_muonh(**common)
-                # Levanter's generic Newton-Schulz passes 4-D directions through unorthogonalised.
-                hero = scale_with_hero_muonh(**common, use_syrk=False, expert_normalization=self.expert_normalization)
-
-                def update_fn(updates, state, params=None):
-                    if params is None:
-                        raise ValueError("MuonH requires params for norm-preserving updates")
-
-                    def select(tree, four_dimensional):
-                        return jax.tree.map(
-                            lambda x: x if (getattr(x, "ndim", None) == 4) == four_dimensional else None,
-                            tree,
-                            is_leaf=lambda x: x is None,
-                        )
-
-                    def apply(transform, four_dimensional):
-                        substate = state._replace(momentum_buffer=select(state.momentum_buffer, four_dimensional))
-                        return transform.update(
-                            select(updates, four_dimensional), substate, select(params, four_dimensional)
-                        )
-
-                    generic_updates, generic_state = apply(generic, False)
-                    hero_updates, hero_state = apply(hero, True)
-
-                    def merge(a, b):
-                        return a if a is not None else b
-
-                    result = jax.tree.map(merge, generic_updates, hero_updates, is_leaf=lambda x: x is None)
-                    momentum = jax.tree.map(
-                        merge, generic_state.momentum_buffer, hero_state.momentum_buffer, is_leaf=lambda x: x is None
-                    )
-                    return result, state._replace(momentum_buffer=momentum)
-
-                components.append(optax.GradientTransformation(generic.init, update_fn))
-                components.append(_match_named_update_sharding())
-                return optax.chain(*components)
-
-            def adamh_transform_at(lr):
-                components = []
-                if self.max_grad_norm:
-                    components.append(optax.clip_by_global_norm(self.max_grad_norm))
-                components.append(scale_by_adamh(self.beta1, self.beta2, self.epsilon, lr))
-                return optax.chain(*components)
-
-            def adam_transform_at(lr):
-                components = []
-                if self.max_grad_norm:
-                    components.append(optax.clip_by_global_norm(self.max_grad_norm))
-                components.append(optax.scale_by_adam(self.beta1, self.beta2, self.epsilon))
-                components.append(optax.scale(-lr))
-                return optax.chain(*components)
-
             transforms = {
-                "muonh": muonh_transform(),
-                "adamh": adamh_transform_at(learning_rate),
-                "adam": adam_transform_at(adam_lr),
+                "muonh": self.muonh_transform(learning_rate),
+                "adamh": self.adamh_transform(learning_rate),
+                "adam": self.adam_transform(adam_lr),
             }
             if self.expert_banks_to_adam:
-                # Expert-bank gradients leave the shard_map transpose unsharded. Reshard them to the parameter
-                # layout before Adam, or the moments and updates are materialized whole on every device.
-                transforms["bank_adam"] = optax.chain(
-                    _match_named_update_sharding(), adam_transform_at(adam_lr), _match_named_update_sharding()
-                )
+                transforms["bank_adam"] = resharded(self.adam_transform(adam_lr))
             grouped = optax.multi_transform(transforms, self.create_mask)
             if self.global_grad_norm:
-                return _clip_global_norm_before(grouped, self.global_grad_norm)
+                return clip_global_norm_before(grouped, self.global_grad_norm)
             return grouped
 
         return optax.inject_hyperparams(optimizer)(
