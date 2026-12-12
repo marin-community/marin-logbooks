@@ -1,0 +1,2919 @@
+{
+  "validation": "passed",
+  "bundle_prefix": "s3://marin-us-east-02a/iris/marin-hub/state/bundles",
+  "bundles": [
+    {
+      "bundle_id": "0ff0f7828634ae6784ef33c8a7c8b69547747170aa517a0b6b8ca465328c382b",
+      "files": [
+        {
+          "path": "scripts/probe91.py",
+          "sha256": "edca785ce01ae025755baa472d742c97c09eba48ec1b54a2fca5a98bf4b90dc6",
+          "bytes": 1451,
+          "local_source": "bundle-sources/edca785ce01ae025755baa472d742c97c09eba48ec1b54a2fca5a98bf4b90dc6.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "1999e511e12d9e5a9f3c4fec09736cd9590b1a34a4ea969ee2106c6746ee3b1b",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b",
+          "bytes": 3178,
+          "local_source": "bundle-sources/f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a",
+          "bytes": 8615,
+          "local_source": "bundle-sources/f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "67ac4113b162551a604f8b2b8b90b704bd40dfa40b2d22896e7c9a64e58fd3b4",
+          "bytes": 3595,
+          "local_source": "bundle-sources/67ac4113b162551a604f8b2b8b90b704bd40dfa40b2d22896e7c9a64e58fd3b4.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "fdd6bbc233bea817d0d9d2652fcc879a6136361b5012a8a6fee3fa657abdd826",
+          "bytes": 11081,
+          "local_source": "bundle-sources/fdd6bbc233bea817d0d9d2652fcc879a6136361b5012a8a6fee3fa657abdd826.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "0f391f02cf46bac2bbd5c1b9632cc3a329823a223ee0a3b6364971c054b6fd5b",
+          "bytes": 3563,
+          "local_source": "bundle-sources/0f391f02cf46bac2bbd5c1b9632cc3a329823a223ee0a3b6364971c054b6fd5b.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "0d0ae4a23fb57ffabe91ab20ae16a3f81272b831e3b500207e088c0400d446ac",
+          "bytes": 4693,
+          "local_source": "bundle-sources/0d0ae4a23fb57ffabe91ab20ae16a3f81272b831e3b500207e088c0400d446ac.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "ce93f6bcd8a39f64a7dde8852204adb8989b508278073998f7fc7292933ca99f",
+          "bytes": 5635,
+          "local_source": "bundle-sources/ce93f6bcd8a39f64a7dde8852204adb8989b508278073998f7fc7292933ca99f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33",
+          "bytes": 4439,
+          "local_source": "bundle-sources/40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "1ff2cf845fe8a2550f8fcdc06b2d3276d9bf34f3c514f6471af2524ddd23edaf",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a",
+          "bytes": 8615,
+          "local_source": "bundle-sources/f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "67ac4113b162551a604f8b2b8b90b704bd40dfa40b2d22896e7c9a64e58fd3b4",
+          "bytes": 3595,
+          "local_source": "bundle-sources/67ac4113b162551a604f8b2b8b90b704bd40dfa40b2d22896e7c9a64e58fd3b4.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "50c371b17d01fcd9b4912a77c8cdb82e88177d769ec358b34d8826aac974d9b3",
+          "bytes": 11460,
+          "local_source": "bundle-sources/50c371b17d01fcd9b4912a77c8cdb82e88177d769ec358b34d8826aac974d9b3.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "8e34413730cd5f767894e4c67391e12f7f65019eecb86f221e4e1569331fdecc",
+          "bytes": 3775,
+          "local_source": "bundle-sources/8e34413730cd5f767894e4c67391e12f7f65019eecb86f221e4e1569331fdecc.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f",
+          "bytes": 5984,
+          "local_source": "bundle-sources/ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6",
+          "bytes": 5096,
+          "local_source": "bundle-sources/7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "2305827165d73cceb700caf020bfb356dde2630d6ea548647df0478a1c0e308c",
+      "files": [
+        {
+          "path": "scripts/probe_zip.py",
+          "sha256": "60fb8938609c57a25b71cd9ed076314a91d62cc8d79eb4f7fb56d14cf2a1f1ce",
+          "bytes": 964,
+          "local_source": "bundle-sources/60fb8938609c57a25b71cd9ed076314a91d62cc8d79eb4f7fb56d14cf2a1f1ce.py.b64"
+        },
+        {
+          "path": "scripts/storage_inventory.py",
+          "sha256": "5909d0d8f58c37ef3d9da701e1256fc1f9cfab34c8d9d6af6261cfa79f0991ff",
+          "bytes": 1682,
+          "local_source": "bundle-sources/5909d0d8f58c37ef3d9da701e1256fc1f9cfab34c8d9d6af6261cfa79f0991ff.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "2454e97eed021e7a27bce14854974b99e1ebfb915d8309ad1ccd139fd3ed8c08",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "2aca9d4931aa94c228d8a2f5e54cb479ce726390561dfd19f3daf0b7ad89af7f",
+          "bytes": 14298,
+          "local_source": "bundle-sources/2aca9d4931aa94c228d8a2f5e54cb479ce726390561dfd19f3daf0b7ad89af7f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "283ccb298421d9a396ae5bee618aa7d634f44099f35a629d041bc203d3a144f2",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b",
+          "bytes": 3178,
+          "local_source": "bundle-sources/f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "87145de9716c5d57d817184758d797a4c007e5f729036bd7cad2973405355d29",
+          "bytes": 8555,
+          "local_source": "bundle-sources/87145de9716c5d57d817184758d797a4c007e5f729036bd7cad2973405355d29.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "0cc79c849136c187e39c05ec40b7aec8f1ed965f898b0494ed8ad72aab08f2a8",
+          "bytes": 10671,
+          "local_source": "bundle-sources/0cc79c849136c187e39c05ec40b7aec8f1ed965f898b0494ed8ad72aab08f2a8.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "0fc3e574dc93c369244366683a5ca2f64ca4b85400bfafe818fcf8c761d33d3e",
+          "bytes": 2589,
+          "local_source": "bundle-sources/0fc3e574dc93c369244366683a5ca2f64ca4b85400bfafe818fcf8c761d33d3e.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "3e10cce59a3e10c912deb158cb09db34bfb953c9bd4f01c829ce98d61a252cbb",
+          "bytes": 4564,
+          "local_source": "bundle-sources/3e10cce59a3e10c912deb158cb09db34bfb953c9bd4f01c829ce98d61a252cbb.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "ce93f6bcd8a39f64a7dde8852204adb8989b508278073998f7fc7292933ca99f",
+          "bytes": 5635,
+          "local_source": "bundle-sources/ce93f6bcd8a39f64a7dde8852204adb8989b508278073998f7fc7292933ca99f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33",
+          "bytes": 4439,
+          "local_source": "bundle-sources/40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "2bd1a7d510b899fc868377b7cb9a163330e5eb86e4c73148305a6602f3b8c9c2",
+      "files": [
+        {
+          "path": "scripts/hf_inventory.py",
+          "sha256": "36cc6df28dd979696ec36eabe35b2bbc1ec2184e5b1360901c251f3232468885",
+          "bytes": 2172,
+          "local_source": "bundle-sources/36cc6df28dd979696ec36eabe35b2bbc1ec2184e5b1360901c251f3232468885.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "35371b2bcac6ab5c2a61942a820333af212474d2f8fdc26cf755adfa94c502b6",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a",
+          "bytes": 8615,
+          "local_source": "bundle-sources/f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40",
+          "bytes": 6468,
+          "local_source": "bundle-sources/eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "50c371b17d01fcd9b4912a77c8cdb82e88177d769ec358b34d8826aac974d9b3",
+          "bytes": 11460,
+          "local_source": "bundle-sources/50c371b17d01fcd9b4912a77c8cdb82e88177d769ec358b34d8826aac974d9b3.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "8e34413730cd5f767894e4c67391e12f7f65019eecb86f221e4e1569331fdecc",
+          "bytes": 3775,
+          "local_source": "bundle-sources/8e34413730cd5f767894e4c67391e12f7f65019eecb86f221e4e1569331fdecc.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f",
+          "bytes": 5984,
+          "local_source": "bundle-sources/ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6",
+          "bytes": 5096,
+          "local_source": "bundle-sources/7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "48841cfff6cc83b4c2bbb33a66dcbeab5e7346a491262a3941ac94594a4c2c85",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40",
+          "bytes": 6468,
+          "local_source": "bundle-sources/eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "9116fffb5eb2fba3efc5d81b9c4d9f7de772996aa478063d00af3404eea17caf",
+          "bytes": 7016,
+          "local_source": "bundle-sources/9116fffb5eb2fba3efc5d81b9c4d9f7de772996aa478063d00af3404eea17caf.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "48ab57331d4bbbe18eab342abb78d444738cd3022b9d34236f430bd5992e6e98",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40",
+          "bytes": 6468,
+          "local_source": "bundle-sources/eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "28e359bad52e41e420cef9e928be938d7614c9d9cd29c20a17cc04c609376e46",
+          "bytes": 11509,
+          "local_source": "bundle-sources/28e359bad52e41e420cef9e928be938d7614c9d9cd29c20a17cc04c609376e46.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "b78dac1d6725fc7de3db8aaa1146c4e1766824b199b65ca7b8c4a47463be10d5",
+          "bytes": 3731,
+          "local_source": "bundle-sources/b78dac1d6725fc7de3db8aaa1146c4e1766824b199b65ca7b8c4a47463be10d5.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f",
+          "bytes": 5984,
+          "local_source": "bundle-sources/ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6",
+          "bytes": 5096,
+          "local_source": "bundle-sources/7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "4b9184780c8674f6ee70f0e151c62d880d61cdb0b8473d180edffc644985853a",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c",
+          "bytes": 8561,
+          "local_source": "bundle-sources/68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef",
+          "bytes": 2728,
+          "local_source": "bundle-sources/5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778",
+          "bytes": 4348,
+          "local_source": "bundle-sources/551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778.py.b64"
+        },
+        {
+          "path": "scripts/storage_inventory.py",
+          "sha256": "db82a629d0492eab3d6f3943ec7a6e285d53a42ff953b36616c0cc4bb8b78403",
+          "bytes": 1707,
+          "local_source": "bundle-sources/db82a629d0492eab3d6f3943ec7a6e285d53a42ff953b36616c0cc4bb8b78403.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "5180fb11d4bae71466ef3f72ab03a17d00f72e1a03d2869bfc00b82c033acf03",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "df2e3abdf035a92d9925b2b0fe28a86d1f89135b1355aeb6b909fbfc0fe0cc16",
+          "bytes": 2909,
+          "local_source": "bundle-sources/df2e3abdf035a92d9925b2b0fe28a86d1f89135b1355aeb6b909fbfc0fe0cc16.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c",
+          "bytes": 8561,
+          "local_source": "bundle-sources/68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "4e772fb799cf98527229f9e9c87c1a52d5ba810e26a616ff54f0690744058a9a",
+          "bytes": 3484,
+          "local_source": "bundle-sources/4e772fb799cf98527229f9e9c87c1a52d5ba810e26a616ff54f0690744058a9a.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef",
+          "bytes": 2728,
+          "local_source": "bundle-sources/5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778",
+          "bytes": 4348,
+          "local_source": "bundle-sources/551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "5b37d66903c78edb096b1d3daf35cf12f6ae3be0c40ed2c408f552967cd66976",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_stage.py",
+          "sha256": "070c073ecbb73c6bba335f57ba28a5e3c4905c7e4607285553da7600b9008bb7",
+          "bytes": 3873,
+          "local_source": "bundle-sources/070c073ecbb73c6bba335f57ba28a5e3c4905c7e4607285553da7600b9008bb7.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "efc024e7145eae108e9a9092d4b9a9bc54f7b073cf776351493a485f677c94fa",
+          "bytes": 18956,
+          "local_source": "bundle-sources/efc024e7145eae108e9a9092d4b9a9bc54f7b073cf776351493a485f677c94fa.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "655f628526e3e1dcb557eb07f99cf47fdcd2077033e4ad667ccfd5ab655e7ae2",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "3ae20a29603775da1a15b0f7fe26ca00c36dbaac7ff65b7a8060408954851e4f",
+          "bytes": 8673,
+          "local_source": "bundle-sources/3ae20a29603775da1a15b0f7fe26ca00c36dbaac7ff65b7a8060408954851e4f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_scale_report.py",
+          "sha256": "5596efc81eaf627400aadf572cbc6f404b9a9739bb6b6ebb49bc81fa1f6e7738",
+          "bytes": 11866,
+          "local_source": "bundle-sources/5596efc81eaf627400aadf572cbc6f404b9a9739bb6b6ebb49bc81fa1f6e7738.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_stage.py",
+          "sha256": "2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763",
+          "bytes": 3911,
+          "local_source": "bundle-sources/2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c",
+          "bytes": 21503,
+          "local_source": "bundle-sources/dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "4f1710bb38b51c2eafe7516b228c4a665fd9558fd6aeca72b9f59634dc8463ca",
+          "bytes": 5977,
+          "local_source": "bundle-sources/4f1710bb38b51c2eafe7516b228c4a665fd9558fd6aeca72b9f59634dc8463ca.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "680030dbcc013c156ebec07959e18322951dd726567c1f14761d3b1d517972da",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c",
+          "bytes": 8561,
+          "local_source": "bundle-sources/68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef",
+          "bytes": 2728,
+          "local_source": "bundle-sources/5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778",
+          "bytes": 4348,
+          "local_source": "bundle-sources/551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778.py.b64"
+        },
+        {
+          "path": "scripts/plan91.py",
+          "sha256": "6459875b2c62ee5065cf1f7a60efc7229c920c9790bdb79c1a2184bc86deddc6",
+          "bytes": 1703,
+          "local_source": "bundle-sources/6459875b2c62ee5065cf1f7a60efc7229c920c9790bdb79c1a2184bc86deddc6.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "6c5bb8fa12790fd623acfa7626067c05f0d64e201218d97ed7224b1f4ed66449",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "3ae20a29603775da1a15b0f7fe26ca00c36dbaac7ff65b7a8060408954851e4f",
+          "bytes": 8673,
+          "local_source": "bundle-sources/3ae20a29603775da1a15b0f7fe26ca00c36dbaac7ff65b7a8060408954851e4f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_scale_report.py",
+          "sha256": "5596efc81eaf627400aadf572cbc6f404b9a9739bb6b6ebb49bc81fa1f6e7738",
+          "bytes": 11866,
+          "local_source": "bundle-sources/5596efc81eaf627400aadf572cbc6f404b9a9739bb6b6ebb49bc81fa1f6e7738.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_stage.py",
+          "sha256": "2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763",
+          "bytes": 3911,
+          "local_source": "bundle-sources/2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c",
+          "bytes": 21503,
+          "local_source": "bundle-sources/dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "4f1710bb38b51c2eafe7516b228c4a665fd9558fd6aeca72b9f59634dc8463ca",
+          "bytes": 5977,
+          "local_source": "bundle-sources/4f1710bb38b51c2eafe7516b228c4a665fd9558fd6aeca72b9f59634dc8463ca.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "700f30bd33a6451822e014c138be383b0c45e60243c46758933c5bc0956d7d3f",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "efc024e7145eae108e9a9092d4b9a9bc54f7b073cf776351493a485f677c94fa",
+          "bytes": 18956,
+          "local_source": "bundle-sources/efc024e7145eae108e9a9092d4b9a9bc54f7b073cf776351493a485f677c94fa.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "701783ae31daec8fe92eeed7eb72f40af6ae6d2087e3412573cfd29a22c04c9d",
+      "files": [
+        {
+          "path": "scripts/hf_inventory.py",
+          "sha256": "36cc6df28dd979696ec36eabe35b2bbc1ec2184e5b1360901c251f3232468885",
+          "bytes": 2172,
+          "local_source": "bundle-sources/36cc6df28dd979696ec36eabe35b2bbc1ec2184e5b1360901c251f3232468885.py.b64"
+        },
+        {
+          "path": "scripts/stage_model.py",
+          "sha256": "b165026475c009c258ecea36bb9c55116bda9d990c9faab95a177eb2953829f1",
+          "bytes": 1571,
+          "local_source": "bundle-sources/b165026475c009c258ecea36bb9c55116bda9d990c9faab95a177eb2953829f1.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "711437d2569cfa9fdd6ffc0fb816407141420cf7bac4cfbd2a03700d455efd2a",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40",
+          "bytes": 6468,
+          "local_source": "bundle-sources/eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "9116fffb5eb2fba3efc5d81b9c4d9f7de772996aa478063d00af3404eea17caf",
+          "bytes": 7016,
+          "local_source": "bundle-sources/9116fffb5eb2fba3efc5d81b9c4d9f7de772996aa478063d00af3404eea17caf.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "77cc49ceba45b398f4a49e812fa4b152ce9a802b6d9bbbdd223bcef8fb24cdd1",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40",
+          "bytes": 6468,
+          "local_source": "bundle-sources/eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f",
+          "bytes": 5984,
+          "local_source": "bundle-sources/ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6",
+          "bytes": 5096,
+          "local_source": "bundle-sources/7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "77e663cf360c71ddea8d677dd07a456acbe72a00ecfa524b74962ed35ca53cf2",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "ff7cbe86d2802a45095a1960c6adc98602b886b63f8e7abbb15427cc9408e967",
+          "bytes": 12003,
+          "local_source": "bundle-sources/ff7cbe86d2802a45095a1960c6adc98602b886b63f8e7abbb15427cc9408e967.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "5bd1da469293776bf425246d173e92515e2c281bda25ac615b8d9818d021f92a",
+          "bytes": 14271,
+          "local_source": "bundle-sources/5bd1da469293776bf425246d173e92515e2c281bda25ac615b8d9818d021f92a.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "78724c8d9ba5042b2c2350f599e06fbfb2a64c57b6528dae512a2450b2d005c4",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c",
+          "bytes": 8561,
+          "local_source": "bundle-sources/68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef",
+          "bytes": 2728,
+          "local_source": "bundle-sources/5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778",
+          "bytes": 4348,
+          "local_source": "bundle-sources/551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778.py.b64"
+        },
+        {
+          "path": "scripts/inventory91_all.py",
+          "sha256": "8575b98ba23df1594b6c9299282d8751a913ce66c19918ab9ab2cfae0b076c37",
+          "bytes": 2246,
+          "local_source": "bundle-sources/8575b98ba23df1594b6c9299282d8751a913ce66c19918ab9ab2cfae0b076c37.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "7cb277534d0fca4cf2138c455a276ed516a49ff6b6ad672cf566300b5e675638",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a",
+          "bytes": 8615,
+          "local_source": "bundle-sources/f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "c6d8822cffddd6fb4d90023c988efec558fb35d0b75a1db40662ec16cd7e2fde",
+          "bytes": 6440,
+          "local_source": "bundle-sources/c6d8822cffddd6fb4d90023c988efec558fb35d0b75a1db40662ec16cd7e2fde.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "50c371b17d01fcd9b4912a77c8cdb82e88177d769ec358b34d8826aac974d9b3",
+          "bytes": 11460,
+          "local_source": "bundle-sources/50c371b17d01fcd9b4912a77c8cdb82e88177d769ec358b34d8826aac974d9b3.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "8e34413730cd5f767894e4c67391e12f7f65019eecb86f221e4e1569331fdecc",
+          "bytes": 3775,
+          "local_source": "bundle-sources/8e34413730cd5f767894e4c67391e12f7f65019eecb86f221e4e1569331fdecc.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f",
+          "bytes": 5984,
+          "local_source": "bundle-sources/ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6",
+          "bytes": 5096,
+          "local_source": "bundle-sources/7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "7e96c7b9bd367350a2a1d7a590688760bbefb6ff4db7f304c04cf7dddc66aff4",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a",
+          "bytes": 8615,
+          "local_source": "bundle-sources/f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40",
+          "bytes": 6468,
+          "local_source": "bundle-sources/eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "50c371b17d01fcd9b4912a77c8cdb82e88177d769ec358b34d8826aac974d9b3",
+          "bytes": 11460,
+          "local_source": "bundle-sources/50c371b17d01fcd9b4912a77c8cdb82e88177d769ec358b34d8826aac974d9b3.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "8e34413730cd5f767894e4c67391e12f7f65019eecb86f221e4e1569331fdecc",
+          "bytes": 3775,
+          "local_source": "bundle-sources/8e34413730cd5f767894e4c67391e12f7f65019eecb86f221e4e1569331fdecc.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f",
+          "bytes": 5984,
+          "local_source": "bundle-sources/ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6",
+          "bytes": 5096,
+          "local_source": "bundle-sources/7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "8d22f6442881bcbf3de6baf7c1846875a581e781cf884949e6d262758a7b78d2",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b",
+          "bytes": 3178,
+          "local_source": "bundle-sources/f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "1f97d63eb02f6755913d8c804a91a24d67a3775a7b4e812cb6f50fdd6aa30630",
+          "bytes": 8585,
+          "local_source": "bundle-sources/1f97d63eb02f6755913d8c804a91a24d67a3775a7b4e812cb6f50fdd6aa30630.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "81197bea04a5943066ade2d8fd5446cd5c729ea36e3a322f74b59b91ef361393",
+          "bytes": 9953,
+          "local_source": "bundle-sources/81197bea04a5943066ade2d8fd5446cd5c729ea36e3a322f74b59b91ef361393.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "4868438c0c1ad8ac353757a8929a0ddbc360c1f78d4b9804ee6428bcce62fc03",
+          "bytes": 4795,
+          "local_source": "bundle-sources/4868438c0c1ad8ac353757a8929a0ddbc360c1f78d4b9804ee6428bcce62fc03.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "54a4722fe153761eae1e43a0ecf202e2d382fa675d3867f404f6665ea717d531",
+          "bytes": 3071,
+          "local_source": "bundle-sources/54a4722fe153761eae1e43a0ecf202e2d382fa675d3867f404f6665ea717d531.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33",
+          "bytes": 4439,
+          "local_source": "bundle-sources/40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "8edfe1db8f444b43c380ce44f920159167511351f0f768e581279d8365512599",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "9116fffb5eb2fba3efc5d81b9c4d9f7de772996aa478063d00af3404eea17caf",
+          "bytes": 7016,
+          "local_source": "bundle-sources/9116fffb5eb2fba3efc5d81b9c4d9f7de772996aa478063d00af3404eea17caf.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "945184db1f7f0b6659a197240072f34f864f68a0a13995e6b1c64ba36acbd212",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40",
+          "bytes": 6468,
+          "local_source": "bundle-sources/eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "dc44ae0ed3b1c1e9d2f0104fe1c711358c21c8cd9bd5405f92d8dc2b48f92487",
+          "bytes": 11773,
+          "local_source": "bundle-sources/dc44ae0ed3b1c1e9d2f0104fe1c711358c21c8cd9bd5405f92d8dc2b48f92487.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f",
+          "bytes": 5984,
+          "local_source": "bundle-sources/ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6",
+          "bytes": 5096,
+          "local_source": "bundle-sources/7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "9b3798b8ca0fbc2dd0d286613506bec380500b05e95b46d5e85206d38205e52b",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "3ae20a29603775da1a15b0f7fe26ca00c36dbaac7ff65b7a8060408954851e4f",
+          "bytes": 8673,
+          "local_source": "bundle-sources/3ae20a29603775da1a15b0f7fe26ca00c36dbaac7ff65b7a8060408954851e4f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_scale_report.py",
+          "sha256": "5596efc81eaf627400aadf572cbc6f404b9a9739bb6b6ebb49bc81fa1f6e7738",
+          "bytes": 11866,
+          "local_source": "bundle-sources/5596efc81eaf627400aadf572cbc6f404b9a9739bb6b6ebb49bc81fa1f6e7738.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_stage.py",
+          "sha256": "2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763",
+          "bytes": 3911,
+          "local_source": "bundle-sources/2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c",
+          "bytes": 21503,
+          "local_source": "bundle-sources/dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "4f1710bb38b51c2eafe7516b228c4a665fd9558fd6aeca72b9f59634dc8463ca",
+          "bytes": 5977,
+          "local_source": "bundle-sources/4f1710bb38b51c2eafe7516b228c4a665fd9558fd6aeca72b9f59634dc8463ca.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "9b641e8540ff720dfb9edef1285f02fb92b010cf3ff12225d9649b6d5281e548",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "3ae20a29603775da1a15b0f7fe26ca00c36dbaac7ff65b7a8060408954851e4f",
+          "bytes": 8673,
+          "local_source": "bundle-sources/3ae20a29603775da1a15b0f7fe26ca00c36dbaac7ff65b7a8060408954851e4f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_scale_report.py",
+          "sha256": "5596efc81eaf627400aadf572cbc6f404b9a9739bb6b6ebb49bc81fa1f6e7738",
+          "bytes": 11866,
+          "local_source": "bundle-sources/5596efc81eaf627400aadf572cbc6f404b9a9739bb6b6ebb49bc81fa1f6e7738.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_stage.py",
+          "sha256": "2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763",
+          "bytes": 3911,
+          "local_source": "bundle-sources/2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c",
+          "bytes": 21503,
+          "local_source": "bundle-sources/dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "4f1710bb38b51c2eafe7516b228c4a665fd9558fd6aeca72b9f59634dc8463ca",
+          "bytes": 5977,
+          "local_source": "bundle-sources/4f1710bb38b51c2eafe7516b228c4a665fd9558fd6aeca72b9f59634dc8463ca.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "9d7076250f1e38be532be51b41aa569925be93c3755fd2147ccd79de13006e4b",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "34247d01c8df64c14b6570c8d29bfe278ae30bfab99f892a638770d7573e28a4",
+          "bytes": 2963,
+          "local_source": "bundle-sources/34247d01c8df64c14b6570c8d29bfe278ae30bfab99f892a638770d7573e28a4.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c",
+          "bytes": 8561,
+          "local_source": "bundle-sources/68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "e506297642aabade3655f580ab929aab2a35535d6a24fb0737bd720b065bd48c",
+          "bytes": 9363,
+          "local_source": "bundle-sources/e506297642aabade3655f580ab929aab2a35535d6a24fb0737bd720b065bd48c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "7141da19bd3177cf3eef2756dcadb3bb8324eec36a4e852d403cb05e814339a4",
+          "bytes": 4585,
+          "local_source": "bundle-sources/7141da19bd3177cf3eef2756dcadb3bb8324eec36a4e852d403cb05e814339a4.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef",
+          "bytes": 2728,
+          "local_source": "bundle-sources/5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778",
+          "bytes": 4348,
+          "local_source": "bundle-sources/551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778.py.b64"
+        },
+        {
+          "path": "scripts/inventory91_all.py",
+          "sha256": "38a9471eb9a24e356177459077556d1248fb142478f21f00ae2aa7fb7911c4e5",
+          "bytes": 2592,
+          "local_source": "bundle-sources/38a9471eb9a24e356177459077556d1248fb142478f21f00ae2aa7fb7911c4e5.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "a253a614cc6d4da34c703aaeef3290a789acd8dba834db4b4842c3cbf102925a",
+      "files": [
+        {
+          "path": "scripts/storage_inventory.py",
+          "sha256": "96426bf61fbbab97265278e3b0f5908303cd31a27fcc785edbd8642951a4e320",
+          "bytes": 1671,
+          "local_source": "bundle-sources/96426bf61fbbab97265278e3b0f5908303cd31a27fcc785edbd8642951a4e320.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "a8f66f60598534339f2742621d5d594829eb3e274ec611d21ba6202ebc91192f",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b",
+          "bytes": 3178,
+          "local_source": "bundle-sources/f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "1f97d63eb02f6755913d8c804a91a24d67a3775a7b4e812cb6f50fdd6aa30630",
+          "bytes": 8585,
+          "local_source": "bundle-sources/1f97d63eb02f6755913d8c804a91a24d67a3775a7b4e812cb6f50fdd6aa30630.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "81197bea04a5943066ade2d8fd5446cd5c729ea36e3a322f74b59b91ef361393",
+          "bytes": 9953,
+          "local_source": "bundle-sources/81197bea04a5943066ade2d8fd5446cd5c729ea36e3a322f74b59b91ef361393.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "4868438c0c1ad8ac353757a8929a0ddbc360c1f78d4b9804ee6428bcce62fc03",
+          "bytes": 4795,
+          "local_source": "bundle-sources/4868438c0c1ad8ac353757a8929a0ddbc360c1f78d4b9804ee6428bcce62fc03.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "54a4722fe153761eae1e43a0ecf202e2d382fa675d3867f404f6665ea717d531",
+          "bytes": 3071,
+          "local_source": "bundle-sources/54a4722fe153761eae1e43a0ecf202e2d382fa675d3867f404f6665ea717d531.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33",
+          "bytes": 4439,
+          "local_source": "bundle-sources/40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33.py.b64"
+        },
+        {
+          "path": "scripts/selection80.py",
+          "sha256": "d7f651d0df0cfd8bfc0ae9889664e0a054ce680d6ed3043807e19caa2b07266f",
+          "bytes": 936,
+          "local_source": "bundle-sources/d7f651d0df0cfd8bfc0ae9889664e0a054ce680d6ed3043807e19caa2b07266f.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "bb49a1eac3d80a1b28f430d66c04a3a12a71ea7a2e46b1df0437badbdd608072",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b",
+          "bytes": 3178,
+          "local_source": "bundle-sources/f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a",
+          "bytes": 8615,
+          "local_source": "bundle-sources/f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "67ac4113b162551a604f8b2b8b90b704bd40dfa40b2d22896e7c9a64e58fd3b4",
+          "bytes": 3595,
+          "local_source": "bundle-sources/67ac4113b162551a604f8b2b8b90b704bd40dfa40b2d22896e7c9a64e58fd3b4.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "fdd6bbc233bea817d0d9d2652fcc879a6136361b5012a8a6fee3fa657abdd826",
+          "bytes": 11081,
+          "local_source": "bundle-sources/fdd6bbc233bea817d0d9d2652fcc879a6136361b5012a8a6fee3fa657abdd826.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "9545b14e45a1a40804f8cee462789b1f46f409b9416ef5b1994da47310bc476b",
+          "bytes": 3163,
+          "local_source": "bundle-sources/9545b14e45a1a40804f8cee462789b1f46f409b9416ef5b1994da47310bc476b.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "0d0ae4a23fb57ffabe91ab20ae16a3f81272b831e3b500207e088c0400d446ac",
+          "bytes": 4693,
+          "local_source": "bundle-sources/0d0ae4a23fb57ffabe91ab20ae16a3f81272b831e3b500207e088c0400d446ac.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "ce93f6bcd8a39f64a7dde8852204adb8989b508278073998f7fc7292933ca99f",
+          "bytes": 5635,
+          "local_source": "bundle-sources/ce93f6bcd8a39f64a7dde8852204adb8989b508278073998f7fc7292933ca99f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33",
+          "bytes": 4439,
+          "local_source": "bundle-sources/40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "bcc1de9f68e78e5e083a2154667ace370ce066728f3283219d98439e91c7faee",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a",
+          "bytes": 8615,
+          "local_source": "bundle-sources/f744cb7e74dfdde69cf0b3a973a0bf95268d2386fd4c97990f93d337af840d6a.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "67ac4113b162551a604f8b2b8b90b704bd40dfa40b2d22896e7c9a64e58fd3b4",
+          "bytes": 3595,
+          "local_source": "bundle-sources/67ac4113b162551a604f8b2b8b90b704bd40dfa40b2d22896e7c9a64e58fd3b4.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "b8c615eb7d3615347b0d6ea17497c05651a7a0afba276da796b5b5990cab73d3",
+          "bytes": 11273,
+          "local_source": "bundle-sources/b8c615eb7d3615347b0d6ea17497c05651a7a0afba276da796b5b5990cab73d3.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "0f391f02cf46bac2bbd5c1b9632cc3a329823a223ee0a3b6364971c054b6fd5b",
+          "bytes": 3563,
+          "local_source": "bundle-sources/0f391f02cf46bac2bbd5c1b9632cc3a329823a223ee0a3b6364971c054b6fd5b.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "752f5abfc74bf83d972f2400da4c1cda98ed7c04e0fd0bfa9fc041dded04d147",
+          "bytes": 5071,
+          "local_source": "bundle-sources/752f5abfc74bf83d972f2400da4c1cda98ed7c04e0fd0bfa9fc041dded04d147.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "35b1dd3f78c242b59b58faff69b64ab228d6d085b782f9facf03baf8b1ce2c03",
+          "bytes": 5663,
+          "local_source": "bundle-sources/35b1dd3f78c242b59b58faff69b64ab228d6d085b782f9facf03baf8b1ce2c03.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "90b022074e19d0f3d00ce0356ccf9e86bca04e57d188c5e69f208a28ff95d5af",
+          "bytes": 4517,
+          "local_source": "bundle-sources/90b022074e19d0f3d00ce0356ccf9e86bca04e57d188c5e69f208a28ff95d5af.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "c64f88c4c18323412b42a74eb790b15a1d665c61f1a90a46db50363b8102b0b8",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "ff7cbe86d2802a45095a1960c6adc98602b886b63f8e7abbb15427cc9408e967",
+          "bytes": 12003,
+          "local_source": "bundle-sources/ff7cbe86d2802a45095a1960c6adc98602b886b63f8e7abbb15427cc9408e967.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "b789c126f38d0db118ff3942f75628b2b44a86135aacd136b7f9e7eda0eef6b9",
+          "bytes": 10464,
+          "local_source": "bundle-sources/b789c126f38d0db118ff3942f75628b2b44a86135aacd136b7f9e7eda0eef6b9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "d6168837dc2587d546e0733b00458b9168d0b9b53bf2c6a742ae68a1e17e7af0",
+      "files": [
+        {
+          "path": "scripts/hf_inventory.py",
+          "sha256": "36cc6df28dd979696ec36eabe35b2bbc1ec2184e5b1360901c251f3232468885",
+          "bytes": 2172,
+          "local_source": "bundle-sources/36cc6df28dd979696ec36eabe35b2bbc1ec2184e5b1360901c251f3232468885.py.b64"
+        },
+        {
+          "path": "scripts/stage_model.py",
+          "sha256": "b165026475c009c258ecea36bb9c55116bda9d990c9faab95a177eb2953829f1",
+          "bytes": 1571,
+          "local_source": "bundle-sources/b165026475c009c258ecea36bb9c55116bda9d990c9faab95a177eb2953829f1.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "d9da8f42dbced011bcf7705b872139afddfaf7f57e87e6042ed01ae2515ec143",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b",
+          "bytes": 3178,
+          "local_source": "bundle-sources/f2f181f0b87f317ca71e6097413049c4b067bb3efa033d91bb61f99ed0b42a0b.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "1f97d63eb02f6755913d8c804a91a24d67a3775a7b4e812cb6f50fdd6aa30630",
+          "bytes": 8585,
+          "local_source": "bundle-sources/1f97d63eb02f6755913d8c804a91a24d67a3775a7b4e812cb6f50fdd6aa30630.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "81197bea04a5943066ade2d8fd5446cd5c729ea36e3a322f74b59b91ef361393",
+          "bytes": 9953,
+          "local_source": "bundle-sources/81197bea04a5943066ade2d8fd5446cd5c729ea36e3a322f74b59b91ef361393.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "4868438c0c1ad8ac353757a8929a0ddbc360c1f78d4b9804ee6428bcce62fc03",
+          "bytes": 4795,
+          "local_source": "bundle-sources/4868438c0c1ad8ac353757a8929a0ddbc360c1f78d4b9804ee6428bcce62fc03.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "54a4722fe153761eae1e43a0ecf202e2d382fa675d3867f404f6665ea717d531",
+          "bytes": 3071,
+          "local_source": "bundle-sources/54a4722fe153761eae1e43a0ecf202e2d382fa675d3867f404f6665ea717d531.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33",
+          "bytes": 4439,
+          "local_source": "bundle-sources/40f1d6f16f7ebe1382ba2c23bb213987eeb37eaf44b0bc4e0255a33f138c9d33.py.b64"
+        },
+        {
+          "path": "scripts/trace_directories.py",
+          "sha256": "76e2468f1d8fe22dcb57b108dae56cc01451b9d4fd7ebe65329f905efa273982",
+          "bytes": 669,
+          "local_source": "bundle-sources/76e2468f1d8fe22dcb57b108dae56cc01451b9d4fd7ebe65329f905efa273982.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "dc872de25b663ae723f2330e89b03e4baa38398e27610069304ac1a18f74b420",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "68e7ff2db89dc240be71d402b5ba570cb54faf81904543b8ce6d77771fd2f3e9",
+          "bytes": 18151,
+          "local_source": "bundle-sources/68e7ff2db89dc240be71d402b5ba570cb54faf81904543b8ce6d77771fd2f3e9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "df9c91d8202fd8eae8e1ed1a84b9a5ab2cd11dfbd7acc08324769713d4bff556",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "2cb0b246e070799ce75f04d94a2991fc42964ac7e7673734097e8f770211bc16",
+          "bytes": 14758,
+          "local_source": "bundle-sources/2cb0b246e070799ce75f04d94a2991fc42964ac7e7673734097e8f770211bc16.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "e73c37b2f337f511a043869105949b64ebcf38a77447247faa2b1fc8c2a77603",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "3ae20a29603775da1a15b0f7fe26ca00c36dbaac7ff65b7a8060408954851e4f",
+          "bytes": 8673,
+          "local_source": "bundle-sources/3ae20a29603775da1a15b0f7fe26ca00c36dbaac7ff65b7a8060408954851e4f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_scale_report.py",
+          "sha256": "5596efc81eaf627400aadf572cbc6f404b9a9739bb6b6ebb49bc81fa1f6e7738",
+          "bytes": 11866,
+          "local_source": "bundle-sources/5596efc81eaf627400aadf572cbc6f404b9a9739bb6b6ebb49bc81fa1f6e7738.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_stage.py",
+          "sha256": "2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763",
+          "bytes": 3911,
+          "local_source": "bundle-sources/2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c",
+          "bytes": 21503,
+          "local_source": "bundle-sources/dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "4f1710bb38b51c2eafe7516b228c4a665fd9558fd6aeca72b9f59634dc8463ca",
+          "bytes": 5977,
+          "local_source": "bundle-sources/4f1710bb38b51c2eafe7516b228c4a665fd9558fd6aeca72b9f59634dc8463ca.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "e7adcca217d8ad6fd3c1ef02f2c0da76c849acc54983fad5146d874f4158a695",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_stage.py",
+          "sha256": "070c073ecbb73c6bba335f57ba28a5e3c4905c7e4607285553da7600b9008bb7",
+          "bytes": 3873,
+          "local_source": "bundle-sources/070c073ecbb73c6bba335f57ba28a5e3c4905c7e4607285553da7600b9008bb7.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "24cf25a31b72a8de62a2df349e8bb79682f1681a73c21b1da4a6b44cf0951f0e",
+          "bytes": 20749,
+          "local_source": "bundle-sources/24cf25a31b72a8de62a2df349e8bb79682f1681a73c21b1da4a6b44cf0951f0e.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "e80be625aa8b7a04cb38ade48e1cad661385486d8ecc4f9c75697bd69f85002b",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c",
+          "bytes": 8561,
+          "local_source": "bundle-sources/68d07ae47058c9529a80cd0c8e693dbe2ecb921578adcf46d9a902578cdc2f3c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef",
+          "bytes": 2728,
+          "local_source": "bundle-sources/5455b25d459e3b63a020d4b970b95144102fca33ff3515309a992028e0cb6eef.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778",
+          "bytes": 4348,
+          "local_source": "bundle-sources/551eed71ff5c9acda4202ac068a3a9003306909a29a368c1692f18b8048f4778.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": [
+        "scripts/plan91.py"
+      ]
+    },
+    {
+      "bundle_id": "ed846643f2d7f927fb8f458ebf8ff91bfd7393588b08860db5f8f6c57e004475",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_scale_report.py",
+          "sha256": "bbc5d8d0207eb454c69eca489b7e90cd4257e5b8ebb3ca3557142292408d0a9f",
+          "bytes": 9703,
+          "local_source": "bundle-sources/bbc5d8d0207eb454c69eca489b7e90cd4257e5b8ebb3ca3557142292408d0a9f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_stage.py",
+          "sha256": "2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763",
+          "bytes": 3911,
+          "local_source": "bundle-sources/2b60f51daf6cda4d768becf00ffea51c5a22cd6e985067a11e6f6b3f7335c763.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c",
+          "bytes": 21503,
+          "local_source": "bundle-sources/dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "f204a50a073c5e41222e9b826deee081f4dde76703c712b57d60d7ab86ffe69a",
+      "files": [
+        {
+          "path": "scripts/storage_inventory.py",
+          "sha256": "5909d0d8f58c37ef3d9da701e1256fc1f9cfab34c8d9d6af6261cfa79f0991ff",
+          "bytes": 1682,
+          "local_source": "bundle-sources/5909d0d8f58c37ef3d9da701e1256fc1f9cfab34c8d9d6af6261cfa79f0991ff.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "f3f642962c2c03eb3708a9020d477764077d0a1d2e241509150caa68798ea416",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "165dc37f06dd420f2ca7188e81a9b3c769c2be6badf2ecf693c20d7787321994",
+          "bytes": 14871,
+          "local_source": "bundle-sources/165dc37f06dd420f2ca7188e81a9b3c769c2be6badf2ecf693c20d7787321994.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "f4473bb3e716af21eb8b74dd5818a405d1c421c601c0f6b13ef218751c75b52b",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/recover_filtered.py",
+          "sha256": "372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9",
+          "bytes": 5941,
+          "local_source": "bundle-sources/372e8e472746e180fda3d0a31649c83b47e6ab703d2e1ab1fd838d47a687e8a9.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47",
+          "bytes": 7095,
+          "local_source": "bundle-sources/8aed24ce1363c6fc6e23b9394add42ff21a2943f746114bdc476861fe28bad47.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_data.py",
+          "sha256": "cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0",
+          "bytes": 15120,
+          "local_source": "bundle-sources/cea179e7ae0fa539d897d98816949780418882cf5810446550d787388e52e1a0.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_metrics.py",
+          "sha256": "d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f",
+          "bytes": 1217,
+          "local_source": "bundle-sources/d3f693b0e7aa53c352467fec59e2508ccf382d641ddd0a3b030b09380468222f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_runtime.py",
+          "sha256": "af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe",
+          "bytes": 1021,
+          "local_source": "bundle-sources/af18504408ab712ab9a725484b75d34e6e56cafcdf3b18e84b0496c9dc7d2ffe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/reward_train.py",
+          "sha256": "68618a4b5bc8ea6fcd6ce09873c7afc3adc1df1ede9262633c0e95559685dfb8",
+          "bytes": 14276,
+          "local_source": "bundle-sources/68618a4b5bc8ea6fcd6ce09873c7afc3adc1df1ede9262633c0e95559685dfb8.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec",
+          "bytes": 11068,
+          "local_source": "bundle-sources/c730ebb3797b7d470192aebf9662dbf5da1e8e07be89d8602e4f7fc329e110ec.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774",
+          "bytes": 5822,
+          "local_source": "bundle-sources/242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    },
+    {
+      "bundle_id": "fb51413a72a0a91a22dd72cd01bd94de9c7d46beb1a1f0ce17b19f2711c64fa8",
+      "files": [
+        {
+          "path": "experiments/post_training/loop_rubric_judge/__init__.py",
+          "sha256": "d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d",
+          "bytes": 130,
+          "local_source": "bundle-sources/d312f2a7e94e46059d94e003d56886eb8a4e88c1ab76f664c3537dc521f7d45d.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/archive_signals.py",
+          "sha256": "6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db",
+          "bytes": 3429,
+          "local_source": "bundle-sources/6f37bf1b97c0cb6529ed82854141e4c0ea15ca548826032dc1d0eef11ac3e6db.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/judge.py",
+          "sha256": "041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c",
+          "bytes": 8675,
+          "local_source": "bundle-sources/041ccc49fefc5e3660408f7ad7a09943094199db83201b3bee10f7b6cc44121c.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/report.py",
+          "sha256": "eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40",
+          "bytes": 6468,
+          "local_source": "bundle-sources/eb69f28a55c90c77f9eab7453a554d909e67b96f39b35f4cba8e7feac96aba40.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/score.py",
+          "sha256": "c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206",
+          "bytes": 11962,
+          "local_source": "bundle-sources/c8f14b22ee30c9dd197b461489a1067359896fc84e01c118a558591ae798e206.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/serve.py",
+          "sha256": "f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12",
+          "bytes": 3440,
+          "local_source": "bundle-sources/f89d29b6af2d1546ff3cf4f23c65f78b16e2d4e29dadbe88e59b4e02d332ae12.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/sources.py",
+          "sha256": "39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe",
+          "bytes": 5978,
+          "local_source": "bundle-sources/39b75fbdd06adb83e04fb59c04c251ada647ebf809323478120668b0d4fdfbbe.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/test_judge.py",
+          "sha256": "ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f",
+          "bytes": 5984,
+          "local_source": "bundle-sources/ff8c8e49fc0dcf157e69574888525c13411cde1d25140c03abb61bbffc228a3f.py.b64"
+        },
+        {
+          "path": "experiments/post_training/loop_rubric_judge/trace_input.py",
+          "sha256": "7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6",
+          "bytes": 5096,
+          "local_source": "bundle-sources/7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6.py.b64"
+        }
+      ],
+      "missing_requested_sources_in_failed_jobs": []
+    }
+  ],
+  "unique_sources": 81
+}

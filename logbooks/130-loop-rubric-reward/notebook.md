@@ -6,7 +6,7 @@ related_issues: ["https://github.com/marin-community/marin-logbooks/issues/105",
 research_branch: "codex/130-loop-rubric-reward"
 marin_base_revision: "e37cf5fc9507d89075d49f1d7bcceaa5a58ef4fb"
 archive_template_revision: "312264e00464b8bb28f3cea5e3f48b36b4e46f83"
-status: active
+status: completed
 ---
 
 # Loop/stall rubric judging and dense reward-model scaling
@@ -367,3 +367,83 @@ The fit published its final model and TRAINING.json at 15:59:37 UTC. Its blockin
 The 4B evaluation succeeded on all 27,078 frozen held-out examples: MSE 0.112980882, sign accuracy 92.3333%, Pearson 0.7184774 and Spearman 0.6191660. Its identical checkpoint reload succeeded: seven file hashes verified and all ten predictions bit-exact. The model has 4,539,268,096 total / 4,205,753,856 trainable parameters and a 2,560-parameter scalar head. Peak allocated GPU memory during reload was 23,431,561,728 bytes. All student GPU work is terminal; the final CPU reconciliation follows. These provisional metrics place 4B below 2B on all four global metrics; the recommendation awaits class recall and the complete report.
 
 For reproducibility, the archive now captures exact workload argv and resources for 106 historical roots from controller metadata, excluding environment and secret fields. Inline source bytes use base64 carriers so formatting cannot alter their hashes. A regional 02a CPU archive pass reads immutable Iris bundles to recover temporary inventory/staging source that was not in Git. Its first pass stopped on the original failed `plan91` root: that bundle genuinely lacked `scripts/plan91.py`, and the old job log confirms Python failed to open it. The subsequent `plan91-v2` succeeded. The revised archival analysis records such absences for failed/killed jobs while still requiring every successful job's script. No model, evaluation protocol or fit was changed. See [reproduction instructions](reproduction.md).
+
+
+## 2026-12-12 17:06 UTC — final reconciliation and decision
+
+### Completed controlled size comparison
+
+All three models were evaluated on the same 27,078 held-out traces from the frozen 25-run catalog. Training used the same seed, one epoch and optimizer schedule; only model size and memory settings varied. Metrics describe agreement with the judge at a fixed zero sign threshold. Series memberships overlap, so the per-series counts do not sum to the overall count.
+
+| Model | Cohort | N | MSE | Sign accuracy | Pearson | Spearman | Negative recall | Clean recall |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| constant | overall | 27,078 | 0.220971 | 84.881% | n/a | n/a | 0.000% | 100.000% |
+| constant | 105 | 2,922 | 0.339572 | 74.367% | n/a | n/a | 0.000% | 100.000% |
+| constant | 115 | 21,753 | 0.208426 | 85.032% | n/a | n/a | 0.000% | 100.000% |
+| constant | 91 | 5,325 | 0.272217 | 84.263% | n/a | n/a | 0.000% | 100.000% |
+| length_only | overall | 27,078 | 0.216680 | 85.479% | 0.162042 | -0.425041 | 43.063% | 93.034% |
+| length_only | 105 | 2,922 | 0.335662 | 74.606% | 0.166161 | -0.242427 | 20.294% | 93.327% |
+| length_only | 115 | 21,753 | 0.204556 | 85.763% | 0.184798 | -0.432477 | 36.364% | 94.459% |
+| length_only | 91 | 5,325 | 0.266207 | 84.319% | 0.154150 | -0.374519 | 69.093% | 87.163% |
+| 0.8B | overall | 27,078 | 0.114907 | 92.422% | 0.714056 | 0.597299 | 75.892% | 95.366% |
+| 0.8B | 105 | 2,922 | 0.120248 | 90.623% | 0.806550 | 0.722545 | 91.322% | 90.382% |
+| 0.8B | 115 | 21,753 | 0.108258 | 92.516% | 0.721548 | 0.584144 | 77.150% | 95.221% |
+| 0.8B | 91 | 5,325 | 0.142065 | 92.038% | 0.694137 | 0.662950 | 71.002% | 95.966% |
+| 2B | overall | 27,078 | 0.111733 | 92.463% | 0.725216 | 0.651492 | 76.575% | 95.292% |
+| 2B | 105 | 2,922 | 0.126473 | 91.786% | 0.801215 | 0.722782 | 85.981% | 93.787% |
+| 2B | 115 | 21,753 | 0.103035 | 92.452% | 0.738804 | 0.652756 | 78.378% | 94.929% |
+| 2B | 91 | 5,325 | 0.147267 | 92.507% | 0.682118 | 0.636399 | 69.570% | 96.791% |
+| 4B | overall | 27,078 | 0.112981 | 92.333% | 0.718477 | 0.619166 | 75.721% | 95.292% |
+| 4B | 105 | 2,922 | 0.143943 | 90.862% | 0.769682 | 0.703385 | 84.513% | 93.051% |
+| 4B | 115 | 21,753 | 0.104714 | 92.410% | 0.728837 | 0.610720 | 77.150% | 95.097% |
+| 4B | 91 | 5,325 | 0.146753 | 92.019% | 0.685435 | 0.665532 | 70.167% | 96.100% |
+
+Constant and length-only baselines were fit on training data only. The length OLS uses `min(generated_tokens/32768,1)` with coefficients 0.0909856026, -0.1692487610.
+
+| Model | Trainer.train GPU-hours | Retained fit task GPU-hours | All attempted fit GPU-hours | Listed probe/fit/eval GPU-hours |
+|---|---:|---:|---:|---:|
+| 0.8B | unavailable (resumed) | 9.0067 | 17.1145 | 22.1691 |
+| 2B | 12.5560 | 12.8024 | 12.8024 | 16.6503 |
+| 4B | 27.3903 | 27.7576 | 27.7576 | 35.2368 |
+
+GPU-hour costs use eight requested H100s times measured runtime, excluding queueing. The 0.8B retained fit lineage spans its preserved step-500 checkpoint and successful resume; invalid prior attempts are reported separately. Trainer.train includes recovery checkpoint I/O but excludes standalone final model publication. Listed task costs exclude the one-GPU reload checks and CPU jobs. They are runtime estimates, not provider billing. The observed task costs include asymmetric recovery/checkpoint overhead and are not a model-FLOP benchmark; the resumed baseline lacks a complete Trainer.train timer.
+
+### Ten 4B disagreements
+
+| Key prefix | Series | Generated tokens | Judge reward | 4B reward | Teacher flags |
+|---|---|---:|---:|---:|---|
+| ffc90d9dc1b0 | 91 | 33,950 | 1.000000 | -0.730469 | clean |
+| 54eac9736863 | 115 | 24,576 | -1.000000 | 0.726562 | looping, rambling, long_stall |
+| 38c48b682f1f | 115 | 24,576 | -1.000000 | 0.726562 | rambling |
+| 6bad13df9b39 | 115 | 24,576 | -1.000000 | 0.722656 | looping, rambling |
+| c88f9982eb1b | 91 | 31,251 | 0.958334 | -0.750000 | clean |
+| 5cff4f191c9b | 115 | 24,576 | -1.000000 | 0.699219 | looping, rambling, long_stall |
+| b986644ef0aa | 115 | 24,576 | -1.000000 | 0.699219 | rambling |
+| 17a4c1856376 | 115 | 24,576 | -1.000000 | 0.683594 | looping, rambling |
+| fa3b17c7bb1a | 91 | 33,503 | 1.000000 | -0.683594 | clean |
+| efb3880df06a | 115 | 24,576 | -1.000000 | 0.679688 | looping, rambling, long_stall |
+
+The baseline and 2B ten-example tables are recorded above; all three full key/run/input-hash records are retained in the comparison JSON. These are largest wrong-sign scalar errors, not a random audit sample. No disagreement was used for tuning.
+
+### Artifact references
+
+- README.md: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/comparison-v1/README.md` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2Fcomparison-v1%2FREADME.md)).
+- COMPARISON.json: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/comparison-v1/COMPARISON.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2Fcomparison-v1%2FCOMPARISON.json)).
+- ALLOCATION.json: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/comparison-v1/ALLOCATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2Fcomparison-v1%2FALLOCATION.json)).
+- 0.8B: `Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17`, Apache-2.0, 852,986,944 total / 752,394,048 trainable parameters, 1,024-parameter head; identical reload proof `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-v1/bootstrap-v4/RELOAD_VALIDATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-v1%2Fbootstrap-v4%2FRELOAD_VALIDATION.json)).
+- 2B: `Qwen/Qwen3.5-2B@15852e8c16360a2fea060d615a32b45270f8a8fc`, Apache-2.0, 2,213,243,712 total / 1,881,827,136 trainable parameters, 2,048-parameter head; identical reload proof `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/2b/fit-v1/RELOAD_VALIDATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F2b%2Ffit-v1%2FRELOAD_VALIDATION.json)).
+- 4B: `Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`, Apache-2.0, 4,539,268,096 total / 4,205,753,856 trainable parameters, 2,560-parameter head; identical reload proof `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/4b/fit-v1/RELOAD_VALIDATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F4b%2Ffit-v1%2FRELOAD_VALIDATION.json)).
+
+### Recommendation and limits
+
+Recommend **Qwen3.5-2B** as the best aggregate scalar reward approximator measured in this sweep. It has the lowest held-out MSE and highest overall sign accuracy, Pearson, Spearman and negative recall. Relative to 0.8B, MSE falls 2.762%, Spearman rises from 0.5973 to 0.6515, and sign accuracy rises only 0.0406 percentage points: 28 additional negatives detected and 17 additional clean traces falsely flagged, for 11 additional correct signs. The observed retained fit-task cost rises from 9.0067 to 12.8024 GPU-hours, about 42%. This is a modest aggregate gain, not a decisive universal win.
+
+Negative recall falls on #105 (91.32% to 85.98%) and #91 (71.00% to 69.57%) while improving on #115; clean recall moves in the opposite direction on those series. The 0.8B model remains a viable lower-cost baseline. The 4B model loses to 2B on all four global scalar/sign/correlation metrics and overall negative recall, with the same overall clean recall, while consuming 27.7576 fit-task GPU-hours. It offers no aggregate justification for the additional cost in this controlled configuration. It has slightly better #91 Spearman/MSE/negative recall than 2B, so it is not uniformly dominated on every individual series metric.
+
+All three checkpoint reload checks passed, including all seven final file hashes and ten bit-exact predictions per model. The regional comparison root `/benfeuer/loop-rubric-judge-rm-scale-report-v1` succeeded under published source `2f5150606d`, independently reconciling all keys/targets, contracts, runtime and tokenizer/model pins before recomputing metrics. The source archival root `/benfeuer/loop-rubric-judge-source-archive-v2` also succeeded: 81 unique historical sources from 47 workspace bundles, with each bundle/source hash checked. Exact commands, temporary inventory/staging/scoring/recovery source, and analysis collectors are preserved in [the reproduction record](reproduction.md). The final command inventory contains the later archival and comparison roots as well.
+
+These are single-seed teacher-agreement results, not demonstrated downstream RL gains. Run separation can still share tasks across runs; series memberships overlap; long-input exclusions are enriched for negatives; the teacher has errors. No threshold, rubric or hyperparameter was tuned to the disagreement examples. Measured runtimes include asymmetric checkpoint/recovery overhead and do not establish a model-compute scaling law.
+
+A possible follow-up would fit the recommended 2B model for one epoch on the prepared 71-run catalog (96,696 train / 36,656 validation; 3,022 updates at global batch 32), preserving the run split and input cap, then report both the original held-out subset and expanded validation. This is a proposal only. No full-catalog fit, 9B fit, additional seed, deployment or RL integration was launched. The current program is retired after publication.
+
+Final source and evidence are preserved in this notebook's containing research commit and the [final branch tree](https://github.com/marin-community/marin-logbooks/tree/codex/130-loop-rubric-reward). The coordinating issue and index record carry a commit-pinned permalink to this final notebook. No Marin contribution PR was opened; the separate logbooks index PR is updated without merging.

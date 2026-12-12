@@ -67,3 +67,19 @@ Its Iris request was interactive cw-rno2a, H100x8, CPU 32, host/disk 256GiB, tim
 `reward_scale_report.py` is the final analysis entrypoint. It independently checks the frozen catalog, all held-out keys/targets, source/contracts/runtime/tokenizer pins and passed reload receipts before recomputing global and per-series MSE, sign accuracy, Pearson, Spearman and negative/clean recalls. It fits the constant and length OLS baselines on training rows only, records the ten largest wrong-sign scalar errors per size, and writes COMPARISON.json plus README.md. The exact final invocation and CPU wrapper are captured in the launch records when the job completes. All three candidate URIs are immutable artifacts linked from the notebook.
 
 The notebook and issue distinguish agreement with the teacher from verified behavioral quality. Series memberships overlap; runs can share tasks; full-input exclusions are enriched for negatives; this is a single-seed comparison. These limitations apply to any reproduction.
+
+
+## Exact metadata capture and source collection
+
+[launch-metadata.sql](launch-metadata.sql) is the bounded root-job metadata query used for the final command inventory. [capture_launch_records.py](capture_launch_records.py) converts its CSV into the captured argv/resources and byte-preserved inline source carriers. [allocation.sql](allocation.sql) selects only the twelve terminal eight-H100 attempts used in cost accounting. These SELECTs do not include environment or secret fields.
+
+```text
+uv run --no-sync iris --cluster marin query <launch-metadata.sql contents> -f csv > launch-metadata.csv
+python3 logbooks/130-loop-rubric-reward/capture_launch_records.py --metadata launch-metadata.csv --output logbooks/130-loop-rubric-reward
+uv run --no-sync iris --cluster marin job logs /benfeuer/loop-rubric-judge-source-archive-v2 --substring '"kind":' --no-tail --max-lines 10000 > source-archive.log
+python3 logbooks/130-loop-rubric-reward/collect_archived_sources.py --log source-archive.log --output logbooks/130-loop-rubric-reward
+```
+
+The source collector checks chunk completeness and every decoded source SHA256 before writing the base64 carriers. The completed archival pass recovered 81 unique sources from 47 immutable bundles for the original 106 roots. The original failed plan91 bundle's absent script is recorded as an absence; successful jobs must have all requested scripts. The final command inventory also includes the later reload/comparison/archive jobs, whose code was already published at `3d1f740ad6` (4B reload and first archive) or `2f5150606d` (final comparison and successful archive). Their exact commands are captured even though those later research-tree bundles are not inputs to the original-bundle recovery pass.
+
+Regional source recovery receipt: `s3://marin-us-east-02a/marin/users/benfeuer/loop-rubric-judge/source-archive-v1/SOURCES.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Fsource-archive-v1%2FSOURCES.json)). The same prefix contains raw recovered Python source under `sources/<sha256>.py.txt`. Local Git carriers decode to those exact bytes.
