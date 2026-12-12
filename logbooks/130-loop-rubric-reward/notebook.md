@@ -187,3 +187,24 @@ Initial staging source: `aed62792147c017c2b358631820e7417679acf69`; roots `/benf
 Both probes succeeded under source `cf49ebdc8ac81d49e2c89b1ede01f2fb4b2bd15a`, with the same pinned runtime as bootstrap. The2B per-GPU peak was24,790,535,168bytes, synthetic loss20.25 and gradient norm9,271.2588. The4B peak was40,991,800,832bytes, loss6.9729004 and gradient norm4,324.9321. Each used one discarded global32 update at65,536tokens with finite optimizer/gradients. These synthetic losses are memory/finite checks, not quality measurements. Proceed to the controlled535-update fits after source publication. Receipts: `reward-model-scale-v1/{2b,4b}/probe-v1/PROBE.json` under the regional experiment root.
 
 The reusable comparison analysis in `experiments/post_training/loop_rubric_judge/reward_scale_report.py` loads saved predictions in-region, requires identical catalog hash and held-out key/target sets, recomputes both baselines from training metadata only, adds per-series negative/clean recall and requires passed checkpoint reload receipts. It also records measured training and task-runtime GPU-hours separately.
+
+
+### Teacher runtime clarification
+
+The earlier statement that compilation stayed enabled needs a precise reading. Upstream vLLM0.34's breakable-CUDA-graph path selected Torch compilation mode `NONE` itself; CUDA graph mode remained `FULL_AND_PIECEWISE`, with custom-kernel compilation/JIT warmup. The coordinator explicitly accepted this upstream default on2026-12-11. No eager or compile-disable flags were supplied and no override was added. This distinction is operational provenance, not a rubric change.
+
+### 2026-12-12 — controlled fits submitted
+
+Published fit/analysis source: `56cd098f01c03821fd4fb372ada53c8500948d61`. Exact roots `/benfeuer/loop-rubric-judge-rm-scale-fit-2b-v1` and `/benfeuer/loop-rubric-judge-rm-scale-fit-4b-v1`, each H100x8/CPU32/256GiB host/disk256GiB,43200-second root timeout, interactive rno2a. Both full-length probes are terminal before these launches, so the lane holds at most16H100s. Finelog hub iris.task samples for12:23–12:30UTC (three samples per probe) showed ~27GiB host current/peak; these sparse snapshots do not capture every transient. The fit request adds headroom for the prior dataset/Arrow memory peak and full-state checkpoint gathering. All eleven existing rubric tests pass; changed source lint/format and targeted Pyrefly pass.
+
+The command inside each regional job is:
+
+```bash
+python -m experiments.post_training.loop_rubric_judge.reward_runtime --processes 8 fit \
+  --initial-weights <regional-model-prefix-at-the-frozen-HF-revision> \
+  --output s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/<2b-or-4b>/fit-v1 \
+  --catalog s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-v1/bootstrap-catalog.json \
+  --seed 17 --sharding full_shard --epochs 1 --learning-rate 2e-5 --accumulation 4 --save-steps 250
+```
+
+Runtime installs only the three pinned additions from `reward_runtime.py` into the task's private environment. Checkpoints250/500 and the final model go to S3 with sizes/SHA256 receipts. Fit excludes all validation; a fresh evaluation job will read the final checkpoint and run the same eight-example label/shape contract before all27,078 examples.
