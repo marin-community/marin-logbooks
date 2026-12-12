@@ -7,7 +7,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from levanter.data.dataset import ListAsyncDataset
+from levanter.data.mixture import MixtureDataset
+from levanter.data.text.datasets import DatasetComponent, LengthSkewDatasetComponent, LmDataConfig
 from levanter.data.text.length_bucket import (
+    DOCUMENT_CHUNK_ROWS,
+    LENGTH_STATS_FILE,
+    BucketLengthStats,
+    DocumentLengthStats,
     LengthBucket,
     LengthBucketIndex,
     LengthBucketTokenSeqDataset,
@@ -73,3 +80,54 @@ async def test_stale_chunk_statistics_fail_on_read(source_cache):
 
     with pytest.raises(ValueError, match="disagree with document offsets"):
         await dataset.get_batch([0])
+
+
+def _length_skew_config(tmp_path: Path, weights: dict[str, float]) -> LmDataConfig:
+    stats = BucketLengthStats(
+        chunk_rows=DOCUMENT_CHUNK_ROWS,
+        buckets={
+            "replay": DocumentLengthStats(
+                num_documents=10,
+                total_tokens=1_000,
+                tokens_above={16: 330},
+                chunk_total_tokens=[1_000],
+                chunk_tokens_above={16: [330]},
+            )
+        },
+    )
+    (tmp_path / LENGTH_STATS_FILE).write_text(stats.model_dump_json())
+    replay = LengthSkewDatasetComponent(
+        child=DatasetComponent(cache_dir=str(tmp_path / "replay")),
+        threshold=16,
+        long_weight=1.0,
+        stats_path=str(tmp_path),
+        stats_key="replay",
+    )
+    return LmDataConfig(
+        components={"replay": replay, "sft": DatasetComponent(cache_dir=str(tmp_path / "sft"))},
+        train_weights=weights,
+        tokenizer="passthrough",
+    )
+
+
+def _block_counts(weights: dict[str, float], block_size: int) -> dict[str, int]:
+    datasets = {name: ListAsyncDataset(list(range(block_size))) for name in weights}
+    mixture = MixtureDataset(datasets, weights, block_size, key=0)
+    counts = np.bincount(mixture._get_block(0) >> 16, minlength=len(mixture.dataset_index))
+    return dict(zip(mixture.dataset_index, counts.tolist(), strict=True))
+
+
+def test_bucket_weights_draw_exact_counts_where_component_weights_lose_replay(tmp_path):
+    by_name = _length_skew_config(tmp_path, {"replay": 13 / 64, "sft": 51 / 64})._training_weights(16)
+    by_name_counts = _block_counts(by_name, 64)
+    assert by_name_counts["replay/short"] + by_name_counts["replay/long"] < 13
+
+    by_bucket = _length_skew_config(
+        tmp_path, {"replay/short": 9 / 64, "replay/long": 4 / 64, "sft": 51 / 64}
+    )._training_weights(16)
+    assert _block_counts(by_bucket, 64) == {"replay/short": 9, "replay/long": 4, "sft": 51}
+
+
+def test_length_skew_component_cannot_be_weighted_by_name_and_bucket(tmp_path):
+    with pytest.raises(ValueError, match="both by name and by bucket"):
+        _length_skew_config(tmp_path, {"replay": 0.1, "replay/long": 0.1, "sft": 0.8})

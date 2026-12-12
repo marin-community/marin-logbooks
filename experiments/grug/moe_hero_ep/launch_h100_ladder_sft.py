@@ -14,8 +14,8 @@ stores rather than a full epoch. Everything else follows Mochi's run:
 - the seven chat special-token LM-head columns reseeded from their anchors, at sqrt(32)x learning rate;
 - replay from the first stage of the Harrier long-context mix. The run is split into the fewest equal
   mixture blocks that Levanter accepts (under 2^16 sequences each; one block for most rungs): the replay
-  share of a block's sequences is split over the replay components by largest remainder, and the rest come
-  from the pooled SFT stores, so every block draws exactly those counts;
+  share of a block's sequences is split over the replay components' length buckets by largest remainder,
+  and the rest come from the pooled SFT stores, so every block draws exactly those counts;
 - the SFT tokenizer.
 
 The rung trains at its 65K context with the LCE batch (64 sequences, 4M tokens per step). The stores
@@ -47,8 +47,10 @@ from levanter.data.text.datasets import (
     ConcatDatasetComponent,
     DatasetComponent,
     DatasetComponentBase,
+    LengthSkewDatasetComponent,
     LmDataConfig,
     UrlDatasetSourceConfig,
+    length_bucket_weights,
 )
 from levanter.data.text.formats import PrebuiltLmDatasetFormat, TextLmDatasetFormat
 from levanter.data.text.number_corruption import NumberCorruptionConfig
@@ -241,10 +243,10 @@ def ladder_sft_plan(schedule_steps: int, start_step: int) -> LadderSftPlan:
 
 
 def replay_sequence_counts(replay_sequences: int, replay_weights: Mapping[str, float]) -> dict[str, int]:
-    """Sequences each replay component contributes to the run, for components that contribute any.
+    """Sequences each replay key (a component or one of its length buckets) contributes, where any.
 
     ``replay_sequences`` are split in proportion to ``replay_weights`` by largest remainder. A short run has
-    fewer replay sequences than replay components, so the smallest components get none.
+    fewer replay sequences than replay keys, so the smallest keys get none.
     """
     total = sum(replay_weights.values())
     targets = {name: replay_sequences * weight / total for name, weight in replay_weights.items()}
@@ -480,12 +482,25 @@ def build_h100_ladder_sft_run(
             logger.info("Leak component: %d sequences (%d tokens)", counts[LEAK_COMPONENT], contamination.leak_tokens)
         # The leak displaces SFT and replay sequences in proportion.
         recipe_sequences = block_sequences - sum(counts.values())
-        replay_counts = replay_sequence_counts(
-            round(replay_fraction * recipe_sequences), {name_: w for name_, w in replay_stage.items() if w > 0}
-        )
-        for name_, count in replay_counts.items():
-            components[REPLAY_COMPONENT_PREFIX + name_] = replay.components[name_]
-            counts[REPLAY_COMPONENT_PREFIX + name_] = count
+        # Length-skew replay components are weighted per length bucket, so every bucket draws a whole count.
+        replay_targets: dict[str, float] = {}
+        replay_parents: dict[str, str] = {}
+        for name_, weight in replay_stage.items():
+            if weight <= 0:
+                continue
+            component = replay.components[name_]
+            if not isinstance(component, LengthSkewDatasetComponent):
+                replay_targets[name_] = weight
+                replay_parents[name_] = name_
+                continue
+            for bucket, share in length_bucket_weights(component, SFT_SEQ_LEN).items():
+                replay_targets[f"{name_}/{bucket}"] = weight * share
+                replay_parents[f"{name_}/{bucket}"] = name_
+        replay_counts = replay_sequence_counts(round(replay_fraction * recipe_sequences), replay_targets)
+        for key, count in replay_counts.items():
+            parent = replay_parents[key]
+            components[REPLAY_COMPONENT_PREFIX + parent] = replay.components[parent]
+            counts[REPLAY_COMPONENT_PREFIX + key] = count
         if final_turn_rows is not None:
             # These sequences come out of the SFT stores' share; replay keeps its count.
             components[FINAL_TURN_COMPONENT] = final_turn_rows.component()

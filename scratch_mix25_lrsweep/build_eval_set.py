@@ -37,7 +37,7 @@ from levanter.data.text.datasets import (
     DatasetComponent,
     LengthSkewDatasetComponent,
     LmDataConfig,
-    _length_bucket_weights,
+    length_bucket_weights,
     dataset_for_component,
 )
 from levanter.data.text.length_bucket import LengthBucketIndex, load_bucket_length_stats
@@ -156,7 +156,7 @@ def load_sources(config: LmDataConfig, workers: int) -> tuple[dict[str, SftStore
             caches[name], component.threshold, statistics=stats.buckets[component.stats_key], chunk_rows=stats.chunk_rows
         )
         assert component.child.cache_dir is not None
-        for bucket in _length_bucket_weights(component, CONTEXT):
+        for bucket in length_bucket_weights(component, CONTEXT):
             key = replay_key(name, bucket)
             replay[key] = ReplayBucket(
                 name, component.child.cache_dir, bucket, index, index.token_count(bucket) // CONTEXT
@@ -176,7 +176,7 @@ def stand_in_mixture(config: LmDataConfig, sft: dict[str, SftStore], replay: dic
                 )
             else:
                 assert isinstance(component, LengthSkewDatasetComponent), name
-                for bucket in _length_bucket_weights(component, Pos.size):
+                for bucket in length_bucket_weights(component, Pos.size):
                     key = replay_key(name, bucket)
                     datasets[f"{name}/{bucket}"] = IndexDataset(key, replay[key].sequences)
         return datasets

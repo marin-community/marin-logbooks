@@ -428,7 +428,8 @@ class LengthSkewDatasetComponent(DatasetComponentBase):
     stats_key: str
 
 
-def _length_bucket_weights(component: LengthSkewDatasetComponent, seq_len: int) -> dict[LengthBucket, float]:
+def length_bucket_weights(component: LengthSkewDatasetComponent, seq_len: int) -> dict[LengthBucket, float]:
+    """Share of a length-skew component's sequences drawn from each bucket that holds ``seq_len`` tokens."""
     stats = load_bucket_length_stats(component.stats_path).buckets[component.stats_key]
     long_tokens = stats.tokens_above[component.threshold]
     if component.long_weight <= 0:
@@ -932,12 +933,10 @@ class LmDataConfig:
         weights = self.train_weights
         if weights is not None:
             if isinstance(weights, dict):
-                if not all(name in self.components for name in weights):
-                    raise ValueError("Weight keys must be subset of component keys.")
+                self._check_weight_keys(weights)
             elif isinstance(weights, list):
                 for _, w in weights:
-                    if not all(name in self.components for name in w):
-                        raise ValueError("Weight keys must be subset of component keys.")
+                    self._check_weight_keys(w)
             else:
                 raise ValueError(f"Invalid train_weights type: {type(weights)}")
 
@@ -993,13 +992,33 @@ class LmDataConfig:
             return None
         return CacheCatalog.load(self.cache_catalog)
 
+    def _check_weight_keys(self, weights: Mapping[str, float]) -> None:
+        """Weights name components, or the length buckets of a length-skew component as ``<name>/<bucket>``.
+
+        A length-skew component weighted by name has its weight split over its buckets by
+        :func:`length_bucket_weights`; weighting its buckets directly sets each bucket's share exactly.
+        """
+        for key in weights:
+            if key in self.components:
+                continue
+            parent, _, bucket = key.rpartition("/")
+            if not (
+                isinstance(self.components.get(parent), LengthSkewDatasetComponent)
+                and bucket in LengthBucket.__members__.values()
+            ):
+                raise ValueError(f"Weight key {key} names neither a component nor a length bucket of one")
+            if parent in weights:
+                raise ValueError(f"Length-skew component {parent} is weighted both by name and by bucket")
+
     def _has_nonzero_weight(self, name: str) -> bool:
         weights = self.train_weights
         if weights is None:
             return True
-        if isinstance(weights, dict):
-            return weights.get(name, 0) > 0
-        return any(w.get(name, 0) > 0 for _, w in weights)
+        keys = [name]
+        if isinstance(self.components.get(name), LengthSkewDatasetComponent):
+            keys += [f"{name}/{bucket}" for bucket in LengthBucket]
+        stages = [weights] if isinstance(weights, dict) else [w for _, w in weights]
+        return any(stage.get(key, 0) > 0 for stage in stages for key in keys)
 
     def build_token_datasets(self, caches: Mapping[str, TreeCache[dict]], Pos: Axis, *, split: str):
         datasets: dict[str, AsyncDataset[GrugLmExample]] = {}
@@ -1054,7 +1073,7 @@ class LmDataConfig:
                     statistics=cell_stats,
                     chunk_rows=stats.chunk_rows,
                 )
-                for bucket in _length_bucket_weights(component, Pos.size):
+                for bucket in length_bucket_weights(component, Pos.size):
                     token_dataset = LengthBucketTokenSeqDataset(index, Pos.size, bucket=bucket)
                     datasets[f"{name}/{bucket}"] = CausalLmDataset(
                         token_dataset,
@@ -1132,7 +1151,7 @@ class LmDataConfig:
 
     def _training_weights(self, seq_len: int) -> dict[str, float] | list[tuple[int, dict[str, float]]] | None:
         bucket_weights = {
-            name: _length_bucket_weights(component, seq_len)
+            name: length_bucket_weights(component, seq_len)
             for name, component in self.components.items()
             if isinstance(component, LengthSkewDatasetComponent) and self._has_nonzero_weight(name)
         }
