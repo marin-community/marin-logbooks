@@ -573,6 +573,105 @@ Decision: use AgenticBPB to rank SFT recipes within a ladder, alongside hint AUC
 
 - Checkpoints: Mochi base is step 390251 and Mochi-SFT step 400407; Snowball SFT is `open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05`. Run directories for every rung and phase are in the `source` column of `exact_flops.csv`.
 
+### 2026-12-12 18:00 UTC - Delphi on hinted OlympiadBench, and per-family hint-compute fits checked at every hint level
+
+We scored all twelve original-seed Delphi rungs (3e18 to 1e23 FLOPs) on hinted OlympiadBench. We then fitted the paper's joint law acc = f(H, C) separately to each recipe family and compared the forecasts with larger models' scores at every hint level. The law forecasts the next rung up within 0.02–0.05. Further out it underforecasts at every hint level: fitted on Delphi's 3e18–1e21 rungs, it forecasts 0.45 for 1e23 at full masking hint, which scored 0.65. Delphi's unhinted accuracy stays at 0.004–0.016 through 1e23, so only the hinted cells carry signal on this ladder.
+
+#### Background
+
+The [2026-12-01 entry](#2026-12-01-1800-utc---hinted-olympiadbench-on-two-ladders-hints-help-the-nearest-rung-not-the-big-model) checked only H=0 forecasts, on ladders of three and four rungs. Delphi has twelve rungs over 4.5 decades of compute. That allows a stricter test: hold out the top rungs, then compare the whole forecast curve with what they scored at every hint level.
+
+#### Approach
+
+**Eval.** Hinted OlympiadBench from [marin#12569](https://github.com/marin-community/marin/pull/12569), with the same requests as the Mix25 and Snowflake runs (`s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/mix25-olympiadbench/inputs/requests.json.gz`). That is 658 problems × 21 cells. Rollouts: 32 at H=0 and 16 at H>0. Sampling: temperature 0.4, top-k 1000 when hinted, 1,024 output tokens, 4K context. Problems 2255, 2276 and 2341 are excluded, leaving 655.
+
+**Serving.** Each rung was served with `marin-serve` from Marin `2f2a36f932` (main) on cw-rno2a at production priority. Rungs through 1e21 got two single-H100 replicas each, 1e22 got four, and 1e23 four TP2 replicas with 256 GB host memory: 32 H100s at peak. Rollouts came from the in-cluster [`sample.py`](delphi-olympiadbench/sample.py) also used for Mix25 and Snowflake; it is not in Marin. All twelve rungs ran in parallel from 15:39 to 18:55 UTC on 2026-12-07. Every rung reached 13,818 rows with no fill pass and no grader errors.
+
+**Fits.** [`marin.scaling_laws.hinted_fit`](https://github.com/marin-community/marin/pull/11891) fits one joint law per family and hint method, on that family's unhinted and hinted cells. C is log10 training FLOPs: the paper's recorded budgets for Delphi, logged training FLOPs for Mix25 and Snowflake. Delphi was fitted on 3e18–1e21, holding out 1e22 and 1e23. Mix25 and Snowflake were fitted on all their rungs and forecast their big models. Intervals are 90% bootstraps over problems: 100 resamples, each shared by every cell.
+
+#### Results
+
+**Delphi scores.** 655 problems, ±95% interval over problems:
+
+| Rung | H=0 | Truncation H=1 | Masking H=1 |
+|---|---|---|---|
+| 3e18 | 0.004 ± 0.003 | 0.017 ± 0.005 | 0.076 ± 0.011 |
+| 9e18 | 0.007 ± 0.003 | 0.033 ± 0.007 | 0.147 ± 0.016 |
+| 2e19 | 0.008 ± 0.004 | 0.021 ± 0.005 | 0.156 ± 0.018 |
+| 3e19 | 0.008 ± 0.003 | 0.036 ± 0.009 | 0.181 ± 0.019 |
+| 5e19 | 0.010 ± 0.004 | 0.041 ± 0.010 | 0.171 ± 0.018 |
+| 9e19 | 0.008 ± 0.003 | 0.031 ± 0.008 | 0.158 ± 0.016 |
+| 2e20 | 0.012 ± 0.004 | 0.046 ± 0.010 | 0.195 ± 0.020 |
+| 3e20 | 0.010 ± 0.004 | 0.061 ± 0.013 | 0.244 ± 0.023 |
+| 6e20 | 0.011 ± 0.003 | 0.063 ± 0.013 | 0.255 ± 0.024 |
+| 1e21 | 0.010 ± 0.004 | 0.065 ± 0.015 | 0.302 ± 0.027 |
+| 1e22 | 0.011 ± 0.004 | 0.122 ± 0.020 | 0.485 ± 0.031 |
+| 1e23 | 0.016 ± 0.004 | 0.275 ± 0.027 | 0.647 ± 0.030 |
+
+![Delphi hint curves](figures/delphi_olympiadbench_hint_curves.png)
+
+*Figure 1. Delphi accuracy by hint level, one line per rung. Bands are 95% intervals over problems.*
+
+![Hinted OlympiadBench by compute, one row per family](figures/olympiadbench_by_family.png)
+
+*Figure 2. Accuracy at H=0, truncation H=1 and masking H=1 against training compute, one row per recipe family. Stars mark Mochi base and Snowball base.*
+
+**Delphi held-out forecasts.** The surface error is the mean absolute error over all 21 cells ([`forecast_summary.csv`](delphi-olympiadbench/forecast_summary.csv)):
+
+| Held-out | H=0 observed / masking / truncation / sigmoid | Masking H=1 observed / forecast | Truncation H=1 observed / forecast | Surface error, masking / truncation |
+|---|---|---|---|---|
+| 1e22 | 0.011 / 0.033 / 0.008 / 0.015 | 0.485 / 0.357 | 0.122 / 0.103 | 0.035 / 0.011 |
+| 1e23 | 0.016 / 0.046 / 0.008 / 0.019 | 0.647 / 0.452 | 0.275 / 0.142 | 0.088 / 0.046 |
+
+Fitted parameters: truncation b1 0.67, b2 19.5, b0 −21.2, A 0.24; masking b1 0.40, b2 2.89, b0 −4.28, A 1.00 ([`params.json`](delphi-olympiadbench/params.json)). Truncation's ceiling A is the best truncation score any fitted rung reached, and it sits below 1e23's observed 0.275.
+
+![Delphi fit and held-out forecasts](figures/fit_delphi.png)
+
+*Figure 3. Delphi. Solid lines fit the ten smaller rungs; dashed lines forecast 1e22 and 1e23 with 90% bands; hollow circles are their observed scores.*
+
+**Forecasts as rungs are added.** We fitted Delphi's first k rungs and forecast 1e23 ([`delphi_rolling.csv`](delphi-olympiadbench/delphi_rolling.csv)). The masking H=1 forecast rises from 0.26 (k=4) to 0.45 (k=10) and 0.59 (k=11), against an observed 0.647. The masking H=0 forecast falls from 0.23 to 0.05, against 0.016; truncation's stays at 0.007–0.009. One rung ahead, the masking H=1 forecast is off by +0.023 at 5e19, +0.031 at 9e19, −0.017 at 2e20, −0.047 at 3e20, −0.020 at 6e20, −0.039 at 1e21 and −0.128 at 1e22.
+
+![Delphi 1e23 forecast by number of fitted rungs](figures/fit_delphi_rolling.png)
+
+*Figure 4. The 1e23 forecast at H=0 and H=1 as the fit takes in more of Delphi's rungs, smallest first.*
+
+**Big models.** At H=0, with 90% intervals ([`forecast_summary_all_rungs.csv`](delphi-olympiadbench/forecast_summary_all_rungs.csv)):
+
+| Target | Fitted on | Observed | Masking | Truncation | Sigmoid |
+|---|---|---|---|---|---|
+| Mochi base | Mix25 d512–d1536 | 0.378 | 0.334 [0.294, 0.373] | 0.500 [0.360, 0.633] | 0.321 |
+
+| Target | Fitted on | Observed | Masking | Truncation | Sigmoid |
+|---|---|---|---|---|---|
+| Snowball base | Snowflake d512–d1024 | 0.362 | 0.117 [0.099, 0.143] | 0.114 [0.101, 0.131] | 0.359 |
+
+These H=0 values match the 2026-12-01 entry. Mochi was scored only at H=0. On Snowball's full curve the surface error is 0.122 for masking and 0.285 for truncation. Truncation's ceiling pins at 0.11, so it forecasts a flat line. Masking tracks Snowball's curve from H≈0.5 up and overshoots at H=1, forecasting 0.81 against 0.60.
+
+![Mix25 fit on all rungs, forecasting Mochi base](figures/fit_mix25_all_rungs.png)
+
+*Figure 5. Mix25 fitted on all four rungs, with the Mochi base forecast and its H=0 score.*
+
+![Snowflake fit on all rungs, forecasting Snowball base](figures/fit_snowflake_all_rungs.png)
+
+*Figure 6. Snowflake fitted on all three rungs, with the Snowball base forecast and its scores at every hint level.*
+
+The law gives compute one logit slope shared by every hint level. The data show compute mattering more as H rises: Delphi 1e23 over 1e21 is 1.6× at H=0, 2.1× at masking H=1 and 4.2× at truncation H=1.
+
+#### Limitations
+
+- Each Delphi rung has one seed. The Snowflake fit uses three rungs.
+- Mochi has no hinted scores, so its forecast curve above H=0 is unchecked.
+- Snowball's hint curve resembles no Snowflake rung's: it starts at 0.36 and truncation barely raises it. The law cannot reach it from below.
+- Compute comes from different sources per family, so the rows of Figure 2 share a range, not a calibration.
+- The local launcher hit a 2-hour background limit at 17:38 and stopped its drivers. The Iris samplers kept running, and `delphi_olymp_resume.sh` reattached to finish the remaining rungs and cancel their servers. No rollouts were lost.
+
+#### Reproduction
+
+- Rollouts: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/delphi-olympiadbench/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fhinted-scaling-laws%2Fdelphi-olympiadbench%2F)).
+- Serve and sample: [`delphi_olymp_all.sh`](delphi-olympiadbench/delphi_olymp_all.sh) starts one [`delphi_olymp.sh`](delphi-olympiadbench/delphi_olymp.sh) driver per rung; [`delphi_olymp_resume.sh`](delphi-olympiadbench/delphi_olymp_resume.sh) reattaches to running samplers. The sampler ran from Marin `42affaa701` plus [`sample.py`](delphi-olympiadbench/sample.py).
+- Figures 1–2: `python delphi-olympiadbench/plot_delphi_olymp.py <dir>/res <png>` and `python delphi-olympiadbench/plot_by_family.py <dir> <png>`.
+- Fits: `python delphi-olympiadbench/fit_families.py <dir> <out>` for the Delphi held-out fit and rolling forecast, and `python delphi-olympiadbench/fit_big_all_rungs.py <dir> <out>` for the big-model forecasts. `<dir>` holds `res/delphi_*.csv` and `cmp/{mix25,snowflake}-olympiadbench/*.csv` copied from the rollout buckets.
+
 ## Final decision
 
 - Selected approach and evidence:
