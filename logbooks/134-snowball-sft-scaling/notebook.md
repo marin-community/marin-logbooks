@@ -118,3 +118,26 @@ it does not replicate OT-Agent's optimizer, training epochs or Qwen base.
 Every evaluation uses this branch's pinned Terminus-2 code, identical across all
 points. No other harness scores will be pooled. Snowball has one fixed model
 size, so this experiment estimates the within-size relationship only.
+
+### 2026-12-12 16:58 UTC — Preserve the historical optimizer implementation
+
+The current `grug_moe_muonh_v1` adds an expert-bank normalization choice absent
+from the Exp1 snapshot. To avoid silently changing update behavior, archive Exp1's
+`experiments/grug/moe/optimizer.py` and `adamh.py` inside the frozen SFT runtime.
+Only the registration name (`sftscale134_exp1_muonh`) and local import path change.
+This preserves the original parameter grouping and historical 4D expert-bank
+behavior, including its limitations. The generic Levanter Muon implementation
+has no diff between the Exp1 source and this Marin base. Newer optimizer fixes
+are a separate recipe and are outside this scaling series.
+
+The training graph dry-run resolves input adoption, one subset's chat-token cache,
+and the two-update memory smoke in dependency order. The 1000 and 100000-trace
+training configs decode with original optimizer values, context262144, batch256,
+GA8, CP8 and EP1. Training uses16 nodes ×8H100 (128 total), with provisional
+512GB host RAM/node for the memory smoke. Production requests will follow that
+measurement. No training job is launched yet.
+
+Preparation v2 source is e0710a4ca0; its streamed model shards measured31–47MiB/s
+per stream at the first heartbeat. Peak worker RSS measured by Finelog was6323MiB
+at16:54UTC (cw-rno2a, attempt0). v1's peak was490MiB. Both measurements are from
+`iris.task` through the federated `marin-cw` view; forwarding may lag.

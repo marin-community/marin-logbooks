@@ -1,0 +1,27 @@
+{
+  "harbor_version": "0.8.1",
+  "terminus2_version": "2.0.0",
+  "source_marin_commit": "6206e862e0ede76555e5a7d20f20fd8dee98778a",
+  "terminus2_sha256": "66bb128e1cab1a69be62eafd409eef58d6556e44451355d960d4649dc24d03dc",
+  "chat_template_sha256": "6f55d2ce5974bbcc5d1636c564cddddc945465edecc56e3a391486268af4d930",
+  "datasets": {
+    "swe100": {
+      "name": "hf://DCAgent2/swebench-verified-random-100-folders",
+      "ref": "0c553bd6d05d451907afb8db31dba84759ccc993"
+    },
+    "tb2": {
+      "name": "hf://DCAgent2/terminal_bench_2",
+      "ref": "693231ec029249e7c91ed2e414bcc9c45d7cd879"
+    },
+    "bfcl": {
+      "name": "hf://DCAgent2/bfcl-parity",
+      "ref": "c43075f07c969fa30658d28f7f48c3bc9f2b02b2"
+    },
+    "aime": {
+      "name": "aime",
+      "version": "1.0"
+    }
+  },
+  "trials_per_task": 3,
+  "policy": "Fixed Terminus-2 across base and all arms; retain model-work verdicts and report infrastructure coverage separately."
+}
