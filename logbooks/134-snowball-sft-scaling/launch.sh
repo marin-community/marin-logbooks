@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+# Register the exact root name and resources with the coordinator before each invocation.
+set -euo pipefail
+
+stage=${1:?stage: prepare|import|tokenize|smoke|train|export|evaluate|analyze}
+traces=${2:-1000}
+lane=logbooks/134-snowball-sft-scaling
+prefix=s3://marin-rno2a/marin/experiments/sftscale134
+common=(--cluster=marin job run --target-cluster cw-rno2a --priority interactive --timeout 0 --no-wait
+  --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/134
+  --secret HF_TOKEN secret:HF_READ_TOKEN --enable-extra-resources -e PYTHONPATH .)
+
+case "$stage" in
+  prepare)
+    uv run iris "${common[@]}" --job-name sftscale134-prepare-v3 --tracking-category data-processing \
+      --description 'Stage pinned inputs and construct nested OT-Agent subsets in Reno' \
+      --cpu 4 --memory 16GB --disk 32GB --extra cpu \
+      -- python "$lane/prepare.py" --root "$prefix/inputs-v1"
+    ;;
+  import)
+    uv run iris "${common[@]}" --job-name sftscale134-import-v1 --tracking-category data-processing \
+      --description 'Import the pinned 10/05 base; verify all HF tensors after native restore' \
+      --gpu H100x8 --cpu 32 --memory 128GB --disk 32GB --extra gpu \
+      -- python -m experiments.post_training.sft_scaling import
+    ;;
+  tokenize|smoke|train)
+    uv run iris "${common[@]}" --job-name "sftscale134-$stage-n$traces-v1" --tracking-category sft \
+      --description "Snowball #134 $stage, $traces nested traces, archived Exp1 settings" \
+      --cpu 2 --memory 4GB --disk 8GB --extra cpu \
+      -e MARIN_PREFIX "$prefix" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
+      -e IRIS_PORT_JAX 32741 -- python -m experiments.post_training.sft_scaling "$stage" --traces "$traces"
+    ;;
+  export)
+    source_revision=${3:?full published source commit SHA}
+    steps=$(( (traces + 199) / 200 ))
+    uv run iris "${common[@]}" --job-name "sftscale134-export-n$traces-v1" --tracking-category data-processing \
+      --description "Export the permanent Snowball #134 n$traces endpoint" \
+      --gpu H100x8 --cpu 32 --memory 128GB --disk 32GB --extra gpu \
+      -- python -m experiments.post_training.sft_scaling export \
+      --checkpoint "$prefix/runs-v1/sftscale134-n$traces/checkpoints/step-$steps" \
+      --source-revision "$source_revision" --destination "$prefix/exports/n$traces-v1/hf"
+    ;;
+  evaluate)
+    uv run iris "${common[@]}" --job-name "sftscale134-eval-n$traces-v1" --tracking-category evaluation \
+      --description "Snowball #134 n$traces, frozen Terminus-2, 1116 Harbor assignments" \
+      --secret DAYTONA_EVAL_API_KEY secret:DAYTONA_API_KEY \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
+      -- python "$lane/evaluate.py" --traces "$traces"
+    ;;
+  analyze)
+    uv run iris "${common[@]}" --job-name sftscale134-analyze-v1 --tracking-category evaluation \
+      --description 'Validate all runtime task locks and fit the Snowball SFT scaling curves' \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/collect.py"
+    ;;
+  *) echo "Unknown stage: $stage" >&2; exit 2 ;;
+esac

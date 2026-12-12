@@ -23,7 +23,7 @@ DATA = "open-thoughts/OpenThoughts-Agent-SFT-100K"
 DATA_REVISION = "45fb28fcc38d352133cb28a1c8a43a2f14fea97b"
 TOKENIZER = "marin-community/marin-tokenizer-tools"
 TOKENIZER_REVISION = "3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09"
-SIZES = (1000, 3162, 10000, 31623, 100000)
+SIZES = (1000, 3162, 10000, 31623, 94334)
 SEED = "snowball-sft-scaling-134-v1"
 LOGGER = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ def prepare(root: str) -> None:
         ranked.append((rank, index, identity))
         sources[row["trace_source"]] += 1
     if len(ranked) != SIZES[-1]:
-        raise ValueError(f"Expected 100000 traces, got {len(ranked)}")
+        raise ValueError(f"Expected 94334 traces, got {len(ranked)}")
     ranked.sort()
     ranks = {row_index: rank for rank, (_, row_index, _) in enumerate(ranked)}
     manifests = {}

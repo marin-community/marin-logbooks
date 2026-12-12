@@ -71,5 +71,5 @@ def evaluate(traces: int) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--traces", type=int, choices=(0, 1000, 3162, 10000, 31623, 100000), required=True)
+    parser.add_argument("--traces", type=int, choices=(0, 1000, 3162, 10000, 31623, 94334), required=True)
     evaluate(parser.parse_args().traces)

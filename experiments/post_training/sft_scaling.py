@@ -40,7 +40,7 @@ from experiments.post_training.long_loop.sft_runtime.train import GrugRunConfig,
 
 INPUTS = "s3://marin-rno2a/marin/experiments/sftscale134/inputs-v1"
 OUTPUTS = "s3://marin-rno2a/marin/experiments/sftscale134/runs-v1"
-SIZES = (1000, 3162, 10000, 31623, 100000)
+SIZES = (1000, 3162, 10000, 31623, 94334)
 RECIPE = Path(__file__).with_name("long_loop") / "specs/sft.yaml"
 PACK = 256
 LOGGER = logging.getLogger(__name__)

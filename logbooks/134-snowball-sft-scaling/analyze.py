@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-SIZES = (0, 1000, 3162, 10000, 31623, 100000)
+SIZES = (0, 1000, 3162, 10000, 31623, 94334)
 TRIALS = 3
 BOOTSTRAPS = 10000
 OT_SLOPES = {"swe100": {"qwen3_32b": 14.8, "qwen3_8b": 13.0}, "tb2": {"qwen3_32b": 5.7, "qwen3_8b": 3.2}}

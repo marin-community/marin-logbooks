@@ -69,7 +69,7 @@ Preparation command (after publication and coordinator registration):
 
 ```bash
 set -a
-source /Users/benfeuer/Documents/secrets.env
+source /path/to/secrets.env
 set +a
 uv run iris --cluster=marin job run --job-name sftscale134-prepare-v1 \
   --target-cluster cw-rno2a --priority interactive --cpu 4 --memory 16GB \
@@ -195,6 +195,40 @@ Retain each run's Harbor lock and task/snapshot identity evidence, compare
 them before admitting its scores, and record the full published source SHA
 with every launch. No claim of environment identity follows from a dataset
 version string alone.
+
+`launch.sh` records the exact commands for each stage. Load only the established
+service keys, then invoke it from the repository root after registering that
+stage's root job name. Use `prepare`, `import`, `tokenize <traces>`, `smoke 1000`,
+`train <traces>`, `export <traces> <published-source-sha>`, `evaluate <traces>`,
+and finally `analyze`. Run the baseline as `evaluate 0`. The five positive
+sizes are 1000, 3162, 10000, 31623 and 94334 (corrected below). GPU training occupies the full
+128-H100 envelope; run serving/export/import at separate times from training.
+Do not rerun completed immutable import/export destinations. Recovery uses a
+fresh registered name/version and records the reason.
+
+### 2026-12-12 17:13 UTC — Correct the public release cardinality
+
+Preparation v2 completed all 39 model weight shards and the pinned tokenizer and
+dataset transfer, then failed its cardinality guard: the ten pinned Parquet
+shards yield 94334 conversation records, with no filtering in this scan. The
+upstream card's 100000-row statement is incorrect for this immutable release.
+No subset manifest or training data was admitted. Use all 94334 records as the
+largest point; keep 1000/3162/10000/31623 as the smaller points, with unchanged
+content-hash ordering and source recipe. Do not add duplicates or another source
+to reach 100000. The largest arm becomes 472 updates under the same budget rule.
+The regression uses log10(94334), never a 100000 label. Earlier 100k references
+above describe the initial plan and the upstream claim, not the measured count.
+
+The replacement preparation reuses the completed regional files and constructs
+the corrected nested subsets. The original expected-count failure is retained
+as evidence. No model has been trained or evaluated yet. Source code and all
+positive-arm model configurations are updated together before submission.
+
+The safe affected-test command stopped in Harbor with 1976 passes and 10 failures:
+macOS lacks GNU `chown --reference`, and the local cancellation/containment tests
+also fail on the host. A clean-main comparison is running at b1e68c87a3; these
+remain unclassified until that independent result returns. No Harbor or Shellbox
+source is changed by this research branch.
 
 ## Final decision
 

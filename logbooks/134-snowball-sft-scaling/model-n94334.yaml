@@ -1,6 +1,6 @@
-name: sftscale134-n100000
-location: s3://marin-rno2a/marin/experiments/sftscale134/exports/n100000-v1/hf
-identity: logbooks134/n100000/v1
+name: sftscale134-n94334
+location: s3://marin-rno2a/marin/experiments/sftscale134/exports/n94334-v1/hf
+identity: logbooks134/n94334/v1
 tokenizer: marin-community/marin-tokenizer-tools
 tokenizer_revision: 3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09
 apply_chat_template: true
