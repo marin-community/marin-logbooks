@@ -1,0 +1,14 @@
+import json
+from finestore.reader import ReadView
+from rigging.filesystem.buckets import filesystem_for
+uri="s3://marin-us-east-08a/marin/users/benfeuer/loop-rubric-judge/inventory/storage-08a.json"
+fs,key=filesystem_for(uri); inventory=json.loads(fs.cat(key)); result=[]
+for group in inventory:
+ for item in group.get("data_roots",[]):
+  if not item["uri"].endswith("/run-records"): continue
+  view=ReadView(item["uri"])
+  counts={name:sum(1 for row in view.iter_rows(name,columns=("attempt_id",))) for name in view.table_names() if name in ("evaluation_traces","rollout_conversations")}
+  result.append({"root":item["uri"],"bytes":item["bytes"],"tables":view.table_names(),"trace_counts":counts})
+print(json.dumps(result),flush=True)
+fs,key=filesystem_for("s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/inventory/91-run-records.json")
+fs.pipe(key,json.dumps(result).encode())

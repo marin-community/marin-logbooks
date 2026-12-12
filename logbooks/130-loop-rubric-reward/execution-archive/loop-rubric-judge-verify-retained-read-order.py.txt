@@ -1,0 +1,16 @@
+import gzip,json
+from transformers import AutoTokenizer
+from rigging.filesystem.buckets import filesystem_for
+from experiments.post_training.loop_rubric_judge.score import retained_inputs
+fs,key=filesystem_for("s3://marin-us-east-08a/marin/users/benfeuer/loop-rubric-judge/inventory/all91-80.json")
+runs=json.loads(fs.cat(key))
+decoder=AutoTokenizer.from_pretrained("marin-community/marin-tokenizer-tools",revision="3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09")
+count=0
+for run in runs:
+ uri="s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/smoke-v2/91/"+run["run"]+"/part-000000.jsonl.gz"
+ fs,key=filesystem_for(uri)
+ expected=[json.loads(line) for line in gzip.decompress(fs.cat(key)).splitlines()]
+ actual=list(retained_inputs(run,decoder,3))
+ assert [(i.identity.key,i.trace.sha256,i.trace.generated_tokens) for i in actual]==[(r["key"],r["input_sha256"],r["generated_tokens"]) for r in expected],run["run"]
+ count+=len(actual)
+print(json.dumps({"verified_unchanged_inputs":count,"runs":len(runs)}),flush=True)

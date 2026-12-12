@@ -1,0 +1,35 @@
+import hashlib,json,sys
+from datetime import datetime,timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from huggingface_hub import HfApi,hf_hub_download
+from rigging.filesystem.buckets import filesystem_for
+MODEL="Qwen/Qwen3.5-0.8B"
+ROOT="s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/models/Qwen3.5-0.8B"
+info=HfApi(token=False).model_info(MODEL,files_metadata=True)
+revision=info.sha;license=info.card_data.license
+assert revision and len(revision)==40 and license=="apache-2.0"
+fs,base=filesystem_for(ROOT)
+receipt={"model":MODEL,"revision":revision,"license":license,"root":ROOT+"/"+revision,"at":datetime.now(timezone.utc).isoformat(),"files":[]}
+with TemporaryDirectory(prefix="loop-rm-stage-") as directory:
+ for sibling in info.siblings:
+  name=sibling.rfilename
+  if not (name.endswith((".json",".safetensors",".txt",".md")) or name=="LICENSE"):continue
+  path=Path(hf_hub_download(MODEL,name,revision=revision,token=False,local_dir=directory))
+  digest=hashlib.sha256()
+  with path.open("rb") as source:
+   for chunk in iter(lambda:source.read(16*1024*1024),b""):digest.update(chunk)
+  size=path.stat().st_size
+  if sibling.size is not None:assert size==sibling.size
+  target=base+"/"+revision+"/"+name
+  assert not fs.exists(target)
+  fs.put_file(str(path),target)
+  assert fs.size(target)==size
+  receipt["files"].append({"path":name,"size":size,"sha256":digest.hexdigest()})
+assert any(r["path"].endswith(".safetensors") for r in receipt["files"])
+content=json.dumps(receipt,allow_nan=False,indent=2).encode()
+fs.pipe_file(base+"/"+revision+"/STAGING_COMPLETE.json",content,mode="create")
+fs.pipe_file(base+"/STAGING_COMPLETE.json",content,mode="create")
+assert sys.orig_argv[1]=="-c"
+fs.pipe_file(base+"/"+revision+"/STAGING_SCRIPT.py",sys.orig_argv[2].encode(),mode="create")
+print(json.dumps(receipt),flush=True)

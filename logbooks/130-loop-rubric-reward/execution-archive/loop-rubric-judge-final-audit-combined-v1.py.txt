@@ -1,0 +1,243 @@
+import argparse, gzip, hashlib, json, math, sys
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import quote
+import pyarrow.parquet as pq
+from rigging.filesystem.buckets import filesystem_for
+from transformers import AutoTokenizer
+from experiments.post_training.loop_rubric_judge import report
+from experiments.post_training.loop_rubric_judge.judge import BASE_RUBRIC_SHA256, MODEL, MODEL_REVISION, Scope, judge_spec, run_split
+from experiments.post_training.loop_rubric_judge.score import TraceIdentity, SHARED_SERIES_RUN_PREFIXES
+from experiments.post_training.loop_rubric_judge.sources import NativeRun, reconstruct_trace
+from experiments.post_training.mochi_assets import MOCHI_TOKENIZER_URI, MOCHI_TOKENIZER_REVISION
+ROOT="s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/results-v1"
+AUDIT="s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/audit-filtered-recovery-v1"
+parser=argparse.ArgumentParser()
+parser.add_argument("--pipeline-commit",required=True)
+mode=parser.add_mutually_exclusive_group(required=True)
+mode.add_argument("--reward-results")
+mode.add_argument("--judgments-only",action="store_true")
+args=parser.parse_args()
+GIT=args.pipeline_commit
+assert len(GIT)==40
+RM_RESULTS=args.reward_results
+RENDERERS={"7519b76e1f27e3ac558dadeb81fc21c8b2aab44f377cc90a9bf183692d734cb6":"eb058fb1a7","242c293e26236dbf712ecc37f33683c9d2d65ecd5c41a2f1f2d6faf0986fe774":"80628c43a1"}
+LOCK="6216e417408c67833e9f279ee931eef5405cfa366fdce2ccd64c6ee3cac099e8"
+assert hashlib.sha256(Path("uv.lock").read_bytes()).hexdigest()==LOCK
+fs,base=filesystem_for(ROOT); keys=sorted(fs.find(base))
+coverages={}
+for k in keys:
+ if k.endswith("/coverage.json"):
+  c=json.loads(fs.cat(k)); assert c["coverage_complete"],k
+  name=c["run"]["run"]; assert name not in coverages,name
+  coverages[name]=c
+expected_inventory="s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/inventory/native-complete.json"
+plan_fs,plan_key=filesystem_for(expected_inventory)
+plan_raw=plan_fs.cat(plan_key); plan=json.loads(plan_raw)
+assert not plan["unpartitioned"]
+native=[NativeRun(**entry) for entry in plan["native"]]
+storage_fs,storage_key=filesystem_for("s3://marin-us-east-02a/marin/users/benfeuer/loop-rubric-judge/inventory/storage-02a.json")
+assert hashlib.sha256(storage_fs.cat(storage_key)).hexdigest()==plan["storage_inventory_sha256"]
+assert len({n.run for n in native})==len(native)
+assert all(("control" in n.run)!=("treatment" in n.run) for n in native)
+nf,nb=filesystem_for("s3://marin-us-east-08a/marin/users/benfeuer/loop-rubric-judge/inventory/all91-80.json")
+legacy=json.loads(nf.cat(nb))
+expected={n.run for n in native}|{n["run"] for n in legacy}
+assert set(coverages)==expected,{"missing":sorted(expected-set(coverages)),"extra":sorted(set(coverages)-expected)}
+for n in native:
+ c=coverages[n.run]["run"]; assert c["records_uri"]==n.records_uri and c["source_commit"]==n.source_commit
+ if n.hf_manifest:
+  assert c["source_commit"]==n.source_commit and c["hf_revision"]==n.hf_revision and c["hf_manifest"]==n.hf_manifest
+for n in legacy:
+ assert coverages[n["run"]]["run"]==n
+completion={"validation":"completed_run_receipts_and_source_pins_passed","row_audit":"in_progress","completed_run_receipts":len(coverages),"native_runs":len(native),"retained_runs":len(legacy),"at":datetime.now(timezone.utc).isoformat(),"git_commit":GIT}
+assert (len(native),len(legacy),len(coverages))==(80,12,92)
+fs.pipe(base+"/SCORING_COMPLETION.json",json.dumps(completion,indent=2).encode())
+print(json.dumps({"stage":"coverage_receipts_validated",**completion}),flush=True)
+rows=[]; byrun=defaultdict(list); seen=set(); renderer_counts=Counter(); legacy_source_splits=defaultdict(set)
+rubrics={s:hashlib.sha256(judge_spec(s).references[0].encode()).hexdigest() for s in Scope}
+names={"looping","rambling","off_policy","repeated_tools","long_stall"}
+for k in keys:
+ if "/part-" not in k or not k.endswith(".jsonl.gz"): continue
+ shard=[json.loads(l) for l in gzip.decompress(fs.cat(k)).splitlines()]
+ assert 0<len(shard)<=100,k
+ for r in shard:
+  identity=TraceIdentity(**{f:r[f] for f in ("series","run","arm","rollout_id","attempt_id")})
+  assert r["schema_version"]==1 and all(isinstance(getattr(identity,f),str) and getattr(identity,f) for f in ("series","run","arm","rollout_id","attempt_id"))
+  assert type(r["generated_tokens"]) is int and r["generated_tokens"]>=0
+  assert r["key"]==identity.key and r["key"] not in seen
+  seen.add(r["key"]); assert r["run"] in coverages
+  assert r["split"]==run_split(r["run"])
+  assert r["judge_model"]==MODEL and r["judge_model_revision"]==MODEL_REVISION
+  assert r["base_rubric_sha256"]==BASE_RUBRIC_SHA256
+  assert r["decoder_revision"]==MOCHI_TOKENIZER_REVISION
+  assert r["renderer_sha256"] in RENDERERS
+  renderer_counts[r["renderer_sha256"]]+=1
+  scope=Scope.SUPPLEMENT if r["archived_105_source"] else Scope.FULL
+  assert r["rubric_sha256"]==rubrics[scope]
+  memberships=["105","115"] if r["run"].startswith(SHARED_SERIES_RUN_PREFIXES) else [r["series"]]
+  assert r["series_memberships"]==memberships
+  if r["source"]["kind"]=="native":
+   assert int(r["key"][:16],16)%10<8
+   assert r["source"]["records_uri"]==coverages[r["run"]]["run"]["records_uri"]
+   assert r["source"]["commit"]==coverages[r["run"]]["run"]["source_commit"]
+  else:
+   assert int(r["source"]["record_id"][:16],16)%10<8
+   legacy_source_splits[r["attempt_id"]].add(r["split"])
+  if r["reward"] is None:
+   assert r["error"]
+  else:
+   assert r["error"] is None and r["input_complete"] and r["judge_input_tokens"]<=245760
+   assert set(r["categories"])==names
+   assert r["generated_tokens"]>0
+   for name,c in r["categories"].items():
+    assert type(c["flag"]) is bool and math.isfinite(c["confidence"]) and 0<=c["confidence"]<=1
+    source="archived_105" if scope==Scope.SUPPLEMENT and name in {"looping","rambling","off_policy"} else "new_judge"
+    assert c["source"]==source
+   expected_reward=-1.0 if any(c["flag"] for c in r["categories"].values()) else 0.1+0.9*min(r["generated_tokens"]/32768,1)
+   assert math.isclose(r["reward"],expected_reward,rel_tol=0,abs_tol=1e-12)
+  rows.append(r); byrun[r["run"]].append(r)
+assert all(len(splits)==1 for splits in legacy_source_splits.values())
+for name,c in coverages.items():
+ rr=byrun[name]
+ actual={"attempted":len(rr),"scored":sum(r["reward"] is not None for r in rr),"negative":sum(r["reward"] is not None and r["reward"]<0 for r in rr),"archived_105":sum(r["archived_105_source"] is not None for r in rr)}
+ assert all(c["results"].get(k,0)==v for k,v in actual.items()),(name,actual,c["results"])
+# Independently preserve all previously scored rows in every recovery backup.
+bf,bb=filesystem_for(AUDIT+"/originals")
+unchanged=0; restored=0; recovery_rows=[]
+for bk in sorted(bf.find(bb)):
+ if not bk.endswith(".jsonl.gz"): continue
+ originals=[json.loads(l) for l in gzip.decompress(bf.cat(bk)).splitlines()]
+ ck=base+"/"+bk.removeprefix(bb+"/")
+ current=[json.loads(l) for l in gzip.decompress(fs.cat(ck)).splitlines()]
+ assert [r["key"] for r in originals]==[r["key"] for r in current]
+ for old,new in zip(originals,current,strict=True):
+  if old["reward"] is not None:
+   assert old==new; unchanged+=1
+  if old!=new:
+   assert old["reward"] is None and old["generated_tokens"]==0 and old["error"]=="incomplete_or_over_budget_input"
+   assert new["generated_tokens"]>0 and new["input_complete"]
+   restored+=1; recovery_rows.append(new)
+# Re-render a bounded stratified sample, including newly restored legacy traces.
+decoder=AutoTokenizer.from_pretrained(MOCHI_TOKENIZER_URI,revision=MOCHI_TOKENIZER_REVISION)
+samples={}
+for series in ("105","115","91"):
+ eligible=sorted([r for r in rows if r["series"]==series and r["reward"] is not None],key=lambda r:r["key"])
+ for split in ("train","validation"):
+  chosen=[r for r in eligible if r["split"]==split]
+  for r in chosen[:2]: samples[r["key"]]=r
+for r in sorted(recovery_rows,key=lambda r:r["key"])[:4]: samples[r["key"]]=r
+for r in samples.values():
+ trace=reconstruct_trace(r,decoder)
+ assert trace.generated_tokens==r["generated_tokens"] and trace.complete
+root_fs,root_base=filesystem_for("s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge")
+seed=json.loads(root_fs.cat(root_base+"/audit-native-resume/CONTROL805_PARTIAL_SEED.json"))
+handoff_checks=0
+for key,digest in seed["preserved_canonical_shards"].items():
+ assert hashlib.sha256(root_fs.cat(key)).hexdigest()==digest;handoff_checks+=1
+for key,digest in seed["created_shards"].items():
+ assert hashlib.sha256(root_fs.cat(root_base+"/"+key)).hexdigest()==digest;handoff_checks+=1
+handoff=json.loads(root_fs.cat(root_base+"/audit-native-resume/SUPPLEMENTAL_HANDOFF.json"))
+for run in handoff["runs"]:
+ for key,digest in run["preserved_canonical_sha256"].items():
+  assert hashlib.sha256(root_fs.cat(key)).hexdigest()==digest;handoff_checks+=1
+ for key,digest in run["created_sha256"].items():
+  assert hashlib.sha256(root_fs.cat(root_base+"/"+key)).hexdigest()==digest;handoff_checks+=1
+reward_validation=None
+if RM_RESULTS:
+ rm_fs,rm_key=filesystem_for(RM_RESULTS)
+ rm=json.loads(rm_fs.cat(rm_key))
+ assert RM_RESULTS.endswith("/RESULTS.json") and rm["arguments"]["output"]==RM_RESULTS.removesuffix("/RESULTS.json")
+ rm_base=rm_key.removesuffix("/RESULTS.json")
+ assert rm["code_sha256"]==hashlib.sha256(Path("experiments/post_training/loop_rubric_judge/reward_train.py").read_bytes()).hexdigest()
+ training_record=json.loads(rm_fs.cat(rm_base+"/TRAINING.json"))
+ assert rm["training_code_sha256"]==training_record["code_sha256"] and rm["arguments"]==training_record["arguments"]
+ assert (training_record["starting_step"],training_record["completed_step"])==(500,535)
+ checkpoint=json.loads(rm_fs.cat(rm_base+"/model/COMPLETE.json"))
+ assert any(file["path"].endswith(".safetensors") for file in checkpoint["files"])
+ assert any(file["path"]=="LICENSE" for file in checkpoint["files"])
+ for file in checkpoint["files"]:
+  assert rm_fs.size(rm_base+"/model/"+file["path"])==file["bytes"]
+ catalog_fs,catalog_key=filesystem_for(rm["arguments"]["catalog"])
+ catalog_raw=catalog_fs.cat(catalog_key)
+ assert hashlib.sha256(catalog_raw).hexdigest()==rm["data"]["catalog_sha256"]
+ catalog=json.loads(catalog_raw)
+ canonical_rows={row["key"]:row for row in rows}
+ validation={}
+ training_runs=set();validation_runs=set()
+ for run in catalog["runs"]:
+  prepared=run["preparation"]
+  if prepared["split"]=="train":training_runs.add(run["name"]);continue
+  assert prepared["split"]=="validation";validation_runs.add(run["name"])
+  for file in prepared["files"]:
+   pf,pk=filesystem_for(file["uri"])
+   with pf.open(pk,"rb") as source:
+    metadata=pq.read_table(source,columns=["key","label","run","series_memberships"]).to_pylist()
+   assert len(metadata)==file["rows"]
+   for item in metadata:
+    assert item["key"] not in validation
+    canonical=canonical_rows[item["key"]]
+    assert item["run"]==canonical["run"] and canonical["split"]=="validation"
+    assert item["series_memberships"]==canonical["series_memberships"]
+    assert math.isclose(item["label"],canonical["reward"],rel_tol=0,abs_tol=1e-7)
+    validation[item["key"]]=item
+ assert not training_runs&validation_runs
+ predictions=[json.loads(line) for line in gzip.decompress(rm_fs.cat(rm_base+"/validation_predictions.jsonl.gz")).splitlines()]
+ assert len({row["key"] for row in predictions})==len(predictions)
+ assert {row["key"] for row in predictions}==set(validation)
+ rm_series=defaultdict(list)
+ for prediction in predictions:
+  item=validation[prediction["key"]]
+  assert prediction["target"]==item["label"] and math.isfinite(prediction["prediction"])
+  for series in item["series_memberships"]:rm_series[series].append(prediction)
+ for subset,metrics in [(predictions,rm["validation"])]+[(rm_series[series],rm["per_series"][series]) for series in ("105","115","91")]:
+  assert len(subset)==metrics["n"] and subset
+  mse=math.fsum((row["prediction"]-row["target"])**2 for row in subset)/len(subset)
+  accuracy=sum((row["prediction"]<0)==(row["target"]<0) for row in subset)/len(subset)
+  assert math.isclose(mse,metrics["mse"],rel_tol=0,abs_tol=1e-10)
+  assert math.isclose(accuracy,metrics["sign_accuracy"],rel_tol=0,abs_tol=1e-12)
+ reward_validation={"results":RM_RESULTS,"model":rm["arguments"]["output"]+"/model","validation":rm["validation"],"per_series":rm["per_series"],"catalog":rm["arguments"]["catalog"],"checkpoint_file_sizes_verified":len(checkpoint["files"]),"validation_predictions_reconciled":len(predictions)}
+print(json.dumps({"stage":"rows_validated","rows":len(rows),"runs":len(coverages),"recovered":restored,"old_scored_unchanged":unchanged,"reconstructed":len(samples)}),flush=True)
+sys.argv=["report","--input",ROOT,"--output",ROOT]
+report.main()
+summary=json.loads(fs.cat(base+"/summary.json"))
+for series in ("105","115","91"):
+ assert summary["coverage"]["series"][series]["scored_fraction"]>0.5
+ assert summary["coverage"]["series"][series]["scored"]==summary["series"][series]["scored"]
+receipt={"validation":"passed","validation_scope":"judgments_and_reward_model" if RM_RESULTS else "judgments_only","handoff_object_hashes_verified":handoff_checks,"reward_model":reward_validation,"validated_at":datetime.now(timezone.utc).isoformat(),"git_commit":GIT,"uv_lock_sha256":LOCK,"renderer_commits":RENDERERS,"renderer_counts":dict(renderer_counts),"distinct_selected":len(rows),"distinct_scored":sum(r["reward"] is not None for r in rows),"scored_splits":dict(Counter(r["split"] for r in rows if r["reward"] is not None)),"native_runs":len(native),"pinned_hf_runs":sum(bool(n.hf_manifest) for n in native),"retained_runs":len(legacy),"retained_source_run_ids":len(legacy_source_splits),"source_run_ids_crossing_splits":0,"completed_run_receipts":len(coverages),"restored_inputs":restored,"old_scored_rows_unchanged_in_recovery_backups":unchanged,"reconstructed_sample_keys":sorted(samples),"coverage":summary["coverage"]["series"],"canonical_root":ROOT,"expected_inventory":expected_inventory,"expected_inventory_sha256":hashlib.sha256(plan_raw).hexdigest(),"recovery_backup":AUDIT+"/originals"}
+fs.pipe(base+"/VALIDATION.json",json.dumps(receipt,allow_nan=False,indent=2).encode())
+if not RM_RESULTS:
+ fs.pipe(base+"/JUDGMENT_VALIDATION.json",json.dumps(receipt,allow_nan=False,indent=2).encode())
+assert sys.orig_argv[1]=="-c"
+fs.pipe(base+"/VALIDATION_SCRIPT.py",sys.orig_argv[2].encode())
+fs.pipe(base+"/SOURCE_INVENTORY.json",json.dumps({"native":[coverages[n.run]["run"] for n in native],"retained":legacy},allow_nan=False).encode())
+readme=fs.cat(base+"/README.md").decode()
+readme+="\n## Execution provenance and final coverage\n\nPipeline commit: \\x60"+GIT+"\\x60. uv.lock SHA256: \\x60"+LOCK+"\\x60.\n\n"
+readme+="Renderer hashes and retained commits: \\x60"+json.dumps(RENDERERS,sort_keys=True)+"\\x60.\n\n"
+readme+="See [VALIDATION.json](VALIDATION.json), [VALIDATION_SCRIPT.py](VALIDATION_SCRIPT.py), [SOURCE_INVENTORY.json](SOURCE_INVENTORY.json), [SERVING_MANIFEST.json](SERVING_MANIFEST.json), and [summary.json](summary.json). The source inventory, run coverage receipts and per-row source commits identify the exact scored snapshots.\n\n"
+readme+="| Series | Generated/retained traces | Scored | Coverage | Negative rate |\n|---|---:|---:|---:|---:|\n"
+for s in ("105","115","91"):
+ c=summary["coverage"]["series"][s]; d=summary["series"][s]
+ readme+=f"| {s} | {c['generated_traces']} | {c['scored']} | {c['scored_fraction']:.2%} | {d['negative_rate']:.2%} |\n"
+readme+="\nPer-run coverage, raw-attempt/conversation denominators, all arm distributions, error counts and positive reward by length are in summary.json. Shared series memberships overlap. Reward-model training metrics and checkpoints are recorded separately at "+(RM_RESULTS or "pending reward-model completion; this receipt validates judgments only")+".\n"
+if RM_RESULTS:
+ readme+="\n[Open reward-model results in Filer](https://filer.marina.oa.dev/#"+quote(RM_RESULTS,safe="")+").\n"
+readme+="\nReproduce statistics in a regional Iris CPU job from the pinned pipeline commit with python -m experiments.post_training.loop_rubric_judge.report --input s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/results-v1 --output <new-regional-report-root>. Exact native source commits are frozen in SOURCE_INVENTORY.json and the recorded inventory; use those pins rather than current archive heads for input reconstruction. The stored audit-native-resume/CONTROL_RM_SCRIPT.py, TREATMENT_RM_SCRIPT.py, CLOSURE_RM_SCRIPT.py and COMBINED_RM_SCRIPT.py at the experiment root demonstrate scoring the frozen native inventory; retained selection plans are pinned in the 08a inventory cited by per-run receipts. A fresh re-judging run requires a fresh output prefix and serving endpoints, and may vary with the judge. VALIDATION_SCRIPT.py reproduces the independent checks when its text is passed directly as the Python -c argument with --pipeline-commit and either --judgments-only or --reward-results. Native inventory and archived signals require SOURCE_ENV delivered as a file secret; never expose its contents. Source-region access must follow the applicable regional data policy.\n"
+readme+="\n### Arm distributions\n\n| Series/arm | Scored | Negative | Negative rate | Mean positive reward |\n|---|---:|---:|---:|---:|\n"
+for arm,d in sorted(summary["arms"].items()):
+ rate=f"{d['negative_rate']:.2%}" if d["scored"] else "n/a"
+ positive=f"{d['mean_positive_reward']:.4f}" if d["positive"] else "n/a"
+ readme+=f"| {arm} | {d['scored']} | {d['negative']} | {rate} | {positive} |\n"
+readme+="\n### Coverage by run\n\n| Run | Series memberships | Generated/retained | Scored | Coverage |\n|---|---|---:|---:|---:|\n"
+for run,c in sorted(summary["coverage"]["runs"].items()):
+ fraction=f"{c['scored_fraction']:.2%}" if c["scored_fraction"] is not None else "n/a"
+ readme+=f"| {run} | {','.join(c['series_memberships'])} | {c['generated_traces']} | {c['results'].get('scored',0)} | {fraction} |\n"
+readme+="\n### Positive rewards by generated length\n\n| Series | Tokens (lower inclusive, upper exclusive) | Scored | Negative | Mean positive reward |\n|---|---|---:|---:|---:|\n"
+for series,d in sorted(summary["series"].items()):
+ for b in d["length_bins"]:
+  positive=f"{b['mean_positive_reward']:.4f}" if b["mean_positive_reward"] is not None else "n/a"
+  upper=str(b["upper"]) if b["upper"] is not None else "unbounded"
+  readme+=f"| {series} | {b['lower']}–{upper} | {b['scored']} | {b['negative']} | {positive} |\n"
+fs.pipe(base+"/README.md",readme.replace("\\x60",chr(96)).encode())
+print(json.dumps(receipt,allow_nan=False),flush=True)
