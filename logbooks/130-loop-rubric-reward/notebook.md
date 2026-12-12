@@ -478,3 +478,14 @@ Registered retry root: `/benfeuer/loop-rubric-judge-publish-hf-v2`, same CPU8/32
 The service-key job v2 uploaded and verified all three models, then made every model public and completed anonymous file/card/license readbacks. Published revisions: 0.8B `7985b4a71f0623dded7f247b169e51ec7c8f5182`; 2B `37777043a633a688f51c238b2ce364bbead83e0f`; 4B `b06c9a741eef2566d5fc97d3f714b8300e720b56`. Separate anonymous metadata reads from the submitter also confirmed all three repositories public at those exact revisions.
 
 V2 then failed at collection creation with private=True, receiving HTTP403. The requested final collection is public, so registered metadata-only retry `/benfeuer/loop-rubric-judge-publish-hf-v3` creates it public directly, using the same explicit service key. It reads existing public model/tokenizer metadata and regional source completion receipts to reverify cards/licenses/config/provenance and weight metadata hashes. It neither uploads model files nor downloads weights again. CPU4/16GiB/32GiB disk, interactive rno2a, no GPU or artificial timeout. If public collection creation is denied too, the service credential needs collection-write permission; no alternative credential or namespace is substituted.
+
+
+### 2026-12-12 19:49 UTC — public collection permission denied
+
+The metadata-only v3 job, from source `f35e8bc428`, also received HTTP403 when creating the requested public open-athena collection directly. Its official wait was collected. This is a collection permission limit on the service credential/account, not a model-upload failure. No credential or namespace fallback was attempted. The coordinator was asked to enable collection-write access for the established service account/token or provide an approved service-writable collection. The existing public model repositories are:
+
+- [0.8B](https://huggingface.co/open-athena/loop-rubric-reward-qwen-0.8b-2026.12), revision `7985b4a71f0623dded7f247b169e51ec7c8f5182`.
+- [2B, recommended](https://huggingface.co/open-athena/loop-rubric-reward-qwen-2b-2026.12), revision `37777043a633a688f51c238b2ce364bbead83e0f`.
+- [4B](https://huggingface.co/open-athena/loop-rubric-reward-qwen-4b-2026.12), revision `b06c9a741eef2566d5fc97d3f714b8300e720b56`.
+
+An independent anonymous HTTP readback on the submitter confirmed each repository is public and each exact README, official root LICENSE and generation config matches the reviewed release. Required research and responsible-use paragraphs, OpenMDW metadata and license hash passed for all three. The source data was described in the cards without uploading traces. Collection publication and its final receipt remain pending permission; model cross-links can be published now without inventing a collection URL.
