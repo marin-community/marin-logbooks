@@ -168,7 +168,7 @@ HF offers Apache-2.0 dense [2B](https://huggingface.co/Qwen/Qwen3.5-2B), [4B](ht
 
 Stage model weights only inside rno2a CPU jobs, directly from immutable HF revisions into regional S3. Verify permissive license, dense architecture, tokenizer identity against the 0.8B reference, and the frozen catalog hash. GPU memory probes at the full cap precede training. Exact job identities/source revisions and measured memory/cost will be appended after submission and completion.
 
-## Current decision
+## Initial decision before the size sweep
 
 Retain the validated 0.8B baseline and its immutable data. Larger-model quality and cost are unmeasured. Do not choose a size or launch a full 71-run fit before the controlled sweep evidence is available. No Marin contribution PR is part of this archive publication.
 
@@ -323,6 +323,6 @@ Overall negative recall gains 0.684 percentage points, while clean recall falls 
 
 ### Retrospective teacher-deployment finding
 
-The original native data-parallel fleet attempt `/benfeuer/loop-rubric-judge-glm-full` failed before serving under vLLM0.34: global FP8 MoE sharding at TP8/DP16 produced a gate/up width of16, incompatible with the model’s128-element quantization blocks. The single TP8 smoke server worked. The selected deployment therefore used16 independent single-task TP8 roots, eight H100s each, with distinct endpoints and deterministic trace-key routing. The failing fleet was terminal before replacement, keeping the maximum at128 H100s. Published correction/source: [1758eeca3a](https://github.com/marin-community/marin/commit/1758eeca3a). The failed root’s execution/source bundle remains identified by Iris; no unverified source commit is assigned to that attempt here. No rubric or eager-execution variant was introduced. The upstream breakable-graph/Torch-mode clarification above still applies.
+The original native data-parallel fleet attempt `/benfeuer/loop-rubric-judge-glm-full` failed before serving under vLLM 0.34: global FP8 MoE sharding at TP8/DP16 produced a gate/up width of 16, incompatible with the model’s 128-element quantization blocks. The single TP8 smoke server worked. The selected deployment therefore used 16 independent single-task TP8 roots, eight H100s each, with distinct endpoints and deterministic trace-key routing. The failing fleet was terminal before replacement, keeping the maximum at 128 H100s. Published correction/source: [1758eeca3a](https://github.com/marin-community/marin/commit/1758eeca3a). The failed root’s execution/source bundle remains identified by Iris; no unverified source commit is assigned to that attempt here. No rubric or eager-execution variant was introduced. The upstream breakable-graph/Torch-mode clarification above still applies.
 
 Fleet inventory: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/results-v1/SERVING_MANIFEST.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Fresults-v1%2FSERVING_MANIFEST.json)).
