@@ -298,6 +298,45 @@ kept separate from the index's review. The source-fingerprint test failure in
 broad validation was caused by changing the checkout revision during validation;
 a stable-checkout rerun passed. Subsequent validation keeps the revision stable.
 
+### 2026-12-12 17:30 UTC — Qualify the training gang
+
+Published source c20946e0b2f828be3374cc20f8e82ed9bfc9bfbb was submitted with
+`bash logbooks/134-snowball-sft-scaling/launch.sh smoke 1000`, after loading the
+established secrets file. Root `/benfeuer/sftscale134-smoke-n1000-v1` runs in
+cw-rno2a at interactive priority with no timeout. Its root and dispatch each
+request CPU 2 / 4 GB RAM / 8 GB disk; the training gang requests 16 nodes of
+8 H100, CPU 64, 512 GB RAM and 500 GB disk per node. These are provisional
+qualification requests. No other GPU stage overlaps the 128 H100 gang.
+The smoke run performs two updates from the verified initializer and saves its
+own permanent checkpoint; it is excluded from the scaling fit. Production
+requests will use measured training peaks.
+
+The 1000-trace tokenizer succeeded at 17:24 UTC. The remaining four CPU-only
+tokenizations were registered and submitted at this same source revision with
+`launch.sh tokenize 3162`, `10000`, `31623` and `94334`. Each root requests
+CPU 2 / 4 GB RAM / 8 GB disk; each tokenizer worker requests CPU 2 / 8 GB RAM /
+8 GB disk. They share no GPU allocation.
+
+A narrow clean-main comparison reproduces all four host shell/copy failures
+from functional validation (4 failed, 5 passed). With implicit HF credentials
+disabled, the evaluation retry/configuration tests pass on clean main. The
+branch's earlier four HF failures reported an expired cached credential; the
+matching credential-free branch rerun passed all four tests in 27.08 seconds. No change to the evaluation
+library is part of this archive. The archive-only workflow deletions account
+for the twelve CI-selection fixture failures.
+
+### 2026-12-12 17:32 UTC — Repair optimizer registration at the remote boundary
+
+Smoke v1 failed in the CPU dispatch before any training GPU allocation:
+`OptimizerConfig` could not find `sftscale134_exp1_muonh`. The entrypoint was
+serialized from `__main__`; an otherwise unused side-effect import did not
+establish the custom registry in the fresh remote interpreter. Reference the
+archived optimizer class directly when deriving its registered name, so callable
+serialization carries that import dependency. This preserves every optimizer
+value. The serialized configuration function decoded all five arms in a fresh
+interpreter with the archived optimizer and LR 5e-5. Submit the newly registered
+smoke root with suffix v2. No model quality result exists.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result

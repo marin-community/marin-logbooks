@@ -26,7 +26,9 @@ case "$stage" in
       -- python -m experiments.post_training.sft_scaling import
     ;;
   tokenize|smoke|train)
-    uv run iris "${common[@]}" --job-name "sftscale134-$stage-n$traces-v1" --tracking-category sft \
+    launch_version=v1
+    if [[ "$stage" == smoke ]]; then launch_version=v2; fi
+    uv run iris "${common[@]}" --job-name "sftscale134-$stage-n$traces-$launch_version" --tracking-category sft \
       --description "Snowball #134 $stage, $traces nested traces, archived Exp1 settings" \
       --cpu 2 --memory 4GB --disk 8GB --extra cpu \
       -e MARIN_PREFIX "$prefix" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \

@@ -35,7 +35,7 @@ from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
 from experiments.post_training.long_loop.sft_runtime.export_writer import ExportConfig, export_weights
 from experiments.post_training.long_loop.sft_runtime.import_hf import ImportConfig, convert
 from experiments.post_training.long_loop.sft_runtime.model import GrugModelConfig, Transformer
-from experiments.post_training.long_loop.sft_runtime.optimizer import GrugMoeMuonHConfig  # noqa: F401
+from experiments.post_training.long_loop.sft_runtime.optimizer import GrugMoeMuonHConfig
 from experiments.post_training.long_loop.sft_runtime.train import GrugRunConfig, run_grug
 
 INPUTS = "s3://marin-rno2a/marin/experiments/sftscale134/inputs-v1"
@@ -93,7 +93,7 @@ def training_config(traces: int, cache: str, *, stop_after: int | None = None) -
     steps = math.ceil(traces / 200)
     label = f"sftscale134-n{traces}" if stop_after is None else f"sftscale134-smoke-n{traces}"
     root = f"{OUTPUTS}/{label}"
-    recipe["optimizer"]["type"] = "sftscale134_exp1_muonh"
+    recipe["optimizer"]["type"] = GrugMoeMuonHConfig.get_choice_name(GrugMoeMuonHConfig)
     recipe["stop_after_steps"] = steps if stop_after is None else stop_after
     recipe["resources"].update(replicas=16, ram="512GB", target_cluster=None)
     # Per-task requests are provisional for the first two-update memory measurement.
