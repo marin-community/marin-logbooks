@@ -11,11 +11,14 @@ from pathlib import Path
 import draccus
 import equinox as eqx
 import jax
+import numpy as np
 import yaml
 from fray.types import ResourceConfig
 from levanter.data.text.datasets import DatasetComponent, LmDataConfig, UrlDatasetSourceConfig
 from levanter.data.text.formats import ChatLmDatasetFormat
 from levanter.distributed import DistributedConfig
+from levanter.store.cache import TreeCache
+from levanter.utils.thread_utils import blocking_wait
 from marin.execution.lazy import OUT, ArtifactStep, apply, lower
 from marin.execution.remote import remote
 from marin.execution.step_runner import StepRunner
@@ -135,10 +138,23 @@ def train(*, output: str, traces: int, cache: str, stop_after: int | None) -> No
         raise ValueError("Incomplete 10/05 initializer parity proof")
     config = training_config(traces, cache, stop_after=stop_after)
     stats = read_tokenized_cache_stats(cache, "train")
+    token_cache = TreeCache.load(
+        f"{cache}/train",
+        {"input_ids": np.zeros(0, dtype=np.int32), "assistant_masks": np.zeros(0, dtype=np.bool_)},
+    )
+    assistant_tokens = 0
+    chunk_size = 1024 * 1024
+    for offset in range(0, stats.total_tokens, chunk_size):
+        masks = blocking_wait(
+            token_cache.get_flat_field_batch("assistant_masks", [offset], min(chunk_size, stats.total_tokens - offset))
+        )
+        assistant_tokens += int(np.count_nonzero(masks[0]))
     record = {
         "config": draccus.encode(config),
         "raw_cache_tokens": stats.total_tokens,
         "cache_traces": stats.total_elements,
+        "assistant_loss_tokens": assistant_tokens,
+        "assistant_loss_fraction": assistant_tokens / stats.total_tokens,
         "scheduled_positions": config.stop_after_steps * 256 * 262144,
         "scheduled_positions_per_trace": config.stop_after_steps * 256 * 262144 / traces,
         "nominal_token_passes": config.stop_after_steps * 256 * 262144 / stats.total_tokens,

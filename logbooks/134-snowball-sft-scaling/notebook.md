@@ -53,7 +53,7 @@ weights stay outside Git and the Mac.
 The original [Exp1 SFT YAML](https://github.com/marin-community/marin/blob/9662fdba02896ffb03fd21066c1750b363e78cb6/experiments/post_training/long_loop/specs/sft.yaml)
 uses MuonH (not the current OpenThoughts smoke preset's Adam), LR and Adam LR
 5e-5, beta1 0.9062, beta2 0.95, epsilon 3.8339433005718795e-15, momentum
-0.95, Nesterov, five quintic steps, Muon epsilon 1e-8, no clipping or decay,
+0.95, Nesterov, five quintic steps, Muon epsilon 1e-8, no gradient clipping or weight decay,
 linear LR schedule with floor 0.1, zero warmup, global batch 256, context 262144,
 capacity factor 1.0, BF16 compute/weights, z-loss 1e-4, special-token multiplier
 5.656854249492381, gradient accumulation 8. Its 746 updates used a 4750-step
@@ -82,11 +82,6 @@ uv run iris --cluster=marin job run --job-name sftscale134-prepare-v1 \
 ```
 
 Source revision, job identity and observed results will be appended after launch.
-
-## Final decision
-
-Pending training, matched Harbor evaluation, and the final fit. No scaling
-result is claimed from existing OT-Agent or historical Snowball scores.
 
 ### 2026-12-12 16:52 UTC — Bound transfer parallelism and retain SFT token rows
 
@@ -132,12 +127,76 @@ are a separate recipe and are outside this scaling series.
 
 The training graph dry-run resolves input adoption, one subset's chat-token cache,
 and the two-update memory smoke in dependency order. The 1000 and 100000-trace
-training configs decode with original optimizer values, context262144, batch256,
-GA8, CP8 and EP1. Training uses16 nodes ×8H100 (128 total), with provisional
-512GB host RAM/node for the memory smoke. Production requests will follow that
+training configs decode with original optimizer values, context 262144, batch 256,
+GA 8, CP 8 and EP 1. Training uses 16 nodes × 8 H100 (128 total), with provisional
+512 GB host RAM/node for the memory smoke. Production requests will follow that
 measurement. No training job is launched yet.
 
-Preparation v2 source is e0710a4ca0; its streamed model shards measured31–47MiB/s
-per stream at the first heartbeat. Peak worker RSS measured by Finelog was6323MiB
-at16:54UTC (cw-rno2a, attempt0). v1's peak was490MiB. Both measurements are from
+Preparation v2 source is e0710a4ca0; its streamed model shards measured 31–47 MiB/s
+per stream at the first heartbeat. Peak worker RSS measured by Finelog was 6323 MiB
+at 16:54 UTC (cw-rno2a, attempt0). v1's peak was 490 MiB. Both measurements are from
 `iris.task` through the federated `marin-cw` view; forwarding may lag.
+
+### 2026-12-12 17:06 UTC — Freeze analysis and evaluation controls
+
+The complete campaign code/configs through source d84c0b4294 are published.
+The archive is derived from Marin 6206e862, with the original Exp1 training,
+optimizer and export sources retained explicitly. Local resolved training
+configs and graph dry-run pass. Mechanical lint passes. A synthetic numerical
+check recovered a known 14.8 pp/decade line, produced zero held-out-size error
+within floating-point precision, and refused to fit an incomplete trial grid.
+These are validation results, not model-performance measurements.
+
+Three repetitions are averaged within each task, then tasks are averaged with
+equal weight. The analysis resamples tasks 10000 times, paired across model
+sizes, retaining all repetitions of a drawn task; intervals are percentile
+95% CIs. The zero-trace base is excluded from log regression. Missing outcomes
+remain null, with coverage and assigned-score bounds reported. The primary
+fit requires the complete frozen task × repetition × model grid. Infrastructure
+absence is never imputed as model failure. Model-side failures follow the
+pinned Harbor taxonomy. CIs omit training-seed and subset-seed uncertainty.
+
+The predeclared strong-replication criteria assess log-linear form and positive
+slope, rather than equality to an OT-Agent slope. R² >= 0.9 is stricter than
+the OT-Agent TB2 reference (0.86–0.87), so report the continuous metrics alongside
+that label. OT-Agent's #132 reference averages intermediate checkpoints; this
+campaign evaluates fixed endpoints. The comparison is descriptive.
+
+The one-update-per-200-traces budget was chosen before scores to give the 1k
+arm five optimizer updates and keep the 100k arm within Exp1's observed update
+count. This is a fixed scheduled-position recipe, with <=1.21% rounding, not
+a claim of equal epochs or assistant-loss tokens. Cache token totals, loss-mask
+counts and effective passes must accompany the final curve.
+
+Harbor plans validate for SWE-100 and TB2.0 plus BFCL and AIME controls, all
+under Terminus-2 2.0.0 and the source hash in `eval-pins.json`. One shared
+8-H100 policy serves the four datasets sequentially. Every dataset has three
+trials/task, 32 concurrent sandboxes, temperature 0.7, 65536 context and 16384
+output tokens/turn, with context summarization enabled. Compilation and CUDA
+graphs use the pinned serving runtime defaults. Dataset-specific task deadlines
+remain part of the benchmark; no job lifetime cap is added.
+
+`evaluate.py` runs the existing evaluation graph inside a known Iris root name
+so it can be registered before submission. It avoids generating a second root
+with an unregistered random name. All live records remain in Reno S3. Local
+planner validation used a temporary local records prefix to avoid obtaining
+additional storage credentials. The established read key is bound as HF_TOKEN;
+the coordinator confirmed the existing generic Daytona key belongs to the eval
+account. Submission uses the launcher's named secret binding, without recording
+key values. The read-only inventory observed zero active sandboxes and room for
+32 under the eval quota, using owner-recorded limits; other users share quota.
+
+`freeze_cohorts.py` froze 100 SWE tasks, 89 TB2.0 tasks, 123 BFCL tasks and
+60 AIME tasks: 1116 assignments/model at three trials each. The AIME registry
+resolved to laude-institute/harbor-datasets@414014c23ce4d32128073d12b057252c918cccf4.
+`cohorts.json` and `task-pins.json` carry every identity and content hash.
+The eval coordinator checks these pins afresh before serving any model.
+Retain each run's Harbor lock and task/snapshot identity evidence, compare
+them before admitting its scores, and record the full published source SHA
+with every launch. No claim of environment identity follows from a dataset
+version string alone.
+
+## Final decision
+
+Pending training, matched Harbor evaluation and final fit. No scaling result
+is claimed from existing OT-Agent or historical Snowball scores.

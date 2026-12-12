@@ -1,0 +1,2278 @@
+{
+  "aime": {
+    "dataset": {
+      "name": "aime",
+      "version": "1.0",
+      "overwrite": false
+    },
+    "tasks": [
+      {
+        "task_id": "aime_60",
+        "content_hash": "4964fca58a637615d7f39ae1df710e5d94cb52e91f674e1137138832a9f6de66",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_61",
+        "content_hash": "6aa737a04a50962b908addddab54aa3dd7bc3f1d3535fdc6403e4d2d02f6e18e",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_62",
+        "content_hash": "130ad72156077f9abd2ca13cd3a2b63c5509eaafd5dd39bce3b3450d5ea02086",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_63",
+        "content_hash": "e9488c675470c3177dbb058f6c202089de42fd1464e8b4a1e51e39969fb178b6",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_64",
+        "content_hash": "8ef1339461f32d4e768ed9ca68f3cc07fc018771357b81f6d4d1e49d51b9f154",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_65",
+        "content_hash": "a798b68b3204c36e22292ed3fd49eb79cc8838ffb5f8140599e38f477e67e8b4",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_66",
+        "content_hash": "27d01111ca12b6303a4c9adcb6405d867a6ced496ef531d3ba5c477d0943276c",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_67",
+        "content_hash": "a4c70865762252caed0e4683f97a9c01857eca7545efc3d37c255b14dae4a32a",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_68",
+        "content_hash": "c0bd2dc9d49100e1f3a2b6f341f538cc9a1293ac214d5c174dbcf04475186e9d",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_69",
+        "content_hash": "6316c68354b4e65ee95f81260b5740a6722f5a28683551a65e29bf48dafee183",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_70",
+        "content_hash": "a0eef870092105c14e9b7d41ce51f80d7fb1ba318625f6ae268603b49f68fc9c",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_71",
+        "content_hash": "d12444addb3d059a917940284d22f45095aaba67f496f62965b1e6d4d9df4933",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_72",
+        "content_hash": "1edcc7a242cec91a3a5e89da8b67002e17c0d870b54331e6bda1635c2d93a529",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_73",
+        "content_hash": "89dce37af9ccaa12564d0baea13afc677ff97247dae3def239e3daeda340b7e2",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_74",
+        "content_hash": "92f8fc781b529ff961301a85cb916f816088b4e464d41ead0a7bed62dd2bc243",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_75",
+        "content_hash": "6fc4a074a3e398ee4e567ee49d65490e484bc2b66b94744f6ef6e70fefb1ee0f",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_76",
+        "content_hash": "152ca547b297f47be94fd5f96286bcc4fda07a988a4ba377741767b0d81fee0c",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_77",
+        "content_hash": "361fc2af0f988a385ccc6c5fd3b4f319a93c0003c482a4561d37541d589a7073",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_78",
+        "content_hash": "ad09edcf0553d5de715c0749677bb7ba54a27810dbe7cf9da26635c5d2b8160e",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_79",
+        "content_hash": "9accb386ac8c2179107f5514f8c8e969e7c26d65bf6f15d58100202050013bb2",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_80",
+        "content_hash": "e98a0e5661557c9de0c3297af9369357630ce513cad23770f69173d7f49d4140",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_81",
+        "content_hash": "999fa46268ada37f4799481e1eb3a7f3e5e8edfa7107bb9aac2ff441bfe275c7",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_82",
+        "content_hash": "4a7e9083b24581f509836120292f3663969e2d6e0b0d9b5358ad6a18ce809433",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_83",
+        "content_hash": "777f0708c2bcb068f5392a924c1e930bbd10aa7a79bc4db14344185a3af4e1a0",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_84",
+        "content_hash": "0aa44f709596ec55903368e5832420868ba4cbd20f9431b50aadb5d8d21ca741",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_85",
+        "content_hash": "1e46b69b696d04af2d46c1f496a3d0fc1f84dc357b956a39018bb8cda96dee95",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_86",
+        "content_hash": "2f4eabe1d31ee9437903dce03bb34d859239fe6852bfecf87c74c279d72a95d6",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_87",
+        "content_hash": "02a219b5c58f0e79b0216da3858640c34049984b6e314947acc96c026ca19e16",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_88",
+        "content_hash": "5376638e72a9f6fafaad44d0199222a609bd8d25cd03a8e6ab80487c09e344ca",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_89",
+        "content_hash": "1ce2762acd2a3f5b072025f416b6779efd47063f78552c89841b6414a14e91f2",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-1",
+        "content_hash": "85566e7ad5c25c828deff6c707dd773bd7d887a7fa491ed80d92ad0125ebc81b",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-10",
+        "content_hash": "7842322d4aa8a752df6942e8a6f37588dcdd7c87784f80521559980f58dced6e",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-11",
+        "content_hash": "1770c61ed2ed0909bdc2ec75ac05cec08724932a73b4c457acd268d8e229f416",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-12",
+        "content_hash": "dd85dbfbc30d5357873d020c39df82c65a2ab3029570fb192ea837ac48303da4",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-13",
+        "content_hash": "a66cd6dac10111305e70d323d4f54dc73cc682b7c85d0b510aa430b02bc030d4",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-14",
+        "content_hash": "b57d5098c0763d04dc9de23b9739383599cd7c489d9cdae104bf41e198ecd0a0",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-15",
+        "content_hash": "fdbdc7b1f6d1228b48435bbfc9196bf667963e642dcbf3851ffa8bf160faadbd",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-2",
+        "content_hash": "085435cc2ed806f9ec7de36e652a9e8a99487f612f03c8d8fb84aa9d0171f93b",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-3",
+        "content_hash": "b650a0625ca8531e31262bc3494d6851baf51ae5fa6d4399602580619fc91732",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-4",
+        "content_hash": "8f7380faca130d1407e9b79288a503d4c6a95df8a32bc0f97c56c9e6571b8111",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-5",
+        "content_hash": "0468a0f6ea4d531ca695f505abb572da655f9b8222c624e64aca20d07f7d94ac",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-6",
+        "content_hash": "0ea952e65c89b7b255bc5cba8fac4cf0de0a239b263f9c225df76e9da330bfbd",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-7",
+        "content_hash": "23e20452702d4e2e304a88d2f4b31b5ac36942070c4525ad046adffb243cd83f",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-8",
+        "content_hash": "c37552f4a0d15f6d93049ecc70dd85a6f716042ad6e1994f85b51b21c798f1fa",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_i-9",
+        "content_hash": "64c6437176c67c7df4229b5b747f453828ff6ab1d037ee745ff50053d0593f87",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-1",
+        "content_hash": "0652d1fbc0a8d1fbcb9e0f6b1cdd7009b73fb60f6340257348fd829969155492",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-10",
+        "content_hash": "60bc62cce3058c0a7849cc65bad1418c2835e22fc5e1a480d0d8b9d03dac9bca",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-11",
+        "content_hash": "c933a9361c615da3d48fd5ff1e1c25cd573b8db4ebe2ef39d05e5484fb2e4e55",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-12",
+        "content_hash": "906c9b875b00a5b6a5013b2d93d04ba192cb8f25c60078d3f2fb0b5a2d149f6d",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-13",
+        "content_hash": "b6506ce65389ace4a16f8809785f0b5c65fe1413c520e46edb92efe4b209b9d8",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-14",
+        "content_hash": "320db9ecc09041a59b7640d6a347a91317c04583d0d61671a4c977406fa3e92e",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-15",
+        "content_hash": "e4d00547cf04e22ee68387927d0302aece7e5e4af96c0686cd9454686b45bbc1",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-2",
+        "content_hash": "cb1d5d03359a81f5463ac2b3dd820b21b9e52c74979e3ca192b9e620cd3d0d6c",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-3",
+        "content_hash": "1fcedc86930a4687d11a490efeb6d363f6e72a1cdb738a33bf9dba247cb1e57d",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-4",
+        "content_hash": "eb661ee548c0721566f0b902747d595cbd0f87309612d0165fcd7c40287c2f9f",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-5",
+        "content_hash": "cfa427afc728419d314b9eb46c952813f63207cd4e746348ef22e3aeb1d9c4d2",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-6",
+        "content_hash": "53630f28ec1fe387cd7c2bce378db0c730fe808790bc8d09b4c19f6373bec430",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-7",
+        "content_hash": "a589918e05630328d0dded918afcf1566680d0eb69d40d6f70cdaa59b8474280",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-8",
+        "content_hash": "1bb74a9a4437261e9b3c6d91593b9bd1c205cf87cf6a58646ee4f2e70f1f726e",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      },
+      {
+        "task_id": "aime_ii-9",
+        "content_hash": "243f7b1605c7d0259d5dae2cc493dd24189eb5ec6d082d4534b708ebbe7825e5",
+        "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+        "git_commit_id": "414014c23ce4d32128073d12b057252c918cccf4"
+      }
+    ],
+    "count": 60,
+    "trials_per_task": 3
+  },
+  "bfcl": {
+    "dataset": {
+      "name": "hf://DCAgent2/bfcl-parity",
+      "ref": "c43075f07c969fa30658d28f7f48c3bc9f2b02b2",
+      "overwrite": false
+    },
+    "tasks": [
+      {
+        "task_id": "bfcl-irrelevance-103",
+        "content_hash": "9dce6834ddfecf468469da7cda80563273a6ef3f6abe3ef21cc098b68567f673",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-irrelevance-123",
+        "content_hash": "81dc6a1e6fa64d35992d8a517553206ec5bd63212e4e0b0b935fcbb6b1a166a8",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-irrelevance-13",
+        "content_hash": "e4b82121053e1c9d1bcb98f6ffce2e3cd19b81c0f49d70f51eba067dd8988e8c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-irrelevance-15",
+        "content_hash": "a2944e68e543754f98a25f2e467586a9904f9886e94243922ac7019f9bee802a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-irrelevance-154",
+        "content_hash": "28a36cd5998ef3b62e928556808cddce6f0f40cb95d5c07ed228eedce8d46fef",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-irrelevance-161",
+        "content_hash": "92b679a4d209d22f96b41c74d0c7ef26bb4d60d4bf708c52515d454d4f817fa2",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-irrelevance-3",
+        "content_hash": "b7af10ede2034e4227c91dfe160585510b34926ae080ed520d2fd5f8586dff31",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-irrelevance-53",
+        "content_hash": "fd9b282b772e739eb8ef9ef842da95a31b1b24f0c3e2742c4709bab68030f761",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-103-3-0",
+        "content_hash": "bbd368d21c193c25bf304edfe30e4cd2e18e94acb69f6b27d239bf19f130bb09",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-122-9-2",
+        "content_hash": "ba4779ace87f1e9a1c9d17bab96ed12411622764e9b2e5f0feba4c78c67f5ab2",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-125-11-0",
+        "content_hash": "ad01f720f2a5dc5027362418a2140609a00cd6b35b196c1d50ab1ee61f69c076",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-127-11-2",
+        "content_hash": "d383759eafd414df5b6afd2f9f462ebe3d43c97dd63c0a71ac81ea14432fe448",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-179-30-0",
+        "content_hash": "97827866bbe4e754588c08aa4c93ac5f03d3a78c4e6f5efd441390175cd15a25",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-184-31-3",
+        "content_hash": "0262b3255fc1f6e21561f95858af95bf4197fc6b0bbb5a31de7ee3c85ec8576d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-192-32-5",
+        "content_hash": "13bf031386089da8c8edf218eb35971693dc7e24e7a490b4fc7b7390163cd137",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-281-63-0",
+        "content_hash": "75db44dcb943954e3ea87bbf259c942619dd2cecccad61ca9236b5e1e09f851f",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-3-0-3",
+        "content_hash": "e45c53efe047d1e84885d70e9a95b1c87b71c47e67df305aeb184a4db9488f6a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-300-74-0",
+        "content_hash": "19e4b7b7d5473abea6ad66422618a9e4933c31d78b9b7b7745d00c8e2e2dc8d0",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-312-76-10",
+        "content_hash": "e0fea4c790f8b23c4b4117f4a1f9843a16f260fb55e8ff1eea3e944400fee672",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-354-81-15",
+        "content_hash": "69bdbea05ad16a9f8a1f75252a8df0e1377fa2b074b2381b532ef6ccfc1cb074",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-485-139-0",
+        "content_hash": "96e331b9fe84f7f0ca9a69a96db2defd1787fb9ed066469fb24b897447888e81",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-488-141-1",
+        "content_hash": "827f2086ca0380a0f49c51b22c64426488676754ecd6118e4296f15e961db8e8",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-511-151-0",
+        "content_hash": "b70b120dd32360c086545931dceb0af5f7e6fd2fe4c3f671f8eb872bcfad6b14",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-564-172-5",
+        "content_hash": "b238dcffbb8eadbf6f0e633602b7e6e44f2bfed8a1419616d4ff6f145012af41",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-600-193-2",
+        "content_hash": "4895983b13a4bf45e059ad21a9d89717f69988e7107952f59536e722b0d2bf55",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-615-195-3",
+        "content_hash": "691f50d4401eb0440eefa254a24eb41d230e8c738d1d357f6caaf26ed554d47b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-641-203-1",
+        "content_hash": "89967e5aec9bdefbbd7095365beb4e69baba48d18b20e8818568d91399799321",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-642-203-2",
+        "content_hash": "0882216cd3e7b468d3eb745cd374b68b484b56044b285e549d06cf462f6628b9",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-653-206-2",
+        "content_hash": "6bd0ad38256d38bf935d0487f7d7324adff34feef95b338c00274ee1815aee91",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-698-227-1",
+        "content_hash": "4b8aff481b3cab766ea412f8b8502cf27982f6d0aa0f57b9e344ec97b382381b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-721-239-0",
+        "content_hash": "1dc47057f54686353d33ff27e6ae43480fcb635ed0576131ab1ceff1a65e2cec",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-745-256-0",
+        "content_hash": "2b43e151c5b67fa19970296cad92c01451327108899c506cdea3a63c7a999bff",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-759-270-0",
+        "content_hash": "f12174178adb0954a97764c375e78595198194899ed794b446eb0bc1c627b278",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-778-287-0",
+        "content_hash": "4b2eb99cbb3ab5a8d8770754cc6f759c78cd4fd8b0a0739ee2ef8339c9520147",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-781-290-0",
+        "content_hash": "4cc7a4edbb8d20e87b90ab12eb84884fb88286361f97437cd2830e191d397d25",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-799-305-3",
+        "content_hash": "c8b792e51c06e331dc5acaf91374e689a1c7c7916a9ead25ef38181cdcb86cdb",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-irrelevance-844-334-0",
+        "content_hash": "dae066348403d656c7398df47e2e53b90b3f175d37d365207d3c32ec7a4fd297",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-13-4-5",
+        "content_hash": "d76aa8f3e5ecc35e65459ecab1c41da71fa7fb94fb5ff5a3335993ccb9818e1f",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-134-51-0",
+        "content_hash": "51e380c64e69ee971010e6c6361631c72fa679bd78d9e4c1c3aa789498874ae6",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-179-75-1",
+        "content_hash": "a4f60697ede038d2c25d9b13b4c361b1201cd1391ce7a191da78a43c87e25cea",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-196-88-0",
+        "content_hash": "5e028de103f449750cd07e97328ad29617e583b7795e20496941c303b0b30d8c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-198-90-0",
+        "content_hash": "90e0333e045ff5d20ffe8c135c2fba88e3cc1be43cae28d4fd598f6f286e3f07",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-220-94-2",
+        "content_hash": "4530b98e24268191937059132fab2da45e1a4355e707facdfcff8a608960d884",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-229-103-0",
+        "content_hash": "b5541cde0c3cd395649e754cb495f36bfac5daf6a79d98174d332b2662d955a6",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-236-106-2",
+        "content_hash": "938f4550e1a37a6258e0f05dbe14cc4c4dc8f5fcb8fbf03f0d8c2f58f995915c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-239-107-0",
+        "content_hash": "54aad8bec5e71cde04c34215f303354ec4d305517d584dfe9c0cb0c6e453446a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-280-128-3",
+        "content_hash": "dd693bcb6726dadc8c9f3c34c572b19ba9b6bd9679ae7cbeee9c2fd955d77128",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-337-133-1",
+        "content_hash": "af023c66d035fd6d3ea54f45025ed5a5d52772e35bf0a058cd6213641c1f8ceb",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-344-133-8",
+        "content_hash": "2abd19dfdf140fefc93f74877698156a039b6edb4d9f6a402a77547e92d823a1",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-350-133-14",
+        "content_hash": "cb29a3642b0521a86990b24c0bced293b70d62eec06a376a6832a19df606759e",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-404-140-0",
+        "content_hash": "755a61f3f54142b91a902bc27c7733ee131de7301d2cb559a9fef2804e3fe815",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-437-142-3",
+        "content_hash": "5687b7a34e967a33816fda8fa425dcdc81299943754e6ffa1435a6168bcc3f23",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-447-144-7",
+        "content_hash": "e2162ebc3723e457be57ec1ba07b09692a26286223adc5b59a0ad2777b245bb7",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-470-145-21",
+        "content_hash": "4a3e83ed1815a9b879ae0d8c246c12a123f53d2d8859dbdcdddb78f3b9e34a9c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-48-18-3",
+        "content_hash": "170c6d2421334683faff7172480c367d43c8df2b6c133275d870b6bfd211152d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-538-152-0",
+        "content_hash": "8e19141c16fe4ff72af31f2708c7860b488ccbb720ac4a56c0d6a46a6826d704",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-563-155-3",
+        "content_hash": "9783ec8ef4f59f434c38e395beaa63325d5d7d492c96ea57909e0dfc1ca1696a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-584-157-5",
+        "content_hash": "10de3f84c487e8d5dae029e6b1e54add7a1bc90daec8a87d7bbb280bb7fc5045",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-591-157-12",
+        "content_hash": "d8de1f7674b6115ec9b998defbf7fe0cfe4d62ab843beb6f2b20c11eb9e78778",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-671-162-13",
+        "content_hash": "8f78d284f911b5577034389b8c71e8aac5e977fc49e3e7cf9a48e9d765842f0f",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-678-163-3",
+        "content_hash": "86e7c9844bf1c2f13b297c12d10e981831c6b3cec35d6bf7e38bae2e6c44943b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-685-164-1",
+        "content_hash": "40e89089c53aac15e7424b43074a50111345cb1143f66ab3adedf60d70273ce7",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-705-164-21",
+        "content_hash": "e3d248dc7453bf0e8250cd406673c081bde075e484a7a05f86b6c7a5c699f078",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-712-164-28",
+        "content_hash": "83aade88f9a23e27271aab873d7cca5e8202d21cc6fc67661ae2ec90f1ca6db5",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-717-165-4",
+        "content_hash": "dc6caf5be0cbdf328ba6f5dc5bbbf4666a4c70c9eaf6f596c5e1a13814353b06",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-723-165-10",
+        "content_hash": "d174dc5529a11a2cb355aa50a5f7e75e3fe7781750b49cf0c250f89e166b813c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-733-167-4",
+        "content_hash": "a1894e42238e356c8252e11ad284d66066fc470d4bbfcc199c637da6b758e2f8",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-749-169-4",
+        "content_hash": "6299138cef6ae9571b6f18ac1b5f8da05e0ceeddbc9516aa610d9e3b635d63ca",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-751-169-6",
+        "content_hash": "a89df630a7a4074e4d27383cf5d763c636b205eba7e68de8ccea3202ba724f2b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-83-38-0",
+        "content_hash": "59f51b931252c88a254c8869cf3167d1122d3d8f10ac8cc914405eeff7fcdc20",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-887-184-4",
+        "content_hash": "fbc80af0452dcaf2858ea23cf8d33f96634d473f67a772862913f54e9cf55703",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-multiple-898-185-8",
+        "content_hash": "5257689ca504d09ca4bdc2b605793ce67263567cd5355c7c370a63b111f27279",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-parallel-2-0-2",
+        "content_hash": "8e97d0670b58b20c1e1921d412a3a3219498300325604406625f640d807a6b15",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-parallel-multiple-8-7-0",
+        "content_hash": "f09d58d1a844e87d4ebead5f1e6294254d8fd9fdc9f0c7bba6606fdd159c8424",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-relevance-10-10-0",
+        "content_hash": "606b466932d74222cdc44161dae4e569628e33e3f7e15278e862e1d138e59fb3",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-simple-123-79-0",
+        "content_hash": "ceeb51d95358456bb05cbefc541b637cbc609e68671b0c0b2d03f047641476f7",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-simple-173-99-7",
+        "content_hash": "ad515474632a00eef593a039dc176968f9876534717aaaab20df4d7bf1cca27a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-simple-177-103-0",
+        "content_hash": "b6b1a4b620fcf11a23cf8d729e29a09afbb382014b39f973e5a37c539a5b65ba",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-simple-2-2-0",
+        "content_hash": "865f1ec79d44d99cb301650798c9cd0bb7bf849cb488308fb0376cb1ab58b3a4",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-simple-210-117-2",
+        "content_hash": "be62391681f04d3e2966f2cf75d60f7e3028e8b9fcbd885330e31cdb135f3ebe",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-simple-222-117-14",
+        "content_hash": "69a79bf99af1f24b871f16449e96d0aeadca3a82014fcc33ec7642173d0938d6",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-simple-248-130-0",
+        "content_hash": "b8b79920b91cd19ed362904bb15c807bd566f9fea26ad5e70ff2be001202bf36",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-simple-41-17-1",
+        "content_hash": "bca4c4ce8a574731cbd86e05b26764348a3b03f798f08bd9ef8f2e2441e9e495",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-live-simple-8-3-4",
+        "content_hash": "92a32e7d2b3500235b412c001f7627fc12e911d31429232e62f38e9e75740a06",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-multiple-105",
+        "content_hash": "cb4d06b1f50b99f8d801b881d9098e042f8be0a821e4d1d3f66cf7cbec7f8bbf",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-multiple-112",
+        "content_hash": "c9d97acac1ee328ea50d284f0db65f9fd0923d717821c4c3f609df370d0c700c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-multiple-147",
+        "content_hash": "14031685e0d7a3648cb3cddc19d76839a635179f572ced9199e0d7713aefbeb7",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-multiple-150",
+        "content_hash": "7b3f4531ee38b8c4cbb0d1233f1f0c46ec24ef4573030d9ef9f73a3e1bff9549",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-multiple-16",
+        "content_hash": "4077ac85805c50ccb4c46a4f4c0d002114dab4a8e455686e25026b07a857b8b8",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-multiple-170",
+        "content_hash": "601dd583e4721941771484228368e944c9468fc51ddb1dcb0413eb3ee4c68225",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-multiple-190",
+        "content_hash": "f37bd3c625ba1bbf29bae4fbc2713da22183d718738a20d88a28b345d23a3eeb",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-147",
+        "content_hash": "c89e3b5b6efcce11fa3eec92de2a816f28aa5ed75d77d1d7534c29e7eaddb661",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-170",
+        "content_hash": "c877843698333a3d208b8e67e11b1b1919331d0be30214b4fe269342ef2d2e06",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-19",
+        "content_hash": "01fb66823f79173a1c8d6af9ddaeae5c5516120564eef117361712a41aac5baa",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-33",
+        "content_hash": "597ab0816e8f05bf0712fea73e469f78412dbd78a05d49d3f5617e5410362ccd",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-5",
+        "content_hash": "141ff2d7d6afd41bcc3035501e9977896d28b141935264aadc2ef12135ea5d9a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-7",
+        "content_hash": "cdad5dfd776440189c4809eb00994944a42f0268fa976699951fdd3bb2c47025",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-84",
+        "content_hash": "99afa77e9d746e40dd741cee3fc3612bdb683a7846ef2920b3864d64b0417874",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-multiple-13",
+        "content_hash": "337d7feed55421ee3c83fd61b5c8952db93cb8f96538304ad85b2ae79b4b5d93",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-multiple-130",
+        "content_hash": "c02d753ebbdac5586bae388e8fbbc7e7d78173f5acac6e61a56383782e697893",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-multiple-155",
+        "content_hash": "30631da8e309ef7d59fb3c50a831a5c3b4f5abb510cb7d0a9197d8d8751ea8f9",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-multiple-159",
+        "content_hash": "4772dee0f73f5d51191e785230cd358f2796fffa404ae72bcdf8868035ee776c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-multiple-24",
+        "content_hash": "79f1581ebbbfe7036dc1f2cb9684a5272f02e590e7b6bdab7cb11f984aa803e9",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-multiple-67",
+        "content_hash": "63142b16553d984e305d2498a68e82611728c0dca2df284b6067b53bdb74bd9c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-parallel-multiple-90",
+        "content_hash": "d27c3f46cbad12740536645625a45fed8449edc66e2b367f62e105f52c84cfc3",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-java-39",
+        "content_hash": "d0f05164fe4c00cf38f2c04b1d6044c3346c903e31e00a04de78aff1fc2668ea",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-java-70",
+        "content_hash": "d0917f946095c1abfefe7970e15633d23a8ecdac096fc95e55dc8ec0d1069c90",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-java-73",
+        "content_hash": "c14bd4e5957e4101df94376d5584616322f02111a4c65b985125d1d326173f2d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-javascript-42",
+        "content_hash": "97f1ee1663294c40d3409b255348f77cae0ecdb66034f958298aae8cd8365f1a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-javascript-7",
+        "content_hash": "7c8c5691b2aec6df5c07a7729450b350349e4a3555f2244fb0da86ead2590d6b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-12",
+        "content_hash": "a0fd125815c4e5413ef7f558610ecb03454470b336daa70756cf970f57269089",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-14",
+        "content_hash": "6d45d5ded4ce9982d9f1b7100a4e57a489ebaa883ed73e16e6137f79d6d04387",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-149",
+        "content_hash": "989caa9600712522746503a76aba47b07902e4143364165c3b06d287ab3fd843",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-161",
+        "content_hash": "f11a8f68bd081562c106b782dfef6c639fe3eb17cff012b71cf0e9cde3b3b052",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-169",
+        "content_hash": "2d9980cd3b8ce2a0038a07f99ef56f79714136092945396cf91b73c5e8ac38a2",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-2",
+        "content_hash": "011aec180a317b1eb4a258aa8d4a15f0883c7828a8b34e375a9ef198bd878633",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-265",
+        "content_hash": "f0f4e545596c0da7a4fc3d532b78e6257efce8440e50914ba75cf11064e5bd9d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-282",
+        "content_hash": "0ac29aeeffba033109bf7010887fda680c08ce7b48d7fbe5c19be1236feb08e9",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-296",
+        "content_hash": "e5680f0971630f8b24b7bf734af30587f8229610070c2e8472104efe815b4863",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-325",
+        "content_hash": "83bf94272af27cb710135b56e1a2b6b3400d46a820cea540c1c8d4f43a912bfa",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-332",
+        "content_hash": "a262c20a3c9a167e3c127df38f26b5a2ddb3d492e5caaa4973153e8f9cd49f3b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-367",
+        "content_hash": "78d7d443bf9e2654d86eff21c5aeaeff8ac0f4722cec88bd55f04eb96ad03cd0",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bfcl-simple-python-87",
+        "content_hash": "9013ddfe5543b562bfa1f2cf52c015622a99db6326a364e7694d8f990dceec0a",
+        "git_url": null,
+        "git_commit_id": null
+      }
+    ],
+    "count": 123,
+    "trials_per_task": 3
+  },
+  "swe100": {
+    "dataset": {
+      "name": "hf://DCAgent2/swebench-verified-random-100-folders",
+      "ref": "0c553bd6d05d451907afb8db31dba84759ccc993",
+      "overwrite": false
+    },
+    "tasks": [
+      {
+        "task_id": "astropy__astropy-13236",
+        "content_hash": "389b3ba7fb9176b8dba1975082e1ebda52d4a8da9d11c2cb0c31344ebd4279df",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "astropy__astropy-14369",
+        "content_hash": "52591f77a345d786570fc21ab2ef59a3123997afb519490fea62c0f37052d47b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "astropy__astropy-14508",
+        "content_hash": "f60986bcd28722118df9b8ac5e1f100de5b1411774763d05fc45dbbfb420a8ae",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "astropy__astropy-14598",
+        "content_hash": "ec781b255be81cc5f1430e021b34cb57a831973589d9c89c317a4f502a03d355",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "astropy__astropy-14995",
+        "content_hash": "368b9d22ea6826fd51d77dbffb38afa4140fedf11f6f25b30924b8d8b9da4511",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "astropy__astropy-8872",
+        "content_hash": "3d854ce82b61425cef652fe0727d6f94208c7794941dc243463db8c7fcca33ea",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-10097",
+        "content_hash": "da725585fe865ad91631b27d7880022c6cb72fdd240e79de5db37f36b233c6b1",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-11138",
+        "content_hash": "a07e8b75ed6a57771e0646f0318cca17c897f5d471d27e0f2916ee05a378cbbe",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-11141",
+        "content_hash": "de2659b79eb230f06c2c6d18feb4a7df4425e3ca038acca0f3b8b9f8db2b8767",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-11206",
+        "content_hash": "e94ff60cc0bff83ea8d775711e22c5fd94a805bc29f6d828b8917b005d6ae13f",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-11276",
+        "content_hash": "fa9be5953ed474ecb39e701b57a85f2a184e445c76c6530a564c1842edace0fa",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-11333",
+        "content_hash": "38b1f98c429d89638fe658e6909f796e519c2c993ce9375bdb813d95d7572c26",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-11433",
+        "content_hash": "80fb0d5426d49275dba459e374228f4e55b67a03925df6bafbf087be8908ee7c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-11477",
+        "content_hash": "430ad4bbad28e5e05add08c442c29374decc8c591657dce82f2b6987451ab0b8",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-11490",
+        "content_hash": "cb28bbbcecca7b73d24b43adae0ef143a8db9ca253ca7b84b282d98b4126076a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-11728",
+        "content_hash": "aa855c7a3fc73975fba0d819900fbabf501288a80856e10117f0855a5925b48a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-11820",
+        "content_hash": "5009d1a394ad8a1977542068204085ed640b59a012acc04ead74e65890599564",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-12050",
+        "content_hash": "41a0a38b2e5a43e3c8e35474c1e64afef9f95a30bb1201ce66a936d6b5aa38fd",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-12276",
+        "content_hash": "2fe40560a7b26db0e6ea4b7bb65ca29caa82ab2f2f7b984f4c17fddbc6f9859b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-12308",
+        "content_hash": "004751f515794cd7749451552c763b71b57b21bb83093c01e8d6e405b8816daa",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-12406",
+        "content_hash": "45c0d76e439758596bfd6b6023144bbd771757b269e887c4ae42f8626d2f378b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13109",
+        "content_hash": "a1a48d7a2302c9ab76a087678c30aa6eac90266924377feb22030009b1a11edb",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13128",
+        "content_hash": "c66baa5aee5c20140b7f12b0df768964c48324e14aba04dbcaff843efc97716c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13315",
+        "content_hash": "57f07ef704a8b021e961a83eb906b202a30bb417881f852f572e5b68c8ad82b4",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13346",
+        "content_hash": "fa1559b7e1474a9b98b7e68dfd3df77a2ba7ab8b55ed1fe73beab07dd65ee94c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13363",
+        "content_hash": "b742ce7d53d71150ce1a4abdc4f77bbf1451b6109e87c5459d58fbd49729d360",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13401",
+        "content_hash": "978cf6d80c67b273f0ae338a4415d03facb5ec4803d6fa758208bdc9757e4aab",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13410",
+        "content_hash": "3afcf1e27be698d6a68f5bf92b5cf871423900b9b7240e939bc9363586a1fe7d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13449",
+        "content_hash": "06a84157104bcc01b2c77820501efa6bba1bd3673ee6d9cbb8e5387332832a48",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13516",
+        "content_hash": "b2077308358260158719fe2a53ba779c5cf0d2ec6a4b23d88c0c61f31759b854",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13670",
+        "content_hash": "ab0ecccf59abf1b6bb42df2287dc90b0c4148f791ed0ee0f66278a40e0b60162",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13925",
+        "content_hash": "20ab7848e31e9f1846c78046ede9d7a7a2f210f39a3958d760783b7ab4357924",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-13933",
+        "content_hash": "4d0f3059758dc859ef60783b78ec8405b8f0f2c2c5800690d61588feb9f5f269",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-14017",
+        "content_hash": "1168f1442210088ea3a28bda4a3a8fe958b283c87c5b98701f821e71371491a5",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-14053",
+        "content_hash": "a1d9191a85f01a176e86af9277d5f5580696226d65680e51a93fda68efa83223",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-14238",
+        "content_hash": "ebeaf2d05ba328e88d75ba451ff4b66bc2332f50d294a59a58e80d0f8ab7de77",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-14315",
+        "content_hash": "c8d8c3f22be2ade8242378c59cc7fef1213a40603d91e282d46f88b58f1a07a9",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-14855",
+        "content_hash": "2b03e683ff566acdbe9525e4a1b3f24892b796b8489cded2deecef7310ab65b4",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-14999",
+        "content_hash": "4752fbf2ad5e446e40efde4ce278771026b22d34d1760765b0194d2fab39582d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-15037",
+        "content_hash": "d1eb8e927cc1112c304c823620f41ae9bb2edfe68984d27966016b52f4132806",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-15128",
+        "content_hash": "570cdbf6e349f87fbb047e2ade1ebae8f665d7d10c50e71c221009b65f803f35",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-15252",
+        "content_hash": "9fc2b23e607eeac01f3d3233c025ddde24f30429e705f5e7ce71ce4511b50fa5",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-15277",
+        "content_hash": "f17dcdd9de443eba826e3be2549f114e5e787d05e4124eb10a89715478c302e0",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-15278",
+        "content_hash": "15006bc9ca11f74738a9a28d09fd5f460e4e032bdafa2248a66d35e6be0e7f73",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-15368",
+        "content_hash": "5bc0fa643a03647561fbe4c719d7fb02babdc09b40ef7006eae2ebe801335055",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-15467",
+        "content_hash": "95be662b54600c2cbb060ff11d2940f8283f41a273852fd3142ed23939570e92",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-15499",
+        "content_hash": "99aae03f4435a6f50dd0b8ae9c812a831497f43b7a930e53ff17589b78482900",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-15987",
+        "content_hash": "9521816db23188df24ed14784cec073ee627109d3681ca306c98ecf64dcf4932",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-16082",
+        "content_hash": "e299eff7782f7b479ed5767142c81c45fb7da1b70d156ba68b5334ec683c6112",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-16485",
+        "content_hash": "d5b76e1c6307ec6fe84c5b153bd9c6f8a199ce8a0e46cf6d77708b872e8cae82",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-16527",
+        "content_hash": "61d8acf6728eb9204f214007bbebb927a6d307358987d30dfbedba37017703fb",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "django__django-16595",
+        "content_hash": "e8ecf7b7724b49bd9033dabd75726e993099c1896f08f2f54d527ffec5c6013a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "matplotlib__matplotlib-20826",
+        "content_hash": "905ea20b9956b1b79411e95e0e127335967e6d692d4d7de52313a4052ecc62d3",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "matplotlib__matplotlib-24870",
+        "content_hash": "43a63f04bd70cfde50cdbb51ada84540b73acf801d739534ed5f551fb0f0af86",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "matplotlib__matplotlib-25332",
+        "content_hash": "6acb20b4fb27eab9f52aa6f5fbb21145c554e27d30dcb1756b09b207097db9b9",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "matplotlib__matplotlib-25960",
+        "content_hash": "fdb79d08c940a78ff4c99f5fe5b14fbb80ffbea04969ec14aa863aa6a08ae2db",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "matplotlib__matplotlib-26466",
+        "content_hash": "4b175a472a739e00bec6d5258224c3e5e53517ecfef3f0c4848e32ba387e4f93",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "psf__requests-2317",
+        "content_hash": "e4aac3fba41c74e7fe8a381ccdfd204986d8d9198e50fe3dd79d524656ec0079",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pydata__xarray-3151",
+        "content_hash": "1b23a2cc7d02698c0e46db92d3d5a7e388dc1e44b6eb57fa2b7cdb648bd13cc3",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pydata__xarray-3305",
+        "content_hash": "d57233063050101203164c63ece4a4edd54954c6a6d41cebd12ee1091460042d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pydata__xarray-4629",
+        "content_hash": "bf328b90fa0a61cd730c5b3ed1423e8e9a2e7399bd0b25e2213dd781436a4dc0",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pydata__xarray-4687",
+        "content_hash": "cadea38b9f9c50b70fe06e55bc970a53842c384710e39f10418a5d4f0d15e147",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pydata__xarray-6938",
+        "content_hash": "3807895b03e124182ff1acba6656bc64411f981a63d932f5facf6a75c189e82f",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pylint-dev__pylint-4551",
+        "content_hash": "770e3250293d8a44a101469e69f07b63784efcf1d0bef07db7ac8ee7a3b1b30a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pylint-dev__pylint-6386",
+        "content_hash": "757d714532cf605aa3a03b09f17da3483a9499515102ac0b8c103098e6232247",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pylint-dev__pylint-6903",
+        "content_hash": "af08507158953d6eb9fb82cb5a4f134c8eae83cca9d2304ed2d8f96481040c88",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pytest-dev__pytest-10051",
+        "content_hash": "d223b8b002e39084272852971ab2be2ae59c543ab4884c66cc19b5e0f7c7d434",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pytest-dev__pytest-10081",
+        "content_hash": "e9e63761adb2863266681b042faa3761ea2dac8a01d36b3414887c373c40c7b0",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pytest-dev__pytest-5840",
+        "content_hash": "73877ef54181d5f74a6c74baf4973880c55f27a595481a8c35f91c9a018212b9",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pytest-dev__pytest-7324",
+        "content_hash": "d833be075ae9440d6542976d7ad3ee483673878d6bf8e64b85d6d0e3343ba7e1",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pytest-dev__pytest-7521",
+        "content_hash": "0f2564343d53138a87c08fc6b36d01aef0af9e312104f98bea434cbc66a8cde1",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pytest-dev__pytest-8399",
+        "content_hash": "9857e188c9773ed1672b1df8e742b41693bd567a4fe374acc1a06b34b39f9252",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "scikit-learn__scikit-learn-12973",
+        "content_hash": "4dd1dc95275aa48c9974957d29da265bb58d7a261a7ee6b9947f6108030ff9d4",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "scikit-learn__scikit-learn-13135",
+        "content_hash": "016ca09aaa4aa52db7782f24dfc4f9c645f5609f6483fcec2541fc4a18f57912",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "scikit-learn__scikit-learn-13142",
+        "content_hash": "3db38d36dbcded640be217c8fac2c8a8d2b9ee167f4e7f5bc3ccba66756c473a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "scikit-learn__scikit-learn-14087",
+        "content_hash": "fbc6100a9603110017aff338d3decc172def2c70d84152c54741f9371fd3386b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "scikit-learn__scikit-learn-15100",
+        "content_hash": "e60614224a4638bdbb4bd952e9510f49e2c1e93388a58afb5d3cd1656ee138de",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "scikit-learn__scikit-learn-25931",
+        "content_hash": "3c24a4558f868b0aba50e08f6faccb47baa01eda715a06323696e9b43d21b475",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "scikit-learn__scikit-learn-26194",
+        "content_hash": "62d844f14d1e2c938231c442ce78d0e4caeb63ec8909ec0b402020f8ea043d1a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sphinx-doc__sphinx-11445",
+        "content_hash": "b0071ec95b9c09ab3449c301d7b02b99e220dae6ddd338e5ef551cba2353dc49",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sphinx-doc__sphinx-7440",
+        "content_hash": "0a9764f2e023e09258f84f117fa395fbafc6a4fd1550ea314d9ece7541b8b11c",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sphinx-doc__sphinx-7757",
+        "content_hash": "241e5fca314e23c4a47305643a89522040b7a007da76f59ba6e05f7d5a5f84a6",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sphinx-doc__sphinx-8721",
+        "content_hash": "c562f4910c7e311c407c0fe228f2bd186b2ffd60b873c136a22df9c84760b0da",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sphinx-doc__sphinx-9229",
+        "content_hash": "7bac7622efaf3c97329a964888ccfa396dd026664cfc5c2e373e948ea4e29649",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sphinx-doc__sphinx-9230",
+        "content_hash": "23255b16e701cbe522cfb56297794d07e1f1056f8d803c93ded9d2e1672e6c75",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sphinx-doc__sphinx-9698",
+        "content_hash": "77121291c4f9db85685c32fff8835c76a14cd8c8aa22e0079cfe134f97d04aa4",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-13372",
+        "content_hash": "84d4aafc605f159131b78f1b774a6faa99304ccf405009c8c9c76176c2fce138",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-13480",
+        "content_hash": "76ec069963e15a95fe41e3c91c6279c9b85f9bf22ee60bbd24eb136cd8a834a4",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-14531",
+        "content_hash": "b4db274b2909dc6598b61e7fc51bad7d67b8e9b0329f78caa52f80d2bf7e6415",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-15017",
+        "content_hash": "bf079b0be4660ed63a62773d6e6c0274a673774bff76951ed88f6c320c0764b5",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-16450",
+        "content_hash": "45607345d710a83a413f55f2b4de80afd6baf340f50fd4def766d61a12a99ba1",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-16597",
+        "content_hash": "351107c863e4ecd07b31282d1b71b68758e71803ff61ff4d580d9022dcd11755",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-18199",
+        "content_hash": "b498d8084586455885a293c350796de49103d7dee12fc2dca8583aa7c92a7df7",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-19495",
+        "content_hash": "30d0fd6da54cd5862acd6338bc8f4d3e637fba2cf9223b6edf6cbc600c5cc5b4",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-20801",
+        "content_hash": "a9d4c30260d0aec4e4f746ee70d90601ba531556258001b7bd4ee459ed64021e",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-21379",
+        "content_hash": "5d0894a6793fe666d5e077540a5a9a06b7ac8670dfda2288d3b064c010e483dc",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-21847",
+        "content_hash": "f067553f88807453326a7b637545b1cb9577313d5593f0117236914dc52cfd4d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-22456",
+        "content_hash": "fe2a17809015856b6b57e8a2d6b6183887aafc62dd3eb4c31b7782879e84259d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-23413",
+        "content_hash": "c11ca8ba83f6bcf17e9f416bacd8f7563396523625e3307730378678ab054173",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sympy__sympy-24443",
+        "content_hash": "123d57aca6a7aa9e635007b35f1d3a14ceeec34174ff5dd567d59863d0a188db",
+        "git_url": null,
+        "git_commit_id": null
+      }
+    ],
+    "count": 100,
+    "trials_per_task": 3
+  },
+  "tb2": {
+    "dataset": {
+      "name": "hf://DCAgent2/terminal_bench_2",
+      "ref": "693231ec029249e7c91ed2e414bcc9c45d7cd879",
+      "overwrite": false
+    },
+    "tasks": [
+      {
+        "task_id": "adaptive-rejection-sampler",
+        "content_hash": "b4c60177f24d0308859cde8da1ead1e668f5f0717d6d9fc6e5f4c32729bb7b40",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "bn-fit-modify",
+        "content_hash": "42378099363332660285740c11bf55a0818d8558bb0eb1a5ee9bf90b5ba2dbb6",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "break-filter-js-from-html",
+        "content_hash": "7087019da8f9ff651d8f97a89c34ab80e8c9a552922ad1a3ef737e202d0b9931",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "build-cython-ext",
+        "content_hash": "d095a6c02a6c96c2603488bd1d784b5feefe5feda4764b9359ec134c28a2affe",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "build-pmars",
+        "content_hash": "de2175c06369c0e1302f44632f7b0c6e53dfddd5c38aacd2d334deec66014fe8",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "build-pov-ray",
+        "content_hash": "34811b880e4a7ca6c5de69dd5fd3cb4c40cc4c831f8b03e6b5374dc870033193",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "caffe-cifar-10",
+        "content_hash": "60e3b6306739b6c91128013a5fc17b913b5348f0995fff5da209c7348394ab36",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "cancel-async-tasks",
+        "content_hash": "5da010fd0c9de4897fb01a099cd2711442cf616769db51e7bd0d526fe0112180",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "chess-best-move",
+        "content_hash": "55db198810b8b6f1a88c33ee11ee5258a2ecc31bba50d7713f44d728361a170a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "circuit-fibsqrt",
+        "content_hash": "6b220ff3e091cdcfbdc601e6b1c169cf9727b53a187569c2adaa5a4f45fdcd03",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "cobol-modernization",
+        "content_hash": "fd425691fce468b95341c29421ff1cf537f710884f66486940e8aa390a808488",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "code-from-image",
+        "content_hash": "0155a3833dbf65c57f2fa61dddcb7713fd5832cbe7303d9bc44b5ef8907e6e0a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "compile-compcert",
+        "content_hash": "5fd9600df4b47cedcd9e0ec7028e14dc950d388a6eefa955b43b7e5b4be4cc5d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "configure-git-webserver",
+        "content_hash": "367c8c1983aabd745ac1bfd54b72877dcc1d3136f0f81603c6a6e8713f2580ab",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "constraints-scheduling",
+        "content_hash": "daa1f5983cc20a6e824cdc0249380c7c15ecde62cd38939ec826b550fe995f61",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "count-dataset-tokens",
+        "content_hash": "0e23496d71272e3fda4a4ff9dbc1a8b03f02cf08bcc05f122a7d769a5f24cec8",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "crack-7z-hash",
+        "content_hash": "317142160a33ebffd38c6d0b2697797cb0e109a6c9d1e3b9a83eb745f524d0c9",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "custom-memory-heap-crash",
+        "content_hash": "e0d2dd47db5563f3605aa663551cb80a646a135962a0f2e39fa4de9899021abc",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "db-wal-recovery",
+        "content_hash": "35aeff78e6f412bb15a449b854114061791b5e6d54923576db8ab7c80ab1bf94",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "distribution-search",
+        "content_hash": "c1e2e8878b08e80ab3223b0bb9e648b8d8b527b082fd4e10b424f40a8891b263",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "dna-assembly",
+        "content_hash": "2fd8b669a425ed8271e336e97eb7a272071796ea3d38398931913f74f8012c5d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "dna-insert",
+        "content_hash": "51844430e650408b067854ad73cb8a76fd6ea297df9d486094649cc758dfe43b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "extract-elf",
+        "content_hash": "6d1272cf63b53a460b087a1fda3d21ab39894c173e5bb92566ce083d6c5473a5",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "extract-moves-from-video",
+        "content_hash": "ad4c53fa754d122b59c2e53aa21169ce6b93f8b8fad3992a607e09d9a18484b0",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "feal-differential-cryptanalysis",
+        "content_hash": "eacf0f43b76f517f5a831d4f673e72c3ffadacfaf549b9ea2d6fd6d80442853f",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "feal-linear-cryptanalysis",
+        "content_hash": "e2ee9fe28a3836f58b6c2b69f71b9d1fb100abad096ec6a02b889a125e2027e8",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "filter-js-from-html",
+        "content_hash": "c00cee7f6ad360672d1e57420cbbf5411c66ac96f555cf4ff730b01232b00bca",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "financial-document-processor",
+        "content_hash": "81cdd7c6e1096cf7c8def0ac1d22aff61bed98c672d6f99caa388725c750a552",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "fix-code-vulnerability",
+        "content_hash": "b3a562883ec1aa4f04100977ccba3cc263ed3693622200a11cbd9dcde5d9597a",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "fix-git",
+        "content_hash": "31f6063693d71cdbb49d8ae17848ae54eed7a1953228164efbb3f4100251600d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "fix-ocaml-gc",
+        "content_hash": "2cc6444da9999a867a947efead096478eb75b635aa7bafe56b6b34df2a9a5323",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "gcode-to-text",
+        "content_hash": "66230c96b38e259de5d52f27e7fdac8e8039017b2f689bcc242e6b3934c42ed0",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "git-leak-recovery",
+        "content_hash": "e1fc7491cabf7adefd0cf779078de07b3e73c00eeef17d40ded9c66780b57f52",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "git-multibranch",
+        "content_hash": "7af260b6f0f84d57d8160aecd020d7c7b655e1bb4786ab180f2bf99a5d90d1e3",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "gpt2-codegolf",
+        "content_hash": "e2617991ffbe474e67ea4667c352e181982179e1be3229cce65e2c15248fc1df",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "headless-terminal",
+        "content_hash": "3b3121c308622cb7512eff792d4f62bfe2abe3d95af4af2c9c4ce5d20b580faf",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "hf-model-inference",
+        "content_hash": "c3bddc31278033ec47e718cb0174c9733236a57f468ccd542eb0f20409aededb",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "install-windows-3.11",
+        "content_hash": "8c94fd5fb4cc3c0a44ee7fea04ce2b295319a6c7ea9c071ec4fb08d456c19f7f",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "kv-store-grpc",
+        "content_hash": "97b699f1e6c85c5644731cade9888f5fc5a164a7deb7799ab4bcfdb1d2914d49",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "large-scale-text-editing",
+        "content_hash": "4ffdfb425e068bdfd6cf75d35f997a0e9d52e11a4b7ba7ecf611d01f2b97ef61",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "largest-eigenval",
+        "content_hash": "2bfa63009e386065e419e09018ddf20ecaeceaeb864844ebcac67e87360a8304",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "llm-inference-batching-scheduler",
+        "content_hash": "8431edee8deaaf215f2ad53ad3384a50337f67a55bed2255315ac34e535f3932",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "log-summary-date-ranges",
+        "content_hash": "f76f69f54e1ebe7572e51945c44190df577d7eed341139c817c853d065a18e23",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "mailman",
+        "content_hash": "217914a8f3ce49066e39dd2898e9f161e8136a198503f23bb4df7c5f388ec9de",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "make-doom-for-mips",
+        "content_hash": "fc9f63fca1961645839538a5c220edc3565ac8f82599ea5d51fb2d83379508ed",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "make-mips-interpreter",
+        "content_hash": "fa6291c43ae1b8b7f7bc50e5288384e8a483e7668a280497b69a807fd5a76177",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "mcmc-sampling-stan",
+        "content_hash": "2315677f166e4478361ba23b4587bb75eeb3c9d13020f0acbf12829a00b43266",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "merge-diff-arc-agi-task",
+        "content_hash": "c0e0271c1de95292f948ab64634c5a21d68d8f579bb8f0b97319d4e805b078cb",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "model-extraction-relu-logits",
+        "content_hash": "0dc5544f14a8f9eb70b9e4572a03cfa1a97c0448eb07a05441cc006303536b7d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "modernize-scientific-stack",
+        "content_hash": "4bb2ee7f9b332cdd1c4f912becdfa0e0f095a9259280e7c9e2a4949eec1ab915",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "mteb-leaderboard",
+        "content_hash": "615f9e1c95c4364da499eddc36ea461142aaab548c76af744c9fd116b6117b79",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "mteb-retrieve",
+        "content_hash": "9e5ad1058f8b72bc77ea64279b5490dea4260ca80c7b0e6311f82ae9f7de8554",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "multi-source-data-merger",
+        "content_hash": "d20c11917eadc61609168d7681f05b70f5e124b3a5606585f807e6e209be3006",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "nginx-request-logging",
+        "content_hash": "03151a6d3b73236d55736fc7c110feea03d716affd8ca344abf3355ff1ed7f61",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "openssl-selfsigned-cert",
+        "content_hash": "09761e5f8ac644dc846693b01bc4c433d337ac1dcf457ae2b84933751350daf5",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "overfull-hbox",
+        "content_hash": "45bdee2b2f454f45675b81fd53370c258c726720e26821c50ac871fd9ea3e1ee",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "password-recovery",
+        "content_hash": "df7675941ecea4dd4711af5533c1aa771e86dd4e669180b85d783387b8b8736b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "path-tracing",
+        "content_hash": "dfff1e9272b44ff8918e0b28414b126c21a6703cf76a6fb88122c44bff41f943",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "path-tracing-reverse",
+        "content_hash": "d89b7f1b2a7dc968f7f0faf116b66e19dfa2ee6757d67cb5cbf7d08ce00610d0",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "polyglot-c-py",
+        "content_hash": "de6785fc9ec4d82b78e71c9699a345f142388440fcbf7bae5044aa31fc85d7d7",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "polyglot-rust-c",
+        "content_hash": "c19e86b5cd48f49576e2967296700d90cd45719ccfa5a9b47bd5545b4d72566f",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "portfolio-optimization",
+        "content_hash": "39d86721d013a5f5b2337efd0aa7cca5723f79d9b397ef72ff533698cd03600d",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "protein-assembly",
+        "content_hash": "dc99d278f107b7aad8ca707c02f91adafdfb005327d855cc2bd61aa0c39f7b73",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "prove-plus-comm",
+        "content_hash": "62f11257d2c274a0f57cbc3cb17b286f1500dffc326c7aa5280fc2c93edfa085",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pypi-server",
+        "content_hash": "0644861427264cd213466f25e4f5be985e53124dff843f42a0ecc1261830f7a6",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pytorch-model-cli",
+        "content_hash": "5c0d3625b5dd974a2352d61a034e9e6fd54b496a4bb33a7b8122ff81682d9ece",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "pytorch-model-recovery",
+        "content_hash": "22c73f0905c98f0da299db75dea42ede8994b197ba9dec7ff4aa6e4c7e9b3660",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "qemu-alpine-ssh",
+        "content_hash": "dd8c3eae85efa4d91e49947555f691b6ba0c19a3ce687efe6e8e57525ce9e431",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "qemu-startup",
+        "content_hash": "8ca9793ec30d3b26ac351f5b9ac0a2631003c365c60be9fcafc0451256a072a7",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "query-optimize",
+        "content_hash": "47e0fba77bc2e62fc49aa6fb0e1fff5fe02be2bd0aa83276c753f219566e5a6b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "raman-fitting",
+        "content_hash": "59d4566120edfdba85b0f51dd2c035c439bb7b29854509246443c265439b6eb0",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "regex-chess",
+        "content_hash": "18a2f8de79b9a1c70148b7431ad2eb906d2298cdc9ac6c33aba950fd401b4fcf",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "regex-log",
+        "content_hash": "2415aba0f8bc9521b2a749d24d9ced3438920ed3309ac20d6b8f4cac2d5128e0",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "reshard-c4-data",
+        "content_hash": "454a8e031ffe26e1037ea8979cef492d3a639ab7eb5b83495c457237cb5505a5",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "rstan-to-pystan",
+        "content_hash": "caaf57bb59d6b600a2923ce5fb409460adeb868327ef68d7342256a67cfe4220",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sam-cell-seg",
+        "content_hash": "21a79f376a7fb3b03f5f3f42eeaa221c59555441ada1106cf8ea142f8c99aac8",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sanitize-git-repo",
+        "content_hash": "0a52105e18321755f469f9faca580a0807d9fbc44f530d851df4104f54f2b17f",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "schemelike-metacircular-eval",
+        "content_hash": "27eb7f7601d7610e7556be4adba8f5cc948fbcb35a7ee8d2cc63902dc02ce2b6",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sparql-university",
+        "content_hash": "c9030c1b06e857118aa79deff8828c22350022409e372fbedc609761b06a1826",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sqlite-db-truncate",
+        "content_hash": "44a4bbac0a1cd70826ca28af7ed1ef90d2daca7a3841184b0907378c00ea6ff7",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "sqlite-with-gcov",
+        "content_hash": "9db32fcda6aa554d8d16b0ba09e79d12292d5c8efe15390e3cea5be4f52e028f",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "torch-pipeline-parallelism",
+        "content_hash": "caaae18a9f67750e9cfadc4a45a0ae3418ae908ed465188c0d476b9fbf96b75f",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "torch-tensor-parallelism",
+        "content_hash": "b95c4082135aa71f5d910cbe61b64ef1651f565d1c73b020431c99ab151585ab",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "train-fasttext",
+        "content_hash": "f45a3be6c906f0e086a7eb716c23d8f38d4dc40e1011cbe191a2b25fe4e3f65b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "tune-mjcf",
+        "content_hash": "28651755e24f42622c138498725408c7116ae40ca04e9cb56f39e40eb78d57ba",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "video-processing",
+        "content_hash": "201d572b2b5c2b9b6cd9b5d5d8063021c990dc5da1d10d0cca54d25509690825",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "vulnerable-secret",
+        "content_hash": "b0b800498d89f59e83632f1ba960ade0bb854990cdc585490ddc08b53248e5b6",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "winning-avg-corewars",
+        "content_hash": "0007e3c0e9e08b084590d71e494b4ddbe4ae0c591b17939985fe23f46f09734b",
+        "git_url": null,
+        "git_commit_id": null
+      },
+      {
+        "task_id": "write-compressor",
+        "content_hash": "a42b2892cb795f2b85b52d17b5332f2a887c42af9b4b7d26d0c12f1e496fadd5",
+        "git_url": null,
+        "git_commit_id": null
+      }
+    ],
+    "count": 89,
+    "trials_per_task": 3
+  }
+}
