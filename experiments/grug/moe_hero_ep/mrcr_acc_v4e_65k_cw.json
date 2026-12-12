@@ -1,0 +1,17 @@
+{
+  "path": "s3://marin-us-east-02a/marin/experiments/ladder-forecast-125/stores/mrcr-acc-v4e-65k",
+  "sources": [
+    "s3://marin-us-east-02a/marin/sft/mrcr-anti-recency/v4e/pillar2/2026.12.08/train",
+    "s3://marin-us-east-02a/marin/sft/mrcr-anti-recency/v4e/pillar3/2026.12.08/train"
+  ],
+  "max_length": 65536,
+  "packed_sequences": 1895,
+  "documents": 4049,
+  "tokens": 122252573,
+  "supervised_tokens": 4351879,
+  "source_documents": 4049,
+  "source_tokens": 134941913,
+  "source_supervised_tokens": 4351879,
+  "overlong_documents": 310,
+  "overlong_policy": "keep-tail"
+}

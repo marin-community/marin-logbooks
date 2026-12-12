@@ -23,10 +23,13 @@ were packed at 262K, so documents longer than 65K keep only their first 65,536 t
 
 Mochi's later SFT recipes changed the optimizer, and the options here reproduce them: a fresh optimizer
 state on the checkpoint's weights (``OptimizerState.FRESH``), a linear warmup, an explicit decay length,
-the routed expert banks on Adam or at a multiple of the Muon rate, and the 2026.12.08 stores.
+the routed expert banks on Adam or at a multiple of the Muon rate, and the 2026.12.08 stores. Its MRCR/ACC
+ablation (marin#12772) added rows that train only their final assistant message; ``FinalTurnRows`` adds such
+a cache, repacked at the ladder context by ``repack_final_turn_cache.py``.
 """
 
 import dataclasses
+import json
 import logging
 from collections.abc import Mapping
 from enum import StrEnum
@@ -47,7 +50,7 @@ from levanter.data.text.datasets import (
     LmDataConfig,
     UrlDatasetSourceConfig,
 )
-from levanter.data.text.formats import TextLmDatasetFormat
+from levanter.data.text.formats import PrebuiltLmDatasetFormat, TextLmDatasetFormat
 from levanter.data.text.number_corruption import NumberCorruptionConfig
 from levanter.tracker.wandb import WandbConfig
 from levanter.trainer import TrainerConfig
@@ -104,6 +107,7 @@ from experiments.grug.moe_hero_ep.launch_hero_sft import (
 )
 from experiments.grug.moe_hero_ep.launch_scaling_ladder import TOKENS_PER_ACTIVE_PARAM
 from experiments.grug.moe_hero_ep.optimizer import BankOptimizer
+from experiments.grug.moe_hero_ep.repack_final_turn_cache import CACHE_DIR, INPUT_IDS_KEY, LOSS_WEIGHTS_KEY
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SEQ_LEN, _active_params
 from experiments.grug.moe_hero_ep.train import (
     GrugRunConfig,
@@ -128,6 +132,11 @@ SFT_LR_RATIO = 0.01
 SFT_SEQ_LEN = LCE_PHASES[-1].seq_len
 LEAK_COMPONENT = "contamination/leak"
 SFT_STORES_MANIFESTS = {"2026.09.29": SFT_STORES_MANIFEST, "2026.12.08": SFT_STORES_MANIFEST_2026_12_08}
+FINAL_TURN_COMPONENT = "sft/final_turn"
+# Mochi's v4e MRCR/ACC rows (marin#12772) at the ladder context: 4,049 rows in 1,895 sequences of 65,536 tokens.
+MRCR_ACC_V4E_MANIFEST = Path(__file__).with_name("mrcr_acc_v4e_65k_cw.json")
+# Mochi read its 519 v4e sequences twice in 1,000 updates of 128 sequences: 0.81% of the run's sequences.
+MOCHI_V4E_SHARE = 2 * 519 / (1000 * 128)
 
 
 class OptimizerState(StrEnum):
@@ -164,6 +173,34 @@ class SftContamination:
 
 # Levanter packs a mixture block index and dataset id into 32 bits, so a block holds fewer than 2^16 sequences.
 MAX_MIXTURE_BLOCK_SIZE = 2**16
+
+
+@dataclasses.dataclass(frozen=True)
+class FinalTurnRows:
+    """Pre-packed rows that train only their final assistant message, added to the SFT mixture.
+
+    ``manifest`` is the record ``repack_final_turn_cache.py`` wrote for the cache. ``share`` is the fraction
+    of the run's sequences drawn from it; that share comes out of the SFT stores', so replay is unchanged.
+    """
+
+    manifest: Path
+    share: float
+
+    def __post_init__(self):
+        if not 0 < self.share < 1:
+            raise ValueError(f"share must be in (0, 1), got {self.share}")
+
+    def component(self) -> DatasetComponent:
+        record = json.loads(self.manifest.read_text())
+        if record["max_length"] != SFT_SEQ_LEN:
+            raise ValueError(f"{self.manifest.name} is packed at {record['max_length']}, expected {SFT_SEQ_LEN}")
+        # One cache row is one training sequence, with its own loss weights.
+        return DatasetComponent(
+            cache_dir=prefix_join(record["path"], CACHE_DIR),
+            format=PrebuiltLmDatasetFormat(input_ids_key=INPUT_IDS_KEY, loss_weights_key=LOSS_WEIGHTS_KEY),
+            pack=None,
+            flat_cache=True,
+        )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -238,6 +275,7 @@ def build_h100_ladder_sft_run(
     bank_optimizer: BankOptimizer = BankOptimizer.MUONH,
     expert_bank_lr_multiplier: float = 1.0,
     stores_manifest: Path = SFT_STORES_MANIFEST,
+    final_turn_rows: FinalTurnRows | None = None,
     wandb_project: str = SFT_WANDB_PROJECT,
 ) -> ArtifactStep[HeroThroughputResult]:
     """SFT ``size`` from ``initialize_from``, its 65K phase's final checkpoint.
@@ -282,6 +320,8 @@ def build_h100_ladder_sft_run(
     )
     if not 0 <= replay_fraction < 1:
         raise ValueError(f"replay_fraction must be in [0, 1), got {replay_fraction}")
+    if final_turn_rows is not None and final_turn_rows.share >= 1 - replay_fraction:
+        raise ValueError(f"final-turn share {final_turn_rows.share} must be below the SFT share {1 - replay_fraction}")
     if lr_multiplier <= 0:
         raise ValueError(f"lr_multiplier must be positive, got {lr_multiplier}")
     if adam_muon_ratio <= 0:
@@ -446,6 +486,16 @@ def build_h100_ladder_sft_run(
         for name_, count in replay_counts.items():
             components[REPLAY_COMPONENT_PREFIX + name_] = replay.components[name_]
             counts[REPLAY_COMPONENT_PREFIX + name_] = count
+        if final_turn_rows is not None:
+            # These sequences come out of the SFT stores' share; replay keeps its count.
+            components[FINAL_TURN_COMPONENT] = final_turn_rows.component()
+            counts[FINAL_TURN_COMPONENT] = max(1, round(final_turn_rows.share * recipe_sequences))
+            logger.info(
+                "Final-turn rows %s: %d of %d sequences per mixture block",
+                final_turn_rows.manifest.name,
+                counts[FINAL_TURN_COMPONENT],
+                block_sequences,
+            )
         counts[SFT_POOLED_COMPONENT] = block_sequences - sum(counts.values())
         data = LmDataConfig(
             tokenizer=SFT_TOKENIZER,
@@ -572,6 +622,19 @@ def build_h100_ladder_sft_run(
     show_default=True,
     help="Release of the SFT stores.",
 )
+@click.option(
+    "--final-turn-manifest",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=None,
+    help=f"Record of a pre-packed final-turn cache to add to the mixture, e.g. {MRCR_ACC_V4E_MANIFEST.name}.",
+)
+@click.option(
+    "--final-turn-share",
+    type=click.FloatRange(min=0, max=1, min_open=True, max_open=True),
+    default=None,
+    help=f"Share of sequences drawn from --final-turn-manifest, out of the SFT stores' share; Mochi's v4e run "
+    f"had {MOCHI_V4E_SHARE:.5f}.",
+)
 @click.option("--wandb-project", default=SFT_WANDB_PROJECT, show_default=True, help="W&B project for the run.")
 @build_options
 def main(
@@ -594,8 +657,15 @@ def main(
     bank_optimizer: str,
     expert_bank_lr_multiplier: float,
     stores_manifest: str,
+    final_turn_manifest: Path | None,
+    final_turn_share: float | None,
     wandb_project: str,
 ) -> ArtifactStep[HeroThroughputResult]:
+    if (final_turn_manifest is None) != (final_turn_share is None):
+        raise click.UsageError("--final-turn-manifest and --final-turn-share go together")
+    final_turn_rows = None
+    if final_turn_manifest is not None and final_turn_share is not None:
+        final_turn_rows = FinalTurnRows(final_turn_manifest, final_turn_share)
     contamination = None
     if number_corruption is not None or leak_url is not None:
         contamination = SftContamination(number_corruption, leak_url, leak_tokens)
@@ -617,6 +687,7 @@ def main(
         bank_optimizer=BankOptimizer(bank_optimizer),
         expert_bank_lr_multiplier=expert_bank_lr_multiplier,
         stores_manifest=SFT_STORES_MANIFESTS[stores_manifest],
+        final_turn_rows=final_turn_rows,
         wandb_project=wandb_project,
     )
 

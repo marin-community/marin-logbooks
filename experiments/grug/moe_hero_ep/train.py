@@ -6,6 +6,7 @@ import functools
 import gc
 import importlib.metadata
 import itertools
+import json
 import logging
 import math
 import os
@@ -532,6 +533,8 @@ def build_train_dataset(
     return data_config.train_mixture(Axis("position", max_seq_len), batch_schedule, key=key)
 
 
+# Short runs log the sequences each mixture component serves; longer runs would enumerate too many blocks.
+_MIXTURE_DRAW_LOG_MAX_SEQUENCES = 1 << 20
 _BATCH_AXES: tuple[str, ...] = ("replica_dcn", "data", "expert")
 # Queued batches live in device memory, 4 MiB per device each at 262K. At 29 s/step, 64 batches is 31 minutes of data.
 _TRAIN_LOADER_BUFFER_SIZE = 64
@@ -956,6 +959,17 @@ def log_device_memory(step_info) -> None:
         },
         step=step_info.step,
     )
+
+
+def mixture_draw_counts(train_dataset: MixtureDataset, stop_index: int) -> dict[str, int]:
+    """Sequences each component serves from the mixture's first index up to global index ``stop_index``."""
+    counts = np.zeros(len(train_dataset.dataset_index), dtype=np.int64)
+    length = stop_index - train_dataset.first_readable_index()
+    for block_id in range(math.ceil(length / train_dataset.block_size)):
+        slots = train_dataset._get_block(block_id)[: length - block_id * train_dataset.block_size]
+        # A slot holds its dataset's index above the 16 bits of the dataset's own offset.
+        counts += np.bincount(slots >> 16, minlength=len(counts))
+    return {name: int(count) for name, count in zip(train_dataset.dataset_index, counts, strict=True) if count}
 
 
 def _make_mixture_stage_callback(train_dataset: MixtureDataset, batch_schedule: BatchSchedule):
@@ -1709,6 +1723,13 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                 batch_schedule=batch_schedule,
                 mesh=mesh,
             )
+            stop_index = batch_schedule.global_data_offset_by_step(config.stop_step)
+            if stop_index - train_dataset.first_readable_index() <= _MIXTURE_DRAW_LOG_MAX_SEQUENCES:
+                logger.info(
+                    "Mixture draws through step %d: %s",
+                    config.stop_step,
+                    json.dumps(mixture_draw_counts(train_dataset, stop_index)),
+                )
 
         flops_per_example, flops_summary = _compute_flops(model_config=config.model)
         levanter.tracker.log_summary(flops_summary)
