@@ -557,6 +557,23 @@ started at 19:03:22 UTC. Its 16-update budget and all other fixed settings are
 unchanged. No Harbor quality score has been produced and the all-SFT milestone
 has not yet been reached.
 
+### 2026-12-12 19:30 UTC — Second production endpoint complete
+
+The n3162 GPU child and CPU dispatch succeeded, with permanent step 16 saved at
+19:26:32 UTC and selected metadata verified before advancing. The finished tracker
+history contains all 16 loss/token records: the last row is step index 15, loss
+0.18320825695991516 and 1073741824 scheduled positions. The immediate finished-run
+summary initially lagged one update; use complete history, checkpoint metadata
+and consumption receipts for final counts. Process-0 allocator peak is 68.968 GiB;
+Finelog host peak is 97072 MiB across 14 sampled GPU nodes, below the 192 GiB request.
+
+Native endpoint: `s3://marin-rno2a/marin/experiments/sftscale134/runs-v1/sftscale134-n3162/checkpoints/step-16`
+([metadata in Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fruns-v1%2Fsftscale134-n3162%2Fcheckpoints%2Fstep-16%2Fmetadata.json)).
+The n10000 GPU child started at 19:27:48 UTC, and all 16 nodes were running at the
+19:29:58 startup inspection. It retains the fixed 50-update budget. Source,
+recipe and compute envelope are unchanged; two of five arms are complete and
+no Harbor quality score is available.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
