@@ -108,7 +108,7 @@ def rubric(scope: Scope) -> str:
 
 
 def judge_spec(scope: Scope) -> JudgeSpec:
-    """Build a validated labels contract with #105's model and verdict fields."""
+    """Build a validated labels contract for unproductive-behavior verdicts."""
     spec = JudgeSpec(
         rubric="labels",
         references=(rubric(scope),),

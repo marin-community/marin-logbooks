@@ -89,7 +89,7 @@ class NativeCoverage:
 
 
 def native_episodes(run: NativeRun, coverage: NativeCoverage) -> Iterator[tuple[dict, list[dict], str]]:
-    """Join native tables on both rollout_id and attempt_id at one FineStore commit."""
+    """Yield each native attempt, its conversations and their snapshot commit."""
     view = ReadView.at(run.records_uri, run.source_commit) if run.source_commit else ReadView(run.records_uri)
     if "rollout_attempts" not in view.table_names():
         return
@@ -117,7 +117,7 @@ def native_episodes(run: NativeRun, coverage: NativeCoverage) -> Iterator[tuple[
 
 
 def retained_record(uri: str, member: str) -> dict:
-    """Read exactly one frozen schema-v7 record using ZIP range reads."""
+    """Read one frozen schema-v7 record from a gzip object or a ZIP member."""
     fs, key = filesystem_for(uri)
     if uri.endswith(".json.gz"):
         return json.loads(gzip.decompress(fs.cat(key)))

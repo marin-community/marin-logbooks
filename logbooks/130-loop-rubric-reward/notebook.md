@@ -221,3 +221,8 @@ Runtime installs only the three pinned additions from `reward_runtime.py` into t
 - 4b: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/4b/probe-v1/PROBE.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F4b%2Fprobe-v1%2FPROBE.json)).
 
 The published `submit_evaluation.py` submits one fresh eight-H100 job per completed fit, checks the exact training-source SHA256, uses the frozen catalog and seed, and preserves the submit log. Run it from the research checkout only after the fit succeeds and the coordinator receives the exact evaluation root. It launches no monitor or background process. Checkpoints, labels and all model weights remain regional.
+
+
+### Research-record prose review
+
+The prose-only advisory pass completed against the research branch and identified six inherited documentation findings. General rollout docs carried version-specific FP8/vLLM internals, split arithmetic and evaluation preflight details; these now stay in this notebook and the source/artifact receipts. The label-contract docstring now names its behavior, the native source-reader docstring names yielded values, and the retained-reader docstring covers both full gzip objects and ZIP members. These are documentation changes; fit/evaluation code SHA256 and all model/data settings remain fixed. Targeted code typing and mechanical lint pass; no rubric retuning or data variant was introduced.

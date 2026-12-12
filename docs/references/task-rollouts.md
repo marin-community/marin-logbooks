@@ -999,18 +999,14 @@ python -m experiments.post_training.loop_rubric_judge.score \
 
 Run `python -m experiments.post_training.loop_rubric_judge.serve --endpoint ENDPOINT`
 inside each allocated eight-H100 job after regional model staging. Scale with independent
-TP8 servers and distinct endpoints. The pinned FP8 model's quantization blocks are incompatible
-with native TP8/DP16 sharding in vLLM 0.34. Pass all registered names after `--endpoint` when
+TP8 servers and distinct endpoints. Pass all registered names after `--endpoint` when
 scoring with several servers; trace keys deterministically partition requests across them.
-Preserve upstream graph and kernel-compilation defaults. Upstream vLLM 0.34 selects
-breakable CUDA graphs and torch compilation mode NONE; do not add eager, compilation-disable,
-or graph opt-out flags.
+Preserve upstream graph and kernel-compilation defaults; do not add eager or disable flags.
 
 Use `--source retained` for legacy retained episodes. Omit `--smoke-per-run` after inspecting
 the smoke results to score a deterministic 80% selection. Judgment shards are resumable and
 record compound rollout keys, exact source snapshots, input hashes, criterion flags and
-signal provenance. Whole runs are assigned to validation when the first 16 hexadecimal digits
-of SHA256(run), interpreted as an integer, have remainder zero modulo five; other runs train.
+signal provenance. A deterministic split assigns whole runs to training or validation.
 
 ### Distill completed judgments into a reward model
 
@@ -1030,6 +1026,8 @@ The training entrypoint verifies the selected receipts and all Parquet hashes.
 the Iris task's private GPU environment, then launches `reward_train` with
 PyTorch distributed training. Use the `gpu` extra for the base Iris environment.
 The `probe` operation checks a full-budget forward/backward pass before `fit`.
+Choose `--sharding full_shard` to shard training state for larger backbones or
+`--sharding ddp` for replicated training. Use `--sharding ddp` for evaluation.
 The fit uses Transformers' Qwen3.5 sequence-classification implementation with
 one regression output; its text backbone and scalar head train while the unused
 vision tower stays frozen. Inputs contain trace text alone.
@@ -1045,8 +1043,6 @@ The `evaluate` operation reloads the saved final model in a fresh job, verifies
 every checkpoint file hash, and evaluates the same frozen catalog. Pass the saved
 `--training-receipt` and exact `--training-code-sha256`; use the original output
 root. Results retain training arguments and record evaluation arguments separately.
-Evaluation checks scalar logits and ordered labels on eight real examples before
-the full pass, then publishes all predictions before computing derived reports.
 `RESULTS.json` reports validation MSE, sign accuracy at zero, Pearson and
 Spearman correlations, per-series metrics, constant and length-only baselines,
 ten sign disagreements when available, and length-exclusion counts. Shared

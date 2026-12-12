@@ -135,6 +135,7 @@ def main() -> None:
         "validation": "passed",
         "catalog": catalog_uri,
         "catalog_sha256": CATALOG_SHA256,
+        "length_baseline_coefficients": coefficients.tolist(),
         "metrics": metrics,
         "evidence": evidence,
     }
@@ -170,10 +171,25 @@ def main() -> None:
             "",
         ]
     )
+    lines.extend(
+        [
+            "| Model | Training GPU-hours | Retained-lineage fit task GPU-hours | All attempted fit GPU-hours |",
+            "|---|---:|---:|---:|",
+        ]
+    )
+    for size, item in evidence.items():
+        measured = item["training_gpu_hours"]
+        timer = "unavailable (resumed)" if measured is None else f"{measured:.4f}"
+        runtime = item["allocation"]
+        lines.append(
+            f"| {size} | {timer} | {runtime['retained_lineage_fit_task_gpu_hours']:.4f} | "
+            f"{runtime['all_fit_task_gpu_hours_including_failed_trials']:.4f} |"
+        )
+    lines.append("")
     for size, item in evidence.items():
         lines.append(
-            f"- {size}: training GPU-hours {item['training_gpu_hours']}; "
-            f"allocation {json.dumps(item['allocation'], sort_keys=True)}. Results `{item['results']}` "
+            f"- {size}: all listed fit/probe/evaluation tasks "
+            f"{item['allocation']['all_listed_task_gpu_hours']:.4f} GPU-hours. Results `{item['results']}` "
             f"([Filer](https://filer.marina.oa.dev/#{quote(item['results'], safe='')})); "
             f"checkpoint `{item['checkpoint']}` "
             f"([Filer](https://filer.marina.oa.dev/#{quote(item['checkpoint'], safe='')}))."
