@@ -1,0 +1,198 @@
+---
+title: "Adam vs MuonH on Snowball expert weights in Exp7 SFT"
+source_repository: "marin-community/marin"
+task_issue: "https://github.com/marin-community/marin-logbooks/issues/128"
+related_issues:
+  - "https://github.com/marin-community/marin/pull/12914"
+  - "https://github.com/marin-community/marin/pull/12626"
+  - "https://github.com/marin-community/marin/issues/12610"
+  - "https://github.com/marin-community/marin/issues/11337"
+research_branch: "codex/128-exp7-adam-expert-banks"
+marin_base_revision: "fbb2adf69401c475dce343b20ab0fb7b1bdabe09"
+archive_template_revision: "312264e00464b8bb28f3cea5e3f48b36b4e46f83"
+status: active
+---
+
+# Adam vs MuonH on Snowball expert weights in Exp7 SFT
+
+## Question and decision criteria
+
+- Goal and why it matters: Exp7 (marin#12626) trains Snowball's routed expert
+  weights ("banks") with MuonH, like every other matrix. marin#12610 tracks
+  whether a different optimizer or learning-rate ratio for the banks helps SFT.
+  This task trains the banks with Adam and keeps everything else fixed.
+- Baseline and alternatives: the MuonH arm is the Exp7 preset
+  `exp7-262k-32node`. The Adam arm is `exp7-adam-banks-262k-32node`
+  (marin#12914). Both run 1,680 updates on the V10.1 mix with assistant-only
+  loss on 32 H100 nodes, starting from the same base checkpoint.
+- Evidence needed to choose: held-out SFT loss, the marin-2026-11-30 mini
+  (chat and agent halves), and a short `train-long-rno2a` RL continuation.
+- Constraints and unresolved questions: the mini's items per evaluation are
+  small (30–100), so single-evaluation gaps below about 0.2 are within noise.
+
+## Baseline
+
+- Date: SFT finished 2026-12-07 (MuonH arm, run by a separate session).
+- Published source revision: branch `scratch/exp7-smoke` (marin#12626 preset).
+- Configuration, command, and external inputs: preset `exp7-262k-32node`.
+  W&B run `marin-community/marin-long-loop/exp7-262k-32node-2026.12.04-8d8d268fc3b9`.
+  HF export `s3://marin-us-east-08a/marin/checkpoints/snowball/exp7-262k-32node/2026.12.04/hf/step-1679`.
+- Environment and hardware: cw-rno2a, 32 × 8 H100.
+- Result and evidence: final `eval/loss` 0.462, macro loss 0.399. Its RL
+  continuation (`train-long-rno2a`, 100 updates) is W&B
+  `marin-community/marin-rl/snowball-train-long-rno2a-dml-7cae2dbe`; marin#11337
+  reports EvalLite 0.63 → 0.77 at RL update 90.
+- Limitations: none beyond the shared ones below.
+
+## Entries
+
+### 2026-12-04 - Build the Adam-bank variant
+
+- Question or hypothesis and reason for trying it: does Adam on the expert
+  weights beat MuonH for SFT, as some ladder results in marin#12610 suggest?
+- Published source revision: `63695720e5` adds the preset;
+  `06fc318a16` makes the `bank_optimizer` routing also catch per-layer 3-D
+  expert weights, not only stacked 4-D ones. Both sit on `1b335c65c0` (the
+  Exp7 preset) over Marin `fbb2adf694`. This research branch starts at
+  `06fc318a16`.
+- Command or material configuration: `SnowballSftMuonHConfig` with
+  `bank_optimizer=ADAM`. Everything else matches Exp7: `learning_rate` 5e-5,
+  `adam_lr` 1.1538e-5 (now also used for the banks), `weight_decay` 0.1,
+  `warmup` 30, linear schedule to `min_lr_ratio` 0.1.
+- Decision and next action: launch the SFT on Reno.
+
+### 2026-12-05 to 2026-12-11 - Run the Adam-bank SFT
+
+- Command or material configuration: the SFT launcher (`experiments/sft/launcher.py`)
+  with preset `exp7-adam-banks-262k-32node`, coordinator and training on
+  cw-rno2a, `MARIN_PREFIX=s3://marin-us-east-08a/marin`.
+- Result, including failure or restart: completed all 1,680 updates on
+  2026-12-11 08:05 UTC. Successful coordinator:
+  `/dml/exp7-adam-banks-262k-32node-coord-20261211-0453`. Earlier attempts
+  stopped for infrastructure reasons and each resumed from the latest temporary
+  checkpoint: W&B key errors, a first-collective compile hang (marin#11793),
+  12-hour storage-key expiry, a Cloudflare Access token expiry, and repeated
+  Kueue preemption at interactive priority (fixed by running at production).
+  Per-step losses after resumption matched the pre-restart run at the same
+  steps.
+- Evidence: W&B run
+  `marin-community/marin-long-loop/exp7-adam-banks-262k-32node-2026.12.04-fab83829a549`.
+  HF export
+  `s3://marin-us-east-08a/marin/checkpoints/snowball/exp7-adam-banks-262k-32node/2026.12.04/hf/step-1679`
+  (125 GB, 39 shards; temporary checkpoints were deleted on success).
+  Executor fingerprint of the SFT step: `e0a74767`.
+
+### 2026-12-11 - Compare SFT losses
+
+![Train and eval loss](figures/exp7_train_val.png)
+
+| Step | MuonH `eval/loss` | Adam `eval/loss` | MuonH ppl | Adam ppl |
+|---|---|---|---|---|
+| 499 | 0.469 | 0.458 | 1.60 | 1.58 |
+| 999 | 0.460 | 0.468 | 1.58 | 1.60 |
+| 1499 | 0.460 | 0.482 | 1.58 | 1.62 |
+| 1679 | 0.462 | 0.492 | 1.59 | 1.64 |
+
+| Final, step 1679 | MuonH | Adam |
+|---|---|---|
+| Train loss, mean of last 20 updates | 0.622 | 0.553 |
+| Eval macro loss (unweighted mean over sources) | 0.399 | 0.427 |
+
+- Evidence: `scripts/plot_train_val.py` reads both W&B runs.
+- Interpretation and limitations: Adam leads on held-out loss at step 499 and
+  then gets worse at every evaluation while its training loss keeps falling.
+  Adam on the banks overfits the SFT mix at this learning rate. MuonH's
+  held-out loss stays flat near 0.46.
+- Decision and next action: held-out loss alone favors MuonH; run the
+  downstream mini before deciding.
+
+### 2026-12-12 00:52–01:13 UTC - Run the marin-2026-11-30 mini
+
+- Command or material configuration: `experiments.evaluation.cli launch` with
+  `experiments/evaluation/configs/mini_2026_11_30/{chat,agent}.yaml`, one model
+  config per arm copied from the Snowball catalog entry with
+  `max_model_len: 131072`, `--records-prefix s3://marin-rno2a/evals`.
+- Environment and hardware: one H100x4 server per arm per half.
+- Result, including failure or restart:
+  - Chat half first ran on cw-rno2a and failed: building a sandbox image
+    writes its artifact record under the cluster's default prefix, which on
+    Reno is the write-suspended `marin-us-east-08a` bucket. The launcher drops
+    any caller `MARIN_PREFIX`. Relaunched on cw-us-east-02a at interactive
+    priority (groups `20261212-011315-…adam…` and `20261212-011330-…muonh…`).
+  - Six judged chat evaluations failed for both arms: SimpleQA Verified,
+    FACTS Grounding v2, FrontierScience Olympiad and Research, IMO-AnswerBench,
+    and MultiChallenge. Their judge, `openai/gpt-oss-120b` through OpenRouter
+    pinned to Together, returns "Unable to access non-serverless model".
+  - Agent half (cw-rno2a): every episode failed at sandbox start; see the next
+    entry.
+- Evidence: records under `s3://marin-rno2a/evals/20261212-0113*`;
+  `scripts/okscores.py` prints them.
+
+![Mini chat deltas](figures/exp7_mini_chat.png)
+
+| Evaluation | Items | Metric | Adam | MuonH | Adam − MuonH |
+|---|---|---|---|---|---|
+| GPQA Diamond | 30 | accuracy | 0.567 | 0.367 | +0.200 |
+| LiveCodeBench (sample) | 30 | accuracy | 0.700 | 0.533 | +0.167 |
+| LongBench v2 | 100 | accuracy | 0.370 | 0.310 | +0.060 |
+| PDBThink | 30 | score | 0.183 | 0.133 | +0.050 |
+| IMO-ProofBench | 30 | score | 0.238 | 0.195 | +0.043 |
+| PHYSICS-Verified | 30 | accuracy | 0.467 | 0.433 | +0.033 |
+| SuperGPQA | 30 | accuracy | 0.333 | 0.300 | +0.033 |
+| ARC-AGI-2 | 60 | accuracy | 0.000 | 0.000 | 0 |
+| MRCR | 30 | accuracy | 0.262 | 0.267 | −0.005 |
+| IFBench | 100 | loose prompt accuracy | 0.370 | 0.390 | −0.020 |
+| GenomeQA | 100 | accuracy | 0.250 | 0.380 | −0.130 |
+
+- Interpretation and limitations: Adam scores higher on 7 of 11. With 30
+  items, a 95% interval on a gap is about ±0.25, so only GenomeQA (Adam lower)
+  approaches significance. ARC-AGI-2 replies hit the length limit 88% of the
+  time for Adam. Downstream scores point the opposite way from held-out loss,
+  but this sample cannot separate the arms.
+
+### 2026-12-12 05:10–05:40 UTC - Diagnose the agent-evaluation failures
+
+- Question: why does every Daytona agent episode fail at start?
+- Result:
+  - First launch (00:52 UTC): `MachineOperationFailed` caused by
+    `DaytonaAuthorizationError`, HTTP 403, operation `start`.
+  - A CPU job on cw-rno2a under the same egress allowlist as the evaluation
+    jobs (`scripts/daytona_job_probe.py`, job `/dml/daytona-probe-allowlist-051803`)
+    created and ran sandboxes from a snapshot, a public image, and a
+    declarative image with an uploaded file. All succeeded, so the egress
+    allowlist is not the cause.
+  - Relaunch (05:27 UTC): every episode failed again, now with
+    `DaytonaValidationError`, HTTP 400, operation `start`. Cancelled both
+    groups.
+  - The submitter's `DAYTONA_EVAL_API_KEY` and `DAYTONA_RL_API_KEY` held the
+    same key. Its Daytona organization caps each sandbox at 4 vCPU, 8 GiB
+    memory and 10 GiB disk; `scripts/daytona_size_probe.py` shows larger
+    requests are rejected with HTTP 400.
+- Interpretation and limitations: the agent tasks need the evaluation
+  account's key, which allows larger sandboxes. I did not confirm the
+  requested sizes per task. OpenBao holds no Daytona keys readable without the
+  `operator-admin` role, and GCP Secret Manager access was denied.
+- Decision and next action: obtain the evaluation-account key and relaunch the
+  agent half on cw-rno2a.
+
+### 2026-12-12 - RL continuation blocked
+
+- Result: `train-long-rno2a --sft exp7-adam-banks-262k-32node` plans to reuse
+  the SFT step (`e0a74767`) and write to
+  `s3://marin-us-east-08a/marin/users/dml/checkpoints/snowball-rl/…`. That
+  bucket rejects writes ("Account is write suspended for this availability
+  zone"); an earlier attempt failed this way on 2026-12-11. Changing
+  `MARIN_PREFIX` would re-run the 32-node SFT.
+- Decision and next action: wait for the us-east-08a quota fix, then run 100
+  RL updates to match the MuonH baseline.
+
+## Final decision
+
+- Selected approach and evidence: pending. Held-out SFT loss favors MuonH; the
+  mini chat scores lean toward Adam within noise.
+- Rejected alternatives and why:
+- Marin contribution PRs: marin#12914 (draft).
+- Reproduction instructions: preset `exp7-adam-banks-262k-32node` from this
+  branch; mini launch as in the 2026-12-12 entry.
+- Remaining uncertainty: agent evaluations, judged chat evaluations, and the
+  RL continuation.
