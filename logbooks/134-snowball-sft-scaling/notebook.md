@@ -540,6 +540,23 @@ uv run --with matplotlib==3.10.8 python logbooks/134-snowball-sft-scaling/plot.p
   summary.json --output scaling.png
 ```
 
+### 2026-12-12 19:05 UTC — First production endpoint complete
+
+The n1000 GPU child and CPU dispatch succeeded. The arm completed all five updates
+and the dispatch verified step 5 as permanent before admitting its selected
+endpoint. The tracker is finished: total scheduled positions 335544320, final
+training loss 0.3085668981075287, final update duration 77.014 seconds, and process-0
+allocator peak 68.968 GiB. Finelog's 18:52–19:05 UTC query covers 14 GPU nodes,
+with 93733 MiB host peak and 28.708 maximum sampled CPU cores/node. These samples
+remain below the 192 GiB request; missing-node coverage is retained as a caveat.
+
+Native endpoint: `s3://marin-rno2a/marin/experiments/sftscale134/runs-v1/sftscale134-n1000/checkpoints/step-5`
+([metadata in Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fruns-v1%2Fsftscale134-n1000%2Fcheckpoints%2Fstep-5%2Fmetadata.json)).
+The source remains f84f160854. The series advanced to n3162, whose GPU child
+started at 19:03:22 UTC. Its 16-update budget and all other fixed settings are
+unchanged. No Harbor quality score has been produced and the all-SFT milestone
+has not yet been reached.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
