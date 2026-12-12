@@ -12,9 +12,10 @@ stores rather than a full epoch. Everything else follows Mochi's run:
   0.1x over the final tenth, no warmup, no weight decay, optimizer state restored from the checkpoint;
 - global gradient-norm clip 1.0, frozen router bias, routed capacity factor 1.625;
 - the seven chat special-token LM-head columns reseeded from their anchors, at sqrt(32)x learning rate;
-- replay from the first stage of the Harrier long-context mix. One mixture block spans the whole run: the
-  replay share of the run's sequences is split over the replay components by largest remainder, and the
-  rest come from the pooled SFT stores;
+- replay from the first stage of the Harrier long-context mix. The run is split into the fewest equal
+  mixture blocks that Levanter accepts (under 2^16 sequences each; one block for most rungs): the replay
+  share of a block's sequences is split over the replay components by largest remainder, and the rest come
+  from the pooled SFT stores, so every block draws exactly those counts;
 - the SFT tokenizer.
 
 The rung trains at its 65K context with the LCE batch (64 sequences, 4M tokens per step). The stores
@@ -161,6 +162,10 @@ class SftContamination:
             raise ValueError("a contamination needs number_corruption or a leak")
 
 
+# Levanter packs a mixture block index and dataset id into 32 bits, so a block holds fewer than 2^16 sequences.
+MAX_MIXTURE_BLOCK_SIZE = 2**16
+
+
 @dataclasses.dataclass(frozen=True)
 class LadderSftPlan:
     schedule_steps: int
@@ -176,6 +181,15 @@ class LadderSftPlan:
     @property
     def run_sequences(self) -> int:
         return self.steps * self.batch_size
+
+    @property
+    def block_sequences(self) -> int:
+        """The largest mixture block that divides the run into equal blocks Levanter accepts."""
+        blocks = next(
+            k for k in range(1, self.run_sequences + 1)
+            if self.run_sequences % k == 0 and self.run_sequences // k < MAX_MIXTURE_BLOCK_SIZE
+        )  # fmt: skip
+        return self.run_sequences // blocks
 
 
 def ladder_sft_plan(schedule_steps: int, start_step: int) -> LadderSftPlan:
@@ -411,6 +425,9 @@ def build_h100_ladder_sft_run(
             )
         }
         counts: dict[str, int] = {}
+        block_sequences = plan.block_sequences
+        if leak and block_sequences != plan.run_sequences:
+            raise ValueError(f"a leak needs the run in one mixture block, got {plan.run_sequences} sequences")
         if leak:
             assert contamination.leak_url is not None and contamination.leak_tokens is not None
             counts[LEAK_COMPONENT] = max(1, round(contamination.leak_tokens / SFT_SEQ_LEN))
@@ -422,26 +439,26 @@ def build_h100_ladder_sft_run(
             )
             logger.info("Leak component: %d sequences (%d tokens)", counts[LEAK_COMPONENT], contamination.leak_tokens)
         # The leak displaces SFT and replay sequences in proportion.
-        recipe_sequences = plan.run_sequences - sum(counts.values())
+        recipe_sequences = block_sequences - sum(counts.values())
         replay_counts = replay_sequence_counts(
             round(replay_fraction * recipe_sequences), {name_: w for name_, w in replay_stage.items() if w > 0}
         )
         for name_, count in replay_counts.items():
             components[REPLAY_COMPONENT_PREFIX + name_] = replay.components[name_]
             counts[REPLAY_COMPONENT_PREFIX + name_] = count
-        counts[SFT_POOLED_COMPONENT] = plan.run_sequences - sum(counts.values())
+        counts[SFT_POOLED_COMPONENT] = block_sequences - sum(counts.values())
         data = LmDataConfig(
             tokenizer=SFT_TOKENIZER,
             cache_dir=None,
             components=components,
-            train_weights={name_: count / plan.run_sequences for name_, count in counts.items()},
+            train_weights={name_: count / block_sequences for name_, count in counts.items()},
             # Only the leak component has a source; every other component has a prebuilt cache.
             auto_build_caches=leak,
             number_corruption=number_corruption,
             shuffle=True,
             block_cross_document_attention=True,
-            # One block spans the run, so the mixture draws exactly ``counts``.
-            mixture_block_size=plan.run_sequences,
+            # The run is a whole number of blocks, so each block draws exactly ``counts``.
+            mixture_block_size=block_sequences,
             stop_strategy=StopStrategy.RESTART_STRATEGY,
             mixture_start_step=first_step,
         )
