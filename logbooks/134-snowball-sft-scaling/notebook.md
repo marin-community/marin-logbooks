@@ -337,6 +337,21 @@ value. The serialized configuration function decoded all five arms in a fresh
 interpreter with the archived optimizer and LR 5e-5. Submit the newly registered
 smoke root with suffix v2. No model quality result exists.
 
+### 2026-12-12 17:36 UTC — Align the archived dispatch call with Fray
+
+Smoke v2 passed optimizer decoding and read the token cache, then failed on the
+CPU dispatcher: the current `dispatch_grug_training_run` no longer accepts
+`max_retries_preemption`. No GPU task was submitted. Remove that obsolete field
+from the archived config/YAML and its call site; failure retry budgets remain
+zero. This is an orchestration API adaptation, with no SFT parameter change.
+The archived model, optimizer and training loop are retained. A direct Pyrefly
+check identified this same call mismatch and a type ambiguity in consumption
+accounting; derive scheduled positions from the existing batch schedule and
+require the explicit stop step. The local request qualification passes for all five sizes: 128 H100, eight
+processes/node, inherited interactive priority, zero failure retries and no
+timeout. Direct Pyrefly reports zero errors for the launcher and archived train
+module. Publish and submit smoke v3.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result

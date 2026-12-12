@@ -149,7 +149,11 @@ def train(*, output: str, traces: int, cache: str, stop_after: int | None) -> No
             token_cache.get_flat_field_batch("assistant_masks", [offset], min(chunk_size, stats.total_tokens - offset))
         )
         assistant_tokens += int(np.count_nonzero(masks[0]))
-    positions = config.stop_after_steps * config.trainer.trainer.train_batch_size * config.model.max_seq_len
+    assert config.stop_after_steps is not None
+    positions = (
+        config.trainer.trainer.batch_schedule.global_data_offset_by_step(config.stop_after_steps)
+        * config.model.max_seq_len
+    )
     record = {
         "config": draccus.encode(config),
         "raw_cache_tokens": stats.total_tokens,
@@ -161,6 +165,7 @@ def train(*, output: str, traces: int, cache: str, stop_after: int | None) -> No
         "nominal_token_passes": positions / stats.total_tokens,
     }
     (StoragePath(output) / "consumed.json").write_text(json.dumps(record, indent=2))
+    LOGGER.info("Consumption receipt: %s", {key: value for key, value in record.items() if key != "config"})
     run_grug(config)
     selected = f"{OUTPUTS}/{config.trainer.trainer.id}/checkpoints/step-{config.stop_after_steps}"
     metadata = json.loads((StoragePath(selected) / "metadata.json").read_text())
