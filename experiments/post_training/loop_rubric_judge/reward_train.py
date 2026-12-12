@@ -357,6 +357,17 @@ def main() -> None:
                         "training_wall_seconds": training_elapsed,
                         "training_gpu_hours": training_elapsed * dist.get_world_size() / 3600,
                         "world_size": dist.get_world_size(),
+                        "training_contract": {
+                            "epochs": training_args.num_train_epochs,
+                            "learning_rate": training_args.learning_rate,
+                            "optimizer": str(training_args.optim),
+                            "scheduler": str(training_args.lr_scheduler_type),
+                            "warmup_ratio": training_args.warmup_ratio,
+                            "weight_decay": training_args.weight_decay,
+                            "global_batch": dist.get_world_size() * training_args.gradient_accumulation_steps,
+                            "seed": training_args.seed,
+                            "eval_strategy": str(training_args.eval_strategy),
+                        },
                         "metrics_scope": (
                             "Trainer resume segment; train_loss is not a complete-epoch mean"
                             if resume_step

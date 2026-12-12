@@ -22,6 +22,7 @@ def main() -> None:
     parser.add_argument("--catalog", required=True)
     args = parser.parse_args()
     info = HfApi(token=False).model_info(args.model, revision=args.revision)
+    assert info.card_data is not None
     assert info.sha == args.revision and info.card_data["license"] == "apache-2.0"
     directory = Path(
         snapshot_download(
