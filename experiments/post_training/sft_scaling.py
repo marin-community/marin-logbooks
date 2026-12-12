@@ -26,7 +26,7 @@ from marin.processing.tokenize.cache_stats import read_tokenized_cache_stats
 from marin.processing.tokenize.tokenize import TokenizeConfig, TokenizedCache, tokenize
 from rigging.filesystem.buckets import filesystem_for
 from rigging.filesystem.s3_compat import configure_coreweave_s3
-from rigging.filesystem.storage_path import StoragePath
+from rigging.filesystem.storage_path import StoragePath, prefix_join
 from rigging.filesystem.transfer import copy
 from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 
@@ -60,7 +60,7 @@ def tokenized_subset(traces: int) -> ArtifactStep[TokenizedCache]:
             if str(traces) not in manifest["subsets"]:
                 raise ValueError("Subset was not committed by preparation")
         return TokenizeConfig(
-            train_paths=[f"{root}/subsets/{traces}/train.jsonl"],
+            train_paths=[prefix_join(root, f"subsets/{traces}/train.jsonl")],
             validation_paths=[],
             cache_path=ctx.output_path,
             tokenizer=f"{root}/tokenizer",
@@ -139,7 +139,7 @@ def train(*, output: str, traces: int, cache: str, stop_after: int | None) -> No
     config = training_config(traces, cache, stop_after=stop_after)
     stats = read_tokenized_cache_stats(cache, "train")
     token_cache = TreeCache.load(
-        f"{cache}/train",
+        prefix_join(cache, "train"),
         {"input_ids": np.zeros(0, dtype=np.int32), "assistant_masks": np.zeros(0, dtype=np.bool_)},
     )
     assistant_tokens = 0
@@ -149,15 +149,16 @@ def train(*, output: str, traces: int, cache: str, stop_after: int | None) -> No
             token_cache.get_flat_field_batch("assistant_masks", [offset], min(chunk_size, stats.total_tokens - offset))
         )
         assistant_tokens += int(np.count_nonzero(masks[0]))
+    positions = config.stop_after_steps * config.trainer.trainer.train_batch_size * config.model.max_seq_len
     record = {
         "config": draccus.encode(config),
         "raw_cache_tokens": stats.total_tokens,
         "cache_traces": stats.total_elements,
         "assistant_loss_tokens": assistant_tokens,
         "assistant_loss_fraction": assistant_tokens / stats.total_tokens,
-        "scheduled_positions": config.stop_after_steps * 256 * 262144,
-        "scheduled_positions_per_trace": config.stop_after_steps * 256 * 262144 / traces,
-        "nominal_token_passes": config.stop_after_steps * 256 * 262144 / stats.total_tokens,
+        "scheduled_positions": positions,
+        "scheduled_positions_per_trace": positions / traces,
+        "nominal_token_passes": positions / stats.total_tokens,
     }
     (StoragePath(output) / "consumed.json").write_text(json.dumps(record, indent=2))
     run_grug(config)
@@ -204,7 +205,7 @@ def export_model(checkpoint: str, source_revision: str, destination: str) -> Non
         for entry in fs.find(prefix):
             filename = entry.rsplit("/", 1)[-1]
             if filename.startswith("tokenizer") or filename in {"special_tokens_map.json", "chat_template.jinja"}:
-                copy(f"s3://{entry}", f"{destination}/{filename}")
+                copy(f"s3://{entry}", prefix_join(destination, filename))
 
 
 if __name__ == "__main__":

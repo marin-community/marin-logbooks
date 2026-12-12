@@ -23,6 +23,7 @@ def collect() -> None:
     configure_coreweave_s3()
     cohorts = json.loads((ROOT / "cohorts.json").read_text())
     pins = json.loads((ROOT / "task-pins.json").read_text())
+    eval_pins = json.loads((ROOT / "eval-pins.json").read_text())
     names = tuple(cohorts)
     configs = preflight_harbor_configs([(ROOT / f"harbor/{name}.yaml", {}) for name in names], judge_model=None)
     policies = dict(zip(names, configs, strict=True))
@@ -54,7 +55,10 @@ def collect() -> None:
                 task_id = Path(raw["config"]["task"]["path"]).name
                 if task_id not in locked:
                     raise ValueError("Runtime trial is outside the frozen task population")
-                if raw["agent_info"]["name"] != "terminus-2" or raw["agent_info"]["version"] != "2.0.0":
+                if (
+                    raw["agent_info"]["name"] != "terminus-2"
+                    or raw["agent_info"]["version"] != eval_pins["terminus2_version"]
+                ):
                     raise ValueError("Runtime agent identity differs from the frozen harness")
                 verdict = _read_trial(result_path, policies[benchmark].error_taxonomy)
                 found[task_id].append((raw["trial_name"], verdict.reward if verdict.scored else None))

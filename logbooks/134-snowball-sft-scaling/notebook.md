@@ -230,6 +230,33 @@ also fail on the host. A clean-main comparison is running at b1e68c87a3; these
 remain unclassified until that independent result returns. No Harbor or Shellbox
 source is changed by this research branch.
 
+### 2026-12-12 17:17 UTC — Validation and resource qualification
+
+Source 65c2cb945b was submitted as `/benfeuer/sftscale134-prepare-v3`
+(CPU 4, 16 GB RAM, 32 GB disk) and `/benfeuer/sftscale134-import-v1`
+(8 H100, CPU 32, 128 GB RAM, 32 GB disk), both in cw-rno2a at interactive priority
+with no job timeout. No training job is active. The import verifies source
+HF tensor values after native checkpoint restore; its memory allocation is an
+initial qualification request, not a measured production-training request.
+
+A clean-main worktree at b1e68c87a3 reproduces all 10 Harbor failures from this
+branch, plus one additional local background-service failure. The common failures
+are macOS host command/containment limitations; no Harbor or Shellbox source
+diff exists against main. Branch result: 1976 passed, 10 failed; clean main:
+1975 passed, 11 failed. These failures do not establish Linux task-harness health;
+the campaign still needs a live end-to-end qualification before long evaluations.
+
+An advisory review covered the research branch. Historical runtime duplication,
+old implementation structure and its original types stay in the archive to
+preserve Exp1 behavior; they are not proposed as maintained Marin contributions.
+The new unused initialization argument and token-budget magic constants are
+removed, and artifact URI joins use the existing helper. Per-arm YAMLs are
+explicit frozen launch documents with a shared protocol, rather than an evolving
+model catalog. All use the same provisional serving request: 8 H100, CPU 32, 256 GB
+host RAM and 64 GB disk. Base serving will supply its measured peak before later
+resource choices. Analysis/collection validates the recorded harness version
+against the shared pin. No quality-dependent training choice has been made.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result

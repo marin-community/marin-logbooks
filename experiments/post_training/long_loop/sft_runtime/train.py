@@ -775,9 +775,7 @@ def scale_special_token_updates(updates: Transformer, token_ids: tuple[int, ...]
     )
 
 
-def initialize_snowball_sft(
-    state: GrugTrainState, checkpoint: str, mesh: Mesh, config: GrugTrainerConfig
-) -> GrugTrainState:
+def initialize_snowball_sft(state: GrugTrainState, checkpoint: str, mesh: Mesh) -> GrugTrainState:
     """Load all 10/05 SFT weights and retain the existing chat-token output columns."""
     shared = state.params.stacked_blocks.stacked.shared
     if shared is None or len(shared) != 1:
@@ -1267,7 +1265,7 @@ def _run_grug_local(config: GrugRunConfig) -> None:
             if int(state.step) == 0:
                 if trainer.initialize_from is None:
                     raise ValueError("Snowball SFT requires an explicit base checkpoint")
-                state = initialize_snowball_sft(state, trainer.initialize_from, mesh, config.trainer)
+                state = initialize_snowball_sft(state, trainer.initialize_from, mesh)
         dump_grug_state_sharding_run_artifact(
             state,
             log_dir=trainer.log_dir,
