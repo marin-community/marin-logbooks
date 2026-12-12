@@ -12,7 +12,9 @@ stores rather than a full epoch. Everything else follows Mochi's run:
   0.1x over the final tenth, no warmup, no weight decay, optimizer state restored from the checkpoint;
 - global gradient-norm clip 1.0, frozen router bias, routed capacity factor 1.625;
 - the seven chat special-token LM-head columns reseeded from their anchors, at sqrt(32)x learning rate;
-- replay from the first stage of the Harrier long-context mix;
+- replay from the first stage of the Harrier long-context mix. One mixture block spans the whole run: the
+  replay share of the run's sequences is split over the replay components by largest remainder, and the
+  rest come from the pooled SFT stores;
 - the SFT tokenizer.
 
 The rung trains at its 65K context with the LCE batch (64 sequences, 4M tokens per step). The stores
@@ -25,6 +27,7 @@ the routed expert banks on Adam or at a multiple of the Muon rate, and the 2026.
 
 import dataclasses
 import logging
+from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
 
@@ -36,7 +39,13 @@ from levanter.callbacks.progress_watchdog import ProgressWatchdogConfig
 from levanter.callbacks.watch import WatchConfig
 from levanter.checkpoint import CheckpointerConfig
 from levanter.data.mixture import StopStrategy
-from levanter.data.text.datasets import ConcatDatasetComponent, DatasetComponent, LmDataConfig, UrlDatasetSourceConfig
+from levanter.data.text.datasets import (
+    ConcatDatasetComponent,
+    DatasetComponent,
+    DatasetComponentBase,
+    LmDataConfig,
+    UrlDatasetSourceConfig,
+)
 from levanter.data.text.formats import TextLmDatasetFormat
 from levanter.data.text.number_corruption import NumberCorruptionConfig
 from levanter.tracker.wandb import WandbConfig
@@ -164,6 +173,10 @@ class LadderSftPlan:
     def decay_steps(self) -> int:
         return max(2, round(self.steps * SFT_DECAY_FRACTION))
 
+    @property
+    def run_sequences(self) -> int:
+        return self.steps * self.batch_size
+
 
 def ladder_sft_plan(schedule_steps: int, start_step: int) -> LadderSftPlan:
     """The SFT that follows a rung's 65K phase: Mochi's SFT share of the rung's pretraining tokens."""
@@ -174,6 +187,21 @@ def ladder_sft_plan(schedule_steps: int, start_step: int) -> LadderSftPlan:
     pretraining_tokens = lce_end * tokens_per_step
     steps = max(1, round(SFT_TOKEN_SHARE * pretraining_tokens / tokens_per_step))
     return LadderSftPlan(schedule_steps, start_step, steps, tokens_per_step // SFT_SEQ_LEN)
+
+
+def replay_sequence_counts(replay_sequences: int, replay_weights: Mapping[str, float]) -> dict[str, int]:
+    """Sequences each replay component contributes to the run, for components that contribute any.
+
+    ``replay_sequences`` are split in proportion to ``replay_weights`` by largest remainder. A short run has
+    fewer replay sequences than replay components, so the smallest components get none.
+    """
+    total = sum(replay_weights.values())
+    targets = {name: replay_sequences * weight / total for name, weight in replay_weights.items()}
+    counts = {name: int(target) for name, target in targets.items()}
+    remainder = replay_sequences - sum(counts.values())
+    for name in sorted(targets, key=lambda name: (-(targets[name] % 1), name))[:remainder]:
+        counts[name] += 1
+    return {name: count for name, count in counts.items() if count > 0}
 
 
 def build_h100_ladder_sft_run(
@@ -371,46 +399,49 @@ def build_h100_ladder_sft_run(
         )
         replay_stage = replay.train_weights[0][1] if isinstance(replay.train_weights, list) else replay.train_weights
         assert replay_stage is not None
-        replay_total = sum(weight for weight in replay_stage.values() if weight > 0)
-        components = {
-            SFT_POOLED_COMPONENT: ConcatDatasetComponent(
-                children={n: _store_component(s) for n, s in sorted(stores.items())}
-            )
-        }
-        weights = {SFT_POOLED_COMPONENT: 1.0 - replay_fraction}
-        for name_, weight in replay_stage.items():
-            if weight <= 0:
-                continue
-            components[REPLAY_COMPONENT_PREFIX + name_] = replay.components[name_]
-            weights[REPLAY_COMPONENT_PREFIX + name_] = replay_fraction * weight / replay_total
         number_corruption = None
         leak = contamination is not None and contamination.leak_url is not None
         if contamination is not None and contamination.number_corruption is not None:
             number_corruption = NumberCorruptionConfig(
                 probability=contamination.number_corruption, components=(SFT_POOLED_COMPONENT,)
             )
+        components: dict[str, DatasetComponentBase] = {
+            SFT_POOLED_COMPONENT: ConcatDatasetComponent(
+                children={n: _store_component(s) for n, s in sorted(stores.items())}
+            )
+        }
+        counts: dict[str, int] = {}
         if leak:
             assert contamination.leak_url is not None and contamination.leak_tokens is not None
-            leak_weight = contamination.leak_tokens / (plan.steps * plan.batch_size * SFT_SEQ_LEN)
-            weights = {name_: weight * (1 - leak_weight) for name_, weight in weights.items()}
-            weights[LEAK_COMPONENT] = leak_weight
+            counts[LEAK_COMPONENT] = max(1, round(contamination.leak_tokens / SFT_SEQ_LEN))
             components[LEAK_COMPONENT] = DatasetComponent(
                 source=UrlDatasetSourceConfig(train_urls=[contamination.leak_url]),
                 cache_dir=f"{contamination.leak_url.rsplit('/', 1)[0]}/cache/{run_id}",
                 format=TextLmDatasetFormat(),
                 pack=SFT_SEQ_LEN,
             )
-            logger.info("Leak component weight %.5f (%d tokens)", leak_weight, contamination.leak_tokens)
+            logger.info("Leak component: %d sequences (%d tokens)", counts[LEAK_COMPONENT], contamination.leak_tokens)
+        # The leak displaces SFT and replay sequences in proportion.
+        recipe_sequences = plan.run_sequences - sum(counts.values())
+        replay_counts = replay_sequence_counts(
+            round(replay_fraction * recipe_sequences), {name_: w for name_, w in replay_stage.items() if w > 0}
+        )
+        for name_, count in replay_counts.items():
+            components[REPLAY_COMPONENT_PREFIX + name_] = replay.components[name_]
+            counts[REPLAY_COMPONENT_PREFIX + name_] = count
+        counts[SFT_POOLED_COMPONENT] = plan.run_sequences - sum(counts.values())
         data = LmDataConfig(
             tokenizer=SFT_TOKENIZER,
             cache_dir=None,
             components=components,
-            train_weights=weights,
+            train_weights={name_: count / plan.run_sequences for name_, count in counts.items()},
             # Only the leak component has a source; every other component has a prebuilt cache.
             auto_build_caches=leak,
             number_corruption=number_corruption,
             shuffle=True,
             block_cross_document_attention=True,
+            # One block spans the run, so the mixture draws exactly ``counts``.
+            mixture_block_size=plan.run_sequences,
             stop_strategy=StopStrategy.RESTART_STRATEGY,
             mixture_start_step=first_step,
         )
