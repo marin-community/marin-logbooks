@@ -8,15 +8,17 @@ import gzip
 import hashlib
 import importlib.metadata
 import json
+import math
 import os
 import shutil
+import time
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import torch
 import torch.distributed as dist
-from datasets import load_dataset
+from datasets import Dataset, load_dataset
 from rigging.filesystem.buckets import filesystem_for
 from transformers import (
     AutoModelForSequenceClassification,
@@ -34,6 +36,14 @@ from experiments.post_training.loop_rubric_judge.reward_metrics import regressio
 from experiments.post_training.loop_rubric_judge.score import SHARED_SERIES_RUN_PREFIXES
 
 PACKAGES = ("torch", "transformers", "accelerate", "flash-linear-attention", "fla-core", "triton")
+FULL_SHARD_CONFIG = {
+    "version": 1,
+    "transformer_layer_cls_to_wrap": ["Qwen3_5DecoderLayer"],
+    "use_orig_params": True,
+    "sync_module_states": True,
+    "limit_all_gathers": True,
+    "state_dict_type": "FULL_STATE_DICT",
+}
 
 
 def publish_checkpoint(directory: Path, destination: str) -> None:
@@ -155,7 +165,9 @@ def main() -> None:
         operation.add_argument("--initial-weights", required=True)
         operation.add_argument("--output", required=True)
         operation.add_argument("--seed", type=int, required=True)
+        operation.add_argument("--sharding", choices=("ddp", "full_shard"), required=True)
     probe.add_argument("--probe-tokens", type=int, required=True)
+    probe.add_argument("--accumulation", type=int, required=True)
     for operation in (fit, resume, evaluate):
         operation.add_argument("--catalog", required=True)
     for operation in (fit, resume):
@@ -178,13 +190,13 @@ def main() -> None:
     if rank == 0:
         fs, key = filesystem_for(args.initial_weights)
         fs.get(key, str(weights), recursive=True)
-        if args.operation in ("resume", "evaluate"):
-            checkpoint = json.loads(fs.cat(key + "/COMPLETE.json"))
-            for file in checkpoint["files"]:
-                path = weights / file["path"]
-                assert path.stat().st_size == file["bytes"]
-                with path.open("rb") as source:
-                    assert hashlib.file_digest(source, "sha256").hexdigest() == file["sha256"]
+        receipt_name = "COMPLETE.json" if args.operation in ("resume", "evaluate") else "STAGING_COMPLETE.json"
+        checkpoint = json.loads(fs.cat(key + "/" + receipt_name))
+        for file in checkpoint["files"]:
+            path = weights / file["path"]
+            assert path.stat().st_size == file["bytes"]
+            with path.open("rb") as source:
+                assert hashlib.file_digest(source, "sha256").hexdigest() == file["sha256"]
         if args.operation == "resume":
             license_fs, license_key = filesystem_for(args.license_source)
             license_fs.get_file(license_key, str(weights / "LICENSE"))
@@ -192,25 +204,43 @@ def main() -> None:
     model, tokenizer = load_regressor(weights)
     versions = {package: importlib.metadata.version(package) for package in PACKAGES}
     if args.operation == "probe":
-        model.cuda(local_rank).train()
-        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
-        parallel = torch.nn.parallel.DistributedDataParallel(model, device_ids=[local_rank])
-        optimizer = torch.optim.AdamW(model.parameters(), lr=2e-5, fused=True)
         phrase = tokenizer.encode("The agent examines new compiler errors and applies a focused correction.")
         ids = (phrase * (args.probe_tokens // len(phrase) + 1))[: args.probe_tokens]
-        tokens = torch.tensor([ids], device=f"cuda:{local_rank}")
-        with torch.autocast("cuda", dtype=torch.bfloat16):
-            loss = parallel(
-                input_ids=tokens,
-                attention_mask=torch.ones_like(tokens),
-                labels=torch.tensor([1.0], device=tokens.device),
-            ).loss
-        assert torch.isfinite(loss)
-        loss.backward()
-        assert model.score.weight.grad is not None and torch.isfinite(model.score.weight.grad).all()
-        gradient_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        assert torch.isfinite(gradient_norm)
-        optimizer.step()
+        synthetic = Dataset.from_list(
+            [{"input_ids": ids, "attention_mask": [1] * len(ids), "label": 1.0}]
+            * (dist.get_world_size() * args.accumulation)
+        )
+        probe_args = TrainingArguments(
+            output_dir=str(work / "probe"),
+            max_steps=1,
+            per_device_train_batch_size=1,
+            gradient_accumulation_steps=args.accumulation,
+            learning_rate=2e-5,
+            bf16=True,
+            gradient_checkpointing=True,
+            gradient_checkpointing_kwargs={"use_reentrant": False},
+            ddp_find_unused_parameters=False,
+            optim="adamw_torch_fused",
+            label_names=["labels"],
+            eval_strategy="no",
+            save_strategy="no",
+            logging_steps=1,
+            report_to=[],
+            seed=args.seed,
+            fsdp="full_shard auto_wrap" if args.sharding == "full_shard" else None,
+            fsdp_config=dict(FULL_SHARD_CONFIG) if args.sharding == "full_shard" else None,
+        )
+        trainer = Trainer(
+            model=model,
+            args=probe_args,
+            train_dataset=synthetic,
+            processing_class=tokenizer,
+            data_collator=DataCollatorWithPadding(tokenizer),
+        )
+        probe_result = trainer.train()
+        assert trainer.state.global_step == 1 and math.isfinite(probe_result.training_loss)
+        norms = [entry["grad_norm"] for entry in trainer.state.log_history if "grad_norm" in entry]
+        assert norms and all(math.isfinite(norm) and norm > 0 for norm in norms)
         peaks = [None] * dist.get_world_size()
         dist.all_gather_object(peaks, torch.cuda.max_memory_allocated())
         if rank == 0:
@@ -218,6 +248,10 @@ def main() -> None:
                 "probe": "distributed_forward_backward_optimizer_passed",
                 "input": "synthetic repeated sentence; probe weights are discarded",
                 "tokens": args.probe_tokens,
+                "sharding": args.sharding,
+                "effective_batch": dist.get_world_size() * args.accumulation,
+                "loss": probe_result.training_loss,
+                "gradient_norms": norms,
                 "gpu_peak_allocated_bytes": peaks,
                 "versions": versions,
             }
@@ -263,6 +297,8 @@ def main() -> None:
             dataloader_num_workers=0,
             report_to=[],
             seed=args.seed,
+            fsdp="full_shard auto_wrap" if args.sharding == "full_shard" else None,
+            fsdp_config=dict(FULL_SHARD_CONFIG) if args.sharding == "full_shard" else None,
         )
     else:
         assert args.initial_weights == args.output + "/model"
@@ -297,7 +333,9 @@ def main() -> None:
         resume_step = (
             json.loads((weights / "trainer_state.json").read_text())["global_step"] if args.operation == "resume" else 0
         )
+        training_started = time.monotonic()
         training = trainer.train(resume_from_checkpoint=str(weights) if args.operation == "resume" else None)
+        training_elapsed = time.monotonic() - training_started
         final = work / "final"
         trainer.save_model(str(final))
         if rank == 0:
@@ -316,6 +354,9 @@ def main() -> None:
                         "resumed_from": args.initial_weights if args.operation == "resume" else None,
                         "starting_step": resume_step,
                         "completed_step": trainer.state.global_step,
+                        "training_wall_seconds": training_elapsed,
+                        "training_gpu_hours": training_elapsed * dist.get_world_size() / 3600,
+                        "world_size": dist.get_world_size(),
                         "metrics_scope": (
                             "Trainer resume segment; train_loss is not a complete-epoch mean"
                             if resume_step

@@ -171,3 +171,12 @@ Stage model weights only inside rno2a CPU jobs, directly from immutable HF revis
 ## Current decision
 
 Retain the validated0.8B baseline and its immutable data. Larger-model quality and cost are unmeasured. Do not choose a size or launch a full71-run fit before the controlled sweep evidence is available. No Marin contribution PR is part of this archive publication.
+
+
+### 2026-12-12 — memory configuration and execution plan
+
+The sweep extends the existing `reward_train` entrypoint with full-shard FSDP1 using original parameters and decoder-layer wrapping. This preserves FP32 optimizer parameters with BF16 execution while sharding persistent model/gradient/optimizer state. Both larger fits use eight H100s, microbatch1 and accumulation4 (effective batch32). FSDP1 is explicitly selected under the pinned Transformers/Accelerate versions; it supports the existing full-state checkpoint path and frozen vision parameters. No data, objective, optimizer, schedule or update-count change is intended.
+
+A one-update synthetic probe uses Trainer itself, the exact sharding/optimizer/gradient-checkpoint settings, accumulation4 and eight 65,536-token inputs per microstep. Its weights are discarded. Finite logged gradients/loss and measured GPU peaks qualify the fit. Training records elapsed time inside `Trainer.train` and corresponding GPU-hours; final reporting will distinguish these training hours from total task allocation including staging/compilation/checkpoint upload and failed attempts.
+
+Initial staging source: `aed62792147c017c2b358631820e7417679acf69`; roots `/benfeuer/loop-rubric-judge-rm-scale-stage-2b-v1` and `/benfeuer/loop-rubric-judge-rm-scale-stage-4b-v1` (CPU8,32GiB,disk64GiB, rno2a, interactive). Destinations are the experiment's `models/Qwen3.5-<size>/<revision>` prefixes. Baseline catalog SHA256 is `777dd32427ef18f05061ac3977c0bc71ae5297b3743df2e50b881520e14ba068`. The2B stage passed: tokenizer JSON, full vocabulary and special token IDs match the0.8B reference; staged4,571,272,453bytes. All files will be rehashed before model loading.
