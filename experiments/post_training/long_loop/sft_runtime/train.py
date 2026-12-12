@@ -4,6 +4,7 @@
 import dataclasses
 import functools
 import gc
+import hashlib
 import importlib.metadata
 import itertools
 import logging
@@ -28,6 +29,7 @@ from fray.cluster import ResourceConfig
 from haliax import Axis
 from haliax.partitioning import set_mesh
 from jax._src import config as jax_config
+from jax.experimental import multihost_utils
 from jax.sharding import Mesh, NamedSharding
 from jax.sharding import PartitionSpec as P
 from jax.tree_util import register_dataclass
@@ -96,6 +98,8 @@ HERO_EP_RUNTIME_ENV = {
     "LD_PRELOAD": "libjemalloc.so.2",
     "MALLOC_CONF": "background_thread:true,dirty_decay_ms:0,muzzy_decay_ms:0,narenas:2",
     "JAX_ENABLE_PGLE": "false",
+    "JAX_LOG_COMPILES": "true",
+    "JAX_EXPLAIN_CACHE_MISSES": "true",
     "XLA_PJRT_GPU_HOST_MEMORY_LIMIT_GB": "192",
     "XLA_PYTHON_CLIENT_ALLOCATOR": "cuda_async",
     # `cuda_async` reads this fraction as the mempool release threshold, and PJRT sizes the
@@ -1500,7 +1504,17 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                 state_callbacks.emit_event(callbacks.ProgressEvent.TRAIN_STEP_STARTED)
                 if config.first_checkpoint_restore_step is not None and current_step == 0:
                     with timing.span("first_step_compile", step=current_step):
-                        train_step.lower(state, batch).compile()
+                        train_step = train_step.lower(state, batch).compile()
+                        fingerprint = hashlib.sha256(train_step.as_text().encode()).hexdigest()
+                        logger.info(
+                            "Compiled train_step process=%d executable_text_sha256=%s",
+                            jax.process_index(),
+                            fingerprint,
+                        )
+                        multihost_utils.assert_equal(
+                            np.frombuffer(bytes.fromhex(fingerprint), dtype=np.uint8),
+                            fail_message="Divergent compiled train-step executables",
+                        )
                 with timing.span("train_step", step=current_step):
                     state, metrics, inline_watch_stats = train_step(state, batch)
                     if inline_watch_stats is not None and watch_due:

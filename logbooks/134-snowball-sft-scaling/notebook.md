@@ -384,6 +384,52 @@ The 31623-trace tokenizer succeeded. Only the 94334-trace cache remains active.
 The import's later Finelog peak is 77253 MiB, superseding the earlier partial
 46153 MiB observation.
 
+### 2026-12-12 18:05 UTC — Diagnose a stalled collective before recovery
+
+No first update has completed. NCCL RAS captures at approximately 18:00,
+18:01 and 18:03 UTC identify a 128-rank communicator with rank 41 an AllGather /
+AllReduce outlier. The latter two captures have identical complete progress
+vectors and communicator states: AllGather minimum/maximum 2922/2924 and
+AllReduce 882/884. All ranks respond; no asynchronous error or missing rank is
+reported. A node-5 sample shows all eight GPUs at 100% compute utilization and
+0% memory-controller utilization. Its outlier process, like nodes 0 and 15,
+has its main native stack in `cuKernelSetAttribute` under cuBLASLt at the first
+training call. Busy GPUs therefore do not establish useful training progress.
+These observations support a stalled distributed execution; they do not prove
+the underlying driver or NCCL cause.
+
+CUDA module preloading was considered as a candidate based on the native
+stack and NVIDIA's [lazy-loading guidance](https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/lazy-loading.html).
+It was not executed. The coordinator supplied prior-work pointers, and direct
+inspection of [#11793](https://github.com/marin-community/marin/issues/11793#issuecomment-7063232856)
+and [#11440](https://github.com/marin-community/marin/issues/11440#issuecomment-7563994327)
+shows a stronger discriminator: asymmetric per-rank autotune inputs can yield
+opposite collective orders from the same compile-cache key. In the documented
+matched pair, default directories produced 24 executables and zero updates;
+uniform populated inputs produced one executable and three completed updates.
+Warm cache loads passed earlier controls. Those observations are prior evidence,
+not proof of this run's mechanism. The archived optimizer assigns routed 4-D
+expert banks to Adam, as in the affected prior recipe, and is retained unchanged.
+
+Prepare a narrower recovery: log the compiled train-step text SHA256 on every
+process and use the existing JAX multihost equality check before executing it.
+Call that verified compiled executable directly, so the subsequent first update
+cannot silently select another program. Keep the existing persistent cache; the
+replacement may reuse the global-rank-0 program from v3. If a cold compile yields
+different hashes, the check fails before executing the divergent training step.
+Enable JAX's compile/cache logging to distinguish a load from a fresh compile.
+No optimizer, data, topology, token budget, autotune flag, CUDA module setting or
+vLLM graph/compilation policy changes. The module-preloading patch is discarded
+before publication. A successful recovery still needs two finite updates and the
+checkpoint save/restore gates; production memory remains unqualified.
+
+The Iris monitor workflow stops automatic recovery for distributed failures.
+The replacement stays within the brief's existing owned-job and compute authorization.
+A CPU qualification passed direct compiled calls with donated state and the hash
+gate; direct Pyrefly reports zero errors. Publish this source before cancelling
+v3 with the required own-job guard and submitting the registered smoke v4.
+The CPU-only largest-subset tokenizer continues independently.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
