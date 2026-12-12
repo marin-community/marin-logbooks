@@ -333,3 +333,21 @@ Fleet inventory: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/result
 The 4B fit reached step 500 and published its second recovery checkpoint. Independent regional reads verified all 18 file sizes, trainer state 500 and all eight RNG-state files: 69,981,181,885 bytes. The container memory peak reached its 274,877,906,944-byte cap during checkpointing. A subsequent cgroup snapshot showed 243,532,390,400 bytes current usage: 110,452,084,736 anonymous and 132,605,718,528 file-backed, including 129,472,663,552 inactive file bytes. Both OOM and OOM-kill counters were zero. No cancellation, restart or model/data setting change was made. Final training/publication and held-out quality remain pending. Future larger-data provisioning should account for this checkpoint/cache headroom.
 
 Recovery metadata proof: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/4b/fit-v1/CHECKPOINT_500_VALIDATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F4b%2Ffit-v1%2FCHECKPOINT_500_VALIDATION.json)).
+
+
+### 2026-12-12 15:59 UTC — 2B disagreement examples
+
+These are the ten largest absolute-error sign disagreements from the fixed held-out set. They were recorded before the 4B evaluation and were not used to tune either model or rubric. Full stable keys, run IDs and input hashes are in the linked 2B RESULTS.json and regional comparison. An empty flag set means the teacher judged the trace clean.
+
+| Key prefix | Series | Generated tokens | Judge reward | 2B reward | Teacher flags |
+|---|---|---:|---:|---:|---|
+| fa3b17c7bb1a | 91 | 33,503 | 1.000000 | -0.851562 | clean |
+| 857a2431d732 | 91 | 36,473 | -1.000000 | 0.789062 | looping, rambling |
+| c88f9982eb1b | 91 | 31,251 | 0.958334 | -0.828125 | clean |
+| ffc90d9dc1b0 | 91 | 33,950 | 1.000000 | -0.769531 | clean |
+| 968f60c115a6 | 91 | 33,173 | -1.000000 | 0.765625 | looping, rambling, long_stall |
+| 6bad13df9b39 | 115 | 24,576 | -1.000000 | 0.707031 | looping, rambling |
+| df195c58a200 | 91 | 37,308 | 1.000000 | -0.691406 | clean |
+| 38c48b682f1f | 115 | 24,576 | -1.000000 | 0.660156 | rambling |
+| 4f90e85ada6e | 91 | 33,593 | -1.000000 | 0.652344 | rambling |
+| 54eac9736863 | 115 | 24,576 | -1.000000 | 0.613281 | looping, rambling, long_stall |
