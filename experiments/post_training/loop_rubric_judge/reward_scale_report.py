@@ -104,7 +104,12 @@ def main() -> None:
         assert reload["validation"] == "passed" and len(reload["comparisons"]) == 10
         training = read_json(root + "/TRAINING.json")
         assert training["completed_step"] == 535 and training["code_sha256"] == result["training_code_sha256"]
+        backbone = result["data"]["model"]
         if size != "0.8B":
+            backbone = read_json(training["arguments"]["initial_weights"] + "/STAGING_COMPLETE.json")
+            assert backbone["license"] == "apache-2.0" and backbone["validation"] == "passed"
+            assert backbone["catalog_sha256"] == CATALOG_SHA256
+            assert backbone["tokenizer_vocab_and_special_ids_identical"]
             for name, value in {
                 "epochs": 1,
                 "learning_rate": 2e-5,
@@ -117,8 +122,14 @@ def main() -> None:
                 "eval_strategy": "IntervalStrategy.NO",
             }.items():
                 assert training["training_contract"][name] == value, (size, name)
+        assert backbone["model"] == f"Qwen/Qwen3.5-{size}"
         predictions[size] = values
         evidence[size] = {
+            "backbone": {name: backbone[name] for name in ("model", "revision")},
+            "license": "apache-2.0",
+            "parameters": reload["parameters"],
+            "trainable_parameters": reload["trainable_parameters"],
+            "reward_head_parameters": reload["reward_head_parameters"],
             "results": uri,
             "checkpoint": root + "/model",
             "training_gpu_hours": training.get("training_gpu_hours"),
@@ -188,7 +199,9 @@ def main() -> None:
     lines.append("")
     for size, item in evidence.items():
         lines.append(
-            f"- {size}: all listed fit/probe/evaluation tasks "
+            f"- {size}: `{item['backbone']['model']}@{item['backbone']['revision']}`, Apache-2.0; "
+            f"{item['parameters']:,} total / {item['trainable_parameters']:,} trainable parameters. "
+            f"All listed fit/probe/evaluation tasks "
             f"{item['allocation']['all_listed_task_gpu_hours']:.4f} GPU-hours. Results `{item['results']}` "
             f"([Filer](https://filer.marina.oa.dev/#{quote(item['results'], safe='')})); "
             f"checkpoint `{item['checkpoint']}` "
