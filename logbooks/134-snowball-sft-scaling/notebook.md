@@ -445,6 +445,31 @@ read-only check; no new credentials were obtained. The coordinator was asked
 to verify removal of the v3 task pods. The replacement remains registered and
 unsubmitted while that check is pending. The largest CPU tokenizer continues.
 
+### 2026-12-12 18:34 UTC — Complete tokenization and submit guarded smoke v4
+
+All five tokenization roots succeeded, including the 94334-trace root after
+58 minutes 56.96 seconds. Its final cache probe completed at 18:28:37 UTC;
+Iris success was confirmed at 18:30 UTC. All caches remain in regional S3.
+
+Direct pod absence could not be verified with the existing Kubernetes or regional
+log credentials. The coordinator independently confirmed the v3 root, dispatch
+and GPU child were KILLED, and clarified that killed tasks are released for Iris
+allocation accounting while the scheduler protects still-held slots. Proceed
+under that accounting clarification; do not describe it as independently verified
+physical pod deletion. Hub-forwarded controller logs also show ordinary deletion
+and deferred resource cleanup requests around 18:08–18:09 UTC, which alone are
+not proof of process death.
+
+Source 1188421575ce5ea679abca5047b64ea90e728f3f (the dc03f1743d executable-check
+implementation plus notebook) was submitted at 18:33:21 UTC using
+`bash logbooks/134-snowball-sft-scaling/launch.sh smoke 1000` as the registered
+`/benfeuer/sftscale134-smoke-n1000-v4`. The topology and provisional resources
+are unchanged: 16 × 8 H100, CPU 64 / 512 GB RAM / 500 GB disk per GPU node,
+CPU 2 / 4 GB RAM / 8 GB disk for root and dispatch, cw-rno2a interactive priority.
+There are no other active GPU stages in the lane. All campaign watchdog deadlines
+are disabled. The two-update/checkpoint qualification remains pending; no quality
+score is available. The index PR's latest validation passed and it stays unmerged.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
