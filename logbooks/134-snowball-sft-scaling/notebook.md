@@ -430,6 +430,21 @@ gate; direct Pyrefly reports zero errors. Publish this source before cancelling
 v3 with the required own-job guard and submitting the registered smoke v4.
 The CPU-only largest-subset tokenizer continues independently.
 
+### 2026-12-12 18:12 UTC — Stop the stalled smoke and verify release
+
+Source dc03f1743d65c763bc9dcd67b1cdf7e7bd5a8136 is published. At 18:08:47 UTC,
+`IRIS_AGENT_PREFIX=/benfeuer/sftscale134- iris-cancel-own --cluster marin /benfeuer/sftscale134-smoke-n1000-v3`
+cancelled the owned v3 root. All 16 GPU tasks subsequently reported KILLED;
+the blocking root wait also ended KILLED. Zero optimizer updates completed,
+so v3 supplies no training-loss, throughput or final memory qualification.
+The earlier utilization snapshots are retained as stall evidence only.
+
+Before submitting v4, verify physical pod removal to avoid overlapping GPU
+allocations. The existing Kubernetes credentials returned Forbidden for the
+read-only check; no new credentials were obtained. The coordinator was asked
+to verify removal of the v3 task pods. The replacement remains registered and
+unsubmitted while that check is pending. The largest CPU tokenizer continues.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
