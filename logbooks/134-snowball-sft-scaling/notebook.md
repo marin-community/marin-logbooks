@@ -257,6 +257,47 @@ host RAM and 64 GB disk. Base serving will supply its measured peak before later
 resource choices. Analysis/collection validates the recorded harness version
 against the shared pin. No quality-dependent training choice has been made.
 
+### 2026-12-12 17:25 UTC — Admit prepared data and remove the live registry lookup
+
+Preparation v3 succeeded. Its process peak was 1118288 KiB; Finelog recorded
+1339 MiB attempt peak. The five nested JSONL SHA256 values are:
+
+| Traces | SHA256 |
+| --- | --- |
+|1000|894800dcbfe4a2d4ca05f29e800f9e5d8ddb3c4178b65bfdf861f4694abdf687|
+|3162|44a6c8b521484f557d8679f5eb8f524cace05adb0a6b11bfde255be0af5d625a|
+|10000|a9965ead4cadc9914615c07e1fbf304f8f97a12ee8db21bebf79c3654418ecde|
+|31623|1061904995278175cedc6f391fc91079755f9e0e943f17433855019b67c8e3f2|
+|94334|98dac38b83f703c4fc4b4b72606c9d0eca4ebcd9d6089703eb0b9adbb01ae717|
+
+The [manifest](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Finputs-v1%2Fmanifest.json)
+is at `s3://marin-rno2a/marin/experiments/sftscale134/inputs-v1/manifest.json`.
+The raw `trace_source` values describe main/summarization segments, not the
+four original task families. Its counts therefore do not verify Top-4 family
+proportions; those family labels come from the pinned upstream card. All 94334
+conversations are unique by the canonical conversation hash used for ranking.
+No semantic train/evaluation decontamination claim is made.
+
+Native import v1 succeeded and verified 502 HF tensors after the BF16-load /
+native-save / native-restore round trip. An observed host peak was 46153 MiB.
+The durable initializer is `inputs-v1/native/step-0`, with its verification
+receipt at `inputs-v1/native/verification.json`, beneath the same regional root.
+
+Base eval root `/benfeuer/sftscale134-eval-n0-v1`, source 0fee40fc99, failed
+before serving or producing trial scores: the worker could not resolve the
+live Harbor AIME registry host. Replace only that acquisition dependency with
+`aime-registry.json`, containing the already resolved 60 Git task entries at
+414014c23ce4d32128073d12b057252c918cccf4. Re-freezing confirms all four task
+populations and every content digest are unchanged. Later roots use suffix v2;
+all models receive the same frozen policy. No failed-arm score is selected away.
+
+The index [PR #135](https://github.com/marin-community/marin-logbooks/pull/135)
+is open and unmerged; its own advisory review has no findings and index CI
+passed. Full research review findings about historical implementation style are
+kept separate from the index's review. The source-fingerprint test failure in
+broad validation was caused by changing the checkout revision during validation;
+a stable-checkout rerun passed. Subsequent validation keeps the revision stable.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result

@@ -3,6 +3,7 @@
     "dataset": {
       "name": "aime",
       "version": "1.0",
+      "registry_path": "logbooks/134-snowball-sft-scaling/aime-registry.json",
       "overwrite": false
     },
     "tasks": [
