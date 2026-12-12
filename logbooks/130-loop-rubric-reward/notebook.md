@@ -351,3 +351,12 @@ These are the ten largest absolute-error sign disagreements from the fixed held-
 | 38c48b682f1f | 115 | 24,576 | -1.000000 | 0.660156 | rambling |
 | 4f90e85ada6e | 91 | 33,593 | -1.000000 | 0.652344 | rambling |
 | 54eac9736863 | 115 | 24,576 | -1.000000 | 0.613281 | looping, rambling, long_stall |
+
+
+### 2026-12-12 16:01 UTC — 4B fit complete; separate evaluation submitted
+
+The 4B fit succeeded from step zero through 535. Its published TRAINING.json independently confirms the frozen training contract: seed 17, one epoch, fused AdamW 2e-5, linear schedule, warmup 0.03, decay 0.01, global batch 32 and evaluation disabled. Time inside Trainer.train was 12,325.636245 seconds, or 27.390303 H100 GPU-hours. This includes Trainer recovery-checkpoint I/O; final standalone model publication and job overhead are outside that timer. Controller task-runtime cost will be collected after evaluation. There was no restart or change to the fit. Runtime versions match the baseline and 2B exactly; training file SHA256 remains `dcd107a2fe46b0c1306188a99945d8ed7092cbff4aa987091740d8729ba7573c`.
+
+The fit published its final model and TRAINING.json at 15:59:37 UTC. Its blocking job wait reported success before the separate evaluation was submitted. Evaluation root `/benfeuer/loop-rubric-judge-rm-scale-eval-4b-v1` was registered with the coordinator and submitted at 16:00:35 UTC from published source `22e78e1856d6c035db03a0b454899220adbb9b6f`. It uses eight H100s, 32 CPUs, 256GiB host memory and 192GiB disk in rno2a at interactive priority, with a 43,200-second timeout, the identical frozen 27,078-example validation cohort and no threshold tuning. The committed `submit_evaluation.py --size 4b` verifies the training source hash before submission. The identical baseline reload protocol follows successful evaluation. No full 71-run fit has run.
+
+4B fit receipt: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/4b/fit-v1/TRAINING.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F4b%2Ffit-v1%2FTRAINING.json)).
