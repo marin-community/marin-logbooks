@@ -295,3 +295,27 @@ The 2B model lowers global MSE modestly and improves rank correlation; sign accu
 Identical-baseline checkpoint verification is running as `/benfeuer/loop-rubric-judge-rm-scale-reload-2b-v1`: one H100, 96GiB host/disk, source `cb1a3766b569e3c15244e074e0d9d07060531fd7`. It rehashes every final file and rescores ten real held-out disagreements, retaining the predefined absolute0.02/relative0.01 tolerances and exact sign agreement. A regional CPU comparison will add per-series class recall after this passes. The 4B fit continues; no full71-run fit or issue progress comment has been created.
 
 Results and ten disagreements: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/2b/fit-v1/RESULTS.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F2b%2Ffit-v1%2FRESULTS.json)).
+
+
+### 2026-12-12 14:41 UTC — validated 2B comparison and recall tradeoffs
+
+The identical checkpoint reload check succeeded: all seven final file hashes verified, and all ten held-out outputs reproduced bit-exactly. The loaded model has 2,213,243,712 total parameters, 1,881,827,136 trainable parameters and a 2,048-parameter scalar head. Peak allocated GPU memory during reload was 12,481,831,936 bytes.
+
+Regional CPU root `/benfeuer/loop-rubric-judge-rm-scale-report-2b-v1` succeeded under source `c88ff4305a2fca5747047f50073485650421f86a`. It reconciled all 27,078 keys/targets, the fixed training contract, model revisions/tokenizer identity, package versions and passed reload proofs. It independently reproduced metrics and training-only constant/length baselines, then computed class recall on the same cohort.
+
+| Size | Series | Negative recall | Clean recall |
+|---|---|---:|---:|
+| 0.8B | overall | 75.89% | 95.37% |
+| 0.8B | 105 | 91.32% | 90.38% |
+| 0.8B | 115 | 77.15% | 95.22% |
+| 0.8B | 91 | 71.00% | 95.97% |
+| 2B | overall | 76.58% | 95.29% |
+| 2B | 105 | 85.98% | 93.79% |
+| 2B | 115 | 78.38% | 94.93% |
+| 2B | 91 | 69.57% | 96.79% |
+
+Overall negative recall gains 0.684 percentage points, while clean recall falls 0.074 points. By series, negative recall improves on #115 and falls on #105 and #91. The 2B fit-task runtime is 12.802413 GPU-hours versus 9.006738 for the retained 0.8B lineage, about 42% more; earlier invalid 0.8B attempts remain separately reported. The 2B result is a modest global scalar/rank improvement with class and domain tradeoffs. It does not establish a decisive size choice; 4B remains in progress. No additional model, threshold, rubric or full71-run fit was tried.
+
+- 2B reload proof: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/2b/fit-v1/RELOAD_VALIDATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F2b%2Ffit-v1%2FRELOAD_VALIDATION.json)).
+- 0.8B/2B comparison: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/comparison-2b-v1/COMPARISON.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2Fcomparison-2b-v1%2FCOMPARISON.json)).
+- Readable partial comparison: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/comparison-2b-v1/README.md` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2Fcomparison-2b-v1%2FREADME.md)).
