@@ -1,1 +1,0 @@
-from iris.client.client import IrisClient; c=IrisClient.in_cluster("https://iris.oa.dev"); print("registered_endpoints",len(c.list_endpoints("/serve/loop-rubric-judge-glm")))

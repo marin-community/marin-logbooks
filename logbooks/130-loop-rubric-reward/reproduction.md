@@ -4,13 +4,14 @@ The notebook records the decisions and results. This directory and the Marin-der
 
 ## Captured commands and source
 
-[launch-records.json](launch-records.json) records each historical root's exact workload argument vector, requested CPUs/memory/disk/device, timeout, priority enum, target peer and immutable workspace bundle ID. It includes failed attempts. It was captured with a bounded controller SELECT over this lane's root jobs; environment and secret fields were excluded. A `<contents of inline_python_source>` argument denotes the complete, byte-preserved Python `-c` source at the named relative path, with its SHA256. Other arguments retain their original order and values.
+[launch-records.json](launch-records.json) records each historical root's exact workload argument vector, requested CPUs/memory/disk/device, timeout, priority enum, target peer and immutable workspace bundle ID. It includes failed attempts. It was captured with a bounded controller SELECT over this lane's root jobs; environment and secret fields were excluded. A `<contents of inline_python_source>` argument denotes the complete, base64-encoded, byte-preserved Python `-c` source at the named relative path, with its SHA256. Other arguments retain their original order and values.
 
-The `execution-archive/` text files preserve inline entrypoints. `bundle-source-index.json` maps original bundle IDs and source paths to the byte-preserved files in `bundle-sources/`; these include temporary inventory/staging scripts that were not in Git. The source-recovery program is [archive_sources.py](archive_sources.py). It checks every workspace bundle SHA256, selects only task Python source, and writes the recovered sources and inventory inside the bundle bucket's region. It never selects job environments or reads secret files. These historical copies retain their original style and are not automatically imported or executed.
+The `execution-archive/` base64 files preserve inline entrypoints without allowing text formatters to change their bytes. Decode the carrier before execution. `bundle-source-index.json` maps original bundle IDs and source paths to the base64-encoded, byte-preserved files in `bundle-sources/`; these include temporary inventory/staging scripts that were not in Git. The source-recovery program is [archive_sources.py](archive_sources.py). It checks every workspace bundle SHA256, selects only task Python source, and writes the recovered sources and inventory inside the bundle bucket's region. It never selects job environments or reads secret files. These historical copies retain their original style and are not automatically imported or executed.
 
 To reconstruct one recorded workload argument vector for inspection:
 
 ```python
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -20,13 +21,13 @@ records = json.loads((archive / "launch-records.json").read_text())["records"]
 record = next(row for row in records if row["job"] == "/benfeuer/loop-rubric-judge-rm-scale-fit-4b-v1")
 argv = list(record["entrypoint_argv"])
 if "inline_python_source" in record:
-    code = (archive / record["inline_python_source"]).read_bytes()
+    code = base64.decodebytes((archive / record["inline_python_source"]).read_bytes())
     assert hashlib.sha256(code).hexdigest() == record["inline_python_sha256"]
     argv[2] = code.decode()
 print(json.dumps(argv, indent=2))
 ```
 
-A script entrypoint such as `scripts/stage_model.py` is reconstructed from that root's bundle ID and source path in `bundle-source-index.json`. Its source hash identifies the archived file. The rest of Marin and its pinned dependencies remain in the research branch and its preserved Git history. Material source revisions are in the notebook; do not run a historical failure against newer code and claim it reproduced the original execution.
+A script entrypoint such as `scripts/stage_model.py` is reconstructed from that root's bundle ID and source path in `bundle-source-index.json`. Its source hash identifies the archived base64 carrier; decode it to recover the original file bytes. The rest of Marin and its pinned dependencies remain in the research branch and its preserved Git history. Material source revisions are in the notebook; do not run a historical failure against newer code and claim it reproduced the original execution.
 
 All actual object reads/writes ran inside Iris jobs. Large weights were staged from HF directly into regional S3, never through the Mac. Source inventories and snapshots are external inputs: recreating the current head of a private archive is not a replacement for its captured revision. Private source access requires the operator's authorized `SOURCE_ENV` Iris file secret. No credential value is recorded here. RNO jobs use explicit `MARIN_PREFIX=s3://marin-rno2a/marin` and `MARIN_TEMP_PREFIX=s3://marin-rno2a`; source inventory jobs run in their recorded bucket region. The source archive CPU job runs in 02a because the Iris bundle store is there.
 

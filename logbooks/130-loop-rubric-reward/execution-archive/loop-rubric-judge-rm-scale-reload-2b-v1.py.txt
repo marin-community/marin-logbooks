@@ -1,6 +1,0 @@
-import os,subprocess,sys
-from pathlib import Path
-from experiments.post_training.loop_rubric_judge.reward_runtime import TRAINING_ADDITIONS
-subprocess.run(["uv","pip","install","--python",sys.executable,*TRAINING_ADDITIONS],check=True)
-script=Path("logbooks/130-loop-rubric-reward/rm-reload.py.txt").read_text()
-os.execv(sys.executable,[sys.executable,"-c",script,"--results",'s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/2b/fit-v1/RESULTS.json'])
