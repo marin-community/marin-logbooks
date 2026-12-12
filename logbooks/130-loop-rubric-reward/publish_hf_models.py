@@ -248,6 +248,7 @@ def publish(comparison: dict, cards: Path, report_uri: str) -> None:
         assert card == render_model_card(size, comparison).encode()
         validate_model_card(card, license_text)
     api = HfApi(token=require_secret("HF_TOKEN"))
+    api.whoami()
     uploaded: list[UploadedModel] = []
     for size in SIZES:
         evidence = comparison["evidence"][size]

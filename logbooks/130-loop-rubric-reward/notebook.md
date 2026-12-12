@@ -459,3 +459,8 @@ The job stages and uploads one model at a time, checks Hub file sizes/LFS hashes
 
 
 A fresh read-only robustness/prose review completed on the publication-only diff against `ffa5225554`: both lanes and the composer exited successfully, with no timeout. Its six findings were addressed by using canonical storage-path helpers, centralizing completion-receipt and recommended-size constants, and narrowing the publication docstring to distinguish anonymous card/license readback from weight metadata/hash checks. Model-card metrics and required release paragraphs were unchanged. Mechanical lint, typed workflow records and local card/license preflight are validated before submission.
+
+
+### 2026-12-12 19:15 UTC — publication blocked by expired credential
+
+`/benfeuer/loop-rubric-judge-publish-hf-v1` ran from source `4510ee7ad9` and independently confirmed exactly three completed final models. The local 0.8B source-file, upstream/OpenMDW license, card and generation-config checks succeeded before Hugging Face rejected repository creation with HTTP401: the forwarded native OAuth credential had expired. No repository, model upload or collection was created by the job. Its official wait was collected. The coordinator was asked for the current established HF_TOKEN file source; token contents were neither inspected nor printed, and no alternate credential was attempted. An unlogged authentication preflight was added before weight staging so a credential error surfaces before another weight download. A retry requires the current established credential, a newly registered root, and no artificial job timeout.
