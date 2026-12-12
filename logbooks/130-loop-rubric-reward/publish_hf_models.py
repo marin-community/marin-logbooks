@@ -61,6 +61,29 @@ def repo_id(size: str) -> str:
     return f"open-athena/loop-rubric-reward-qwen-{size.lower()}-2026.12"
 
 
+def upstream_notice(base: dict) -> str:
+    return (
+        f"Derived from {base['model']} at {base['revision']}.\n"
+        f"Upstream: https://huggingface.co/{base['model']}\n"
+        f"The original Apache-2.0 license is retained verbatim in {UPSTREAM_LICENSE}.\n"
+    )
+
+
+def model_provenance(evidence: dict, comparison: dict, receipt_bytes: bytes) -> dict:
+    """Build the immutable source record without training examples."""
+    return {
+        "checkpoint": evidence["checkpoint"],
+        "checkpoint_receipt_sha256": hashlib.sha256(receipt_bytes).hexdigest(),
+        "original_checkpoint_files": json.loads(receipt_bytes)["files"],
+        "original_license_exported_as": UPSTREAM_LICENSE,
+        "base": evidence["backbone"],
+        "catalog_sha256": comparison["catalog_sha256"],
+        "experimental_code_commit": EVIDENCE_COMMIT,
+        "training_code_sha256": evidence["training_code_sha256"],
+        "issue": ISSUE,
+    }
+
+
 def render_model_card(size: str, comparison: dict) -> str:
     """Describe the frozen teacher-agreement experiment and this checkpoint's measured results."""
     evidence = comparison["evidence"][size]
@@ -227,6 +250,41 @@ def verify_hub_files(api: HfApi, repo: str, revision: str, expected: dict[str, d
     )
 
 
+def publish_public_collection(api: HfApi) -> dict:
+    """Create the requested public collection and verify its anonymous membership view."""
+    collection = api.create_collection(
+        COLLECTION_TITLE,
+        namespace="open-athena",
+        private=False,
+        exists_ok=True,
+        token=api.token,
+        description=(
+            "Marin loop/stall rubric sequence regressors: 0.8B, 2B (recommended), and 4B. "
+            "Frozen 25-run comparison; see marin-logbooks #130."
+        ),
+    )
+    expected_ids = {repo_id(size) for size in SIZES}
+    assert all(item.item_type == "model" and item.item_id in expected_ids for item in collection.items)
+    for size in SIZES:
+        api.add_collection_item(
+            collection.slug,
+            repo_id(size),
+            "model",
+            exists_ok=True,
+            token=api.token,
+            note=(
+                "Recommended aggregate scalar reward approximator"
+                if size == RECOMMENDED_SIZE
+                else "Controlled size-sweep reference"
+            ),
+        )
+    api.update_collection_metadata(collection.slug, private=False, token=api.token)
+    collection = HfApi(token=False).get_collection(collection.slug)
+    assert collection.private is False and collection.title == COLLECTION_TITLE and collection.owner == "open-athena"
+    assert {(item.item_type, item.item_id) for item in collection.items} == {("model", repo) for repo in expected_ids}
+    return {"collection_url": collection.url, "collection_slug": collection.slug, "collection_public": True}
+
+
 def publish(comparison: dict, cards: Path, report_uri: str) -> None:
     """Publish completed fits, verify Hub file metadata, and anonymously read public cards and licenses."""
     assert comparison["validation"] == "passed" and set(comparison["evidence"]) == set(SIZES)
@@ -277,11 +335,7 @@ def publish(comparison: dict, cards: Path, report_uri: str) -> None:
             card = (cards / (size.lower() + ".md")).read_bytes()
             (local / "README.md").write_bytes(card)
             base = evidence["backbone"]
-            (local / "NOTICE").write_text(
-                f"Derived from {base['model']} at {base['revision']}.\n"
-                f"Upstream: https://huggingface.co/{base['model']}\n"
-                f"The original Apache-2.0 license is retained verbatim in {UPSTREAM_LICENSE}.\n"
-            )
+            (local / "NOTICE").write_text(upstream_notice(base))
             tokenizer = AutoTokenizer.from_pretrained(local, local_files_only=True)
             template = tokenizer.get_chat_template()
             generation = export_generation_config(
@@ -290,17 +344,7 @@ def publish(comparison: dict, cards: Path, report_uri: str) -> None:
             end_of_turn = {tokenizer.get_vocab()[token] for token in END_OF_TURN_TOKENS if token in template}
             assert end_of_turn and end_of_turn <= set(generation["eos_token_id"])
             write_generation_config(str(local), generation)
-            provenance = {
-                "checkpoint": evidence["checkpoint"],
-                "checkpoint_receipt_sha256": hashlib.sha256(receipt_bytes).hexdigest(),
-                "original_checkpoint_files": receipt["files"],
-                "original_license_exported_as": UPSTREAM_LICENSE,
-                "base": base,
-                "catalog_sha256": comparison["catalog_sha256"],
-                "experimental_code_commit": EVIDENCE_COMMIT,
-                "training_code_sha256": evidence["training_code_sha256"],
-                "issue": ISSUE,
-            }
+            provenance = model_provenance(evidence, comparison, receipt_bytes)
             (local / PROVENANCE).write_text(json.dumps(provenance, indent=2) + "\n")
             expected = {}
             for path in sorted(local.rglob("*")):
@@ -346,39 +390,12 @@ def publish(comparison: dict, cards: Path, report_uri: str) -> None:
         verification = verify_hub_files(public, model.repo_id, model.verification.revision, model.expected_files)
         assert verification.private is False
         public_models.append(replace(model, verification=verification))
-    collection = api.create_collection(
-        COLLECTION_TITLE,
-        namespace="open-athena",
-        private=True,
-        exists_ok=True,
-        description=(
-            "Marin loop/stall rubric sequence regressors: 0.8B, 2B (recommended), and 4B. "
-            "Frozen 25-run comparison; see marin-logbooks #130."
-        ),
-    )
-    expected_ids = {model.repo_id for model in public_models}
-    assert all(item.item_type == "model" and item.item_id in expected_ids for item in collection.items)
-    for model in public_models:
-        api.add_collection_item(
-            collection.slug,
-            model.repo_id,
-            "model",
-            exists_ok=True,
-            note=(
-                "Recommended aggregate scalar reward approximator"
-                if model.size == RECOMMENDED_SIZE
-                else "Controlled size-sweep reference"
-            ),
-        )
-    api.update_collection_metadata(collection.slug, private=False)
-    collection = public.get_collection(collection.slug)
-    assert collection.private is False and collection.title == COLLECTION_TITLE and collection.owner == "open-athena"
-    assert {(item.item_type, item.item_id) for item in collection.items} == {("model", repo) for repo in expected_ids}
+    public_fs, public_key = filesystem_for(str(StoragePath(report_uri).parent / "PUBLIC_MODELS.json"))
+    public_fs.pipe(public_key, json.dumps([asdict(model) for model in public_models], indent=2).encode())
+    collection = publish_public_collection(api)
     report = {
         "validation": "passed",
-        "collection_url": collection.url,
-        "collection_slug": collection.slug,
-        "collection_public": True,
+        **collection,
         "models": [asdict(model) for model in public_models],
         "completed_final_models_audited": sorted(discovered),
         "official_license_url": LICENSE_URL,
@@ -393,16 +410,91 @@ def publish(comparison: dict, cards: Path, report_uri: str) -> None:
     print(json.dumps(report), flush=True)
 
 
+def finalize_publication(comparison: dict, cards: Path, report_uri: str) -> None:
+    """Complete collection publication using existing public model revisions and metadata only."""
+    assert comparison["validation"] == "passed" and set(comparison["evidence"]) == set(SIZES)
+    assert os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] == "1" and secret_path("HF_TOKEN").is_file()
+    os.environ["HF_TOKEN"] = require_secret("HF_TOKEN")
+    api = HfApi(token=os.environ["HF_TOKEN"])
+    api.whoami()
+    public = HfApi(token=False)
+    for size in SIZES:
+        assert public.model_info(repo_id(size)).private is False
+    collection = publish_public_collection(api)
+    print(json.dumps({"phase": "public_collection_created", **collection}), flush=True)
+    with urllib.request.urlopen(LICENSE_URL) as response:
+        license_text = response.read()
+    models = []
+    for size in SIZES:
+        repo = repo_id(size)
+        evidence = comparison["evidence"][size]
+        fs, key = filesystem_for(evidence["checkpoint"])
+        receipt_bytes = fs.cat(prefix_join(key, COMPLETION_RECEIPT))
+        receipt = json.loads(receipt_bytes)
+        provenance = model_provenance(evidence, comparison, receipt_bytes)
+        expected = {
+            UPSTREAM_LICENSE if item["path"] == "LICENSE" else item["path"]: {
+                "bytes": item["bytes"],
+                "sha256": item["sha256"],
+            }
+            for item in receipt["files"]
+        }
+        card = (cards / (size.lower() + ".md")).read_bytes()
+        assert card == render_model_card(size, comparison).encode()
+        validate_model_card(card, license_text)
+        info = public.model_info(repo)
+        assert info.sha is not None and info.private is False
+        tokenizer = AutoTokenizer.from_pretrained(repo, revision=info.sha, token=False)
+        template = tokenizer.get_chat_template()
+        generation = export_generation_config(
+            tokenizer, chat_template=template, sampling_defaults=MARIN_GENERATION_CONFIG_DEFAULTS
+        )
+        end_of_turn = {tokenizer.get_vocab()[token] for token in END_OF_TURN_TOKENS if token in template}
+        assert end_of_turn and end_of_turn <= set(generation["eos_token_id"])
+        with TemporaryDirectory(prefix="loop-hf-metadata-") as directory:
+            generation_bytes = write_generation_config(directory, generation).read_bytes()
+        additions = {
+            "README.md": card,
+            "LICENSE": license_text,
+            "NOTICE": upstream_notice(evidence["backbone"]).encode(),
+            PROVENANCE: (json.dumps(provenance, indent=2) + "\n").encode(),
+            "generation_config.json": generation_bytes,
+        }
+        for name, data in additions.items():
+            expected[name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        verification = verify_hub_files(public, repo, info.sha, expected)
+        assert verification.private is False
+        models.append(UploadedModel(size, repo, f"https://huggingface.co/{repo}", expected, provenance, verification))
+        print(json.dumps({"phase": "public_model_reverified", "repo": repo, "revision": info.sha}), flush=True)
+    report = {
+        "validation": "passed",
+        **collection,
+        "models": [asdict(model) for model in models],
+        "completed_final_models_audited": sorted(item["checkpoint"] for item in comparison["evidence"].values()),
+        "official_license_url": LICENSE_URL,
+        "license_sha256": hashlib.sha256(license_text).hexdigest(),
+        "verification": (
+            "Anonymous public model/collection reads; source receipt versus Hub sizes/LFS SHA256; "
+            "exact cards, licenses, notices, provenance and template-aware generation config"
+        ),
+        "upload_job": "/benfeuer/loop-rubric-judge-publish-hf-v2",
+    }
+    output_fs, output_key = filesystem_for(report_uri)
+    output_fs.pipe(output_key, json.dumps(report, indent=2).encode())
+    print(json.dumps(report), flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     operations = parser.add_subparsers(dest="operation", required=True)
     render = operations.add_parser("render-cards")
     render.add_argument("--comparison", type=Path, required=True)
     render.add_argument("--cards", type=Path, required=True)
-    upload = operations.add_parser("publish")
-    upload.add_argument("--comparison-uri", required=True)
-    upload.add_argument("--cards", type=Path, required=True)
-    upload.add_argument("--report-uri", required=True)
+    for operation in ("publish", "finalize"):
+        command = operations.add_parser(operation)
+        command.add_argument("--comparison-uri", required=True)
+        command.add_argument("--cards", type=Path, required=True)
+        command.add_argument("--report-uri", required=True)
     args = parser.parse_args()
     if args.operation == "render-cards":
         comparison = json.loads(args.comparison.read_text())
@@ -411,7 +503,11 @@ def main() -> None:
             (args.cards / (size.lower() + ".md")).write_text(render_model_card(size, comparison))
         return
     fs, key = filesystem_for(args.comparison_uri)
-    publish(json.loads(fs.cat(key)), args.cards, args.report_uri)
+    comparison = json.loads(fs.cat(key))
+    if args.operation == "finalize":
+        finalize_publication(comparison, args.cards, args.report_uri)
+        return
+    publish(comparison, args.cards, args.report_uri)
 
 
 if __name__ == "__main__":
