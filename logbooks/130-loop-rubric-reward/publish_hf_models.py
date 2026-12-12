@@ -6,6 +6,7 @@
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import urllib.request
 from dataclasses import asdict, dataclass, replace
@@ -17,7 +18,7 @@ from levanter.compat.hf_generation_config import END_OF_TURN_TOKENS, export_gene
 from marin.inference.generation_config import MARIN_GENERATION_CONFIG_DEFAULTS
 from rigging.filesystem.buckets import filesystem_for
 from rigging.filesystem.storage_path import StoragePath, prefix_join
-from rigging.secrets import require_secret
+from rigging.secrets import require_secret, secret_path
 from transformers import AutoTokenizer
 
 from experiments.grug.moe_hero_ep.ops.upload_hf import RESPONSIBLE_USE, WARNING, validate_model_card
@@ -247,7 +248,10 @@ def publish(comparison: dict, cards: Path, report_uri: str) -> None:
         card = (cards / (size.lower() + ".md")).read_bytes()
         assert card == render_model_card(size, comparison).encode()
         validate_model_card(card, license_text)
-    api = HfApi(token=require_secret("HF_TOKEN"))
+    assert os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] == "1"
+    assert secret_path("HF_TOKEN").is_file()
+    os.environ["HF_TOKEN"] = require_secret("HF_TOKEN")
+    api = HfApi(token=os.environ["HF_TOKEN"])
     api.whoami()
     uploaded: list[UploadedModel] = []
     for size in SIZES:

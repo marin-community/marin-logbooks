@@ -464,3 +464,10 @@ A fresh read-only robustness/prose review completed on the publication-only diff
 ### 2026-12-12 19:15 UTC — publication blocked by expired credential
 
 `/benfeuer/loop-rubric-judge-publish-hf-v1` ran from source `4510ee7ad9` and independently confirmed exactly three completed final models. The local 0.8B source-file, upstream/OpenMDW license, card and generation-config checks succeeded before Hugging Face rejected repository creation with HTTP401: the forwarded native OAuth credential had expired. No repository, model upload or collection was created by the job. Its official wait was collected. The coordinator was asked for the current established HF_TOKEN file source; token contents were neither inspected nor printed, and no alternate credential was attempted. An unlogged authentication preflight was added before weight staging so a credential error surfaces before another weight download. A retry requires the current established credential, a newly registered root, and no artificial job timeout.
+
+
+### 2026-12-12 19:32 UTC — service-key correction for publication retry
+
+The coordinator clarified that agents must use the service credential, not the personal OAuth login cache used in v1. The v2 submission sources the authorized credential environment file in the submitting shell without displaying it and forwards only `--secret HF_TOKEN env:HF_WRITE_TOKEN` under isolated secret delivery. `HF_HUB_DISABLE_IMPLICIT_TOKEN=1` is set before Python starts. Iris delivers the explicit credential as a file; the job requires that mount, bridges it into its own HF_TOKEN environment variable, and calls `HfApi(token=os.environ["HF_TOKEN"])` explicitly. Anonymous verification clients use `token=False`. No personal cached credential is used by v2.
+
+Registered retry root: `/benfeuer/loop-rubric-judge-publish-hf-v2`, same CPU8/32GiB/128GiB interactive rno2a request and no artificial job timeout. Source hashes, reviewed cards, official license text, generation config, destination names and public-access verification are unchanged. The authentication preflight runs before weight staging.
