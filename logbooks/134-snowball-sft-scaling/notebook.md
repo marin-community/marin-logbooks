@@ -510,6 +510,18 @@ The measured update losses were 0.3406597375869751 and 0.6065335869789124.
 Long Harbor evaluations
 follow training, allowing later evaluation concurrency within the same GPU cap.
 
+### 2026-12-12 18:54 UTC — Production series submitted
+
+Published source f84f16085453ab1adcc1efedcd5d8d2c3e5ca26c was submitted at
+18:51:24 UTC as `/benfeuer/sftscale134-train-series-v1` with
+`bash logbooks/134-snowball-sft-scaling/launch.sh train-series`, after coordinator
+registration. Initial inspection at 18:53:47 UTC confirms the root, CPU dispatch
+and first GPU gang (`grug-train-sftscale134-n1000`) are running. The other arms
+have not started. Memory is 192 GiB per GPU node, with the qualified topology,
+recipe and budgets unchanged. The regional coordinator owns the sequential
+launches and stops on failure. Subsequent monitoring follows the 570-second
+cadence and verifies selected permanent endpoints before calling an arm complete.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
