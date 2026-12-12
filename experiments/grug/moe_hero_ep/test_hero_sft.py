@@ -438,7 +438,8 @@ def test_restore_places_only_the_source_and_trusts_only_a_matching_record(tmp_pa
             _place_restored_experts(state, None, loaded_checkpoint=placed_save)
 
 
-def test_initialize_hero_sft_weights_keeps_fresh_optimizer(tmp_path):
+@pytest.mark.parametrize("weights_key", ["params", "master_params"])
+def test_initialize_hero_sft_weights_keeps_fresh_optimizer(tmp_path, weights_key):
     config = _tiny_config()
     mesh = _one_device_mesh()
     checkpoint = str(tmp_path / "step-393491")
@@ -446,8 +447,13 @@ def test_initialize_hero_sft_weights_keeps_fresh_optimizer(tmp_path):
     pretrained = _trained_state(config, _optimizer(), mesh)
     # Banks on Adam give the fresh state a different tree from the checkpoint's MuonH state.
     bank_config = GrugMoeMuonHConfig(bank_optimizer=BankOptimizer.ADAM, use_syrk=False)
+    saved = pretrained
+    if weights_key == "master_params":
+        # A master-bearing checkpoint: the authoritative weights sit beside a compute copy that must go unread.
+        compute_copy = jax.tree.map(jnp.zeros_like, pretrained.params)
+        saved = dataclasses.replace(pretrained, params=compute_copy, master_params=pretrained.params)
     with jax.set_mesh(mesh):
-        save_checkpoint(pretrained, step=393491, checkpoint_path=checkpoint, is_temporary=False)
+        save_checkpoint(saved, step=393491, checkpoint_path=checkpoint, is_temporary=False)
         fresh = initial_state(config, optimizer=bank_config.build(20), mp=_FP32, key=jax.random.key(8), ema_beta=None)
         initialized = initialize_hero_sft_weights(fresh, checkpoint, mesh=mesh, placement=placement)
 

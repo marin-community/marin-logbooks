@@ -68,7 +68,7 @@ from rigging.timing import Duration
 
 from experiments.grug.checkpointing import (
     checkpoint_stores_master,
-    init_weights_only_from_checkpoint,
+    load_grug_checkpoint,
     restore_grug_state_and_source,
 )
 from experiments.grug.dispatch import dispatch_grug_training_run
@@ -1515,16 +1515,19 @@ def _place_restored_experts(
 def initialize_hero_sft_weights(
     state: GrugTrainState, checkpoint: str, *, mesh: Mesh, placement: ExpertPlacement | None
 ) -> GrugTrainState:
-    """Load base weights and pending router bias while retaining fresh optimizer moments."""
-    if checkpoint_stores_master(checkpoint):
-        raise ValueError(f"{checkpoint} keeps its FP32 weights in a host master, which weights-only init does not read")
-    state = init_weights_only_from_checkpoint(
-        state,
-        checkpoint,
+    """Load base weights and pending router bias while retaining fresh optimizer moments.
+
+    A checkpoint that keeps an FP32 host master beside its compute copy gives its master.
+    """
+    weights_key = "master_params" if checkpoint_stores_master(checkpoint) else "params"
+    logger.info("Initializing model weights from %s of %s", weights_key, checkpoint)
+    loaded = load_grug_checkpoint(
+        state={weights_key: state.params, "pending_qb_betas": state.pending_qb_betas},
+        candidate=checkpoint,
         mesh=mesh,
         allow_partial=False,
-        additional_weight_fields=("pending_qb_betas",),
     )
+    state = dataclasses.replace(state, params=loaded[weights_key], pending_qb_betas=loaded["pending_qb_betas"])
     if placement is None:
         return state
     # Zero moments need no permutation, while model experts must match the reference placement.
