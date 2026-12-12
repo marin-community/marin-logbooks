@@ -27,7 +27,7 @@ case "$stage" in
     ;;
   tokenize|smoke|train)
     launch_version=v1
-    if [[ "$stage" == smoke ]]; then launch_version=v3; fi
+    if [[ "$stage" == smoke ]]; then launch_version=v4; fi
     uv run iris "${common[@]}" --job-name "sftscale134-$stage-n$traces-$launch_version" --tracking-category sft \
       --description "Snowball #134 $stage, $traces nested traces, archived Exp1 settings" \
       --cpu 2 --memory 4GB --disk 8GB --extra cpu \

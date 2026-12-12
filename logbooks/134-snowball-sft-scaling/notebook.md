@@ -352,6 +352,38 @@ processes/node, inherited interactive priority, zero failure retries and no
 timeout. Direct Pyrefly reports zero errors for the launcher and archived train
 module. Publish and submit smoke v3.
 
+### 2026-12-12 17:54 UTC — Remove inherited runtime deadlines
+
+Smoke v3 reached all 16 GPU nodes. Its consumed-data receipt contains 15333409
+cache tokens, 1000 traces and 5827243 assistant-loss tokens (38.0036%). The two
+smoke updates schedule 134217728 positions, or 8.7533 nominal cache passes;
+the five-update n1000 arm will therefore schedule about 21.8832 nominal passes.
+These are packed-position passes, not equal assistant-token exposure.
+
+At 17:49 UTC, all nodes were running with no completed update. Finelog's observed
+host peak was 73700 MiB (partial startup evidence); accelerator memory fields
+were absent. Native thread captures at 17:50 UTC from nodes 0 and 15 place the
+main threads inside cuBLASLt matmul execution at the training call, past the
+explicit compilation gate. A bounded `nvidia-smi` sample from node 0 showed
+all eight GPUs at 100% utilization, with 63429–67194 MiB allocated. These
+observations establish activity, not completed updates or steady throughput.
+The exact native profiles are transient diagnostics in local `/tmp` and contain
+no captured local-variable values.
+
+Inspection found an inherited 15-minute step watchdog and 30-minute process /
+startup watchdogs in the archived YAML. The earlier claim of no timeout checked
+Iris job lifetime, but missed these runtime termination limits. This was a
+configuration error under the brief's no-artificial-timeout requirement. The
+campaign now explicitly disables all three watchdog deadlines for every arm;
+benchmark task deadlines remain part of the fixed evaluation protocol. No
+optimizer, token budget, batch, context or compilation setting changes. Record
+v3's actual outcome before deciding whether smoke v4 is needed. The production
+memory request remains unqualified until completed updates and checkpoint restore.
+
+The 31623-trace tokenizer succeeded. Only the 94334-trace cache remains active.
+The import's later Finelog peak is 77253 MiB, superseding the earlier partial
+46153 MiB observation.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result

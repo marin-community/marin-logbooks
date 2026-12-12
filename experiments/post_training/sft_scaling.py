@@ -98,6 +98,7 @@ def training_config(traces: int, cache: str, *, stop_after: int | None = None) -
     recipe["resources"].update(replicas=16, ram="512GB", target_cluster=None)
     # Per-task requests are provisional for the first two-update memory measurement.
     trainer = recipe["trainer"]["trainer"]
+    trainer["progress_watchdog"].update(step_timeout=None, process_timeout=None, startup_timeout=None)
     trainer["id"] = label
     trainer["initialize_from"] = f"{INPUTS}/native/step-0"
     trainer["load_checkpoint"] = None
