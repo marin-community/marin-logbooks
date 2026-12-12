@@ -14,7 +14,7 @@ def main() -> None:
     parser.add_argument("--attempts", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    groups: dict[str, list[dict]] = {name: [] for name in ("0.8B", "2B", "4B")}
+    groups: dict[str, list[dict]] = {}
     with args.attempts.open(newline="") as source:
         for row in csv.DictReader(source):
             task = row["task_id"]
@@ -25,7 +25,7 @@ def main() -> None:
             assert device == {"variant": "H100", "count": 8}
             started, finished = int(row["started_at_ms"]), int(row["finished_at_ms"])
             assert 0 < started <= finished
-            groups[size].append(
+            groups.setdefault(size, []).append(
                 {
                     "task": task,
                     "attempt": int(row["attempt_id"]),
@@ -36,6 +36,7 @@ def main() -> None:
                     "task_runtime_gpu_hours": (finished - started) * 8 / 3_600_000,
                 }
             )
+    assert groups, "No attempt records were provided"
     output = {}
     for size, rows in groups.items():
         fits = [row for row in rows if "-fit-" in row["task"]]

@@ -268,3 +268,8 @@ The 4B step-250 checkpoint passed all 18 file-size checks, trainer step 250 and 
 - 2B model: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/2b/fit-v1/model` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F2b%2Ffit-v1%2Fmodel)).
 - 2B step-500 metadata proof: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/2b/fit-v1/CHECKPOINT_500_VALIDATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F2b%2Ffit-v1%2FCHECKPOINT_500_VALIDATION.json)).
 - 4B step-250 metadata proof: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/4b/fit-v1/CHECKPOINT_250_VALIDATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F4b%2Ffit-v1%2FCHECKPOINT_250_VALIDATION.json)).
+
+
+### Incremental cost reporting
+
+The cost adapter now reports the model sizes actually present in its bounded CSV, allowing completed 0.8B/2B evidence to be analyzed while 4B continues. It still rejects nonterminal attempts and anything other than an eight-H100 allocation. Running it on the six real terminal bootstrap records reproduced the independently collected retained-lineage, all-fit and fit/eval totals and every attempt metadata row. No running model is assigned a zero or partial cost.
