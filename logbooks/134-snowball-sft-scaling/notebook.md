@@ -522,6 +522,24 @@ recipe and budgets unchanged. The regional coordinator owns the sequential
 launches and stops on failure. Subsequent monitoring follows the 570-second
 cadence and verifies selected permanent endpoints before calling an arm complete.
 
+### 2026-12-12 19:00 UTC — Prepare the final figure renderer
+
+`plot.py` renders the complete analysis summary into a four-panel scientific
+figure: positive-size means and task CIs, OLS fits, a separately labeled baseline
+and its CI, slope CI, R², RMSE and leave-one-size-out RMSE. It requires the full
+frozen grid and uses the actual 94334-trace endpoint. Matplotlib 3.10.8 rendering,
+visual inspection and direct Pyrefly pass on a clearly labeled synthetic example
+with known 14.8 pp/decade slope. The synthetic image stays in `/tmp`; it is neither
+a model result nor a committed artifact. Analysis calculations and decisions
+are unchanged.
+
+After obtaining the small `analysis-v1/summary.json` receipt, regenerate the figure:
+
+```bash
+uv run --with matplotlib==3.10.8 python logbooks/134-snowball-sft-scaling/plot.py \
+  summary.json --output scaling.png
+```
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
