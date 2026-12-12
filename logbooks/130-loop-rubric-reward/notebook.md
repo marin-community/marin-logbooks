@@ -273,3 +273,25 @@ The 4B step-250 checkpoint passed all 18 file-size checks, trainer step 250 and 
 ### Incremental cost reporting
 
 The cost adapter now reports the model sizes actually present in its bounded CSV, allowing completed 0.8B/2B evidence to be analyzed while 4B continues. It still rejects nonterminal attempts and anything other than an eight-H100 allocation. Running it on the six real terminal bootstrap records reproduced the independently collected retained-lineage, all-fit and fit/eval totals and every attempt metadata row. No running model is assigned a zero or partial cost.
+
+
+### 2026-12-12 14:36 UTC — completed 2B evaluation
+
+The separate 2B evaluation succeeded on all 27,078 frozen held-out examples. Its initial real eight-example scalar/label contract passed before the full run. These are teacher-agreement metrics from the final 535-update model; no threshold or rubric was tuned.
+
+| Model | Validation MSE | Sign accuracy | Pearson | Spearman |
+|---|---:|---:|---:|---:|
+| 0.8B | 0.114907 | 92.42% | 0.7141 | 0.5973 |
+| 2B | 0.111733 | 92.46% | 0.7252 | 0.6515 |
+
+| 2B validation series | N | MSE | Sign accuracy | Pearson | Spearman |
+|---|---:|---:|---:|---:|---:|
+| 105 | 2,922 | 0.126473 | 91.79% | 0.8012 | 0.7228 |
+| 115 | 21,753 | 0.103035 | 92.45% | 0.7388 | 0.6528 |
+| 91 | 5,325 | 0.147267 | 92.51% | 0.6821 | 0.6364 |
+
+The 2B model lowers global MSE modestly and improves rank correlation; sign accuracy changes by only +0.0406 percentage points. Per-series MSE improves on #115 and worsens on #105/#91. A clear overall size choice remains unresolved pending class recalls and 4B. The baseline constant/length metrics reproduce exactly, confirming the same cohort. Controller task-runtime cost for the 2B fit is 12.802413 GPU-hours; probe+fit+eval totals 16.650324 (reload excluded). Its measured Trainer.train time remains 12.556007 GPU-hours.
+
+Identical-baseline checkpoint verification is running as `/benfeuer/loop-rubric-judge-rm-scale-reload-2b-v1`: one H100, 96GiB host/disk, source `cb1a3766b569e3c15244e074e0d9d07060531fd7`. It rehashes every final file and rescores ten real held-out disagreements, retaining the predefined absolute0.02/relative0.01 tolerances and exact sign agreement. A regional CPU comparison will add per-series class recall after this passes. The 4B fit continues; no full71-run fit or issue progress comment has been created.
+
+Results and ten disagreements: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/2b/fit-v1/RESULTS.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F2b%2Ffit-v1%2FRESULTS.json)).
