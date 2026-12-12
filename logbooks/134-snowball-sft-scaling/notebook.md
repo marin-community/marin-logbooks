@@ -574,6 +574,20 @@ The n10000 GPU child started at 19:27:48 UTC, and all 16 nodes were running at t
 recipe and compute envelope are unchanged; two of five arms are complete and
 no Harbor quality score is available.
 
+### 2026-12-12 19:58 UTC — Monitoring access interrupted
+
+The official Iris waits ended when the previously cached Cloudflare credential
+became unavailable. No new credentials or login were obtained. The regional
+training series runs independently of the local monitor; existing service-key
+access to W&B still shows n10000 progressing, with 20 tracked updates,
+1342177280 scheduled positions, loss 0.23849377 and 77.485 seconds/update.
+The last Iris inspection at 19:49 UTC showed all 16 GPU tasks running without
+failures. Finelog covered 14 GPU nodes with a 104980 MiB host peak, within the
+192 GiB request. The coordinator was notified to identify an established
+authorized access route. Export and evaluation submission, and final Iris
+completion checks, require restored access. Training source and configuration
+remain unchanged; tracker progress alone will not be called verified completion.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
