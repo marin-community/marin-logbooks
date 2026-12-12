@@ -8,13 +8,14 @@ import json
 import logging
 import resource
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 
 import pyarrow.parquet as pq
+from marin.datakit.download.huggingface import DownloadConfig, plan_download, stream_file_to_fsspec
 from rigging.filesystem.buckets import filesystem_for
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
-from rigging.filesystem.transfer import copy
 
 BASE = "open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05"
 BASE_REVISION = "ac60d9401820953943f5a56e06f36e13c86b12d6"
@@ -45,13 +46,23 @@ def prepare(root: str) -> None:
     if not root.startswith("s3://marin-rno2a/"):
         raise ValueError("Run on cw-rno2a and write only the Reno bucket")
     configure_coreweave_s3()
-    for source, destination in (
-        (f"hf://{BASE}@{BASE_REVISION}", f"{root}/base"),
-        (f"hf://{TOKENIZER}@{TOKENIZER_REVISION}", f"{root}/tokenizer"),
-        (f"hf://datasets/{DATA}@{DATA_REVISION}", f"{root}/source"),
+    for repo, revision, kind, destination in (
+        (DATA, DATA_REVISION, "datasets", "source"),
+        (TOKENIZER, TOKENIZER_REVISION, "", "tokenizer"),
+        (BASE, BASE_REVISION, "", "base"),
     ):
-        LOGGER.info("Staging %s into %s", source, destination)
-        copy(source, destination, recursive=True, no_clobber=True)
+        plan = plan_download(
+            DownloadConfig(
+                hf_dataset_id=repo,
+                revision=revision,
+                hf_repo_type_prefix=kind,
+                gcs_output_path=f"{root}/{destination}",
+                read_chunk_size_mib=128,
+            )
+        )
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for result in pool.map(stream_file_to_fsspec, plan.tasks):
+                LOGGER.info("Staged file: %s", result)
     ranked = []
     identities = set()
     sources = Counter()
@@ -113,6 +124,7 @@ def prepare(root: str) -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", required=True)
     prepare(parser.parse_args().root)

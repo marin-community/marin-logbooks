@@ -87,3 +87,34 @@ Source revision, job identity and observed results will be appended after launch
 
 Pending training, matched Harbor evaluation, and the final fit. No scaling
 result is claimed from existing OT-Agent or historical Snowball scores.
+
+### 2026-12-12 16:52 UTC — Bound transfer parallelism and retain SFT token rows
+
+Preparation source a682561dd7 was submitted as `/benfeuer/sftscale134-prepare-v1`
+through the Marin hub to cw-rno2a. It began staging the first model shards;
+serial transfers with default small HF range blocks were too slow. Replace this
+with the existing Datakit streaming downloader, four concurrent files and
+128 MiB reads, which validates completed sizes and atomically commits each file.
+This also fixes directory-copy resume semantics. The replacement reuses complete
+files at the same immutable input prefix and downloads no weights to the Mac.
+
+The original Exp1 runtime files are restored from 9662fdba for reproducibility.
+Their import check passes on this branch. The one training initialization change
+removes LM-head chat-token reseeding: this campaign starts from an SFT model, so
+all 10/05 weights must survive initialization. The special-token update multiplier
+remains the original value. Runtime dependency code comes from the recorded Marin
+base, not an asserted bit-identical historical runtime.
+
+Use a fixed scheduled-position budget, approximately one update per 200 training
+traces: `ceil(traces / 200)` updates, giving 5 / 16 / 50 / 159 / 500 updates.
+At fixed global batch 256 and context 262144 this is 335544.32 packed positions
+per trace before rounding (at most 1.21% rounding overhead). This avoids changing
+the budget independently across arms. Record actual cache tokens and effective
+passes, since trace lengths and assistant-loss density can differ. Keep the
+original 4750-step schedule and 475-step decay; all arms stop in its early
+constant-LR segment, as Exp1 did. This tests this Snowball continuation recipe;
+it does not replicate OT-Agent's optimizer, training epochs or Qwen base.
+
+Every evaluation uses this branch's pinned Terminus-2 code, identical across all
+points. No other harness scores will be pooled. Snowball has one fixed model
+size, so this experiment estimates the within-size relationship only.
