@@ -93,7 +93,7 @@ def analyze(rows: list[Trial], cohorts: dict[str, list[str]]) -> dict:
                 means = observed.mean(axis=1)[draws].mean(axis=1)
                 point["task_bootstrap_ci95"] = np.quantile(means, [0.025, 0.975]).tolist()
             points[str(traces)] = point
-        result = {"points": points, "complete": complete, "ot_agent_reference_slopes": OT_SLOPES.get(benchmark)}
+        result: dict = {"points": points, "complete": complete, "ot_agent_reference_slopes": OT_SLOPES.get(benchmark)}
         if complete:
             means = scores.mean(axis=(1, 2))
             result["fit"] = fit(means[1:], SIZES[1:])
