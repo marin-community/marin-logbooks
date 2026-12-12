@@ -4,7 +4,7 @@
 # Register the exact root name and resources with the coordinator before each invocation.
 set -euo pipefail
 
-stage=${1:?stage: prepare|import|tokenize|smoke|train|export|evaluate|analyze}
+stage=${1:?stage: prepare|import|tokenize|smoke|train|train-series|export|evaluate|analyze}
 traces=${2:-1000}
 lane=logbooks/134-snowball-sft-scaling
 prefix=s3://marin-rno2a/marin/experiments/sftscale134
@@ -24,6 +24,13 @@ case "$stage" in
       --description 'Import the pinned 10/05 base; verify all HF tensors after native restore' \
       --gpu H100x8 --cpu 32 --memory 128GB --disk 32GB --extra gpu \
       -- python -m experiments.post_training.sft_scaling import
+    ;;
+  train-series)
+    uv run iris "${common[@]}" --job-name sftscale134-train-series-v1 --tracking-category sft \
+      --description 'Run all five fixed Snowball SFT arms sequentially, at most 128 H100' \
+      --cpu 2 --memory 4GB --disk 8GB --extra cpu \
+      -e MARIN_PREFIX "$prefix" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
+      -e IRIS_PORT_JAX 32741 -- python -m experiments.post_training.sft_scaling train-series
     ;;
   tokenize|smoke|train)
     launch_version=v1

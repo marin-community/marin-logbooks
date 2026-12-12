@@ -470,6 +470,46 @@ There are no other active GPU stages in the lane. All campaign watchdog deadline
 are disabled. The two-update/checkpoint qualification remains pending; no quality
 score is available. The index PR's latest validation passed and it stays unmerged.
 
+### 2026-12-12 18:46 UTC — Training qualification passed
+
+Smoke v4 succeeded. All 128 processes report the same compiled executable text
+SHA256, `702138cf74a673784642f70ff85d87d410840b9fa7febe9bd8972ab840e1ca5c`.
+All 128 also report persistent-cache HIT for
+`jit_train_step-f2ef1a6f3ff0ae65fb1f96d93372e084f749f9c36bdf8bd20e3bad9b60d1706d`;
+there are zero train-step cache misses in these records. It completed two finite
+updates, the step-1 save/restore gate and permanent step-2 checkpoint. The tracker
+state is finished. This qualifies the guarded warm-cache path; it does not prove
+that a future cold compile will be uniform or isolate which change prevented v3's
+stall. The per-rank equality gate remains enabled for every production arm.
+
+Tracker summary: final loss 0.6065335869789124, final update duration 78.956 seconds,
+iteration time 80.053 seconds and 849954 scheduled positions/second across the
+128 GPUs. These two updates are a qualification sample, not a steady-state
+throughput study or a scaling-quality result. Process 0 reports 66.280 GiB peak
+allocator use; its reported allocator threshold is 59.385 GiB, which is not the
+physical 80 GB device capacity under `cuda_async`.
+
+Finelog `iris.task` through the `marin-cw` forwarded view, cw-rno2a attempt 0,
+18:33–18:45 UTC, records up to 97400 MiB (95.117 GiB) host peak. GPU-node samples
+cover 14 of 16 tasks; nodes 7 and 10 have no rows in that query. Root/dispatch
+peaks are 1605/1650 MiB. Request 192 GiB per GPU node for production (about twice
+the observed maximum, retaining margin for missing-node samples and longer runs),
+with CPU 64 and 500 GB disk unchanged. Root and dispatch remain CPU 2 / 4 GB RAM /
+8 GB disk. H100 count stays 16 × 8 = 128 at interactive priority.
+
+Add `train-series` to the existing campaign entrypoint. It runs the five existing
+artifact graphs with blocking `StepRunner.run` calls in trace-count order, so
+only one training gang can be active and a failure prevents later arms from
+starting. The one regional CPU coordinator keeps sequencing independent of the
+Mac. Every arm starts fresh from the pinned initializer; the smoke checkpoint is
+excluded. Run `bash logbooks/134-snowball-sft-scaling/launch.sh train-series` after
+publication and coordinator registration. Training steps remain 5/16/50/159/472,
+with all optimizer, batch, context and data pins unchanged. All five graphs
+dry-run successfully; direct Pyrefly reports zero errors for the launcher.
+The measured update losses were 0.3406597375869751 and 0.6065335869789124.
+Long Harbor evaluations
+follow training, allowing later evaluation concurrency within the same GPU cap.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result

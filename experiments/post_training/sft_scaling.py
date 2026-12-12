@@ -95,8 +95,8 @@ def training_config(traces: int, cache: str, *, stop_after: int | None = None) -
     root = f"{OUTPUTS}/{label}"
     recipe["optimizer"]["type"] = GrugMoeMuonHConfig.get_choice_name(GrugMoeMuonHConfig)
     recipe["stop_after_steps"] = steps if stop_after is None else stop_after
-    recipe["resources"].update(replicas=16, ram="512GB", target_cluster=None)
-    # Per-task requests are provisional for the first two-update memory measurement.
+    recipe["resources"].update(replicas=16, ram="192GB", target_cluster=None)
+    # Smoke v4 measured a 95.1 GiB host peak; 192 GiB leaves headroom for unobserved nodes and longer runs.
     trainer = recipe["trainer"]["trainer"]
     trainer["progress_watchdog"].update(step_timeout=None, process_timeout=None, startup_timeout=None)
     trainer["id"] = label
@@ -217,7 +217,7 @@ def export_model(checkpoint: str, source_revision: str, destination: str) -> Non
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=["tokenize", "import", "train", "smoke", "export", "config"])
+    parser.add_argument("stage", choices=["tokenize", "import", "train", "train-series", "smoke", "export", "config"])
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--traces", type=int, choices=SIZES, default=1000)
     parser.add_argument("--checkpoint")
@@ -228,6 +228,9 @@ if __name__ == "__main__":
         import_base()
     elif args.stage == "export":
         export_model(args.checkpoint, args.source_revision, args.destination)
+    elif args.stage == "train-series":
+        for traces in SIZES:
+            StepRunner().run([lower(training_step(traces))], dry_run=args.dry_run)
     elif args.stage == "config":
         config = training_config(args.traces, "s3://marin-rno2a/test-cache")
         print(json.dumps(draccus.encode(config), indent=2))
