@@ -16,6 +16,7 @@ from huggingface_hub import HfApi, hf_hub_download
 from levanter.compat.hf_generation_config import END_OF_TURN_TOKENS, export_generation_config, write_generation_config
 from marin.inference.generation_config import MARIN_GENERATION_CONFIG_DEFAULTS
 from rigging.filesystem.buckets import filesystem_for
+from rigging.filesystem.storage_path import StoragePath, prefix_join
 from rigging.secrets import require_secret
 from transformers import AutoTokenizer
 
@@ -23,6 +24,9 @@ from experiments.grug.moe_hero_ep.ops.upload_hf import RESPONSIBLE_USE, WARNING,
 
 ROOT = "s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge"
 SIZES = ("0.8B", "2B", "4B")
+RECOMMENDED_SIZE = "2B"
+COMPLETION_RECEIPT = "COMPLETE.json"
+TRAINING_RECEIPT = "TRAINING.json"
 COLLECTION_TITLE = "Loop-rubric reward models (Marin)"
 EVIDENCE_COMMIT = "ffa5225554e9ccdd651f3ec60e20e17a8623f9ac"
 ISSUE = "https://github.com/marin-community/marin-logbooks/issues/130"
@@ -162,7 +166,8 @@ def render_model_card(size: str, comparison: dict) -> str:
             "",
             "## Model recommendation and limits",
             "",
-            f"**Recommended checkpoint: [{repo_id('2B')}](https://huggingface.co/{repo_id('2B')}).** "
+            f"**Recommended checkpoint: [{repo_id(RECOMMENDED_SIZE)}]"
+            f"(https://huggingface.co/{repo_id(RECOMMENDED_SIZE)}).** "
             "The 2B model has the best overall MSE, sign accuracy, Pearson, Spearman and negative recall. "
             "Relative to 0.8B, MSE improves 2.762% and sign accuracy only 0.0406 percentage points, or 11 "
             "additional correct signs. Negative recall improves on #115 and falls on #105/#91. Its retained "
@@ -222,14 +227,14 @@ def verify_hub_files(api: HfApi, repo: str, revision: str, expected: dict[str, d
 
 
 def publish(comparison: dict, cards: Path, report_uri: str) -> None:
-    """Publish all completed final fits and verify anonymous access to every released artifact."""
+    """Publish completed fits, verify Hub file metadata, and anonymously read public cards and licenses."""
     assert comparison["validation"] == "passed" and set(comparison["evidence"]) == set(SIZES)
     discovered = set()
     source_fs, source_key = filesystem_for(ROOT)
     for prefix in ("reward-model-v1", "reward-model-scale-v1"):
-        for key in source_fs.find(source_key + "/" + prefix):
-            if key.endswith("/model/COMPLETE.json") and "/checkpoint-" not in key:
-                discovered.add("s3://" + key.removesuffix("/COMPLETE.json"))
+        for key in source_fs.find(prefix_join(source_key, prefix)):
+            if key.endswith(f"/model/{COMPLETION_RECEIPT}") and "/checkpoint-" not in key:
+                discovered.add(str(StoragePath(source_fs.unstrip_protocol(key)).parent))
     expected_checkpoints = {record["checkpoint"] for record in comparison["evidence"].values()}
     assert discovered == expected_checkpoints, {
         "additional_final_models": sorted(discovered - expected_checkpoints),
@@ -247,9 +252,9 @@ def publish(comparison: dict, cards: Path, report_uri: str) -> None:
     for size in SIZES:
         evidence = comparison["evidence"][size]
         fs, key = filesystem_for(evidence["checkpoint"])
-        receipt_bytes = fs.cat(key + "/COMPLETE.json")
+        receipt_bytes = fs.cat(prefix_join(key, COMPLETION_RECEIPT))
         receipt = json.loads(receipt_bytes)
-        training_fs, training_key = filesystem_for(evidence["checkpoint"].removesuffix("/model") + "/TRAINING.json")
+        training_fs, training_key = filesystem_for(str(StoragePath(evidence["checkpoint"]).parent / TRAINING_RECEIPT))
         assert json.loads(training_fs.cat(training_key))["completed_step"] == 535
         with TemporaryDirectory(prefix="loop-hf-model-") as directory:
             local = Path(directory)
@@ -257,7 +262,7 @@ def publish(comparison: dict, cards: Path, report_uri: str) -> None:
                 path = local / record["path"]
                 assert path.resolve().is_relative_to(local.resolve())
                 path.parent.mkdir(parents=True, exist_ok=True)
-                fs.get_file(key + "/" + record["path"], str(path))
+                fs.get_file(prefix_join(key, record["path"]), str(path))
                 with path.open("rb") as source:
                     assert hashlib.file_digest(source, "sha256").hexdigest() == record["sha256"]
                 assert path.stat().st_size == record["bytes"]
@@ -356,7 +361,7 @@ def publish(comparison: dict, cards: Path, report_uri: str) -> None:
             exists_ok=True,
             note=(
                 "Recommended aggregate scalar reward approximator"
-                if model.size == "2B"
+                if model.size == RECOMMENDED_SIZE
                 else "Controlled size-sweep reference"
             ),
         )
