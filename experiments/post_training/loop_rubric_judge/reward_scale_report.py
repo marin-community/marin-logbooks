@@ -104,6 +104,19 @@ def main() -> None:
         assert reload["validation"] == "passed" and len(reload["comparisons"]) == 10
         training = read_json(root + "/TRAINING.json")
         assert training["completed_step"] == 535 and training["code_sha256"] == result["training_code_sha256"]
+        if size != "0.8B":
+            for name, value in {
+                "epochs": 1,
+                "learning_rate": 2e-5,
+                "warmup_ratio": 0.03,
+                "weight_decay": 0.01,
+                "global_batch": 32,
+                "seed": 17,
+                "optimizer": "OptimizerNames.ADAMW_TORCH_FUSED",
+                "scheduler": "SchedulerType.LINEAR",
+                "eval_strategy": "IntervalStrategy.NO",
+            }.items():
+                assert training["training_contract"][name] == value, (size, name)
         predictions[size] = values
         evidence[size] = {
             "results": uri,

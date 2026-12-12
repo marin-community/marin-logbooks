@@ -208,3 +208,8 @@ python -m experiments.post_training.loop_rubric_judge.reward_runtime --processes
 ```
 
 Runtime installs only the three pinned additions from `reward_runtime.py` into the task's private environment. Checkpoints250/500 and the final model go to S3 with sizes/SHA256 receipts. Fit excludes all validation; a fresh evaluation job will read the final checkpoint and run the same eight-example label/shape contract before all27,078 examples.
+
+
+### GPU-hour accounting procedure
+
+`training_cost.py` converts bounded Iris controller metadata into per-size task-runtime costs. Export only task ID, attempt number/state, start/finish timestamps and the requested device JSON by joining task_attempts→tasks→job_config; never export environment or credential fields. Select the exact bootstrap fit/eval roots and the scale probe/fit/eval roots, excluding single-GPU reload tasks. The script checks every included attempt is terminal and requested exactlyeightH100s, excludes queueing, reports the retained lineage separately from all attempted fits, and preserves start/finish evidence. These runtime costs are not a provider billing audit; `TRAINING.json` separately measures time inside Trainer.train for the new fits. Native0.8B resume counters cannot supply its full-epoch timer.
