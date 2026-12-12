@@ -226,3 +226,10 @@ The published `submit_evaluation.py` submits one fresh eight-H100 job per comple
 ### Research-record prose review
 
 The prose-only advisory pass completed against the research branch and identified six inherited documentation findings. General rollout docs carried version-specific FP8/vLLM internals, split arithmetic and evaluation preflight details; these now stay in this notebook and the source/artifact receipts. The label-contract docstring now names its behavior, the native source-reader docstring names yielded values, and the retained-reader docstring covers both full gzip objects and ZIP members. These are documentation changes; fit/evaluation code SHA256 and all model/data settings remain fixed. Targeted code typing and mechanical lint pass; no rubric retuning or data variant was introduced.
+
+
+### 2026-12-12 13:19 UTC — first2B recovery checkpoint
+
+The2B fit reached250/535 under published source56cd098f01c03821fd4fb372ada53c8500948d61. After the upload completed, an independent read inside the same regional Iris job checked all18 saved file sizes (32,781,391,811bytes), trainerstate step250 and all eight RNG-state files. The inventory includes HF model weights, a native FSDP model state, optimizer, scheduler and RNG states. This checks publication completeness and sizes; final-model independent hashing/reload remains pending. The initial receipt check during upload returned incomplete and was not treated as failure. Host cgroup peak128,875,560,960bytes stayed within274,877,906,944bytes. The4B fit had reached120/535 with finite gradients; no restart or parameter change occurred.
+
+Receipt: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/2b/fit-v1/CHECKPOINT_250_VALIDATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F2b%2Ffit-v1%2FCHECKPOINT_250_VALIDATION.json)).
