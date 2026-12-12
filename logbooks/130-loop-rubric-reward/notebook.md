@@ -213,3 +213,11 @@ Runtime installs only the three pinned additions from `reward_runtime.py` into t
 ### GPU-hour accounting procedure
 
 `training_cost.py` converts bounded Iris controller metadata into per-size task-runtime costs. Export only task ID, attempt number/state, start/finish timestamps and the requested device JSON by joining task_attempts→tasks→job_config; never export environment or credential fields. Select the exact bootstrap fit/eval roots and the scale probe/fit/eval roots, excluding single-GPU reload tasks. The script checks every included attempt is terminal and requested exactlyeightH100s, excludes queueing, reports the retained lineage separately from all attempted fits, and preserves start/finish evidence. These runtime costs are not a provider billing audit; `TRAINING.json` separately measures time inside Trainer.train for the new fits. Native0.8B resume counters cannot supply its full-epoch timer.
+
+
+### Regional probe receipts and subsequent evaluation recipe
+
+- 2b: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/2b/probe-v1/PROBE.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F2b%2Fprobe-v1%2FPROBE.json)).
+- 4b: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/4b/probe-v1/PROBE.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F4b%2Fprobe-v1%2FPROBE.json)).
+
+The published `submit_evaluation.py` submits one fresh eight-H100 job per completed fit, checks the exact training-source SHA256, uses the frozen catalog and seed, and preserves the submit log. Run it from the research checkout only after the fit succeeds and the coordinator receives the exact evaluation root. It launches no monitor or background process. Checkpoints, labels and all model weights remain regional.
