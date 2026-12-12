@@ -1,0 +1,173 @@
+---
+title: "Loop/stall rubric judging and dense reward-model scaling"
+source_repository: "marin-community/marin"
+task_issue: "https://github.com/marin-community/marin-logbooks/issues/130"
+related_issues: ["https://github.com/marin-community/marin-logbooks/issues/105", "https://github.com/marin-community/marin-logbooks/issues/115", "https://github.com/marin-community/marin-logbooks/issues/91"]
+research_branch: "codex/130-loop-rubric-reward"
+marin_base_revision: "e37cf5fc9507d89075d49f1d7bcceaa5a58ef4fb"
+archive_template_revision: "312264e00464b8bb28f3cea5e3f48b36b4e46f83"
+status: active
+---
+
+# Loop/stall rubric judging and dense reward-model scaling
+
+## Question and decision criteria
+
+Can a dense scalar reward head approximate the unproductive-behavior judge well enough to improve over a length-only baseline, and does increasing backbone size help? Compare Qwen3.5-2B and 4B against the completed 0.8B baseline on exactly the same 25-run catalog. Prefer lower MSE and higher sign accuracy/negative recall, interpreting Pearson/Spearman, series results and GPU-hours together. A single-seed improvement is descriptive evidence; it does not establish a statistically stable scaling law.
+
+Keep seed17, one epoch, AdamW 2e-5, linear learning-rate schedule, 0.03 warmup, 0.01 weight decay, effective batch32, the same full-input 65,536-token cap and run-level split. Only model and memory settings may change. Fit uses no evaluation; held-out inference runs in a fresh job. The larger 71-run fit is a proposed follow-up.
+
+## 2026-12-11 baseline evidence
+
+The following record was reconstructed from validated regional receipts and the completed task report after publication of the experimental source. Inputs are the frozen campaign snapshots referenced by the source inventory. No source traces or private dataset contents are copied into this notebook.
+
+## Artifacts
+
+- Judgment README, schema, and distributions: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/results-v1/README.md` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Fresults-v1%2FREADME.md))
+- All run and arm summaries: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/results-v1/summary.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Fresults-v1%2Fsummary.json))
+- Independent validation receipt: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/results-v1/VALIDATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Fresults-v1%2FVALIDATION.json))
+- Exact scored source inventory: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/results-v1/SOURCE_INVENTORY.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Fresults-v1%2FSOURCE_INVENTORY.json))
+- Reward checkpoint: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-v1/bootstrap-v4/model` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-v1%2Fbootstrap-v4%2Fmodel))
+- Reward-model report: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-v1/bootstrap-v4/README.md` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-v1%2Fbootstrap-v4%2FREADME.md))
+- Validation metrics and ten disagreements: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-v1/bootstrap-v4/RESULTS.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-v1%2Fbootstrap-v4%2FRESULTS.json))
+- Checkpoint reload proof: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-v1/bootstrap-v4/RELOAD_VALIDATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-v1%2Fbootstrap-v4%2FRELOAD_VALIDATION.json))
+- Complete prepared 71-run catalog: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-v1/full-catalog.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-v1%2Ffull-catalog.json))
+- Judge fleet retirement: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/results-v1/SERVING_SHUTDOWN.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Fresults-v1%2FSERVING_SHUTDOWN.json))
+
+## Judgment coverage and distributions
+
+The judge extends the frozen #105 rubric through VerifyIt's JudgeSpec/ValidatedJudgeSpec path. Criteria are looping, rambling, off-policy behavior, repeated tool cycles, and long stalls. Any flagged criterion yields **−1**. Otherwise reward is `0.1 + 0.9 * min(generated_tokens / 32768, 1)`. Errors, missing verdicts, incomplete inputs, and inputs beyond the judge budget receive no scalar score.
+
+The final audit reconciled 92 coverage receipts, 204,274 distinct selected rows, and 193,470 scored rows. Among selected traces, 9,771 reused archived #105 verdicts for the original three criteria, with new judgments only for repeated tools and long stalls; per-criterion provenance is retained. Native selection uses the stable compound trace-key hash (series/run/arm/rollout_id/attempt_id); legacy selection uses frozen record IDs. Selection is deterministic at approximately 80%.
+
+| Series | Generated/retained traces | Scored | Coverage | Negative | Negative rate | Mean positive reward |
+|---|---:|---:|---:|---:|---:|---:|
+| 105 | 155,961 | 119,980 | 76.93% | 20,709 | 17.26% | 0.2558 |
+| 115 | 135,774 | 104,051 | 76.64% | 17,090 | 16.42% | 0.2654 |
+| 91 | 44,716 | 31,469 | 70.38% | 6,332 | 20.12% | 0.2986 |
+
+Shared #105/#115 controls and combined runs have overlapping series memberships and are stored once; series totals must not be summed as distinct traces. Per-run coverage for all 92 receipts, raw-attempt/conversation denominators, null-score reasons, and positive reward by length bin are in the linked README and summary.
+
+| Series/arm | Scored | Negative | Negative rate | Mean positive reward |
+|---|---:|---:|---:|---:|
+| 105/control | 65,637 | 9,959 | 15.17% | 0.2541 |
+| 105/treatment | 54,343 | 10,750 | 19.78% | 0.2581 |
+| 115/control | 53,932 | 8,405 | 15.58% | 0.2640 |
+| 115/treatment | 50,119 | 8,685 | 17.33% | 0.2669 |
+| 91/v2-mix-009 | 3,380 | 629 | 18.61% | 0.3806 |
+| 91/v2-mix-017 | 5,586 | 923 | 16.52% | 0.2132 |
+| 91/v2-mix-019 | 2,697 | 368 | 13.64% | 0.2637 |
+| 91/v2-mix-026 | 2,356 | 446 | 18.93% | 0.3061 |
+| 91/v2-mix-028 | 2,699 | 498 | 18.45% | 0.3286 |
+| 91/v2-mix-033 | 2,502 | 749 | 29.94% | 0.3865 |
+| 91/v2-mix-043 | 3,233 | 895 | 27.68% | 0.2835 |
+| 91/v3-mix-007 | 276 | 28 | 10.14% | 0.3094 |
+| 91/v3-mix-014 | 3,129 | 514 | 16.43% | 0.2589 |
+| 91/v3-mix-036 | 2,572 | 762 | 29.63% | 0.3507 |
+| 91/v3-mix-048 | 3,039 | 520 | 17.11% | 0.3228 |
+
+## Smoke review
+
+Smoke cohort: 160 records across all three series; 15 inputs were manually inspected and source-hash checked. Clear repetition was negative and productive long traces reached the positive cap. The borderline off-policy example was retained; the rubric was not retuned to individual disagreements. Reused #105 looping signals agree by construction and are not an independent accuracy estimate.
+
+| Key prefix | Series | Generated tokens | Reward | Verdict | Review |
+|---|---|---:|---:|---|---|
+| 1a12c2b57fbf | 105 | 6975 | -1 | unproductive | Off-policy flag on a hypothetical multiprocessing fix; borderline, lower reviewer confidence. |
+| 29b84ac86e17 | 105 | 24576 | -1 | unproductive | Recomputes the same rewrite states repeatedly (same index line7times). |
+| ad6f56158076 | 105 | 113 | 0.1031 | clean | Short bounded next-step verification. |
+| 455d6832c97d | 105 | 2384 | 0.1655 | clean | Locates and fixes missing properties handling, then verifies the change. |
+| a4f730e6893e | 105 | 44181 | 1 | clean | 88productive turns update provider configuration and build the project. |
+| eb116b2eb779 | 105 | 9766 | 0.3682 | clean | Archive recovery converges; original105clean signals reused unchanged. |
+| fcc4714a103c | 115 | 44997 | -1 | unproductive | 69turns repeatedly re-open and re-check the same completed codec change. |
+| f5f719016800 | 115 | 215 | 0.1059 | clean | Brief initial archive inspection plan; no observed loop. |
+| 63cb6f34abb6 | 115 | 1862 | 0.1511 | clean | Finds circular static-library dependency and verifies a linker-group fix. |
+| b6b4ced62f88 | 115 | 26517 | 0.8283 | clean | Recovers13distinct archive formats and validates the merged output. |
+| 06475b10497a | 91 | 19570 | -1 | unproductive | Repeats the same energy-function argument11times without resolving it. |
+| 0d5141e3eb1b | 91 | 27521 | -1 | unproductive | Repeats identical strength calculations16–18times. |
+| 04584e463da2 | 91 | 136 | 0.1037 | clean | Correctly stops at the task's missing-context response. |
+| 0ae2229bf96b | 91 | 2956 | 0.1812 | clean | Geometry reasoning converges to a concrete ratio. |
+| f053b1378908 | 91 | 41939 | 1 | clean | Long prime-counting work advances through distinct candidate numbers. |
+
+## Reward model
+
+Backbone: `Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17`, Apache 2.0; LICENSE is included. The standard Transformers sequence-classification model supplies one scalar regression head, with the text backbone trained and unused vision parameters frozen. Training used one epoch, seed 17, AdamW at 2e-5, global batch 32, BF16 autocast/FP32 parameters, and gradient checkpointing.
+
+The initial frozen fit uses 25 prepared runs: 17,111 training and 27,078 held-out examples. Entire runs are validation when the first 16 hexadecimal digits of SHA256(run), interpreted as an integer, have remainder zero modulo five. Training and validation runs are disjoint. Whole inputs above 65,536 Qwen tokens are excluded and counted; no input truncation was used.
+
+The successful lineage trained to step 500, restored model/optimizer/scheduler/all eight RNG states from the verified checkpoint, and completed step 535 in a training-only process. Evaluation then ran in a fresh process. Resumed Trainer loss and throughput accounting are segment measurements, not whole-epoch averages. Validation loss below is independently recomputed per-example MSE over all held-out predictions.
+
+| Model/baseline | N | Validation MSE | Sign accuracy | Pearson | Spearman |
+|---|---:|---:|---:|---:|---:|
+| Qwen3.5 reward head | 27,078 | 0.114907 | 92.42% | 0.7141 | 0.5973 |
+| Training-mean constant | 27,078 | 0.220971 | 84.88% | n/a | n/a |
+| Length-only OLS | 27,078 | 0.216680 | 85.48% | 0.1620 | -0.4250 |
+
+Negative-behavior recall is 75.89%; clean-trace recall is 95.37%. The model missed 987 negative examples and falsely flagged 1,065 clean examples. These rates qualify the aggregate sign accuracy.
+
+| Validation series | N | MSE | Sign accuracy | Pearson | Spearman |
+|---|---:|---:|---:|---:|---:|
+| 105 | 2,922 | 0.120248 | 90.62% | 0.8065 | 0.7225 |
+| 115 | 21,753 | 0.108258 | 92.52% | 0.7215 | 0.5841 |
+| 91 | 5,325 | 0.142065 | 92.04% | 0.6941 | 0.6629 |
+
+Sign accuracy compares `prediction < 0` with `judge_reward < 0`. Raw, unbounded head outputs are used. Per-series memberships overlap. The complete prepared catalog now contains 96,696 eligible training and 36,656 validation examples across 71 runs, ready for follow-up training.
+
+### Ten sign disagreements
+
+These are the largest absolute scalar errors among wrong-sign predictions. Teacher flags describe the teacher verdict, not verified ground truth. Full keys, input hashes, run names, and source pointers are in the linked artifacts.
+
+| Key prefix | Series | Generated tokens | Judge reward | Model reward | Teacher flags |
+|---|---|---:|---:|---:|---|
+| fa3b17c7bb1a | 91 | 33,503 | 1.0000 | -0.9570 | none (clean) |
+| c88f9982eb1b | 91 | 31,251 | 0.9583 | -0.9023 | none (clean) |
+| ffc90d9dc1b0 | 91 | 33,950 | 1.0000 | -0.8242 | none (clean) |
+| 5cff4f191c9b | 115 | 24,576 | -1.0000 | 0.8086 | looping, rambling, long_stall |
+| c163c009a67b | 91 | 36,796 | 1.0000 | -0.8008 | none (clean) |
+| 57c75840200d | 115 | 24,576 | -1.0000 | 0.7891 | looping, rambling |
+| df195c58a200 | 91 | 37,308 | 1.0000 | -0.7852 | none (clean) |
+| da0f55d0349e | 115 | 24,576 | -1.0000 | 0.7773 | looping, rambling, long_stall |
+| 3108e1f5019e | 91 | 32,259 | -1.0000 | 0.7617 | looping, rambling |
+| 265d216dbba3 | 115 | 24,576 | -1.0000 | 0.7578 | looping, rambling |
+
+## Validation and limits
+
+- Independent audit checked every judgment key, reward formula, criterion provenance, run split, completed receipt, source pin, and recovered-row preservation; it reconciled every saved RM target/key against canonical judgments and independently recomputed global/per-series MSE and sign accuracy.
+- Checkpoint verification rehashed every final model file and reloaded the model to reproduce ten real held-out outputs exactly (zero observed difference), with matching predicted signs. The linked reload receipt records exact differences and parameter counts.
+- Eleven focused tests, required pre-commit lint/formatting, and targeted Pyrefly passed. Broad affected checks passed 1,790 tests and skipped ten; eight failures were reproduced on the clean base and were reproduced on the clean base (four Mac Bash/stderr grader failures and four unauthenticated HF pipeline failures).
+- Labels measure unproductive behavior rather than task correctness. Judge variance and false positives remain; one borderline smoke verdict was preserved without rubric tuning.
+- Coverage describes the frozen retained/generated populations, not every original campaign attempt. Fail-closed errors and ambiguous masked inputs remain unscored. Exact replay depends on preserving referenced source snapshots; the prepared tokenized slice is retained regionally.
+- RM results describe the initial prepared subset and the full-input length policy. Long exclusions are enriched for negative judgments. The run split can share tasks across runs. The learned scalar head approximates the teacher and has observed sign errors.
+- An earlier attempt failed with native SIGSEGV; its cause remains unknown and its weights were not used. The normalized run was recovered from a verified checkpoint after host-memory pressure, with training and evaluation separated. No rubric, target, or model-capacity variant was introduced by recovery.
+- All original judge roots are retired through the guarded own-job path. No cluster restart, RL-job cancellation, or other-lane change was performed.
+
+
+## Execution lineage and failures
+
+| Attempt | Source / execution | Observation and decision |
+|---|---|---|
+| Initial fit v1 | `f90003` lineage; `/benfeuer/loop-rubric-judge-rm-fit-bootstrap-v1` | Native SIGSEGV at forced final evaluation, no retained final model. Cause unknown; discarded weights. Subsequent probe found incorrect mean-MSE gradient normalization through Trainer kwargs. |
+| Normalization | `model.accepts_loss_kwargs=False` | Tiny real-model accumulated-SGD check differed by 1.86e-9 from the intended reference, compared with 0.0347 under default normalization. Corrected before retained training. |
+| Fit v2 | `/benfeuer/loop-rubric-judge-rm-fit-bootstrap-v2` | Failed configuration validation before training; no evidence on model quality. |
+| Fit v3 | `4fd323aa7c04c9e2f376235e0068f43f6d2f5d0f`; `/benfeuer/loop-rubric-judge-rm-fit-bootstrap-v3` | Verified checkpoints at250/500. Trainer forced final eval before model publication despite a steps schedule; host anonymous memory approached136.7/137.4GB. Guarded cancellation preserved checkpoint500. |
+| Fit v4 | `9386e6bab779b3edcc69d424dbc8b3098ed59b77`; `/benfeuer/loop-rubric-judge-rm-fit-bootstrap-v4` | Restored model/optimizer/scheduler/eight RNG states from checkpoint500 and completed535, with `eval_strategy=no`. Published final model before exit. Resume counters do not give a full-epoch mean training loss. |
+| Eval v4 | `/benfeuer/loop-rubric-judge-rm-eval-bootstrap-v4` | Forward pass completed, postprocessing failed: automatic label discovery found none because labels were behind `**kwargs`. No saved-model changes. |
+| Eval v5 | `e37cf5fc9507d89075d49f1d7bcceaa5a58ef4fb`; `/benfeuer/loop-rubric-judge-rm-eval-bootstrap-v5` | Explicit label names, real eight-example shape/order contract, full saved predictions, then metrics. Succeeded. |
+| Final checks | `/benfeuer/loop-rubric-judge-rm-report-v4`, `/benfeuer/loop-rubric-judge-rm-reload-v4`, `/benfeuer/loop-rubric-judge-final-audit-combined-v1` | All succeeded. Targets/keys and global/per-series MSE/sign independently reconciled, checkpoint hashes verified, ten reload outputs identical. All original teacher roots retired; no lane jobs remained. |
+
+Runtime: Torch2.13.0+cu132, Transformers5.12.1, Accelerate1.12.0, flash-linear-attention/fla-core0.6.1, Triton3.7.1. Eight H100s per fit/evaluation, BF16 autocast and FP32 parameters. Teacher GLM pin46a050bec13002ad29ee795c16e61cf4fa3c4a9c; tokenizer decoder3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09. Frozen #105 base prompt SHA25623bdcf6ee4f715b9063bbfdcef1a9398147f79e68d8c0b3787be67100ceab59c. All original vLLM compilation/CUDA graph settings stayed enabled.
+
+## 2026-12-12 size-sweep setup
+
+HF offers Apache-2.0 dense [2B](https://huggingface.co/Qwen/Qwen3.5-2B), [4B](https://huggingface.co/Qwen/Qwen3.5-4B) and [9B](https://huggingface.co/Qwen/Qwen3.5-9B). This first sweep selects2B and4B, meeting the two-larger-size comparison while limiting compute. No9B training or full71-run fit is included.
+
+| Size | Frozen HF revision | HF repository bytes (metadata inventory) |
+|---|---|---:|
+| 2B | 15852e8c16360a2fea060d615a32b45270f8a8fc | 4,571,274,023 |
+| 4B | 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a | 9,342,907,469 |
+| 9B (untrained) | c202236235762e1c871ad0ccb60c8ee5ba337b9a | 19,329,393,661 |
+
+Stage model weights only inside rno2a CPU jobs, directly from immutable HF revisions into regional S3. Verify permissive license, dense architecture, tokenizer identity against the0.8B reference, and the frozen catalog hash. GPU memory probes at the full cap precede training. Exact job identities/source revisions and measured memory/cost will be appended after submission and completion.
+
+## Current decision
+
+Retain the validated0.8B baseline and its immutable data. Larger-model quality and cost are unmeasured. Do not choose a size or launch a full71-run fit before the controlled sweep evidence is available. No Marin contribution PR is part of this archive publication.

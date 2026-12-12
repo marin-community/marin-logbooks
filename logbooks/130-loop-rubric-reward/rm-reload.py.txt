@@ -1,0 +1,69 @@
+import argparse
+import gzip
+import hashlib
+import json
+import math
+import sys
+from pathlib import Path
+
+import pyarrow.parquet as pq
+import torch
+from rigging.filesystem.buckets import filesystem_for
+
+from experiments.post_training.loop_rubric_judge.reward_train import load_regressor
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--results", required=True)
+args = parser.parse_args()
+assert args.results.endswith("/RESULTS.json")
+root = args.results.removesuffix("/RESULTS.json")
+fs, base = filesystem_for(root)
+result = json.loads(fs.cat(base + "/RESULTS.json"))
+receipt = json.loads(fs.cat(base + "/model/COMPLETE.json"))
+directory = Path("/tmp/loop-reward-reload")
+directory.mkdir(exist_ok=True)
+for file in receipt["files"]:
+    local = directory / file["path"]
+    local.parent.mkdir(parents=True, exist_ok=True)
+    fs.get_file(base + "/model/" + file["path"], str(local))
+    with local.open("rb") as source:
+        assert hashlib.file_digest(source, "sha256").hexdigest() == file["sha256"]
+    assert local.stat().st_size == file["bytes"]
+expected = {row["key"]: row for row in result["disagreements"]}
+cf, ck = filesystem_for(result["arguments"]["catalog"])
+catalog = json.loads(cf.cat(ck))
+inputs = {}
+for run in catalog["runs"]:
+    if run["preparation"]["split"] != "validation":
+        continue
+    for file in run["preparation"]["files"]:
+        pf, pk = filesystem_for(file["uri"])
+        with pf.open(pk, "rb") as source:
+            keys = pq.read_table(source, columns=["key"])["key"].to_pylist()
+        if not expected.keys() & set(keys):
+            continue
+        with pf.open(pk, "rb") as source:
+            records = pq.read_table(source, columns=["key", "input_ids", "label"]).to_pylist()
+        for row in records:
+            if row["key"] in expected:
+                assert row["key"] not in inputs
+                inputs[row["key"]] = row
+assert set(inputs) == set(expected) and len(inputs) == 10
+model, tokenizer = load_regressor(directory)
+model.cuda().eval()
+comparisons = []
+with torch.inference_mode():
+    for key in sorted(inputs):
+        row = inputs[key]
+        ids = torch.tensor([row["input_ids"]], device="cuda")
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            prediction = model(input_ids=ids, attention_mask=torch.ones_like(ids)).logits.float().item()
+        original = expected[key]["predicted_reward"]
+        assert math.isfinite(prediction) and math.isclose(prediction, original, rel_tol=0.01, abs_tol=0.02), (key, prediction, original)
+        assert (prediction < 0) == (original < 0)
+        comparisons.append({"key": key, "input_tokens": ids.numel(), "saved_prediction": original, "reloaded_prediction": prediction, "absolute_difference": abs(prediction-original)})
+proof = {"validation": "passed", "checkpoint": root + "/model", "all_checkpoint_file_hashes_verified": len(receipt["files"]), "absolute_tolerance": 0.02, "relative_tolerance": 0.01, "precision": "BF16 autocast; FP32 parameters; matching predicted signs required", "comparisons": comparisons, "peak_gpu_allocated_bytes": torch.cuda.max_memory_allocated(), "model_class": type(model).__name__, "parameters": sum(p.numel() for p in model.parameters()), "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad), "reward_head_parameters": sum(p.numel() for p in model.score.parameters())}
+fs.pipe(base + "/RELOAD_VALIDATION.json", json.dumps(proof, indent=2, allow_nan=False).encode())
+assert sys.orig_argv[1] == "-c"
+fs.pipe(base + "/RELOAD_SCRIPT.py", sys.orig_argv[2].encode())
+print(json.dumps(proof, allow_nan=False), flush=True)

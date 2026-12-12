@@ -1,0 +1,95 @@
+import argparse
+import gzip
+import hashlib
+import json
+import math
+import sys
+from datetime import datetime, timezone
+from urllib.parse import quote
+
+import numpy as np
+from rigging.filesystem.buckets import filesystem_for
+
+from experiments.post_training.loop_rubric_judge.reward_metrics import regression_metrics
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--results", required=True)
+parser.add_argument("--training-commit", required=True)
+args = parser.parse_args()
+fs, key = filesystem_for(args.results)
+raw = fs.cat(key)
+result = json.loads(raw)
+base = key.removesuffix("/RESULTS.json")
+predictions = [json.loads(line) for line in gzip.decompress(fs.cat(base + "/validation_predictions.jsonl.gz")).splitlines()]
+assert len({row["key"] for row in predictions}) == len(predictions)
+actual = regression_metrics(np.array([row["prediction"] for row in predictions]), np.array([row["target"] for row in predictions]))
+for name, value in actual.items():
+    expected = result["validation"][name]
+    assert value == expected if value is None else math.isclose(value, expected, rel_tol=0, abs_tol=1e-10)
+negative = [row for row in predictions if row["target"] < 0]
+positive = [row for row in predictions if row["target"] >= 0]
+confusion = {"true_negative_behavior": sum(row["prediction"] < 0 for row in negative), "missed_negative_behavior": sum(row["prediction"] >= 0 for row in negative), "false_behavior_flags": sum(row["prediction"] < 0 for row in positive), "true_clean": sum(row["prediction"] >= 0 for row in positive)}
+negative_recall = confusion["true_negative_behavior"] / len(negative) if negative else None
+clean_recall = confusion["true_clean"] / len(positive) if positive else None
+checkpoint = json.loads(fs.cat(base + "/model/COMPLETE.json"))
+for file in checkpoint["files"]:
+    assert fs.size(base + "/model/" + file["path"]) == file["bytes"]
+model = result["data"]["model"]
+training_record = json.loads(fs.cat(base + "/TRAINING.json"))
+full_catalog_uri = result["data"]["preparation_manifest"].rsplit("/", 1)[0] + "/full-catalog.json"
+full_fs, full_key = filesystem_for(full_catalog_uri)
+full_catalog = json.loads(full_fs.cat(full_key))
+assert not full_catalog["unprepared_runs"]
+assert full_catalog["preparation_manifest_sha256"] == result["data"]["preparation_manifest_sha256"]
+
+assert result["training_code_sha256"] == training_record["code_sha256"]
+lines = [
+    "# Compact rubric reward model", "",
+    "A scalar sequence regressor distilled from the loop/stall rubric judgments. Its target is the judge reward, not task correctness.", "",
+    "## Model and training", "",
+    "Backbone and exact revision: `" + model["model"] + "@" + model["revision"] + "`. The official Qwen3.5-0.8B model is Apache 2.0 licensed; LICENSE is included with the checkpoint.", "",
+    "The standard Transformers AutoModelForSequenceClassification supplies a single scalar head. Text parameters and the head are trained; unused vision parameters are frozen. One epoch, AdamW at 2e-5, global batch 32 (eight GPUs, one example per GPU, four accumulation steps), BF16 autocast with FP32 parameters, gradient checkpointing, seed 17. Runtime package versions: " + json.dumps(result["versions"], sort_keys=True) + ".", "",
+    "Final training phase source commit: " + args.training_commit + ". Code SHA256: " + result["training_code_sha256"] + ". Evaluation code SHA256: " + result["code_sha256"] + ". Catalog: " + result["arguments"]["catalog"] + "; SHA256 " + result["data"]["catalog_sha256"] + ".", "",
+    "The initial catalog contains 25 fully prepared completed runs: 17,111 training examples and 27,078 validation examples. It was frozen while 46 other completed runs were still preparing; remaining native scoring continued separately. This checkpoint is an initial subset fit. The training and validation runs are disjoint, using the existing SHA256(run) split; tasks may overlap across runs. Shared #105/#115 controls belong to both series, so per-series counts overlap.", "",
+    "Inputs reproduce the exact judged trace and pass input-hash checks. Judge flags and rewards are metadata/targets, not model inputs. Whole inputs over 65,536 Qwen tokens are excluded, never truncated. Long exclusions are enriched for negative judgments; the metrics describe only eligible inputs. Preparation counts: " + json.dumps(result["data"]["counts"], sort_keys=True) + ".", "",
+    "## Validation", "",
+    "Loss below is per-example scalar mean squared error, independently recomputed from all saved predictions. Sign accuracy uses predicted reward < 0 versus target reward < 0. Correlations compare scalar predictions with judge rewards.", "",
+    "| Model/baseline | N | MSE | Sign accuracy | Pearson | Spearman |",
+    "|---|---:|---:|---:|---:|---:|",
+]
+def number(value):
+    return "n/a" if value is None else f"{value:.6f}"
+for name, metrics in [("Qwen3.5 reward head", result["validation"]), ("Training mean constant", result["constant_baseline"]), ("Training length-only OLS", result["length_only_baseline"])]:
+    lines.append("| " + name + " | " + str(metrics["n"]) + " | " + " | ".join(number(metrics[k]) for k in ("mse", "sign_accuracy", "pearson", "spearman")) + " |")
+lines.extend(["", "| Series | N | MSE | Sign accuracy | Pearson | Spearman |", "|---|---:|---:|---:|---:|---:|"])
+for name, metrics in sorted(result["per_series"].items()):
+    lines.append("| " + name + " | " + str(metrics["n"]) + " | " + " | ".join(number(metrics[k]) for k in ("mse", "sign_accuracy", "pearson", "spearman")) + " |")
+lines.extend(["", "Recovery provenance: " + json.dumps({k: training_record[k] for k in ("resumed_from", "starting_step", "completed_step", "metrics_scope")}, sort_keys=True) + ". Parent training code: 4fd323aa7c04c9e2f376235e0068f43f6d2f5d0f. Raw resumed loss and throughput use Trainer resume accounting rather than whole-epoch measurements; validation MSE above is independently computed over every held-out prediction.", ""])
+lines.extend(["", "Preparation later completed for " + str(len(full_catalog["runs"])) + " runs: " + str(full_catalog["split_counts"]["train"]) + " eligible training examples and " + str(full_catalog["split_counts"]["validation"]) + " validation examples. This catalog is available for follow-up training: `" + full_catalog_uri + "` ([Filer](https://filer.marina.oa.dev/#" + quote(full_catalog_uri, safe="") + ")). The metrics above describe this model's original 25-run catalog.", ""])
+lines.extend(["", "## Input eligibility by series", "", "Counts below combine train and validation within the 25 prepared runs used for this fit. Shared series memberships overlap.", "", "| Series | Reconstructed scored inputs | Eligible | Eligible negative | Excluded long | Excluded long negative |", "|---|---:|---:|---:|---:|---:|"])
+for name, counts in sorted(result["data"]["per_series_counts"].items()):
+    lines.append("| " + name + " | " + " | ".join(str(counts.get(k, 0)) for k in ("scored_inputs_reconstructed", "eligible", "eligible_negative", "excluded_long", "excluded_long_negative")) + " |")
+lines.extend(["", "Negative-case recall: " + number(negative_recall) + "; clean-case recall: " + number(clean_recall) + ". Confusion counts: " + json.dumps(confusion, sort_keys=True) + ".", ""])
+lines.extend(["", "## Ten sign disagreements", "", "These are the largest absolute scalar errors among validation examples whose predicted sign differs from the judge. Flags describe the teacher verdict; they do not establish that the teacher is correct.", "", "| Trace key | Series | Generated tokens | Judge reward | Prediction | Teacher flags |", "|---|---|---:|---:|---:|---|"])
+assert len(result["disagreements"]) == 10
+for row in result["disagreements"]:
+    assert (row["judge_reward"] < 0) != (row["predicted_reward"] < 0)
+    flags = row["flags"]
+    active = ", ".join(name for name, flag in flags.items() if flag) if isinstance(flags, dict) else ", ".join(flags)
+    lines.append(f"| {row['key']} | {','.join(row['series_memberships'])} | {row['generated_tokens']} | {row['judge_reward']:.6f} | {row['predicted_reward']:.6f} | {active or 'none (clean)'} |")
+lines.extend([
+    "", "## Loss normalization", "",
+    "This fit sets model.accepts_loss_kwargs=False so Transformers handles accumulation and device averaging of the model's already mean-reduced scalar loss. A disposable real-model four-microbatch SGD comparison matched a full-batch reference to maximum parameter error 1.86e-9 with this contract; the default differed by 0.0347. See ../NORMALIZATION_CHECK.json and ../NORMALIZATION_CHECK_SCRIPT.py.", "",
+    "Bootstrap-v1 failed with native SIGSEGV and was not used. The successful lineage starts from the original Qwen revision, trains 500 updates in bootstrap-v3, then resumes its verified checkpoint to complete update 535 after a memory-pressure cancellation. Training and evaluation now run in separate jobs. No model initialization, data selection, or hyperparameter variant was introduced by recovery.", "",
+    "## Artifacts and use", "",
+    "Results: `" + args.results + "` ([Filer](https://filer.marina.oa.dev/#" + quote(args.results, safe="") + ")). Checkpoint: `" + result["arguments"]["output"] + "/model` ([Filer](https://filer.marina.oa.dev/#" + quote(result["arguments"]["output"] + "/model", safe="") + ")).", "",
+    "Checkpoint: model/ (Transformers weights, tokenizer, LICENSE, COMPLETE.json file sizes and SHA256 inventory). Numerical results: RESULTS.json. Every held-out key, target and prediction: validation_predictions.jsonl.gz. Training arguments, source catalog, counts, pins, and runtime versions are in RESULTS.json. Checkpoints were published to regional S3 only; no Hugging Face upload.", "",
+    "Load model/ with AutoModelForSequenceClassification and num_labels=1. Re-render traces with the recorded renderer and tokenizer revisions. Tokenize the rendered text directly with add_special_tokens=True, enforce the same full-input length policy, and use logits as scalar rewards. Metrics use the raw, unbounded regression output. Evaluate downstream reward use independently; these metrics measure agreement with a behavior judge and retain its errors.", "",
+    "This report's numerical reconciliation is separate from the complete canonical judgment/source audit in ../../results-v1/VALIDATION.json.", "",
+])
+fs.pipe(base + "/README.md", "\n".join(lines).encode())
+receipt = {"validation": "passed", "validated_at": datetime.now(timezone.utc).isoformat(), "results": args.results, "results_sha256": hashlib.sha256(raw).hexdigest(), "metrics_recomputed": actual, "checkpoint_file_sizes_verified": len(checkpoint["files"]), "predictions": len(predictions), "confusion": confusion, "negative_recall": negative_recall, "clean_recall": clean_recall}
+fs.pipe(base + "/REPORT_VALIDATION.json", json.dumps(receipt, indent=2, allow_nan=False).encode())
+assert sys.orig_argv[1] == "-c"
+fs.pipe(base + "/REPORT_SCRIPT.py", sys.orig_argv[2].encode())
+print(json.dumps({"validation": actual, "per_series": result["per_series"], "constant_baseline": result["constant_baseline"], "length_only_baseline": result["length_only_baseline"], "disagreements": result["disagreements"], "counts": result["data"]["counts"], "confusion": confusion, "negative_recall": negative_recall, "clean_recall": clean_recall}, allow_nan=False), flush=True)
