@@ -238,3 +238,19 @@ Receipt: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-s
 ### Baseline reporting preflight
 
 Run the committed `reward_scale_report` on the completed0.8B checkpoint alone before the larger fits finish. This tests the real artifact contract and recovers per-series negative/clean recall using the exact frozen27,078 examples. Planned root `/benfeuer/loop-rubric-judge-rm-scale-baseline-report-v1`, CPU8/16GiB/disk32GiB, interactive rno2a, no GPUs. Inputs: bootstrap-v4 RESULTS.json/predictions/reload proof, frozen25-run catalog and bounded controller cost metadata for six terminal eight-H100 bootstrap fit/eval attempts. Output: `reward-model-scale-v1/baseline-report-v1/{ALLOCATION.json,COMPARISON.json,README.md}`. This changes neither student fit nor data. The analysis source at7303b0dc8cb25bcb8877e01f16a1ed25417f1648 already fixes model/preprocessing provenance and checks the stored metrics independently.
+
+
+### 2026-12-12 13:40 UTC — baseline analysis passed
+
+The regional CPU preflight succeeded under sourceac7c7622c4de6bc11843118e4236943d1bd07389. It reconciled all27,078 saved keys/targets against the frozen catalog, reproduced the publishedMSE/sign/correlations, and checked the completed reload proof. Per-series class recalls are now measured on exactly the comparison cohort. Memberships overlap.
+
+| Series | Negative N | Clean N | Negative recall | Clean recall |
+|---|---:|---:|---:|---:|
+| overall | 4,094 | 22,984 | 75.89% | 95.37% |
+| 105 | 749 | 2,173 | 91.32% | 90.38% |
+| 115 | 3,256 | 18,497 | 77.15% | 95.22% |
+| 91 | 838 | 4,487 | 71.00% | 95.97% |
+
+The training-only length OLS coefficients are intercept0.0909856026 and coefficient−0.1692487610 on `min(generated_tokens/32768,1)`. This negative fitted slope explains its negative rank correlation with the validation rewards; the clean-trace target formula itself still increases with length. Bootstrap cost metadata covers six terminal eight-H100 fit/eval attempts: retained-lineage fit9.00673778GPU-hours; all fit attempts17.11454444; all listed fit/eval tasks22.16913556. These are task runtime estimates excluding queueing, not provider billing measurements.
+
+Evidence: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/baseline-report-v1/COMPARISON.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2Fbaseline-report-v1%2FCOMPARISON.json)).
