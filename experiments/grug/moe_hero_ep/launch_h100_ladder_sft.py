@@ -483,13 +483,15 @@ def build_h100_ladder_sft_run(
         # The leak displaces SFT and replay sequences in proportion.
         recipe_sequences = block_sequences - sum(counts.values())
         # Length-skew replay components are weighted per length bucket, so every bucket draws a whole count.
+        # The bucket shares are read from the length-statistics artifact, which the fingerprint pass cannot
+        # read; the fingerprint keeps component weights, which carry the same identity.
         replay_targets: dict[str, float] = {}
         replay_parents: dict[str, str] = {}
         for name_, weight in replay_stage.items():
             if weight <= 0:
                 continue
             component = replay.components[name_]
-            if not isinstance(component, LengthSkewDatasetComponent):
+            if ctx.is_fingerprint or not isinstance(component, LengthSkewDatasetComponent):
                 replay_targets[name_] = weight
                 replay_parents[name_] = name_
                 continue
