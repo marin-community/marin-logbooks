@@ -229,6 +229,350 @@ status: active
   - Ladders are narrow: Snowflake d768 and d1024 differ by 0.14 decades of compute; Mix25 d768 and d1024 overlap until H≈0.7. Run-to-run noise (duplicate-seed d768) is not yet measured, so small deltas are unconfirmed. Mix25 base forecasts used 658 problems before the percent-answer exclusion; the difference is negligible (Mochi base 0.377 vs 0.378).
 - Decision and next action: before trusting any big-model forecast, refit with (a) the upper asymptote fixed at 1 or truncation dropped, (b) unhinted cells weighted to match all hinted cells, (c) only the stable part of each hint curve, and (d) bits per byte instead of compute, scoring each variant on both ladders. In parallel, test whether hinted scores track a known intervention on cheap rungs (train-on-test and number-corruption SFT arms on d512, then d768), and finish d1536's LCE and SFT for a fifth Mix25 rung.
 
+### 2026-12-04 00:35 UTC - Known-direction SFT data changes on hinted OlympiadBench
+
+We changed the SFT data of small ladder models in two ways whose effect we knew in advance, and asked whether [hinted OlympiadBench](https://github.com/marin-community/marin/pull/12569) sees the change. It does. With every number in the SFT data corrupted, the area under the hint curve falls 17–62% on seven rungs of two ladders, in dose order, while unhinted accuracy on those rungs is 0.6–4%. Forecasts committed before the evals ran got the direction of every arm's effect right at both pre-registered Mix25 rungs (5 of 5 arms at d1024, 4 of 4 at d1536); the unhinted sigmoid baseline got 4 of 5 and 2 of 4. The same forecasts missed absolute accuracy and missed how much a test-set leak helps the next rung. For [marin#9541](https://github.com/marin-community/marin/issues/9541), which asks whether small proxy models can choose an SFT recipe for Mochi or Snowball, hinted scores rank data changes on small rungs but do not yet give the size of the change at scale.
+
+#### Background
+
+The [previous entry](#2026-12-01-1800-utc---hinted-olympiadbench-on-two-ladders-hints-help-the-nearest-rung-not-the-big-model) fitted [hinted scaling laws](https://github.com/tatsu-lab/hinted-scaling-laws/tree/c0490e53ba8eae58bf5375f6b56956f0d57dad30) to two ladders and found that they forecast the next rung but disagree on the large model. A hinted eval shows the model part of a reference solution and measures accuracy at each hint strength H from 0 (no hint) to 1 (full solution). Truncation shows the first H fraction of the solution with the final answer removed. Masking shows the whole solution with a fraction 1 − H of tokens hidden. Small models that score near zero unhinted score well above zero with a strong hint, so the hinted cells carry signal where the unhinted cell has none.
+
+That entry tested level forecasts. Recipe selection needs something weaker: the sign and order of a change in the SFT data. The cheapest test is an intervention whose direction is known, applied at several doses, on rungs small enough to train many arms.
+
+#### Approach
+
+Each arm is a separate SFT run from the same long-context checkpoint as the rung's clean SFT, which is the control. Two interventions, implemented in [`3bbc824dae`](https://github.com/marin-community/marin/commit/3bbc824dae) on branch [`dml/contam-hinted`](https://github.com/marin-community/marin/tree/dml/contam-hinted):
+
+- **Number corruption** at 25, 50, 75 and 100%. Each number in the SFT stores is replaced with that probability, at the token level, in chunks of one to three digits. Replay data is left clean. This should lower math accuracy.
+- **Train-on-test** at 1×, 4× and 16×. The 655 analysis problems and their reference solutions are added to SFT in the eval's own Minerva format, each seen that many times. At 16× the leak is 5.67M tokens: 1.45% of d512's SFT tokens, 0.50% of d768's, 0.19% of d1024's and 0.063% of d1536's. This should raise accuracy on those problems.
+
+A third, "poisoned" arm leaked the correct worked solution with a wrong boxed answer. It scored between clean SFT and the 16× leak, so it behaved as a leak, and we dropped it from every analysis.
+
+The arms ran on Mix25 d512, d768, d1024 and d1536 at the full SFT budget, and on Snowflake d512, d768 and d1024 at 10% of the released Snowflake SFT budget. Every model was scored on the full hint matrix (unhinted plus ten levels each of truncation and masking) with the settings of the previous entry: completion-format Minerva prompts, 655 problems, 32 rollouts unhinted and 16 per hinted cell.
+
+Three checks were pre-registered. Before a target rung's contaminated models were evaluated, we fitted the smaller rungs and committed forecasts for each arm: Mix25 d1024 from d512 and d768 ([`24a80fd6dd`](https://github.com/marin-community/marin/commit/24a80fd6dd)), Mix25 d1536 from d512–d1024 ([`db5040012e`](https://github.com/marin-community/marin/commit/db5040012e)), and Snowflake d1024 from d512 and d768 ([`contamination/preregistered_snowflake_d1024.md`](contamination/preregistered_snowflake_d1024.md)). The forecasters are the truncation law, the masking law and their ensemble at H=0, the unhinted sigmoid baseline, and "delta transfer", which adds the arm-minus-clean effect extrapolated from smaller rungs to the target's measured clean score.
+
+#### Results
+
+Unhinted accuracy barely registers either intervention on the smallest rungs. Hinted cells register both. The table gives the paired change against clean SFT with 95% bootstrap intervals over the 655 problems ([`contamination/analyze_contam.py`](contamination/analyze_contam.py)).
+
+| Rung | Clean, unhinted | Clean, masking H=1 | 100% corruption, unhinted | 100% corruption, masking H=1 | 16× leak, masking H=1 |
+|---|---|---|---|---|---|
+| Mix25 d512 | 0.006 | 0.169 | −0.001 [−0.004, +0.001] | −0.113 [−0.125, −0.100] | +0.045 [+0.030, +0.059] |
+| Mix25 d768 | 0.010 | 0.250 | −0.003 [−0.005, −0.000] | −0.148 [−0.165, −0.131] | +0.078 [+0.063, +0.094] |
+| Mix25 d1024 | 0.015 | 0.434 | −0.006 [−0.010, −0.003] | −0.142 [−0.163, −0.123] | +0.169 [+0.146, +0.192] |
+| Mix25 d1536 | 0.042 | 0.653 | −0.013 [−0.018, −0.008] | −0.075 [−0.092, −0.058] | +0.125 [+0.104, +0.146] |
+| Snowflake d512 | 0.007 | 0.191 | −0.000 [−0.002, +0.002] | −0.100 [−0.113, −0.087] | +0.019 [+0.005, +0.034] |
+| Snowflake d768 | 0.014 | 0.302 | −0.005 [−0.008, −0.002] | −0.166 [−0.182, −0.149] | +0.022 [+0.007, +0.037] |
+| Snowflake d1024 | 0.027 | 0.361 | −0.015 [−0.020, −0.011] | −0.180 [−0.197, −0.164] | +0.170 [+0.151, +0.190] |
+
+![Change in hinted OlympiadBench accuracy by contamination arm](figures/contam_by_condition_four_rungs.png)
+
+*Figure 1. Change in accuracy against each Mix25 rung's clean SFT, by hint level, for the seven arms. Top row truncation, bottom row masking; bands are 95% intervals over 655 problems. Every panel starts near zero at H=0. Corruption curves fall with dose. The 1× and 4× leaks show only on the smaller rungs; the 16× leak shows on all four.*
+
+**Pre-registered direction.** For each forecaster we counted the arms where the forecast arm-minus-clean change in unhinted accuracy had the observed sign ([`contamination/prereg_d1024_scored.md`](contamination/prereg_d1024_scored.md), [`contamination/prereg_d1536_scored.md`](contamination/prereg_d1536_scored.md)).
+
+| Forecaster, unhinted accuracy | d1024 sign | d1024 MAE | d1536 sign | d1536 MAE |
+|---|---|---|---|---|
+| Truncation law | 5/5 | 0.0062 | 4/4 | 0.0276 |
+| Masking law | 5/5 | 0.0035 | 4/4 | 0.0085 |
+| Hinted ensemble | 5/5 | 0.0016 | 4/4 | 0.0181 |
+| Sigmoid baseline | 4/5 | 0.0026 | 2/4 | 0.0169 |
+| Delta transfer | 5/5 | 0.0017 | 3/4 | 0.0029 |
+
+The d1536 forecast covers four arms because 50% corruption and the 1× and 4× leaks had no d1024 result when it was committed. Delta transfer has the lowest error partly because it starts from the target's measured clean score.
+
+![Mix25 d1536 pre-registered forecasts against observed](figures/prereg_mix25_d1536_scored.png)
+
+*Figure 2. Mix25 d1536: forecasts committed before evaluation (hollow) against observed accuracy (black, 95% interval). Left, unhinted; right, masking at H=1. In the left panel the laws order the arms correctly and sit below the observed level. The d1024 version is [`figures/prereg_mix25_d1024_scored.png`](figures/prereg_mix25_d1024_scored.png).*
+
+**Levels.** Every law forecast clean d1536 SFT between 0.009 and 0.029 unhinted; it scored 0.042. On Snowflake d1024 the four forecasts were 0.010–0.022 against 0.027 observed. At Mix25 d1024 the unhinted level was close (ensemble 0.013, sigmoid 0.015, observed 0.015), but the masking law put the H=1 cell at 0.307 against 0.434.
+
+**Corruption across scale.** At d1024 the corruption effect carried over from the smaller rungs. On Snowflake d1024, delta transfer forecast the masking H=1 change at the four doses as −0.021, −0.063, −0.130 and −0.179; we observed −0.023, −0.069, −0.129 and −0.180. At Mix25 d1536 the effect shrank: transfer forecast 0.517 at 100% corruption and the model scored 0.578.
+
+**Leak across scale.** The leak has a dose threshold that rises with model size. At masking H=1, the 1× leak adds +0.030 [+0.020, +0.040] on Mix25 d512 and nothing measurable on d768, d1024 or d1536. The 4× leak adds +0.030 on d512 and +0.025 on d768, and nothing on the two larger rungs. The 16× leak adds more as the rung grows up to d1024, although it is a shrinking share of SFT tokens. Small rungs did not predict this. For Snowflake d1024, transfer forecast −0.032, −0.022 and +0.023 for the three doses, and we observed +0.031, +0.063 and +0.170.
+
+**Hint AUC.** A single cell such as masking H=1 requires choosing H. We also summarized each model by the trapezoid area under accuracy against H on [0, 1], computed per problem for truncation and masking and averaged over the two ([`agentic_bpb/plot_contam_auc.py`](agentic_bpb/plot_contam_auc.py)). Relative change in AUC against clean SFT:
+
+| Rung | 25% | 50% | 75% | 100% | 1× | 4× | 16× |
+|---|---|---|---|---|---|---|---|
+| Mix25 d512 | −19% | −36% | −52% | −61% | +20% | +21% | +28% |
+| Mix25 d768 | −10% | −25% | −45% | −58% | 0% | +15% | +34% |
+| Mix25 d1024 | −7% | −19% | −35% | −41% | −1% | 0% | +37% |
+| Mix25 d1536 | −6% | −10% | −15% | −17% | 0% | 0% | +12% |
+| Snowflake d512 | −21% | −36% | −50% | −55% | −4% | −3% | −2% |
+| Snowflake d768 | −14% | −29% | −47% | −61% | −5% | −3% | +7% |
+| Snowflake d1024 | −19% | −33% | −50% | −62% | 0% | +9% | +24% |
+
+Corruption is monotone in dose in every row, with 95% half-widths of 2–4 points. The figure is in the [AgenticBPB entry](#2026-12-11-0403-utc---agenticbpb-as-a-within-family-signal-for-sft-data-changes) (Figure 2, bottom row), next to the same arms scored on a second metric.
+
+#### Limitations
+
+- The control is a separate SFT run, so each difference includes run-to-run variation. Every arm here is one SFT run; the intervals cover problems, not training seeds.
+- Masked hints contain the solution's numbers. A model trained on corrupted numbers may copy hinted numbers less faithfully, so part of the corruption effect may be copy fidelity. The unhinted drop at d1024 and d1536 does not have this problem.
+- The Snowflake arms use 10% of the released SFT budget, and Snowflake d768 and d1024 are close in training compute.
+- The laws' capability axis is the logged cumulative FLOPs counter (d512 2.22e19, d1536 estimated at 5.22e21). Per-phase accounting done later ([`exact_flops.csv`](agentic_bpb/scratch_bpb/exact_flops.csv)) gives smaller totals, 1.45e19 and 2.72e21. The forecasts were not refitted.
+- The Snowflake pre-registration was committed as `f10e99e8ad` on a local branch that was not pushed to GitHub. A git bundle and the forecast file are under `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/snowflake-contam/code/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fhinted-scaling-laws%2Fsnowflake-contam%2Fcode%2F)). The Snowflake check was scored on its masking H=1 forecasts and levels; the sign count above covers Mix25 only.
+
+Decision: use hinted scores, summarized as hint AUC, to rank SFT data changes on small rungs. Do not use them to forecast the size of an effect at Mochi scale.
+
+#### Reproduction
+
+- Source: [`dml/contam-hinted`](https://github.com/marin-community/marin/tree/dml/contam-hinted) at [`93594d2661`](https://github.com/marin-community/marin/commit/93594d2661) (`scratch_contam/`), eval from marin#12569, fits from [marin#11891](https://github.com/marin-community/marin/pull/11891).
+- Commands, with the per-problem CSVs downloaded locally:
+
+  ```bash
+  python logbooks/67-hinted-scaling-laws/contamination/analyze_contam.py <mix25 results dir> <out dir> d512 d768 d1024 d1536
+  python logbooks/67-hinted-scaling-laws/contamination/plot_by_condition.py <mix25 results dir> <out png>
+  python logbooks/67-hinted-scaling-laws/contamination/score_prereg.py logbooks/67-hinted-scaling-laws/contamination/preregistered_d1536.md <mix25 results dir> d1536 <out dir>
+  python logbooks/67-hinted-scaling-laws/contamination/snowflake_tables.py <snowflake results dir> <out dir> d512 d768 d1024
+  python logbooks/67-hinted-scaling-laws/agentic_bpb/plot_contam_auc.py logbooks/67-hinted-scaling-laws/agentic_bpb/table_contam.csv <mix25 results dir> <snowflake results dir> <out png>
+  ```
+
+- Per-problem pass strings and completions: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/contam-olympiadbench/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fhinted-scaling-laws%2Fcontam-olympiadbench%2F)) and `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/snowflake-contam-olympiadbench/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fhinted-scaling-laws%2Fsnowflake-contam-olympiadbench%2F)).
+- Mix25 d1024 and d1536 SFT ran on 4 nodes with a context axis of 4.
+
+### 2026-12-04 05:50 UTC - Sandbox-free agentic probes: patch-match and next-action F1
+
+We tried two agentic evals that need no sandbox, hoping one could be hinted and forecast like OlympiadBench. Neither works as a proxy for agent performance. Single-turn patch writing on SWE-bench Pro 200 gives zero exact matches below a full hint on Mix25 d1024. Next-action token F1 against recorded DeepSeek trajectories scales smoothly inside our model family (0.228, 0.263, 0.282, 0.309 for Mix25 SFT d512–d1536; 0.418 for Mochi-SFT), and a plain unhinted fit forecasts Mochi-SFT within 0.019. Across 13 served models, though, it does not track SWE-bench Pro 200 resolve rate: Pearson 0.20 unhinted and about 0 with a full hint. For [marin#9541](https://github.com/marin-community/marin/issues/9541), next-action F1 is usable as a within-family signal only, and a resolve-rate forecast still needs the agent loop.
+
+#### Background
+
+The [contamination entry](#2026-12-04-0035-utc---known-direction-sft-data-changes-on-hinted-olympiadbench) showed that hinted math accuracy responds to SFT data changes on small rungs. The models #9541 cares about are judged on agentic benchmarks such as SWE-bench Pro, where one episode takes minutes in a sandbox and the paper's 32–64 samples per cell are out of reach. A hinted agentic eval would have to be scored from text alone. We tested two constructions that keep an accuracy-style score at every hint level.
+
+#### Approach
+
+**Patch-match.** One turn: the issue, the pre-fix contents of the files the gold patch touches, a hint, and the model writes a diff. The hint is the first H fraction of the gold patch's lines. The grader reduces each diff to its changed lines and requires the two sets to be equal, which rejects valid alternative fixes; it also reports their overlap as F1. Of the 200 tasks, 150 fit a 65K context. We ran Mix25 d1024 SFT in chat format, then d1024 LCE and SFT in completion format with three worked examples and the reply prefilled with `diff --git` (147 tasks fit with the examples), at H = 0, 0.5 and 1 with 8 rollouts ([`swebench_pro_probe/`](swebench_pro_probe/)).
+
+**Next-action F1.** Items come from a DeepSeek V4.1 Flash mini-swe-agent run on SWE-bench Pro 200: 50 passing episodes, 10 steps each. The model sees the task and the trajectory up to a step and must produce the next bash command. We score token F1 against the command DeepSeek issued, 8 rollouts per item. Truncation shows the first H fraction of the target command's words; masking shows a random fraction H of them and hides the rest. Results use the 387 items whose longest prompt fits in 20K tokens. Code is on [`dml/next-action-probe`](https://github.com/marin-community/marin/tree/dml/next-action-probe) at [`b2f574c7b5`](https://github.com/marin-community/marin/commit/b2f574c7b5) (`scratch_nap/`).
+
+We fitted the same forecasters as before to the Mix25 SFT rungs and to 10%-budget Snowflake SFT rungs ([`next_action/fit_nap.py`](next_action/fit_nap.py)). To test the link to agent performance, we served the models that have a SWE-bench Pro 200 resolve rate from the `marin-2026-11-30` mini-swe-agent runs, each through its chat endpoint, and ran the full hint sweep on the same 387 items ([`next_action/corr_models.py`](next_action/corr_models.py)).
+
+#### Results
+
+**Patch-match has no hint curve at d1024.**
+
+| Model and format | Exact match, H = 0 / 0.5 / 1 | Line F1, H = 0 / 0.5 / 1 |
+|---|---|---|
+| d1024 SFT, chat (150 tasks) | 0 / 0 / 0.020 | 0.000 / 0.027 / 0.041 |
+| d1024 LCE, completion (147 tasks) | 0 / 0 / 0.123 | 0.007 / 0.147 / 0.387 |
+| d1024 SFT, completion (147 tasks) | 0 / 0 / 0.100 | 0.005 / 0.121 / 0.274 |
+
+Exact match is nonzero only at H=1, where the full patch is in the prompt and the task is copying. Only the partial-credit F1 rises with the hint. We did not run the other rungs.
+
+**Next-action F1 scales within the family.** Unhinted token F1 on the 387 items, with 95% intervals over episodes ([`next_action/model_cells.csv`](next_action/model_cells.csv)):
+
+| Model | Token F1 | Exact match | Reply parsed as a bash call |
+|---|---|---|---|
+| Mix25 SFT d512 | 0.228 [0.204, 0.251] | 0.001 | 73% |
+| Mix25 SFT d768 | 0.263 [0.245, 0.281] | 0.006 | 82% |
+| Mix25 SFT d1024 | 0.282 [0.261, 0.304] | 0.007 | 90% |
+| Mix25 SFT d1536 | 0.309 [0.288, 0.330] | 0.010 | 87% |
+| Snowball SFT | 0.368 [0.342, 0.397] | 0.021 | 92% |
+| Mochi-SFT | 0.418 [0.388, 0.449] | 0.031 | 96% |
+
+Exact match stays under 4% for every model in the table, so F1 is the usable score.
+
+**Hints make the forecast worse here.** Error is forecast minus observed F1 at H=0 ([`next_action/forecasts.csv`](next_action/forecasts.csv)).
+
+| Fit → target | Sigmoid baseline | Masking law | Truncation law | Ensemble |
+|---|---|---|---|---|
+| Mix25 d512–d1024 → held-out d1536 | +0.009 | +0.087 | +0.205 | +0.146 |
+| Mix25 d512–d1536 → Mochi-SFT | +0.019 | +0.140 | +0.162 | +0.151 |
+| Snowflake 10% d512–d768 → held-out d1024 | +0.008 | +0.028 | +0.057 | +0.042 |
+| Snowflake 10% d512–d1024 → Snowball SFT | +0.092 | +0.269 | +0.069 | +0.169 |
+
+![Mix25 next-action F1 forecasts](figures/next_action_forecasts_mix25.png)
+
+*Figure 1. Forecasts of unhinted next-action F1 from the Mix25 SFT rungs. Left: held-out d1536 from d512–d1024. Right: Mochi-SFT from all four rungs. The sigmoid baseline lands within 0.02 of both targets. The hinted laws overshoot by 0.09–0.21.*
+
+On OlympiadBench the unhinted score sat at the floor and the hinted cells supplied the signal. Here the unhinted score already rises with scale. A hinted reply earns F1 by copying the revealed part of the command, and that ability rises much faster with model size than unhinted prediction does: at a full truncation hint d512 scores 0.24, d1536 0.56 and Mochi-SFT 0.89. The joint law reads that rise as capability and extrapolates the unhinted score too steeply. The Snowball SFT row fits 10%-budget rungs to a full-budget target, and every forecaster overshoots it.
+
+**F1 does not track resolve rate.** Per task, Mochi-SFT's F1 has Pearson 0.12 [−0.17, 0.39] with whether Mochi-SFT resolved that task (27 of 50 resolved; [`next_action/task_corr.csv`](next_action/task_corr.csv)). Across models ([`next_action/model_corr.csv`](next_action/model_corr.csv), [`next_action/model_corr_sensitivity.csv`](next_action/model_corr_sensitivity.csv)):
+
+| Hint cell | Pearson, 13 models | Pearson without Beam 1.0, 12 models |
+|---|---|---|
+| H=0 | 0.20 [−0.33, 0.77] | 0.56 [0.09, 0.83] |
+| Truncation 0.25 / 0.5 / 0.75 / 1.0 | 0.11 / 0.06 / 0.03 / 0.01 | 0.47 / 0.44 / 0.42 / 0.33 |
+| Masking 0.25 / 0.5 / 0.75 / 1.0 | 0.18 / 0.17 / 0.08 / 0.00 | 0.41 / 0.44 / 0.40 / 0.33 |
+
+![Next-action F1 against SWE-bench Pro 200 resolve rate](figures/next_action_f1_vs_swebench.png)
+
+*Figure 2. Unhinted next-action F1 against SWE-bench Pro 200 resolve rate for the 13 models in the correlation (filled). DeepSeek V4.1 Flash, the trace source, and Command A Plus, whose run returned mostly empty replies, are hollow and excluded. Our ladder rungs, which have no resolve rate, are at right.*
+
+Unhinted F1 has little headroom. DeepSeek re-predicting its own trajectories scores 0.452. Nine of the 13 models score between 0.37 and 0.43 while their resolve rates run from 0.37 (Granite 4.2 30B) to 0.98 (GLM 5.3 Flash). Beam 1.0 resolves 95.5% of tasks with the lowest F1 of the 13, 0.220; 74% of its replies parsed as a bash call. Dropping it gives the one cell whose interval excludes zero. Hinted F1 measures how faithfully a model follows the hint, and the correlation falls as H rises.
+
+![Next-action hint curves by resolve-rate tercile](figures/next_action_hint_curves_terciles_truncation.png)
+
+*Figure 3. Truncation hint curves for the served models, split into low, middle and high terciles of SWE-bench Pro 200 resolve rate. Grey lines are our ladder rungs and Snowball SFT, repeated in each panel. Steep curves appear in all three panels, and the flattest curve, Beam 1.0, is in the high-resolve panel.*
+
+#### Limitations
+
+- All items come from one teacher's passing episodes. F1 measures agreement with DeepSeek's commands, and a model can resolve a task by another route.
+- Thinking was off or at its lowest setting in the probe and on in the resolve-rate runs. Mochi-SFT was scored through our own prompt rendering; the other models through their chat endpoints. Mistral Large 4's resolve rate comes from a run that was marked failed.
+- The fits use an earlier FLOPs estimate (base pretraining FLOPs times 1.3577 for Mix25), not the per-phase totals in [`exact_flops.csv`](agentic_bpb/scratch_bpb/exact_flops.csv).
+- Patch-match ran on one rung with truncation hints only. The patch-match code was never committed to a Marin branch; it is archived in [`swebench_pro_probe/`](swebench_pro_probe/).
+- Thirteen models give wide intervals: the unhinted Pearson interval spans −0.33 to 0.77.
+
+Decision: drop both probes as proxies for resolve rate. The next entry scores a likelihood on the same kind of data, which needs no sampling or parser.
+
+#### Reproduction
+
+- Next-action results: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/next-action-probe/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fhinted-scaling-laws%2Fnext-action-probe%2F)); `results-subset20k/` holds the ladder and targets, `results-api/` the served models.
+- Patch-match results: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/swebench-pro-probe/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fhinted-scaling-laws%2Fswebench-pro-probe%2F)).
+- Figures and tables, from a checkout of `dml/next-action-probe`:
+
+  ```bash
+  python -m scratch_nap.fit_nap <ladder csv dir> <subset.json> <out dir>
+  python -m scratch_nap.corr_models <api csv dir> <ladder csv dir> <subset.json> <out dir>
+  python logbooks/67-hinted-scaling-laws/next_action/sensitivity.py
+  python logbooks/67-hinted-scaling-laws/next_action/plot_terciles.py logbooks/67-hinted-scaling-laws/next_action/model_cells.csv <out dir>
+  ```
+
+
+### 2026-12-11 04:03 UTC - AgenticBPB as a within-family signal for SFT data changes
+
+AgenticBPB is the teacher-forced bits per byte a model assigns to the tool-call arguments in recorded coding-agent sessions. We scored our ladders, Mochi and Snowball on it to see whether it can compare SFT recipes on small models, the question in [marin#9541](https://github.com/marin-community/marin/issues/9541). It separates models far more finely than any sampled score we tried: adjacent Mix25 rungs differ by 22–25% and the larger model wins on all 495 sessions, while three training seeds of one recipe differ by 0.1–0.3%. It detects a known harmful data change at every dose and ignores a known irrelevant one. It does not forecast the large models: power-law fits to the ladders predict Mochi 29–38% too low and Snowball base 13–16% too low. We have no evidence that it tracks agent success.
+
+#### Background
+
+The [previous entry](#2026-12-04-0550-utc---sandbox-free-agentic-probes-patch-match-and-next-action-f1) scored next-action F1 against recorded DeepSeek commands. It scaled within our family but depended on sampling, a reply parser and thinking settings, and at a full truncation hint it ranked Mix25 d1024 (0.61) above d1536 (0.56). A likelihood has none of those dependencies.
+
+[SWE-PreTrain](https://github.com/wenhaochai/swe-pretrain/tree/3790e6bfa46cdea50c70f108475eb73aea0c4e49) defines one. Its dev set is 495 sessions of DeepSeek-V4-Flash solving GitHub issues in the OpenHands harness, built from [`nvidia/Open-SWE-Traces`](https://huggingface.co/datasets/nvidia/Open-SWE-Traces). AgenticBPB (`bpb_tool_args`) is the model's total code length, in bits, for the JSON arguments of every tool call, divided by their UTF-8 bytes. Each byte is predicted with everything earlier in the session as context: the task, reasoning, prose and tool outputs are conditioned on and not scored. Lower is better. The repository presents it as a pretraining benchmark.
+
+#### Approach
+
+**Scoring.** We serve each checkpoint with the Marin vLLM fork and read per-token log-probabilities of the prompt ([`score_vllm.py`](agentic_bpb/scratch_bpb/score_vllm.py)). Sessions are tokenized with the model's own tokenizer and cut into the harness's sliding windows of L = min(context, 65,536) − 1 tokens with a stride of L/2. vLLM needs room for one generated token, so a window that fills the server's limit is sent without its last token, and that token's log-probability is read from the full-vocabulary distribution at the generated position. Span labelling and aggregation follow the harness.
+
+**Validation.** The harness's own scorer on our dev build gives the released 22.8M-parameter baseline 0.172969; the repository publishes 0.17298. The dev build has 495 sessions and 6,968,299 scored argument bytes, of which 63.28% are copies of at least 32 bytes from earlier in the session (the repository reports 63.3%).
+
+**Models.** Two ladders, each with a large target of the same architecture and recipe:
+
+- Mix25 d512, d768, d1024 and d1536 (0.60B to 11.5B total parameters), after 4K pretraining ("base"), after long-context extension to 65K ("LCE") and after SFT. Targets: Mochi base and Mochi-SFT.
+- Snowflake d512, d768 and d1024 after extension to 262K, and the released d512 and d768 SFT models. Targets: Snowball base and Snowball SFT.
+
+Mochi has 535,477,106,688 total parameters and Snowball 67,078,882,816, both read from the export weight headers ([`param_counts.jsonl`](agentic_bpb/scratch_bpb/param_counts.jsonl)); the "67B" in checkpoint names is Snowball. Training FLOPs are summed per phase from logged FLOPs per example, batch size and step counts, with a source for each row ([`exact_flops.csv`](agentic_bpb/scratch_bpb/exact_flops.csv)).
+
+**Statistics.** Intervals are 95% bootstrap intervals over the 495 sessions. Differences between models are paired on sessions. Code is on [`dml/agentic-bpb`](https://github.com/marin-community/marin/tree/dml/agentic-bpb) at [`ecdb942ea4`](https://github.com/marin-community/marin/commit/ecdb942ea4) (`scratch_bpb/`).
+
+#### Results
+
+**Resolution.** AgenticBPB at a 65K window:
+
+| Model | d512 | d768 | d1024 | d1536 | Large model |
+|---|---|---|---|---|---|
+| Mix25 LCE → Mochi base | 0.3042 | 0.2429 | 0.1851 | 0.1491 | 0.0809 |
+| Mix25 SFT → Mochi-SFT | 0.2759 | 0.2116 | 0.1585 | 0.1239 | 0.0660 |
+| Snowflake 262K base → Snowball base | 0.3111 | 0.2511 | 0.1912 | | 0.1126 |
+| Snowflake SFT → Snowball SFT | 0.2395 | 0.1952 | | | 0.0841 |
+
+Each value's interval is about ±4% of the value, because sessions differ in difficulty. Paired differences are much tighter. Mix25 SFT d1024 and d1536 differ by 0.0346 [0.0332, 0.0359], and d1536 is better on 100% of sessions. The larger model also wins on every session for each adjacent pair of the Mix25 base, LCE and SFT ladders, for d1536 against Mochi, and for the Snowflake SFT pairs.
+
+Copied bytes do not dominate the score. They are 63% of the scored bytes and 13–17% of the bits for the LCE, SFT and large models. Both the copied and the novel bytes improve with every rung.
+
+**Stages at a matched window.** Base models were trained at 4K and the others at 65K, so comparing them at their native windows mixes training with visible context. We scored every Mix25 stage at both windows ([`matched_window.py`](agentic_bpb/scratch_bpb/matched_window.py)). The base models use rotary positions and run at 65K; on the first 4,095 tokens of each session their 65K-window score equals the 4K-window score to 1e-4 relative.
+
+| Paired change | d512 | d768 | d1024 | d1536 |
+|---|---|---|---|---|
+| LCE − base, 4K window | −0.0106 (−2.5%) | −0.0083 (−2.5%) | −0.0075 (−2.8%) | −0.0067 (−3.1%) |
+| LCE − base, 65K window | −0.0694 (−18.6%) | −0.0627 (−20.5%) | −0.0604 (−24.6%) | −0.0907 (−37.8%) |
+| SFT − LCE, 4K window | −0.0325 (−8.0%) | −0.0340 (−10.4%) | −0.0292 (−11.2%) | −0.0280 (−13.2%) |
+| SFT − LCE, 65K window | −0.0283 (−9.3%) | −0.0312 (−12.9%) | −0.0266 (−14.4%) | −0.0252 (−16.9%) |
+
+![Mix25 stages at matched scoring windows](figures/agentic_bpb_matched_window_vs_params.png)
+
+*Figure 1. AgenticBPB of the Mix25 base, LCE and SFT stages at a 4K scoring window (dashed) and a 65K window (solid), against total parameters. Bars are 95% session-bootstrap intervals.*
+
+With 4K of context, LCE improves the score by 2.5–3.1%. Its 19–38% gain at 65K comes from using the longer context: on copied bytes the 65K gain is 45–72%. SFT's gain is roughly constant in absolute terms, 0.025–0.034 bits per byte at either window and every rung, so its relative size grows with the model. The 4K-trained d1536 base is worse at a 65K window than at 4K (+9.9%); past 16K tokens of context it loses to its own 4K-window score.
+
+**A harmful and an irrelevant data change.** We scored the SFT arms of the [contamination entry](#2026-12-04-0035-utc---known-direction-sft-data-changes-on-hinted-olympiadbench): number corruption at four doses, and a leak of OlympiadBench solutions at 1×, 4× and 16×. Two hypotheses were stated before the scores were read. H1: every number-corruption arm worsens AgenticBPB. H2: the leaked math solutions change it only marginally.
+
+| Relative change vs clean SFT | 25% | 50% | 75% | 100% | 1× | 4× | 16× |
+|---|---|---|---|---|---|---|---|
+| Mix25 d512 | +1.24% | +2.11% | +3.15% | +3.60% | +0.04% | −0.07% | +0.05% |
+| Mix25 d768 | +2.10% | +3.40% | +4.37% | +5.40% | −0.05% | −0.06% | −0.07% |
+| Mix25 d1024 | +2.26% | +3.96% | +4.66% | +6.92% | 0.00% | −0.01% | 0.00% |
+| Mix25 d1536 | +3.44% | +9.38% | +16.1% | +28.1% | −0.02% | +0.04% | −0.09% |
+| Snowflake d512 | +0.85% | +1.54% | +2.03% | +2.16% | −0.15% | −0.24% | −0.27% |
+| Snowflake d768 | +2.16% | +2.07% | +1.08% | +3.30% | +0.30% | +0.65% | +0.40% |
+| Snowflake d1024 | +2.01% | +3.06% | +2.31% | +4.42% | +0.15% | −0.62% | +1.04% |
+
+Mix25 d512–d1024 cells pool two seeds per arm against three clean seeds; Mix25 d1536 and Snowflake cells are single runs, and the Snowflake arms use 10% of the SFT budget.
+
+H1 is supported. All 28 corruption cells are worse than clean, with session intervals that exclude zero. On Mix25 the effect is monotone in dose at all four sizes, and every d512–d1024 cell is at least about nine times the clean-seed standard deviation at its rung (0.06%, 0.24% and 0.04% of the score). The damage is almost entirely on tokens that contain a digit, which are 1.9% of scored bytes: at 100% corruption their bits per byte rise 63% on d512 and 444% on d1536, while all other tokens rise by less than 1% ([`digit_split.py`](agentic_bpb/scratch_bpb/digit_split.py)). The metric is seeing the specific corruption more than a general loss of skill. The effect also grows faster than the small rungs suggest: a line through d512–d1024 forecast +8.8% for 100% corruption at d1536, against +28.1% observed.
+
+H2 is supported on Mix25, where the largest of 12 leak cells is −0.09%. It is inconclusive on Snowflake: effects reach +1.04% with mixed signs and no dose order, from single 10%-budget runs with no clean replicate to size the noise.
+
+![AgenticBPB and OlympiadBench hint AUC under the contamination arms](figures/contamination_bpb_and_olympiadbench_auc.png)
+
+*Figure 2. The same SFT arms on two metrics, as relative change against clean SFT. Top: AgenticBPB (higher is worse). Bottom: OlympiadBench hint AUC, the mean of the truncation and masking areas (higher is better). Left, Mix25 at the full SFT budget; right, Snowflake at 10%. Bars are 95% intervals over sessions (top) and problems (bottom).*
+
+The two metrics respond to different things. The math leak moves hint AUC by up to +37% and leaves AgenticBPB flat, which is what an agentic metric should do with a math leak. Corruption moves both, with opposite trends in size on Mix25: the hint-AUC effect shrinks from −61% at d512 to −17% at d1536, and the AgenticBPB effect grows from +3.6% to +28%. The d1536 arms are one seed each.
+
+**A real recipe ablation.** [marin#12857](https://github.com/marin-community/marin/issues/12857) trained a control arm on the 10.05 SFT mix and a "pivot50" arm that draws half its sequences from rebuilt pivot teacher trajectories, at three seeds per arm on seven rungs (42 runs). The arms are short: 56 SFT updates on Mix25 and 228 on Snowflake, so their scores sit slightly above the full-budget SFT models. AgenticBPB, pivot50 minus control on seed-pooled bits ([`ablation_analysis.py`](agentic_bpb/scratch_bpb/ablation_analysis.py)):
+
+| Rung | Difference [95% over sessions] | Relative | Seed sd, control / pivot50 |
+|---|---|---|---|
+| Mix25 d512 | +0.0037 [+0.0034, +0.0040] | +1.31% | 0.0005 / 0.0005 |
+| Mix25 d768 | +0.0021 [+0.0019, +0.0023] | +0.91% | 0.0003 / 0.0004 |
+| Mix25 d1024 | +0.0009 [+0.0008, +0.0011] | +0.53% | 0.0002 / 0.0004 |
+| Mix25 d1536 | +0.0007 [+0.0006, +0.0008] | +0.48% | 0.0003 / 0.0003 |
+| Snowflake d512 | −0.0007 [−0.0011, −0.0003] | −0.24% | 0.0006 / 0.0007 |
+| Snowflake d768 | +0.0004 [+0.0001, +0.0006] | +0.16% | 0.0008 / 0.0005 |
+| Snowflake d1024 | −0.0015 [−0.0017, −0.0013] | −0.82% | 0.0006 / 0.0004 |
+
+![Pivot SFT ablation on AgenticBPB](figures/agentic_bpb_pivot_ablation.png)
+
+*Figure 3. Control and pivot50 SFT arms on both ladders: lines are seed means, dots are the three seeds. The LCE starting checkpoints and the full-budget SFT models are drawn for reference.*
+
+The effect is at most 1.3%. On Mix25, pivot50 is slightly worse at every size, by 2.8 to 9.0 standard errors across seeds, and the gap shrinks with scale. On Snowflake the sign is mixed. Seed standard deviation is 0.1–0.3% of the score, so the metric resolves recipe differences of a few tenths of a percent, about a hundredth of the gap between adjacent rungs. The pivot data shares no task or issue text with the dev set. Four dev sessions share one repository with it, and excluding them changes no difference beyond the fourth decimal ([`pivot_overlap.py`](agentic_bpb/scratch_bpb/pivot_overlap.py)).
+
+**Forecasting the large models.** For each stage we fitted a power law (log BPB linear in log x) to every rung and extended it to the target, once with total parameters as x and once with cumulative training FLOPs ([`final_forecasts.py`](agentic_bpb/scratch_bpb/final_forecasts.py), [`table_final_forecasts.csv`](agentic_bpb/table_final_forecasts.csv)). Relative error is forecast over observed minus one, with a paired session bootstrap.
+
+| Target | Fitted rungs | Observed | Forecast, parameters | Error | Forecast, FLOPs | Error |
+|---|---|---|---|---|---|---|
+| Mochi base | Mix25 LCE d512–d1536 | 0.0809 | 0.0572 | −29.3% | 0.0557 | −31.1% |
+| Mochi-SFT | Mix25 SFT d512–d1536 | 0.0660 | 0.0426 | −35.5% | 0.0412 | −37.6% |
+| Snowball base | Snowflake base d512–d1024 | 0.1126 | 0.0975 | −13.4% | 0.0945 | −16.1% |
+| Snowball SFT | Snowflake SFT d512, d768 | 0.0841 | 0.0959 | +14.0% | 0.0904 | +7.6% |
+| Held-out Mix25 LCE d1536 | d512–d1024 | 0.1491 | 0.1416 | −5.0% | 0.1412 | −5.3% |
+| Held-out Mix25 SFT d1536 | d512–d1024 | 0.1239 | 0.1170 | −5.6% | 0.1168 | −5.7% |
+| Held-out Snowflake base d1024 | d512, d768 | 0.1912 | 0.2096 | +9.6% | 0.2067 | +8.1% |
+
+![Power-law forecasts of Mochi and Snowball AgenticBPB](figures/agentic_bpb_final_forecasts.png)
+
+*Figure 4. Power-law fits over each ladder's rungs (solid), extended to the large model (dotted). Diamonds are forecasts and stars are observed values with 95% bars. Top row, total parameters; bottom row, cumulative training FLOPs. Left, Mix25 to Mochi; right, Snowflake to Snowball.*
+
+The fits hold one rung ahead, within 5–10%. Over the 46× step in parameters from d1536 to Mochi they predict a better score than Mochi reaches on both axes and both stages, by 29–38%. Each error's bootstrap interval is at most 1.7 points wide, so the miss is in the functional form and not in dev-set sampling. Snowball base is 13–16% worse than forecast. The Snowball SFT forecast errs the other way but is a line through two points. The log-log slope is not constant: the three-rung Mix25 SFT fit has exponent −0.292 on parameters and the four-rung fit −0.274.
+
+#### Limitations
+
+- One teacher and one dev set. AgenticBPB measures how well a model predicts DeepSeek-V4-Flash's tool calls. Nothing here tests whether a lower score means a higher resolve rate, and next-action F1 on similar data did not track resolve rate across models.
+- Seeds. Mix25 d1536 contamination arms and all Snowflake contamination arms have one seed. Noise floors come from three clean seeds at Mix25 d512–d1024 and from the ablation's seeds.
+- The validation number 0.172969 was read from a run log and is not in the archived tables; [`validate_baseline.py`](agentic_bpb/scratch_bpb/validate_baseline.py) reproduces it.
+- FLOPs. Snowball's 262K extension row is estimated from a sibling run. Snowflake and Snowball 8K pretraining FLOPs are recomputed with the current counter; their runs logged an older all-full-attention formula that gives larger totals. Mochi-SFT continues from a 262K extension at step 393,491, 3,240 steps after the Mochi base checkpoint scored here.
+- Format. Sessions are rendered in the repository's format, which our SFT models were not trained on.
+- The Snowflake SFT ladder has two rungs. A full-budget d1024 SFT checkpoint exists but was not exported.
+- The pivot data's teacher model is not identifiable from its text, so overlap with the dev set's teacher is unverified.
+
+Decision: use AgenticBPB to rank SFT recipes within a ladder, alongside hint AUC on a task benchmark. Do not use ladder fits of it to predict Mochi or Snowball scores.
+
+#### Reproduction
+
+- Source: [`dml/agentic-bpb`](https://github.com/marin-community/marin/tree/dml/agentic-bpb) at [`ecdb942ea4`](https://github.com/marin-community/marin/commit/ecdb942ea4). The analysis modules, `exact_flops.csv` and `param_counts.jsonl` are copied to [`agentic_bpb/scratch_bpb/`](agentic_bpb/scratch_bpb/); serving and launch scripts stay on the branch.
+- Per-token bits, per-session tables and analysis outputs: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/agentic-bpb/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fhinted-scaling-laws%2Fagentic-bpb%2F)). `tables/analysis_exact_flops.txt`, `analysis_matched_window.txt`, `analysis_contamination.txt` and `analysis_pivot_ablation.txt` hold the printed tables quoted above.
+- Commands, from `logbooks/67-hinted-scaling-laws/agentic_bpb/` with `tables/` downloaded:
+
+  ```bash
+  python -m scratch_bpb.final_forecasts <tables dir> <plots dir>
+  python -m scratch_bpb.matched_window <sessions.jsonl.gz> <bits dir> <tables dir> <params.jsonl> <plots dir> --tokenizer <dir or repo>
+  python -m scratch_bpb.contam_analysis <tables dir> <plots dir>
+  python -m scratch_bpb.ablation_analysis <tables dir> <plots dir>
+  python plot_contam_auc.py table_contam.csv <mix25 olympiadbench results dir> <snowflake olympiadbench results dir> <out png>
+  ```
+
+- Checkpoints: Mochi base is step 390251 and Mochi-SFT step 400407; Snowball SFT is `open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05`. Run directories for every rung and phase are in the `source` column of `exact_flops.csv`.
+
 ## Final decision
 
 - Selected approach and evidence:
