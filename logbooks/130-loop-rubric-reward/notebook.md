@@ -15,7 +15,7 @@ status: active
 
 Can a dense scalar reward head approximate the unproductive-behavior judge well enough to improve over a length-only baseline, and does increasing backbone size help? Compare Qwen3.5-2B and 4B against the completed 0.8B baseline on exactly the same 25-run catalog. Prefer lower MSE and higher sign accuracy/negative recall, interpreting Pearson/Spearman, series results and GPU-hours together. A single-seed improvement is descriptive evidence; it does not establish a statistically stable scaling law.
 
-Keep seed17, one epoch, AdamW 2e-5, linear learning-rate schedule, 0.03 warmup, 0.01 weight decay, effective batch32, the same full-input 65,536-token cap and run-level split. Only model and memory settings may change. Fit uses no evaluation; held-out inference runs in a fresh job. The larger 71-run fit is a proposed follow-up.
+Keep seed 17, one epoch, AdamW 2e-5, linear learning-rate schedule, 0.03 warmup, 0.01 weight decay, effective batch 32, the same full-input 65,536-token cap and run-level split. Only model and memory settings may change. Fit uses no evaluation; held-out inference runs in a fresh job. The larger 71-run fit is a proposed follow-up.
 
 ## 2026-12-11 baseline evidence
 
@@ -73,17 +73,17 @@ Smoke cohort: 160 records across all three series; 15 inputs were manually inspe
 | Key prefix | Series | Generated tokens | Reward | Verdict | Review |
 |---|---|---:|---:|---|---|
 | 1a12c2b57fbf | 105 | 6975 | -1 | unproductive | Off-policy flag on a hypothetical multiprocessing fix; borderline, lower reviewer confidence. |
-| 29b84ac86e17 | 105 | 24576 | -1 | unproductive | Recomputes the same rewrite states repeatedly (same index line7times). |
+| 29b84ac86e17 | 105 | 24576 | -1 | unproductive | Recomputes the same rewrite states repeatedly (same index line 7 times). |
 | ad6f56158076 | 105 | 113 | 0.1031 | clean | Short bounded next-step verification. |
 | 455d6832c97d | 105 | 2384 | 0.1655 | clean | Locates and fixes missing properties handling, then verifies the change. |
-| a4f730e6893e | 105 | 44181 | 1 | clean | 88productive turns update provider configuration and build the project. |
-| eb116b2eb779 | 105 | 9766 | 0.3682 | clean | Archive recovery converges; original105clean signals reused unchanged. |
-| fcc4714a103c | 115 | 44997 | -1 | unproductive | 69turns repeatedly re-open and re-check the same completed codec change. |
+| a4f730e6893e | 105 | 44181 | 1 | clean | 88 productive turns update provider configuration and build the project. |
+| eb116b2eb779 | 105 | 9766 | 0.3682 | clean | Archive recovery converges; original 105clean signals reused unchanged. |
+| fcc4714a103c | 115 | 44997 | -1 | unproductive | 69 turns repeatedly re-open and re-check the same completed codec change. |
 | f5f719016800 | 115 | 215 | 0.1059 | clean | Brief initial archive inspection plan; no observed loop. |
 | 63cb6f34abb6 | 115 | 1862 | 0.1511 | clean | Finds circular static-library dependency and verifies a linker-group fix. |
-| b6b4ced62f88 | 115 | 26517 | 0.8283 | clean | Recovers13distinct archive formats and validates the merged output. |
-| 06475b10497a | 91 | 19570 | -1 | unproductive | Repeats the same energy-function argument11times without resolving it. |
-| 0d5141e3eb1b | 91 | 27521 | -1 | unproductive | Repeats identical strength calculations16–18times. |
+| b6b4ced62f88 | 115 | 26517 | 0.8283 | clean | Recovers 13 distinct archive formats and validates the merged output. |
+| 06475b10497a | 91 | 19570 | -1 | unproductive | Repeats the same energy-function argument 11 times without resolving it. |
+| 0d5141e3eb1b | 91 | 27521 | -1 | unproductive | Repeats identical strength calculations 16–18 times. |
 | 04584e463da2 | 91 | 136 | 0.1037 | clean | Correctly stops at the task's missing-context response. |
 | 0ae2229bf96b | 91 | 2956 | 0.1812 | clean | Geometry reasoning converges to a concrete ratio. |
 | f053b1378908 | 91 | 41939 | 1 | clean | Long prime-counting work advances through distinct candidate numbers. |
@@ -148,17 +148,17 @@ These are the largest absolute scalar errors among wrong-sign predictions. Teach
 | Initial fit v1 | `f90003` lineage; `/benfeuer/loop-rubric-judge-rm-fit-bootstrap-v1` | Native SIGSEGV at forced final evaluation, no retained final model. Cause unknown; discarded weights. Subsequent probe found incorrect mean-MSE gradient normalization through Trainer kwargs. |
 | Normalization | `model.accepts_loss_kwargs=False` | Tiny real-model accumulated-SGD check differed by 1.86e-9 from the intended reference, compared with 0.0347 under default normalization. Corrected before retained training. |
 | Fit v2 | `/benfeuer/loop-rubric-judge-rm-fit-bootstrap-v2` | Failed configuration validation before training; no evidence on model quality. |
-| Fit v3 | `4fd323aa7c04c9e2f376235e0068f43f6d2f5d0f`; `/benfeuer/loop-rubric-judge-rm-fit-bootstrap-v3` | Verified checkpoints at250/500. Trainer forced final eval before model publication despite a steps schedule; host anonymous memory approached136.7/137.4GB. Guarded cancellation preserved checkpoint500. |
-| Fit v4 | `9386e6bab779b3edcc69d424dbc8b3098ed59b77`; `/benfeuer/loop-rubric-judge-rm-fit-bootstrap-v4` | Restored model/optimizer/scheduler/eight RNG states from checkpoint500 and completed535, with `eval_strategy=no`. Published final model before exit. Resume counters do not give a full-epoch mean training loss. |
+| Fit v3 | `4fd323aa7c04c9e2f376235e0068f43f6d2f5d0f`; `/benfeuer/loop-rubric-judge-rm-fit-bootstrap-v3` | Verified checkpoints at 250/500. Trainer forced final eval before model publication despite a steps schedule; host anonymous memory approached 136.7/137.4 GB. Guarded cancellation preserved checkpoint 500. |
+| Fit v4 | `9386e6bab779b3edcc69d424dbc8b3098ed59b77`; `/benfeuer/loop-rubric-judge-rm-fit-bootstrap-v4` | Restored model/optimizer/scheduler/eight RNG states from checkpoint 500 and completed 535, with `eval_strategy=no`. Published final model before exit. Resume counters do not give a full-epoch mean training loss. |
 | Eval v4 | `/benfeuer/loop-rubric-judge-rm-eval-bootstrap-v4` | Forward pass completed, postprocessing failed: automatic label discovery found none because labels were behind `**kwargs`. No saved-model changes. |
 | Eval v5 | `e37cf5fc9507d89075d49f1d7bcceaa5a58ef4fb`; `/benfeuer/loop-rubric-judge-rm-eval-bootstrap-v5` | Explicit label names, real eight-example shape/order contract, full saved predictions, then metrics. Succeeded. |
 | Final checks | `/benfeuer/loop-rubric-judge-rm-report-v4`, `/benfeuer/loop-rubric-judge-rm-reload-v4`, `/benfeuer/loop-rubric-judge-final-audit-combined-v1` | All succeeded. Targets/keys and global/per-series MSE/sign independently reconciled, checkpoint hashes verified, ten reload outputs identical. All original teacher roots retired; no lane jobs remained. |
 
-Runtime: Torch2.13.0+cu132, Transformers5.12.1, Accelerate1.12.0, flash-linear-attention/fla-core0.6.1, Triton3.7.1. Eight H100s per fit/evaluation, BF16 autocast and FP32 parameters. Teacher GLM pin46a050bec13002ad29ee795c16e61cf4fa3c4a9c; tokenizer decoder3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09. Frozen #105 base prompt SHA25623bdcf6ee4f715b9063bbfdcef1a9398147f79e68d8c0b3787be67100ceab59c. All original vLLM compilation/CUDA graph settings stayed enabled.
+Runtime: Torch 2.13.0+cu132, Transformers 5.12.1, Accelerate 1.12.0, flash-linear-attention/fla-core 0.6.1, Triton 3.7.1. Eight H100s per fit/evaluation, BF16 autocast and FP32 parameters. Teacher GLM pin 46a050bec13002ad29ee795c16e61cf4fa3c4a9c; tokenizer decoder 3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09. Frozen #105 base prompt SHA25623bdcf6ee4f715b9063bbfdcef1a9398147f79e68d8c0b3787be67100ceab59c. All original vLLM compilation/CUDA graph settings stayed enabled.
 
 ## 2026-12-12 size-sweep setup
 
-HF offers Apache-2.0 dense [2B](https://huggingface.co/Qwen/Qwen3.5-2B), [4B](https://huggingface.co/Qwen/Qwen3.5-4B) and [9B](https://huggingface.co/Qwen/Qwen3.5-9B). This first sweep selects2B and4B, meeting the two-larger-size comparison while limiting compute. No9B training or full71-run fit is included.
+HF offers Apache-2.0 dense [2B](https://huggingface.co/Qwen/Qwen3.5-2B), [4B](https://huggingface.co/Qwen/Qwen3.5-4B) and [9B](https://huggingface.co/Qwen/Qwen3.5-9B). This first sweep selects 2B and 4B, meeting the two-larger-size comparison while limiting compute. No 9B training or full 71-run fit is included.
 
 | Size | Frozen HF revision | HF repository bytes (metadata inventory) |
 |---|---|---:|
@@ -166,36 +166,36 @@ HF offers Apache-2.0 dense [2B](https://huggingface.co/Qwen/Qwen3.5-2B), [4B](ht
 | 4B | 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a | 9,342,907,469 |
 | 9B (untrained) | c202236235762e1c871ad0ccb60c8ee5ba337b9a | 19,329,393,661 |
 
-Stage model weights only inside rno2a CPU jobs, directly from immutable HF revisions into regional S3. Verify permissive license, dense architecture, tokenizer identity against the0.8B reference, and the frozen catalog hash. GPU memory probes at the full cap precede training. Exact job identities/source revisions and measured memory/cost will be appended after submission and completion.
+Stage model weights only inside rno2a CPU jobs, directly from immutable HF revisions into regional S3. Verify permissive license, dense architecture, tokenizer identity against the 0.8B reference, and the frozen catalog hash. GPU memory probes at the full cap precede training. Exact job identities/source revisions and measured memory/cost will be appended after submission and completion.
 
 ## Current decision
 
-Retain the validated0.8B baseline and its immutable data. Larger-model quality and cost are unmeasured. Do not choose a size or launch a full71-run fit before the controlled sweep evidence is available. No Marin contribution PR is part of this archive publication.
+Retain the validated 0.8B baseline and its immutable data. Larger-model quality and cost are unmeasured. Do not choose a size or launch a full 71-run fit before the controlled sweep evidence is available. No Marin contribution PR is part of this archive publication.
 
 
 ### 2026-12-12 — memory configuration and execution plan
 
-The sweep extends the existing `reward_train` entrypoint with full-shard FSDP1 using original parameters and decoder-layer wrapping. This preserves FP32 optimizer parameters with BF16 execution while sharding persistent model/gradient/optimizer state. Both larger fits use eight H100s, microbatch1 and accumulation4 (effective batch32). FSDP1 is explicitly selected under the pinned Transformers/Accelerate versions; it supports the existing full-state checkpoint path and frozen vision parameters. No data, objective, optimizer, schedule or update-count change is intended.
+The sweep extends the existing `reward_train` entrypoint with full-shard FSDP1 using original parameters and decoder-layer wrapping. This preserves FP32 optimizer parameters with BF16 execution while sharding persistent model/gradient/optimizer state. Both larger fits use eight H100s, microbatch 1 and accumulation 4 (effective batch 32). FSDP1 is explicitly selected under the pinned Transformers/Accelerate versions; it supports the existing full-state checkpoint path and frozen vision parameters. No data, objective, optimizer, schedule or update-count change is intended.
 
-A one-update synthetic probe uses Trainer itself, the exact sharding/optimizer/gradient-checkpoint settings, accumulation4 and eight 65,536-token inputs per microstep. Its weights are discarded. Finite logged gradients/loss and measured GPU peaks qualify the fit. Training records elapsed time inside `Trainer.train` and corresponding GPU-hours; final reporting will distinguish these training hours from total task allocation including staging/compilation/checkpoint upload and failed attempts.
+A one-update synthetic probe uses Trainer itself, the exact sharding/optimizer/gradient-checkpoint settings, accumulation 4 and eight 65,536-token inputs per microstep. Its weights are discarded. Finite logged gradients/loss and measured GPU peaks qualify the fit. Training records elapsed time inside `Trainer.train` and corresponding GPU-hours; final reporting will distinguish these training hours from total task allocation including staging/compilation/checkpoint upload and failed attempts.
 
-Initial staging source: `aed62792147c017c2b358631820e7417679acf69`; roots `/benfeuer/loop-rubric-judge-rm-scale-stage-2b-v1` and `/benfeuer/loop-rubric-judge-rm-scale-stage-4b-v1` (CPU8,32GiB,disk64GiB, rno2a, interactive). Destinations are the experiment's `models/Qwen3.5-<size>/<revision>` prefixes. Baseline catalog SHA256 is `777dd32427ef18f05061ac3977c0bc71ae5297b3743df2e50b881520e14ba068`. The2B stage passed: tokenizer JSON, full vocabulary and special token IDs match the0.8B reference; staged4,571,272,453bytes. All files will be rehashed before model loading.
+Initial staging source: `aed62792147c017c2b358631820e7417679acf69`; roots `/benfeuer/loop-rubric-judge-rm-scale-stage-2b-v1` and `/benfeuer/loop-rubric-judge-rm-scale-stage-4b-v1` (CPU 8,32 GiB,disk 64 GiB, rno2a, interactive). Destinations are the experiment's `models/Qwen3.5-<size>/<revision>` prefixes. Baseline catalog SHA256 is `777dd32427ef18f05061ac3977c0bc71ae5297b3743df2e50b881520e14ba068`. The 2B stage passed: tokenizer JSON, full vocabulary and special token IDs match the 0.8B reference; staged 4,571,272,453 bytes. All files will be rehashed before model loading.
 
 
 ### Full-length probe results
 
-Both probes succeeded under source `cf49ebdc8ac81d49e2c89b1ede01f2fb4b2bd15a`, with the same pinned runtime as bootstrap. The2B per-GPU peak was24,790,535,168bytes, synthetic loss20.25 and gradient norm9,271.2588. The4B peak was40,991,800,832bytes, loss6.9729004 and gradient norm4,324.9321. Each used one discarded global32 update at65,536tokens with finite optimizer/gradients. These synthetic losses are memory/finite checks, not quality measurements. Proceed to the controlled535-update fits after source publication. Receipts: `reward-model-scale-v1/{2b,4b}/probe-v1/PROBE.json` under the regional experiment root.
+Both probes succeeded under source `cf49ebdc8ac81d49e2c89b1ede01f2fb4b2bd15a`, with the same pinned runtime as bootstrap. The 2B per-GPU peak was 24,790,535,168 bytes, synthetic loss 20.25 and gradient norm 9,271.2588. The 4B peak was 40,991,800,832 bytes, loss 6.9729004 and gradient norm 4,324.9321. Each used one discarded global 32 update at 65,536 tokens with finite optimizer/gradients. These synthetic losses are memory/finite checks, not quality measurements. Proceed to the controlled 535-update fits after source publication. Receipts: `reward-model-scale-v1/{2b,4b}/probe-v1/PROBE.json` under the regional experiment root.
 
 The reusable comparison analysis in `experiments/post_training/loop_rubric_judge/reward_scale_report.py` loads saved predictions in-region, requires identical catalog hash and held-out key/target sets, recomputes both baselines from training metadata only, adds per-series negative/clean recall and requires passed checkpoint reload receipts. It also records measured training and task-runtime GPU-hours separately.
 
 
 ### Teacher runtime clarification
 
-The earlier statement that compilation stayed enabled needs a precise reading. Upstream vLLM0.34's breakable-CUDA-graph path selected Torch compilation mode `NONE` itself; CUDA graph mode remained `FULL_AND_PIECEWISE`, with custom-kernel compilation/JIT warmup. The coordinator explicitly accepted this upstream default on2026-12-11. No eager or compile-disable flags were supplied and no override was added. This distinction is operational provenance, not a rubric change.
+The earlier statement that compilation stayed enabled needs a precise reading. Upstream vLLM 0.34's breakable-CUDA-graph path selected Torch compilation mode `NONE` itself; CUDA graph mode remained `FULL_AND_PIECEWISE`, with custom-kernel compilation/JIT warmup. The coordinator explicitly accepted this upstream default on 2026-12-11. No eager or compile-disable flags were supplied and no override was added. This distinction is operational provenance, not a rubric change.
 
 ### 2026-12-12 — controlled fits submitted
 
-Published fit/analysis source: `56cd098f01c03821fd4fb372ada53c8500948d61`. Exact roots `/benfeuer/loop-rubric-judge-rm-scale-fit-2b-v1` and `/benfeuer/loop-rubric-judge-rm-scale-fit-4b-v1`, each H100x8/CPU32/256GiB host/disk256GiB,43200-second root timeout, interactive rno2a. Both full-length probes are terminal before these launches, so the lane holds at most16H100s. Finelog hub iris.task samples for12:23–12:30UTC (three samples per probe) showed ~27GiB host current/peak; these sparse snapshots do not capture every transient. The fit request adds headroom for the prior dataset/Arrow memory peak and full-state checkpoint gathering. All eleven existing rubric tests pass; changed source lint/format and targeted Pyrefly pass.
+Published fit/analysis source: `56cd098f01c03821fd4fb372ada53c8500948d61`. Exact roots `/benfeuer/loop-rubric-judge-rm-scale-fit-2b-v1` and `/benfeuer/loop-rubric-judge-rm-scale-fit-4b-v1`, each H100x8/CPU 32/256 GiB host/disk 256 GiB,43200-second root timeout, interactive rno2a. Both full-length probes are terminal before these launches, so the lane holds at most 16 H100s. Finelog hub iris.task samples for 12:23–12:30UTC (three samples per probe) showed ~27 GiB host current/peak; these sparse snapshots do not capture every transient. The fit request adds headroom for the prior dataset/Arrow memory peak and full-state checkpoint gathering. All eleven existing rubric tests pass; changed source lint/format and targeted Pyrefly pass.
 
 The command inside each regional job is:
 
@@ -207,12 +207,12 @@ python -m experiments.post_training.loop_rubric_judge.reward_runtime --processes
   --seed 17 --sharding full_shard --epochs 1 --learning-rate 2e-5 --accumulation 4 --save-steps 250
 ```
 
-Runtime installs only the three pinned additions from `reward_runtime.py` into the task's private environment. Checkpoints250/500 and the final model go to S3 with sizes/SHA256 receipts. Fit excludes all validation; a fresh evaluation job will read the final checkpoint and run the same eight-example label/shape contract before all27,078 examples.
+Runtime installs only the three pinned additions from `reward_runtime.py` into the task's private environment. Checkpoints 250/500 and the final model go to S3 with sizes/SHA256 receipts. Fit excludes all validation; a fresh evaluation job will read the final checkpoint and run the same eight-example label/shape contract before all 27,078 examples.
 
 
 ### GPU-hour accounting procedure
 
-`training_cost.py` converts bounded Iris controller metadata into per-size task-runtime costs. Export only task ID, attempt number/state, start/finish timestamps and the requested device JSON by joining task_attempts→tasks→job_config; never export environment or credential fields. Select the exact bootstrap fit/eval roots and the scale probe/fit/eval roots, excluding single-GPU reload tasks. The script checks every included attempt is terminal and requested exactlyeightH100s, excludes queueing, reports the retained lineage separately from all attempted fits, and preserves start/finish evidence. These runtime costs are not a provider billing audit; `TRAINING.json` separately measures time inside Trainer.train for the new fits. Native0.8B resume counters cannot supply its full-epoch timer.
+`training_cost.py` converts bounded Iris controller metadata into per-size task-runtime costs. Export only task ID, attempt number/state, start/finish timestamps and the requested device JSON by joining task_attempts→tasks→job_config; never export environment or credential fields. Select the exact bootstrap fit/eval roots and the scale probe/fit/eval roots, excluding single-GPU reload tasks. The script checks every included attempt is terminal and requested exactly eight H100s, excludes queueing, reports the retained lineage separately from all attempted fits, and preserves start/finish evidence. These runtime costs are not a provider billing audit; `TRAINING.json` separately measures time inside Trainer.train for the new fits. Native 0.8B resume counters cannot supply its full-epoch timer.
 
 
 ### Regional probe receipts and subsequent evaluation recipe
@@ -228,21 +228,21 @@ The published `submit_evaluation.py` submits one fresh eight-H100 job per comple
 The prose-only advisory pass completed against the research branch and identified six inherited documentation findings. General rollout docs carried version-specific FP8/vLLM internals, split arithmetic and evaluation preflight details; these now stay in this notebook and the source/artifact receipts. The label-contract docstring now names its behavior, the native source-reader docstring names yielded values, and the retained-reader docstring covers both full gzip objects and ZIP members. These are documentation changes; fit/evaluation code SHA256 and all model/data settings remain fixed. Targeted code typing and mechanical lint pass; no rubric retuning or data variant was introduced.
 
 
-### 2026-12-12 13:19 UTC — first2B recovery checkpoint
+### 2026-12-12 13:19 UTC — first 2B recovery checkpoint
 
-The2B fit reached250/535 under published source56cd098f01c03821fd4fb372ada53c8500948d61. After the upload completed, an independent read inside the same regional Iris job checked all18 saved file sizes (32,781,391,811bytes), trainerstate step250 and all eight RNG-state files. The inventory includes HF model weights, a native FSDP model state, optimizer, scheduler and RNG states. This checks publication completeness and sizes; final-model independent hashing/reload remains pending. The initial receipt check during upload returned incomplete and was not treated as failure. Host cgroup peak128,875,560,960bytes stayed within274,877,906,944bytes. The4B fit had reached120/535 with finite gradients; no restart or parameter change occurred.
+The 2B fit reached 250/535 under published source `56cd098f01c03821fd4fb372ada53c8500948d61`. After the upload completed, an independent read inside the same regional Iris job checked all 18 saved file sizes (32,781,391,811 bytes), trainer state step 250 and all eight RNG-state files. The inventory includes HF model weights, a native FSDP model state, optimizer, scheduler and RNG states. This checks publication completeness and sizes; final-model independent hashing/reload remains pending. The initial receipt check during upload returned incomplete and was not treated as failure. Host cgroup peak 128,875,560,960 bytes stayed within 274,877,906,944 bytes. The 4B fit had reached 120/535 with finite gradients; no restart or parameter change occurred.
 
 Receipt: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/2b/fit-v1/CHECKPOINT_250_VALIDATION.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2F2b%2Ffit-v1%2FCHECKPOINT_250_VALIDATION.json)).
 
 
 ### Baseline reporting preflight
 
-Run the committed `reward_scale_report` on the completed0.8B checkpoint alone before the larger fits finish. This tests the real artifact contract and recovers per-series negative/clean recall using the exact frozen27,078 examples. Planned root `/benfeuer/loop-rubric-judge-rm-scale-baseline-report-v1`, CPU8/16GiB/disk32GiB, interactive rno2a, no GPUs. Inputs: bootstrap-v4 RESULTS.json/predictions/reload proof, frozen25-run catalog and bounded controller cost metadata for six terminal eight-H100 bootstrap fit/eval attempts. Output: `reward-model-scale-v1/baseline-report-v1/{ALLOCATION.json,COMPARISON.json,README.md}`. This changes neither student fit nor data. The analysis source at7303b0dc8cb25bcb8877e01f16a1ed25417f1648 already fixes model/preprocessing provenance and checks the stored metrics independently.
+Run the committed `reward_scale_report` on the completed 0.8B checkpoint alone before the larger fits finish. This tests the real artifact contract and recovers per-series negative/clean recall using the exact frozen 27,078 examples. Planned root `/benfeuer/loop-rubric-judge-rm-scale-baseline-report-v1`, CPU 8/16 GiB/disk 32 GiB, interactive rno2a, no GPUs. Inputs: bootstrap-v4 RESULTS.json/predictions/reload proof, frozen 25-run catalog and bounded controller cost metadata for six terminal eight-H100 bootstrap fit/eval attempts. Output: `reward-model-scale-v1/baseline-report-v1/{ALLOCATION.json,COMPARISON.json,README.md}`. This changes neither student fit nor data. The analysis source at 7303b0dc8cb25bcb8877e01f16a1ed25417f1648 already fixes model/preprocessing provenance and checks the stored metrics independently.
 
 
 ### 2026-12-12 13:40 UTC — baseline analysis passed
 
-The regional CPU preflight succeeded under sourceac7c7622c4de6bc11843118e4236943d1bd07389. It reconciled all27,078 saved keys/targets against the frozen catalog, reproduced the publishedMSE/sign/correlations, and checked the completed reload proof. Per-series class recalls are now measured on exactly the comparison cohort. Memberships overlap.
+The regional CPU preflight succeeded under source `ac7c7622c4de6bc11843118e4236943d1bd07389`. It reconciled all 27,078 saved keys/targets against the frozen catalog, reproduced the published MSE/sign/correlations, and checked the completed reload proof. Per-series class recalls are now measured on exactly the comparison cohort. Memberships overlap.
 
 | Series | Negative N | Clean N | Negative recall | Clean recall |
 |---|---:|---:|---:|---:|
@@ -251,6 +251,6 @@ The regional CPU preflight succeeded under sourceac7c7622c4de6bc11843118e4236943
 | 115 | 3,256 | 18,497 | 77.15% | 95.22% |
 | 91 | 838 | 4,487 | 71.00% | 95.97% |
 
-The training-only length OLS coefficients are intercept0.0909856026 and coefficient−0.1692487610 on `min(generated_tokens/32768,1)`. This negative fitted slope explains its negative rank correlation with the validation rewards; the clean-trace target formula itself still increases with length. Bootstrap cost metadata covers six terminal eight-H100 fit/eval attempts: retained-lineage fit9.00673778GPU-hours; all fit attempts17.11454444; all listed fit/eval tasks22.16913556. These are task runtime estimates excluding queueing, not provider billing measurements.
+The training-only length OLS coefficients are intercept 0.0909856026 and coefficient−0.1692487610 on `min(generated_tokens/32768,1)`. This negative fitted slope explains its negative rank correlation with the validation rewards; the clean-trace target formula itself still increases with length. Bootstrap cost metadata covers six terminal eight-H100 fit/eval attempts: retained-lineage fit 9.00673778 GPU-hours; all fit attempts 17.11454444; all listed fit/eval tasks 22.16913556. These are task runtime estimates excluding queueing, not provider billing measurements.
 
 Evidence: `s3://marin-rno2a/marin/users/benfeuer/loop-rubric-judge/reward-model-scale-v1/baseline-report-v1/COMPARISON.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Floop-rubric-judge%2Freward-model-scale-v1%2Fbaseline-report-v1%2FCOMPARISON.json)).
