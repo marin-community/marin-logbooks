@@ -1129,6 +1129,54 @@ The three infrastructure cases are one each of `AgentSetupTimeoutError`,
 `TmuxExecTimeoutError` and `PhaseCancellationError`; they remain unscored.
 No aggregate, final fit or Phase 2 result is available.
 
+### 2026-12-13 08:04 UTC — Recovery save succeeds; qualify Harbor resume
+
+The replacement SFT committed temporary step 223 at 07:58:07 UTC, the same
+save point at which the original gang failed. Its step-223 loss is 0.0783,
+versus the original W&B value 0.0799693. The absolute difference is about
+0.00167. A bounded comparison of 22 logged replayed updates, steps 202–223,
+has a maximum rounded-log difference of 0.0017; none exceeds the recovery
+guide's 0.002 catch-up threshold. Step 201 is absent from that progress-log
+sample. W&B retains previously logged values during replay, so native logs
+are the source for these comparisons.
+
+Prepared [recover_evaluation.py](recover_evaluation.py) at source
+`d2b3d2284a541c7605ec93252a35f2a5bee4f0dd`. It runs as an explicit Python
+command string from the unchanged v7 workspace. The harness remains tree
+`c609798c9a`; the external orchestration command is separately hashed and
+archived with recovery evidence. The qualified command-string SHA256 is
+`eedb3b9985d97db1f231cb8515f649ac8d5a3dda330acb670e02cee67d74c01d`.
+
+Canonical per-benchmark resume specifications validate the existing model,
+dataset, policy and evaluator identity. New recovery record IDs avoid the
+completed-step cache, while their result paths retain the original archives.
+Before any mutation, recovery requires every other campaign evaluation job
+to be terminal. It copies known unscored trial directories into regional S3
+before invoking Harbor's existing cleanup, preserving scored outcomes and
+unknown errors. A complete scoreable grid is required afterward. Model,
+agent, generation, task and scoring settings remain frozen.
+
+Two real regional read-only plans succeeded in the live baseline CPU task;
+the final version reports 300 planned, 290 found and 287 scored SWE trials,
+exactly three known unscored trials and no unknown errors. The serving
+worker and broker are correctly reported as active. No trial files were
+changed, no recovery root was submitted and no additional GPU was allocated.
+Five existing canonical recovery and resume-identity test cases pass; the
+required lint and type checks also pass. Exact read-only qualification:
+
+```bash
+recovery_program=$(cat logbooks/134-snowball-sft-scaling/recover_evaluation.py)
+uv run iris --cluster marin task exec /benfeuer/sftscale134-eval-n0-v7/0 \
+  --timeout 300 -- uv run --no-sync python -c "$recovery_program" \
+  --traces 0 --benchmarks swe100 --recovery-id v1 --mode plan
+```
+
+Wait for all four baseline drivers and their serving children to stop before
+selecting benchmarks for actual recovery. Register its exact new root and
+resources before submission. Baseline SWE has 286/300 result files at the
+07:58 UTC bounded observation; full baseline coverage and all later model
+points remain pending.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
