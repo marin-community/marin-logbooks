@@ -125,6 +125,12 @@ Files under [configs/harbor](configs/harbor) use Harbor's `JobConfig` schema.
 Marin validates them with the vendored runtime before Iris submission.
 Each file must select one agent and one dataset; explicit `tasks` are rejected.
 
+Experiment scripts that invoke Harbor Python code should use
+`harbor_runtime_command` from `marin.evaluation.harbor.driver_config`. It runs
+the pinned runtime in an isolated environment. A plain `uv run --project
+vendor/harbor` inside Iris can replace packages in the running coordinator's
+environment and leave imported modules inconsistent with their installed files.
+
 Use `datasets[].name: hf://org/repository` for Hugging Face sources, with an
 optional `ref`. Local `datasets[].path` values must be relative to the config
 file and stay inside the checkout. Iris bundles non-ignored checkout files;

@@ -767,6 +767,44 @@ All three remaining 512 GiB CPU export jobs have now succeeded. Their completion
 manifests and tokenizers are being checked through an existing regional task;
 the n1000 export is already verified. Training continues on the final arm.
 
+### 2026-12-13 03:54 UTC — CPU reproduction confirms the isolation fix
+
+Both CPU probes succeeded as diagnostic jobs; their HTTP results differ:
+
+| Preflight | Coordinator package state afterward | Requests `/v1/models` | HTTPX `/v1/models` |
+| --- | --- | ---: | ---: |
+| Shared environment | Uvicorn loaded 0.40.0, installed 0.51.0; Requests loaded 2.33.1, installed 2.34.2 | 400 | 400 |
+| Isolated environment | All recorded loaded/installed versions remain equal to their initial values | 200 | 200 |
+
+The shared probe reproduces the exact `Invalid HTTP request received.` body;
+the isolated probe returns the expected model JSON. Both retain the frozen
+four-cohort check. This control/treatment isolates the preflight environment
+mutation as the cause of the reproduced parser failure; it does not attribute
+the incompatibility to one upgraded package alone. The experiment wrapper now
+uses the canonical isolated-runtime helper, which was already correct.
+Document that procedure in the existing evaluation README. No scoring, task,
+model or generation setting changed, and no benchmark trial was selected based
+on these startup failures.
+
+The registered baseline v4 is being launched from published source 53afa5d15f.
+Its configuration is otherwise frozen. Daytona eval inventory at 03:53 UTC
+again shows zero compute-charged sandboxes and sufficient reserved headroom.
+Prior v3 worker/broker jobs are killed before this launch. Retain the temporary
+136-H100 ceiling and strict sequential model evaluation.
+
+All four completed native points have verified HF exports. Each contains 39
+shards, 20392 tensor names, 134157765632 parameter bytes, the correct native
+endpoint and production source pin, context 262144 and the three tokenizer
+files. Verification used bounded metadata reads inside an existing regional
+task. Export IDs for n3162, n10000 and n31623 are respectively
+`c404ff714519340f4caa140c1b6c9fc7603bfe83b2a9031c3a1b4f79dd6432a4`,
+`9bc40523e4fc2d799613c0cf71210d0b5a72a002792f64b66d4993fd49f61318` and
+`2eb80a2f838057baad07fe30fd5a40790b1444dd649fa525bdd97b88194d3a59`.
+Their full sampled CPU host peaks are 312001, 310822 and 309537 MiB, all below
+512 GiB. The latest training observation is 63 updates, 4227858432 positions,
+loss 0.23702469 and 78.490 seconds/update at 03:51:25 UTC. No quality scores or
+final fit are available yet.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
