@@ -62,7 +62,7 @@ case "$stage" in
       --source-revision "$source_revision" --destination "$prefix/exports/n$traces-v1/hf"
     ;;
   evaluate)
-    uv run iris "${common[@]}" --job-name "sftscale134-eval-n$traces-v6" --tracking-category evaluation \
+    uv run iris "${common[@]}" --job-name "sftscale134-eval-n$traces-v7" --tracking-category evaluation \
       --description "Snowball #134 n$traces, frozen Terminus-2, 1116 Harbor assignments" \
       --secret DAYTONA_EVAL_API_KEY secret:DAYTONA_API_KEY \
       --secret DAYTONA_API_KEY secret:DAYTONA_API_KEY \

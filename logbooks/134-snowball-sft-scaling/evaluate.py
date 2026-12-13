@@ -6,6 +6,7 @@ import argparse
 import json
 import socket
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -49,7 +50,8 @@ def evaluate(traces: int) -> None:
         description="Snowball within-size SFT scaling; frozen Terminus-2 and three trials per task",
         tags=JobTags(category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"),
     )
-    batch = prepare_evaluation_batch(spec)
+    # Terminus-2 makes model requests from the Iris coordinator.
+    batch = replace(prepare_evaluation_batch(spec), capability_origin=None)
     for name in batch.secret_env:
         require_secret(name)
     socket.getaddrinfo(urlsplit(DAYTONA_API_URL).hostname, 443, type=socket.SOCK_STREAM)

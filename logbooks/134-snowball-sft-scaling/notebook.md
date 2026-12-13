@@ -900,6 +900,48 @@ with the same frozen environment and sequential launch commands above for the
 valid series. The v6 root's official wait is attached; its first inspection is
 04:30:51 UTC. This acceptance is not a benchmark result.
 
+### 2026-12-13 04:49 UTC — Validate private serving; stop for snapshot capacity
+
+Baseline v6 created Daytona sandboxes and reached Terminus-2 context management.
+Its public capability `/tokenize` requests returned HTTP 302 to the Cloudflare
+Access login host, causing `ContextManagementInfrastructureError` before model
+generation. A bounded comparison from the Mac confirmed that both public
+`/v1/models` and `/tokenize` redirect. No edge credential was added and no
+Cloudflare policy was changed.
+
+Inside the existing eval root, resolve the same registered endpoint through
+`iris_ctx().client.resolve_endpoint('/serve/inference-5f5fe1b0beb94408ba2082c2c93a7c05')`.
+Its private `/v1/models` and `/tokenize` both return HTTP 200; the tokenization
+probe reports count 12 and context 65,536. Terminus-2 is a host-run `BaseAgent`,
+not an installed sandbox agent, and its model requests originate in the Iris
+coordinator. The existing inference API already supports
+`capability_origin=None` to return this private endpoint. Make that optional
+type explicit in `EvaluationBatch` and select it in this experiment with
+`dataclasses.replace`. Keep the same agent source, model, tokenizer, chat
+template, generation settings, cohorts, trials, seed, hardware and scoring.
+The model-config and Iris-vLLM tests pass 70/70; evaluation runner tests pass
+44/44. Two earlier test invocations used nonexistent auxiliary-test filenames
+and collected nothing; those are not counted as validation.
+
+Before another GPU launch, inspect all primary errors. V6 also reports
+`DaytonaValidationError: Snapshot quota exceeded. Maximum allowed: 45`.
+The eval-account snapshot inventory has 76 entries: 45 fresh, one stale,
+14 unclassified error entries without last-use evidence, and 16 provider-owned
+general entries. The prescribed purge preview selects only the one stale,
+unreferenced snapshot; applying it and re-inventorying confirms its removal.
+Keep the fresh, unclassified and provider-owned entries. Sandbox CPU headroom
+does not establish snapshot capacity.
+
+V6 failed naturally and both serving children were confirmed killed; its
+official failure wait was collected. No manual cancellation was needed. New
+`-v7` roots are registered with the same resources, but **not submitted** while
+snapshot capacity is unresolved. Resolve the distinct snapshot requirements
+through the canonical `trial_driver.py snapshot-specs` in an existing regional
+CPU task before choosing the next action. Do not repeatedly load the model into
+a known provider-quota failure. The final training arm continues independently;
+its live log reached 103/472 updates at 04:41:47 UTC. No valid quality score or
+fit is available, and Phase 2 remains queued.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
