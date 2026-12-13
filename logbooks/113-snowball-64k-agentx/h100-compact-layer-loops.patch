@@ -1,5 +1,5 @@
 diff --git a/experiments/evaluation/knotmeter/native_snowball_probe.py b/experiments/evaluation/knotmeter/native_snowball_probe.py
-index 81dccf7190..b9d8d86a8e 100644
+index 81dccf7190..4c57e0d1ec 100644
 --- a/experiments/evaluation/knotmeter/native_snowball_probe.py
 +++ b/experiments/evaluation/knotmeter/native_snowball_probe.py
 @@ -111,6 +111,7 @@ def main() -> None:
@@ -18,7 +18,15 @@ index 81dccf7190..b9d8d86a8e 100644
              inference_expert_implementation=args.decode_experts,
              inference_decode_token_layout=args.decode_token_layout,
              inference_replicate_window_kv=args.replicate_window_kv,
-@@ -291,6 +293,7 @@ def main() -> None:
+@@ -257,6 +259,7 @@ def main() -> None:
+                     dtype=trainer.mp.compute_dtype,
+                     axis_mapping=trainer.parameter_axis_mapping,
+                 )
++            model = model.prepare_compact_weights()
+             jax.block_until_ready(model)
+             load_seconds = time.monotonic() - started
+             logger.info("Loaded Snowball in %.1f seconds", load_seconds)
+@@ -291,6 +294,7 @@ def main() -> None:
              "max_retained_prompts": service.max_retained_prompts,
              "attention": args.attention,
              "decode_layers": args.decode_layers,
@@ -27,11 +35,15 @@ index 81dccf7190..b9d8d86a8e 100644
              "decode_token_layout": args.decode_token_layout,
              "replicate_window_kv": args.replicate_window_kv,
 diff --git a/lib/levanter/src/levanter/inference/engine.py b/lib/levanter/src/levanter/inference/engine.py
-index 8c3c7fd9c6..9d27475021 100644
+index 8c3c7fd9c6..f8bfaf4fd4 100644
 --- a/lib/levanter/src/levanter/inference/engine.py
 +++ b/lib/levanter/src/levanter/inference/engine.py
-@@ -1484,15 +1484,21 @@ class InferenceEngine:
-             layers = len(model.transformer.blocks)
+@@ -1481,18 +1481,24 @@ class InferenceEngine:
+                 if ranks > 1
+                 else hax.named_jit(model.initial_layer_cache, axis_resources=axis_resources)
+             )
+-            layers = len(model.transformer.blocks)
++            layers = model.config.num_layers
              spec = table.spec()
              window_spec = spec if window_capacity is None else dataclasses.replace(spec, num_pages=window_capacity)
 -            cache = ListCache(
@@ -60,7 +72,7 @@ index 8c3c7fd9c6..9d27475021 100644
              cache = hax.named_jit(model.initial_cache, axis_resources=axis_resources)(
                  table.spec(), dtype=config.compute_dtype
 diff --git a/lib/levanter/src/levanter/models/snowball.py b/lib/levanter/src/levanter/models/snowball.py
-index dec1052b82..b656c59eda 100644
+index dec1052b82..ac4d9911fd 100644
 --- a/lib/levanter/src/levanter/models/snowball.py
 +++ b/lib/levanter/src/levanter/models/snowball.py
 @@ -531,6 +531,7 @@ class SnowballConfig(HFCompatConfig):
@@ -71,10 +83,29 @@ index dec1052b82..b656c59eda 100644
      inference_kv_sharding: Literal["model", "expert", "expert_local"] = "model"
      inference_decode_token_layout: Literal["packed", "replicated"] = "packed"
      inference_replicate_window_kv: bool = False
-@@ -2326,6 +2327,14 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
+@@ -2326,6 +2327,33 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
              pages = reshard(stacked.array, P(None, None, None, kv_axis, None))
          return StackedKvPageCache(hax.named(pages, stacked.axes))
  
++    def prepare_compact_weights(self):
++        """Materialize scan operands once, before allocating the serving cache."""
++        blocks = self.transformer.blocks
++        loop = self.config.inference_compact_loop
++        if loop not in ("scan", "group"):
++            return self
++
++        def stack(layers):
++            return jax.tree.map(lambda *xs: jnp.stack(xs), *layers)
++
++        if loop == "scan":
++            packed = (stack(blocks),)
++        else:
++            width = _LONG_ATTENTION_INTERVAL
++            end = len(blocks) // width * width
++            packed = tuple(stack(blocks[i:end:width]) for i in range(width)) + blocks[end:]
++        transformer = dataclasses.replace(self.transformer, blocks=jax.block_until_ready(packed))
++        return dataclasses.replace(self, transformer=transformer)
++
 +    def initial_compact_bank(self, spec: PageTableSpec, count: int, *, dtype) -> StackedKvPageCache:
 +        if self.config.inference_kv_sharding != EXPERT_LOCAL_KV_SHARDING:
 +            raise ValueError("H100 compact bank comparison requires rank-local pages")
@@ -86,16 +117,19 @@ index dec1052b82..b656c59eda 100644
      def initial_layer_cache(self, spec: PageTableSpec, *, dtype) -> KvPageCache:
          """Allocate the interleaved paged KV cache for one serving layer."""
          if _context_axis() is not None:
-@@ -2447,7 +2456,7 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
+@@ -2445,9 +2473,9 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
+         """
+         if input_ids.ndim != 1 or pos_ids.axes != input_ids.axes:
              raise ValueError("Snowball decode requires matching flat token and position arrays")
-         num_layers = len(self.transformer.blocks)
+-        num_layers = len(self.transformer.blocks)
++        num_layers = self.config.num_layers
          num_caches = len(kv_cache) if isinstance(kv_cache, ListCache) else kv_cache.kv_pages.axis_size("layer")
 -        if num_caches != num_layers:
 +        if num_caches != (2 if self.config.inference_compact_loop else num_layers):
              raise ValueError("Snowball decode requires one KV cache per transformer layer")
          # Small prefill batches can reuse static layer operands. Large batches
          # use scan to keep compilation bounded.
-@@ -2560,7 +2569,53 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
+@@ -2560,7 +2588,50 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
              return x, cache, routed.capture
  
          captures = []
@@ -116,9 +150,6 @@ index dec1052b82..b656c59eda 100644
 +                bank = jax.lax.dynamic_update_index_in_dim(bank, new.kv_pages.array, slot, axis=0)
 +                return (x, short, bank) if is_full else (x, bank, long)
 +
-+            def stack(blocks):
-+                return jax.tree.map(lambda *xs: jnp.stack(xs), *blocks)
-+
 +            blocks = self.transformer.blocks
 +            interval = _LONG_ATTENTION_INTERVAL
 +            state = (hidden, window.kv_pages.array, full.kv_pages.array)
@@ -128,12 +159,12 @@ index dec1052b82..b656c59eda 100644
 +                    return jax.lax.cond(is_full, lambda: update(carry, block, layer, True),
 +                                       lambda: update(carry, block, layer, False)), None
 +
-+                state, _ = jax.lax.scan(layer_scan, state, (jnp.arange(num_layers), stack(blocks),
++                state, _ = jax.lax.scan(layer_scan, state, (jnp.arange(num_layers), blocks[0],
 +                                                            long_attention_layer_mask(num_layers)))
 +            else:
 +                end = num_layers // interval * interval if loop == "group" else 0
 +                if end:
-+                    stripes = tuple(stack(blocks[i:end:interval]) for i in range(interval))
++                    stripes = blocks[:interval]
 +                    def group_scan(carry, data):
 +                        group, blocks_in_group = data
 +                        for i, block in enumerate(blocks_in_group):
@@ -142,7 +173,7 @@ index dec1052b82..b656c59eda 100644
 +
 +                    state, _ = jax.lax.scan(group_scan, state, (jnp.arange(end // interval), stripes))
 +                for i in range(end, num_layers):
-+                    state = update(state, blocks[i], i, is_long_attention_layer(i, num_layers))
++                    state = update(state, blocks[i - num_layers], i, is_long_attention_layer(i, num_layers))
 +            hidden, short, long = state
 +            caches = ListCache((StackedKvPageCache(hax.named(short, window.kv_pages.axes)),
 +                                StackedKvPageCache(hax.named(long, full.kv_pages.axes))))
