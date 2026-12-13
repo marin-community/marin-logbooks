@@ -6,10 +6,12 @@
 import argparse
 import hashlib
 import json
+import time
 from collections import Counter
 from pathlib import Path
 
 from analyze import SIZES, TRIALS, Trial, analyze
+from iris.client.client import iris_ctx
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
@@ -18,6 +20,26 @@ RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals/seals-v1"
 DESTINATION = "s3://marin-rno2a/marin/experiments/sftscale134/analysis-v1"
 RUNTIME = "harbor @ vendor/harbor#tree=c609798c9a"
 MIN_COVERAGE = 0.9
+INSPECTION_SECONDS = 570
+
+
+def wait_for_seals() -> None:
+    """Await the registered regional watcher, ending if it exits with missing seals."""
+    configure_coreweave_s3()
+    context = iris_ctx()
+    assert context.job_id is not None and context.client is not None
+    watcher = f"/{context.job_id.user}/sftscale134-seal-watch-v1"
+    root = StoragePath(RECORDS)
+    while missing := [traces for traces in SIZES if not (root / f"n{traces}.json").exists()]:
+        active = set(map(str, context.client.active_job_names_for_prefix(watcher)))
+        if watcher not in active:
+            # The watcher can publish its last seal while the first check is in flight.
+            missing = [traces for traces in missing if not (root / f"n{traces}.json").exists()]
+            if missing:
+                raise RuntimeError(f"Seal watcher finished with missing model points: {missing}")
+            return
+        print(json.dumps({"waiting_for_seals": missing}), flush=True)
+        time.sleep(INSPECTION_SECONDS)
 
 
 def collect() -> None:
@@ -62,5 +84,8 @@ def collect() -> None:
 
 
 if __name__ == "__main__":
-    argparse.ArgumentParser(description=__doc__).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wait-for-seals", action="store_true")
+    if parser.parse_args().wait_for_seals:
+        wait_for_seals()
     collect()

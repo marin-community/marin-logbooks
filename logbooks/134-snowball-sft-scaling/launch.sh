@@ -74,7 +74,7 @@ case "$stage" in
   analyze)
     uv run iris "${common[@]}" --job-name sftscale134-analyze-v1 --tracking-category evaluation \
       --description 'Validate all runtime task locks and fit the Snowball SFT scaling curves' \
-      --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/collect.py"
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/collect.py" "${@:3}"
     ;;
   daytona-declarative)
     uv run iris "${common[@]}" --job-name sftscale134-metadata-daytona-declarative-v1 --tracking-category development \
