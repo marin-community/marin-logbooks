@@ -1,0 +1,10 @@
+diff --git a/lib/haliax/src/haliax/nn/ragged_dot.py b/lib/haliax/src/haliax/nn/ragged_dot.py
+index 78fb462d01..87983f139b 100644
+--- a/lib/haliax/src/haliax/nn/ragged_dot.py
++++ b/lib/haliax/src/haliax/nn/ragged_dot.py
+@@ -417 +417 @@ _TILE_MAP_CONFIGS: dict[GpuFamily, dict[RaggedLayout, TritonBlockConfig]] = {
+-            block_m=128, block_n=256, block_k=64, num_warps=8, num_stages=4, num_xcds=1, group_m=8
++            block_m=64, block_n=64, block_k=32, num_warps=4, num_stages=2, num_xcds=1, group_m=8
+@@ -592 +592 @@ def _tile_map_row_kernel(
+-            return acc + plgpu.dot(a, b)
++            return acc + plgpu.dot(a, b, precision=jax.lax.Precision.HIGHEST)
