@@ -8,10 +8,12 @@ Harbor runtime identity remains unchanged. Plan mode performs read-only checks.
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import socket
 import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
@@ -106,6 +108,8 @@ def trial_inventory(batch: EvaluationBatch) -> tuple[list[dict], list[StoragePat
 
 def recover(traces: int, benchmarks: list[str], recovery_id: str, mode: str) -> None:
     configure_coreweave_s3()
+    program = sys.orig_argv[sys.orig_argv.index("-c") + 1]
+    program_sha256 = hashlib.sha256(program.encode()).hexdigest()
     if harbor_runtime_descriptor() != RUNTIME:
         raise ValueError("Execute the command from the unchanged v7 workspace (tree c609798c9a)")
     if len(set(benchmarks)) != len(benchmarks):
@@ -146,7 +150,12 @@ def recover(traces: int, benchmarks: list[str], recovery_id: str, mode: str) -> 
         if job != context.job_id
     ]
     before, retry_directories = trial_inventory(batch)
-    LOGGER.info("Recovery plan: %s", json.dumps({"group_id": group_id, "active_other_jobs": active, "trials": before}))
+    LOGGER.info(
+        "Recovery plan: %s",
+        json.dumps(
+            {"group_id": group_id, "orchestration_sha256": program_sha256, "active_other_jobs": active, "trials": before}
+        ),
+    )
     if mode == "plan":
         return
     if active:
@@ -161,8 +170,12 @@ def recover(traces: int, benchmarks: list[str], recovery_id: str, mode: str) -> 
         if (destination / "result.json").read_text() != (directory / "result.json").read_text():
             raise ValueError(f"Failed-trial result backup differs: {directory}")
     (audit_root / "plan.json").write_text(
-        json.dumps({"runtime": RUNTIME, "group_id": group_id, "trials": before}, indent=2)
+        json.dumps(
+            {"runtime": RUNTIME, "group_id": group_id, "orchestration_sha256": program_sha256, "trials": before},
+            indent=2,
+        )
     )
+    (audit_root / "orchestration.py").write_text(program)
     run_evaluation_group(batch)
     receipt_path = StoragePath(RECORDS) / f"receipts/n{traces}.json"
     receipt = (
@@ -179,7 +192,9 @@ def recover(traces: int, benchmarks: list[str], recovery_id: str, mode: str) -> 
     )
     for evaluation in batch.evaluations:
         receipt["records"][evaluation.identity.eval_ref.name] = f"{RECORDS}/{evaluation.identity.run_id}/record.json"
-    receipt.setdefault("recoveries", []).append({"group_id": group_id, "benchmarks": benchmarks, "runtime": RUNTIME})
+    receipt.setdefault("recoveries", []).append(
+        {"group_id": group_id, "benchmarks": benchmarks, "runtime": RUNTIME, "orchestration_sha256": program_sha256}
+    )
     receipt_path.write_text(json.dumps(receipt, indent=2))
     after, _ = trial_inventory(batch)
     (audit_root / "completion.json").write_text(json.dumps(after, indent=2))
