@@ -1,0 +1,98 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Export and launch matched Harbor MiniSweAgent evaluations for the September models."""
+
+import argparse
+import hashlib
+import json
+from dataclasses import replace
+from pathlib import Path
+
+import draccus
+from fray.types import JobTags
+from iris.rpc.proto_display import priority_band_value
+from marin.evaluation.hardware import Platform
+from marin.evaluation.model_config import ModelConfig, load_model_config
+from phase2_inputs import BASE, BASE_REVISION, ROOT
+from phase2_prepare import CONTEXT, SEED
+from phase2_train import RUN_ID, model_recipe
+from rigging.filesystem.s3_compat import configure_coreweave_s3
+from rigging.filesystem.storage_path import StoragePath
+
+from experiments.evaluation.evals import HarborDefinition
+from experiments.evaluation.launch import LaunchSpec, prepare_evaluation_batch, run_evaluation_group
+from experiments.post_training.long_loop.sft_runtime.model import GrugModelConfig
+from experiments.post_training.sft_scaling import export_model
+
+LANE = Path(__file__).parent
+POLICY = LANE / "harbor-phase2/mini-swe.yaml"
+EXPORT = "exports/snowball-0921-sft-v1/hf"
+MAX_OUTPUT = 16_384
+TEMPLATE_SHA256 = "b3f20bc21498407f2815dd1a6c26150192926ccf04f6324ca40a1209bff7d1de"
+
+
+def export(root: StoragePath) -> None:
+    selected = json.loads((root / f"runs/{RUN_ID}/selected.json").read_text())
+    export_model(
+        selected["checkpoint"],
+        selected["source_revision"],
+        str(root / EXPORT),
+        model=draccus.decode(GrugModelConfig, model_recipe()),
+        tokenizer_root=str(root / "tokenizer"),
+    )
+
+
+def model_config(root: StoragePath, arm: str) -> ModelConfig:
+    template = json.loads((root / "tokenizer/tokenizer_config.json").read_text())["chat_template"]
+    if hashlib.sha256(template.encode()).hexdigest() != TEMPLATE_SHA256:
+        raise ValueError("Phase 2 evaluation requires the pinned September native chat template")
+    if arm == "base":
+        location = str(root / "base")
+        identity = f"{BASE}@{BASE_REVISION}"
+    else:
+        location = str(root / EXPORT)
+        manifest = json.loads((root / EXPORT / "export-manifest.json").read_text())
+        identity = f"{RUN_ID}@{manifest['export_id']}"
+    serving = load_model_config(LANE / "model-n0.yaml")
+    return replace(
+        serving,
+        name=f"sftscale134-phase2-{arm}",
+        location=location,
+        identity=identity,
+        tokenizer=BASE,
+        tokenizer_revision=BASE_REVISION,
+        serve=replace(serving.serve, max_model_len=CONTEXT, chat_template=template),
+        generation=replace(serving.generation, max_gen_toks=MAX_OUTPUT),
+    )
+
+
+def launch_spec(root: StoragePath, arm: str) -> LaunchSpec:
+    return LaunchSpec(
+        model=model_config(root, arm),
+        evals=(HarborDefinition(name="swe100-mini-swe", config_path=POLICY),),
+        platform=Platform.GPU,
+        accelerator="H100x8",
+        limit=None,
+        records_prefix=str(root / "evals-v1"),
+        submission_cluster="cw-rno2a",
+        federated_cluster="cw-rno2a",
+        priority_band=priority_band_value("interactive"),
+        max_concurrent=1,
+        instances=1,
+        seed=SEED,
+        run_id=f"sftscale134-phase2-{arm}-v1",
+        description="September Snowball SWE-bench Verified, MiniSweAgent, eight attempts per task",
+        tags=JobTags(category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"),
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stage", choices=["export", "base", "sft"])
+    args = parser.parse_args()
+    configure_coreweave_s3()
+    if args.stage == "export":
+        export(StoragePath(ROOT))
+    else:
+        run_evaluation_group(prepare_evaluation_batch(launch_spec(StoragePath(ROOT), args.stage)))

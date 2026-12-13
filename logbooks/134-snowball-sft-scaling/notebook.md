@@ -1532,10 +1532,51 @@ The first training coordinator exited before submitting GPU work because it
 called the transport-level wait method on an Iris client wrapper. The
 replacement uses `IrisClient.job(...).wait(...)`, with no deadline. It uses
 the same input roots, training configuration, and output destination. The
-native import continued on its eight H100s.
+native import continued on its eight H100s. Iris accepted the registered
+replacement root at 15:10:16 UTC from
+`dd06240981beec71267576907634b167cbdccaf6`.
+
+Tokenization completed at 15:10:49 UTC. The cache contains 11,961 documents
+and 738,921,737 rendered tokens before context filtering. Dropping 784
+documents over 131,072 tokens leaves 11,177 documents and 604,838,085 eligible
+tokens. The historical nominal-epoch formula yields 73 updates per epoch,
+292 updates total, and 2,449,473,536 scheduled positions. The exact
+consumption receipt will also record the number of packed rows.
+[Mixture receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase2-v1%2Fmix-receipt.json)
+
+### 2026-12-13 15:17 UTC — September training running on 128 H100s
+
+The native import completed and verified all 502 HF tensors after reading
+back the permanent step-0 checkpoint at 15:15:47 UTC. The registered v2
+coordinator consumed that proof and the prepared cache. It dispatched the
+trainer at 15:16:04 UTC from source
+`dd06240981beec71267576907634b167cbdccaf6`. All 16 eight-H100 tasks were
+running at 15:17 UTC with zero failures or preemptions. The first task was
+restoring the verified checkpoint when inspected. The launcher recorded
+6,231 packed rows. Its four nominal epochs cover 2.9992 passes through the
+packed rows at global batch 64. The optimizer budget remains 292 updates.
+[Training receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase2-v1%2Fruns%2Fsftscale134-phase2-snowball-0921-v1%2Fconsumption.json)
+
+The Phase 1 BATCH roots and CPU analysis continued in parallel. The 15:14
+inspection measured 159/2,500 EVAL vCPUs in use, with one published SWE
+result for n94334 and no other result files at that inspection.
+
+The prepared paired evaluation uses the 100 pinned task packages and
+Harbor MiniSweAgent 2.1.0 at temperature 1 with eight stochastic attempts per
+task. This chooses the native MiniSweAgent path with 131,072 context and a
+16,384-token reply limit. The packages provide the 3,000-second agent and
+verifier limits. Base and SFT share the September native template, serving
+settings, cohort, and verifier. The exact historical attempt seeds remain
+unresolved. Local Harbor preflight verified this policy. Use the launcher
+stages `phase2-export`, `phase2-evaluate base`, `phase2-evaluate sft`, and
+`phase2-score` after registration and when each input is available. Keep the
+same execution revision for the paired evals and their seal reader. Analysis
+reports paired task-bootstrap confidence intervals, scored coverage, and
+whole-cohort bounds for missing trials. Pass@8 point estimates use tasks with
+eight scored attempts in both arms. [Policy](harbor-phase2/mini-swe.yaml), [scoring](phase2_scores.py)
 
 ## Final decision
 
-Training and HF exports are complete. Matched Harbor evaluation and the final fit remain
-pending. No scaling result is claimed from existing OT-Agent or historical
-Snowball scores.
+Phase 1 training and HF exports are complete. Its matched Harbor evaluation
+and final fit remain pending. Phase 2 training is running on its verified
+regional inputs. Phase 2 scores remain pending.

@@ -187,10 +187,18 @@ def training_step(traces: int, *, stop_after: int | None = None) -> ArtifactStep
     )
 
 
-def export_model(checkpoint: str, source_revision: str, destination: str) -> None:
+def export_model(
+    checkpoint: str,
+    source_revision: str,
+    destination: str,
+    *,
+    model: GrugModelConfig | None = None,
+    tokenizer_root: str = f"{INPUTS}/tokenizer",
+) -> None:
     DistributedConfig().initialize()
     configure_coreweave_s3()
-    model = draccus.decode(GrugModelConfig, yaml.safe_load(RECIPE.read_text())["model"])
+    if model is None:
+        model = draccus.decode(GrugModelConfig, yaml.safe_load(RECIPE.read_text())["model"])
     metadata = json.loads((StoragePath(checkpoint) / "metadata.json").read_text())
 
     def restore(path: str, metadata_digest: str, config: GrugModelConfig, mesh):
@@ -201,13 +209,13 @@ def export_model(checkpoint: str, source_revision: str, destination: str) -> Non
         return jax.block_until_ready(state["params"])
 
     export_weights(
-        ExportConfig(checkpoint, digest(metadata), model, destination, source_revision, 262144),
+        ExportConfig(checkpoint, digest(metadata), model, destination, source_revision, model.max_seq_len),
         restore,
         weights_kind="snowball_sft_frozen_router",
     )
     if jax.process_index() == 0:
         # Tokenizer identity is shared across base and every arm.
-        fs, prefix = filesystem_for(f"{INPUTS}/tokenizer")
+        fs, prefix = filesystem_for(tokenizer_root)
         for entry in fs.find(prefix):
             filename = entry.rsplit("/", 1)[-1]
             if filename.startswith("tokenizer") or filename in {"special_tokens_map.json", "chat_template.jinja"}:

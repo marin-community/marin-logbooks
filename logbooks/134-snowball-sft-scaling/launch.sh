@@ -107,6 +107,29 @@ case "$stage" in
       -e MARIN_PREFIX "$prefix/phase2-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
       -e IRIS_PORT_JAX 32741 -- python "$lane/phase2_train.py" train --source-revision "$source_revision"
     ;;
+  phase2-export)
+    uv run iris "${common[@]}" --job-name sftscale134-phase2-export-v1 --tracking-category data-processing \
+      --description 'Export the permanent four-epoch September Snowball checkpoint as BF16' \
+      --gpu H100x8 --cpu 32 --memory 192GB --disk 32GB --extra gpu \
+      -- python "$lane/phase2_evaluate.py" export
+    ;;
+  phase2-evaluate)
+    arm=${2:?model arm: base or sft}
+    [[ "$arm" == base || "$arm" == sft ]]
+    uv run iris "${common[@]}" --job-name "sftscale134-phase2-eval-$arm-v1" --tracking-category evaluation \
+      --description "September Snowball $arm: matched Harbor MiniSweAgent on SWE-bench Verified" \
+      --secret DAYTONA_EVAL_API_KEY secret:DAYTONA_API_KEY \
+      --secret DAYTONA_API_KEY secret:DAYTONA_API_KEY \
+      --egress-allow app.daytona.io --egress-allow '*.app.daytona.io' \
+      --egress-allow s3.us-east-1.amazonaws.com:443 \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
+      -- python "$lane/phase2_evaluate.py" "$arm"
+    ;;
+  phase2-score)
+    uv run iris "${common[@]}" --job-name sftscale134-phase2-score-v1 --tracking-category evaluation \
+      --description 'Seal matched September Harbor SWE results and bootstrap pass@1 and pass@8' \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/phase2_scores.py"
+    ;;
   daytona-declarative)
     uv run iris "${common[@]}" --job-name sftscale134-metadata-daytona-declarative-v1 --tracking-category development \
       --description 'Verify frozen task pins and one declarative Daytona sandbox without model serving' \
