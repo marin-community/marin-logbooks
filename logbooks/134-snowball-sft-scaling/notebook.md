@@ -889,6 +889,17 @@ bindings bypassed by the named-root wrapper. Training remains independent:
 live logs show 87/472 updates at 04:20:43 UTC, with all 16 nodes running and zero
 failures or preemptions. Phase 2 remains queued after the final Phase 1 fit.
 
+Baseline v6 was accepted at 04:28:51 UTC after v5's worker and broker were
+confirmed killed. The authoritative execution checkout is now
+`/Users/benfeuer/Documents/marin-worktrees/sftscale134-eval-v6`, detached at
+`c5e7aee9cacaa495d303311260b0d63d16d9f666`, clean tree `689a4067c5`.
+All six valid model points must run from this unchanged checkout. The earlier
+`fe8a1ca225` instructions preserve the failed v5 attempt only; use
+`git worktree add --detach /path/to/evaluation-execution c5e7aee9cacaa495d303311260b0d63d16d9f666`
+with the same frozen environment and sequential launch commands above for the
+valid series. The v6 root's official wait is attached; its first inspection is
+04:30:51 UTC. This acceptance is not a benchmark result.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
