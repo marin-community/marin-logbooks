@@ -942,6 +942,23 @@ a known provider-quota failure. The final training arm continues independently;
 its live log reached 103/472 updates at 04:41:47 UTC. No valid quality score or
 fit is available, and Phase 2 remains queued.
 
+The regional canonical preflight returned 100 distinct SWE snapshots, 89 for
+Terminal Bench and three for BFCL. The combined four-config diagnostic reached
+its 120-second command boundary before returning an AIME count; this was a
+metadata command, not a training or evaluation job deadline. Neither the SWE nor
+Terminal Bench cohort can be fully preflighted under the 45-slot provider cap.
+The coordinator has these counts. A capacity choice is pending: raise the eval
+account's snapshot quota, or retain 45 slots and stage recovery while respecting
+the one-hour cleanup rule. Keep the cohorts frozen and do not switch accounts.
+
+The private-transport fix is published as `2c6861e0d7`; it has not run a GPU
+evaluation. V6 cleanup is confirmed: at 04:53 UTC the eval account has zero
+charged sandboxes and only the pre-existing unrelated `build_failed` entry.
+Training live logs reached 110/472 updates at 04:50:55 UTC, about 78.4 seconds
+per update; its 16 tasks remain running with no failures or preemptions. The W&B
+summary is stale at the earlier 82-update position count, so live logs are the
+current progress evidence while tracker history is checked separately.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
