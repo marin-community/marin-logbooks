@@ -1498,6 +1498,34 @@ multiplier for special tokens. Keep checkpoints at each nominal epoch. The
 training receipt records the measured token count, nominal update budget and
 scheduled passes through the packed rows. [H100 configuration](phase2_train.py)
 
+### 2026-12-13 15:08 UTC — Phase 2 train launcher submitted
+
+The September staging root succeeded after transferring all 39 weight shards
+and publishing its receipt. Iris accepted the registered eight-H100 native
+import root at 15:08:03 UTC and the registered training coordinator at
+15:08:07 UTC. Both use published source
+`0f0fa394026378a05faa1bbcb6c36fae040092b8` in cw-rno2a at interactive
+priority. The training coordinator waits for successful completion of the
+import and data-preparation roots, then verifies the 502-tensor parity proof
+and the token cache before dispatching 128 H100s. Phase 1's five BATCH evals
+and the CPU fit watcher continued in parallel. The 15:04:46 UTC inspection
+recorded 160/2,500 Daytona EVAL vCPUs in use.
+
+```bash
+bash logbooks/134-snowball-sft-scaling/launch.sh phase2-import
+bash logbooks/134-snowball-sft-scaling/launch.sh phase2-train 0f0fa394026378a05faa1bbcb6c36fae040092b8
+```
+
+For the Phase 2 paired evaluation, the pinned random-100 Harbor cohort used
+in Phase 1 is a candidate reconstruction of the historical random-100
+cohort. All 100 verifier scripts in its pinned release remove only paths
+touched by the test patch, and all 100 task packages declare 3,000-second
+agent and verifier limits. The combined verifier inventory SHA-256 is
+`e71dbb5329363df3a83fa07bbe0f7bed99941e718f008fdd392a00c16e004d6d`, computed
+over the compact JSON list of `[task_id, script_sha256, has_git_clean_fd,
+has_only_untracked_comment]` sorted by task ID. The historical task IDs and
+timeouts still lack a recovered pin. [Pinned task packages](https://huggingface.co/datasets/DCAgent2/swebench-verified-random-100-folders/tree/0c553bd6d05d451907afb8db31dba84759ccc993)
+
 ## Final decision
 
 Training and HF exports are complete. Matched Harbor evaluation and the final fit remain
