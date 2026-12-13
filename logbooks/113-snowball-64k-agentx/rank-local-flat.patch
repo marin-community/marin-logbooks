@@ -1,0 +1,54 @@
+--- a/lib/levanter/src/levanter/models/snowball.py
++++ b/lib/levanter/src/levanter/models/snowball.py
+@@ -2602 +2602,18 @@
+-                cache = KvPageCache(hax.named(bank[slot], template.kv_pages.axes[1:]))
++                layers, pages = template.kv_pages.array.shape[:2]
++                per_rank = pages // expert_size
++
++                # Physical order is [rank, layer, rank-local page]. Leave invalid addresses invalid.
++                def address(ids, stride):
++                    raw = ids.array
++                    rank = raw // stride
++                    offset = (rank * (layers - 1) + slot) * stride
++                    valid = (raw >= 0) & (raw < expert_size * stride)
++                    return hax.named(jnp.where(valid, raw + offset, -1), ids.axes)
++
++                batch = dataclasses.replace(
++                    batch,
++                    page_indices=address(batch.page_indices, per_rank),
++                    new_token_dests=address(batch.new_token_dests, per_rank * batch.page_size),
++                )
++                axes = template.kv_pages.axes
++                cache = KvPageCache(hax.named(bank, (axes[1].resize(layers * pages), *axes[2:])))
+@@ -2604 +2621 @@
+-                bank = jax.lax.dynamic_update_index_in_dim(bank, new.kv_pages.array, slot, axis=0)
++                bank = new.kv_pages.array
+@@ -2609 +2626,14 @@
+-            state = (hidden, window.kv_pages.array, full.kv_pages.array)
++            def flat(bank):
++                return jax.shard_map(
++                    lambda a: a.reshape(-1, *a.shape[2:]),
++                    in_specs=P(None, "expert"), out_specs=P("expert"), check_vma=False,
++                )(bank.kv_pages.array)
++
++            def stacked(a, template):
++                layers = template.kv_pages.array.shape[0]
++                return jax.shard_map(
++                    lambda b: b.reshape(layers, -1, *b.shape[1:]),
++                    in_specs=P("expert"), out_specs=P(None, "expert"), check_vma=False,
++                )(a)
++
++            state = (hidden, flat(window), flat(full))
+@@ -2631,0 +2662 @@
++            short, long = stacked(short, window), stacked(long, full)
+diff --git a/lib/levanter/src/levanter/grug/attention/_fa4_cute_kernels.py b/lib/levanter/src/levanter/grug/attention/_fa4_cute_kernels.py
+index e6eab492ad..e2b2551ef7 100644
+--- a/lib/levanter/src/levanter/grug/attention/_fa4_cute_kernels.py
++++ b/lib/levanter/src/levanter/grug/attention/_fa4_cute_kernels.py
+@@ -869 +869 @@ def segmented_flash_attention_forward_launcher(
+-            physical_block = cutlass.max(physical, 0) * tiles_per_page + block % tiles_per_page
++            physical_block = cutlass.Int64(cutlass.max(physical, 0)) * tiles_per_page + block % tiles_per_page
+--- a/experiments/evaluation/knotmeter/cohort/launch_h100_cohort.sh
++++ b/experiments/evaluation/knotmeter/cohort/launch_h100_cohort.sh
+@@ -36,0 +37 @@
++CUDA_VISIBLE_DEVICES=0 JAX_PLATFORMS=cuda,cpu PYTHONPATH="$PWD" "$UV_PROJECT_ENVIRONMENT/bin/python" experiments/evaluation/knotmeter/cohort/flat_page_check.py
