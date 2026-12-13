@@ -162,6 +162,6 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--weights", type=Path, required=True)
+    parser.add_argument("--weights", required=True)
     parser.add_argument("--bundle", type=Path, required=True)
     run(parser.parse_args())
