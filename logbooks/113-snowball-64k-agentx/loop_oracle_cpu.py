@@ -10,8 +10,11 @@ with jax.set_mesh(compact_grug_mesh(expert_axis_size=8)):
     ids=jnp.arange(64,dtype=jnp.int32)%47
     full=jax.jit(lambda m,x:m(hax.named(x,('batch','position'))).array)(model,jnp.tile(ids,(8,1)))
     ref=jax.nn.log_softmax(full[0,59:63].astype(jnp.float32),axis=-1)
-    for loop in ["scan","group","unroll"]:
+    forced=None
+    for loop in ["scan","scan","group","unroll"]:
         m=dataclasses.replace(model,_config=dataclasses.replace(cfg,inference_compact_loop=loop)).prepare_compact_weights()
-        res,rt=o.score(m,ids,jnp.int32(60),loop=loop,dtype=jnp.float32)
+        res,rt=o.score(m,ids,jnp.int32(60),forced,loop=loop,dtype=jnp.float32)
+        if forced is not None: np.testing.assert_array_equal(rt,forced)
+        else: forced=rt
         print(loop,rt.shape,float(jnp.max(jnp.abs(res-ref))),flush=True)
         np.testing.assert_allclose(res,ref,rtol=1e-5,atol=1e-5)

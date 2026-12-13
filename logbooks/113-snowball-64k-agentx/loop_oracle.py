@@ -14,6 +14,7 @@ import jax.numpy as jnp
 import jmp
 import numpy as np
 from jax.sharding import PartitionSpec as P, reshard
+from levanter.grug.grug_moe import PreparedMoERouteCapture
 from levanter.compat.hf_checkpoints import HFCheckpointConverter
 from levanter.models.snowball import _BATCH_AXES, _activation_spec, is_long_attention_layer
 from levanter.trainer import TrainerConfig
@@ -59,7 +60,7 @@ def attention(q, k, v, window):
 
 
 @partial(jax.jit, static_argnames=("loop", "dtype"))
-def score(model, ids, length, *, loop, dtype):
+def score(model, ids, length, forced=None, *, loop, dtype):
     tf = model.transformer
     positions = jnp.arange(ids.size)
     token_valid = positions < length + 3
@@ -71,7 +72,7 @@ def score(model, ids, length, *, loop, dtype):
 
     x = promote(tf.embed_gated_norm)(promote(tf.embed_norm)(x))
 
-    def step(x, block, full):
+    def step(x, block, full, layer):
         block = promote(block)
         experts = dataclasses.replace(block.mlp.expert_mlp, implementation="ring", capacity_factor=8.0)
         block = eqx.tree_at(lambda b: b.mlp.expert_mlp, block, experts)
@@ -85,28 +86,35 @@ def score(model, ids, length, *, loop, dtype):
         y = attend(full) if isinstance(full, bool) else jax.lax.cond(full, lambda: attend(True), lambda: attend(False))
         x = x + y
         a = block.mlp_gated_norm(block.rms_mlp(x))
-        routed = block.mlp._forward(a, True, token_valid, expert_implementation="separate")
+        capture = None
+        if forced is not None:
+            # Only expert IDs are replayed. Each arm recomputes combine weights. QB is unused here.
+            capture = PreparedMoERouteCapture(selected_experts=forced[layer].astype(jnp.int32),
+                                               token_valid=token_valid,
+                                               qb_alpha=jnp.zeros((ids.size, 1), jnp.float32))
+        routed = block.mlp._forward(a, True, token_valid, expert_implementation="separate", route_capture=capture)
         x = x + (routed.output + block.shared(a, replicated_token=False))
         return x, routed.routes[:, 0].astype(jnp.uint8)
 
     blocks = tf.blocks
     if loop == "scan":
         flags = jnp.array([is_long_attention_layer(i, 26) for i in range(26)])
-        x, routes = jax.lax.scan(lambda x, args: step(x, *args), x, (blocks[0], flags))
+        x, routes = jax.lax.scan(lambda x, args: step(x, *args), x, (blocks[0], flags, jnp.arange(26)))
     else:
         chunks = []
         if loop == "group":
-            def group(x, layers):
+            def group(x, data):
+                index, layers = data
                 rs = []
                 for i, layer in enumerate(layers):
-                    x, ids = step(x, layer, i == 3)
+                    x, ids = step(x, layer, i == 3, 4 * index + i)
                     rs.append(ids)
                 return x, jnp.stack(rs)
-            x, rs = jax.lax.scan(group, x, blocks[:4])
+            x, rs = jax.lax.scan(group, x, (jnp.arange(6), blocks[:4]))
             chunks.append(rs.reshape(24, *rs.shape[2:]))
             blocks = blocks[4:]
         for i, block in enumerate(blocks, 26 - len(blocks)):
-            x, rs = step(x, block, is_long_attention_layer(i, 26))
+            x, rs = step(x, block, is_long_attention_layer(i, 26), i)
             chunks.append(rs[None])
         routes = jnp.concatenate(chunks)
     x = promote(tf.final_gated_norm)(promote(tf.final_norm)(x))
@@ -136,23 +144,25 @@ def run(args):
                 dtype=jnp.bfloat16, axis_mapping=trainer.parameter_axis_mapping)
         jax.block_until_ready(model)
         print("CHECKPOINT_READY", flush=True)
-        for loop in ("scan", "group", "unroll"):
+        for arm in ("reference", "scan", "group", "unroll"):
+            loop = "scan" if arm == "reference" else arm
             variant = dataclasses.replace(model, _config=dataclasses.replace(cfg, inference_compact_loop=loop))
             variant = variant.prepare_compact_weights()
             for dtype in (jnp.float32, jnp.bfloat16):
                 for n, prompt in prompts.items():
                     ids = jnp.asarray(list(prompt) + TARGETS[n][:-1] + [0] * (ROWS - n - 3), jnp.int32)
                     start = time.monotonic()
-                    dist, routes = jax.device_get(score(variant, ids, jnp.int32(n), loop=loop, dtype=dtype))
-                    assert np.isfinite(dist).all()
-                    routes = np.sort(routes[:, :n + 3], axis=-1)
-                    selected = dist[np.arange(4), TARGETS[n]]
                     key = (dtype, n)
-                    if loop == "scan":
+                    forced = None if arm == "reference" else jnp.asarray(ref[key][1])
+                    dist, routes = jax.device_get(score(variant, ids, jnp.int32(n), forced, loop=loop, dtype=dtype))
+                    assert np.isfinite(dist).all()
+                    selected = dist[np.arange(4), TARGETS[n]]
+                    if arm == "reference":
                         ref[key] = (selected, routes)
                     baseline, original = ref[key]
+                    np.testing.assert_array_equal(routes, original)
                     changed = np.any(routes != original, axis=-1)
-                    print("SCORE", json.dumps(dict(loop=loop, dtype=dtype.__name__, length=n,
+                    print("SCORE", json.dumps(dict(loop=arm, dtype=dtype.__name__, length=n,
                           logprobs=selected.tolist(), max_abs=float(np.max(np.abs(selected - baseline))),
                           changed_routes=int(changed.sum()), first_layer=int(np.argmax(changed.any(axis=1))) if changed.any() else None,
                           elapsed=time.monotonic()-start)), flush=True)
