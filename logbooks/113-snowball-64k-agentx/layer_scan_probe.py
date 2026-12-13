@@ -2,7 +2,6 @@
 import argparse
 import dataclasses
 import json
-import runpy
 import statistics
 import time
 
@@ -14,7 +13,33 @@ from haliax import Axis
 
 from levanter.grug.sharding import compact_grug_mesh
 from levanter.inference.page_table import PageBatchInfo, PageTableSpec
-from levanter.models.snowball import SnowballLMHeadModel
+from levanter.models.snowball import SnowballConfig, SnowballLMHeadModel
+
+
+def _tiny_config(**overrides) -> SnowballConfig:
+    base = dict(
+        vocab_size=48,
+        hidden_dim=32,
+        intermediate_dim=64,
+        shared_expert_intermediate_dim=48,
+        num_experts=8,
+        num_experts_per_token=2,
+        num_layers=5,  # layer 3 => i%4==3 long; layer 4 => last long; 0..2 short
+        num_heads=4,
+        num_kv_heads=2,
+        head_dim=12,  # 4*12=48 != hidden(32): q_proj is non-square, catches transpose bugs
+        max_seq_len=32,
+        sliding_window=4,
+        qk_mult=1.37,
+        layer_norm_eps=1e-5,
+        initializer_std=0.02,
+        # These are model-graph correctness tests at tiny seq lengths (8-10). Force the portable,
+        # numerically-exact reference kernel so they run identically on CPU/GPU/TPU; the platform
+        # default would pick TPU Splash, which requires the KV length to be a multiple of 128.
+        attention_implementation="reference",
+    )
+    base.update(overrides)
+    return SnowballConfig(**base)
 
 
 def batch(length, start):
@@ -38,7 +63,7 @@ def forward(model, cache, ids, info, pos, selected):
 
 
 def run(n, repeats):
-    config = runpy.run_path("lib/levanter/tests/test_snowball.py")["_tiny_config"](num_layers=n, sliding_window=3)
+    config = _tiny_config(num_layers=n, sliding_window=3)
     model = SnowballLMHeadModel.init(Axis("vocab", config.vocab_size), config, key=jax.random.key(17))
     empty = model.initial_cache(PageTableSpec(num_pages=4, page_size=2, max_seqs=1), dtype=jnp.float32)
     variants = {"scan": model, "group": dataclasses.replace(model, _group_layer_scan=True),

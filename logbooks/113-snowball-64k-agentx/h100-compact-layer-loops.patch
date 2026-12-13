@@ -1,0 +1,271 @@
+diff --git a/experiments/evaluation/knotmeter/native_snowball_probe.py b/experiments/evaluation/knotmeter/native_snowball_probe.py
+index 81dccf7190..b9d8d86a8e 100644
+--- a/experiments/evaluation/knotmeter/native_snowball_probe.py
++++ b/experiments/evaluation/knotmeter/native_snowball_probe.py
+@@ -111,6 +111,7 @@ def main() -> None:
+     parser.add_argument("--layerwise-load", action="store_true", help="Bound checkpoint conversion HBM by one layer")
+     parser.add_argument("--pack-expert-weights", action="store_true", help="Pack gate and up weights for inference")
+     parser.add_argument("--attention", choices=("tpu", "tpu_fp32", "tpu_v3", "gpu", "reference"), default="tpu_fp32")
++    parser.add_argument("--compact-loop", choices=("scan", "group", "unroll"))
+     parser.add_argument("--decode-layers", choices=("scan", "unrolled", "unrolled_split_cache"), default="scan")
+     parser.add_argument("--decode-experts", choices=("grouped", "separate", "split"), default="grouped")
+     parser.add_argument("--decode-token-layout", choices=("packed", "replicated"), default="packed")
+@@ -228,6 +229,7 @@ def main() -> None:
+             model_config,
+             inference_attention_implementation=args.attention,
+             inference_decode_implementation=args.decode_layers,
++            inference_compact_loop=args.compact_loop,
+             inference_expert_implementation=args.decode_experts,
+             inference_decode_token_layout=args.decode_token_layout,
+             inference_replicate_window_kv=args.replicate_window_kv,
+@@ -291,6 +293,7 @@ def main() -> None:
+             "max_retained_prompts": service.max_retained_prompts,
+             "attention": args.attention,
+             "decode_layers": args.decode_layers,
++            "compact_loop": args.compact_loop,
+             "decode_experts": args.decode_experts,
+             "decode_token_layout": args.decode_token_layout,
+             "replicate_window_kv": args.replicate_window_kv,
+diff --git a/lib/levanter/src/levanter/inference/engine.py b/lib/levanter/src/levanter/inference/engine.py
+index 8c3c7fd9c6..9d27475021 100644
+--- a/lib/levanter/src/levanter/inference/engine.py
++++ b/lib/levanter/src/levanter/inference/engine.py
+@@ -1484,15 +1484,21 @@ class InferenceEngine:
+             layers = len(model.transformer.blocks)
+             spec = table.spec()
+             window_spec = spec if window_capacity is None else dataclasses.replace(spec, num_pages=window_capacity)
+-            cache = ListCache(
+-                tuple(
+-                    allocate_layer(
+-                        spec if is_long_attention_layer(layer, layers) else window_spec,
+-                        dtype=config.compute_dtype,
++            if model.config.inference_compact_loop:
++                full = sum(is_long_attention_layer(i, layers) for i in range(layers))
++                allocate_bank = eqx.filter_jit(model.initial_compact_bank)
++                cache = ListCache((allocate_bank(window_spec, layers-full, dtype=config.compute_dtype),
++                                   allocate_bank(spec, full, dtype=config.compute_dtype)))
++            else:
++                cache = ListCache(
++                    tuple(
++                        allocate_layer(
++                            spec if is_long_attention_layer(layer, layers) else window_spec,
++                            dtype=config.compute_dtype,
++                        )
++                        for layer in range(layers)
+                     )
+-                    for layer in range(layers)
+                 )
+-            )
+         else:
+             cache = hax.named_jit(model.initial_cache, axis_resources=axis_resources)(
+                 table.spec(), dtype=config.compute_dtype
+diff --git a/lib/levanter/src/levanter/models/snowball.py b/lib/levanter/src/levanter/models/snowball.py
+index dec1052b82..b656c59eda 100644
+--- a/lib/levanter/src/levanter/models/snowball.py
++++ b/lib/levanter/src/levanter/models/snowball.py
+@@ -531,6 +531,7 @@ class SnowballConfig(HFCompatConfig):
+     inference_decode_implementation: Literal["scan", "unrolled", "unrolled_split_cache"] = "scan"
+     inference_max_unrolled_prefill_tokens: int = 512
+     inference_expert_implementation: SnowballDecodeExpertImplementation = "grouped"
++    inference_compact_loop: Literal["scan", "group", "unroll"] | None = None
+     inference_kv_sharding: Literal["model", "expert", "expert_local"] = "model"
+     inference_decode_token_layout: Literal["packed", "replicated"] = "packed"
+     inference_replicate_window_kv: bool = False
+@@ -2326,6 +2327,14 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
+             pages = reshard(stacked.array, P(None, None, None, kv_axis, None))
+         return StackedKvPageCache(hax.named(pages, stacked.axes))
+ 
++    def initial_compact_bank(self, spec: PageTableSpec, count: int, *, dtype) -> StackedKvPageCache:
++        if self.config.inference_kv_sharding != EXPERT_LOCAL_KV_SHARDING:
++            raise ValueError("H100 compact bank comparison requires rank-local pages")
++        page = self.initial_layer_cache(spec, dtype=dtype).kv_pages
++        layer = Axis("layer", count)
++        stacked = page.broadcast_axis(layer).rearrange((layer, ...))
++        return StackedKvPageCache(hax.named(reshard(stacked.array, P(None, "expert")), stacked.axes))
++
+     def initial_layer_cache(self, spec: PageTableSpec, *, dtype) -> KvPageCache:
+         """Allocate the interleaved paged KV cache for one serving layer."""
+         if _context_axis() is not None:
+@@ -2447,7 +2456,7 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
+             raise ValueError("Snowball decode requires matching flat token and position arrays")
+         num_layers = len(self.transformer.blocks)
+         num_caches = len(kv_cache) if isinstance(kv_cache, ListCache) else kv_cache.kv_pages.axis_size("layer")
+-        if num_caches != num_layers:
++        if num_caches != (2 if self.config.inference_compact_loop else num_layers):
+             raise ValueError("Snowball decode requires one KV cache per transformer layer")
+         # Small prefill batches can reuse static layer operands. Large batches
+         # use scan to keep compilation bounded.
+@@ -2560,7 +2569,53 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
+             return x, cache, routed.capture
+ 
+         captures = []
+-        if isinstance(kv_cache, ListCache):
++        loop = self.config.inference_compact_loop
++        if loop:
++            if not isinstance(kv_cache, ListCache) or window_batch_info is None or capture_routes:
++                raise ValueError("Compact loop research requires both KV pools and route capture off")
++            window, full = kv_cache.caches
++
++            def update(carry, block, layer, is_full):
++                x, short, long = carry
++                bank, template, batch = (long, full, batch_info) if is_full else (short, window, window_batch_info)
++                ordinal = layer // _LONG_ATTENTION_INTERVAL
++                slot = ordinal if is_full else layer - ordinal
++                cache = KvPageCache(hax.named(bank[slot], template.kv_pages.axes[1:]))
++                x, new, _ = layer_forward(x, cache, inference_block(block), is_full, batch)
++                bank = jax.lax.dynamic_update_index_in_dim(bank, new.kv_pages.array, slot, axis=0)
++                return (x, short, bank) if is_full else (x, bank, long)
++
++            def stack(blocks):
++                return jax.tree.map(lambda *xs: jnp.stack(xs), *blocks)
++
++            blocks = self.transformer.blocks
++            interval = _LONG_ATTENTION_INTERVAL
++            state = (hidden, window.kv_pages.array, full.kv_pages.array)
++            if loop == "scan":
++                def layer_scan(carry, data):
++                    layer, block, is_full = data
++                    return jax.lax.cond(is_full, lambda: update(carry, block, layer, True),
++                                       lambda: update(carry, block, layer, False)), None
++
++                state, _ = jax.lax.scan(layer_scan, state, (jnp.arange(num_layers), stack(blocks),
++                                                            long_attention_layer_mask(num_layers)))
++            else:
++                end = num_layers // interval * interval if loop == "group" else 0
++                if end:
++                    stripes = tuple(stack(blocks[i:end:interval]) for i in range(interval))
++                    def group_scan(carry, data):
++                        group, blocks_in_group = data
++                        for i, block in enumerate(blocks_in_group):
++                            carry = update(carry, block, group * interval + i, i == interval - 1)
++                        return carry, None
++
++                    state, _ = jax.lax.scan(group_scan, state, (jnp.arange(end // interval), stripes))
++                for i in range(end, num_layers):
++                    state = update(state, blocks[i], i, is_long_attention_layer(i, num_layers))
++            hidden, short, long = state
++            caches = ListCache((StackedKvPageCache(hax.named(short, window.kv_pages.axes)),
++                                StackedKvPageCache(hax.named(long, full.kv_pages.axes))))
++        elif isinstance(kv_cache, ListCache):
+             if not unroll:
+                 raise ValueError("Per-layer KV buffers require unrolled Snowball decode")
+             updated = []
+--- a/experiments/evaluation/knotmeter/cohort/run_h100_cohort.py
++++ b/experiments/evaluation/knotmeter/cohort/run_h100_cohort.py
+@@ -12,6 +12,8 @@
+ import subprocess
+ import sys
+ import time
++
++import httpx
+ from contextlib import contextmanager
+ from dataclasses import replace
+ from functools import partial
+@@ -134,6 +136,7 @@
+     parser.add_argument("--trace-priority", type=TracePriority, choices=list(TracePriority), default=TracePriority.FIFO)
+     parser.add_argument("--trace-cost-hints", type=Path, help="JSON mapping task families to prior service seconds")
+     parser.add_argument("--native-engine", choices=("historical", "rank-local"), default="historical")
++    parser.add_argument("--compact-loop", choices=("scan", "group", "unroll", "current"), default="current")
+     parser.add_argument("--rank-local-retained-prompts", type=int)
+     parser.add_argument("--rank-local-prefill-seqs", type=int, choices=(4, 8))
+     parser.add_argument("--rank-local-kv-cache-contexts", type=int, choices=(16, 24))
+@@ -202,6 +205,8 @@
+     cohort.update(
+         concurrency=args.concurrency, namespace=args.namespace, devices=gpu_info, model_revision=MODEL_REVISION
+     )
++    if cohort["cohort_sha256"] != "a32d56e827cc41c35e1c485eb7ed70f234ceb18417fec5726596455bbe80bb6b":
++        raise ValueError("Unexpected fixed-cohort digest")
+     (args.output / "cohort.json").write_text(json.dumps(cohort, indent=2) + "\n")
+     print(f"AGENTX_COHORT_PREPARED {cohort['cohort_sha256']} {len(turns)} turns", flush=True)
+     arms = {
+@@ -214,6 +219,7 @@
+     serve_native = (
+         partial(
+             rank_local_servers,
++            compact_loop=args.compact_loop,
+             retained_prompts=args.rank_local_retained_prompts,
+             max_seqs_in_prefill=args.rank_local_prefill_seqs or 4,
+             kv_cache_contexts=args.rank_local_kv_cache_contexts or 16,
+@@ -230,6 +236,34 @@
+         )
+         boot_started = time.monotonic()
+         with server as urls:
++            # Distinct warmup namespace keeps timed trace prefixes separate. Every arm gets the same requests.
++            parity = []
++            for ix, request in enumerate(sorted(warm, key=lambda t: len(t.prompt))[::3]):
++                with httpx.Client(timeout=600, trust_env=False) as client:
++                    response = client.post(urls[ix % len(urls)] + "/v1/completions", json={
++                        "model": MODEL, "prompt": request.prompt, "temperature": 1.0, "seed": 42, "max_tokens": 4,
++                        "return_token_ids": True, "logprobs": 1})
++                    response.raise_for_status()
++                    choice = response.json()["choices"][0]
++                    if len(choice["token_ids"]) != 4:
++                        raise ValueError("Parity prompt did not return four tokens")
++                    parity.append({"length": len(request.prompt), "tokens": choice["token_ids"],
++                                   "logprobs": choice["logprobs"]["token_logprobs"]})
++            (out / "parity.json").write_text(json.dumps(parity))
++            if any(not math.isfinite(v) for sample in parity for v in sample["logprobs"]):
++                raise ValueError("Nonfinite behavior score in parity probe")
++            reference_path = args.output.parent / "reference-parity.json"
++            if reference_path.exists():
++                reference = json.loads(reference_path.read_text())
++                for ref, sample in zip(reference, parity, strict=True):
++                    if ref["length"] != sample["length"] or ref["tokens"] != sample["tokens"]:
++                        raise ValueError("Compact loop changed parity token IDs")
++                    if any(abs(a-b) > 0.02 for a, b in zip(ref["logprobs"], sample["logprobs"], strict=True)):
++                        raise ValueError("Compact loop changed parity scores by more than 0.02 nats")
++            else:
++                reference_path.write_text(json.dumps(parity))
++
++
+             boot_seconds = time.monotonic() - boot_started
+             warm_started = time.monotonic()
+             asyncio.run(replay(urls, MODEL, warm, args.concurrency))
+@@ -258,6 +292,7 @@
+             server_ready_seconds=boot_seconds,
+             warmup_seconds=warm_seconds,
+             backend=arm,
++            compact_loop=args.compact_loop,
+             routing=routing.value,
+             active_traces_per_replica=active_traces,
+             trace_priority="historical-cost" if use_cost_hints else priority.value,
+--- a/experiments/evaluation/knotmeter/cohort/rank_local_workers.py
++++ b/experiments/evaluation/knotmeter/cohort/rank_local_workers.py
+@@ -58,6 +58,7 @@
+     _client_concurrency: int,
+     devices: list[str],
+     *,
++    compact_loop: str = "current",
+     retained_prompts: int | None = None,
+     max_seqs_in_prefill: int = 4,
+     kv_cache_contexts: int = 16,
+@@ -88,6 +89,8 @@
+                 "--max-seqs-in-prefill",
+                 str(max_seqs_in_prefill),
+             ]
++            if compact_loop != "current":
++                command.extend(("--compact-loop", compact_loop))
+             if retained_prompts is not None:
+                 command.extend(("--max-retained-prompts", str(retained_prompts)))
+             with (folder / "worker.log").open("w") as log:
+--- a/experiments/evaluation/knotmeter/cohort/launch_h100_cohort.sh
++++ b/experiments/evaluation/knotmeter/cohort/launch_h100_cohort.sh
+@@ -77,6 +77,15 @@
+ export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HUB_DISABLE_PROGRESS_BARS=1
+ export TOKENIZERS_PARALLELISM=false VLLM_NO_USAGE_STATS=1 RAY_USAGE_STATS_ENABLED=0
+ export PYTHONPATH="$PWD"
+-exec "$UV_PROJECT_ENVIRONMENT/bin/python" experiments/evaluation/knotmeter/cohort/run_h100_cohort.py \
+-    --weights "$stage/weights" --bundle "$stage/bundle" --output "$IRIS_OUTPUT_DIR/agentx-makespan" \
+-    --copies "$copies" --concurrency "$concurrency" "${@:5}"
++# Stage one checkpoint for the whole host. Keep separate receipts even when an arm fails.
++failed=0
++for arm in "${@:5}"; do
++  echo "Starting compact loop $arm"
++  "$UV_PROJECT_ENVIRONMENT/bin/python" experiments/evaluation/knotmeter/cohort/run_h100_cohort.py \
++    --weights "$stage/weights" --bundle "$stage/bundle" --output "$IRIS_OUTPUT_DIR/$arm" \
++    --copies "$copies" --concurrency "$concurrency" --arms native --native-engine rank-local --routing striped \
++    --active-traces-per-replica 20 --rank-local-kv-cache-contexts 24 --rank-local-prefill-seqs 8 \
++    --rank-local-retained-prompts 128 --trace-cost-hints experiments/evaluation/knotmeter/cohort/replay-data/historical-cost-hints.json \
++    --compact-loop "$arm" || failed=1
++done
++exit "$failed"
