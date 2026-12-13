@@ -145,6 +145,14 @@ case "$stage" in
       -e MARIN_PREFIX "$prefix/phase3-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
       -- python "$lane/phase3_prepare.py" "$arm" "$size"
     ;;
+  phase3-train-first-dose)
+    source_revision=${2:?full published source commit SHA}
+    uv run iris "${common[@]}" --job-name sftscale134-phase3-train-first-dose-v1 --tracking-category sft \
+      --description 'Run the matched Phase 3 1000-trace arms sequentially after the Phase 2 allocation clears' \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
+      -e MARIN_PREFIX "$prefix/phase3-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
+      -e IRIS_PORT_JAX 32741 -- python "$lane/phase3_train.py" --source-revision "$source_revision"
+    ;;
   daytona-declarative)
     uv run iris "${common[@]}" --job-name sftscale134-metadata-daytona-declarative-v1 --tracking-category development \
       --description 'Verify frozen task pins and one declarative Daytona sandbox without model serving' \

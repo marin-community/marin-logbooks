@@ -138,6 +138,11 @@ def train(*, output: str, traces: int, cache: str, stop_after: int | None) -> No
     if not proof["exact_parity"] or len(proof["tensors"]) != 502:
         raise ValueError("Incomplete 10/05 initializer parity proof")
     config = training_config(traces, cache, stop_after=stop_after)
+    train_and_record(config, output=output, cache=cache, traces=traces)
+
+
+def train_and_record(config: GrugRunConfig, *, output: str, cache: str, traces: int) -> None:
+    """Record the dose, run SFT, and verify the selected permanent endpoint."""
     stats = read_tokenized_cache_stats(cache, "train")
     token_cache = TreeCache.load(
         prefix_join(cache, "train"),
@@ -168,7 +173,7 @@ def train(*, output: str, traces: int, cache: str, stop_after: int | None) -> No
     (StoragePath(output) / "consumed.json").write_text(json.dumps(record, indent=2))
     LOGGER.info("Consumption receipt: %s", {key: value for key, value in record.items() if key != "config"})
     run_grug(config)
-    selected = f"{OUTPUTS}/{config.trainer.trainer.id}/checkpoints/step-{config.stop_after_steps}"
+    selected = prefix_join(config.trainer.trainer.checkpointer.base_path, f"step-{config.stop_after_steps}")
     metadata = json.loads((StoragePath(selected) / "metadata.json").read_text())
     if metadata["step"] != config.stop_after_steps or metadata.get("is_temporary") is not False:
         raise ValueError("Final checkpoint is not permanent")
