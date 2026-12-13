@@ -93,6 +93,24 @@ does not extend Harbor or provider execution deadlines.
 
 ## Snapshot preflight and reclamation
 
+Harbor evaluations in the eval account can use snapshot-free declarative
+builds through the canonical environment configuration:
+
+```yaml
+environment:
+  type: daytona
+  kwargs:
+    image_build: declarative
+```
+
+Shellbox then creates each sandbox directly from its image or Docker build
+context, without creating a named snapshot. The account must permit declarative
+builds. Qualify that permission with a model-free sandbox before allocating
+serving GPUs. Named-snapshot quota, `snapshot-specs`, `plan`, and `ensure` apply
+to `image_build: snapshot`; they are not prerequisites for declarative mode.
+The task contents, resource limits, and evaluation settings still apply in both
+modes.
+
 Shellbox identifies snapshots for all launchers. One snapshot
 covers one image source (a registry image, or a Docker build context with its
 Dockerfile contents) and one CPU, memory, disk and GPU request. Memory and disk
@@ -249,7 +267,7 @@ or enforce creation-rate limits. Snapshot quota is separate.
    repin the task configs to the digest-pinned references before relying on
    `ensure` in the RL account; a dataset whose tasks already use registry
    images needs no extra step. Do not create trial snapshots in the eval
-   account. If validation creates declarative snapshots there, purge that
+   account. If validation uses snapshot mode there, purge that
    account with the same commands and `--api-key-env DAYTONA_EVAL_API_KEY`.
 3. On every snapshot check, classify a snapshot as stale when its last use was
    more than one hour ago (`now_utc - last_used_utc > 3600 seconds`). Use actual
