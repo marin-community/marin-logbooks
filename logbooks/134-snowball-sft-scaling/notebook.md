@@ -617,6 +617,45 @@ exporters against the same destination. Harbor serving still waits for free GPUs
 PR #135 monitoring is rearmed after reading current feedback; it remains open
 and unmerged, with no comments or reviews at this observation.
 
+### 2026-12-13 02:25 UTC — Fourth endpoint complete; reject CPU export
+
+The n31623 GPU child and CPU dispatch succeeded. Permanent step 159 was saved
+at 02:22:06 UTC, then verified by the dispatch. The finished tracker reports
+10670309376 scheduled positions and loss 0.021537965163588524. It contains
+158 loss rows, with log index 23 absent. The restarted attempt loaded native
+temporary step 24 at 23:23:31 UTC; the final checkpoint proves step 159 was
+reached despite the missing metric row. Do not describe this as a complete
+tracker history. The final update took 78.712 seconds. Finelog covers all
+16 GPU nodes, with a 111449 MiB host peak. The final n94334 arm started its
+GPU child at 02:23:47 UTC under dispatch `train-61165b80`, with 472 updates.
+
+The CPU export qualification failed with OOMKilled, exit 137, after restoring
+124.94 GiB of parameters in 601.2 seconds. Its 256 GiB allocation was insufficient
+for the following conversion/shard-planning phase. Finelog observed a 223282 MiB
+peak before termination; sampling missed the final spike. No successful export
+was produced. Stop this approach without a larger-memory retry and retain the
+planned eight-H100 exporter for when training releases capacity. The failed
+CPU launch remains reproducible at source commit 6f2e26673e; remove its launch
+option from the current launcher. Its incomplete export request can be resumed
+by the original writer using the same checkpoint, production source pin and
+destination. Never overwrite a completed export manifest.
+
+Training consumption receipts now cover every size:
+
+| Traces | Raw cache tokens | Assistant-loss tokens | Assistant fraction | Scheduled positions | Nominal cache passes |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1000 | 15333409 | 5827243 | 0.380036 | 335544320 | 21.8832 |
+| 3162 | 48519794 | 18595246 | 0.383251 | 1073741824 | 22.1300 |
+| 10000 | 153623892 | 59126691 | 0.384880 | 3355443200 | 21.8419 |
+| 31623 | 488044525 | 187690715 | 0.384577 | 10670309376 | 21.8634 |
+| 94334 | 1459152813 | 560920503 | 0.384415 | 31675383808 | 21.7081 |
+
+These are planned scheduled positions, not a count of nonpadding assistant
+targets actually consumed. Cache-pass ratios are nominal, and exclude any
+discarded computation before a preemption restore. Source and SFT recipe stay
+fixed. Four arms are verified complete; no Harbor quality scores or final fit
+are available, and Phase 2 remains queued.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
