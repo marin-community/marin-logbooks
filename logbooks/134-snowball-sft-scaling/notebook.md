@@ -1575,6 +1575,15 @@ reports paired task-bootstrap confidence intervals, scored coverage, and
 whole-cohort bounds for missing trials. Pass@8 point estimates use tasks with
 eight scored attempts in both arms. [Policy](harbor-phase2/mini-swe.yaml), [scoring](phase2_scores.py)
 
+### 2026-12-13 15:20 UTC — First training updates verified
+
+The GPU trainer completed the first optimizer step, wrote the step-1
+checkpoint, and reloaded it by 15:19:10 UTC. All 16 H100 tasks remained
+running with zero failures and zero preemptions at 15:19:27 UTC. At the
+15:20 inspection W&B showed three finite loss rows, with 0.655979 on tracker
+step 0 and 0.680221 on step 2. These are startup measurements for the
+292-update run. [W&B run](https://wandb.ai/nyu-dice-lab/snowball-sft-scaling/runs/sftscale134-phase2-snowball-0921-v1)
+
 ## Final decision
 
 Phase 1 training and HF exports are complete. Its matched Harbor evaluation
