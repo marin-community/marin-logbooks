@@ -252,8 +252,7 @@ class EvaluationBatch:
     model: ModelConfig
     accelerator: AcceleratorChoice
     priority_band: int
-    capability_origin: str | None
-    """Public capability origin, or None for a caller on the private cluster network."""
+    capability_origin: str
     api_model: str | None
     evaluations: tuple[Evaluation, ...]
     provenance: LaunchProvenance

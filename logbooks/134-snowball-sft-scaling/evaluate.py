@@ -15,6 +15,7 @@ from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.harbor.driver_config import harbor_runtime_command
 from marin.evaluation.hardware import Platform
 from marin.evaluation.model_config import load_model_config
+from marin.evaluation.runner import EndpointRoute
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import require_secret
@@ -51,7 +52,11 @@ def evaluate(traces: int) -> None:
         tags=JobTags(category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"),
     )
     # Terminus-2 makes model requests from the Iris coordinator.
-    batch = replace(prepare_evaluation_batch(spec), capability_origin=None)
+    batch = prepare_evaluation_batch(spec)
+    batch = replace(
+        batch,
+        evaluations=tuple(replace(evaluation, endpoint_route=EndpointRoute.DIRECT) for evaluation in batch.evaluations),
+    )
     for name in batch.secret_env:
         require_secret(name)
     socket.getaddrinfo(urlsplit(DAYTONA_API_URL).hostname, 443, type=socket.SOCK_STREAM)

@@ -959,6 +959,16 @@ per update; its 16 tasks remain running with no failures or preemptions. The W&B
 summary is stale at the earlier 82-update position count, so live logs are the
 current progress evidence while tracker history is checked separately.
 
+Before launching the retry, inspection found the evaluation runner's existing
+`EndpointRoute.DIRECT` selector. Use that selector for this experiment's four
+host-run Terminus-2 evaluations; it refreshes the private registered endpoint
+before each evaluator and after inference recovery. This supplies the validated
+private transport entirely through experiment configuration. The shared batch
+type and the temporary `capability_origin=None` experiment selection from
+`2c6861e0d7` are restored to their prior forms. The earlier implementation never
+launched a GPU evaluation. Public capability URLs remain available to other
+callers, and no shared inference or edge-access behavior changes.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
