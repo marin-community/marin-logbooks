@@ -1187,10 +1187,15 @@ class InferenceEngine:
             if not min_pages <= window_capacity < table.num_pages:
                 raise ValueError(f"Compact window cache capacity must be in [{min_pages}, {table.num_pages})")
             window_pages = WindowPageMap.init(table.num_pages, window_capacity, window)
-            # Allocate one layer at a time and keep the KV head placement specified by Snowball.
-            initialize_layer = eqx.filter_jit(model.initial_layer_cache)
-            specs = model.layer_cache_specs(table.spec(), window_capacity)
-            cache = ListCache(tuple(initialize_layer(spec, dtype=config.compute_dtype) for spec in specs))
+            if model.compact_loop is not None:
+                cache = eqx.filter_jit(model.initial_compact_banks)(
+                    table.spec(), window_capacity, dtype=config.compute_dtype
+                )
+            else:
+                # Allocate one layer at a time and keep the KV head placement specified by Snowball.
+                initialize_layer = eqx.filter_jit(model.initial_layer_cache)
+                specs = model.layer_cache_specs(table.spec(), window_capacity)
+                cache = ListCache(tuple(initialize_layer(spec, dtype=config.compute_dtype) for spec in specs))
         else:
             cache = hax.named_jit(model.initial_cache, axis_resources=axis_resources)(
                 table.spec(), dtype=config.compute_dtype

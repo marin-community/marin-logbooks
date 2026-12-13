@@ -1525,6 +1525,7 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
     transformer: SnowballTransformer
     _config: SnowballConfig = eqx.field(static=True)
     _unroll_decode: bool = eqx.field(static=True, default=False)
+    compact_loop: Literal["scan", "group", "unroll"] | None = eqx.field(static=True, default=None)
     _split_decode_cache: bool = eqx.field(static=True, default=False)
     _paged_attention: PagedAttentionImplementation | None = eqx.field(static=True, default=None)
     _kv_axis: Literal["model", "expert"] = eqx.field(static=True, default="model")
@@ -1832,6 +1833,19 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
         window_spec = dataclasses.replace(spec, num_pages=window_cache_pages)
         return tuple(spec if _is_long_attention_layer(i, layers) else window_spec for i in range(layers))
 
+    def initial_compact_banks(self, spec, window_capacity, *, dtype):
+        """Allocate permanent window and full banks; preserve the profile's KV-head partition."""
+        specs = self.layer_cache_specs(spec, window_capacity)
+        full = sum(item.num_pages == spec.num_pages for item in specs)
+        banks = []
+        for count, capacity in ((len(specs) - full, window_capacity), (full, spec.num_pages)):
+            pages = self.initial_layer_cache(dataclasses.replace(spec, num_pages=capacity), dtype=dtype).kv_pages
+            layer = Axis(_CACHE_LAYER_AXIS, count)
+            pages = pages.broadcast_axis(layer).rearrange((layer, ...))
+            pages = hax.named(reshard(pages.array, P(None, None, None, self._kv_axis, None)), pages.axes)
+            banks.append(StackedKvPageCache(pages))
+        return ListCache(tuple(banks))
+
     def initial_cache(
         self, spec: PageTableSpec, *, dtype: jnp.dtype, window_cache_pages: int | None = None
     ) -> StackedKvPageCache | ListCache[KvPageCache]:
@@ -1972,6 +1986,85 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
         if input_ids.ndim != 1 or pos_ids.axes != input_ids.axes:
             raise ValueError("Snowball decode requires matching flat token and position arrays")
         num_layers = len(self.transformer.blocks)
+        if self.compact_loop is not None:
+            if window_batch is None or not isinstance(kv_cache, ListCache) or len(kv_cache) != 2:
+                raise ValueError("The compact loop experiment requires the two-bank allocator")
+            if capture_routes:
+                raise ValueError("The fixed-cohort loop comparison runs with route capture off")
+            tokens = reshard(input_ids.array[:, None], P(_BATCH_AXES, None))
+            hidden = self.transformer.token_embed.at[tokens].get(out_sharding=_activation_spec())
+            hidden = self.transformer.embed_gated_norm(self.transformer.embed_norm(hidden))
+            valid = jnp.arange(tokens.shape[0]) < batch_info.num_new_tokens
+            window, full = kv_cache.caches
+            initial = (hidden, window.kv_pages.array, full.kv_pages.array)
+
+            def one_layer(carry, block, index, is_full):
+                x, short, long = carry
+                pages, template, batch = (long, full, batch_info) if is_full else (short, window, window_batch)
+                within = index // _LONG_ATTENTION_INTERVAL
+                slot = within if is_full else index - within
+                cache = KvPageCache(hax.named(pages[slot], template.kv_pages.axes[1:]))
+                # Configure the per-layer expert tile and dispatch after indexing the weights in every arm.
+                result, updated = self._inference_block(block, tokens.shape[0]).decode(
+                    x,
+                    cache,
+                    batch,
+                    pos_ids.array,
+                    is_full,
+                    valid,
+                    return_routes=False,
+                    implementation=self._paged_attention,
+                    kv_axis=self._kv_axis,
+                    fused_kv_tokens=fused_kv_tokens,
+                )
+                pages = jax.lax.dynamic_update_index_in_dim(pages, updated.kv_pages.array, slot, axis=0)
+                return (result.output, short, pages) if is_full else (result.output, pages, long)
+
+            blocks = self.transformer.blocks
+
+            def stack(layers):
+                return jax.tree.map(lambda *parts: jnp.stack(parts), *layers)
+
+            state = initial
+            if self.compact_loop == "scan":
+
+                def step(carry, data):
+                    i, block = data
+                    return jax.lax.cond(
+                        _is_long_attention_layer(i, num_layers),
+                        lambda: one_layer(carry, block, i, True),
+                        lambda: one_layer(carry, block, i, False),
+                    ), None
+
+                state, _ = jax.lax.scan(step, state, (jnp.arange(num_layers), stack(blocks)))
+            else:
+                interval = _LONG_ATTENTION_INTERVAL
+                end = num_layers // interval * interval if self.compact_loop == "group" else 0
+                if end:
+                    stripes = tuple(stack(blocks[i:end:interval]) for i in range(interval))
+
+                    def group_step(carry, data):
+                        group, stripe = data
+                        for i, block in enumerate(stripe):
+                            carry = one_layer(carry, block, group * interval + i, i == interval - 1)
+                        return carry, None
+
+                    state, _ = jax.lax.scan(group_step, state, (jnp.arange(end // interval), stripes))
+                for i in range(end, num_layers):
+                    state = one_layer(state, blocks[i], i, _is_long_attention_layer(i, num_layers))
+            hidden, short, long = state
+            hidden = self.transformer.final_gated_norm(self.transformer.final_norm(hidden))
+            return (
+                hidden,
+                ListCache(
+                    (
+                        StackedKvPageCache(hax.named(short, window.kv_pages.axes)),
+                        StackedKvPageCache(hax.named(long, full.kv_pages.axes)),
+                    )
+                ),
+                None,
+            )
+
         cache_layers = (
             len(kv_cache) if isinstance(kv_cache, ListCache) else kv_cache.kv_pages.axis_size(_CACHE_LAYER_AXIS)
         )

@@ -9,6 +9,7 @@ import dataclasses
 import json
 import logging
 import os
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -123,7 +124,10 @@ def main() -> None:
     parser.add_argument("--profile", choices=tuple(SNOWBALL_AGENTX_PROFILES), default=DEFAULT_SNOWBALL_AGENTX_PROFILE)
     parser.add_argument("--max-rounds", type=int, default=None)
     parser.add_argument("--capture-routes", action="store_true")
+    parser.add_argument("--fixed-cohort-loop", choices=("current", "scan", "group", "unroll"))
     args = parser.parse_args()
+    if args.fixed_cohort_loop and (args.capture_routes or args.concurrency != 128):
+        parser.error("The fixed cohort uses C128 with route capture off")
     geometry = SNOWBALL_AGENTX_PROFILES[args.profile]
     require_agentx_devices(geometry)
     config = agentx_engine_config(geometry, args.concurrency, max_rounds=args.max_rounds)
@@ -164,7 +168,17 @@ def main() -> None:
         started = time.monotonic()
         with trainer.use_device_mesh():
             model = load_agentx_model(converter, ref, model_config, trainer.parameter_axis_mapping, geometry)
+            if args.fixed_cohort_loop in ("scan", "group", "unroll"):
+                model = dataclasses.replace(model, compact_loop=args.fixed_cohort_loop)
             server = InferenceServer.create(server_config, model, tokenizer)
+            if args.fixed_cohort_loop:
+                # The archived replay fixes each completion length and sends ignore_eos on every turn.
+                engine = server.inference_context.engine
+                engine.gen_state = dataclasses.replace(
+                    engine.gen_state,
+                    decode_state=dataclasses.replace(engine.gen_state.decode_state, generation_stop_ids=()),
+                )
+
         logger.info("Loaded Snowball and KV in %.1f seconds", time.monotonic() - started)
         try:
             warmup_started = time.monotonic()
@@ -193,6 +207,27 @@ def main() -> None:
                     "bucket_warmup_seconds": time.monotonic() - warmup_started,
                     "command": command,
                 }
+                if args.fixed_cohort_loop:
+                    program = Path(__file__).resolve().parents[3] / "logbooks/113-snowball-64k-agentx/cohort_makespan.py"
+                    command = [
+                        sys.executable,
+                        str(program),
+                        "--bundle",
+                        str(bundle),
+                        "--url",
+                        server_url,
+                        "--model",
+                        series["model"],
+                        "--copies",
+                        "16",
+                        "--concurrency",
+                        "128",
+                        "--namespace",
+                        "h100-makespan-1",
+                        "--output",
+                        str(output / "cohort.json"),
+                    ]
+                    evidence.update(command=command, fixed_cohort_loop=args.fixed_cohort_loop)
                 (output / "probe.json").write_text(json.dumps(evidence, indent=2))
                 with serve_app_background(server.app, sock, name="snowball-native-agentx"):
                     _check_chat_stream(server_url, series["model"], args.capture_routes)
@@ -200,10 +235,17 @@ def main() -> None:
                         command,
                         workload_environment(bundle, series),
                         output / "agentx.log",
-                        timeout=series["warmup_grace_period"] + series["duration"] + 300,
+                        timeout=3600
+                        if args.fixed_cohort_loop
+                        else series["warmup_grace_period"] + series["duration"] + 300,
                         sample=output / "client-load.jsonl",
                     )
                     _check_grpc_context_limit(server, filler, config.max_seq_len)
+                if args.fixed_cohort_loop:
+                    record = read_record(str(output / "cohort.json"))
+                    if record["cohort_sha256"] != "a32d56e827cc41c35e1c485eb7ed70f234ceb18417fec5726596455bbe80bb6b":
+                        raise ValueError("Fixed cohort digest changed")
+                    return
                 profile = json.loads((output / PROFILE_EXPORT_RELATIVE_PATH).read_text())
                 if profile.get("was_cancelled") or profile.get("request_count", {}).get("avg", 0) == 0:
                     raise RuntimeError("AgentX reported no completed timed requests")

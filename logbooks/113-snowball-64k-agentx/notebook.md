@@ -220,3 +220,31 @@ probe delta. #12121 can then carry the reusable v6e geometry, followed by
 the seven production files from #12169. The v6e owner will handle that
 restack. #12098 and both old probe PRs still reference the Marin benchmark
 tree and should use the archived replay for future diagnostics.
+
+## Snowball layer-loop experiment, December 12, 2026
+
+The comparison asks whether full layer unrolling in [#12041](https://github.com/marin-community/marin/pull/12041) earns its compile cost on a complete AgentX cohort. Snowball v0.1 has 26 layers. Each complete group executes three window layers and one full layer. The two remaining layers execute window then full. The grouped candidate scans six complete groups and emits the tail directly. Both prefill and generation can use that schedule.
+
+### Numerical and compilation probe
+
+The isolated source is Marin `b3e3e8b343144682584eefe0f14ab5c9fd7b9059` plus [the grouped-scan patch](grouped-scan.patch). From that Marin checkout, apply the patch and run the [three-arm probe](layer_scan_probe.py) with the checkout's Python environment. The tiny model uses the production layer schedule and FP32 parameters. Each variant receives identical weights as device arguments, one five-token prompt and two subsequent one-token steps. All KV elements, greedy IDs and logits are compared. Timings use synchronized calls with rotating arm order.
+
+On CPU with JAX 0.11.1, `--layers 26 8 3 --repeats 51` covered the production tail, a complete group boundary and a tail-only model. All logits and KV elements matched the one-layer scan exactly. The 26-layer decode StableHLO sizes were 299,433 bytes for scan, 647,777 for grouped, and 2,043,568 for unrolled. The attention conditional was absent in both specialized lowerings. The original PR variant scans prefill.
+
+The first H100 launch omitted the test fixture from the Iris bundle. The [self-contained retry](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-layer-scan-26-h100-20261212-r2) found eight of 9,984 grouped prefill KV elements outside the declared 1e-5 tolerance at the default FP32 dot precision. The largest violating difference was 6.36e-5. The grouped logits and the first greedy ID passed. Repeating the same comparison with `JAX_DEFAULT_MATMUL_PRECISION=highest` passed at the original tolerance for 26 and eight layers. [H100 full-precision probe](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-layer-scan-26-h100-20261212-fp32)
+
+| One H100, first one-token step, 26 tiny layers | Warm median, 31 calls | Backend compile time after lowering | StableHLO bytes |
+| --- | ---: | ---: | ---: |
+| Layer scan | 5.39 ms | 1.22 s | 343,341 |
+| Four-layer group scan | 4.85 ms | 2.22 s | 892,226 |
+| Full unroll | 4.76 ms | 6.11 s | 3,098,845 |
+
+### Compact KV and complete-cohort comparison
+
+The archived v5p profile gives seven full layers 49,152 pages each and 19 window layers 5,120 pages each. With 128-token pages, BF16, eight padded KV heads, 128 head dimension and EP4, KV alone works out to 53.875 GiB per chip. Giving every layer 49,152 pages would require 156 GiB per chip. Both are array-size calculations. The production experiment uses two persistent layer-stacked banks with separate page maps so every loop arm has the same capacity. The usual per-layer-buffer implementation provides a separate layout control.
+
+In this archive, run `python logbooks/113-snowball-64k-agentx/compact_loop_parity.py` from the repository root. All three compact loops reproduced the existing per-layer engine's 12 generated tokens and selected scores exactly on CPU. The requests exercise initial generation, a retained prompt, and a continuation through the real scheduler. For v5p, the native probe takes `--fixed-cohort-loop scan|group|unroll|current` plus the normal pinned weights and regional workload receipt. The existing Iris hub advertised only H100 and GB200 peers on December 12. Hardware qualification on v5p remains open.
+
+For H100 use [the rank-local patch](h100-compact-layer-loops.patch) on Marin `3ca3c1ace32309094e817464064523bfeb296a46`. First copy the archived `cohort_makespan.py`, `run_h100_cohort.py`, `rank_local_workers.py`, and `launch_h100_cohort.sh` from Logbooks `f42288245295d4f23514acd38fdec3a660e57fdf` into `experiments/evaluation/knotmeter/cohort/`. Apply the patch. Stage the previously verified workload archive and historical ordering sidecar in that directory's `replay-data/`. Their respective SHA-256 digests are `16b554c33632fe702852ccc2d4382f34733fad3fae394179b3e0932eec0b13f2` and `7d5e10f492b9aa22c5c52cca4e2021304eb0f6b3f2a1978df186437e529b6754`.
+
+The [eight-H100 run](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-compact-layer-loops-c128-h100-20261212) stages one public BF16 checkpoint on one host. Its sequential arms use identical 12,288 full pages and 4,096 window pages per EP4 replica, direct GPU paged attention, separate append, eight prefill sequences, 128 retained prompts, 20 active traces per replica and the historical trace order on every arm. The frozen C128 cohort requires 2,864 turns and exactly 1,531,264 returned tokens. The pinned cohort digest is `a32d56e827cc41c35e1c485eb7ed70f234ceb18417fec5726596455bbe80bb6b`. Its warmup and parity requests use a separate cache namespace. Complete-cohort results determine the serving choice.
