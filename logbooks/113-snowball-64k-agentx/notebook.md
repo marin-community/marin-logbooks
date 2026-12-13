@@ -248,3 +248,85 @@ In this archive, run `python logbooks/113-snowball-64k-agentx/compact_loop_parit
 For H100 use [the rank-local patch](h100-compact-layer-loops.patch) on Marin `3ca3c1ace32309094e817464064523bfeb296a46`. First copy the archived `cohort_makespan.py`, `run_h100_cohort.py`, `rank_local_workers.py`, and `launch_h100_cohort.sh` from Logbooks `f42288245295d4f23514acd38fdec3a660e57fdf` into `experiments/evaluation/knotmeter/cohort/`. Apply the patch. Stage the previously verified workload archive and historical ordering sidecar in that directory's `replay-data/`. Their respective SHA-256 digests are `16b554c33632fe702852ccc2d4382f34733fad3fae394179b3e0932eec0b13f2` and `7d5e10f492b9aa22c5c52cca4e2021304eb0f6b3f2a1978df186437e529b6754`.
 
 The [eight-H100 run](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-compact-layer-loops-c128-h100-20261212) stages one public BF16 checkpoint on one host. Its sequential arms use identical 12,288 full pages and 4,096 window pages per EP4 replica, direct GPU paged attention, separate append, eight prefill sequences, 128 retained prompts, 20 active traces per replica and the historical trace order on every arm. The frozen C128 cohort requires 2,864 turns and exactly 1,531,264 returned tokens. The pinned cohort digest is `a32d56e827cc41c35e1c485eb7ed70f234ceb18417fec5726596455bbe80bb6b`. Its warmup and parity requests use a separate cache namespace. Complete-cohort results determine the serving choice.
+
+## H100 cache addressing and numerical controls, December 13, 2026
+
+Keep separate per-layer KV arrays and full unrolling for the measured H100 workload. The fastest grouped scan took 1,594 seconds to complete the cohort. The historical worker took 652 seconds.
+
+All variants run 26 layers in both prefill and decode. The full scan executes one layer per loop iteration. The grouped scan executes six groups of three sliding-window layers and one full-attention layer, followed by one window and one full layer. Full unrolling emits every layer explicitly. The two banks store sliding-window and full-attention KV separately.
+
+Start from Marin `3ca3c1ace32309094e817464064523bfeb296a46` and copy the four archived cohort scripts as described in the December 12 entry. Apply the revised prepacked patch below, then choose either the flat-addressing patch for the last serving variant or the expert-dot patch for the teacher-forced tests.
+
+The [first scan attempt](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-scan-c128-h100-20261213) failed on a 34.51 GiB allocation during prefill. Stacking the model weights inside the forward pass can duplicate about 31 GiB of BF16 operands per EP4 device. The [revised prepacked patch](https://github.com/marin-community/marin-logbooks/blob/c72bc1412e4b2ec32359c59e48f3e132ebda1d62/logbooks/113-snowball-64k-agentx/h100-compact-layer-loops.patch) prepares the scan operands once at load. Both scan variants then finished warmup. The unrolled variant already used separate layer weights.
+
+The [original sequential run](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-compact-layer-loops-c128-h100-20261212) completed its unroll arm at Logbooks `bead3b34aca240bf81936392e317df9c267fb152`. The remaining arms were cancelled after saving the completed receipt because separate runs had already started with load-time packing. These are single runs on different eight-H100 hosts. Model load, compilation, warmup and parity checks precede release.
+
+### Why measure KV writes separately?
+
+A [single H100](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-local-kv-write-h100-20261213) ran [kv_update_cost.py](kv_update_cost.py) at `cdbefd16c`. It writes eight BF16 rows per rank to a donated array and checks the destination, neighboring rows and adjacent layer. Each median covers 35 synchronized calls after seven warmups.
+
+| Write | Full, 3,072 pages per layer | Window, 1,024 pages per layer |
+| --- | ---: | ---: |
+| Separate per-layer array | 0.051 ms | 0.050 ms |
+| Slice, scatter and update a static layer | 1.405 ms | 0.521 ms |
+| Slice, scatter and update a dynamic layer | 1.434 ms | 0.536 ms |
+| Offset scatter into flat storage | 0.053 ms | 0.059 ms |
+
+The compiled dynamic updates reported 960 and 320 MiB of temporary memory, exactly one layer in each case. The flat and per-layer calls both reported zero. These timings exclude reads, communication and model compute. They identify a cost even with a static layer index.
+
+For the [flat grouped run](https://github.com/marin-community/marin-logbooks/tree/a7c67f0c14a31bb7be8017d68c8f599651c5d1c3/logbooks/113-snowball-64k-agentx), apply [rank-local-flat.patch](rank-local-flat.patch) with `git apply --unidiff-zero` on top of the prepacked patch. Copy [flat_page_check.py](flat_page_check.py) beside the cohort launcher. The rank owns the same pages as before. Within each rank, index the bank by layer offset plus the page ID local to that rank. Translate both read indices and token destinations, preserving invalid addresses. The CuTe prefill kernel uses a 64-bit physical tile index. The preflight read the last of 21,504 full pages and 19,456 window pages through both GPU kernels. The launcher repeats the eight root traces 16 times and allows 128 concurrent requests. Invoke it with exactly one of `scan`, `group` or `unroll`.
+
+```bash
+bash experiments/evaluation/knotmeter/cohort/launch_h100_cohort.sh \
+  hf://open-athena/Marin-Snowball-67B-A2B-v0.1@adc0078a19a4383bc998fcdb43867b3360baf5f3 \
+  experiments/evaluation/knotmeter/cohort/replay-data/workload.tar.zst 16 128 group
+```
+
+### Fixed-cohort makespan
+
+Makespan starts when the client releases the cohort to the two four-GPU workers and ends at the final response. Each run used the same 128 trace instances and 2,864 distinct request IDs. The trace, requested output length and assigned replica matched the [historical worker](h100-makespan.md#final-same-host-h100-comparison) for every request. The last column is the median time for a 320-token decode iteration on replica 0. This corresponds to 20 active sequences over 16 decode rounds on that replica. The 128-request limit applies to the client.
+
+| H100 worker | Makespan | Output tokens/s | 320 tokens |
+| --- | ---: | ---: | ---: |
+| Historical, per-layer arrays, unrolled | 651.54 s | 2,350.23 | 176 ms |
+| Two banks, [full scan](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-scan-packed-c128-h100-20261213) | 2,448.11 s | 625.49 | 861 ms |
+| Two banks, [grouped scan](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-group-packed-c128-h100-20261213) | 2,370.05 s | 646.09 | 832 ms |
+| Two banks, unrolled | 1,851.49 s | 827.05 | 541 ms |
+| Flat banks, [grouped scan](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-flat-group-c128-h100-20261213) | 1,593.94 s | 960.68 | 537 ms |
+
+Grouping reduced makespan 3.2% with layer slicing. Addressing the same grouped storage by offset reduced it a further 32.7%. Even that run took 2.45 times as long as the historical per-layer worker. Keep the per-layer H100 worker. These observations include host variability. They do not isolate the cost of indexing stacked expert weights.
+
+The H100 baseline unrolls both prefill and decode. [#12041](https://github.com/marin-community/marin/pull/12041) uses a phase flag so it can scan prefill and unroll decode. [#12053](https://github.com/marin-community/marin/pull/12053) stacks and splits the per-layer buffers around that prefill. These H100 runs leave the TPU choice open. Measure both phases with the intended cache layout on v5p before introducing a phase distinction into shared scheduler metadata.
+### Where the scores diverge
+
+In the serving checks the three prompts contain 43,447, 53,882 and 58,795 tokens. All variants emitted the [original per-layer worker's](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-layer-loop-original-ep4-oracle-20261212) 12 token IDs with seed 42 and temperature 1. Against the one-layer scan, the largest absolute logprob changes were 0.144 nats for grouped, 0.484 for unrolled, 0.204 for flat grouped and 0.279 for the historical layout. All exceed the 0.02-nat test threshold. Every separate job established its own warmup reference, so each cross-job comparison used the saved receipts.
+
+The [teacher-forced control](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-layer-score-oracle-h100-20261213-r2) isolated loop scheduling from the paged cache. The [first attempt](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-layer-score-oracle-h100-20261213) failed before loading because the checkpoint reader required a string path. At [the corrected revision](https://github.com/marin-community/marin-logbooks/blob/b4d24834ddb8e6d62360303405f07a97d13ba7ff/logbooks/113-snowball-64k-agentx/loop_oracle.py), each schedule scored the same four next tokens after each complete prompt. Each forward used the public Snowball checkpoint on one eight-H100 expert-parallel mesh. Inputs were padded to 59,392 rows with fixed positions. Tiled causal attention used FP32 math in both controls. The FP32 control promoted the stored BF16 parameters before computing each layer, used highest dot precision including the Triton expert projection, and retained FP32 activations. A small 26-layer eight-way CPU test compared all three loops with Snowball's full forward. Maximum absolute logprob error was 2.4e-7 nats.
+
+Each row uses the full one-layer scan in the same precision as reference. Mean negative log likelihood covers only 12 scores. A route change counts one layer at one real input position where the set of four selected experts differs. There were 4,059,458 such positions across the three prompts including teacher-forced inputs.
+
+| Arithmetic | Loop | Mean NLL | Max absolute logprob change | Changed expert sets |
+| --- | --- | ---: | ---: | ---: |
+| BF16 | Full scan | 2.049026 | 0 | 0 |
+| BF16 | Grouped | 2.063627 | 0.307888 | 430,039 |
+| BF16 | Unrolled | 2.046483 | 0.096107 | 382,194 |
+| FP32 | Full scan | 2.024351 | 0 | 0 |
+| FP32 | Grouped | 2.022827 | 0.008677 | 9,262 |
+| FP32 | Unrolled | 2.023630 | 0.007061 | 7,172 |
+
+To reproduce, apply the prepacked patch to the rank-local source above. Leave the flat patch out. At Logbooks `b4d24834d`, apply `oracle-dot.patch` with `git apply --unidiff-zero` and copy `loop_oracle.py` into the cohort directory. Use [loop_oracle.sh](loop_oracle.sh) with the local HF checkpoint path and restored bundle path. The [ordered replay](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-layer-score-routes-h100-20261213) uses [the same probe with route replay](https://github.com/marin-community/marin-logbooks/blob/217ada0f96efec140a96b98b9d03d65c36f9e1a1/logbooks/113-snowball-64k-agentx/loop_oracle.py) at `217ada0f9`. It captures a fresh scan within each precision, holds its expert IDs and their order fixed at every layer, and recomputes the router weights in each variant. The CPU check uses `JAX_NUM_CPU_DEVICES=8` with the cohort directory and the notebook directory both on `PYTHONPATH`.
+
+### Replaying the same routes
+
+Every replay returned exactly the captured ordered IDs. Even the full scan changed when switching from choosing its own experts to replaying them. The maximum difference was 0.08088 nats in BF16 and 0.0000324 in FP32. To control for the different computation graph, the next comparison uses **the replayed full scan** as the reference.
+
+| Arithmetic | Loop with replay | Mean NLL | Max absolute logprob change |
+| --- | --- | ---: | ---: |
+| BF16 | Full scan | 2.041104 | 0 |
+| BF16 | Grouped | 2.023239 | 0.146597 |
+| BF16 | Unrolled | 2.039253 | 0.096260 |
+| FP32 | Full scan | 2.023440 | 0 |
+| FP32 | Grouped | 2.023438 | 0.00000989 |
+| FP32 | Unrolled | 2.023438 | 0.00001526 |
+
+The result supports a numerical explanation. Holding the expert IDs fixed brings FP32 scores within 0.000016 nats. BF16 still changes scores even with identical experts. Independent natural scans in the two jobs differed by up to 0.108 nats in BF16 and 0.00692 in FP32. These runs cannot attribute the change to a particular reduction or establish a model-quality difference. The runs also cannot certify bitwise replay or rule out a cache bug in the separate EP4 serving path.
