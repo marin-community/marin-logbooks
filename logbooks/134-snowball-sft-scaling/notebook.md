@@ -830,6 +830,30 @@ baseline v5 and every subsequent model point. Notebook edits stay on the
 research branch and must not change that execution tree. Record its exact
 commit and tree after publication. There is still no quality result or fit.
 
+Baseline v5 was accepted at 04:13:01 UTC from commit
+`fe8a1ca225`, tree `67e5db800b`, with clean provenance. Its official wait is
+attached. The execution checkout is
+`/Users/benfeuer/Documents/marin-worktrees/sftscale134-eval-execution`;
+the recorded Harbor runtime is `harbor @ vendor/harbor#tree=67e5db800b`.
+Every scored model must use this unchanged tree. To reproduce the execution
+checkout and launch the next point after its predecessor succeeds:
+
+```bash
+git worktree add --detach /path/to/evaluation-execution fe8a1ca225
+cd /path/to/evaluation-execution
+uv sync --frozen
+set -a
+source /Users/benfeuer/Documents/secrets.env
+set +a
+# Register the exact root and resources before each submission.
+bash logbooks/134-snowball-sft-scaling/launch.sh evaluate 0
+# Then 1000, 3162, 10000, 31623 and 94334, strictly one model at a time.
+```
+
+The final training arm remained running at 04:11 UTC with 78 reported updates,
+5,234,491,392 scheduled positions and loss 0.22073130. All four earlier exports
+remain verified; no export retry is needed for them.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
