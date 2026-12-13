@@ -1680,8 +1680,35 @@ judge arm. Use the single-turn IMO and multi-turn HealthBench task
 formats from the release. Confirm the grading profile for each judged
 suite before launch. [TB 2.1 runner notes](https://github.com/rdolmedo/aai-open/blob/31f8d8475fda8559be711f5179efbbb3e3b3acb6/aa_evals/tb21/README.md), [IMO grading](https://github.com/rdolmedo/aai-open/blob/31f8d8475fda8559be711f5179efbbb3e3b3acb6/m5/imobench/eval_grade.py), [HealthBench grading](https://github.com/rdolmedo/aai-open/blob/31f8d8475fda8559be711f5179efbbb3e3b3acb6/m5/healthbench/eval/official.py)
 
+### 2026-12-13 15:38 UTC — First Phase 3 caches verified and trainer queued
+
+The two registered cache roots were accepted at 15:31:43 and 15:31:46 UTC
+from `ac56f3d9851e15b32fd2367685f7bd59d178e8ff`. Each selected exactly
+1,000 distinct trajectories, using the same fixed hash seed. The pooled
+cache has 1,134 rows and 35,632,294 rendered tokens. The DeepSWE-only cache
+has 2,384 rows and 188,607,021 rendered tokens. This dose matches trajectory
+counts and scheduled positions across arms, with a 5.29× difference in
+available cache tokens. Treat the pooled comparison as a joint change in
+composition and token exposure when interpreting the scores.
+[Pooled receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase3-v1%2Fsubsets%2Fpooled%2Fn1000%2Freceipt.json), [DeepSWE receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase3-v1%2Fsubsets%2Fdeepswe%2Fn1000%2Freceipt.json)
+
+Iris accepted the registered first-dose coordinator at 15:34:04 UTC from
+`88a0eedce136e15b6a6eaa2328a531ba2dbfb750`. The coordinator requests zero
+GPUs while it waits for the caches and release of Phase 2's 128 interactive
+H100s. It will run the arms sequentially, with five updates and 335,544,320
+scheduled positions per arm under the fixed Exp1 schedule. Phase 3 GPU
+work remains queued. The Phase 1 BATCH evaluations and CPU fit monitor
+continue alongside the Phase 2 trainer and Phase 3 coordinator.
+
+```bash
+bash logbooks/134-snowball-sft-scaling/launch.sh phase3-prepare pooled 1000
+bash logbooks/134-snowball-sft-scaling/launch.sh phase3-prepare deepswe 1000
+bash logbooks/134-snowball-sft-scaling/launch.sh phase3-train-first-dose 88a0eedce136e15b6a6eaa2328a531ba2dbfb750
+```
+
 ## Final decision
 
 Phase 1 training and HF exports are complete. Its matched Harbor evaluation
 and final fit remain pending. Phase 2 training is running on its verified
-regional inputs. Phase 3 is preparing its policy-eligible source in Reno.
+regional inputs. Phase 3 staged its eligible source, verified both initial
+caches, and queued its first matched training dose.
