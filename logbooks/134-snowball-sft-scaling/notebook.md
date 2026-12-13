@@ -1276,7 +1276,45 @@ No recovery root was submitted or trial archive changed. The failure-path
 receipt writes await verification during an actual recovery after the current
 baseline and serving children stop.
 
+### 2026-12-13 13:28 UTC — All five SFT endpoints verified
+
+All five production arms have complete permanent endpoints. The final recovery
+GPU job finished with all 16 tasks succeeded, zero failures and zero preemptions;
+its CPU dispatch and root also succeeded. The original series root retains its
+historical storage-key failure. The registered replacement completed the same
+run, source, configuration and output identity.
+
+| Training traces | Permanent update | Final training loss | Scheduled positions |
+| --- | --- | --- | --- |
+| 1,000 | 5 | 0.3085668981 | 335544320 |
+| 3,162 | 16 | 0.1832082570 | 1073741824 |
+| 10,000 | 50 | 0.07235725224 | 3355443200 |
+| 31,623 | 159 | 0.02153796516 | 10670309376 |
+| 94,334 | 472 | 0.007902726531 | 31675383808 |
+
+The final native metadata records permanent step 472 at 13:25:09.133389 UTC.
+Its SHA256 is `9157dc36f89ff1d5b04cac08327cee8c89aa2d22602048a4cb35b831f23aa391`.
+Regional validation read every arm's `selected.json`, checked its expected
+native path and permanent update, recomputed the metadata digest, and verified
+its trace count and scheduled-position budget. W&B marks the final run finished
+with all 472 loss rows, indices 0–471 without gaps, and the expected final
+position count. The earlier 31,623-arm tracker gap remains documented above;
+its native endpoint is valid.
+
+Final selection receipt: `s3://marin-rno2a/marin/experiments/sftscale134/sftscale134/train/94334/2026.12.12.1/selected.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fsftscale134%2Ftrain%2F94334%2F2026.12.12.1%2Fselected.json)).
+
+The temporary 136-H100 ceiling has ended; the limit is again 128. Registered
+and submitted `/benfeuer/sftscale134-export-n94334-v1` at 13:27:44 UTC on
+`cw-rno2a`: eight H100s, 32 CPUs, 128 GiB RAM and 32 GiB disk, interactive,
+with no job deadline. It uses the unchanged training source
+`f84f16085453ab1adcc1efedcd5d8d2c3e5ca26c`, permanent step 472 and destination
+`s3://marin-rno2a/marin/experiments/sftscale134/exports/n94334-v1/hf`.
+Export completion and manifest validation remain pending. The first four HF
+exports are already verified. Matched Harbor evaluations and the scaling fit
+remain pending; training-loss reductions are not agentic quality results.
+
 ## Final decision
 
-Pending training, matched Harbor evaluation and final fit. No scaling result
-is claimed from existing OT-Agent or historical Snowball scores.
+Training is complete. Matched Harbor evaluation and the final fit remain
+pending. No scaling result is claimed from existing OT-Agent or historical
+Snowball scores.
