@@ -48,7 +48,9 @@ def fit(scores: np.ndarray, traces: tuple[int, ...]) -> dict:
     }
 
 
-def analyze(rows: list[Trial], cohorts: dict[str, list[str]]) -> dict:
+def analyze(rows: list[Trial], cohorts: dict[str, list[str]], *, min_coverage: float = 1.0) -> dict:
+    if not 0 < min_coverage <= 1:
+        raise ValueError("Minimum coverage must be in (0, 1]")
     by_benchmark = defaultdict(dict)
     for row in rows:
         if row.benchmark not in cohorts or row.task_id not in cohorts[row.benchmark]:
@@ -77,6 +79,7 @@ def analyze(rows: list[Trial], cohorts: dict[str, list[str]]) -> dict:
         rng = np.random.default_rng(134)
         draws = rng.integers(0, len(tasks), size=(BOOTSTRAPS, len(tasks)))
         points = {}
+        boot_means = []
         for i, traces in enumerate(SIZES):
             observed = scores[i]
             count = int(np.isfinite(observed).sum())
@@ -89,29 +92,44 @@ def analyze(rows: list[Trial], cohorts: dict[str, list[str]]) -> dict:
                 "conditional_mean": float(np.nanmean(observed)) if count else None,
                 "assigned_mean_bounds": bounds,
             }
-            if np.isfinite(observed).all():
-                means = observed.mean(axis=1)[draws].mean(axis=1)
-                point["task_bootstrap_ci95"] = np.quantile(means, [0.025, 0.975]).tolist()
+            if count / expected >= min_coverage:
+                sampled_count = np.isfinite(observed).sum(axis=1)[draws].sum(axis=1)
+                sampled_sum = np.nansum(observed, axis=1)[draws].sum(axis=1)
+                means = np.divide(sampled_sum, sampled_count, out=np.full(BOOTSTRAPS, np.nan), where=sampled_count > 0)
+                point["task_bootstrap_ci95"] = np.nanquantile(means, [0.025, 0.975]).tolist()
+                boot_means.append(means)
             points[str(traces)] = point
-        result: dict = {"points": points, "complete": complete, "ot_agent_reference_slopes": OT_SLOPES.get(benchmark)}
-        if complete:
-            means = scores.mean(axis=(1, 2))
-            result["fit"] = fit(means[1:], SIZES[1:])
-            task_means = scores[1:].mean(axis=2)
-            boot_means = task_means[:, draws].mean(axis=2).T
+        eligible = len(boot_means) == len(SIZES)
+        result: dict = {
+            "points": points,
+            "complete": complete,
+            "eligible": eligible,
+            "ot_agent_reference_slopes": OT_SLOPES.get(benchmark),
+        }
+        if eligible:
+            means = np.asarray([points[str(n)]["conditional_mean"] for n in SIZES[1:]])
+            result["fit"] = fit(means, SIZES[1:])
             x = np.log10(np.asarray(SIZES[1:], dtype=float))
             centered = x - x.mean()
-            slopes = 100 * (boot_means @ centered) / np.sum(centered**2)
-            ci = np.quantile(slopes, [0.025, 0.975]).tolist()
+            weights = 100 * centered / np.sum(centered**2)
+            slopes = np.stack(boot_means[1:], axis=1) @ weights
+            ci = np.nanquantile(slopes, [0.025, 0.975]).tolist()
             result["fit"]["slope_task_bootstrap_ci95"] = ci
+            bounds = np.asarray([points[str(n)]["assigned_mean_bounds"] for n in SIZES[1:]])
+            weighted_bounds = weights[:, None] * bounds
+            result["fit"]["assigned_slope_bounds_pp_per_decade"] = [
+                float(weighted_bounds.min(axis=1).sum()),
+                float(weighted_bounds.max(axis=1).sum()),
+            ]
             strong = ci[0] > 0 and result["fit"]["r_squared"] is not None and result["fit"]["r_squared"] >= 0.9
             strong = strong and result["fit"]["leave_one_size_out_rmse_pp"] <= 5
             result["decision"] = "strong within-size replication" if strong else "strong replication criteria not met"
         else:
-            result["decision"] = "inconclusive: incomplete grid or infrastructure absences"
+            result["decision"] = "inconclusive: coverage below the required threshold"
         results[benchmark] = result
     return {
         "benchmarks": results,
+        "min_coverage": min_coverage,
         "bootstrap": {
             "unit": "task, paired across sizes; all three repetitions stay together",
             "draws": BOOTSTRAPS,
@@ -120,6 +138,7 @@ def analyze(rows: list[Trial], cohorts: dict[str, list[str]]) -> dict:
         "scope": "one Snowball model size, one training seed, one pinned Terminus-2 harness",
         "limitations": (
             "CIs omit training-seed and training-subset variation. "
+            "Estimates use scored trials. Selective missingness can move the fit within the assigned-trial bounds. "
             "OT-Agent references average checkpoints; this series evaluates fixed endpoints."
         ),
     }
@@ -130,7 +149,8 @@ if __name__ == "__main__":
     parser.add_argument("trials", type=Path)
     parser.add_argument("--cohorts", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--min-coverage", type=float, default=1.0)
     args = parser.parse_args()
     trials = [Trial(**json.loads(line)) for line in args.trials.read_text().splitlines() if line.strip()]
-    report = analyze(trials, json.loads(args.cohorts.read_text()))
+    report = analyze(trials, json.loads(args.cohorts.read_text()), min_coverage=args.min_coverage)
     args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")

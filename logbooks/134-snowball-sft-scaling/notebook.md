@@ -1389,6 +1389,56 @@ uv run iris --cluster marin job run --target-cluster cw-rno2a \
   --traces 0 --benchmarks swe100 tb2 aime --recovery-id v1 --mode recover
 ```
 
+### 2026-12-13 14:25 UTC — User amends evaluation scheduling and sealing
+
+The user authorized parallel BATCH evaluations outside the interactive GPU
+allocation. Submit the first model and widen when Iris picks it up. The
+frozen model, Harbor policy, declarative Daytona builds, and EVAL organization
+remain the evaluation inputs. At each inspection, record EVAL vCPU usage
+against the account owner's recorded 2,500-vCPU limit.
+
+The user also authorized sealing at 90% scored coverage. Apply the threshold
+to each benchmark's assigned trials. Harbor agent timeouts and context-length
+errors retain the verifier verdict, or score zero when there is no verifier
+result. Infrastructure and unclassified errors remain absent. Agent setup
+and verifier timeouts are infrastructure under the [Marin eval policy](https://github.com/marin-community/marin/issues/10197).
+The partial-grid fit uses scored trials with a paired task bootstrap that
+resamples the missingness pattern alongside task scores. Report assigned-trial
+mean and slope bounds so the effect of missing outcomes is visible. The
+original slope, R² and leave-one-size-out decision thresholds still apply.
+
+Iris picked up the n1000 BATCH root after acceptance at 14:17:07 UTC. The four
+remaining BATCH roots were registered and accepted at 14:17:52–55 UTC. All
+five serving workers were running by 14:20 UTC, for 40 H100s in BATCH. Each
+root is `/benfeuer/sftscale134-eval-nN-batch-v1`. The [batch launcher](batch_evaluation.py)
+replaces only the priority expression in memory for the serving children.
+The root CLI also uses `--priority batch --timeout 0`, with the remaining
+flags from the frozen `launch.sh evaluate` entry point. Invoke the launcher
+as `python -c "$batch_program" --traces N` from clean source `7381bea8a6`,
+tree `c609798c9a`, loading the external program before changing directories.
+The launch payload used the code beginning at `from pathlib import Path`,
+before the archive header and docstring were added. EVAL inventory showed
+1/2,500 vCPU in the 14:17, 14:20, and 14:22 UTC inspections during startup.
+
+The [baseline seal](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fevals%2Fseals-v1%2Fn0.json)
+was written at 14:20:39 UTC to `s3://marin-rno2a/marin/experiments/sftscale134/evals/seals-v1/n0.json`.
+The seal used original result timestamps and the original backups to reconcile
+all 1,116 first-pass results. It stores scores, trial source paths and digests,
+plus the validated task locks. The later recovery verdicts were excluded.
+
+| Benchmark | Scored / assigned | Scored coverage | Agent timeout zeros | Context-length zeros |
+| --- | ---: | ---: | ---: | ---: |
+| SWE-100 | 297 / 300 | 99.00% | 23 | 0 |
+| Terminal Bench | 250 / 267 | 93.63% | 103 | 0 |
+| BFCL | 369 / 369 | 100.00% | 0 | 0 |
+| AIME | 179 / 180 | 99.44% | 12 | 0 |
+
+Every timeout zero in the seal had a verifier record. One SWE and one
+Terminal Bench agent timeout kept nonzero verifier verdicts. The 21 absent
+outcomes include the unknown Terminal Bench connection error. The first-pass
+seal was independently re-read and verified before stopping the superseded
+recovery using `iris-cancel-own`. Its two serving children also terminated.
+
 ## Final decision
 
 Training and HF exports are complete. Matched Harbor evaluation and the final fit remain

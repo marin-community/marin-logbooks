@@ -15,10 +15,10 @@ LABELS = {"swe100": "SWE-100", "tb2": "Terminal-Bench 2.0", "bfcl": "BFCL", "aim
 
 
 def scaling_figure(report: dict) -> Figure:
-    """Plot complete means, task confidence intervals and positive-size fits."""
+    """Plot sealed means, task confidence intervals and positive-size fits."""
     benchmarks = report["benchmarks"]
-    if any(not benchmarks[name]["complete"] for name in LABELS):
-        raise ValueError("A scaling figure requires the complete frozen trial grid")
+    if any("fit" not in benchmarks[name] for name in LABELS):
+        raise ValueError("A scaling figure requires a fit for every benchmark")
     figure = Figure(figsize=(11, 9))
     FigureCanvasAgg(figure)
     axes = figure.subplots(2, 2).ravel()
@@ -29,15 +29,8 @@ def scaling_figure(report: dict) -> Figure:
         points = result["points"]
         means = 100 * np.asarray([points[str(n)]["conditional_mean"] for n in sizes])
         intervals = 100 * np.asarray([points[str(n)]["task_bootstrap_ci95"] for n in sizes])
-        axis.errorbar(
-            sizes,
-            means,
-            yerr=np.stack((means - intervals[:, 0], intervals[:, 1] - means)),
-            fmt="o",
-            capsize=4,
-            color="#1668a6",
-            label="SFT mean and 95% task CI",
-        )
+        axis.vlines(sizes, intervals[:, 0], intervals[:, 1], color="#1668a6")
+        axis.plot(sizes, means, "o", color="#1668a6", label="SFT mean and 95% task CI")
         base = points["0"]
         axis.axhline(100 * base["conditional_mean"], color="#c77b19", linestyle=":", label="0-trace base")
         axis.axhspan(*[100 * x for x in base["task_bootstrap_ci95"]], color="#c77b19", alpha=0.12)
@@ -64,7 +57,7 @@ def scaling_figure(report: dict) -> Figure:
     figure.text(
         0.5,
         0.012,
-        "Task bootstrap keeps repetitions together; CIs omit training-seed variation.\n"
+        "Means and paired task CIs use scored trials. CIs omit training-seed variation.\n"
         "The base is excluded from regression. LOO holds out one training size at a time.",
         ha="center",
         fontsize=8,
