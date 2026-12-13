@@ -130,6 +130,11 @@ case "$stage" in
       --description 'Seal matched September Harbor SWE results and bootstrap pass@1 and pass@8' \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/phase2_scores.py"
     ;;
+  phase3-stage-data)
+    uv run iris "${common[@]}" --job-name sftscale134-phase3-stage-data-v1 --tracking-category data-processing \
+      --description 'Stage and inventory the seven pinned non-AAI DeepSeek Synthetic splits in Reno' \
+      --cpu 4 --memory 16GB --disk 32GB --extra cpu -- python "$lane/phase3_inputs.py"
+    ;;
   daytona-declarative)
     uv run iris "${common[@]}" --job-name sftscale134-metadata-daytona-declarative-v1 --tracking-category development \
       --description 'Verify frozen task pins and one declarative Daytona sandbox without model serving' \

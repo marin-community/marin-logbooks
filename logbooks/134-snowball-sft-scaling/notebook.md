@@ -1584,8 +1584,75 @@ running with zero failures and zero preemptions at 15:19:27 UTC. At the
 step 0 and 0.680221 on step 2. These are startup measurements for the
 292-update run. [W&B run](https://wandb.ai/nyu-dice-lab/snowball-sft-scaling/runs/sftscale134-phase2-snowball-0921-v1)
 
+### 2026-12-13 15:25 UTC — Phase 3 DeepSeek Synthetic trace scaling
+
+Phase 3 tests the December Mochi LoRA study's synthetic data on the lane's
+10-05 Snowball initializer and fixed Exp1 MuonH SFT recipe. The published
+Mochi result used step 393491 with 6B and 6B+2B LoRA checkpoints. It provides
+the source and evaluation protocol for this experiment. The controlled
+comparison varies the number of traces on Snowball and measures the frozen
+10-05 baseline separately. [Mochi adapter card](https://huggingface.co/ricdomolm/mochi-sft-lora/blob/a11a92253c2ad8855edb2166d30e0019b756275a/README.md)
+
+The source is `ricdomolm/deepseek-synthetic@68135eb233746d430197a9cc2da295a4e4409857`.
+Its card identifies DeepSeek V4.1 Flash as the teacher, declares CC BY-NC 4.0,
+and specifies non-commercial academic research use. Third-party source
+material retains its own terms. The card and author follow-up identify the
+first seven splits as the AAII-targeting tranche. Regional staging is
+limited to the seven additional splits below. [Pinned data card](https://huggingface.co/datasets/ricdomolm/deepseek-synthetic/blob/68135eb233746d430197a9cc2da295a4e4409857/README.md), [generation code](https://github.com/rdolmedo/synth-data/tree/d1498ae96e77276766eb06f653e2a4a7b3d4d9ef), [Marin evaluation policy](https://github.com/marin-community/marin/issues/10197)
+
+| Split | Seed benchmark | AAII tranche | Phase 3 use |
+| --- | --- | --- | --- |
+| `gdpval` | GDPval | Yes | Excluded |
+| `gdp_pdf` | GDP.pdf | Yes | Excluded |
+| `critpt` | CritPt | Yes | Excluded |
+| `hle` | Humanity's Last Exam | Yes | Excluded |
+| `scicode` | SciCode | Yes | Excluded |
+| `tb_science_lite` | Terminal-Bench Science Lite | Yes | Excluded |
+| `terminal_bench` | Terminal-Bench 2.1 | Yes | Excluded |
+| `deepswe` | DeepSWE | No | Pooled series and comparison without the seven evaluation targets |
+| `swebench_pro` | SWE-bench Pro | No | Pooled series; target-aligned for SWE-bench Pro V2 |
+| `swebench_science` | SWE-bench Science | No | Pooled series; target-aligned for SWE-bench Science |
+| `paperbench` | PaperBench Code-Dev | No | Pooled series; target-aligned for PaperBench Code-Dev |
+| `imo_answerbench` | IMO-AnswerBench | No | Pooled series; target-aligned for IMO-AnswerBench |
+| `imo_proofbench` | IMO-ProofBench | No | Pooled series; target-aligned for IMO-ProofBench |
+| `healthbench` | HealthBench | No | Pooled series; target-aligned for HealthBench |
+
+Count a `trace_id` once, retaining its context windows and summaries together.
+Keep the loss weights and the response-budget cut semantics from the source.
+Use nested sizes 1,000, 3,162, 10,000, 31,623 and the largest eligible pooled
+size, with the measured counts recorded after ingestion. The proposed
+matched-dose comparison uses DeepSWE only at feasible common sizes, since it
+is the available additional split with a seed outside the evaluation panel.
+Report both rendered training tokens and trace counts. A contrast between
+the pooled and DeepSWE-only arms also changes source composition, so report
+it descriptively. Terminal-Bench 2.1 has no corresponding training split in
+either arm after the AAII exclusion. Repository, paper-date, and
+Olympiad overlap filters are claims from the source card. HealthBench's
+generator used aggregate test-set statistics and the card reports no
+item-level check. Treat targeted scores as evidence from this experiment and
+scope any generalization claims to the comparison data.
+
+The evaluation panel is Terminal-Bench 2.1, SWE-bench Pro V2, SWE-bench
+Science, PaperBench Code-Dev, IMO-AnswerBench, IMO-ProofBench, and HealthBench.
+Use the published Pi configuration for the agentic tasks, a 132,000-token
+context, the response-budget finish notice, and Qwen 3.8 27B where the
+grader needs a model. Resolve dataset, task, judge, and generation-budget
+pins from the released code and record deviations before scoring. The
+evaluation serving and Daytona provisioning changes required for the Reno
+port will be documented. Evaluation roots use BATCH priority, declarative
+builds in the Daytona EVAL org, and the existing 90% scored coverage rule.
+[Pinned evaluation code](https://github.com/rdolmedo/aai-open/tree/31f8d8475fda8559be711f5179efbbb3e3b3acb6)
+
+Phase 2 is already training on 128 interactive H100s. Start the Phase 3
+source inventory on CPU while the GPU allocation is occupied. The command
+after coordinator registration is
+`bash logbooks/134-snowball-sft-scaling/launch.sh phase3-stage-data`. The
+root requests four CPUs, 16 GiB RAM, and 32 GiB disk, with zero GPUs and no
+job deadline. Inputs and the metadata receipt stay in Reno at
+`s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1`.
+
 ## Final decision
 
 Phase 1 training and HF exports are complete. Its matched Harbor evaluation
 and final fit remain pending. Phase 2 training is running on its verified
-regional inputs. Phase 2 scores remain pending.
+regional inputs. Phase 3 is preparing its policy-eligible source in Reno.
