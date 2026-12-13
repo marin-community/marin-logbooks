@@ -1211,6 +1211,43 @@ coverage, not a full-node measurement. Keep the 192 GiB per-node request.
 The temporary 136-H100 ceiling remains in effect until this training arm
 finishes, then returns to 128.
 
+### 2026-12-13 11:38 UTC — Monitoring restored; preserve unknown trial
+
+The local Cloudflare Access cache expired at about 10:06 UTC, ending the
+three Iris wait clients. Those client authentication failures did not establish
+job failure. Independent W&B history continued to advance during the gap.
+Authenticated Iris reads succeeded again at 11:13 UTC; the existing baseline
+and all 16 training tasks were running, with no failures or preemptions.
+Reattached official waits without resubmitting either root.
+
+The recovery SFT committed permanent step 300 at 09:39:12 UTC. Native progress
+reached 390/472 at 11:37:00 UTC, with loss 0.0252 and about 78 seconds/update.
+The endpoint and all-SFT milestone remain pending.
+
+At 11:37:49 UTC, baseline Terminal Bench has 264/267 authoritative result
+files, 248 with verifier outputs; SWE remains 297/300 scored, and the two
+controls have not started. These are coverage observations, not aggregate
+quality scores. A read-only canonical recovery plan at 11:16 UTC identified
+three known unscored SWE trials and, among the then-existing Terminal Bench
+results, 14 eligible unscored trials plus one preserved unknown.
+
+The unknown trial, `bn-fit-modify__UFdLjFE`, records `ConnectionError`, cause
+`DaytonaValidationError`, category `unknown`, and permanent retry disposition.
+Daytona reported failure to resolve the sandbox container IP after three
+attempts. The result has a finish timestamp and trajectory completion marker,
+but no verifier result. The frozen error taxonomy leaves it unscored, and
+canonical resume retains it. This message does not by itself establish whether
+the underlying sandbox failure was outside the agent's control. Preserve the
+original result; do not force a zero or silently change the taxonomy. Two
+`VerifierTimeoutError` results are also unscored under the frozen taxonomy,
+which differs from its treatment of `AgentTimeoutError`.
+
+The completed SWE record independently confirms the intended base location,
+tokenizer revision, source `7381bea8a6`, Harbor tree `c609798c9a`, TP1/DP8
+serving, and 65,536-token context. Keep the immutable v7 execution workspace
+for every model point. No recovery root or later model evaluation has been
+submitted; full baseline coverage and the scaling fit remain pending.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
