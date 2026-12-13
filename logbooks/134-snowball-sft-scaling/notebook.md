@@ -998,6 +998,27 @@ key and standard narrow egress rules. Submit the registered baseline v7 only
 after this real-account probe succeeds, and freeze one clean execution tree for
 all six scored model points.
 
+The qualification root succeeded. At 05:39:38 UTC it verified the unchanged
+AIME 60 / BFCL 123 / SWE 100 / TB 89 receipts; at 05:39:55 it reported
+`bfcl-irrelevance-103`, `image_build=declarative`, command exit 0, and a closed
+sandbox. The registered baseline `/benfeuer/sftscale134-eval-n0-v7` was then
+accepted at 05:41:08 UTC. Its root, broker and one eight-H100 worker are running
+at the initial check. Actual scored trials are not yet confirmed.
+
+All six valid model evaluations are pinned to the clean detached execution
+checkout `/Users/benfeuer/Documents/marin-worktrees/sftscale134-eval-v7`, commit
+`7381bea8a6d357698430aaffafb58c6de81ccb2e`, tracked tree `c609798c9a`.
+Launch every subsequent `launch.sh evaluate N` from that unchanged checkout;
+notebook updates remain on the research branch. The earlier execution trees
+preserve failed attempts only. The baseline uses the existing direct private
+endpoint selector; all model and agent settings remain frozen.
+
+After the old cached snapshots crossed the one-hour threshold, inventory and
+purge preview identified 45 stale, unreferenced targets. Canonical deletion
+revalidated them; a later inventory confirms every target is absent. The 14
+unclassified error entries and 16 provider-owned general entries remain. This
+cleanup is independent of the new snapshot-free evaluation mode.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
