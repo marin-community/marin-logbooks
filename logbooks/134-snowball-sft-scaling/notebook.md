@@ -805,6 +805,31 @@ Their full sampled CPU host peaks are 312001, 310822 and 309537 MiB, all below
 loss 0.23702469 and 78.490 seconds/update at 03:51:25 UTC. No quality scores or
 final fit are available yet.
 
+### 2026-12-13 04:08 UTC — Serving fixed; bind the Harbor credential alias
+
+Baseline v4 passed serving startup and reached the Harbor executor, confirming
+the isolated-runtime correction in the full pipeline. It stopped before trials
+at 04:00:27 UTC with `KeyError: DAYTONA_API_KEY`. The named root received the
+verified eval key as `DAYTONA_EVAL_API_KEY`, but this experiment calls
+`run_evaluation_group` directly. The normal `launch_group` path resolves the
+batch's secret aliases before submission; the direct root must supply the
+adapter's `DAYTONA_API_KEY` alias too.
+
+Bind both required names explicitly to the same established, repeatedly verified
+eval-org key. No key is minted, changed or printed. Before opening serving,
+require every name in `batch.secret_env`, so a missing binding fails on the CPU
+coordinator. Keep model/generation/task/agent/scoring pins unchanged and use new
+evaluation roots `-v5`. All previous serving children are killed before the next
+single eight-H100 server starts.
+
+Harbor runtime identity includes the full tracked launch tree. Baseline v4 used
+commit 53afa5d15fe4a86fc78f11a978134ee2774be700, tree `f437f37d7b`; a detached
+worktree preserves that failed execution. Since no trial has scored yet, pin a
+new clean execution worktree at the published credential-binding fix for
+baseline v5 and every subsequent model point. Notebook edits stay on the
+research branch and must not change that execution tree. Record its exact
+commit and tree after publication. There is still no quality result or fit.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result

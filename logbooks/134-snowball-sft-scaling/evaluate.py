@@ -14,6 +14,7 @@ from marin.evaluation.hardware import Platform
 from marin.evaluation.model_config import load_model_config
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
+from rigging.secrets import require_secret
 
 from experiments.evaluation.evals import HarborDefinition
 from experiments.evaluation.launch import LaunchSpec, prepare_evaluation_batch, run_evaluation_group
@@ -46,6 +47,8 @@ def evaluate(traces: int) -> None:
         tags=JobTags(category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"),
     )
     batch = prepare_evaluation_batch(spec)
+    for name in batch.secret_env:
+        require_secret(name)
     run_evaluation_group(batch)
     receipt = {
         "traces": traces,
