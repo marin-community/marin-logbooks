@@ -16,6 +16,8 @@ retry:
 environment:
   type: daytona
   delete: true
+  kwargs:
+    image_build: declarative
 agents:
 - name: terminus-2
   kwargs:

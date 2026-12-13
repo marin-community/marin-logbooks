@@ -4,7 +4,7 @@
 # Register the exact root name and resources with the coordinator before each invocation.
 set -euo pipefail
 
-stage=${1:?stage: prepare|import|tokenize|smoke|train|train-series|export|export-cpu|evaluate|analyze|metadata-shared|metadata-isolated}
+stage=${1:?stage: prepare|import|tokenize|smoke|train|train-series|export|export-cpu|evaluate|analyze|metadata-shared|metadata-isolated|daytona-declarative}
 traces=${2:-1000}
 lane=logbooks/134-snowball-sft-scaling
 prefix=s3://marin-rno2a/marin/experiments/sftscale134
@@ -75,6 +75,16 @@ case "$stage" in
     uv run iris "${common[@]}" --job-name sftscale134-analyze-v1 --tracking-category evaluation \
       --description 'Validate all runtime task locks and fit the Snowball SFT scaling curves' \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/collect.py"
+    ;;
+  daytona-declarative)
+    uv run iris "${common[@]}" --job-name sftscale134-metadata-daytona-declarative-v1 --tracking-category development \
+      --description 'Verify frozen task pins and one declarative Daytona sandbox without model serving' \
+      --secret DAYTONA_EVAL_API_KEY secret:DAYTONA_API_KEY \
+      --secret DAYTONA_API_KEY secret:DAYTONA_API_KEY \
+      --egress-allow app.daytona.io --egress-allow '*.app.daytona.io' \
+      --egress-allow s3.us-east-1.amazonaws.com:443 \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
+      -- python -c 'import os, subprocess; from marin.evaluation.harbor.driver_config import harbor_runtime_command; subprocess.run(harbor_runtime_command("logbooks/134-snowball-sft-scaling/daytona_probe.py"), check=True, env={**os.environ, "PYTHONPATH": "lib/marin/src:."})'
     ;;
   metadata-shared|metadata-isolated)
     runtime_mode=${stage#metadata-}

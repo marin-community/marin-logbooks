@@ -969,6 +969,35 @@ type and the temporary `capability_origin=None` experiment selection from
 launched a GPU evaluation. Public capability URLs remain available to other
 callers, and no shared inference or edge-access behavior changes.
 
+### 2026-12-13 05:35 UTC — Use the existing snapshot-free provisioning mode
+
+Further inspection found `DaytonaImageBuild.DECLARATIVE` in the existing
+Shellbox backend. Its creation branch uses `CreateSandboxFromImageParams`
+instead of `ensure_snapshot` / `CreateSandboxFromSnapshotParams`: it builds
+the same task image for each sandbox without retaining a named snapshot.
+The Harbor adapter forwards `environment.kwargs.image_build` into that factory.
+The eval-account operations guide permits declarative builds. This removes the
+snapshot-capacity dependency; no quota increase or cohort partition is needed.
+The earlier quota-choice question is obsolete.
+
+Set `image_build: declarative` explicitly in all four canonical Harbor policies.
+This is a provisioning detail: preserve all task contents, cohort membership,
+three trials per task, agent source, model, tokenization, generation settings,
+resources and scoring. The unchanged frozen task receipts will be checked again
+before scoring. Do not change the error taxonomy or retry unknown outcomes.
+
+Register a zero-GPU qualification root,
+`/benfeuer/sftscale134-metadata-daytona-declarative-v1`, before submission:
+four CPU cores, 8 GiB RAM, 16 GiB disk, interactive in cw-rno2a, no job timeout,
+plus one frozen BFCL sandbox within the existing 4-CPU/8-GiB/10-GiB limits.
+`daytona_probe.py` checks every frozen task receipt, starts the first pinned
+BFCL environment using the canonical factory, executes a fixed marker command,
+and closes its sandbox. It performs no model inference and produces no benchmark
+score. Run it through the isolated Harbor helper with the same established eval
+key and standard narrow egress rules. Submit the registered baseline v7 only
+after this real-account probe succeeds, and freeze one clean execution tree for
+all six scored model points.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
