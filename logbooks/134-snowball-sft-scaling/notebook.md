@@ -1248,6 +1248,34 @@ serving, and 65,536-token context. Keep the immutable v7 execution workspace
 for every model point. No recovery root or later model evaluation has been
 submitted; full baseline coverage and the scaling fit remain pending.
 
+### 2026-12-13 12:42 UTC — Preserve evidence when recovery remains incomplete
+
+Baseline Terminal Bench now records `infra_failed`, with all 267 assignments
+attempted and 250 scored. Its one unknown `ConnectionError` independently
+fails the canonical evaluator gate. The other 16 outcomes remain unscored.
+The BFCL control succeeded with all 369 assignments scored; AIME is running.
+The two final Terminal Bench assignments were `build-pov-ray`, whose frozen
+task permits 12,000 seconds each for agent work and verification. No task
+limit or campaign watchdog was changed.
+
+Updated the external recovery wrapper to persist receipt links to newly
+written records and its coverage audit even when the shared batch fails.
+The batch exception still propagates. Missing new records retain their prior
+receipt links, and an incomplete grid cannot become a successful recovery.
+This keeps evidence of any recovered work when the preserved unknown result
+continues to fail the evaluator. The matched Harbor tree and scoring rules
+remain unchanged.
+
+The updated command-string SHA256 is
+`d11443713ee21bdfab0cc980d8a381f13755231c6be098a60489d3244bd7ee18`.
+Required lint and type checks pass. Its read-only regional plan also passes:
+SWE has 300 found, 297 scored and three known unscored trials; Terminal Bench
+has 267 found, 250 scored, 16 eligible unscored trials and one preserved
+unknown. All four task-cohort pins and the canonical resume identity validate.
+No recovery root was submitted or trial archive changed. The failure-path
+receipt writes await verification during an actual recovery after the current
+baseline and serving children stop.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result

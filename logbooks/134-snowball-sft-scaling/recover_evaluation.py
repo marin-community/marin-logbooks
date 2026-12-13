@@ -176,28 +176,34 @@ def recover(traces: int, benchmarks: list[str], recovery_id: str, mode: str) -> 
         )
     )
     (audit_root / "orchestration.py").write_text(program)
-    run_evaluation_group(batch)
-    receipt_path = StoragePath(RECORDS) / f"receipts/n{traces}.json"
-    receipt = (
-        json.loads(receipt_path.read_text())
-        if receipt_path.exists()
-        else {
-            "traces": traces,
-            "group_id": original.group_id,
-            "records": {
-                name: f"{RECORDS}/{evaluation.identity.run_id}/record.json"
-                for name, evaluation in original_by_name.items()
-            },
-        }
-    )
-    for evaluation in batch.evaluations:
-        receipt["records"][evaluation.identity.eval_ref.name] = f"{RECORDS}/{evaluation.identity.run_id}/record.json"
-    receipt.setdefault("recoveries", []).append(
-        {"group_id": group_id, "benchmarks": benchmarks, "runtime": RUNTIME, "orchestration_sha256": program_sha256}
-    )
-    receipt_path.write_text(json.dumps(receipt, indent=2))
-    after, _ = trial_inventory(batch)
-    (audit_root / "completion.json").write_text(json.dumps(after, indent=2))
+    try:
+        run_evaluation_group(batch)
+    finally:
+        # A preserved unknown result can fail the batch after other trials recover.
+        # Keep the new records and coverage audit even when that failure propagates.
+        receipt_path = StoragePath(RECORDS) / f"receipts/n{traces}.json"
+        receipt = (
+            json.loads(receipt_path.read_text())
+            if receipt_path.exists()
+            else {
+                "traces": traces,
+                "group_id": original.group_id,
+                "records": {
+                    name: f"{RECORDS}/{evaluation.identity.run_id}/record.json"
+                    for name, evaluation in original_by_name.items()
+                },
+            }
+        )
+        for evaluation in batch.evaluations:
+            record_path = StoragePath(RECORDS) / evaluation.identity.run_id / "record.json"
+            if record_path.exists():
+                receipt["records"][evaluation.identity.eval_ref.name] = str(record_path)
+        receipt.setdefault("recoveries", []).append(
+            {"group_id": group_id, "benchmarks": benchmarks, "runtime": RUNTIME, "orchestration_sha256": program_sha256}
+        )
+        receipt_path.write_text(json.dumps(receipt, indent=2))
+        after, _ = trial_inventory(batch)
+        (audit_root / "completion.json").write_text(json.dumps(after, indent=2))
     if any(row["planned"] is None or row["found"] != row["planned"] or row["scored"] != row["planned"] for row in after):
         raise ValueError("Recovery has not produced a complete scoreable grid; inspect the preserved outcomes")
     LOGGER.info("Recovery complete: %s", json.dumps(after))
