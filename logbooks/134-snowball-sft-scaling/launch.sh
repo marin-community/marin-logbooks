@@ -86,6 +86,13 @@ case "$stage" in
       --description 'Stage the author-pinned Open-SWE-Traces v1.2 MiniSweAgent source into Reno S3' \
       --cpu 4 --memory 16GB --disk 32GB --extra cpu -- python "$lane/phase2_inputs.py" data
     ;;
+  phase2-prepare)
+    uv run iris "${common[@]}" --job-name sftscale134-phase2-prepare-v1 --tracking-category data-processing \
+      --description 'Select native teacher successes and failures and build the pinned September token cache' \
+      --cpu 8 --memory 32GB --disk 32GB --extra cpu \
+      -e MARIN_PREFIX "$prefix/phase2-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
+      -- python "$lane/phase2_prepare.py"
+    ;;
   daytona-declarative)
     uv run iris "${common[@]}" --job-name sftscale134-metadata-daytona-declarative-v1 --tracking-category development \
       --description 'Verify frozen task pins and one declarative Daytona sandbox without model serving' \

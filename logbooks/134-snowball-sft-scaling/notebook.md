@@ -1439,6 +1439,40 @@ outcomes include the unknown Terminal Bench connection error. The first-pass
 seal was independently re-read and verified before stopping the superseded
 recovery using `iris-cancel-own`. Its two serving children also terminated.
 
+### 2026-12-13 14:57 UTC — Phase 2 reconstruction and inputs
+
+The user authorized Phase 2 training alongside the Phase 1 BATCH evals and
+analysis. Phase 2 training uses the 128 interactive H100 envelope. Phase 1
+BATCH evals run under their separate allocation. Iris jobs have no deadline.
+
+The November 11 OT-Next planning notes report 19.3% to 62.8% pass@1 and
+48.4% to 79% pass@8 after four SFT epochs on the 09-21 base. Four epochs
+outperformed one, two, and eight at the tested budgets. Raw failed teacher
+traces helped most when the teacher never solved the task. One to three
+samples per task performed similarly at a fixed token budget. The summary
+and follow-up discussions leave the headline run's exact mix, budget,
+optimizer overrides, checkpoint, and evaluation manifest unresolved.
+[OT-Next evidence summary](https://github.com/marin-community/marin-logbooks/issues/133)
+
+| Setting | Phase 2 pin and provenance |
+| --- | --- |
+| Base | `open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21@fe666478454e79fe6027a0bab0388d9abd68f51a`, OpenMDW-1.1. The published release matches the reported base date. [Checkpoint and tokenizer](https://huggingface.co/open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21/tree/fe666478454e79fe6027a0bab0388d9abd68f51a) |
+| Teacher and trace source | The historical native stage `openswe_native_v12_g0921` pins `nvidia/Open-SWE-Traces@e192b26a43b8d09f156eeee781aef8e6bd5108ba` and Qwen3.8-27B xhigh MiniSweAgent traces. Use both `scale-swe` and `swe-rebench-v2`, 44 source shards, CC BY 4.0. The planning notes also mention a v2.0 teacher without a recovered link to the headline mix. [Native stage](https://github.com/hrshtv/marin/blob/ea35c4d46295aae0b0405a4028a303fae4562bc6/experiments/june_tpu_67b_a2b/moe/vista_snowball_chat.py#L974-L996), [dataset card](https://huggingface.co/datasets/nvidia/Open-SWE-Traces/blob/e192b26a43b8d09f156eeee781aef8e6bd5108ba/README.md) |
+| Mix and budget | Reconstruct the historical stage's documented 11,961-row U/4 arm size with seed 0 and one trace per task. Target 5,981 successes and 5,980 failures, prioritizing tasks with zero successes in the observed teacher pool. Exclude unscored rollouts, all 500 SWE-bench Verified IDs, and source IDs in the pinned Marin trace audit. Preserve the 09-21 template, native parallel tool calls and raw observations. The mix and resulting token budget are reconstruction choices. [Selection code](phase2_prepare.py), [Verified source](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified/tree/c104f840cc67f8b6eec6f759ebc8b2693d585d4a), [trace audit](https://huggingface.co/datasets/Min-Li/marin-sft-data-audit/tree/fb186cd8902777e24cb4c433398aaec9af0ecd6b) |
+| Schedule | Four reported epochs, batch 64, 131,072 context, seed 0, assistant-token loss, BF16 compute and FP32 parameters. Size one nominal epoch as `ceil(eligible_cache_tokens / (64 * 131072))` using the historical formula. Drop over-context documents whole and measure the eligible token count. AdamH uses the native stage defaults of 5e-6 for both learning rates, betas 0.9/0.95, epsilon 1e-8, clipping at 1.0, cosine with 3% warmup and 10% floor, zero weight decay. The headline run's environment overrides remain unknown. [Historical stage and epoch calculation](https://github.com/hrshtv/marin/blob/ea35c4d46295aae0b0405a4028a303fae4562bc6/experiments/june_tpu_67b_a2b/moe/vista_snowball_chat.py#L1165-L1189), [optimizer and precision defaults](https://github.com/hrshtv/marin/blob/ea35c4d46295aae0b0405a4028a303fae4562bc6/experiments/june_tpu_67b_a2b/moe/snowball_chat_recipe.py#L56-L98) |
+| Evaluation evidence | The closest published October protocol uses Harbor MiniSweAgent, a fixed random 100 SWE-bench Verified tasks, eight attempts per task, temperature 1, and a corrected verifier that removes only test-patch paths. It reports 19.3% / 46.0% at base. November's exact cohort, seed list, harness revision, generation limit, and trial timeout remain unknown. [October evaluation](https://hrshtv.github.io/blog/plateau-dropping/) |
+
+Registered and submitted the 09-21 base staging root
+`/benfeuer/sftscale134-phase2-stage-base-v1` at 14:49:23 UTC from source
+`974ac0b4c0152a21a82d139048d0922773fb05f2`. Registered and submitted the
+teacher staging root `/benfeuer/sftscale134-phase2-stage-data-v1` at 14:54:51
+UTC from source `4c470becd6d2d5ace3dd37bbb9cf63801e0997ae`. The teacher
+staging root succeeded after publishing its 44-shard receipt. Each root runs
+one 4-vCPU, 16-GiB CPU task, interactive in cw-rno2a with 32 GiB disk and no
+deadline. The commands after registration are `bash logbooks/134-snowball-sft-scaling/launch.sh phase2-stage-base`
+and the same launcher with `phase2-stage-data`. Inputs go directly to
+`s3://marin-rno2a/marin/experiments/sftscale134/phase2-v1`.
+
 ## Final decision
 
 Training and HF exports are complete. Matched Harbor evaluation and the final fit remain
