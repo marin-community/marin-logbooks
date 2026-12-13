@@ -93,6 +93,20 @@ case "$stage" in
       -e MARIN_PREFIX "$prefix/phase2-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
       -- python "$lane/phase2_prepare.py"
     ;;
+  phase2-import)
+    uv run iris "${common[@]}" --job-name sftscale134-phase2-import-v1 --tracking-category data-processing \
+      --description 'Import the pinned September base and verify HF/native tensor parity' \
+      --gpu H100x8 --cpu 32 --memory 128GB --disk 32GB --extra gpu \
+      -- python "$lane/phase2_train.py" import
+    ;;
+  phase2-train)
+    source_revision=${2:?full published source commit SHA}
+    uv run iris "${common[@]}" --job-name sftscale134-phase2-train-v1 --tracking-category sft \
+      --description 'Four nominal epochs of native MiniSweAgent SFT from the September Snowball base' \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
+      -e MARIN_PREFIX "$prefix/phase2-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
+      -e IRIS_PORT_JAX 32741 -- python "$lane/phase2_train.py" train --source-revision "$source_revision"
+    ;;
   daytona-declarative)
     uv run iris "${common[@]}" --job-name sftscale134-metadata-daytona-declarative-v1 --tracking-category development \
       --description 'Verify frozen task pins and one declarative Daytona sandbox without model serving' \

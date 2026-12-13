@@ -778,8 +778,8 @@ def scale_special_token_updates(updates: Transformer, token_ids: tuple[int, ...]
     )
 
 
-def initialize_snowball_sft(state: GrugTrainState, checkpoint: str, mesh: Mesh) -> GrugTrainState:
-    """Load all 10/05 SFT weights and retain the existing chat-token output columns."""
+def initialize_snowball_sft(state: GrugTrainState, checkpoint: str, mesh: Mesh, mp: jmp.Policy) -> GrugTrainState:
+    """Load Snowball SFT weights at the configured parameter precision."""
     shared = state.params.stacked_blocks.stacked.shared
     if shared is None or len(shared) != 1:
         raise ValueError("The Snowball base has exactly one shared expert")
@@ -788,10 +788,12 @@ def initialize_snowball_sft(state: GrugTrainState, checkpoint: str, mesh: Mesh) 
     loaded = init_weights_only_from_checkpoint(
         legacy_state, checkpoint, mesh=mesh, allow_partial=False, additional_weight_fields=("pending_qb_betas",)
     )
-    params = eqx.tree_at(
-        lambda model: model.stacked_blocks.stacked.shared,
-        loaded.params,
-        (loaded.params.stacked_blocks.stacked.shared,),
+    params = mp.cast_to_param(
+        eqx.tree_at(
+            lambda model: model.stacked_blocks.stacked.shared,
+            loaded.params,
+            (loaded.params.stacked_blocks.stacked.shared,),
+        )
     )
     return dataclasses.replace(loaded, params=params, ema_params=params if state.ema_params is not None else None)
 
@@ -1268,7 +1270,7 @@ def _run_grug_local(config: GrugRunConfig) -> None:
             if int(state.step) == 0:
                 if trainer.initialize_from is None:
                     raise ValueError("Snowball SFT requires an explicit base checkpoint")
-                state = initialize_snowball_sft(state, trainer.initialize_from, mesh)
+                state = initialize_snowball_sft(state, trainer.initialize_from, mesh, trainer.mp)
         dump_grug_state_sharding_run_artifact(
             state,
             log_dir=trainer.log_dir,

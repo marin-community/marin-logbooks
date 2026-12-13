@@ -1473,6 +1473,31 @@ deadline. The commands after registration are `bash logbooks/134-snowball-sft-sc
 and the same launcher with `phase2-stage-data`. Inputs go directly to
 `s3://marin-rno2a/marin/experiments/sftscale134/phase2-v1`.
 
+### 2026-12-13 15:01 UTC — Training configuration and mixture inventory
+
+The registered preparation root `/benfeuer/sftscale134-phase2-prepare-v1`
+started from `566db8ab49aa1985581adaaa133e877a897ed3d9`. Its launch command
+is `bash logbooks/134-snowball-sft-scaling/launch.sh phase2-prepare`. It read
+107,267 candidate trajectories (49,925 successful, 46,670 failed, 10,672
+unscored), found zero matching Verified task IDs, and matched 8,614 source IDs
+against the audit exclusions. The selected 5,981 successful and 5,980 failed
+trajectories cover distinct tasks. All selected failures are from tasks with
+no success in the pinned pool. The native chat template SHA-256 is
+`b3f20bc21498407f2815dd1a6c26150192926ccf04f6324ca40a1209bff7d1de`.
+These counts precede token-length filtering.
+
+The H100 port uses the tested Long Loop SFT runtime with 16 nodes of eight
+H100s, 64 vCPU, 192 GiB RAM and 500 GiB scratch per node, eight-way context
+parallelism, and four 16-example microbatches per optimizer update. The
+published Vista run used a different parallel mesh. Use capacity 2.0 from
+the nearby October Snowball recipe, freeze the imported router biases as
+the Long Loop SFT runtime does, and train the router projection under the
+native stage default. The port casts imported BF16 weights to FP32
+parameters at restore while retaining BF16 compute and no extra learning-rate
+multiplier for special tokens. Keep checkpoints at each nominal epoch. The
+training receipt records the measured token count, nominal update budget and
+scheduled passes through the packed rows. [H100 configuration](phase2_train.py)
+
 ## Final decision
 
 Training and HF exports are complete. Matched Harbor evaluation and the final fit remain
