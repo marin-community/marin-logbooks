@@ -1051,6 +1051,60 @@ remain running with zero failures or preemptions. The earlier W&B upload lag
 has caught up without intervention. No all-SFT or final-fit milestone has been
 posted, and Phase 2 remains queued.
 
+### 2026-12-13 07:24 UTC — Recover the final SFT after a storage-key failure
+
+The final arm failed at 07:19 UTC while starting a temporary step-223 save.
+The first observed error is S3 `InvalidAccessKeyId` on `CreateBucket`;
+coordination-service connection failures follow. The CPU series root also
+fails with that error while reading its distributed lock. Iris reports one
+failed GPU task and 15 terminated coscheduled peers, with no preemption. The
+cause of the invalid credentials is unconfirmed. No cluster intervention or
+manual credential change is made.
+
+Regional reads through the newer baseline evaluation root still succeed.
+The final arm has complete permanent checkpoints at steps 1, 100 and 200,
+and no temporary checkpoint completion metadata. The checkpoint writer emits
+`metadata.json` only in its save commit callback. Select step 200 for recovery;
+step 223 is incomplete. The original series root and GPU gang are terminal.
+
+Registered and submitted `/benfeuer/sftscale134-train-n94334-v1`, accepted at
+07:24:02 UTC. Its source is the original clean training commit
+`f84f16085453ab1adcc1efedcd5d8d2c3e5ca26c`, in detached execution checkout
+`/Users/benfeuer/Documents/marin-worktrees/sftscale134-train-recovery`.
+The root and CPU dispatch each request 2 CPUs, 4 GiB RAM and 8 GiB disk;
+the gang retains 16 nodes of 8 H100s, 64 CPUs, 192 GiB RAM and 500 GiB disk.
+Priority remains interactive in cw-rno2a, with no job or training-watchdog
+deadline. The one 8-H100 baseline server continues under the existing
+temporary 136-H100 authorization.
+
+The unmodified launcher retains the same run/output root, W&B identifier
+`sftscale134-n94334`, optimizer, data ordering, batch schedule and 472-update
+endpoint. Its existing automatic restore searches both checkpoint roots;
+actual restoration and resumed progress must still be verified. Replaying
+about 23 lost updates increases compute but does not extend the trained
+endpoint or nominal data budget. W&B history may include replayed updates;
+use native step/position metadata when validating consumption.
+
+Exact recovery command, after registering the root:
+
+```bash
+cd /Users/benfeuer/Documents/marin-worktrees/sftscale134-train-recovery
+set -a
+source /Users/benfeuer/Documents/secrets.env
+set +a
+bash logbooks/134-snowball-sft-scaling/launch.sh train 94334
+```
+
+Baseline SWE independently reached 192/300 result files at 07:17 UTC.
+The frozen taxonomy marks one `TmuxExecTimeoutError` and one
+`PhaseCancellationError` as infrastructure/missing; agent timeouts and a
+model-initiated tmux failure remain scored. Recover known unscored outcomes
+only after current drivers stop, preserving scored outcomes and unknown
+errors. All evaluation points retain source `7381bea8a6` and tree
+`c609798c9a`; this training recovery does not change that runtime. Full
+baseline coverage, all-SFT completion, the final fit and Phase 2 remain
+pending.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
