@@ -681,6 +681,27 @@ CPU quota is 2000 vCPUs, comfortably above the single evaluation's maximum
 128 vCPUs (32 sandboxes × 4). Do not delete the unrelated failed build.
 The earlier request for direct confirmation is answered by this instruction.
 
+### 2026-12-13 03:10 UTC — Baseline and 512 GiB export accepted
+
+Both registered launches use published source 3b7f65ee50. Iris accepted the
+baseline root `sftscale134-eval-n0-v2` at 03:06:40 UTC and CPU export root
+`sftscale134-export-cpu-n1000-v2` at 03:06:47 UTC, after roughly twenty minutes
+of storage-credential service timeouts. The original requests retried and
+completed; no duplicate submissions or infrastructure changes were made.
+The service's cause and recovery mechanism are unknown. Operational incident
+details belong in Echo; publication is pending because that session's cached
+IAP access failed earlier.
+
+Initial inspection at 03:09 UTC shows both roots running. The baseline's
+frozen task check passed with AIME60, BFCL123, SWE100 and TB89, before serving
+starts. The CPU export is restoring native step 5 under its approved 512 GiB
+allocation. Neither observation is a completion or benchmark score. Later
+evaluations remain sequential and other CPU retries await this qualification.
+Training continues independently: the latest tracker observation reports
+31 updates, 2080374784 positions and loss 0.27745116, with approximately
+79 seconds/update. The temporary 136-H100 ceiling reverts to 128 at final-arm
+completion, as authorized in the preceding entry.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
