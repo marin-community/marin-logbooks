@@ -11,6 +11,9 @@ import math
 import draccus
 import yaml
 from haliax import Axis
+from iris.client.client import iris_ctx
+from iris.cluster.types import JobName
+from iris.rpc import job_pb2
 from levanter.data.text.datasets import DatasetComponent, LmDataConfig, UrlDatasetSourceConfig, dataset_for_component
 from levanter.distributed import DistributedConfig
 from levanter.store.cache import TreeCache
@@ -30,6 +33,18 @@ BATCH = 64
 EPOCHS = 4
 RUN_ID = "sftscale134-phase2-snowball-0921-v1"
 LOGGER = logging.getLogger(__name__)
+
+
+def wait_for_inputs() -> None:
+    """Wait for both registered sibling roots to release their resources successfully."""
+    context = iris_ctx()
+    assert context.job_id is not None and context.client is not None
+    for name in ("sftscale134-phase2-import-v1", "sftscale134-phase2-prepare-v1"):
+        job = JobName.from_wire(f"/{context.job_id.user}/{name}")
+        LOGGER.info("Waiting for Phase 2 prerequisite %s", job)
+        status = context.client.wait_for_job(job, timeout=math.inf)
+        if status.state != job_pb2.JOB_STATE_SUCCEEDED:
+            raise RuntimeError(f"Phase 2 prerequisite {job} ended in {job_pb2.JobState.Name(status.state)}")
 
 
 def model_recipe() -> dict:
@@ -165,4 +180,5 @@ if __name__ == "__main__":
     else:
         if not args.source_revision:
             parser.error("--source-revision is required for training")
+        wait_for_inputs()
         train(StoragePath(ROOT), args.source_revision)
