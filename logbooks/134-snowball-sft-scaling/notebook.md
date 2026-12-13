@@ -1105,6 +1105,30 @@ errors. All evaluation points retain source `7381bea8a6` and tree
 baseline coverage, all-SFT completion, the final fit and Phase 2 remain
 pending.
 
+### 2026-12-13 07:38 UTC — Step-200 restore and replay verified
+
+The replacement gang restored the complete permanent step-200 checkpoint at
+07:27:10 UTC. All 16 tasks are running without failures or preemptions.
+Live logs reached step 207 at 07:36:52 UTC with loss 0.0927; the original
+gang logged the same rounded step-207 loss at 06:58:09 UTC. This supports
+continuity through the replayed segment. The progress bar's initial rate
+includes the restored-step jump; do not interpret its 9.1 seconds/update
+as measured post-recovery throughput. W&B still reports the prior step-223
+high-water mark while native training catches up.
+
+An existing shared report, [marin#13271](https://github.com/marin-community/marin/issues/13271),
+records other S3 key rejections near the configured 12-hour broker lifetime.
+The original series root was about 12 hours 28 minutes old at this save
+failure. That timing is consistent with expiry, but neither rejected-key
+issuance metadata nor the deployed refresh path was inspected. Keep the
+underlying cause unconfirmed. A temporary incident draft remains unpublished
+because Echo access expired earlier in this session.
+
+Baseline SWE has 237/300 result files at 07:38 UTC, with 234 verifier outputs.
+The three infrastructure cases are one each of `AgentSetupTimeoutError`,
+`TmuxExecTimeoutError` and `PhaseCancellationError`; they remain unscored.
+No aggregate, final fit or Phase 2 result is available.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
