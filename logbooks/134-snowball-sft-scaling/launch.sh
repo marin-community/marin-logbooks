@@ -81,6 +81,11 @@ case "$stage" in
       --description 'Stage the pinned September Snowball base directly into Reno S3' \
       --cpu 4 --memory 16GB --disk 32GB --extra cpu -- python "$lane/phase2_inputs.py"
     ;;
+  phase2-stage-data)
+    uv run iris "${common[@]}" --job-name sftscale134-phase2-stage-data-v1 --tracking-category data-processing \
+      --description 'Stage the author-pinned Open-SWE-Traces v1.2 MiniSweAgent source into Reno S3' \
+      --cpu 4 --memory 16GB --disk 32GB --extra cpu -- python "$lane/phase2_inputs.py" data
+    ;;
   daytona-declarative)
     uv run iris "${common[@]}" --job-name sftscale134-metadata-daytona-declarative-v1 --tracking-category development \
       --description 'Verify frozen task pins and one declarative Daytona sandbox without model serving' \
