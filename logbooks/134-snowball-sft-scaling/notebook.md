@@ -1313,8 +1313,84 @@ Export completion and manifest validation remain pending. The first four HF
 exports are already verified. Matched Harbor evaluations and the scaling fit
 remain pending; training-loss reductions are not agentic quality results.
 
+### 2026-12-13 13:42 UTC — All five HF exports verified
+
+The final exporter succeeded in 12 minutes 41.35 seconds, with zero failures
+or preemptions. Its completion manifest was written at 13:40:43 UTC. Regional
+checks verified the request digest, permanent step-472 source and metadata
+digest, training source `f84f16085453ab1adcc1efedcd5d8d2c3e5ca26c`, identical
+HF model configuration to n1000, all 39 shard sizes, 20,392 unique tensor names
+and 134157765632 parameter bytes. The three tokenizer/template files match
+the pinned input files byte for byte. Weight payloads remained in regional S3.
+
+Final export ID: `d7103f9392bc463d48aa2e29eb5ced0bfc8a4f59d7a3bae58442fac591a2324f`.
+Manifest: `s3://marin-rno2a/marin/experiments/sftscale134/exports/n94334-v1/hf/export-manifest.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fexports%2Fn94334-v1%2Fhf%2Fexport-manifest.json)).
+
+Finelog's forwarded `iris.task` data covers the export's one node with 12
+samples through 13:39:54 UTC. Its sampled cumulative host peak is 71,133 MiB
+(69.5 GiB), within the 128 GiB request. The earlier TensorStore restore-budget
+peak is a different measurement. Iris reports success and the export checks
+pass despite connection-refused messages during JAX coordination teardown.
+All five HF endpoints are now verified and available for matched evaluation.
+
+### 2026-12-13 13:58 UTC — Baseline first pass ends; recover known unscored trials
+
+The first pass attempted all 1,116 assignments and scored 1,095:
+
+| Benchmark | Attempted | Scored | Record status |
+| --- | --- | --- | --- |
+| SWE-100 | 300 | 297 | succeeded |
+| Terminal Bench | 267 | 250 | infra_failed |
+| BFCL | 369 | 369 | succeeded |
+| AIME | 180 | 179 | succeeded |
+
+AIME has 12 scored agent timeouts and one unscored `DaytonaOutputUnavailable`.
+The batch root failed at 13:49 UTC because one benchmark step failed. Its
+serving worker and broker stopped through the canonical context cleanup.
+All original benchmark records remain available; no aggregate quality score
+or fit has been published.
+
+Registered `/benfeuer/sftscale134-eval-n0-recovery-v1` before submission; Iris
+accepted it at 13:51:50 UTC. It selects the three known unscored SWE trials,
+16 Terminal Bench trials and one AIME trial. It preserves the unknown Terminal
+Bench result and every scored outcome, including the full BFCL control.
+The actual runtime is still source `7381bea8a6`, tree `c609798c9a`. External
+orchestration is the published `4afec9c5818960a6cab74d11d9a2d203b760ac20` blob,
+command SHA256 `d11443713ee21bdfab0cc980d8a381f13755231c6be098a60489d3244bd7ee18`.
+Regional audit reads verify that exact program hash and all 20 failed-trial
+result backups. The active-job guard passed before archive changes.
+
+The recovery root requests 4 CPUs, 8 GiB RAM and 16 GiB disk. Its shared server
+uses eight H100s, 32 CPUs, 256 GiB RAM and 64 GiB disk; the broker uses 2 CPUs,
+8 GiB RAM and 20 GiB disk. Priority remains interactive with no job deadline,
+and the total H100 cap is 128. The canonical eval-account inventory before
+submission showed zero active sandbox vCPUs against the recorded 2,500-vCPU
+limit; one unrelated build-failed sandbox was retained. Recovery retains
+declarative builds and the frozen 32-trial concurrency limit. Completion and
+the failure-path receipt audit remain pending.
+
+Reproduce the submitted command from a clean checkout of `7381bea8a6`, loading
+the same published orchestration bytes without changing that checkout:
+
+```bash
+recovery_program=$(git show 4afec9c5818960a6cab74d11d9a2d203b760ac20:logbooks/134-snowball-sft-scaling/recover_evaluation.py)
+uv run iris --cluster marin job run --target-cluster cw-rno2a \
+  --priority interactive --timeout 0 --no-wait \
+  --job-name sftscale134-eval-n0-recovery-v1 --tracking-category evaluation \
+  --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/134 \
+  --description 'Recover known unscored frozen n0 Harbor trials and preserve unknown outcomes' \
+  --secret HF_TOKEN secret:HF_READ_TOKEN \
+  --secret DAYTONA_EVAL_API_KEY secret:DAYTONA_API_KEY \
+  --secret DAYTONA_API_KEY secret:DAYTONA_API_KEY \
+  --egress-allow app.daytona.io --egress-allow '*.app.daytona.io' \
+  --egress-allow s3.us-east-1.amazonaws.com:443 \
+  --cpu 4 --memory 8GB --disk 16GB --extra cpu --enable-extra-resources \
+  -e PYTHONPATH . -- python -c "$recovery_program" \
+  --traces 0 --benchmarks swe100 tb2 aime --recovery-id v1 --mode recover
+```
+
 ## Final decision
 
-Training is complete. Matched Harbor evaluation and the final fit remain
+Training and HF exports are complete. Matched Harbor evaluation and the final fit remain
 pending. No scaling result is claimed from existing OT-Agent or historical
 Snowball scores.
