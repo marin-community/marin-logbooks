@@ -656,6 +656,31 @@ discarded computation before a preemption restore. Source and SFT recipe stay
 fixed. Four arms are verified complete; no Harbor quality scores or final fit
 are available, and Phase 2 remains queued.
 
+### 2026-12-13 02:45 UTC — Authorized export retry and concurrent baseline
+
+The direct user instruction authorizes new CPU export roots with 512 GiB RAM
+for the four completed sizes, after the 256 GiB qualification failed. Retry
+n1000 first using `launch.sh export-cpu 1000
+f84f16085453ab1adcc1efedcd5d8d2c3e5ca26c`; the new root suffix is `-v2`.
+Keep CPU32, disk32 GiB, `JAX_PLATFORMS=cpu`, zero GPUs, the archived writer and
+the same incomplete destination. Register every root before submission and
+measure the first full export peak before scheduling additional retries.
+
+The user also raises the lane GPU ceiling to 136 while n94334 trains: exactly
+128 H100s for training plus one eight-H100 evaluation-serving node. The ceiling
+returns to 128 when n94334 finishes. Start the baseline evaluation now with
+`launch.sh evaluate 0`, then evaluate each exported size sequentially. This
+changes resource concurrency only. Task pins, model/generation settings, agent,
+trial counts, analysis and training remain frozen; vLLM compilation and CUDA
+graphs remain enabled. No GPU exporter runs alongside the 128-GPU trainer.
+
+At 02:44 UTC the dedicated eval organization was verified through the existing
+service key. Inventory reports zero compute- or disk-charged sandboxes and one
+failed build consuming no capacity. With the standard 20% reserve, available
+CPU quota is 2000 vCPUs, comfortably above the single evaluation's maximum
+128 vCPUs (32 sandboxes × 4). Do not delete the unrelated failed build.
+The earlier request for direct confirmation is answered by this instruction.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result

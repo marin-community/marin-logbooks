@@ -4,7 +4,7 @@
 # Register the exact root name and resources with the coordinator before each invocation.
 set -euo pipefail
 
-stage=${1:?stage: prepare|import|tokenize|smoke|train|train-series|export|evaluate|analyze}
+stage=${1:?stage: prepare|import|tokenize|smoke|train|train-series|export|export-cpu|evaluate|analyze}
 traces=${2:-1000}
 lane=logbooks/134-snowball-sft-scaling
 prefix=s3://marin-rno2a/marin/experiments/sftscale134
@@ -47,6 +47,16 @@ case "$stage" in
     uv run iris "${common[@]}" --job-name "sftscale134-export-n$traces-v1" --tracking-category data-processing \
       --description "Export the permanent Snowball #134 n$traces endpoint" \
       --gpu H100x8 --cpu 32 --memory 128GB --disk 32GB --extra gpu \
+      -- python -m experiments.post_training.sft_scaling export \
+      --checkpoint "$prefix/runs-v1/sftscale134-n$traces/checkpoints/step-$steps" \
+      --source-revision "$source_revision" --destination "$prefix/exports/n$traces-v1/hf"
+    ;;
+  export-cpu)
+    source_revision=${3:?full published source commit SHA}
+    steps=$(( (traces + 199) / 200 ))
+    uv run iris "${common[@]}" --job-name "sftscale134-export-cpu-n$traces-v2" --tracking-category data-processing \
+      --description "Export the permanent Snowball #134 n$traces endpoint on a 512 GiB CPU task" \
+      --cpu 32 --memory 512GB --disk 32GB --extra cpu -e JAX_PLATFORMS cpu \
       -- python -m experiments.post_training.sft_scaling export \
       --checkpoint "$prefix/runs-v1/sftscale134-n$traces/checkpoints/step-$steps" \
       --source-revision "$source_revision" --destination "$prefix/exports/n$traces-v1/hf"
