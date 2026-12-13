@@ -100,6 +100,7 @@ _TPU_FOLLOWER_MAX_POLL_SECONDS = 1.0
 _SECONDS_PER_HOUR = Duration.from_hours(1).to_seconds()
 _ENDPOINT_PLACEMENT_TIMEOUT_SECONDS = 4 * _SECONDS_PER_HOUR
 _ENDPOINT_PROBE_TIMEOUT_SECONDS = 5.0
+_MAX_ENDPOINT_ERROR_BODY_BYTES = 2048
 _METADATA_MODEL = "model"
 _METADATA_KIND = "kind"
 _METADATA_BACKEND = "backend"
@@ -1053,7 +1054,12 @@ def _expose_brokered_inference(
         ignored_request_fields=proxy.ignored_request_fields,
     ) as running_model:
         response = requests.get(running_model.endpoint.url("models"), timeout=proxy.readiness_timeout_seconds)
-        response.raise_for_status()
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as error:
+            body = response.content[:_MAX_ENDPOINT_ERROR_BODY_BYTES].decode("utf-8", errors="replace")
+            error.add_note(f"Inference metadata probe response body: {body}")
+            raise
         worker_metadata = _registered_worker_metadata(request_provider)
         effective_serving = _effective_serving(
             model,

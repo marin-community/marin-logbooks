@@ -702,6 +702,42 @@ Training continues independently: the latest tracker observation reports
 79 seconds/update. The temporary 136-H100 ceiling reverts to 128 at final-arm
 completion, as authorized in the preceding entry.
 
+### 2026-12-13 03:31 UTC — First HF export verified; inspect metadata rejection
+
+The n1000 CPU export succeeded in 17m25.68s with a sampled 313054 MiB host
+peak (305.7 GiB), below the authorized 512 GiB allocation. Regional `fsutil`
+reads verify its completion manifest and index: 39 shards, 20392 split-expert
+tensor names, 134157765632 parameter bytes, the expected native step-5 source
+and production SHA f84f16085453ab1adcc1efedcd5d8d2c3e5ca26c. The directory
+contains `tokenizer.json`, `tokenizer_config.json` and `chat_template.jinja`.
+Export ID: `54ba569c26c1981df3176de157c7e5df30f3eaadb63a7eca41f0f0578452fb21`.
+No weight payload was downloaded to the workstation.
+
+HF export: `s3://marin-rno2a/marin/experiments/sftscale134/exports/n1000-v1/hf`
+([manifest in Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fexports%2Fn1000-v1%2Fhf%2Fexport-manifest.json)).
+The other registered CPU export roots were accepted at 03:26:30 (n3162),
+03:27:56 (n10000) and 03:28:21 UTC (n31623). They run concurrently with identical
+CPU32/512 GiB/32 GiB requests, no GPUs and distinct destinations. Full memory
+qualification justified retaining the approved allocation; each still needs
+its own success and manifest verification.
+
+Baseline v2 failed before Harbor trials at 03:14:39 UTC. Its eight-H100 worker
+loaded the model, completed vLLM compilation/CUDA-graph setup and reported ready
+at 03:14:37; the broker's `/v1/models` probe then returned HTTP 400. Cleanup
+terminated that attempt's worker and broker. The GPU worker's sampled host peak
+was 157756 MiB, so retain its 256 GiB request pending a complete evaluation.
+There is no benchmark score to retain or discard.
+
+Three existing metadata-forwarding/auxiliary tests pass. A bounded HTTP probe
+inside an existing regional CPU task returns 200 through both Requests and HTTPX
+on loopback and advertised addresses, with no proxy environment selected.
+The startup traceback lacks the rejection body. Add a bounded 2048-byte response
+body as a note on the original HTTP exception, preserving its type and all
+serving/scoring behavior. Register one new baseline diagnostic root `-v3` and
+keep the frozen configuration, compilation and graphs. The response should
+identify the rejected request before any further recovery decision; root cause
+is not yet established. Training and CPU exports continue independently.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
