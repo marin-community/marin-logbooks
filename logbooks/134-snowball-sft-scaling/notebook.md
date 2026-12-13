@@ -1651,6 +1651,35 @@ root requests four CPUs, 16 GiB RAM, and 32 GiB disk, with zero GPUs and no
 job deadline. Inputs and the metadata receipt stay in Reno at
 `s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1`.
 
+### 2026-12-13 15:31 UTC — Phase 3 source inventory and first matched dose
+
+The registered Phase 3 source root was accepted at 15:25:44 UTC from
+`17f9f8aa00971c16f1eb7c5d1fdb441503ebeaa5`. It succeeded after verifying
+all 11 regional Parquet files. The seven staged splits contain 106,558 rows
+and 91,630 distinct trajectories within their split namespaces. The
+DeepSWE comparison contributes up to 6,177 distinct trajectories before
+the positive-loss requirement. No AAII-targeted split was staged.
+[Source receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase3-v1%2Fsource-receipt.json)
+
+The CPU preparation selects deterministic nested, proportional per-split
+prefixes. It retains every positive-loss row belonging to each selected
+trajectory, including context windows and summaries. Zero-loss-only rows
+are excluded from the cache. The Snowball template keeps carried-over
+assistant turns in context without training on them, and masks synthetic
+closing tokens on budget-cut messages. A local check with the pinned 10-05
+tokenizer verified unchanged token IDs for normal, carried-over and
+budget-cut turns, with the expected mask for each. The first matched dose
+is 1,000 traces from the pooled arm and 1,000 from DeepSWE alone. Prepare
+both doses on CPU while Phase 2 uses the full interactive H100 allocation.
+[Preparation code](phase3_prepare.py), [publisher loss-mask implementation](https://github.com/rdolmedo/synth-data/blob/d1498ae96e77276766eb06f653e2a4a7b3d4d9ef/m5/ladder_sft/render.py)
+
+The released TB 2.1 runner's later default context is 131,072 tokens. Use
+an explicit 132,000-token override to match the author's description of
+this experiment. The released IMO graders pin the Qwen 3.8 27B medium
+judge arm. Use the single-turn IMO and multi-turn HealthBench task
+formats from the release. Confirm the grading profile for each judged
+suite before launch. [TB 2.1 runner notes](https://github.com/rdolmedo/aai-open/blob/31f8d8475fda8559be711f5179efbbb3e3b3acb6/aa_evals/tb21/README.md), [IMO grading](https://github.com/rdolmedo/aai-open/blob/31f8d8475fda8559be711f5179efbbb3e3b3acb6/m5/imobench/eval_grade.py), [HealthBench grading](https://github.com/rdolmedo/aai-open/blob/31f8d8475fda8559be711f5179efbbb3e3b3acb6/m5/healthbench/eval/official.py)
+
 ## Final decision
 
 Phase 1 training and HF exports are complete. Its matched Harbor evaluation

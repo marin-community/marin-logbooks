@@ -135,6 +135,16 @@ case "$stage" in
       --description 'Stage and inventory the seven pinned non-AAI DeepSeek Synthetic splits in Reno' \
       --cpu 4 --memory 16GB --disk 32GB --extra cpu -- python "$lane/phase3_inputs.py"
     ;;
+  phase3-prepare)
+    arm=${2:?Phase 3 arm: pooled or deepswe}
+    size=${3:?Phase 3 trace count or max}
+    [[ "$arm" == pooled || "$arm" == deepswe ]]
+    uv run iris "${common[@]}" --job-name "sftscale134-phase3-prepare-$arm-n$size-v1" \
+      --tracking-category data-processing --description "Tokenize the Phase 3 $arm $size whole-trajectory subset" \
+      --cpu 8 --memory 32GB --disk 32GB --extra cpu \
+      -e MARIN_PREFIX "$prefix/phase3-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
+      -- python "$lane/phase3_prepare.py" "$arm" "$size"
+    ;;
   daytona-declarative)
     uv run iris "${common[@]}" --job-name sftscale134-metadata-daytona-declarative-v1 --tracking-category development \
       --description 'Verify frozen task pins and one declarative Daytona sandbox without model serving' \
