@@ -1,7 +1,7 @@
 # Does within-recipe agentic SFT data scaling reproduce on Snowball?
 
 - Task issue — [#134](https://github.com/marin-community/marin-logbooks/issues/134)
-- Status — Active; four SFT endpoints and their verified HF exports are complete. The final 94,334-trace arm has resumed training after checkpoint recovery with its original source and configuration. Baseline Harbor v7 has finished its first SWE pass and moved to Terminal Bench; known infrastructure outcomes await canonical recovery before primary analysis. Model points remain sequential on one frozen execution tree. The temporary 136-H100 ceiling permits one eight-H100 evaluation server alongside training, then returns to 128. Full coverage and the scaling fit remain pending; Phase 2 follows the final fit.
+- Status — Active; all five SFT endpoints are verified complete. Four HF exports are verified and the final eight-H100 export is running. Baseline Harbor v7 has completed SWE, Terminal Bench and BFCL first passes; AIME and canonical recovery remain pending, including one preserved unknown Terminal Bench outcome. Model points stay sequential on the frozen execution tree. The cap is again 128 H100s. The scaling fit is pending; Phase 2 follows its final publication.
 - Research branch — [codex/134-snowball-sft-scaling](https://github.com/marin-community/marin-logbooks/tree/codex/134-snowball-sft-scaling)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/11bf695b223afb4af6d4b9919a06e4acf9894ada/logbooks/134-snowball-sft-scaling/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/f509532c06a60aca5c53edd96fd0ce01e055cc6e/logbooks/134-snowball-sft-scaling/notebook.md)
 - Marin contributions — None yet
