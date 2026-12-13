@@ -4,7 +4,7 @@
 # Register the exact root name and resources with the coordinator before each invocation.
 set -euo pipefail
 
-stage=${1:?stage: prepare|import|tokenize|smoke|train|train-series|export|export-cpu|evaluate|analyze}
+stage=${1:?stage: prepare|import|tokenize|smoke|train|train-series|export|export-cpu|evaluate|analyze|metadata-shared|metadata-isolated}
 traces=${2:-1000}
 lane=logbooks/134-snowball-sft-scaling
 prefix=s3://marin-rno2a/marin/experiments/sftscale134
@@ -62,7 +62,7 @@ case "$stage" in
       --source-revision "$source_revision" --destination "$prefix/exports/n$traces-v1/hf"
     ;;
   evaluate)
-    uv run iris "${common[@]}" --job-name "sftscale134-eval-n$traces-v3" --tracking-category evaluation \
+    uv run iris "${common[@]}" --job-name "sftscale134-eval-n$traces-v4" --tracking-category evaluation \
       --description "Snowball #134 n$traces, frozen Terminus-2, 1116 Harbor assignments" \
       --secret DAYTONA_EVAL_API_KEY secret:DAYTONA_API_KEY \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu \
@@ -72,6 +72,13 @@ case "$stage" in
     uv run iris "${common[@]}" --job-name sftscale134-analyze-v1 --tracking-category evaluation \
       --description 'Validate all runtime task locks and fit the Snowball SFT scaling curves' \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/collect.py"
+    ;;
+  metadata-shared|metadata-isolated)
+    runtime_mode=${stage#metadata-}
+    uv run iris "${common[@]}" --job-name "sftscale134-metadata-env-$runtime_mode-v1" --tracking-category development \
+      --description "Compare $runtime_mode Harbor preflight and coordinator HTTP metadata serving" \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
+      -- python "$lane/metadata_probe.py" "$runtime_mode"
     ;;
   *) echo "Unknown stage: $stage" >&2; exit 2 ;;
 esac

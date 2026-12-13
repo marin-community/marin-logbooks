@@ -738,6 +738,35 @@ keep the frozen configuration, compilation and graphs. The response should
 identify the rejected request before any further recovery decision; root cause
 is not yet established. Training and CPU exports continue independently.
 
+### 2026-12-13 03:48 UTC — HTTP parser rejection and runtime isolation probe
+
+The instrumented baseline v3 failed before trials at 03:40 UTC with HTTP 400
+body `Invalid HTTP request received.` No model score was produced. Further GPU
+retries wait for a CPU reproduction of the metadata-serving failure.
+
+The preflight binding has a concrete isolation error: it hand-built a Harbor
+`uv run` command without `--isolated`. Iris sets `UV_PROJECT_ENVIRONMENT` to
+`/app/.venv`, and both failed coordinators logged 65 package removals and 107
+installations while their Python processes were alive. Replace this command
+with the existing `harbor_runtime_command`, which preserves the locked Harbor
+project while isolating its environment. This corrects the binding regardless
+of whether it explains the HTTP parser rejection; the causal link is still
+unverified.
+
+`metadata_probe.py` compares shared and isolated preflights on two registered
+CPU4/8 GiB/16 GiB roots with no GPUs. Each imports the same parent HTTP stack,
+checks the frozen task pins, reports loaded versus installed package versions,
+then probes a real Starlette/Uvicorn `/v1/models` endpoint with Requests and
+HTTPX. The shared arm deliberately reproduces the old environment mutation
+inside its own disposable task. Use `launch.sh metadata-shared` and
+`launch.sh metadata-isolated`. Future evaluation roots use `-v4`, but none will
+launch until this isolation check is read. Task/agent/model/scoring pins and
+vLLM compilation/graphs remain unchanged.
+
+All three remaining 512 GiB CPU export jobs have now succeeded. Their completion
+manifests and tokenizers are being checked through an existing regional task;
+the n1000 export is already verified. Training continues on the final arm.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result

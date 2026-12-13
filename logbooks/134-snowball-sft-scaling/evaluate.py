@@ -9,6 +9,7 @@ from pathlib import Path
 
 from fray.types import JobTags
 from iris.rpc.proto_display import priority_band_value
+from marin.evaluation.harbor.driver_config import harbor_runtime_command
 from marin.evaluation.hardware import Platform
 from marin.evaluation.model_config import load_model_config
 from rigging.filesystem.s3_compat import configure_coreweave_s3
@@ -23,21 +24,7 @@ RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals"
 
 def evaluate(traces: int) -> None:
     configure_coreweave_s3()
-    subprocess.run(
-        [
-            "uv",
-            "run",
-            "--project",
-            "vendor/harbor",
-            "--frozen",
-            "--extra",
-            "runtime",
-            "python",
-            str(ROOT / "freeze_cohorts.py"),
-            "--check",
-        ],
-        check=True,
-    )
+    subprocess.run(harbor_runtime_command(ROOT / "freeze_cohorts.py", "--check"), check=True)
     spec = LaunchSpec(
         model=load_model_config(ROOT / f"model-n{traces}.yaml"),
         evals=tuple(
