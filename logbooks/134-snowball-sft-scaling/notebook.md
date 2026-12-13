@@ -588,6 +588,35 @@ authorized access route. Export and evaluation submission, and final Iris
 completion checks, require restored access. Training source and configuration
 remain unchanged; tracker progress alone will not be called verified completion.
 
+### 2026-12-13 02:11 UTC — Access restored; third endpoint complete
+
+The user restored Iris access and monitoring resumed. Iris reports success for
+both the n10000 GPU child and its CPU dispatch. The finished tracker contains
+all 50 loss/token rows: final loss 0.07235725224018097 and 3355443200 scheduled
+positions. Its final update took 78.124 seconds, with a 68.968 GiB process-0
+allocator peak. The permanent endpoint is
+`s3://marin-rno2a/marin/experiments/sftscale134/runs-v1/sftscale134-n10000/checkpoints/step-50`
+([metadata in Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fruns-v1%2Fsftscale134-n10000%2Fcheckpoints%2Fstep-50%2Fmetadata.json)).
+
+The n31623 arm started at 20:37:04 UTC and experienced one scheduler preemption.
+Its second attempt is progressing: 148/159 updates at 02:07 UTC, with finite loss
+and about 80 seconds/update. Iris shows all 16 nodes running, one preemption and
+zero failures. No manual restart or training configuration change was made.
+The series still occupies all 128 H100s, so GPU exports and serving cannot run
+alongside it without exceeding the lane ceiling.
+
+Qualify the existing device-generic exporter on CPU for n1000, using
+`launch.sh export-cpu 1000 f84f16085453ab1adcc1efedcd5d8d2c3e5ca26c`.
+This changes only the export execution device: CPU32, provisional 256 GiB RAM,
+32 GiB disk, `JAX_PLATFORMS=cpu`, no GPUs. The archived exporter, native endpoint,
+BF16 conversion, split-expert layout, source pin and output destination are
+unchanged. The memory estimate covers approximately 125 GiB of parameters plus
+bounded restore and serialization buffers; measure the full peak before further
+CPU exports. The job was registered before submission. Never run CPU and GPU
+exporters against the same destination. Harbor serving still waits for free GPUs.
+PR #135 monitoring is rearmed after reading current feedback; it remains open
+and unmerged, with no comments or reviews at this observation.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
