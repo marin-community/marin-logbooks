@@ -101,7 +101,7 @@ case "$stage" in
     ;;
   phase2-train)
     source_revision=${2:?full published source commit SHA}
-    uv run iris "${common[@]}" --job-name sftscale134-phase2-train-v1 --tracking-category sft \
+    uv run iris "${common[@]}" --job-name sftscale134-phase2-train-v2 --tracking-category sft \
       --description 'Four nominal epochs of native MiniSweAgent SFT from the September Snowball base' \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu \
       -e MARIN_PREFIX "$prefix/phase2-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \

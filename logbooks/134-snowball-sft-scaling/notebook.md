@@ -1526,6 +1526,14 @@ over the compact JSON list of `[task_id, script_sha256, has_git_clean_fd,
 has_only_untracked_comment]` sorted by task ID. The historical task IDs and
 timeouts still lack a recovered pin. [Pinned task packages](https://huggingface.co/datasets/DCAgent2/swebench-verified-random-100-folders/tree/0c553bd6d05d451907afb8db31dba84759ccc993)
 
+### 2026-12-13 15:09 UTC — Retry the CPU training coordinator
+
+The first training coordinator exited before submitting GPU work because it
+called the transport-level wait method on an Iris client wrapper. The
+replacement uses `IrisClient.job(...).wait(...)`, with no deadline. It uses
+the same input roots, training configuration, and output destination. The
+native import continued on its eight H100s.
+
 ## Final decision
 
 Training and HF exports are complete. Matched Harbor evaluation and the final fit remain

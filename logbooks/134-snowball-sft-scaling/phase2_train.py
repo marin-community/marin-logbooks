@@ -13,7 +13,6 @@ import yaml
 from haliax import Axis
 from iris.client.client import iris_ctx
 from iris.cluster.types import JobName
-from iris.rpc import job_pb2
 from levanter.data.text.datasets import DatasetComponent, LmDataConfig, UrlDatasetSourceConfig, dataset_for_component
 from levanter.distributed import DistributedConfig
 from levanter.store.cache import TreeCache
@@ -42,9 +41,7 @@ def wait_for_inputs() -> None:
     for name in ("sftscale134-phase2-import-v1", "sftscale134-phase2-prepare-v1"):
         job = JobName.from_wire(f"/{context.job_id.user}/{name}")
         LOGGER.info("Waiting for Phase 2 prerequisite %s", job)
-        status = context.client.wait_for_job(job, timeout=math.inf)
-        if status.state != job_pb2.JOB_STATE_SUCCEEDED:
-            raise RuntimeError(f"Phase 2 prerequisite {job} ended in {job_pb2.JobState.Name(status.state)}")
+        context.client.job(job).wait(timeout=math.inf, raise_on_failure=True)
 
 
 def model_recipe() -> dict:
