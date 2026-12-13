@@ -1177,6 +1177,40 @@ resources before submission. Baseline SWE has 286/300 result files at the
 07:58 UTC bounded observation; full baseline coverage and all later model
 points remain pending.
 
+### 2026-12-13 09:03 UTC — SWE first pass completes; Terminal Bench starts
+
+The baseline SWE record reports succeeded at the 08:40 UTC observation,
+with 300 attempted assignments and 297 scored. The three infrastructure
+outcomes remain missing:
+
+| Trial | Infrastructure exception |
+| --- | --- |
+| `django__django-13128__ToqgpSH` | `AgentSetupTimeoutError` |
+| `psf__requests-2317__Lmw5ALc` | `TmuxExecTimeoutError` |
+| `sphinx-doc__sphinx-7757__CGes8Gw` | `PhaseCancellationError` |
+
+The 24 agent timeouts and one model-initiated tmux failure remain scored
+under the frozen taxonomy. A succeeded first-pass record does not establish
+the study's required complete grid. Recover the known unscored outcomes
+after the baseline group and its serving children stop; preserve every
+scored outcome. No partial aggregate is used for the primary fit.
+
+Authoritative record: `s3://marin-rno2a/marin/experiments/sftscale134/evals/sftscale134-n0-v1-swe100-c92c157cc3e9514dac1f161be35f375a/record.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fevals%2Fsftscale134-n0-v1-swe100-c92c157cc3e9514dac1f161be35f375a%2Frecord.json)).
+
+Terminal Bench is now active on the same serving node. At 09:00 UTC it has
+51/267 result files, 47 with verifier outputs and four known infrastructure
+exceptions. BFCL and AIME remain queued. Baseline-wide coverage and the
+subsequent five model points are still pending.
+
+The final SFT continues past its replayed segment: native step 270 at
+08:59:31 UTC, loss 0.0477, with W&B running and current through 269 logged
+loss rows. Finelog's forwarded `iris.task` data for recovery attempt 0 spans
+07:25:27–09:00:30 UTC: 1,325 samples cover 14 of 16 GPU nodes, with a
+maximum cumulative host peak of 107,762 MiB (105.24 GiB). This is partial hub
+coverage, not a full-node measurement. Keep the 192 GiB per-node request.
+The temporary 136-H100 ceiling remains in effect until this training arm
+finishes, then returns to 128.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
