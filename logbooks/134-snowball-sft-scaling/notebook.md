@@ -1019,6 +1019,38 @@ revalidated them; a later inventory confirms every target is absent. The 14
 unclassified error entries and 16 provider-owned general entries remain. This
 cleanup is independent of the new snapshot-free evaluation mode.
 
+### 2026-12-13 06:15 UTC — Scored work begins; audit an optional log warning
+
+V7 is making successful private `/tokenize` and `/v1/chat/completions` requests.
+A bounded regional read confirms the authoritative result for
+`django__django-11138__cAxa2tS`: Terminus-2 version 2.0.0, verifier output
+present, reward 0.0, and no primary exception. This is a scored model-work zero,
+not a substituted infrastructure failure. The baseline aggregate and full
+coverage remain pending. At 05:59 UTC the provider inventory shows 32 charged
+sandboxes within the configured concurrency; the unrelated failed-build entry
+remains outside that count.
+
+The run emits `TypeError` from the optional agent-log push-back:
+`Trial._upload_agent_logs` calls the Daytona adapter with an S3 path, while its
+upload method constructs a local `Path`. The framework documents this copy-back
+as best-effort and independent of whether a verifier produces a score. Original
+agent data remains in object storage: the completed trial's
+`attempts/000/agent/trajectory.json` is present.
+
+To check grading impact, inspect the actual frozen task sources in-region.
+Across all 372 tasks, 760 verifier files were scanned: SWE 200, Terminal Bench
+194, BFCL 246 and AIME 120. No direct references to `/logs/agent`, agent-log
+paths, `trajectory.json`, or agent-response files were found. The representative
+BFCL and AIME verifier configurations also have no collection commands. Keep
+this warning recorded and preserve the same execution tree for every model;
+no running code, grading rules or outcome classification is changed.
+
+Training continues independently: live logs reached 172/472 updates at
+06:12:13 UTC, loss 0.119 and about 78.9 seconds/update. All 16 training tasks
+remain running with zero failures or preemptions. The earlier W&B upload lag
+has caught up without intervention. No all-SFT or final-fit milestone has been
+posted, and Phase 2 remains queued.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result
