@@ -854,6 +854,41 @@ The final training arm remained running at 04:11 UTC with 78 reported updates,
 5,234,491,392 scheduled positions and loss 0.22073130. All four earlier exports
 remain verified; no export retry is needed for them.
 
+### 2026-12-13 04:27 UTC — Forward the standard Daytona egress rules
+
+Baseline v5 passed the secret guard and serving metadata returned HTTP 200 at
+04:18:16 UTC, with compilation and CUDA graphs enabled. Harbor trials started,
+but provider snapshot access failed before agent execution:
+`DaytonaConnectionError: Cannot connect to host app.daytona.io:443`
+with `Temporary failure in name resolution`. The coordinator failed at
+04:26:56 UTC; none of these provider failures is a benchmark zero.
+
+Bounded DNS checks inside the existing eval root and the training CPU dispatcher
+both failed for Daytona while Hugging Face and GitHub resolved. A direct query
+to the task's configured resolver, `10.16.0.10`, returned `REFUSED` for
+`app.daytona.io.`. The trailing dot did not change the result. This matches the
+documented default task egress allowlist, rather than a Daytona quota or account
+failure: the Mac's existing eval-org inventory query succeeded at 04:25 UTC and
+reported zero charged sandboxes and ample capacity.
+
+The normal `launch_group` submits `batch.egress_allow`, derived from
+`shellbox.deployment.DAYTONA_EGRESS`; the custom named-root wrapper also omitted
+that binding. Add precisely those standard rules: `app.daytona.io`,
+`*.app.daytona.io`, and `s3.us-east-1.amazonaws.com:443`. Keep the default
+allowlist and all cluster configuration. Add a CPU-side lookup of the canonical
+Daytona API host before opening inference, so an omitted rule fails cheaply.
+No public resolver, host-file override, broad egress policy or cluster change is
+used for execution.
+
+Register new `-v6` roots before submission and wait for v5 serving cleanup.
+There is still no valid scored trial, so a new published clean execution tree
+will pin all six model points. Keep the failed v5 tree and records as evidence;
+do not reuse their missing infrastructure outcomes in the fit. Existing
+production launch code was checked for the secret, egress and environment
+bindings bypassed by the named-root wrapper. Training remains independent:
+live logs show 87/472 updates at 04:20:43 UTC, with all 16 nodes running and zero
+failures or preemptions. Phase 2 remains queued after the final Phase 1 fit.
+
 ## Final decision
 
 Pending training, matched Harbor evaluation and final fit. No scaling result

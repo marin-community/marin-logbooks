@@ -4,8 +4,10 @@
 
 import argparse
 import json
+import socket
 import subprocess
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fray.types import JobTags
 from iris.rpc.proto_display import priority_band_value
@@ -15,6 +17,7 @@ from marin.evaluation.model_config import load_model_config
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import require_secret
+from shellbox.backends.daytona.connection import DAYTONA_API_URL
 
 from experiments.evaluation.evals import HarborDefinition
 from experiments.evaluation.launch import LaunchSpec, prepare_evaluation_batch, run_evaluation_group
@@ -49,6 +52,7 @@ def evaluate(traces: int) -> None:
     batch = prepare_evaluation_batch(spec)
     for name in batch.secret_env:
         require_secret(name)
+    socket.getaddrinfo(urlsplit(DAYTONA_API_URL).hostname, 443, type=socket.SOCK_STREAM)
     run_evaluation_group(batch)
     receipt = {
         "traces": traces,
