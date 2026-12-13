@@ -1,0 +1,46 @@
+diff --git a/lib/levanter/src/levanter/models/snowball.py b/lib/levanter/src/levanter/models/snowball.py
+index 345c439e8e..e38c2b6f47 100644
+--- a/lib/levanter/src/levanter/models/snowball.py
++++ b/lib/levanter/src/levanter/models/snowball.py
+@@ -984,6 +984,7 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
+     transformer: SnowballTransformer
+     _config: SnowballConfig = eqx.field(static=True)
+     _paged_attention: PagedAttentionImplementation | None = eqx.field(static=True, default=None)
++    _group_layer_scan: bool = eqx.field(static=True, default=False)
+     _unroll_decode: bool = eqx.field(static=True, default=False)
+ 
+     def with_paged_attention(self, implementation: PagedAttentionImplementation) -> "SnowballLMHeadModel":
+@@ -1196,7 +1197,32 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
+             return (x, pages), None
+ 
+         initial = (hidden, kv_cache.kv_pages.array)
+-        if self._unroll_decode and batch_info.is_decode:
++        if self._group_layer_scan:
++            interval = _LONG_ATTENTION_INTERVAL
++            num_groups, tail = divmod(num_layers, interval)
++            end = num_layers - tail
++            state = initial
++            if num_groups:
++                grouped_blocks = tuple(
++                    self._inference_block(
++                        jax.tree.map(lambda *xs: jnp.stack(xs), *self.transformer.blocks[i:end:interval])
++                    )
++                    for i in range(interval)
++                )
++
++                def group_step(carry, data):
++                    group_id, blocks = data
++                    for offset, block in enumerate(blocks):
++                        layer_index = group_id * interval + offset
++                        carry, _ = layer_step(carry, (layer_index, block, offset == interval - 1))
++                    return carry, None
++
++                state, _ = jax.lax.scan(group_step, state, (jnp.arange(num_groups), grouped_blocks))
++            for index in range(end, num_layers):
++                block = self._inference_block(self.transformer.blocks[index])
++                state, _ = layer_step(state, (index, block, index == num_layers - 1))
++            hidden, cache_pages = state
++        elif self._unroll_decode and batch_info.is_decode:
+             state = initial
+             for layer_index, block in enumerate(self.transformer.blocks):
+                 use_long = _is_long_attention_layer(layer_index, num_layers)
