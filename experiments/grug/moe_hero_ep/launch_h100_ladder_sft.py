@@ -12,10 +12,10 @@ stores rather than a full epoch. Everything else follows Mochi's run:
   0.1x over the final tenth, no warmup, no weight decay, optimizer state restored from the checkpoint;
 - global gradient-norm clip 1.0, frozen router bias, routed capacity factor 1.625;
 - the seven chat special-token LM-head columns reseeded from their anchors, at sqrt(32)x learning rate;
-- replay from the first stage of the Harrier long-context mix. The run is split into the fewest equal
-  mixture blocks that Levanter accepts (under 2^16 sequences each; one block for most rungs): the replay
-  share of a block's sequences is split over the replay components' length buckets by largest remainder,
-  and the rest come from the pooled SFT stores, so every block draws exactly those counts;
+- replay from the materialized Harrier subset that Snowball and Mochi's from-base SFT runs drew from. The
+  run is split into the fewest equal mixture blocks that Levanter accepts (under 2^16 sequences each; one
+  block for most rungs): the replay share of a block's sequences is split over the replay components by
+  largest remainder, and the rest come from the pooled SFT stores, so every block draws exactly those counts;
 - the SFT tokenizer.
 
 The rung trains at its 65K context with the LCE batch (64 sequences, 4M tokens per step). The stores
@@ -47,10 +47,8 @@ from levanter.data.text.datasets import (
     ConcatDatasetComponent,
     DatasetComponent,
     DatasetComponentBase,
-    LengthSkewDatasetComponent,
     LmDataConfig,
     UrlDatasetSourceConfig,
-    length_bucket_weights,
 )
 from levanter.data.text.formats import PrebuiltLmDatasetFormat, TextLmDatasetFormat
 from levanter.data.text.number_corruption import NumberCorruptionConfig
@@ -64,9 +62,6 @@ from marin.experiment.namespacing import user_namespaced_name
 from marin.training.training import checkpoint_resume_paths, temporary_checkpoint_base_path
 from rigging.filesystem.storage_path import prefix_join
 
-from experiments.grug.moe_hero_ep.harrier_length_stats import harrier_length_statistics
-from experiments.grug.moe_hero_ep.harrier_long_context_mix import harrier_long_context_data_config
-from experiments.grug.moe_hero_ep.harrier_mix_2026_08_18 import HARRIER_MIX_2026_08_18_STORE
 from experiments.grug.moe_hero_ep.hero_recipe import (
     HERO_MASTER_PARAM_MODE,
     HERO_MAX_GRAD_NORM,
@@ -135,6 +130,10 @@ SFT_SEQ_LEN = LCE_PHASES[-1].seq_len
 LEAK_COMPONENT = "contamination/leak"
 SFT_STORES_MANIFESTS = {"2026.09.29": SFT_STORES_MANIFEST, "2026.12.08": SFT_STORES_MANIFEST_2026_12_08}
 FINAL_TURN_COMPONENT = "sft/final_turn"
+# The replay Snowball and Mochi's from-base SFT runs drew from: a bounded short and long subset of each Harrier
+# cell, written once (experiments/sft_cold_start/replay_subset.py) and weighted as in Snowball's 10.05 mixture.
+REPLAY_CATALOG_DIR = Path(__file__).parents[2] / "post_training" / "snowball_sft_data"
+REPLAY_CATALOG_PREFIX = "pretrain/"
 # Mochi's v4e MRCR/ACC rows (marin#12772) at the ladder context: 4,049 rows in 1,895 sequences of 65,536 tokens.
 MRCR_ACC_V4E_MANIFEST = Path(__file__).with_name("mrcr_acc_v4e_65k_cw.json")
 # Mochi's MRCR/ACC run (mochi-sft-684-mrcr-acc, marin#12772) weighted its two v4e components at 1.625% and
@@ -176,6 +175,27 @@ class SftContamination:
 
 # Levanter packs a mixture block index and dataset id into 32 bits, so a block holds fewer than 2^16 sequences.
 MAX_MIXTURE_BLOCK_SIZE = 2**16
+
+
+def replay_catalog() -> tuple[dict[str, ConcatDatasetComponent], dict[str, float]]:
+    """Replay components and their relative weights from the Snowball SFT catalog, keyed by Harrier cell."""
+    catalog = json.loads((REPLAY_CATALOG_DIR / "sft-components.json").read_text())
+    # The catalog's stages follow Snowball's SFT epoch plan; replay keeps the same relative weights in all of them.
+    _, first_stage = json.loads((REPLAY_CATALOG_DIR / "sft-train_weights.json").read_text())[0]
+    components: dict[str, ConcatDatasetComponent] = {}
+    weights: dict[str, float] = {}
+    for name, weight in first_stage.items():
+        if not name.startswith(REPLAY_CATALOG_PREFIX) or weight <= 0:
+            continue
+        cell = name.removeprefix(REPLAY_CATALOG_PREFIX)
+        components[cell] = ConcatDatasetComponent(
+            children={
+                child: DatasetComponent(cache_dir=record["cache_dir"], format=TextLmDatasetFormat(), flat_cache=True)
+                for child, record in sorted(catalog[name]["children"].items())
+            }
+        )
+        weights[cell] = weight
+    return components, weights
 
 
 @dataclasses.dataclass(frozen=True)
@@ -244,10 +264,10 @@ def ladder_sft_plan(schedule_steps: int, start_step: int) -> LadderSftPlan:
 
 
 def replay_sequence_counts(replay_sequences: int, replay_weights: Mapping[str, float]) -> dict[str, int]:
-    """Sequences each replay key (a component or one of its length buckets) contributes, where any.
+    """Sequences each replay component contributes, for components that contribute any.
 
     ``replay_sequences`` are split in proportion to ``replay_weights`` by largest remainder. A short run has
-    fewer replay sequences than replay keys, so the smallest keys get none.
+    fewer replay sequences than replay components, so the smallest components get none.
     """
     total = sum(replay_weights.values())
     targets = {name: replay_sequences * weight / total for name, weight in replay_weights.items()}
@@ -389,7 +409,6 @@ def build_h100_ladder_sft_run(
     )
     name = f"grug/{run_id}"
     version = resolve_version(name, version)
-    length_statistics = harrier_length_statistics()
     logger.info(
         "Ladder SFT %s: %d updates of %d x %d tokens from step %d (%s optimizer state), Muon lr %.3g, "
         "Adam lr %.3g, banks on %s at %gx, warmup %d, decay over the last %d, stores %s",
@@ -452,15 +471,7 @@ def build_h100_ladder_sft_run(
                 keep_last_temporary_checkpoints=1,
             ),
         )
-        replay = harrier_long_context_data_config(
-            ctx=ctx,
-            start_step=0,
-            max_seq_len=model.max_seq_len,
-            validation=[],
-            stats_path=ctx.artifact_path(length_statistics),
-        )
-        replay_stage = replay.train_weights[0][1] if isinstance(replay.train_weights, list) else replay.train_weights
-        assert replay_stage is not None
+        replay_components, replay_weights = replay_catalog()
         number_corruption = None
         leak = contamination is not None and contamination.leak_url is not None
         if contamination is not None and contamination.number_corruption is not None:
@@ -488,27 +499,10 @@ def build_h100_ladder_sft_run(
             logger.info("Leak component: %d sequences (%d tokens)", counts[LEAK_COMPONENT], contamination.leak_tokens)
         # The leak displaces SFT and replay sequences in proportion.
         recipe_sequences = block_sequences - sum(counts.values())
-        # Length-skew replay components are weighted per length bucket, so every bucket draws a whole count.
-        # The bucket shares are read from the length-statistics artifact, which the fingerprint pass cannot
-        # read; the fingerprint keeps component weights, which carry the same identity.
-        replay_targets: dict[str, float] = {}
-        replay_parents: dict[str, str] = {}
-        for name_, weight in replay_stage.items():
-            if weight <= 0:
-                continue
-            component = replay.components[name_]
-            if ctx.is_fingerprint or not isinstance(component, LengthSkewDatasetComponent):
-                replay_targets[name_] = weight
-                replay_parents[name_] = name_
-                continue
-            for bucket, share in length_bucket_weights(component, SFT_SEQ_LEN).items():
-                replay_targets[f"{name_}/{bucket}"] = weight * share
-                replay_parents[f"{name_}/{bucket}"] = name_
-        replay_counts = replay_sequence_counts(round(replay_fraction * recipe_sequences), replay_targets)
-        for key, count in replay_counts.items():
-            parent = replay_parents[key]
-            components[REPLAY_COMPONENT_PREFIX + parent] = replay.components[parent]
-            counts[REPLAY_COMPONENT_PREFIX + key] = count
+        replay_counts = replay_sequence_counts(round(replay_fraction * recipe_sequences), replay_weights)
+        for name_, count in replay_counts.items():
+            components[REPLAY_COMPONENT_PREFIX + name_] = replay_components[name_]
+            counts[REPLAY_COMPONENT_PREFIX + name_] = count
         if final_turn_rows is not None:
             # These sequences come out of the SFT stores' share; replay keeps its count.
             components[FINAL_TURN_COMPONENT] = final_turn_rows.component()
@@ -555,7 +549,6 @@ def build_h100_ladder_sft_run(
         artifact_type=HeroThroughputResult,
         run=run_grug,
         build_config=build_config,
-        deps=(HARRIER_MIX_2026_08_18_STORE, length_statistics),
         runtime_args={"train_resources": train_resources},
     )
 
