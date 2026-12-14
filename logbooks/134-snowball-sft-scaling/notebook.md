@@ -1997,3 +1997,109 @@ All six input seal digests, scored means and positive-dose fit outputs match
 the original collection. The corrected summary has pairwise bootstrap
 intervals where both arms meet coverage and missing-outcome bounds for all
 four benchmarks. [Corrected summary](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fanalysis-v2%2Fsummary.json)
+
+### 2026-12-14 10:45 UTC — Preliminary Phase 1 result and response-format audit
+
+Issue #134 now marks the fit **PRELIMINARY — suspected evaluation or
+response-format artifact**. The Phase 1 n1000 and n3162 control roots and
+Phase 2 trained-arm eval and paired scorer were stopped at 10:35:59 UTC.
+Iris confirmed the roots and serving children were terminal. The existing
+seals document the observed run. Interpretation as a dose-response result is
+on hold.
+
+#### In-region trajectory and timing audit
+
+The audit selected ten sealed agent-timeout zeros on each benchmark for each
+trained endpoint by hashing trial names with a fixed salt. The base sample
+was five sealed trials per benchmark before filtering on outcome. The first
+read found only the promoted result records. The second followed the selected
+attempt URIs and recovered 50/50 trajectories. It checked the sampled result
+digests against the immutable seals. This is a timeout-conditioned sample
+for the trained models and a descriptive contrast with the base.
+
+| Arm / benchmark | Trials | Agent-timeout trials | Recorded turns | Median turns per trial | Median output tokens per recorded turn | Accepted JSON | Pre-JSON text warnings | Trials with task complete |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base SWE-100 | 5 | 0 | 302 | 58 | 175 | 302/302 | 0 | 5 |
+| Base TB2 | 5 | 2 | 831 | 81 | 118 | 831/831 | 0 | 3 |
+| n1000 SWE-100 | 10 | 10 | 11 | 1 | 49,725 | 10/11 | 10 | 0 |
+| n1000 TB2 | 10 | 10 | 3 | 0 | 17,436 | 3/3 | 3 | 0 |
+| n94334 SWE-100 | 10 | 10 | 36 | 3 | 16,535 | 36/36 | 36 | 0 |
+| n94334 TB2 | 10 | 10 | 21 | 2 | 1,529 | 20/21 | 21 | 0 |
+
+Harbor accepted 69/71 recorded trained turns even with 70 pre-JSON
+warnings. A warning can coexist with parsed commands. The archive stores
+parsed summaries and feedback, so original literal-tag usage and closure
+are unobservable across the historical responses. Two stored trained messages
+contain an opening marker and one also contains a closing marker. Per-call
+finish reasons are unobservable because episode logging was disabled.
+Per-turn ATIF token deltas can aggregate multiple provider calls after a
+length recovery. The 147,929-token maximum is a turn total that can include
+retries under the 16,384-token per-call cap.
+
+| Trained arm / benchmark | Median agent wall time (s) | Median recorded API time (s) | Trials with API timing | Median requested command duration total (s) |
+| --- | ---: | ---: | ---: | ---: |
+| n1000 SWE-100 | 3,001.4 | 10.1 | 9/10 | 1.10 |
+| n1000 TB2 | 901.5 | 13.8 | 4/10 | 0.00 |
+| n94334 SWE-100 | 3,001.3 | 114.3 | 10/10 | 3.10 |
+| n94334 TB2 | 902.4 | 61.3 | 10/10 | 1.75 |
+
+Recorded blank-command waits totaled one second for the 40 trained trials.
+The stored durations are requests, and historical traces lack actual command
+wall times. The harness records a dispatch duration only after the API call
+returns normally, so failed, truncated and cancelled requests can be missing
+from API time. The sampled stalls follow very few recorded turns, with
+little requested terminal wait and large output-token totals. The samples
+support investigating generation and retry stalls. They cannot attribute
+the outstanding wall time precisely among generation, engine queueing,
+retries and the final cancelled interaction. The prefix warning alone is
+insufficient to explain the timeouts. [Per-turn and per-trial metrics](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fformat-audit-v2%2Ftrajectories-metrics.json)
+
+#### Protocol comparison with OpenThoughts-Agent
+
+“Published configuration” refers to the public OT-Agent repository at
+`29172c8e9638b10214d474837a387a765d3a6abb`. The #132 archive analysis
+identifies Terminus-2 but does not establish that its historical scale
+cells used that exact repository revision. [#132](https://github.com/marin-community/marin-logbooks/issues/132) · [Paper, Appendix G](https://arxiv.org/html/2606.24855v1#A7) · [Public 32K configuration](https://github.com/open-thoughts/OpenThoughts-Agent/blob/29172c8e9638b10214d474837a387a765d3a6abb/hpc/harbor_yaml/eval/eval_ctx32k.yaml)
+
+| Field | Snowball Phase 1 | OT-Agent evidence | Match |
+| --- | --- | --- | --- |
+| Harbor version and code | 0.8.1, vendored tree `c609798c9a` | Public lock has 0.8.1 at `83709b4`. Historical per-fire source unknown. | Version matched in public code. Exact historical runtime unknown. |
+| Terminus-2 version and code | 2.0.0, vendored OpenAI-backed runtime | Public lock's agent reports 2.0.0 and defaults to LiteLLM. #132 verifies agent name for the fitted jobs. | Version label matched in public code. Runtime/backend mismatched in the published code. |
+| Temperature | 0.7 | Appendix G omits the scaling fires' value. The 0.7 cited for OpenSWE parity is a separate baseline. | Unknown |
+| Context | 65,536 | Appendix G and public 32K config give 32,768. | Mismatched |
+| Per-call output cap | 16,384 | Appendix G and public 32K config give 16,384. The separate public 100-task config uses 8,192. | Matched to the published paper protocol. Per-fire override unknown. |
+| Proactive compaction | 8,000 free tokens by vendored agent default | Appendix G gives 2,048. The public 32K config gives 4,096. | Mismatched |
+| Agent execution time | Task-defined timeout at default multiplier. Sampled SWE trials cluster around 3,001 seconds and TB2 around 902 seconds. | Appendix G gives 2× for 8B and 16× for 32B, capped at two hours. Public generic 32K config starts at 8×. | Mismatched policy. Exact per-task OT-Agent limits unknown. |
+| Whole trial and verifier | Harbor separates agent and verifier phases. No Iris job deadline. | Public 32K config leaves verifier override and cap unset. Appendix G specifies the agent-time cap. | Exact historical whole-trial and per-task verifier limits unknown. |
+| Serving reasoning | Grug extracts native `<|start_think|>` blocks. Literal tags can remain in visible content. | Qwen3 uses its native think markers. Public OT-Agent Qwen3 serving configs select the Qwen3 parser. | Mismatched in the published configs. Exact historical runtime overrides unknown. |
+| Reasoning in history | Vendored Terminus-2 defaults to interleaving off. Native reasoning is omitted, while any literal text in content remains. | Public 32K config enables interleaved thinking. | Mismatched in public config. |
+| Trials per task | 3 | Paper and public config give 3. | Matched |
+
+[OT-Agent Harbor lock](https://github.com/open-thoughts/OpenThoughts-Agent/blob/29172c8e9638b10214d474837a387a765d3a6abb/uv.lock) · [Locked Terminus-2 source](https://github.com/marin-community/harbor/blob/83709b4aa03c2b9a92d8d78a8c12157b31d1e461/src/harbor/agents/terminus_2/terminus_2.py) · [Snowball SWE policy](harbor/swe100.yaml) · [Snowball TB2 policy](harbor/tb2.yaml) · [Snowball serving policy](model-n94334.yaml)
+
+#### Matched diagnostic
+
+The smallest reversible fix normalizes one leading, closed literal reasoning
+block when a stop-finished chat response contains a complete JSON object
+after it. It moves the block into the structured reasoning field before the
+assistant message is saved or parsed. The existing history policy omits
+structured reasoning. Unclosed or malformed output remains observable in
+the diagnostic. Both arms retain the same weights, tokenizer, generation
+budgets, task time limits and verifier. The test enables episode logs and
+per-turn command wall times in both arms. Normalization cannot recover tokens
+already generated and does not fix first-turn nontermination. If the pilot
+identifies that as the main problem, a training-time conversion to native
+reasoning markers is the next hypothesis to test.
+
+One n94334 serving worker runs the two Astropy bug fixes and two explicitly
+reviewed TB2 tasks (numerical eigenvalues and chess move generation), one
+trial per arm per task. A preflight checks the exact four task digests per
+arm against the frozen manifest before serving. Compare command completion,
+pre-JSON warnings, finish reasons, token use and agent-timeout outcomes. An
+eight-trial diagnostic can demonstrate a mechanism but provides no scaling
+estimate. The audit and protocol findings were sent over Rhizome before
+launch. Pilot source `a2d5051b38`. Registered Iris root
+`/benfeuer/sftscale134-format-pilot-n94334-v1` was accepted at 10:45:10 UTC,
+Reno BATCH, one 8-H100 worker, no Iris deadline. Validation is pending.
+Iris logs confirmed that all four policy preflights resolved the exact
+reviewed tasks against their frozen digests by 10:46:01 UTC.
