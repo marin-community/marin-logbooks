@@ -8,6 +8,7 @@ import base64
 import io
 import json
 import math
+import os
 import subprocess
 from collections import Counter
 from dataclasses import replace
@@ -196,19 +197,35 @@ def test_server_output_boundary(tmp_path, capsys):
     check = binaries / "python"
     check.write_text("#!/bin/bash\necho PIN_FAILED >&2\nexit 42\n")
     check.chmod(0o755)
-    server = binaries / "vllm"
-    server.write_text("#!/bin/bash\necho PRIVATE_OUTPUT\necho 'ValueError: PRIVATE_ERROR' >&2\n")
-    server.chmod(0o755)
-    launch = ["bash", str(shell), "1", "test-model"]
-    failed = subprocess.run(launch, cwd=tmp_path, capture_output=True)
+    wheel = tmp_path / "private"
+    wheel.mkdir()
+    env = {**os.environ, "MOCHI_PRIVATE_VLLM": str(wheel)}
+    launch = ["bash", str(shell), "tp1ds4", "test-model"]
+    failed = subprocess.run(launch, cwd=tmp_path, env=env, capture_output=True)
     assert failed.returncode == 42 and not failed.stdout
     assert b"PIN_FAILED" in failed.stderr and b"DECODE_PREFLIGHT_FAILED" in failed.stderr
-    check.write_text("#!/bin/bash\necho PIN_OK\n")
-    result = subprocess.run(launch, cwd=tmp_path, capture_output=True, check=True)
-    assert result.stderr == b"PIN_OK\n"
-    assert b"PRIVATE_OUTPUT" in result.stdout and b"PRIVATE_ERROR" in result.stdout
-    status_only(result.stdout.splitlines())
-    assert capsys.readouterr().out == "VLLM_ERROR ValueError\n"
+    # Represent the Python process boundary without running a real server.
+    check.write_text(
+        """#!/bin/bash
+set -eu
+case "$4" in
+  before) mkdir "$5/bin"; echo INSTALL ;;
+  after) [[ "${PYTHONPATH%%:*}" == "$5" ]]; echo PIN_OK ;;
+  serve)
+    [[ "$3" == "$MOCHI_PRIVATE_VLLM/bin/vllm" ]]
+    echo PRIVATE_OUTPUT
+    echo 'ValueError: PRIVATE_ERROR' >&2 ;;
+  *) exit 9 ;;
+esac
+"""
+    )
+    for arm, bootstrap in (("tp1ds4", b"INSTALL\nPIN_OK\n"), ("tp1", b"PIN_OK\n")):
+        launch[2] = arm
+        result = subprocess.run(launch, cwd=tmp_path, env=env, capture_output=True, check=True)
+        assert result.stderr == bootstrap
+        assert b"PRIVATE_OUTPUT" in result.stdout and b"PRIVATE_ERROR" in result.stdout
+        status_only(result.stdout.splitlines())
+        assert capsys.readouterr().out == "VLLM_ERROR ValueError\n"
 
 
 def test_teacher_transport_and_order(monkeypatch, capsys):

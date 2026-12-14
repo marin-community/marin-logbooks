@@ -57,7 +57,7 @@ def command(arm, launch, model, draft):
     args = [
         "bash",
         str(Path(__file__).resolve().parent / "serve_decode.sh"),
-        arm[2],
+        arm,
         model,
         "--served-model-name",
         "mochi",
@@ -329,7 +329,7 @@ def serve(run, output, model, draft):
     metrics = {}
     events = {}
     geometry = ServingGeometry(tensor_parallel_size=1, data_parallel_size=16, pipeline_parallel_size=1, gpus_per_task=4)
-    with iris_vllm_launch(geometry) as launch:
+    with iris_vllm_launch(geometry) as launch, tempfile.TemporaryDirectory(dir=Path.cwd()) as wheel:
         for arm in ARMS:
             # A fresh coordinator prevents a follower reading the prior server's shutdown flag.
             stage = replace(launch, coordinator_name=f"{launch.coordinator_name}-{arm}")
@@ -337,7 +337,12 @@ def serve(run, output, model, draft):
                 print("START", arm, stage.task_index, flush=True)
                 proc = subprocess.Popen(
                     command(arm, launch, model, draft),
-                    env={**os.environ, **launch.subprocess_env, "MOCHI_BURST_DIR": tmp},
+                    env={
+                        **os.environ,
+                        **launch.subprocess_env,
+                        "MOCHI_BURST_DIR": tmp,
+                        "MOCHI_PRIVATE_VLLM": wheel,
+                    },
                     start_new_session=True,
                     stdout=subprocess.PIPE,
                 )

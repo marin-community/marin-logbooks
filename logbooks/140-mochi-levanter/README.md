@@ -462,6 +462,12 @@ the predeclared [score, route and calibration checks](validation/val_checks.py).
 A successful worker can still fail the coordinator checks. This diagnostic
 cannot test weight publication, learning or long-context throughput.
 
+In run 05 one host passed the version check and failed the GrugMoE source
+hash check. Each host now installs its own locked ARM wheel once and
+checks the private paths and all 14 source hashes before each engine starts.
+Require a successful `VLLM_PIN` for both arms on each host. The offline
+wheel test includes a deliberate hash rejection.
+
 The first-token screen failed on both arms in run 04, before the first
 draft proposal. Inspect `prefill_diagnostic` in fresh reports for the same
 prompt across seeds and engines. The [comparison](validation/prefill.py)
@@ -480,6 +486,7 @@ These commands need no panel, model or Iris job.
 
 ```bash
 python -m logbooks.140-mochi-levanter.validate_profile
+UV_OFFLINE=1 python -B -m logbooks.140-mochi-levanter.validation.validate_private_vllm
 PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:${PYTHONPATH:-}" \
   python -m pytest -q -n 0 logbooks/140-mochi-levanter/validation/{validate_cpu,prefill_cpu}.py
 ```
