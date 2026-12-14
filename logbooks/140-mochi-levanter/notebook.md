@@ -1604,3 +1604,84 @@ measured one serving engine with forced lengths and no policy updates.
 The four-rack target remains unverified. A capacity decision would
 need a longer stable mix and actual accounting for useful tokens and
 sync pauses. There is no learning or quality result from this probe.
+
+## 2026-12-14 12:46 UTC · Receiver verification and learner duty audit
+
+### Synthetic receiver verification
+
+The [coordinator and compare worker](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-verify-bytes-1214-01)
+succeeded on one four-GB200 host with zero retries and a 1,140-second
+parent timeout. PyTorch was 2.14.1+cu132 and NCCL was 2.30.7.
+The [reproduction](https://github.com/marin-community/marin-logbooks/blob/84159a4be595f10859c76fa2b40ca2b0c758caf4/logbooks/140-mochi-levanter/README.md#replay-receiver-byte-checks-on-one-host)
+restores the four scripts used on top of integration `8f189baff8`.
+The archive patch was made after submission and matched the staged
+scripts byte for byte. Regenerating the shape plan on CPU matched SHA-256
+`47da22f4a59a27427989ce5f1eb2942580dd89ca7d7b707c1cc7d7a5f27b273b`.
+The baseline and int32 reductions also passed the small CPU fault tests.
+The GPU receipt confirmed fault checks over 92,507,013,120 bytes and
+3,734 tensors per receiver. All seven recorded medians were recomputed
+from the trial vectors in the private JSONL, SHA-256
+`797a8ca733642ce8ada426d33343bbe5b493bfa3fc63ed3fdc8d36ac4e62d3cc`.
+
+Each median uses the maximum rank time per rotating trial after warm-up.
+Incremental peak allocation is the maximum over ranks and trials.
+
+| Arm | Local median, 6 trials (ms) | Broadcast median, 8 trials (ms) | Peak extra (MiB) |
+| --- | ---: | ---: | ---: |
+| Transfer only | — | 426.90 | 4.50 |
+| Original chunked sum | 487.37 | 1,049.12 | 144.01 |
+| Int32 chunked sum | 467.54 | 1,019.34 | 80.00 |
+| Fused counter | 121.90 | 612.43 | 4.50 |
+
+Fusing the byte comparison and count reduced median local time by
+74.99% and broadcast time by **41.62%**. It won all six local and eight
+broadcast pairs. The slowest fused broadcast (620.80 ms) beat the
+fastest original broadcast (1,041.90 ms). Int32 chunks alone reduced
+the broadcast median by 2.84%. The next useful check is a matched live
+publication with byte verification enabled. Transfer and comparison
+can overlap. This synthetic replay cannot measure cross-host traffic,
+trainer replica checks, actual installed parameters or end-to-end sync.
+
+### Online control audit
+
+The [checker](https://github.com/marin-community/marin-logbooks/blob/42be1744554e0df3622cc56fb5c04cebecd2c13e/logbooks/140-mochi-levanter/audit_duty.py)
+and [reproduction](https://github.com/marin-community/marin-logbooks/blob/42be1744554e0df3622cc56fb5c04cebecd2c13e/logbooks/140-mochi-levanter/README.md#audit-an-online-64192-run-against-the-64128-control)
+compare a completed 64+192 run with the
+[original 64+128 control](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-parity-levanter-3rack-pipelined-20-1213-01).
+Only the control was available. All 600 previously selected metric
+values matched FineStore. The new 28-field digest for the 20 updates is
+`b3353893bfb7bac5b4d2d9b18054d868523b21b3d46286d67f0ab98484a00efb`.
+Attempt `a90adef5b8cf` matched its successful child receipt and the
+metric writer for every selected field. Its commit and tree fields were
+empty. Retain source manifests separately.
+
+Every step had 64 configured learner GPUs, 128 configured rollout GPUs
+and 128 vLLM DP reports, matching eight EP16 replicas. These counts
+cannot establish physical rack placement. All 20 steps applied one
+update to 256 sequences with complete route replay and zero dropped
+assignments. The largest reported age was three. The checker rejected
+37 local corruptions including partial steps, mixed metric writers,
+wrong GPU counts, missing replay, bad timers and skipped updates.
+A synthetic change to 256 total GPUs at identical work and time left
+duty unchanged and reduced trained tokens per GPU-hour by 25%, as expected.
+
+| Metric over control updates 2–20 | Measured value |
+| --- | ---: |
+| Nonpadding inputs / update seconds | 29,441,724 / 268.555 = 109,630 per second |
+| Trained tokens / in-step seconds excluding evaluation | 25,971,596 / 2,139.789 = 12,137 per second |
+| Trained tokens per GPU-hour on 192 GPUs | 227,577 |
+| Update duty / training duty | 12.55% / 14.34% |
+| Buffer wait / training / full sync / other in-step work | 1,685.201 / 306.864 / 95.007 / 52.717 seconds |
+| Update / compile / other training | 268.555 / 27.857 / 10.452 seconds |
+| Install / verify / other sync | 32.958 / 50.171 / 11.879 seconds |
+
+In-step evaluation added 1,467.777 seconds, reducing update duty to
+7.44% and trained tokens per GPU-hour to 134,985. The 18 estimated
+internal gaps added 19.157 seconds. With gaps, update duty was 12.44%
+excluding evaluation or 7.40% including it. This window excludes
+startup, update one and teardown.
+
+The online learner rate depends on the length mix. The 145,000 input
+tokens/s target uses a separate full-context replay. Report relative
+speed changes without assuming a slowdown tolerance. Check held-out
+quality independently. No observed four-rack duty result is available.
