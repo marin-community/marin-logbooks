@@ -1,0 +1,25 @@
+--- a/logbooks/140-mochi-levanter/decode_worker.py
++++ b/logbooks/140-mochi-levanter/decode_worker.py
+@@ -46,6 +46,8 @@
+             enable_auto_functionalized_v2=False, combo_kernels=True, benchmark_combo_kernel=True
+         ),
+     )
++    if arm == "tp1":
++        compilation["cudagraph_capture_sizes"] = [*range(1, 17), *range(24, 257, 8)]
+     args = [
+         "bash",
+         str(HERE / "serve_decode.sh"),
+--- a/logbooks/140-mochi-levanter/validate_capacity.py
++++ b/logbooks/140-mochi-levanter/validate_capacity.py
+@@ -212,6 +212,11 @@
+     plain_args = command("tp1", SimpleNamespace(extra_cli_args=[]), *targets)
+     assert "--speculative-config" not in plain_args and targets[1] not in str(plain_args)
+     args = command("tp1ds2", SimpleNamespace(extra_cli_args=[]), *targets)
++    ci = plain_args.index("--compilation-config") + 1
++    plain_config = json.loads(plain_args[ci])
++    sizes = plain_config.pop("cudagraph_capture_sizes")
++    assert sizes == sorted({1, 2, 4, *range(8, 257, 8), *range(1, 17)})
++    plain_args[ci] = json.dumps(plain_config)
+     assert plain_args == args[: args.index("--speculative-config")]
+     assert Schedule.from_remaining(350, 1200).stop_admissions == 1095
+     try:

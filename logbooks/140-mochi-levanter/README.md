@@ -188,6 +188,21 @@ uninstrumented comparison for timing.
 
 ### Measure steady output with partial responses
 
+For the plain TP1 capacity run use a fresh copy of this research
+revision. The [capacity overlay](capacity-fine.patch) selects the fine
+graph sizes from TP1 profile 03 only for plain TP1. It also checks
+that removing this one setting leaves the launch arguments matching
+DS2 up to its speculative configuration. Apply this patch alone in the
+capacity copy. The separate [profiling patch](fine-grid.patch) affects
+every arm in its copy and would also change DS2.
+
+```bash
+book=logbooks/140-mochi-levanter
+git apply --check "$book/capacity-fine.patch"
+git apply "$book/capacity-fine.patch"
+python -B -m logbooks.140-mochi-levanter.validate_capacity
+```
+
 Run plain TP1 at 128 clients first. Review setup time and drain
 before scheduling a separate 85-client job with a new two-digit
 `RUN`. Set `CONFIG` to the regional Iris configuration and `JOB` to
