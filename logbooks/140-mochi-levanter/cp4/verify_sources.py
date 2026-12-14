@@ -38,7 +38,7 @@ def apply_patch(work: Path, patch: bytes) -> None:
     subprocess.run(["git", "apply", "--no-index", "--whitespace=error", "-"], input=patch, cwd=work, check=True)
 
 
-def stage(root: Path, manifest: dict) -> None:
+def stage(root: Path, manifest: dict, variant: str) -> None:
     """Read the pinned commit from the current repository and apply each patch separately."""
     root.mkdir()
     tar = subprocess.check_output(["git", "archive", "--format=tar", manifest["base"]])
@@ -53,6 +53,12 @@ def stage(root: Path, manifest: dict) -> None:
             raise ValueError(f"{arm} patch changed")
         shutil.copytree(base, root / arm, symlinks=True)
         apply_patch(root / arm, patch)
+
+    if variant != "shared":
+        extra = (HERE / f"{variant}.patch").read_bytes()
+        if sha(extra) != manifest["variants"][variant]["patch_sha256"]:
+            raise ValueError(f"{variant} patch changed")
+        apply_patch(root / "candidate", extra)
 
     # Only the submitting CLI overrides preemption retries. Neither GPU workspace includes this edit.
     shutil.copytree(base / "lib/iris/src/iris", root / "submitter/iris", symlinks=True)
@@ -83,8 +89,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("stage", "verify"))
     parser.add_argument("root", type=Path)
-    args = parser.parse_args()
     sources = json.loads((HERE / "sources.json").read_bytes())
+    parser.add_argument("--variant", choices=["shared", *sources["variants"]], default="shared")
+    args = parser.parse_args()
+    if args.variant != "shared":
+        variant = sources["variants"][args.variant]
+        sources["trees"]["candidate"] = variant["candidate_tree"]
+        sources["differing_files"].extend(variant.get("additional_differences", []))
     if args.action == "stage":
-        stage(args.root.resolve(), sources)
+        stage(args.root.resolve(), sources, args.variant)
     verify(args.root.resolve(), sources)

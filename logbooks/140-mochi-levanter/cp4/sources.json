@@ -27,5 +27,22 @@
     "base": "910142d89a3e0d11dd8034867f9675a580f36b1a6b425d88cd2d02d61cb40345",
     "candidate": "41dea526cbe7f2a5a169edda089f3ffa9ea1c4d3a4cb63b2df1dc3747244debe",
     "control": "ee58690b0ca4c5c297cc4369016d6638066d8b3c72fc571448ee48510936a1b8"
+  },
+  "variants": {
+    "one": {
+      "patch_sha256": "a5c37a57f5cb720c1afb6aac4e50a8afaa5d352da940dc10b554eae89e5e5895",
+      "candidate_tree": "a1a21f57924bdd85906b04d4fb2db86b93dfbe97ce059fd85119aba77e0adf47"
+    },
+    "paired": {
+      "patch_sha256": "ece2d43a53e6fc89648a78e657d12fb356cd17087f8d371858b597d6f57e1be6",
+      "candidate_tree": "a5f1cf1dc5c4c8618564e86ca4d487c2a75d1a465a0a9127da546fb5f7536193"
+    },
+    "direct": {
+      "patch_sha256": "534d9ef8260c8b948ad306c9e20a49ed753462dc0441eb9ed718f712b8d097bd",
+      "candidate_tree": "c34278d9b34a041ec37d6a06bb33010ddb324d9bfc1858b01c13e47d4f84f796",
+      "additional_differences": [
+        "lib/levanter/src/levanter/grug/_moe/ep_common.py"
+      ]
+    }
   }
 }

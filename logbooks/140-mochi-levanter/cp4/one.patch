@@ -1,0 +1,83 @@
+--- a/lib/levanter/src/levanter/grug/_moe/ep_ragged_all_to_all.py
++++ b/lib/levanter/src/levanter/grug/_moe/ep_ragged_all_to_all.py
+@@ -635,6 +635,7 @@
+ 
+     plan: _TransportPlan
+     assignments: Int[Array, "C"]
++    sorted_rows: Int[Array, "C"]
+     positions: Int[Array, "Tlocal K"]
+     sent: Int[Array, "S E"]  # every pass's rows through this round
+ 
+@@ -677,22 +678,21 @@
+         .at[assignments]
+         .set(slot, mode="drop", unique_indices=True)
+     )
+-    return _OverflowRound(plan, assignments, positions.reshape(-1, layout.topk), sent + sizes)
++    return _OverflowRound(
++        plan, assignments, jnp.where(active, sorted_rows, assignments_per_shard + slot),
++        positions.reshape(-1, layout.topk), sent + sizes
++    )
+ 
+ 
+ def _overflow_forward(
+     x_local: Float[Array, "Tlocal H"],
+-    weights: Float[Array, "Tlocal K"],
++    returned: Float[Array, "TK H"],
+     w13: Float[Array, "Elocal H I2"],
+     w2: Float[Array, "Elocal I H"],
+     routing: _ExpertRouting,
+     layout: _ExpertLayout,
+-) -> Float[Array, "Tlocal H"]:
+-    """Each token's weighted sum of the expert outputs the overflow rounds carry for it.
+-
+-    A round gathers its rows from ``x_local`` into a ``[C, H]`` buffer and combines the returned
+-    rows the same way, so its transport buffers do not grow with the assignment count.
+-    """
++) -> Float[Array, "TK H"]:
++    """Fill the remaining sorted rows before the single weighted reduction over all experts."""
+     schedule = routing.overflow
+     assert schedule is not None
+     capacity = layout.overflow_capacity
+@@ -712,11 +712,12 @@
+             x_dispatch, w13, w2, plan.physical_group_sizes, plan.active_group_sizes
+         )
+         out_rows = _return_rows(out_dispatch, plan, site=_TransportBufferSite.OVERFLOW_RETURN_OUTPUT)
+-        return rounds_left - 1, rows.sent, out + _shadow_combine(out_rows, rows.positions, weights).astype(out.dtype)
++        out = out.at[rows.sorted_rows].set(out_rows, mode="drop", unique_indices=True)
++        return rounds_left - 1, rows.sent, out
+ 
+     with jax.named_scope("moe_overflow"):
+         _, _, out = jax.lax.while_loop(
+-            lambda carry: carry[0] > 0, body, (schedule.rounds, schedule.first_pass_sent, jnp.zeros_like(x_local))
++            lambda carry: carry[0] > 0, body, (schedule.rounds, schedule.first_pass_sent, returned)
+         )
+     return out
+ 
+@@ -883,19 +884,22 @@
+             returned = jax.lax.ragged_all_to_all(out_dispatch, returned, *plan.return_params, axis_name="expert")
+             chunk_residuals.append(_ChunkResiduals(plan, expert_mlp_residuals))
+ 
++    accepted = routing.accepted
++    if overflow_weights is not None:
++        x_local, _ = jax.lax.optimization_barrier((x_local, previous_ready))
++        returned = _overflow_forward(x_local, returned, moe_w13_local, moe_w2_local, routing, layout)
++        # The two disjoint weight arrays are already masked by transport membership.
++        accepted = accepted | (overflow_weights != 0)
++        weights = weights + overflow_weights
+     with jax.named_scope("combine"):
+         out = _unpermute_from_global_expert(
+             returned,
+             routing.sorted_indices,
+             weights,
+-            routing.accepted,
++            accepted,
+             tokens_per_shard=layout.tokens_per_shard,
+             topk=layout.topk,
+         ).astype(sorted_x.dtype)
+-    if overflow_weights is not None:
+-        # Start the rounds after the last capacity block's MLP, as each block starts after the previous one.
+-        x_local, _ = jax.lax.optimization_barrier((x_local, previous_ready))
+-        out = out + _overflow_forward(x_local, overflow_weights, moe_w13_local, moe_w2_local, routing, layout)
+     return out, tuple(chunk_residuals), returned
+ 
+ 

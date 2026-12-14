@@ -1,0 +1,147 @@
+--- a/lib/levanter/src/levanter/grug/_moe/ep_ragged_all_to_all.py
++++ b/lib/levanter/src/levanter/grug/_moe/ep_ragged_all_to_all.py
+@@ -635,6 +635,7 @@
+ 
+     plan: _TransportPlan
+     assignments: Int[Array, "C"]
++    sorted_rows: Int[Array, "C"]
+     positions: Int[Array, "Tlocal K"]
+     sent: Int[Array, "S E"]  # every pass's rows through this round
+ 
+@@ -677,22 +678,21 @@
+         .at[assignments]
+         .set(slot, mode="drop", unique_indices=True)
+     )
+-    return _OverflowRound(plan, assignments, positions.reshape(-1, layout.topk), sent + sizes)
++    return _OverflowRound(
++        plan, assignments, jnp.where(active, sorted_rows, assignments_per_shard + slot),
++        positions.reshape(-1, layout.topk), sent + sizes
++    )
+ 
+ 
+ def _overflow_forward(
+     x_local: Float[Array, "Tlocal H"],
+-    weights: Float[Array, "Tlocal K"],
++    returned: Float[Array, "TK H"],
+     w13: Float[Array, "Elocal H I2"],
+     w2: Float[Array, "Elocal I H"],
+     routing: _ExpertRouting,
+     layout: _ExpertLayout,
+-) -> Float[Array, "Tlocal H"]:
+-    """Each token's weighted sum of the expert outputs the overflow rounds carry for it.
+-
+-    A round gathers its rows from ``x_local`` into a ``[C, H]`` buffer and combines the returned
+-    rows the same way, so its transport buffers do not grow with the assignment count.
+-    """
++) -> Float[Array, "TK H"]:
++    """Fill the remaining sorted rows before the single weighted reduction over all experts."""
+     schedule = routing.overflow
+     assert schedule is not None
+     capacity = layout.overflow_capacity
+@@ -712,11 +712,12 @@
+             x_dispatch, w13, w2, plan.physical_group_sizes, plan.active_group_sizes
+         )
+         out_rows = _return_rows(out_dispatch, plan, site=_TransportBufferSite.OVERFLOW_RETURN_OUTPUT)
+-        return rounds_left - 1, rows.sent, out + _shadow_combine(out_rows, rows.positions, weights).astype(out.dtype)
++        out = out.at[rows.sorted_rows].set(out_rows, mode="drop", unique_indices=True)
++        return rounds_left - 1, rows.sent, out
+ 
+     with jax.named_scope("moe_overflow"):
+         _, _, out = jax.lax.while_loop(
+-            lambda carry: carry[0] > 0, body, (schedule.rounds, schedule.first_pass_sent, jnp.zeros_like(x_local))
++            lambda carry: carry[0] > 0, body, (schedule.rounds, schedule.first_pass_sent, returned)
+         )
+     return out
+ 
+@@ -728,11 +729,12 @@
+     w2: Float[Array, "Elocal I H"],
+     routing: _ExpertRouting,
+     layout: _ExpertLayout,
++    dispatch_cotangent: Float[Array, "TK H"],
+     out_cotangent: Float[Array, "Tlocal H"],
+ ) -> tuple[
+-    Float[Array, "Tlocal H"], Float[Array, "Tlocal K"], Float[Array, "Elocal H I2"], Float[Array, "Elocal I H"]
++    Float[Array, "TK H"], Float[Array, "Tlocal K"], Float[Array, "Elocal H I2"], Float[Array, "Elocal I H"]
+ ]:
+-    """Replay each round and sum the cotangents of ``x_local``, the weights and the expert weights."""
++    """Return dX in sorted order for a single reduction over first-pass and overflow assignments."""
+     schedule = routing.overflow
+     assert schedule is not None
+     capacity = layout.overflow_capacity
+@@ -771,10 +773,7 @@
+         x_rows_cotangent = _return_rows(
+             x_dispatch_cotangent, plan, site=_TransportBufferSite.OVERFLOW_DISPATCH_COTANGENT
+         )
+-        carried = (rows.positions < capacity).astype(jnp.float32)
+-        x_cotangent = x_cotangent + _shadow_combine(x_rows_cotangent, rows.positions, carried).astype(
+-            x_cotangent.dtype
+-        )
++        x_cotangent = x_cotangent.at[rows.sorted_rows].set(x_rows_cotangent, mode="drop", unique_indices=True)
+         if expert_side:
+             # <dout, y> = <dy, y> / w, as in the capacity blocks.
+             output_dot = _return_rows(
+@@ -806,7 +805,7 @@
+             (
+                 schedule.rounds,
+                 schedule.first_pass_sent,
+-                jnp.zeros(x_local.shape, out_cotangent.dtype),
++                dispatch_cotangent,
+                 jnp.zeros((assignments_per_shard,), jnp.float32),
+                 jnp.zeros_like(w13),
+                 jnp.zeros_like(w2),
+@@ -883,19 +882,22 @@
+             returned = jax.lax.ragged_all_to_all(out_dispatch, returned, *plan.return_params, axis_name="expert")
+             chunk_residuals.append(_ChunkResiduals(plan, expert_mlp_residuals))
+ 
++    accepted = routing.accepted
++    if overflow_weights is not None:
++        x_local, _ = jax.lax.optimization_barrier((x_local, previous_ready))
++        returned = _overflow_forward(x_local, returned, moe_w13_local, moe_w2_local, routing, layout)
++        # The two disjoint weight arrays are already masked by transport membership.
++        accepted = accepted | (overflow_weights != 0)
++        weights = weights + overflow_weights
+     with jax.named_scope("combine"):
+         out = _unpermute_from_global_expert(
+             returned,
+             routing.sorted_indices,
+             weights,
+-            routing.accepted,
++            accepted,
+             tokens_per_shard=layout.tokens_per_shard,
+             topk=layout.topk,
+         ).astype(sorted_x.dtype)
+-    if overflow_weights is not None:
+-        # Start the rounds after the last capacity block's MLP, as each block starts after the previous one.
+-        x_local, _ = jax.lax.optimization_barrier((x_local, previous_ready))
+-        out = out + _overflow_forward(x_local, overflow_weights, moe_w13_local, moe_w2_local, routing, layout)
+     return out, tuple(chunk_residuals), returned
+ 
+ 
+@@ -1001,13 +1003,15 @@
+     overflow_weights_cotangent = None
+     if replay_inputs is not None:
+         x_local, overflow_weights, w13, w2 = replay_inputs
+-        overflow_cotangents = _overflow_backward(x_local, overflow_weights, w13, w2, routing, layout, out_cotangent)
++        overflow_cotangents = _overflow_backward(
++            x_local, overflow_weights, w13, w2, routing, layout, dispatch_cotangent, out_cotangent
++        )
+         # Replay before computing the first-pass weight gradients to keep their
+         # buffers out of the replay. Sum overflow separately and add each first-pass gradient once.
+         returned_cotangent, overflow_cotangents = jax.lax.optimization_barrier(
+             (returned_cotangent, overflow_cotangents)
+         )
+-        x_local_cotangent, overflow_weights_cotangent, overflow_dw13, overflow_dw2 = overflow_cotangents
++        dispatch_cotangent, overflow_weights_cotangent, overflow_dw13, overflow_dw2 = overflow_cotangents
+ 
+     moe_w13_cotangents = []
+     moe_w2_cotangents = []
+@@ -1380,7 +1384,8 @@
+             shard_id=shard_id,
+             overflow=overflow,
+         )
+-        sorted_x = _gather_dispatch_rows(x_local, sorted_indices, accepted.astype(jnp.float32), topk)
++        kept = transported.reshape(tokens_per_shard, topk) if overflow_rounds is not None else accepted
++        sorted_x = _gather_dispatch_rows(x_local, sorted_indices, kept.astype(jnp.float32), topk)
+ 
+     layout = _ExpertLayout(
+         tokens_per_shard=tokens_per_shard,
