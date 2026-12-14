@@ -12,8 +12,8 @@ import random
 from dataclasses import dataclass
 from pathlib import Path
 
-SINGLE = dict(goedel=6, if_calendar=5, ifeval=5, polaris=7, reasoning_gym=5, stem_mcqa_rima=4)
-MIXED = dict(calibforge=6, goedel=5, if_calendar=4, ifeval=4, polaris=6, reasoning_gym=4, stem_mcqa_rima=3)
+SINGLE = dict(if_calendar=6, ifeval=6, polaris=9, reasoning_gym=6, stem_mcqa_rima=5)
+MIXED = dict(calibforge=7, if_calendar=5, ifeval=5, polaris=7, reasoning_gym=5, stem_mcqa_rima=3)
 SAMPLES = 8
 WINDOW = 8
 
@@ -173,25 +173,17 @@ def main():
     parser.add_argument("--updates", type=int, default=100)
     parser.add_argument("--seeds", type=int, default=1)
     parser.add_argument("--learner", type=float, nargs=2, default=(20.0, 65.0))
-    parser.add_argument("--mix", choices=["six", "seven"], required=True)
-    parser.add_argument(
-        "--extend-goedel",
-        action="store_true",
-        help="Sensitivity case. Double tokens and non-grading time for Goedel responses at the historical 16K cap.",
-    )
+    parser.add_argument("--mix", choices=["single", "mixed"], required=True)
     args = parser.parse_args()
-    mix = SINGLE if args.mix == "six" else MIXED
+    mix = SINGLE if args.mix == "single" else MIXED
     for scale, tag, seconds in zip([1, 4], ["b128", "t19b"], args.learner, strict=True):
         bank = collections.defaultdict(list)
-        for file in ([tag, "tools"] if args.mix == "seven" else [tag]):
+        for file in [tag, "tools"] if args.mix == "mixed" else [tag]:
             for family, trials in json.loads((args.trace_dir / f"{file}.times").read_text()):
                 assert len(trials) == SAMPLES
-                if args.extend_goedel and family == "goedel":
-                    trials = [
-                        (2 * n, 2 * seconds - grade, grade) if n == 16_384 else (n, seconds, grade)
-                        for n, seconds, grade in trials
-                    ]
-                bank[family].append(trials)
+                if family in mix:
+                    bank[family].append(trials)
+        assert set(bank) == set(mix)
         for seed, age, speed, rule in itertools.product(
             range(args.seeds), [8, 16, 32], [0.5, 1, 2], ["full", "group", "prefetch", "completion"]
         ):

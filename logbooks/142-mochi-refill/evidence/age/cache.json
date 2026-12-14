@@ -1,0 +1,15 @@
+{
+  "cache_key": "a890432d42686b72fbc195d19b2b4851651ec7ecd1280a2358cbcd3afd653513",
+  "families": {
+    "if_calendar": 5582,
+    "ifeval": 9937,
+    "polaris": 48145,
+    "reasoning_gym": 1838,
+    "stem_mcqa_rima": 1955
+  },
+  "manifest_sha256": "8c514dfc3a38ae9954a7efe032b51fb67f5ee97bc1b9812d8f93f6ca81ad3013",
+  "max_prompt_tokens": 10758,
+  "rows": 67457,
+  "size": 96343982,
+  "source_order_sha256": "6e063418fcc39e0ac117547f15a1f66061e08fbf2e8fbe3876de3b8507dbec47"
+}

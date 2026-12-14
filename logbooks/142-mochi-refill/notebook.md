@@ -389,3 +389,25 @@ Redistribute the old quotas in proportion to the remaining counts. Give the left
 | Mixed | 5 | 5 | 7 | 5 | 3 | 7 |
 
 Use versions 2026.12.14.91425 and 2026.12.14.91426 for ages 8 and 16 respectively. Keep the preceding commands otherwise unchanged. Start with centering off. Check the trained age histogram before deciding whether centering is informative. The new 33-test CPU run covers quota rounding and both layouts alongside the analysis tests.
+
+### 2026-12-14 19:12 UTC — Verify the restarted comparison against the saved launches
+
+Both jobs use [9110b6c](https://github.com/marin-community/marin-logbooks/tree/9110b6c772549d5610022ffddacf9e9a7446a448). The [production age 8](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-age8-1214b) and [interactive age 16](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-age16-1214b) workers started at 19:07:29 and 19:07:34 UTC on separate sets of three racks. Use the same Iris wrapper, placement, runtime and bucket-root scratch settings as the previous age pair.
+
+```bash
+python -m experiments.post_training.mochi_levanter.rollout_selection
+python -m experiments.post_training.mochi_levanter.scheduling --racks 3 --hours 6 --tier production --refill completion --age 8 --top-k 0 --updates 32 --version 2026.12.14.91425 --run
+python -m experiments.post_training.mochi_levanter.scheduling --racks 3 --hours 6 --tier interactive --refill completion --age 16 --top-k 0 --updates 32 --version 2026.12.14.91426 --run
+```
+
+The saved SkyRL settings for attempts `a82ad006f18d` and `a821656ec376` match except for expiry and run-specific fields. They reference the five-family data, contain exactly the quotas above and still use Eval Lite at 0, 16 and 32. The 100 task specifications retain hash `79284b287938c9e916677c33c5c0c93249a5227bbec85f57c6408a5eb14ff347`. Neither job schedules checkpoints or exports. I checked the actual output, trace and checkpoint destinations against the bucket-root expiration rule.
+
+The two heads both missed on the same new key and prepared from the same input. [Check all rows](check_selection.py) with the key from each worker log. [Result](evidence/age/cache.json) matches the pinned manifest and source order for every task digest and family. All prompt lengths fit. Rolling admission can still change the training order.
+
+```bash
+python -m logbooks.142-mochi-refill.check_selection --key a890432d42686b72fbc195d19b2b4851651ec7ecd1280a2358cbcd3afd653513 "$AGE8/resolved.yaml" "$AGE16/resolved.yaml"
+```
+
+The mixed input prepared with `rollout_selection --mixed` also passed the task and row checks. It retains 68,740 tasks, hash `5673b417c88f7df82ce7bb18025d4d6f9131dac462f000314717dc64744b6c2c`. Dry plans use 56 and 224 CalibForge responses per update at three and ten racks respectively. The machine concurrency limit is 224 across 32 workers. Recheck headroom before each mixed stage.
+
+Recompute the original CPU sensitivity table using just the new counts with the existing timing banks. The historical simulation remains at the revisions recorded at 14:49. This analysis cannot replace the age measurements or isolate the effect of removing proofs on live refill speed.
