@@ -954,3 +954,151 @@ or 48 × 24 × 3 × 3,072² × 2 bytes = 60.75 GiB of BF16 weights.
 If other allocations stay constant, this leaves 9.87 GiB at 0.90
 or 22.77 GiB at 0.97. These are planning estimates. EP8 capacity,
 graph overhead and room for speculation need separate measurements.
+
+## 2026-12-14 10:44 UTC · Single-combine routing variants
+
+Combining once restored the first scalar loss in .403 and .404.
+**Keep pooled as the reference.** The first gradient norms still differ
+and later updates diverge. The earlier .402 comparison used
+the same pooled control.
+
+The [three overlays, manifest and receipt checker](https://github.com/marin-community/marin-logbooks/tree/8ddbb127ee30ad192b78c67536edcecd1a1208b1/logbooks/140-mochi-levanter/cp4)
+rebuild each candidate independently from .402 at the same 1.625
+capacity and four overflow rows per token. All three full tree hashes
+matched, and all three CPU plans matched the frozen plans except for
+a placeholder capture location. The .405 verifier includes the 19th
+changed file `ep_common.py` missing from the original difference list.
+This correction leaves the executed tree unchanged.
+
+All three jobs used the regional 08a controller, 16 hosts of four
+GB200s, batch priority, a 1,660-second parent limit and zero retries.
+Each configuration replays six CP4 EP16 PPO updates from the same
+SFT export on the same full-context capture. Versions below omit the common prefix
+`2026.12.14`.
+
+- [.403](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-ppo-cp4-combine-1214-01)
+  restores the original top-eight order before one weighted reduction.
+- [.404](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-ppo-cp4-paired-combine-1214-01)
+  also returns input gradients to sorted slots before transposing dispatch.
+- [.405](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-ppo-cp4-direct-combine-1214-01)
+  advances direct input and return offsets by rows sent in prior rounds.
+
+Both coordinators and GPU children succeeded for .403 and .404. All
+six updates per arm matched the .401 input fingerprint and action
+count with zero reported drops. The .405 submission at 10:35:06 UTC
+awaits a verified receipt.
+
+| Variant | Warm seconds | Input tokens/s | Change vs .401 | Peak GiB | First loss change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| .401 pooled | 110.306 | 152,097 | — | 117.51 | — |
+| .402 original shared | 111.069 | 151,052 | −0.69% | 118.54 | +3.32e−7 |
+| .403 one combine | 112.959 | 148,525 | −2.35% | 118.54 | 0 |
+| .404 paired combine | 117.271 | 143,064 | −5.94% | 118.17 | 0 |
+
+| Gradient norm vs .401 | Update 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| .402 | +7.88% | −14.62% | −7.17% | +21.52% | −2.40% | +13.50% |
+| .403 | +0.33% | −10.89% | −1.71% | −5.84% | +5.42% | +178.29% |
+| .404 | +0.30% | −15.65% | +69.18% | +65.62% | −6.94% | +17.56% |
+
+Divide 16,777,216 input tokens by summed synchronized update time on
+steps 2–5. Exclude cold step 1, profiled step 6, staging and compilation.
+Separate allocations leave order and placement confounded. Only update
+1 compares the same starting weights. Later measurements include the
+effects of previous optimizer steps. A matching scalar loss gives no
+guarantee of matching states. Only 16,384 of 262,144 predictor positions
+per row have recorded routes. The remaining 93.75% route live and
+can change experts if their inputs drift.
+
+### What the CPU checks isolate
+
+The [portable probe](https://github.com/marin-community/marin-logbooks/blob/8ddbb127ee30ad192b78c67536edcecd1a1208b1/logbooks/140-mochi-levanter/cp4/numerics.py)
+ran 20 cases per shared variant plus four repeated-prompt cases each.
+In a four-round BF16 skew case the original .402 differed from pooled
+by 0.3515% relative L2 in output and 0.3336% in input gradients. One
+combine removed the output discrepancy. Paired and direct also removed
+the input-gradient discrepancy. Expert gradients remained different in
+each arm at 0.2346% for W13 and 0.2516% for W2. Relative to a single
+receiver pass, the changed experts were exactly those split across
+passes in each scheme.
+
+With eight hot rows per sender across 16 simulated ranks, .402 produced
+123 unequal BF16 values among 4,096 when each copy was compared with
+its group's first copy. All three overlays restored equal outputs.
+These synthetic probes use dense all-gather emulation and portable
+ragged-dot kernels. They demonstrate an effect of rounding and per-expert
+splits. They cannot identify which mechanism drove the PPO gradient
+changes. A useful next check would compare layerwise activations,
+executed routes and expert gradients before any optimizer step.
+
+## 2026-12-14 10:44 UTC · Capacity required when a group retains all eight slots
+
+The [offline calculation](https://github.com/marin-community/marin-logbooks/blob/9f7c05b6f7ea2050803a90b67f1201287a4e9447/logbooks/140-mochi-levanter/README.md#estimate-group-occupancy-and-draft-overlap-offline)
+suggests that even DS2 has little room for wasted work. Use the 64+192
+thought experiment above. At 50% learner duty the 19 warm control
+updates allow 28.269 seconds per update. Charging the full sync pause
+leaves 23.269 seconds for generation. The target is 32 groups of eight
+per update. A budget of 128 groups allows four such intervals per
+group on average, or 93.074 active seconds.
+
+Apply Little’s law with the fixed-work HTTP completion times. If a group
+keeps all eight slots until the last completion, multiply mean group
+maximum by 32 / 23.269. If each trajectory occupies one slot only until
+it finishes, multiply mean request duration by 256 / 23.269. Both means
+include queue and prefill time from the same dispatch start.
+
+| Archived arm | Mean group maximum (s) | Mean request (s) | Groups required of 128 | Individual requests required of 1,024 |
+| --- | ---: | ---: | ---: | ---: |
+| TP1 plain 01 | 186.10 | 132.48 | 255.9 | 1,457.5 |
+| TP1 DS2 02 | 125.43 | 89.81 | 172.5 | 988.1 |
+| TP1 DS4 02 | 140.12 | 97.60 | 192.7 | 1,073.7 |
+| TP1 DS8 02 | 160.81 | 106.89 | 221.2 | 1,176.0 |
+
+In DS2 the summed request durations filled 71.6% of eight times the
+summed group maxima. Half the groups took longer than four ideal
+intervals, and the slowest took 12.34. The 28 of 128 responses forced
+to the 16,384-token cap accounted for 67.01% of output across five
+groups. Those tails matter even if most requests are short.
+
+These are conditional mean requirements. There was no steady stream
+in this test. An initial wave of 128 on one engine drains to zero,
+whereas the 12-engine target averages about 85 simultaneous requests
+per engine. Real stopping, queuing, synchronization and re-prefill,
+rejected or delayed groups, policy drift and engine imbalance can all
+change the calculation. Four intervals are an average capacity budget.
+They do not predict policy age or count stale samples.
+
+### A third verification node and the long groups
+
+The DS4 observer sampled 5,540 eligible rounds on these same lengths.
+Retaining the first two proposals gives 1.8392 emitted tokens per
+observed round including the target token. Adding a third sequential
+proposal yielded another 0.0937 on these prefixes. For a second root
+choice, expected recovery at first rejection adds 0.0874. The paired
+difference was −0.0063 tokens per round, with an exploratory 95%
+interval of −0.0396 to +0.0167 over 4,000 prompt-group bootstrap
+resamples. This gives little reason to add a tree verifier. The
+comparison holds sampled prefixes fixed and excludes changes to
+verification cost and downstream trajectories.
+
+| Responses at cap in each group | Groups | Forced output tokens | Sampled rounds | First-proposal overlap | Target mass in draft support |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All eight | 3 | 393,216 | 3,198 | 56.42% | 98.03% |
+| Some | 2 | 139,905 | 1,160 | 62.40% | 93.88% |
+| None | 11 | 151,524 | 1,182 | 63.97% | 94.54% |
+
+At each sampled round, overlap sums the smaller of the target and draft
+probabilities at each token. Support sums target mass where draft logits
+are finite. The three all-capped groups supply 57.43% of panel output
+and have lower overlap despite high support. This motivates a check
+of draft calibration on long rollouts. Task mix, prompt and response
+lengths vary together. These aggregates cannot show whether overlap
+decays within a response.
+
+Including the prompt, 269,330 of 684,645 forced output positions (39.34%)
+lie beyond absolute position 8,192, counting from one. The
+[Mochi recipe](https://github.com/marin-community/marin/blob/be5c52f7a299214b5258ec5cdf2a2f6ecf7071b1/experiments/post_training/drafting/dspark_sft.py#L222-L243)
+at the integration pin sets `max_sequence_length=8192` for
+`--preset mochi-agentic-50m --draft-size two-layer`. This describes
+the recipe. The archived draft's actual training history remains
+unverified.
