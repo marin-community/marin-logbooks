@@ -313,7 +313,42 @@ python -B -m logbooks.140-mochi-levanter.profile_report "$ARM" "$SHA256" \
 
 Report medians across worker ranks separately from unprofiled
 forward-to-forward intervals. Large idle gaps can dominate the sum
-of window durations even when unprofiled cadence is steady.
+of window durations even when unprofiled cadence is steady. The
+rank-wise checker also counts active requests and graph dispatch sizes
+across the ten recorded calls. Active time is the union of all device
+activity in the six interior steps. Family times use disjoint intervals.
+Kernel name matches use the retained list of 24 entries on each rank.
+These are partial, inclusive times and can overlap.
+
+### Profile the fine TP1 capture grid
+
+Use a fresh copy of this research revision exclusively for this run.
+The [one-line patch](fine-grid.patch) changes the graph capture sizes
+to every integer from 1 through 16 and every eighth size from 24 through
+256. Apply it in that copy only. Do not use the resulting worker for
+baseline profiles, fixed-work decoding or any other comparison.
+Use the same regional controller, data and model as the TP1 baseline
+above, with a fresh `JOB` and two-digit `RUN`. The original was TP1 03.
+
+```bash
+book=logbooks/140-mochi-levanter
+git apply --check "$book/fine-grid.patch"
+git apply "$book/fine-grid.patch"
+python -B -m logbooks.140-mochi-levanter.validate_profile
+iris --config "$CONFIG" job run --no-wait --enable-extra-resources --reserve 4:GB200x4 --priority batch \
+  --container-profile CONTAINER_PROFILE_PRIVILEGED --cpu 4 --memory 16GB --disk 64GB \
+  --extra cpu --tracking-category rl \
+  --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
+  --description "Mochi TP1 EP16 ten-step decode profile with fine graph sizes" \
+  --max-retries 0 --timeout 1660 --job-name "$JOB" \
+  -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$(git rev-parse HEAD)" \
+  -- python -m logbooks.140-mochi-levanter.profile_submit "$RUN" "$OUTPUT" "$SHA256" "$MODEL" tp1
+```
+
+Verify the chosen graph sizes and the same panel, rank, sampler and
+replay checks with `profile_report` as above. Compare unprofiled
+intervals first. Finer capture sizes can still pad requests to a
+shared shape across data-parallel ranks.
 
 ### Plain EP8
 
