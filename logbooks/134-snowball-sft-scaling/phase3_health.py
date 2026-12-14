@@ -145,6 +145,8 @@ def main() -> None:
     wait_for_inputs(args.arm, args.size)
     identity = model_id(args.arm, args.size)
     imo_version = "eos-v2" if args.eos_repaired else "v3"
+    if args.eos_repaired and args.arm == "pooled" and args.size in ("31623", "max"):
+        imo_version = "eos-v3"
     wait_for_root(f"phase3-eval-{identity}-imo-{imo_version}", require_success=False)
     if args.eos_repaired:
         wait_for_root(STAGE_ROOT)

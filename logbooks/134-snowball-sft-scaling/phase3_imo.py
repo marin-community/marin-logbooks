@@ -95,7 +95,8 @@ def model_id(arm: str, size: str) -> str:
 def wait_for_inputs(arm: str, size: str) -> None:
     wait_for_root("phase3-stage-judge-v1")
     if arm != "base" and size in ("31623", "max"):
-        wait_for_root(f"phase3-eos-export-{model_id(arm, size)}-v1")
+        version = "v2" if arm == "pooled" else "v1"
+        wait_for_root(f"phase3-eos-export-{model_id(arm, size)}-{version}")
     elif arm != "base":
         export_suffix = "v1" if size == "1000" else "cpu-v1"
         wait_for_root(f"phase3-export-{model_id(arm, size)}-{export_suffix}")

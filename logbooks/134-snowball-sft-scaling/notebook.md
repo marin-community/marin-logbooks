@@ -2715,3 +2715,28 @@ The lane's 51 targeted tests passed. The shared change is open in
 [marin #13446](https://github.com/marin-community/marin/pull/13446),
 where all 49 Harbor runner tests passed. The ten failures in the
 standalone macOS runtime suite also reproduced on clean main.
+
+### 2026-12-14 20:35 UTC — Export the pooled continuation from the pinned PR head
+
+Pooled n31623 v4 committed permanent step 159 at 20:06:09 UTC.
+The regional checkpoint metadata and native manifest verified, and
+`selected.json` points to that step with metadata digest
+`aa8b198274c94821697fcfa5c03b62e836eca210b68e8865b21f9c94a1b17c0d`.
+The user authorized the canonical CPU exporter at the exact head
+of [marin PR #13427](https://github.com/marin-community/marin/pull/13427),
+`966b1baaf33c1ecd8c19e0949b9f318162c669d4`, before parent-branch merge.
+The detached export workspace uses that revision's exporter files
+unchanged and bundles [the lane launcher](phase3_pooled_export.py).
+The committed HF manifest and the run's `receipt-v2.json` both
+pin the exporter revision and the export identity. The export
+inherits the October base generation configuration, including
+EOS IDs 128001 and 128009.
+
+The coordinator registration `68ccbc446b07de8c4c11d8466960f53d`
+covers both pooled arms, their CPU exports, stand-alone EOS probes,
+IMO v3 and HealthBench v2. The export and serving roots use BATCH
+priority in cw-rno2a without deadlines. Serving is gated by the
+committed export and a live stop at EOS 128009. Both evaluations
+use their pinned protocols. HealthBench v2 waits on IMO v3 to
+reuse the original sequencing. The pooled max export uses the
+same exporter revision once training commits permanent step 459.
