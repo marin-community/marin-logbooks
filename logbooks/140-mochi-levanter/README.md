@@ -231,3 +231,97 @@ Neither check submits a job or reads the archived panel.
 python -m logbooks.140-mochi-levanter.validate_tree "$REJECTION"
 python -m logbooks.140-mochi-levanter.validate_capacity
 ```
+
+## Select a profiler, plain EP8 or frozen validation run
+
+These are separate opt-in diagnostics. Use the private inputs from
+[Inputs](#inputs), a new two-digit `RUN` and a fresh job name per command.
+Use one arm per submission. The controller needs access to every required
+manifest and the original panel. Retain compilation, CUDA graphs and the
+pinned wheel. For a regional submission set `CONFIG` to that controller's
+Iris configuration. The regional profile and validation commands omit
+the hub's cluster selection and resource federation flags.
+
+### Profile TP1 or TP2
+
+Use `ARM=tp1` or `ARM=tp2`. For TP2 first
+[prepare the overlay](#prepare-the-tp2-overlay). This measures ordinary
+decode on EP16. It uses neither draft weights nor a learner. The parent
+timeout is 1,660 seconds. The [GPU child](profile_submit.py) sets its
+own 2,400-second limit. Check both terminal states.
+
+```bash
+iris --config "$CONFIG" job run --no-wait --reserve 4:GB200x4 --priority batch \
+  --container-profile CONTAINER_PROFILE_PRIVILEGED --cpu 4 --memory 16GB --disk 64GB \
+  --extra cpu --tracking-category rl \
+  --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
+  --description "Mochi ten-step decode profile $ARM on EP16" \
+  --max-retries 0 --timeout 1660 --job-name "$JOB" \
+  -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$(git rev-parse HEAD)" \
+  -- python -m logbooks.140-mochi-levanter.profile_submit "$RUN" "$OUTPUT" "$SHA256" "$MODEL" "$ARM"
+```
+
+After 64 warm-up requests of 32 tokens, the [worker](profile_worker.py)
+issues 128 concurrent requests of 320 tokens. Each rank independently
+triggers the [profiler](profile_hooks.py) after a streak of 128 pure
+decode schedules. The [reducer](profile_math.py) trims two steps at each
+end of ten profiled steps, separates overlapping kernel families and
+checks graph launch and sampler correlations. Require all 16 EP ranks
+and 16 or eight DP scheduler ranks for TP1 or TP2. Profile windows
+can differ across ranks. Inspect uninstrumented cadence alongside
+kernel shares. Traces are temporary. Keep the four aggregate reports
+`profile-<arm>-<run>-<host>.json` in the private output directory.
+
+### Plain EP8
+
+Use [the fixed-work command](#run-the-comparison) with the
+`2:GB200x4` reservation, a fresh suffix and the existing TP1
+`baseline.json`. Replace the Python invocation with the following.
+The empty positional draft argument requires no draft storage access
+on an ordinary arm. The [coordinator](decode_submit.py) reads the draft
+manifest only when the selected arms include speculation.
+
+```bash
+python -m logbooks.140-mochi-levanter.decode_submit "$RUN" "$OUTPUT" "$SHA256" "$MODEL" "" tp1ep8
+```
+
+### Screen DSpark scores and routes on a frozen policy
+
+Use the original panel fingerprint. The [coordinator](validation/decode_submit.py)
+checks both model identities before submitting the worker. Confirm read
+access to the draft manifest from the chosen controller. The parent timeout
+is 1,680 seconds. The child sets its own 2,800-second limit.
+
+```bash
+iris --config "$CONFIG" job run --no-wait --reserve 4:GB200x4 --priority batch \
+  --container-profile CONTAINER_PROFILE_PRIVILEGED --cpu 4 --memory 16GB --disk 64GB \
+  --extra cpu --tracking-category rl \
+  --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
+  --description "Mochi frozen DSpark and plain score and route validation" \
+  --max-retries 0 --timeout 1680 --job-name "$JOB" \
+  -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$(git rev-parse HEAD)" \
+  -- bash -c 'export PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:${PYTHONPATH:-}"
+  exec python -m logbooks.140-mochi-levanter.validation.decode_submit "$@"' \
+  validation "$RUN" "$OUTPUT" "$MODEL" "$DRAFT"
+```
+
+The [worker](validation/decode_worker.py) runs DSpark with four proposals
+and then plain TP1 on the same 16 GPUs. It uses eight seeds per prompt
+across 16 short contexts with at most 128 generated tokens per draw.
+Plain V2 replays observed completions by teacher forcing. The
+[scheduler](validation/val_scheduler.py) records widths before and after
+stop handling for alignment checks. Inspect `validate-<run>.json` against
+the predeclared [score, route and calibration checks](validation/val_checks.py).
+A successful worker can still fail the coordinator checks. This diagnostic
+cannot test weight publication, learning or long-context throughput.
+
+### Offline checks
+
+Run from the research branch root with the CPU test environment and Torch.
+These commands need no panel, model or Iris job.
+
+```bash
+python -m logbooks.140-mochi-levanter.validate_profile
+PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:${PYTHONPATH:-}" \
+  python -m pytest -q -n 0 logbooks/140-mochi-levanter/validation/validate_cpu.py
+```
