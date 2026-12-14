@@ -446,3 +446,81 @@ code only. The source manifests for the original private drivers are
 `260d90b191a04e4c12a387d4ebdb714a7d8d47124010bebf3b19a84c13dd6332`
 and `46b434d5116523df1394229194422c41349705e21b9c245520faa86ad0d94e39`
 respectively. The public launchers take private inputs at invocation.
+
+## 2026-12-14 09:32 UTC · Two proposals led the completed sweep
+
+All three children and the parent `mochi-decode-sweep-1214-02`
+succeeded. Keep two proposals for the TP1 sustained-load diagnostic.
+They finished 9.88% sooner than four and 37.50% sooner than eight.
+Testing a larger chain has low priority given the small number of calls
+that accepted the fifth proposal and the cost of scoring all eight tokens.
+
+The [same fixed-work harness](https://github.com/marin-community/marin-logbooks/tree/f26d29cb245b61f26ec2324aa2bb351c8c46bf9a/logbooks/140-mochi-levanter)
+ran four, two and eight proposals in that order. Each processed 684,645
+output tokens across 128 requests on 16 GB200s. The 09:17 timer and
+limitations apply to all three rows. Each arm ran once in this sweep.
+
+| Proposals | Wall seconds | Output tokens/s | Sequence p50 / p95 (s) | Group p50 (s) | Accepted per round |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 318.59 | 2,149 | 41.55 / 311.68 | 87.73 | 0.989 |
+| 2 | 287.10 | 2,385 | 38.72 / 279.88 | 81.82 | 0.828 |
+| 8 | 459.37 | 1,490 | 42.95 / 343.41 | 91.28 | 0.971 |
+
+`decode-tp1ds8-02` accepted 337,197 of 2,779,224 proposals in 347,403
+rounds. Fractions accepting through positions one to eight were 56.61%,
+25.07%, 10.22%, 3.58%, 1.13%, 0.34%, 0.09% and 0.03%. Conditional on
+accepting the earlier positions the rates were 56.61%, 44.29%, 40.78%,
+35.01%, 31.45%, 29.96%, 25.85% and 31.35%. The last percentages have
+very small denominators. Greedy choices matched on 31/32 inputs, with
+mean absolute log-probability difference 0.00514 at the reference choice.
+
+The [four-proposal observer](https://github.com/marin-community/marin-logbooks/blob/5135409680248db048ceef9665a9cf43576b1517/logbooks/140-mochi-levanter/README.md#estimate-the-value-of-a-second-draft-choice)
+was submitted as `mochi-decode-tree-1214-01`, child
+`decode-tree-tp1ds4-01`. Results are pending.
+
+## 2026-12-14 09:33 UTC · Online generation after the initial evaluation
+
+A single 16-GPU engine averaged **5,644 generated tokens/s** with an
+average of 124.36 running requests in this three-minute window.
+Average concurrency fell in each successive minute. This provisional observation
+cannot establish sustained capacity, trained throughput or learner duty.
+
+The [one-rack qualification](https://github.com/marin-community/marin/blob/be5c52f7a299214b5258ec5cdf2a2f6ecf7071b1/experiments/post_training/mochi_levanter/README.md#experimental-inference-configurations)
+used 48 learner and 16 inference GPUs in `mochi-integration-dspark-1214-01`,
+child `rl-mochi-levanter-qualification-levanter-dspark-2-2026.12.14.1-abcbd3cb2d27`.
+The “2” after “dspark” counts the planned learner updates. The draft made four proposals per round.
+
+| UTC minute on Dec 14 | Generated tokens/s | Running | Waiting | Accepted / proposed |
+| --- | ---: | ---: | ---: | ---: |
+| 09:24 | 7,074.88 | 154.58 | 0 | 221,550 / 820,296 |
+| 09:25 | 5,249.88 | 115.25 | 0 | 161,991 / 617,140 |
+| 09:26 | 4,608.61 | 103.25 | 0 | 140,414 / 549,316 |
+
+Take reports timestamped from 09:24:00 inclusive to 09:27:00 exclusive
+after initial evaluation. Each minute had 12 five-second reports for
+each of 16 ranks. Sum rates and request counts over ranks, then average
+the 12 samples. Across 576 speculative reports, vLLM accepted 523,955
+of 1,986,752 proposals (26.37%). Weighting its rounded per-position
+rates by proposed counts gave approximately 61.13%, 28.91%, 11.50%
+and 3.96% accepting through each position. Conditional rates were
+61.13%, 47.29%, 39.78% and 34.42%.
+
+### How much output would 50% learner duty require?
+
+For the separate 64+192 GPU target, hold the control's 25,971,596 trained
+loss tokens, 268.554995 update seconds and 95.007115 sync seconds fixed
+over updates 2–20. At 50% duty outside evaluation, wall time could be
+537.109990 seconds. If sync fully pauses all twelve 16-GPU engines and
+they generate throughout the remaining time, each has 442.102875 active
+seconds. With equal load and every generated token used for training,
+each engine would need to supply **4,895 trained tokens/s** while active.
+
+```text
+25,971,596 / (12 × (268.554995 / 0.50 − 95.007115)) = 4,895.47
+```
+
+This is an optimistic requirement under those assumptions. Unused tokens
+or additional idle time raise the generation rate needed. The three-minute
+window includes no accounting of loss masks, policy age or admission.
+Measure sustained serving separately at 85 and 128 clients using two
+proposals, then validate actual learner duty in the training loop.
