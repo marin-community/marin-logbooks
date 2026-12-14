@@ -851,3 +851,67 @@ steps. The current scalar receipts cannot isolate the cause.
 
 The control receipt digest is recorded at 10:02. Candidate receipt SHA-256
 `d312d34b56d5960652bacb5a9598a8c84494e0ca1c2fdbb9f4a5f4524fb26ded`.
+
+## 2026-12-14 10:15 UTC · Capacity startup failure and revised accounting
+
+The leader of `mochi-decode-capacity-1214-01 / capacity-tp1ds2-01`
+failed at 10:01:50 UTC before issuing requests. The cold Prometheus
+snapshot lacked all 16 running-request gauge samples. The failure receipt
+records zero load requests and zero completed HTTP tokens. There is no rate estimate.
+
+The pinned [running and waiting gauges](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/metrics/loggers.py#L498-L516)
+and [KV gauge](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/metrics/loggers.py#L566-L574)
+use multiprocess mode `mostrecent`. They [receive values with scheduler statistics](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/metrics/loggers.py#L1025-L1040).
+With prometheus-client 0.24.1, a fresh multiprocess registry exported
+every labeled counter but no unset gauges. Explicit zero updates exposed
+the missing series. This reproduces the observed failure on CPU.
+
+[Revision 02](https://github.com/marin-community/marin-logbooks/blob/254318830f24d1c5cbf1c5d30ebfe6a1bd1dfb31/logbooks/140-mochi-levanter/README.md#measure-steady-output-with-partial-responses)
+uses all six counter families on all 16 ranks to reconcile exactly 2,080
+tokens before load. All load and drain scrapes require every gauge and
+counter on every rank. Missing gauges never count as zeros. Schema errors
+include metric names and series counts without label values. CPU checks
+rejected 15-rank data, accepted 16 explicit zeros and reconciled both
+sustained windows with a single drain against a loopback service withholding
+gauges until load. The revised private manifest SHA-256 is
+`3c381434d0e7261597cb45092263796ef1dc2eef027212addacf603602228e78`.
+The workload and GPU budget are unchanged.
+
+## 2026-12-14 10:21 UTC · Profile and frozen-policy validation sources
+
+The [parameterized reproductions](https://github.com/marin-community/marin-logbooks/blob/fa36e707c019a3ab051a1f71dc3c811b90fbf8e8/logbooks/140-mochi-levanter/README.md#select-a-profiler-plain-ep8-or-frozen-validation-run)
+use the same panel, model and pinned vLLM as the fixed-work sweep.
+
+- The TP1 profile was submitted as `mochi-decode-profile-tp1-1214-01`.
+  TP2 uses a separate regional submission. Each profiles ordinary EP16
+  decode with a 1,660-second parent limit. The worker configuration
+  remains 2,400 seconds. Original source manifest
+  `cf71f3c0d25e06e744af191b6f93d48a8fec4192a313d6a342400df8143ab346`.
+- The ordinary TP1 EP8 arm needs the main model and the baseline probes.
+  Its coordinator skips the draft manifest and draft configuration
+  when every selected arm uses plain decoding. Private coordinator
+  SHA-256 `d54811f56656849d6d17dedb301549f01c40991cf61335a3fe574a2047278f30`.
+  Worker SHA-256 `9b633a58b8387e3ed3d2fefe8f7c108b98ae6281cbe0a4dad6c7fb6bb6d4c302`.
+- `mochi-decode-validation-1214-01` failed its CPU preflight on draft
+  manifest permissions before any GPU allocation. It provides no
+  decoding evidence. Restore normal hub access before retrying. The
+  validation parent limit was 1,680 seconds and the configured worker
+  limit was 2,800 seconds. Original source manifest
+  `bfbc2e6b915910bad8c7e3b2c5784531ba2568eb015b41a905375d72dbecfcfb`.
+
+The public reproductions matched both original profile and both validation
+server argument lists after accounting for script locations and module
+names. Six CPU validation tests passed, as did 200 reference timeline
+checks, rank and graph checks and CPU Kineto capture. These checks do
+not establish CUDA behavior, GPU timing or policy equivalence.
+
+### Limits on adaptive depth
+
+On [vLLM 36cef9c0caf3](https://github.com/marin-community/vllm/tree/36cef9c0caf3),
+[data parallelism above one disables the batch-size depth schedule](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/config/vllm.py#L991-L1008).
+Separately, [adaptive verification requires target graph support ALWAYS](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/worker/gpu/spec_decode/adaptive_verification.py#L481-L497).
+[FlashInfer](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/attention/backends/flashinfer.py#L977-L1012)
+reports only uniform-batch or uniform single-token decode support here.
+[ShortConv](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/attention/backends/short_conv_attn.py#L50)
+inherits [uniform-batch support](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/attention/backends/mamba_attn.py#L93).
+Configuration alone cannot enable either mechanism in these layouts.
