@@ -1744,3 +1744,57 @@ has SHA-256 `a15aa930a3cd406990abda61d36ae5a901d6a44ec84189e6ee7400eb5dbeee8c`.
 It was archived after submission. All seven patched files matched
 the submitted files byte for byte and the CPU plan matched the intended
 layout. This entry preserves the protocol only.
+
+## 2026-12-14 13:04 UTC · Live publication comparison
+
+**Keep the stock verifier.** Triton won three of six paired verification
+measurements and four of six pauses. Its median full pause was 35 ms
+shorter than stock. This single 16+16 allocation did not show a consistent
+benefit that would justify a change to the published training code.
+
+The [coordinator](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-verify-live-1214-01)
+and [GPU child](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-verify-live-1214-01%2Frl-mochi-levanter-publication-2026.12.14.1-a7ca0092b072)
+both succeeded, including teardown. The
+[protocol](https://github.com/marin-community/marin-logbooks/blob/fe736297d03f336eeaf48c41357e929f905124e2/logbooks/140-mochi-levanter/README.md#compare-verified-publication-on-live-weights)
+used 16 Levanter senders and 16 vLLM receivers on disjoint GB200s with
+a 262,144-token context. Startup took 542.05 seconds. The independent
+export preflight took 6.62 seconds. Preflight and each of the 24
+post-install verifications covered 92,507,013,120 wire bytes on each
+of 16 receivers, or 1,480,112,209,920 total per pass. No receiver byte
+mismatches were reported. The Levanter trainer has no interchangeable
+data-parallel roots in this configuration, so no trainer replica byte
+comparison occurred.
+
+All 24 versions passed the post-resume probes on every receiver.
+The first greedy token alternated as expected after swapping two output
+rows. The sampled responses each had four tokens and four finite log
+probabilities. These checks establish limited behavioral coverage.
+They do not establish log-probability parity or training quality.
+
+After excluding the first six versions, six consecutive blocks covered
+all six arm orders. Each cell is the median in seconds over six warm
+installs per arm. Receiver replay is nested in verification. Pause
+includes installation, verification and pause/resume overhead.
+The probes and output-row swap are outside the timer.
+
+| Byte counter | Install | Receiver replay | Verification | Full pause | Verification wins vs stock | Pause wins vs stock |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stock chunked sum | 2.398 | 2.436 | 2.449 | 5.037 | — | — |
+| Fused Triton | 2.423 | 2.409 | 2.424 | 5.002 | 3/6 | 4/6 |
+| PyTorch count_nonzero | 2.449 | 2.485 | 2.499 | 5.160 | 2/6 | 3/6 |
+
+Relative to stock, Triton's marginal medians were 1.03% lower for
+verification and 0.70% lower for the full pause. The corresponding
+median within-block differences were 18.6 and 114.7 ms in Triton's
+favor. The 41.62% broadcast improvement from the synthetic one-host
+probe did not carry over at that scale. This experiment cannot isolate
+the cause or predict performance under concurrent rollout traffic.
+
+The [checker](https://github.com/marin-community/marin-logbooks/blob/14efd15f82336f52c7ede30c56033584e7e00a5b/logbooks/140-mochi-levanter/audit_install.py)
+and [usage guide](https://github.com/marin-community/marin-logbooks/blob/14efd15f82336f52c7ede30c56033584e7e00a5b/logbooks/140-mochi-levanter/README.md#audit-completed-publication-receipts)
+pin the private receipt for attempt `a7ca0092b072` to SHA-256
+`22b7cd2e043f0d871aa435dbc5280e306ecb9db5d0b4baa5a8b23ddd068be079`.
+The archived checker reproduced the original timing output exactly.
+It rejected 14 corrupted inputs and a wrong file hash. The successful
+job statuses confirm shutdown separately from the receipt, which is
+written before teardown.
