@@ -186,6 +186,31 @@ status: active
 - Decision and next action: wait for the us-east-08a quota fix, then run 100
   RL updates to match the MuonH baseline.
 
+### 2026-12-14 03:19–04:00 UTC - Correct the agent-evaluation diagnosis
+
+- Question: the 2026-12-12 entry blamed per-sandbox size limits. Is that right?
+- Published source revision: evaluation launched from the Adam branch rebased
+  onto Marin `95314059c7` (group `20261214-031859-…adam…`, cw-rno2a).
+- Result, including failure or restart: every episode failed again with
+  `DaytonaValidationError`, HTTP 400, operation `start`; cancelled.
+  `scripts/daytona_shellbox_repro.py` calls `DaytonaMachineFactory.create`
+  locally with the same key and prints the provider message:
+  - `image_build=SNAPSHOT` (the default): `DaytonaAuthorizationError` 403,
+    "Failed to create snapshot: Access denied". The key may not create
+    snapshots. This is the 403 from the first launch.
+  - `image_build=DECLARATIVE`: `DaytonaValidationError` 400, "Failed to create
+    sandbox: Total memory limit exceeded. Maximum allowed: 10GiB". The
+    organization's total running memory is capped at 10 GiB, and two sandboxes
+    from the run (2 GiB and 8 GiB) already filled it.
+- Interpretation and limitations: this corrects the 2026-12-12 entry. The
+  per-sandbox limits are not the cause: SWE-bench tasks request exactly
+  4 vCPU, 8 GiB and 10 GiB (`SWEBENCH_ENVIRONMENT` in
+  `experiments/evaluation/benchmarks/agentic.py`). The key belongs to an
+  organization with no snapshot permission and a 10 GiB total memory quota, so
+  it cannot run evaluations at concurrency 16–32. Marin changes #13236 and
+  #13274 did not affect this.
+- Decision and next action: unchanged. Obtain the evaluation-account key.
+
 ## Final decision
 
 - Selected approach and evidence: pending. Held-out SFT loss favors MuonH; the
