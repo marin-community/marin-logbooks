@@ -30,3 +30,23 @@ def test_machine_capacity_includes_queued_rollouts(rule):
         relaxed = run(slots)
         assert relaxed["first_wait"] == 1 and relaxed["assigned_queue_seconds"] == 0
         assert relaxed["tokens"] == 96
+
+
+def test_drain_keeps_already_dispatched_work_and_resumes_with_ready_groups():
+    run = simulate(
+        {"calibforge": [[(1, 1, 0)] * 8]},
+        scale=1,
+        mix={"calibforge": 1},
+        rule="completion",
+        age=8,
+        train=0.125,
+        seed=0,
+        updates=2,
+        factor=2,
+        machine_slots=4,
+        drain_at=(1, 2),
+    )
+    assert run["drains"] == {i: dict(active=32, groups=4, seconds=7.875) for i in (1, 2)}
+    assert run["history"] == [(2.125, 2.0, 8, 0), (10.125, 2.0, 16, 0)]
+    assert run["elapsed_with_drains"] == 18
+    assert run["pending"] == 7 and run["active"] == 0

@@ -542,3 +542,15 @@ The limit-16 arm has completed the last optimizer update and entered evaluation.
 For the mixed check, [join the worker and engine clocks](outcomes.py) by group and repetition, including each internal retry. The [worker timer](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/task_worker.py#L650-L659) covers acquiring a machine slot, running the task and any retry delays. The [engine timer](../../lib/rolloutengine/src/rolloutengine/engine.py#L149-L166) starts inside the slot. The difference includes queueing, orchestration, event handling and backoff. It cannot identify machine wait alone. Also count setup completions and separate missing timing data. Check the absolute clock alignment using the final completion time logged on the worker.
 
 With no machine tasks in training at limit 8, the p95 difference was below 0.6 ms in each family through update 30, with all 7,680 response clocks matched. A [test](test_outcomes.py) covers retries, ordering and missing durations. The 45 local tests passed. No change to training, capacity or the planned pair. Through update 31, the limit-16 arm reached 19,001 warm loss tokens/s versus 15,117 at 8. Both remain allocated. Cumulative use at 20:30 UTC was 1,710 GB200-hours.
+
+### 2026-12-14 20:41 UTC — Include the two evaluation drains in the cost check
+
+The plain limit-16 job succeeded at 20:39 UTC. Its 48 GPU tasks used 292.09 GB200-hours. [Run](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-age16-1214b). The two drains took 426 and 459 s. The final drain completed 167 groups, ending with 224 ready groups. None expired. Keep the plain pair comparison pending the other panel.
+
+There may be a larger cost at 1 + 9 when accepted work includes a queue of machine tasks. In [the replay](replay.py), pause new dispatch after the midpoint and final updates. Finish previously dispatched responses including those waiting for a machine slot, keep the ready groups and resume at midpoint. Include these two pauses in elapsed time. Exclude the evaluation tasks, startup, checkpointing and teardown. [Tests](test_replay.py) include a constrained example where a worker must finish four queued groups and the next update starts immediately after the drain.
+
+```bash
+python "$L/replay.py" "$TRACE" --mix mixed --seeds 3 --updates 24 --machine-slots 224 --drain-at 12 24 > "$TRACE/with-drains.jsonl"
+```
+
+Use this as a stress scenario. The historical machine timings include pauses from a different rollout policy. The four-update checks will use measured grades, timing and live concurrency. Keep all live settings unchanged.

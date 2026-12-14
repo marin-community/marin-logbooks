@@ -28,7 +28,7 @@ class Group:
     remaining: int = SAMPLES
 
 
-def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machine_slots=None):
+def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machine_slots=None, drain_at=()):
     """Use the same per-family stream in every arm. Only a published batch frees its outstanding quota."""
     rng = {f: random.Random(f"{seed}-{f}") for f in mix}
     slots = {f: n * scale for f, n in mix.items()}
@@ -54,6 +54,10 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machi
     grade_time = 0.0
     peak_outstanding = 0
     history = []
+    drains = {}
+    draining = False
+    if drain_at:
+        assert rule == "completion" and all(0 < i <= updates for i in drain_at)
     if machine_slots is not None:
         assert machine_slots > 0 and "calibforge" in mix
     available = [0.0] * (machine_slots or 0)
@@ -98,14 +102,14 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machi
             grade_time += grade
 
     refill()
-    while step <= updates:
+    while step <= updates or draining:
         end, _, group, _ = heapq.heappop(events)
         elapsed = end - now
-        if not busy:
+        if not busy and not draining:
             waiting += elapsed
         if active < capacity:
             reason = "window" if outstanding.total() == WINDOW * size else "credits" if rule == "completion" else "tail"
-            idle[reason] += (capacity - active) * elapsed
+            idle["drain" if draining else reason] += (capacity - active) * elapsed
         now = end
         if group is None:
             assert busy and counts[step] == slots
@@ -118,7 +122,10 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machi
             history.append((now, waiting, trained, dropped))
             step += 1
             busy = False
-            if step > updates:
+            if step - 1 in drain_at:
+                draining = True
+                drains[step - 1] = dict(active=active, groups=running)
+            elif step > updates:
                 break
         else:
             active -= 1
@@ -142,6 +149,15 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machi
                     assert target >= step + int(busy) and counts[target][f] < slots[f]
                     batches[target].append(group)
                     counts[target][f] += 1
+        if draining:
+            # Requests already queued for a machine keep their rollout slots. Stop new leases.
+            if active:
+                continue
+            assert not events and not fifo and not running
+            drains[step - 1]["seconds"] = now - history[-1][0]
+            if step > updates:
+                break
+            draining = False
         if not busy and len(batches[step]) == size:
             busy = True
             heapq.heappush(events, (now + train, next(ids), None, 0))
@@ -182,6 +198,7 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machi
         tool_requests=tool_count,
         assigned_queue_seconds=queued_seconds,
         history=history,
+        **(dict(drains=drains, elapsed_with_drains=now) if drain_at else {}),
     )
 
 
@@ -193,7 +210,9 @@ def main():
     parser.add_argument("--learner", type=float, nargs=2, default=(20.0, 65.0))
     parser.add_argument("--mix", choices=["single", "mixed"], required=True)
     parser.add_argument("--machine-slots", type=int, help="Model CalibForge concurrency as a shared FIFO pool.")
+    parser.add_argument("--drain-at", type=int, nargs="+", help="Pause completion refill after these updates.")
     args = parser.parse_args()
+    rules = ["completion"] if args.drain_at else ["full", "group", "prefetch", "completion"]
     mix = SINGLE if args.mix == "single" else MIXED
     for scale, tag, seconds in zip([1, 4], ["b128", "t19b"], args.learner, strict=True):
         bank = collections.defaultdict(list)
@@ -203,9 +222,7 @@ def main():
                 if family in mix:
                     bank[family].append(trials)
         assert set(bank) == set(mix)
-        for seed, age, speed, rule in itertools.product(
-            range(args.seeds), [8, 16, 32], [0.5, 1, 2], ["full", "group", "prefetch", "completion"]
-        ):
+        for seed, age, speed, rule in itertools.product(range(args.seeds), [8, 16, 32], [0.5, 1, 2], rules):
             row = simulate(
                 bank,
                 scale=scale,
@@ -217,6 +234,7 @@ def main():
                 updates=args.updates,
                 factor=2,
                 machine_slots=args.machine_slots,
+                drain_at=args.drain_at or (),
             )
             print(json.dumps(row, separators=(",", ":")), flush=True)
 
