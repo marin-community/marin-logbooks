@@ -2119,3 +2119,21 @@ The historical configs had no whole-attempt timeout or agent multiplier
 override. The gaps measure elapsed time, including cancelled or retried
 interactions that cannot be reconstructed as timed provider calls.
 [Timing breakdown](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fformat-audit-v2%2Ftiming-breakdown.json)
+
+### 2026-12-14 10:54 UTC — Retry the matched pilot after Daytona DNS failure
+
+Pilot v1 reached serving, then both matched SWE evaluations hit temporary
+name-resolution failures at `app.daytona.io` during sandbox creation. Their
+four attempts produced zero scored trials. The provider wrapper surfaced
+`MachineOperationFailed`, followed by log-copy failures from environments
+that had never started. The GPU worker and broker were released. The retry
+explicitly allows the same Daytona endpoints and task-object host as the
+original evaluation launcher. A DNS preflight now runs before GPU allocation.
+The v2 root was accepted at 10:53:07 UTC, published source `68538f910a`. All
+four config and frozen task-digest checks passed by 10:53:53 UTC.
+
+The 81 existing Harbor OpenAI transport tests passed. An offline transport
+check also confirmed that only the enabled stop-finished arm normalizes the
+prefix, its history contains the action JSON, the option is never forwarded
+to vLLM, and length-truncated responses retain their original text and error
+behavior.
