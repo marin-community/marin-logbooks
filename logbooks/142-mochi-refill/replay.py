@@ -174,6 +174,11 @@ def main():
     parser.add_argument("--seeds", type=int, default=1)
     parser.add_argument("--learner", type=float, nargs=2, default=(20.0, 65.0))
     parser.add_argument("--mix", choices=["six", "seven"], required=True)
+    parser.add_argument(
+        "--extend-goedel",
+        action="store_true",
+        help="Sensitivity case. Double tokens and non-grading time for Goedel responses at the historical 16K cap.",
+    )
     args = parser.parse_args()
     mix = SINGLE if args.mix == "six" else MIXED
     for scale, tag, seconds in zip([1, 4], ["b128", "t19b"], args.learner, strict=True):
@@ -181,6 +186,11 @@ def main():
         for file in ([tag, "tools"] if args.mix == "seven" else [tag]):
             for family, trials in json.loads((args.trace_dir / f"{file}.times").read_text()):
                 assert len(trials) == SAMPLES
+                if args.extend_goedel and family == "goedel":
+                    trials = [
+                        (2 * n, 2 * seconds - grade, grade) if n == 16_384 else (n, seconds, grade)
+                        for n, seconds, grade in trials
+                    ]
                 bank[family].append(trials)
         for seed, age, speed, rule in itertools.product(
             range(args.seeds), [8, 16, 32], [0.5, 1, 2], ["full", "group", "prefetch", "completion"]
