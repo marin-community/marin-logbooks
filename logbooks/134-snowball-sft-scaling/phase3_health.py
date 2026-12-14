@@ -16,7 +16,18 @@ from tempfile import TemporaryDirectory
 import httpx
 from marin.evaluation.runner import _local_endpoint_session
 from marin.inference.types import OpenAIEndpoint
-from phase3_imo import AUTHOR, author_checkout, candidate, chat, judge, serving, source_bytes, wait_for_root
+from phase3_imo import (
+    AUTHOR,
+    author_checkout,
+    candidate,
+    chat,
+    judge,
+    model_id,
+    serving,
+    source_bytes,
+    wait_for_inputs,
+    wait_for_root,
+)
 from phase3_inputs import ROOT
 from phase3_stage_judge import JUDGE_REVISION
 from rigging.filesystem.conditional_object import conditional_object
@@ -117,17 +128,17 @@ async def evaluate(root: StoragePath, solver: OpenAIEndpoint, grader: OpenAIEndp
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arm", choices=("base", "pooled", "deepswe"))
+    parser.add_argument("--size", default="1000", choices=("1000", "3162", "10000"))
     args = parser.parse_args()
     configure_coreweave_s3()
-    wait_for_root("phase3-stage-judge-v1")
-    if args.arm != "base":
-        wait_for_root(f"phase3-export-{args.arm}-n1000-v1")
-    model_id = args.arm if args.arm == "base" else f"{args.arm}-n1000"
-    wait_for_root(f"phase3-eval-{model_id}-imo-v1", require_success=False)
-    root = StoragePath(ROOT) / f"evals-v1/healthbench/{args.arm}"
+    wait_for_inputs(args.arm, args.size)
+    identity = model_id(args.arm, args.size)
+    wait_for_root(f"phase3-eval-{identity}-imo-v3", require_success=False)
+    cohort = args.arm if args.size == "1000" else identity
+    root = StoragePath(ROOT) / f"evals-v1/healthbench/{cohort}"
     with TemporaryDirectory(prefix="sftscale134-healthbench-") as temp, author_checkout(Path(temp)) as checkout:
         sys.path.insert(0, str(checkout / "m5/healthbench/eval"))
-        with serving(candidate(args.arm), "H100x8") as solver, serving(judge(), "H100x1") as grader:
+        with serving(candidate(args.arm, args.size), "H100x8") as solver, serving(judge(), "H100x1") as grader:
             asyncio.run(
                 evaluate(
                     root, _local_endpoint_session(solver).model.endpoint, _local_endpoint_session(grader).model.endpoint

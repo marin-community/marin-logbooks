@@ -85,15 +85,26 @@ def wait_for_root(name: str, *, require_success: bool = True) -> None:
     context.client.job(job).wait(timeout=math.inf, raise_on_failure=require_success)
 
 
-def candidate(arm: str) -> ModelConfig:
+def model_id(arm: str, size: str) -> str:
+    return arm if arm == "base" else f"{arm}-n{size}"
+
+
+def wait_for_inputs(arm: str, size: str) -> None:
+    wait_for_root("phase3-stage-judge-v1")
+    if arm != "base":
+        export_suffix = "v1" if size == "1000" else "cpu-v1"
+        wait_for_root(f"phase3-export-{model_id(arm, size)}-{export_suffix}")
+
+
+def candidate(arm: str, size: str = "1000") -> ModelConfig:
     base = load_model_config(LANE / "model-n0.yaml")
     if arm != "base":
-        path = StoragePath(ROOT) / f"exports/{arm}/n1000/hf"
+        path = StoragePath(ROOT) / f"exports/{arm}/n{size}/hf"
         manifest = json.loads((path / "export-manifest.json").read_text())
         base = replace(base, location=str(path), identity=manifest["export_id"])
     return replace(
         base,
-        name=f"sftscale134-phase3-{arm}",
+        name=f"sftscale134-phase3-{model_id(arm, size)}",
         resource_hint=replace(base.resource_hint, disk="240GB"),
         serve=replace(
             base.serve,
@@ -119,6 +130,8 @@ def judge() -> ModelConfig:
             base.serve,
             tensor_parallel_size=1,
             max_model_len=CONTEXT,
+            max_num_seqs=128,
+            object_store_load_mode=ObjectStoreLoadMode.STAGE_LOCAL,
             vllm_extra_args=(*base.serve.vllm_extra_args, "--kv-cache-dtype", "fp8_e4m3"),
         ),
     )
@@ -292,19 +305,19 @@ async def evaluate(root: StoragePath, solver: OpenAIEndpoint, grader: OpenAIEndp
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arm", choices=("base", "pooled", "deepswe"))
+    parser.add_argument("--size", default="1000", choices=("1000", "3162", "10000"))
     args = parser.parse_args()
     configure_coreweave_s3()
-    wait_for_root("phase3-stage-judge-v1")
-    if args.arm != "base":
-        wait_for_root(f"phase3-export-{args.arm}-n1000-v1")
-    root = StoragePath(ROOT) / f"evals-v1/imo/{args.arm}"
+    wait_for_inputs(args.arm, args.size)
+    cohort = args.arm if args.size == "1000" else model_id(args.arm, args.size)
+    root = StoragePath(ROOT) / f"evals-v1/imo/{cohort}"
     with TemporaryDirectory(prefix="sftscale134-imo-") as temp, author_checkout(Path(temp)):
         directory = Path(temp)
         tokenizer = directory / "super-tokenizer.json"
         tokenizer.write_bytes(
             source_bytes(f"https://huggingface.co/{SUPER_REPO}/resolve/{SUPER_REVISION}/tokenizer.json")
         )
-        with serving(candidate(args.arm), "H100x8") as solver, serving(judge(), "H100x1") as grader:
+        with serving(candidate(args.arm, args.size), "H100x8") as solver, serving(judge(), "H100x1") as grader:
             asyncio.run(
                 evaluate(
                     root,
