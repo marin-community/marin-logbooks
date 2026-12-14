@@ -1,7 +1,7 @@
 # Can Levanter match Mochi learning and reduce rollout delays?
 
 - Task issue — [#140](https://github.com/marin-community/marin-logbooks/issues/140)
-- Status — Active. At step 20, the difference in Eval Lite gains between top-8 and control was inconclusive (+6.13 percentage points, paired 95% task interval −4.22 to +17.67). On one fixed-length panel with DSpark at TP1, two proposals led at 287.10 seconds versus 318.59 for four and 459.37 for eight.
+- Status — Active. At step 20, the difference in Eval Lite gains between top-8 and control was inconclusive (+6.13 percentage points, paired 95% task interval −4.22 to +17.67). DSpark remains opt-in. The two-update run with four proposals trained 21.15% more tokens/s outside evaluation and finished 16.04 score points below plain decoding. Source and sampling differed.
 - Research branch — [codex/140-mochi-levanter](https://github.com/marin-community/marin-logbooks/tree/codex/140-mochi-levanter)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/1d153e79e2134dbd4c1f4f05029497ee5e9d6415/logbooks/140-mochi-levanter/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/3d847d3f9ef1e6d46bb93f275f7c04a56415b717/logbooks/140-mochi-levanter/notebook.md)
 - Marin contributions — [Integration](https://github.com/marin-community/marin/pull/13398), [Route replay](https://github.com/marin-community/marin/pull/13368), [expert-block shutdown](https://github.com/marin-community/marin/pull/13316), [interrupted installs](https://github.com/marin-community/marin/pull/13403), [sharded publication](https://github.com/marin-community/marin/pull/13406), [dashboard](https://github.com/marin-community/marin/pull/13399), [observability](https://github.com/marin-community/marin/pull/13405), [replay padding](https://github.com/marin-community/marin/pull/13409)
