@@ -739,3 +739,67 @@ the speed difference after omitting each warm pair. Prefer the shared
 implementation if correctness, memory and speed hold up. The two jobs
 use separate allocations, so a small difference could reflect placement
 or launch order. No measurements from this pair are included here.
+
+## 2026-12-14 10:02 UTC · CP4 pooled control
+
+The control coordinator and worker succeeded. The
+[receipt checker](https://github.com/marin-community/marin-logbooks/blob/7c2f329a93feed74035ce51f954749cc9e17fe7f/logbooks/140-mochi-levanter/cp4/compare.py)
+verified six steps, including zero drops. Steps 2–5 took 27.783, 27.494,
+27.502 and 27.527 seconds. The pooled arm reached **152,097 input tokens/s**
+(16,777,216 inputs in 110.306 seconds), 9,506 target tokens/s and a
+117.51 GiB reported peak. The cold and profiled steps took 49.469 and
+27.482 seconds. Total staging and compilation took 12.62 and 227.72
+seconds outside the warm timer. Receipt SHA-256
+`3105ad2e8c6c3679efbe6f63423225eaf60584f8baabf37cd8c8fd15ab6ec66b`.
+
+The candidate used the regional controller at 10:01:21 UTC after
+authentication expired before hub submission. Use a Marin checkout
+when retrieving private receipts so the storage reader finds the cluster
+configuration. Compare arms only after both terminal success and validation.
+
+## 2026-12-14 10:03 UTC · Matched pilots and prefix scores
+
+The four-proposal run scored 66.60% at step 2 on the same 100 Eval Lite
+tasks as the two earlier pilots. It won 2 tasks and lost 13 against the
+Levanter pilot (80.12%), and won 1 and lost 9 against Megatron (76.74%).
+The newer plain control scored 82.64%. Across six non-speculative step-zero
+evaluations the equal-family score ranged from 68.78% to 78.31%
+(sample SD 3.17 points). DSpark started at 79.20%. All panels matched by
+task ID, digest and family. The six observations include both two-step
+pilots, the ten-step Megatron run, the plain smoke and the 20-step control
+and top-8 runs. They span different setups and may be correlated.
+
+The CPU job `mochi-prefix-audit-1214-01` succeeded on
+[7f4a552647](https://github.com/marin-community/marin/commit/7f4a552647bf4de65d9ca376f7fa9c57e2ae5363).
+The [parameterized audit](https://github.com/marin-community/marin-logbooks/blob/ae197df85d8d9f36472153d0b5f52d3bb549dc82/logbooks/140-mochi-levanter/prefix_audit.py)
+takes each run root and attempt ID privately via `--pilot`, `--plain`
+and `--ds4`. Original script SHA-256
+`b914e2b36aeccd6e720d9c7c85041c88675346253823a5e75bdfd42d3270120c`.
+It matched 32 training prompts with eight rollouts each at policy step 1
+in all three Levanter runs. Pair all samples within each prompt, giving
+896 pairs within each run and 2,048 per cross-run comparison.
+
+At equal histories, exponentiate the recorded log probabilities of the two
+sampled actions. Subtract their mean from the match indicator. Include the
+first disagreement. With independent draws from accurately scored laws
+`p` and `q`, the expected residual is `−‖p−q‖²/2`. Intervals below
+resample the 32 prompts 4,000 times. Residuals use reached positions
+six onward and weight longer shared prefixes more heavily.
+
+| Pair | Prefix p99 | Positions | Residual (pp) | 95% interval (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| Pilot within | 36 | 1,906 | +0.54 | −0.48 to +1.58 |
+| Plain within | 62 | 2,576 | −0.48 | −1.80 to +0.42 |
+| DSpark within | 42 | 2,210 | −0.09 | −0.92 to +0.67 |
+| Pilot / plain | 197 | 16,497 | +9.30 | +7.57 to +10.94 |
+| Pilot / DSpark | 36 | 4,423 | +0.07 | −0.75 to +0.79 |
+| Plain / DSpark | 48 | 5,323 | +0.21 | −0.38 to +0.84 |
+
+Within DSpark, residuals at position one and positions two through five
+were +0.014 and +0.72 points. The p99 absolute log-probability difference
+on matching tokens was 0.141 versus 0.146 and 0.133 in the plain runs.
+This check found no large DSpark-specific mismatch on shared histories.
+It cannot validate scores on diverging continuations or identify accepted
+versus corrected tokens. The large excess agreement between plain runs
+cautions against assuming independent replicates. The data alone do not
+identify the cause or establish how much the evaluations were correlated.
