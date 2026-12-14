@@ -26,9 +26,10 @@ class Group:
     responses: list
     retry: bool
     remaining: int = SAMPLES
+    worker: int = 0
 
 
-def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machine_slots=None, drain_at=()):
+def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machine_slots=None, drain_at=(), workers=1):
     """Use the same per-family stream in every arm. Only a published batch frees its outstanding quota."""
     rng = {f: random.Random(f"{seed}-{f}") for f in mix}
     slots = {f: n * scale for f, n in mix.items()}
@@ -60,7 +61,11 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machi
         assert rule == "completion" and all(0 < i <= updates for i in drain_at)
     if machine_slots is not None:
         assert machine_slots > 0 and "calibforge" in mix
-    available = [0.0] * (machine_slots or 0)
+    assert workers > 0
+    if workers > 1:
+        assert rule == "completion" and machine_slots and machine_slots % workers == 0
+    available = [[0.0] * ((machine_slots or 0) // workers) for _ in range(workers)]
+    pending = [0] * workers
     tool_count = 0
     queued_seconds = 0.0
 
@@ -79,7 +84,11 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machi
                 retried += 1
             else:
                 responses = rng[family].choice(bank[family])
-            group = Group(family, step, step + first, responses, retry)
+            # The runner dispatches an entire group to one worker. It balances pending groups
+            # across all families. Only machine tasks contend for that worker's sandbox slots.
+            worker = min(range(workers), key=pending.__getitem__) if workers > 1 else 0
+            pending[worker] += 1
+            group = Group(family, step, step + first, responses, retry, worker=worker)
             outstanding[family] += 1
             running += 1
             leased += 1
@@ -90,11 +99,10 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machi
             start = now
             if group.family == "calibforge":
                 tool_count += 1
-                if available:
-                    # The response holds its rollout slot during the queue. Treat all machine
-                    # workers as a single FIFO pool. Shard imbalance can increase actual delay.
-                    start = max(now, heapq.heappop(available))
-                    heapq.heappush(available, start + duration)
+                if slots_here := available[group.worker]:
+                    # Keep the response slot while waiting for a machine.
+                    start = max(now, heapq.heappop(slots_here))
+                    heapq.heappush(slots_here, start + duration)
                     queued_seconds += start - now
             heapq.heappush(events, (start + duration, next(ids), group, grade))
             active += 1
@@ -131,6 +139,7 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machi
             active -= 1
             group.remaining -= 1
             if not group.remaining:
+                pending[group.worker] -= 1
                 running -= 1
                 delivered += 1
                 target = group.target if full else step + int(busy)
@@ -164,6 +173,7 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machi
         if group is None or group.remaining == 0 or rule in ("completion", "prefetch"):
             refill()
     assert leased == updates * size + outstanding.total() + stale and delivered == leased - running
+    assert sum(pending) == running and min(pending) >= 0
     assert max(by_age) <= age and peak_outstanding <= WINDOW * size
     assert attempts == SAMPLES * leased - len(fifo) and 0 <= active <= capacity
     grade_time -= sum(min(end - now, grade) for end, _, _, grade in events)
@@ -198,6 +208,7 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machi
         tool_requests=tool_count,
         assigned_queue_seconds=queued_seconds,
         history=history,
+        **(dict(workers=workers) if workers > 1 else {}),
         **(dict(drains=drains, elapsed_with_drains=now) if drain_at else {}),
     )
 
@@ -210,9 +221,10 @@ def main():
     parser.add_argument("--learner", type=float, nargs=2, default=(20.0, 65.0))
     parser.add_argument("--mix", choices=["single", "mixed"], required=True)
     parser.add_argument("--machine-slots", type=int, help="Model CalibForge concurrency as a shared FIFO pool.")
+    parser.add_argument("--workers", type=int, default=1, help="Partition machine slots across least-loaded workers.")
     parser.add_argument("--drain-at", type=int, nargs="+", help="Pause completion refill after these updates.")
     args = parser.parse_args()
-    rules = ["completion"] if args.drain_at else ["full", "group", "prefetch", "completion"]
+    rules = ["completion"] if args.drain_at or args.workers > 1 else ["full", "group", "prefetch", "completion"]
     mix = SINGLE if args.mix == "single" else MIXED
     for scale, tag, seconds in zip([1, 4], ["b128", "t19b"], args.learner, strict=True):
         bank = collections.defaultdict(list)
@@ -235,6 +247,7 @@ def main():
                 factor=2,
                 machine_slots=args.machine_slots,
                 drain_at=args.drain_at or (),
+                workers=args.workers,
             )
             print(json.dumps(row, separators=(",", ":")), flush=True)
 

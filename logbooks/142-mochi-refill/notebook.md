@@ -633,3 +633,13 @@ python -m "$M.age_plot" plain.png "$L/evidence/age/plain8.json" "$L/evidence/age
 ```
 
 The [outcome split](by_outcome.py) counts both types of graded response and preserves masks. Its totals match the learner. The 47 local tests passed. At 20:51 UTC total use had reached 1,796.50 GB200-hours.
+
+### 2026-12-14 20:56 UTC — Check the effect of splitting the 224 machine slots
+
+[Routing](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/workers.py#L242-L284) picks the worker with the fewest pending groups across all families. Its [machine limit](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/task_worker.py#L863-L887) is seven when 32 workers share the 224-slot allowance. The [responses](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/task_worker.py#L574-L589) of one eight-response group contend for those seven slots. The previous pooled calculation allows eight to start together when the pool has room. Compare both assumptions before using live data. The [test](test_replay.py) checks this effect and that a second worker can finish another group in parallel.
+
+```bash
+python "$L/replay.py" "$TRACE" --mix mixed --seeds 3 --updates 24 --machine-slots 224 --drain-at 12 24 --workers 32 > "$TRACE/with-workers.jsonl"
+```
+
+Keep the exact historical durations. Leases stand in for worker calls. Ignore worker dispatch and archive overhead. The six replay tests passed. The live recipe already uses 32 workers.
