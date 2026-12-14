@@ -378,3 +378,71 @@ steps compiled for about 30 seconds. The 100-task equal-family score
 moved from 78.31% to 82.64%. This short smoke checks execution only.
 Checkpointing was disabled. The [later integration revision](https://github.com/marin-community/marin/commit/be5c52f7a299214b5258ec5cdf2a2f6ecf7071b1)
 needs separate verification.
+
+## 2026-12-14 09:17 UTC · Two proposals reduced fixed-work time
+
+Two proposals finished 9.88% sooner than four in the
+[second sweep](https://github.com/marin-community/marin-logbooks/tree/f26d29cb245b61f26ec2324aa2bb351c8c46bf9a/logbooks/140-mochi-levanter).
+Use two for the standalone sustained-load measurement. The 20% hurdle
+for changing the publication path does not apply to a proposal-count
+setting on the same TP1 engine.
+
+The `decode-tp1ds4-02` and `decode-tp1ds2-02` children of
+`mochi-decode-sweep-1214-02` succeeded in that order. They ran the same
+128 fixed-length requests in 16 groups on one compiled TP1 DP16 EP16
+server with Triton experts and [vLLM V2](https://github.com/marin-community/vllm/tree/36cef9c0caf3).
+Each arm's generation counter increased by exactly 684,645 tokens.
+The timer started at simultaneous dispatch after 32 greedy probes and
+64 warm-up requests. It ended when the last response returned. Group
+time is the slowest of eight responses. All times below are seconds.
+GPU-seconds charge 16 GB200s over the timed interval.
+
+| Proposals | Wall | GPU-seconds | Output tokens/s | Sequence p50 / p95 | Group p50 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 318.59 | 5,097.47 | 2,149 | 41.55 / 311.68 | 87.73 |
+| 2 | 287.10 | 4,593.62 | 2,385 | 38.72 / 279.88 | 81.82 |
+
+| Proposals | Rounds | Accepted / proposed | Accepted per round | Fraction of rounds accepting through each position |
+| ---: | ---: | ---: | ---: | --- |
+| 4 | 344,128 | 340,495 / 1,376,512 | 0.989 | 58.65%, 26.32%, 10.50%, 3.48% |
+| 2 | 374,567 | 310,021 / 749,134 | 0.828 | 57.81%, 24.96% |
+
+Four proposals saved rounds, but only 3.48% of calls accepted all four.
+Conditional on accepting every earlier proposal, acceptance was 58.65%,
+44.87%, 39.88% and 33.12% for four and 57.81% and 43.18% for two.
+The greedy probes matched the reference argmax on 31/32 and 32/32
+inputs respectively. Mean absolute log-probability differences at the
+reference choice were 0.00455 and 0.00498.
+
+Each setting ran once in this order. The earlier four-proposal trial took
+307.65 seconds. The 10.94-second spread at width four illustrates how
+placement or run order might matter. The harness ignores EOS and holds
+lengths fixed. Generated text can differ. This comparison includes drain,
+omits training, weight publication and route recording, and cannot
+establish sustained serving rates or learning per GPU-hour.
+
+## 2026-12-14 09:25 UTC · Optional serving diagnostics
+
+The [parameterized launchers and checks](https://github.com/marin-community/marin-logbooks/blob/5135409680248db048ceef9665a9cf43576b1517/logbooks/140-mochi-levanter/README.md#run-one-optional-inference-diagnostic)
+separate two questions. Both use one TP1 DP16 EP16 engine.
+
+- Could an extra draft choice recover more tokens than the fourth position?
+  The four-proposal observer samples one in 64 verifier rows in expectation.
+  It estimates residual sampling at depths one to three on reached prefixes
+  and compares draft temperatures at fixed target temperature. It leaves
+  sampling unchanged. The estimate omits tree verification cost and
+  subsequent prefix changes.
+- Can the server sustain higher output rates with 128 clients than with 85?
+  The two-proposal driver replenishes requests from one cyclic permutation
+  and counts partial responses across both measurement windows. Each
+  follows at least 120 seconds, 128 new requests and 684,645 output tokens
+  at that concurrency. Verify the total against HTTP completions after one
+  final drain. The order is fixed, so report carryover and block variation.
+
+CPU checks covered 2,000 finite-vocabulary distributions, 512 cases
+using the pinned verifier chunking routine and a loopback server with
+exact final token accounting. These checks qualify the measurement
+code only. The source manifests for the original private drivers are
+`260d90b191a04e4c12a387d4ebdb714a7d8d47124010bebf3b19a84c13dd6332`
+and `46b434d5116523df1394229194422c41349705e21b9c245520faa86ad0d94e39`
+respectively. The public launchers take private inputs at invocation.
