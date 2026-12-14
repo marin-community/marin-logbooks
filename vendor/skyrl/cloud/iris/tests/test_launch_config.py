@@ -551,6 +551,9 @@ def test_forwarded_launch_metadata_reaches_attempt_startup_record(
     document["skyrl"]["trainer"]["logger"] = backends
     document["skyrl"]["entrypoint"] = entrypoint
     document["artifacts"]["export_root"] = str(tmp_path / "exports")
+    cache_dir = "s3://fixture/tmp/ttl=7d/test/prepared-tasks"
+    if entrypoint == "standard" and not resume:
+        document["runtime"]["task_env"] = {"SKYRL_PREPARED_TASK_CACHE_DIR": cache_dir}
     selection_identity = "fixture@2026.11.19.1"
     selection_path = tmp_path / "staged-selection"
     if entrypoint == "standard":
@@ -598,6 +601,10 @@ def test_forwarded_launch_metadata_reaches_attempt_startup_record(
         assert read_attempt(export_root, "attempt-1") is not None
         assert config.runtime.iris_job_id == "/tests/bootstrap-trainer"
         if entrypoint == "standard":
+            if resume:
+                assert config.runtime.prepared_task_cache.cache_dir.endswith("/marinskyrl/prepared-tasks")
+            else:
+                assert config.runtime.prepared_task_cache.cache_dir == cache_dir
             assert config.runtime.prepared_task_cache.identity == selection_identity
             assert config.runtime.prepared_task_cache.path == str(selection_path / "train.parquet")
         if fail:

@@ -83,7 +83,10 @@ def scheduling_spec(name: str, version: str, **settings) -> SkyRLSpec:
     config = RecipePatch.from_document(yaml.safe_load(spec.config_yaml)).merge(
         RecipePatch(
             trainer=sections.Trainer(placement=sections.Placement(policy_strict_spread_pg=True)),
-            extra_env={"MOCHI_SCHEDULING_TRACE": f"{scratch_prefix()}/rl/mochi-scheduling-traces/{version}"},
+            extra_env={
+                "MOCHI_SCHEDULING_TRACE": f"{scratch_prefix()}/rl/mochi-scheduling-traces/{version}",
+                "SKYRL_PREPARED_TASK_CACHE_DIR": f"{scratch_prefix()}/prepared-tasks",
+            },
         )
     )
     return replace(spec, version=version, config_yaml=yaml.safe_dump(config.to_skyrl(), sort_keys=False))
@@ -140,6 +143,7 @@ def main(
     context = StepContext.for_run(output, prefix, deps=step.deps, runtime_args=step.runtime_args)
     resolved = step.build_config(context)
     paths = resolved.output
+    env = yaml.safe_load(spec.config_yaml)["extra_env"]
     destinations = (
         output,
         paths.checkpoint_root,
@@ -148,7 +152,8 @@ def main(
         paths.attempts_root,
         paths.resolved_config_uri,
         paths.terminal_manifest_uri,
-        yaml.safe_load(spec.config_yaml)["extra_env"]["MOCHI_SCHEDULING_TRACE"],
+        env["MOCHI_SCHEDULING_TRACE"],
+        env["SKYRL_PREPARED_TASK_CACHE_DIR"],
     )
     for uri in destinations:
         if not uri.startswith((prefix + "/", "s3://marin-us-east-08a/tmp/ttl=3d/skyrl/")):
