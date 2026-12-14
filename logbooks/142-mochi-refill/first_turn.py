@@ -49,16 +49,16 @@ def load(launch: Path, step, commit=None):
             latest[task] = event
     assert len(latest) == 100
     assert tuple(view.primary_key(CONVERSATIONS)) == ("attempt_id", "rollout_id", "conversation_index")
-    index = {(attempt, entry["rollout_id"], 0): task for task, entry in latest.items()}
+    index = {entry["rollout_id"]: task for task, entry in latest.items()}
     assert len(index) == 100
     rows = {}
-    keys = list(index)
-    for offset in range(0, len(keys), 10):
-        conversations = view.rows_by_key(CONVERSATIONS, keys[offset : offset + 10])
-        for key, value in conversations.items():
-            task = index[key]
-            if call := fingerprint(latest[task], value):
-                rows[task] = call
+    # The leading key is the entire training attempt. Restrict both the attempt and the rollout IDs.
+    where = [("attempt_id", "==", attempt), ("rollout_id", "in", list(index)), ("conversation_index", "==", 0)]
+    for value in view.iter_rows(CONVERSATIONS, columns=["rollout_id", "messages"], where=where):
+        task = index[value["rollout_id"]]
+        assert task not in rows
+        if call := fingerprint(latest[task], value):
+            rows[task] = call
     summary = dict(
         attempt=attempt,
         commit=view.token.commit_id,

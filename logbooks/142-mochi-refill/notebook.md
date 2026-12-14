@@ -653,3 +653,13 @@ The initial evaluation gap warrants an [additional input check](first_turn.py). 
 ```bash
 python -m logbooks.142-mochi-refill.first_turn --arm plain8 "$LOW/resolved.yaml" "$COMMIT8" --arm plain16 "$HIGH/resolved.yaml" "$COMMIT16"
 ```
+
+### 2026-12-14 21:01 UTC — Narrow the input audit and prepare the mixed forecast
+
+Stopped the local first-call reader after noticing that a batched key lookup can read all conversations for the attempt. Filter on both key components and conversation index in [one pass](first_turn.py). The comparison and inputs are unchanged.
+
+[Mixed timing analysis](tool_replay.py) will take the worker clocks from each committed group through updates 4, 12 and 24. Replace the CalibForge duration with the sum of measured task-engine durations across internal retries, so a simulated slot need not pay the observed queue delay again. If a clock is missing or inconsistent, count it and use the full wall time. Retain training response times on the other five families. Report seven draws per layout and queue model with the original 20 and 65 s learner assumptions. The first four steps omit unfinished requests. Compare the model to actual 1 + 2 times at each drain, when long responses have also completed. The 51 local tests passed.
+
+```bash
+python -m logbooks.142-mochi-refill.tool_replay "$MIXED_RUN" 4
+```
