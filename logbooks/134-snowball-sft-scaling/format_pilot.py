@@ -4,10 +4,12 @@
 
 import argparse
 import json
+import socket
 import subprocess
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 
 import yaml
 from format_audit import audit_trial, summarize
@@ -20,12 +22,13 @@ from marin.evaluation.runner import EndpointRoute
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import require_secret
+from shellbox.backends.daytona.connection import DAYTONA_API_URL
 
 from experiments.evaluation.evals import HarborDefinition
 from experiments.evaluation.launch import LaunchSpec, prepare_evaluation_batch, run_evaluation_group
 
 LANE = Path(__file__).parent
-RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/format-pilot-v1/evals"
+ROOT = "s3://marin-rno2a/marin/experiments/sftscale134"
 TASKS = {
     "swe100": ("astropy__astropy-14508", "astropy__astropy-14995"),
     "tb2": ("largest-eigenval", "regex-chess"),
@@ -53,10 +56,10 @@ def prepare_policies(directory: Path) -> tuple[HarborDefinition, ...]:
     return tuple(policies)
 
 
-def score(evaluations: dict[str, str]) -> None:
+def score(records_prefix: str, evaluations: dict[str, str]) -> None:
     results = {}
     details = {}
-    root = StoragePath(RECORDS)
+    root = StoragePath(records_prefix)
     for variant, run_id in evaluations.items():
         benchmark = variant.split("-", 1)[0]
         paths = sorted((root / run_id / "results/harbor_jobs/*/*/result.json").glob(), key=str)
@@ -85,8 +88,11 @@ def score(evaluations: dict[str, str]) -> None:
     print(json.dumps(results, indent=2), flush=True)
 
 
-def main(check: bool) -> None:
+def main(check: bool, version: str) -> None:
     configure_coreweave_s3()
+    records_prefix = f"{ROOT}/format-pilot-{version}/evals"
+    if not check:
+        socket.getaddrinfo(urlsplit(DAYTONA_API_URL).hostname, 443, type=socket.SOCK_STREAM)
     with TemporaryDirectory(prefix="sftscale134-format-pilot-") as directory:
         policies = prepare_policies(Path(directory))
         for policy in policies:
@@ -100,14 +106,14 @@ def main(check: bool) -> None:
             platform=Platform.GPU,
             accelerator="H100x8",
             limit=None,
-            records_prefix=RECORDS,
+            records_prefix=records_prefix,
             submission_cluster="cw-rno2a",
             federated_cluster="cw-rno2a",
             priority_band=priority_band_value("batch"),
             max_concurrent=len(ARMS),
             instances=1,
             seed=134,
-            run_id="sftscale134-format-pilot-n94334-v1",
+            run_id=f"sftscale134-format-pilot-n94334-{version}",
             description="One n94334 checkpoint, four matched tasks, control and literal-think normalization",
             tags=JobTags(category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"),
         )
@@ -124,10 +130,15 @@ def main(check: bool) -> None:
         for name in batch.secret_env:
             require_secret(name)
         run_evaluation_group(batch)
-        score({evaluation.identity.eval_ref.name: evaluation.identity.run_id for evaluation in batch.evaluations})
+        score(
+            records_prefix,
+            {evaluation.identity.eval_ref.name: evaluation.identity.run_id for evaluation in batch.evaluations},
+        )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
-    main(check=parser.parse_args().check)
+    parser.add_argument("--version", choices=("v1", "v2"), default="v1")
+    args = parser.parse_args()
+    main(check=args.check, version=args.version)
