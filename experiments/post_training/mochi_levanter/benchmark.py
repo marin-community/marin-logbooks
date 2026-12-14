@@ -79,6 +79,7 @@ from experiments.post_training.mochi_levanter.replay_online import CONTEXT_LENGT
 logger = logging.getLogger(__name__)
 _EXPECTED_TOKENS = 15_663_207
 _EXPECTED_TARGETS = 15_661_159
+_PPO_TARGETS = 7_006_444 + 7_203_443
 _FULL_BATCH_ROWS = hero_rack_batch_size(CONTEXT_LENGTH)
 _HARRIER_BATCH_SHA256 = (
     "ab86cfb2183e5fe62aa08939164a34b0ec384b0aa0a5a7d3964f7d33dbcf89df",
@@ -321,10 +322,10 @@ def _write_results(
     tokens = sum(row.nonpadding for row in records)
     targets = sum(row.targets for row in records)
     if config.workload is Workload.REPLAY:
-        if tokens != _EXPECTED_TOKENS or (
-            config.learner.objective is Objective.NEXT_TOKEN and targets != _EXPECTED_TARGETS
-        ):
-            raise RuntimeError("The processed workload differs from the #13252 token ledger")
+        passes = len(config.steps) // len(CONTROL_STEPS)
+        per_pass = _PPO_TARGETS if config.learner.objective is Objective.PPO else _EXPECTED_TARGETS
+        if config.steps != CONTROL_STEPS * passes or tokens != _EXPECTED_TOKENS * passes or targets != per_pass * passes:
+            raise RuntimeError("The processed workload differs from the frozen replay ledger")
     else:
         rows = len(config.steps) * _FULL_BATCH_ROWS
         expected = rows * RESPONSE_LENGTH if config.learner.objective is Objective.PPO else tokens - rows
@@ -576,6 +577,7 @@ def _workload_steps(
 @click.option(
     "--paired-control", is_flag=True, help="Repeat warmed PPO inputs with next-token loss from the same state."
 )
+@click.option("--replay-passes", type=click.IntRange(1), default=1, help="Passes over both frozen windows.")
 @click.option("--bank-root", help="Root of the pinned DA7 replay bank")
 @click.option("--archive", help="Full-context replay.npz from one verified capture")
 @click.option("--sha256", help="Archive digest from the same capture.json")
@@ -607,6 +609,7 @@ def main(
     objective: str,
     workload: str,
     replay_width: int | None,
+    replay_passes: int,
     context_parallel: int,
     microbatch_rows: int | None,
     profile_batch_memory: bool,
@@ -632,6 +635,8 @@ def main(
         raise click.UsageError("--warm-replay applies only to the frozen replay workload")
     if paired_control and (not warm_replay or Objective(objective) is not Objective.PPO):
         raise click.UsageError("--paired-control requires --warm-replay --objective ppo")
+    if replay_passes != 1 and source is not Workload.REPLAY:
+        raise click.UsageError("--replay-passes requires --workload replay")
     experts = hero_expert_axis_size(context_parallel)
     rows = microbatch_rows if microbatch_rows is not None else experts
     if rows % experts or (source is not Workload.REPLAY and _FULL_BATCH_ROWS % rows):
@@ -648,6 +653,7 @@ def main(
         sha256=sha256,
         capture_updates=capture_updates,
     )
+    steps *= replay_passes
     name = f"rl/mochi-levanter/{workload}/{objective}"
     if top_k:
         name += f"-centered-{top_k}"
