@@ -14,6 +14,7 @@ from .measure import (
     quantile,
     response_records,
     response_time,
+    retry_accounting,
     stratify,
 )
 
@@ -149,3 +150,28 @@ def test_check_age_buckets_includes_the_boundary():
     stats[prefix + "8+/finite_tokens"] = 5
     with pytest.raises(AssertionError):
         check_age_counts(stats, rows)
+
+
+def test_expiry_of_retry_waiting_in_buffer():
+    times = [(1, 2, 0)] * 8
+    events = [
+        ("published", 0, 1),
+        ("lease", 0, 1, "a", "f", 1),
+        ("published", 1, 2),
+        ("commit", 2, 2, "a", "x", 24, times, None),
+        ("dispose", 2, 2, "a", "stale", 2),
+        ("lease", 2, 2, "b", "f", 2),
+        ("published", 3, 3),
+        ("commit", 4, 3, "b", "x", 24, times, None),
+        ("dispose", 4, 3, "b", "stale", 3),
+    ]
+    snap = dict(events=events, active=[], ready=[], waiting_retries=1, exhausted=0)
+    leases, *_ = audit_events([snap], {"f": 1}, 1, 0)
+    counts = retry_accounting([snap], leases, [])
+    assert counts["rejected"] == 2 and counts["first_expiry"] == counts["pending_second"] == 1
+    assert counts["retry_committed"] == {"stale": 1}
+    assert counts["without_confirmed_retry"] == counts["loader_reported"] == 0
+    snap["waiting_retries"] = 0
+    with pytest.raises(AssertionError):
+        retry_accounting([snap], leases, [])
+    assert retry_accounting([snap], leases, [dict(exhausted=1)])["loader_reported"] == 1

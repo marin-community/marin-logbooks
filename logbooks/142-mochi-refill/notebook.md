@@ -490,3 +490,9 @@ python -m logbooks.142-mochi-refill.overlap --steps 10 --arm plain8 "$AGE8" --ar
 ```
 
 Cumulative use at 19:50 UTC was 1,457.26 GB200-hours. With current update times allow about 1.5–2.5 hours total per plain run (576–960 GB200-hours together), including startup, evaluation and room for drains. Allow another 768–1,344 for both centered runs. The dry plans change only behavior candidate capture from 0 to 8 at each fixed age. The learner uses those candidates for [score centering](../../experiments/post_training/mochi_levanter/learner.py#L139-L154). Check the cost of capture and the difference between the two age effects.
+
+### 2026-12-14 20:02 UTC — Reconcile the retry counter
+
+[Reconstruct](measure.py) regeneration by prompt ID. The buffer appends retries in rejection order. The loader handles them at the next admission and reports exhausted retries at the next observation. Those events can straddle a trace boundary.
+
+At limit 8 through update 15 there were 107 age rejections of 96 prompts. I confirmed 29 completed regenerations. Twelve trained, six were ready and 11 expired again. Eight of those 11 had reached the loader's metric, with three still in the buffer. The other 67 prompts lacked a completed retry at this point. Their retry may already be running. Limit 16 had no expiry. Its 1,898,450 loss tokens older than eight were 10.8% of its training exposure. The [test](test_measure.py) exercises a retry crossing a metric boundary. Counts reconcile on the three completed refill traces and both current trajectories. The CPU suite passed 41 tests.

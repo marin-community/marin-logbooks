@@ -163,6 +163,39 @@ def audit_events(snapshots: list, quotas: dict, window: int, limit: int):
     return leases, training, published, dict(outstanding_max=high_water, family_max=dict(pending_max))
 
 
+def retry_accounting(snapshots, leases, steps):
+    """The loader reports exhausted retries on admission. The buffer can still hold more dispositions."""
+    rejected = [
+        leases[event[3]]
+        for snapshot in snapshots
+        for event in snapshot["events"]
+        if event[0] == "dispose" and event[4] == "stale"
+    ]
+    last = snapshots[-1]
+    queued = last["waiting_retries"]
+    assert 0 <= queued <= len(rejected)
+    waiting = rejected[len(rejected) - queued :]
+    pending_second = sum(g.retry for g in waiting)
+    reported = sum(s["exhausted"] for s in steps)
+    second = sum(g.retry for g in rejected)
+    assert reported + last["exhausted"] + pending_second == second
+    issued_again = [g.regenerated for g in rejected if g.regenerated is not None]
+    # Commit records identify the prompt. Leases alone cannot distinguish new work from retries.
+    assert all(g.retry for g in issued_again)
+    assert sum(g.result == "stale" for g in issued_again) == second
+    first = len(rejected) - second
+    return dict(
+        rejected=len(rejected),
+        first_expiry=first,
+        second_expiry=second,
+        loader_reported=int(reported),
+        loader_unreported=last["exhausted"],
+        pending_second=pending_second,
+        retry_committed=Counter(g.result for g in issued_again),
+        without_confirmed_retry=first - len(issued_again),
+    )
+
+
 def response_records(snapshot, groups, step):
     """Join learner rows by UID within step. Guard against reordering by cross-checking lengths and mask totals."""
     seen = Counter()
@@ -601,6 +634,7 @@ def measure(trace: Path, launch: Path, *, partial=False, through=None):
             last_update_tail_s=last["at"] - trains[len(steps)]["at"],
         ),
         **capacity,
+        retries=retry_accounting(snapshots, leases, steps),
         tail=dict(
             active=len(last["active"]),
             ready=len(last["ready"]),
