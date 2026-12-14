@@ -1,0 +1,231 @@
+--- a/logbooks/140-mochi-levanter/capacity_worker.py
++++ b/logbooks/140-mochi-levanter/capacity_worker.py
+@@ -7,12 +7,15 @@
+ import bisect
+ import hashlib
+ import json
++import math
+ import random
+ import time
+ from collections import Counter
+ from dataclasses import dataclass, field
+ 
+ import aiohttp
++import numpy as np
++from skyrl_train.trajectory_runners.routed_experts import decode_routed_experts
+ from rigging.filesystem.storage_path import StoragePath
+ 
+ from .capacity_metrics import (
+@@ -45,6 +48,25 @@
+     return [items[i] for i in order], hashlib.sha256(bytes(order)).hexdigest()
+ 
+ 
++def checked_actions(row, prompt, length):
++    """Require one score and 48 sets of eight routes per predicted action."""
++    if row["prompt_token_ids"] != prompt or len(row["token_ids"]) != length or not prompt:
++        raise ValueError("Response token boundaries changed")
++    lp = row["logprobs"]
++    for token, label, score, top in zip(
++        row["token_ids"], lp["tokens"], lp["token_logprobs"], lp["top_logprobs"], strict=True
++    ):
++        if label != f"token_id:{token}" or not math.isfinite(score) or score > 1e-4 or top.get(label) != score:
++            raise ValueError("Missing or invalid action score")
++    count = len(prompt) + length - 1
++    routes = decode_routed_experts(row["routed_experts"], count)[len(prompt) - 1 :]
++    if routes.shape != (length, 48, 8) or not np.issubdtype(routes.dtype, np.integer):
++        raise ValueError("Missing action routes")
++    if routes.min() < 0 or routes.max() >= 384 or (np.diff(np.sort(routes, axis=-1), axis=-1) == 0).any():
++        raise ValueError("Out of range or duplicate expert ID")
++    return len(routes)
++
++
+ async def request(client, prompt, length, seed, probe=False):
+     params = dict(
+         model="mochi",
+@@ -55,11 +77,10 @@
+         ignore_eos=True,
+         seed=seed,
+     )
+-    if probe:
+-        params.update(logprobs=5, return_tokens_as_token_ids=True)
++    params.update(logprobs=5 if probe else 0, return_tokens_as_token_ids=True, return_token_ids=True)
+     async with client.post("/v1/completions", json=params) as response:
+         response.raise_for_status()
+-        row = await response.json()
++        row = await asyncio.to_thread(json.loads, await response.read())
+     usage = row["usage"]
+     if (
+         usage["completion_tokens"] != length
+@@ -68,9 +89,10 @@
+         or row["choices"][0]["finish_reason"] != "length"
+     ):
+         raise ValueError("Unexpected output length or stop")
++    verified = await asyncio.to_thread(checked_actions, row["choices"][0], prompt, length)
+     if probe:
+         return row["choices"][0]["logprobs"]["top_logprobs"][0]
+-    return usage["completion_tokens"]
++    return verified
+ 
+ 
+ @dataclass
+@@ -221,6 +243,9 @@
+     summary = comparison(reports, baseline, start, final, load.prompts, order)
+     return dict(
+         panel=fingerprint,
++        checked_actions=load.output,
++        verified_requests=load.done,
++        capture="processed_logprobs_0_full_routes",
+         arm=load.arm,
+         window=window,
+         check=audit,
+--- a/logbooks/140-mochi-levanter/decode_worker.py
++++ b/logbooks/140-mochi-levanter/decode_worker.py
+@@ -87,6 +87,9 @@
+         json.dumps(compilation),
+         "--generation-config",
+         "vllm",
++        "--enable-return-routed-experts",
++        "--logprobs-mode",
++        "processed_logprobs",
+         *launch.extra_cli_args,
+     ]
+     if ARMS[arm].proposals:
+--- a/logbooks/140-mochi-levanter/diagnostic_submit.py
++++ b/logbooks/140-mochi-levanter/diagnostic_submit.py
+@@ -69,9 +69,11 @@
+         task_image=IRIS_TASK_IMAGE,
+         container_profile=job_pb2.CONTAINER_PROFILE_PRIVILEGED,
+         entrypoint=Entrypoint.from_command(
+-            "python",
+-            "-m",
+-            "logbooks.140-mochi-levanter.diagnostic_worker",
++            "bash",
++            "-c",
++            'export PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:${PYTHONPATH:-}"; '
++            'exec python -m logbooks.140-mochi-levanter.diagnostic_worker "$@"',
++            "capture",
+             arm,
+             run,
+             args.output,
+@@ -107,6 +109,14 @@
+         print("TREE", json.dumps({k: v for k, v in probe.items() if k != "by_local_decode_and_scheduled"}), flush=True)
+     elif report["window"] != args.window:
+         raise ValueError("Unexpected capacity window")
++    else:
++        complete = report["summary"]["complete_run"]
++        if (
++            report["checked_actions"] != complete["generated"]
++            or report["verified_requests"] != complete["starts"]
++            or report["capture"] != "processed_logprobs_0_full_routes"
++        ):
++            raise ValueError("Missing score or route verification")
+     print("MEASURED", arm, report["summary"], flush=True)
+ 
+ 
+--- a/logbooks/140-mochi-levanter/serve_decode.sh
++++ b/logbooks/140-mochi-levanter/serve_decode.sh
+@@ -17,6 +17,8 @@
+ assert "36cef9c0caf3" in v.version, v.version
+ p=v.locate_file("vllm/model_executor/models/grugmoe.py")
+ assert hashlib.sha256(p.read_bytes()).hexdigest()=="b3c4562e628a55e8721b7f9ab9727bc4686c2d66f3f4e8b2ae016b04803b1b2f"
++completion=v.locate_file("vllm/entrypoints/openai/completion/serving.py")
++assert hashlib.sha256(completion.read_bytes()).hexdigest()=="75d05ddddf303734a078a3e42fcb173fef58ea56da09bc0b5c7525cb9bbbf527"
+ print("VLLM_PIN",v.version,flush=True)
+ PY
+ exec vllm serve "$@"
+--- /dev/null
++++ b/logbooks/140-mochi-levanter/validate_actions.py
+@@ -0,0 +1,93 @@
++# Copyright The Marin Authors
++# SPDX-License-Identifier: Apache-2.0
++
++"""Loopback checks of the actual serving client, with no remote access."""
++
++import asyncio
++import base64
++import io
++import math
++from copy import deepcopy
++from types import SimpleNamespace
++
++import aiohttp
++import numpy as np
++from aiohttp import web
++from aiohttp.test_utils import TestServer
++
++from .capacity_worker import checked_actions, request
++from .decode_worker import command
++from .validate_capacity import checks
++
++
++def encode(rows):
++    data = io.BytesIO()
++    np.save(data, rows, allow_pickle=False)
++    return base64.b64encode(data.getvalue()).decode()
++
++
++def choice(prompt, n):
++    rows = np.broadcast_to(np.arange(376, 384, dtype=np.uint16), (len(prompt) + n - 1, 48, 8)).copy()
++    rows[: len(prompt) - 1] = 0
++    return dict(
++        prompt_token_ids=prompt,
++        token_ids=[23] * n,
++        routed_experts=encode(rows),
++        finish_reason="length",
++        logprobs=dict(tokens=["token_id:23"] * n, token_logprobs=[-1.5] * n, top_logprobs=[{"token_id:23": -1.5}] * n),
++    )
++
++
++async def endpoint(req):
++    body = await req.json()
++    n, p = body["max_tokens"], body["prompt"]
++    assert body["logprobs"] == (5 if body["seed"] == 501 else 0)
++    assert body["return_token_ids"] and body["return_tokens_as_token_ids"]
++    return web.json_response(dict(usage=dict(completion_tokens=n, prompt_tokens=len(p)), choices=[choice(p, n)]))
++
++
++async def main():
++    checks()
++    args = command("tp1", SimpleNamespace(extra_cli_args=[]), "plain-model", "")
++    assert "--enable-return-routed-experts" in args and "--speculative-config" not in args
++    assert args[args.index("--logprobs-mode") + 1] == "processed_logprobs"
++    p = [8, 30, 401]
++    valid = choice(p, 3)
++    assert checked_actions(valid, p, 3) == 3
++    bad_routes = np.broadcast_to(np.arange(376, 384, dtype=np.uint16), (5, 48, 8)).copy()
++    bad_routes[-1, 0, 0] = 384
++    corruptions = [
++        lambda v: v["token_ids"].pop(),
++        lambda v: v["prompt_token_ids"].pop(),
++        lambda v: v["logprobs"]["tokens"].__setitem__(2, "token_id:22"),
++        lambda v: v["logprobs"]["token_logprobs"].pop(),
++        lambda v: v["logprobs"]["token_logprobs"].__setitem__(1, math.nan),
++        lambda v: v["logprobs"]["top_logprobs"].__setitem__(2, {"token_id:23": -1.4}),
++        lambda v: v.update(routed_experts=encode(bad_routes)),
++        lambda v: v.update(routed_experts=encode(bad_routes[:-1])),
++        lambda v: v.update(routed_experts=encode(np.zeros_like(bad_routes))),
++        lambda v: v.update(routed_experts=encode(bad_routes[:, :46])),
++        lambda v: v.update(routed_experts="invalid"),
++    ]
++    for mutate in corruptions:
++        bad = deepcopy(valid)
++        mutate(bad)
++        try:
++            checked_actions(bad, p, 3)
++        except ValueError:
++            continue
++        raise AssertionError("Unexpected acceptance")
++    app = web.Application()
++    app.router.add_post("/v1/completions", endpoint)
++    async with (
++        TestServer(app, host="127.0.0.1") as server,
++        aiohttp.ClientSession(base_url=str(server.make_url("/"))) as client,
++    ):
++        assert await request(client, p, 1, 501, True) == {"token_id:23": -1.5}
++        got = await asyncio.gather(*(request(client, p, n, 3000 + i) for i, n in enumerate([1, 63, 31, 128, 16384])))
++        assert got == [1, 63, 31, 128, 16384]
++    print("Validated 11 malformed payloads and complete HTTP action checks up to 16K")
++
++
++if __name__ == "__main__":
++    asyncio.run(main())

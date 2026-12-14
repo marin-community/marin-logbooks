@@ -854,3 +854,87 @@ The replay protocol rejects mismatches at runtime. The checker cannot
 reconstruct parameter values from the receipt. Verify successful job
 termination separately because the harness writes before communicator
 shutdown. Preserve the receipt privately before retention expires.
+
+## Measure HTTP capacity with full routes and sampled scores
+
+Use the [route overlay](capacity-routes.patch) on a fresh archive after
+[the fine grid](capacity-fine.patch) and [192-client patch](capacity-wide.patch).
+The launch uses one TP1 DP16 EP16 engine on four GB200x4 hosts with the
+same 192 clients, forced lengths, tape order, graph sizes and time
+limits as run 04. The archive version accepts explicit private paths and
+uses the shared diagnostic launcher. The historical source manifest
+SHA-256 was `7b1161451900925344a21f789764bffb4a99a55347b52ed1d8d55a2557adad5f`.
+The portable patch has its own checksum below.
+
+Run these preparation steps in Bash at the root of a research checkout
+containing the route overlay. Use its installed CPU environment. The
+first loopback uses the original fake endpoint without routes. Run it
+**before** the final patch. After the final patch use `validate_actions`
+instead. That test runs the counter checks and a dedicated loopback
+with valid and corrupted token IDs, scores and routes up to 16,384
+generated tokens. It requires neither a GPU nor storage access.
+
+```bash
+set -euo pipefail
+BOOK_REF=$(git rev-parse HEAD)
+book=logbooks/140-mochi-levanter
+STAGE=$(mktemp -d)
+mkdir "$STAGE"/{source,submitter}
+git archive "$BOOK_REF" | tar -x -C "$STAGE/source"
+cd "$STAGE/source"
+cp -R lib/iris/src/iris "$STAGE/submitter/"
+patch -d "$STAGE/submitter" -p1 < "$book/cp4/submitter.patch"
+export PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:$PWD/vendor/skyrl:$PWD:$(echo "$PWD"/lib/*/src | tr ' ' ':')"
+git apply "$book/capacity-fine.patch"
+git apply "$book/capacity-wide.patch"
+python -B -m logbooks.140-mochi-levanter.validate_capacity
+echo "8f8a2aa138a41256ddabbf50689aa8faac9360ad9cbcfd7a07431270c3b84c8d  $book/capacity-routes.patch" | shasum -a 256 -c -
+echo "a9159c1ae6a5eabf413d6b5cb91e4dd10490b73da13dc4a4bc7b9158975e6f95  vendor/skyrl/skyrl-train/skyrl_train/trajectory_runners/routed_experts.py" | shasum -a 256 -c -
+git apply --check "$book/capacity-routes.patch"
+git apply "$book/capacity-routes.patch"
+python -B -m logbooks.140-mochi-levanter.validate_actions
+```
+
+The next block reserves GPUs. Use a fresh `JOB` and two-digit `RUN`
+(the original used `05`). Use the same authorized `OUTPUT` containing
+the original private `panel.json` and `baseline.json`, step-400407
+`MODEL` and same-region `MARIN_PREFIX` described in [Inputs](#inputs).
+The job uses the 08a regional controller directly, batch priority,
+zero retries, one NVLink domain and the split measurement's deadlines.
+Leave the draft argument empty.
+
+```bash
+: "${JOB:?fresh job}" "${RUN:?fresh suffix}" "${OUTPUT:?panel directory}" "${MODEL:?step 400407}" "${MARIN_PREFIX:?study root}"
+SHA256=475d21280e6f1f48a68587b4d5d1d92c92a83f38913303fd2871418b2c90f7e4
+PYTHONPATH="$STAGE/submitter:$PYTHONPATH" iris --config lib/iris/config/cw-us-east-08a.yaml \
+  job run --no-wait --enable-extra-resources --reserve 4:GB200x4 --priority batch \
+  --container-profile CONTAINER_PROFILE_PRIVILEGED --cpu 4 --memory 16GB --disk 64GB \
+  --extra cpu --tracking-category rl \
+  --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
+  --description "Mochi TP1 EP16 capacity at 192 clients with full routes and processed scores" \
+  --max-retries 0 --timeout 1660 --job-name "$JOB" \
+  -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$BOOK_REF" \
+  -- python -m logbooks.140-mochi-levanter.diagnostic_submit \
+  "$RUN" "$OUTPUT" "$SHA256" "$MODEL" "" capacity --arm tp1 --window 192
+```
+
+Require both jobs to succeed. The server checks vLLM `36cef9c0caf3`,
+the GrugMoE module and the completion endpoint source. It returns token
+IDs, processed log probabilities and routed experts. Load requests use
+`logprobs=0` for the sampled score. The initial reference probes use
+five alternatives. JSON decoding and validation run on threads.
+For every response the client checks the echoed prompt IDs, action
+count, token labels, finite scores and agreement with each token's
+returned score entry. It expects one route row for every prompt and
+generated position except the last, then checks the prediction positions
+starting at the last prompt token. Each action must have 48 layers with
+eight distinct integer expert IDs per layer in the range 0–383.
+
+The coordinator requires `capture=processed_logprobs_0_full_routes`,
+`checked_actions` equal to the full generation count and
+`verified_requests` equal to all load starts, including the drain.
+Keep the partial-output timing boundaries from the plain TP1 protocol.
+The measured path includes serving, HTTP and client checks. It omits
+Ray transfer, training and rollout scheduling. Passing the structural
+checks cannot establish numerical parity or learner duty.
