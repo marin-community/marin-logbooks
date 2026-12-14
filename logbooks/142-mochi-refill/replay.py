@@ -28,7 +28,7 @@ class Group:
     remaining: int = SAMPLES
 
 
-def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor):
+def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor, machine_slots=None):
     """Use the same per-family stream in every arm. Only a published batch frees its outstanding quota."""
     rng = {f: random.Random(f"{seed}-{f}") for f in mix}
     slots = {f: n * scale for f, n in mix.items()}
@@ -54,9 +54,15 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor):
     grade_time = 0.0
     peak_outstanding = 0
     history = []
+    if machine_slots is not None:
+        assert machine_slots > 0 and "calibforge" in mix
+    available = [0.0] * (machine_slots or 0)
+    tool_count = 0
+    queued_seconds = 0.0
 
     def refill():
         nonlocal active, running, leased, retried, peak_outstanding, grade_time, attempts
+        nonlocal tool_count, queued_seconds
         while (active + len(fifo) + SAMPLES <= capacity) if rule == "completion" else (running < pool):
             first = min(outstanding[f] // slots[f] for f in order)
             if first == WINDOW:
@@ -77,7 +83,16 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor):
         peak_outstanding = max(peak_outstanding, outstanding.total())
         while fifo and active < capacity:
             group, (_, duration, grade) = fifo.popleft()
-            heapq.heappush(events, (now + duration, next(ids), group, grade))
+            start = now
+            if group.family == "calibforge":
+                tool_count += 1
+                if available:
+                    # The response holds its rollout slot during the queue. Treat all machine
+                    # workers as a single FIFO pool. Shard imbalance can increase actual delay.
+                    start = max(now, heapq.heappop(available))
+                    heapq.heappush(available, start + duration)
+                    queued_seconds += start - now
+            heapq.heappush(events, (start + duration, next(ids), group, grade))
             active += 1
             attempts += 1
             grade_time += grade
@@ -163,6 +178,9 @@ def simulate(bank, *, scale, mix, rule, age, train, seed, updates, factor):
         dropped=dropped,
         tokens=trained,
         lease_age=by_age,
+        machine_slots=machine_slots,
+        tool_requests=tool_count,
+        assigned_queue_seconds=queued_seconds,
         history=history,
     )
 
@@ -174,6 +192,7 @@ def main():
     parser.add_argument("--seeds", type=int, default=1)
     parser.add_argument("--learner", type=float, nargs=2, default=(20.0, 65.0))
     parser.add_argument("--mix", choices=["single", "mixed"], required=True)
+    parser.add_argument("--machine-slots", type=int, help="Model CalibForge concurrency as a shared FIFO pool.")
     args = parser.parse_args()
     mix = SINGLE if args.mix == "single" else MIXED
     for scale, tag, seconds in zip([1, 4], ["b128", "t19b"], args.learner, strict=True):
@@ -197,6 +216,7 @@ def main():
                 seed=20261020 + seed,
                 updates=args.updates,
                 factor=2,
+                machine_slots=args.machine_slots,
             )
             print(json.dumps(row, separators=(",", ":")), flush=True)
 

@@ -5,7 +5,7 @@ from collections import Counter
 
 import pytest
 
-from .measure import audit_events, final_gap, publication, quantile, response_records, response_time, stratify
+from .measure import audit_events, delays, final_gap, publication, quantile, response_records, response_time, stratify
 
 
 def test_last_commit_gap_starts_when_the_other_quotas_are_ready():
@@ -21,9 +21,9 @@ def test_age_and_loss_are_weighted_by_tokens():
         ("published", 0, 1),
         ("lease", 0, 1, "a", "f", 1),
         ("lease", 0, 1, "b", "f", 2),
-        ("commit", 2, 1, "a", "x", 24, times, [("graded", "verified", "stop", None)] * 8, facts),
-        ("accept", 2, 1, "a", 2),
-        ("published", 3, 2),
+        ("published", 1.5, 2),
+        ("commit", 2, 2, "a", "x", 24, times, [("graded", "verified", "stop", None)] * 8, facts),
+        ("accept", 2, 2, "a", 2),
         ("dispose", 4, 2, "a", "consumed", 2),
     ]
     snap = dict(events=events, active=["b"], ready=[], rows=[one] * 8)
@@ -104,3 +104,22 @@ def test_verify_fanout():
         publication(metrics, 5, 576)
     with pytest.raises(AssertionError):
         publication(metrics, 4, 128)
+
+
+def test_count_crossings_at_token_resolution():
+    bins = {8: [5, 0, 0, 0, 0, 1], 9: [10, 0, 0, 0, 0, 4], 16: [1, 0, 0, 0, 0, 0]}
+    rows = [dict(ready_age=3, bins=bins), dict(ready_age=1, bins={8: bins[8]})]
+    assert delays(rows, 8) == dict(
+        tokens=11,
+        responses=1,
+        nonzero_adv_tokens=4,
+        age_at_commit_sum=73,
+        age_after_commit_sum=33,
+        crossed_after_commit=10,
+    )
+    assert delays(rows, 16)["tokens"] == 0
+    all_tokens = delays(rows, -1)
+    assert all_tokens["age_at_commit_sum"] + all_tokens["age_after_commit_sum"] == 186
+    assert all_tokens["crossed_after_commit"] == 0
+    with pytest.raises(AssertionError):
+        delays([dict(ready_age=10, bins=bins)], 8)

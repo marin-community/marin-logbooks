@@ -1,0 +1,176 @@
+{
+  "completion": {
+    "all": {
+      "age_after_commit_sum": 116171209,
+      "age_at_commit_sum": 45516400,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 9986462,
+      "responses": 4095,
+      "tokens": 36531290
+    },
+    "goedel": {
+      "age_after_commit_sum": 31036219,
+      "age_at_commit_sum": 40478615,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 6,
+      "responses": 767,
+      "tokens": 19230429
+    },
+    "if_calendar": {
+      "age_after_commit_sum": 11631835,
+      "age_at_commit_sum": 1221870,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 2174700,
+      "responses": 640,
+      "tokens": 2419947
+    },
+    "ifeval": {
+      "age_after_commit_sum": 8208863,
+      "age_at_commit_sum": 602681,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 1331559,
+      "responses": 640,
+      "tokens": 1693743
+    },
+    "polaris": {
+      "age_after_commit_sum": 36315953,
+      "age_at_commit_sum": 2211909,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 3426297,
+      "responses": 896,
+      "tokens": 7695272
+    },
+    "reasoning_gym": {
+      "age_after_commit_sum": 20446025,
+      "age_at_commit_sum": 652791,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 2126608,
+      "responses": 640,
+      "tokens": 3970023
+    },
+    "stem_mcqa_rima": {
+      "age_after_commit_sum": 8532314,
+      "age_at_commit_sum": 348534,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 927292,
+      "responses": 512,
+      "tokens": 1521876
+    }
+  },
+  "group": {
+    "all": {
+      "age_after_commit_sum": 98227666,
+      "age_at_commit_sum": 60131000,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 9937595,
+      "responses": 4095,
+      "tokens": 36019615
+    },
+    "goedel": {
+      "age_after_commit_sum": 17736673,
+      "age_at_commit_sum": 51158759,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 6,
+      "responses": 767,
+      "tokens": 19142092
+    },
+    "if_calendar": {
+      "age_after_commit_sum": 10505304,
+      "age_at_commit_sum": 1214343,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 1983636,
+      "responses": 640,
+      "tokens": 2208043
+    },
+    "ifeval": {
+      "age_after_commit_sum": 8239896,
+      "age_at_commit_sum": 763246,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 1073891,
+      "responses": 640,
+      "tokens": 1731487
+    },
+    "polaris": {
+      "age_after_commit_sum": 33939408,
+      "age_at_commit_sum": 4416570,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 3143785,
+      "responses": 896,
+      "tokens": 7547419
+    },
+    "reasoning_gym": {
+      "age_after_commit_sum": 19954608,
+      "age_at_commit_sum": 2243370,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 2726242,
+      "responses": 640,
+      "tokens": 3925081
+    },
+    "stem_mcqa_rima": {
+      "age_after_commit_sum": 7851777,
+      "age_at_commit_sum": 334712,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 1010035,
+      "responses": 512,
+      "tokens": 1465493
+    }
+  },
+  "prefetch": {
+    "all": {
+      "age_after_commit_sum": 113777613,
+      "age_at_commit_sum": 45279983,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 9932150,
+      "responses": 4094,
+      "tokens": 36025497
+    },
+    "goedel": {
+      "age_after_commit_sum": 31724167,
+      "age_at_commit_sum": 39317343,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 8,
+      "responses": 766,
+      "tokens": 19234750
+    },
+    "if_calendar": {
+      "age_after_commit_sum": 10664381,
+      "age_at_commit_sum": 769319,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 2094868,
+      "responses": 640,
+      "tokens": 2147999
+    },
+    "ifeval": {
+      "age_after_commit_sum": 8226625,
+      "age_at_commit_sum": 855423,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 1037890,
+      "responses": 640,
+      "tokens": 1696582
+    },
+    "polaris": {
+      "age_after_commit_sum": 35177237,
+      "age_at_commit_sum": 3118119,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 3573463,
+      "responses": 896,
+      "tokens": 7589499
+    },
+    "reasoning_gym": {
+      "age_after_commit_sum": 19735821,
+      "age_at_commit_sum": 1053738,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 2301996,
+      "responses": 640,
+      "tokens": 3900950
+    },
+    "stem_mcqa_rima": {
+      "age_after_commit_sum": 8249382,
+      "age_at_commit_sum": 166041,
+      "crossed_after_commit": 0,
+      "nonzero_adv_tokens": 923925,
+      "responses": 512,
+      "tokens": 1455717
+    }
+  }
+}

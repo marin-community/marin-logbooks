@@ -411,3 +411,28 @@ python -m logbooks.142-mochi-refill.check_selection --key a890432d42686b72fbc195
 The mixed input prepared with `rollout_selection --mixed` also passed the task and row checks. It retains 68,740 tasks, hash `5673b417c88f7df82ce7bb18025d4d6f9131dac462f000314717dc64744b6c2c`. Dry plans use 56 and 224 CalibForge responses per update at three and ten racks respectively. The machine concurrency limit is 224 across 32 workers. Recheck headroom before each mixed stage.
 
 Recompute the original CPU sensitivity table using just the new counts with the existing timing banks. The historical simulation remains at the revisions recorded at 14:49. This analysis cannot replace the age measurements or isolate the effect of removing proofs on live refill speed.
+
+### 2026-12-14 19:17 UTC — Separate the age of the tokens from the time spent waiting
+
+On the completed proof-inclusive screen, much of the age accumulated **after all eight answers were ready**. Count every publication between a loss token's generation stamp and its use. Split this number at the policy version when the group committed to the buffer. In the completion arm, 116.2 million of 161.7 million token-updates (71.9%) happened after commit. Prefetch had 71.5% and group refill 62.0%. These percentages describe policy updates, not wall time. The earlier part includes generation, grading and waiting for the slowest answer. The [split](evidence/refill/age_split.json) reconciles with the original histograms. I verified the old per-stratum and per-step records were unchanged.
+
+The [five-family timing replay](evidence/simulation-filtered.csv) uses [b1cf993](https://github.com/marin-community/marin-logbooks/tree/b1cf99307536faf65052c9789d5cf001924786d7), the same three seeds and the same 100-update cases as at 14:49. Table entries are accepted response tokens/s after the first update, averaged over seeds. The same clocks, grading pauses, pre-mask counts and dispatch ages limit transfer.
+
+| Three racks | Age 8 | Age 16 |
+|---|---:|---:|
+| Full batches | 11,877 | 11,877 |
+| Group | 10,640 | 12,895 |
+| Prefetch | 10,227 | 17,588 |
+| Completion | 10,283 | 17,588 |
+
+At age 8 the ranking changed. Group now led the rolling rules by 3.5%, despite 42% idle slots compared with completion's 8%. In this model completion expired 1,160 groups on average compared with 313 for group. Age 16 reduced completion expiries to 1.7 groups. It also put completion 36% ahead of group. This is a reason to check actual expiry and useful tokens, not a reason to change refill mid-comparison. Keep completion on both arms.
+
+```bash
+for mix in single mixed; do
+  python "$L/replay.py" "$TRACE" --mix "$mix" --seeds 3 > "$TRACE/filtered-$mix.jsonl"
+done
+```
+
+Before predicting a mixed budget, add a second sensitivity case with 224 concurrent CalibForge responses across both layouts. The 32 workers each allow seven. The model pools those slots FIFO, counts waiting responses against the rollout limit and holds the machine from assignment to the end of the recorded response. Actual historical timings can already include queueing. Use it to check risk. It cannot estimate the new live machine lifetime. The 38 CPU tests include the queue, published-version split, quotas and panel analysis.
+
+Both age runs were loading weights at 19:17. Cumulative allocated use was 1,243 GB200-hours including both superseded starts. Keep the 768–1,344 estimate for the pair until training and eval times are known.

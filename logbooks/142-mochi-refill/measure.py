@@ -60,6 +60,7 @@ class Lease:
     issued: float
     predicted: int
     commit: float | None = None
+    commit_version: int | None = None
     uid: str | None = None
     positions: int = 0
     timing: list | None = None
@@ -115,6 +116,7 @@ def audit_events(snapshots: list, quotas: dict, window: int, limit: int):
                     (group.outcomes,) = details
                     assert len(group.outcomes) == SAMPLES and all(len(r) == 4 for r in group.outcomes)
                 group.commit = time
+                group.commit_version = version
                 # A stale UID returns to the front of its own family's queue. Cross-check against the
                 # trainer's exhausted-retry count. Count only retries that eventually committed.
                 earlier = previous.get(group.uid)
@@ -173,10 +175,12 @@ def response_records(snapshot, groups, step):
         bins = {int(age): cells for age, cells in row["bins"].items()}
         n = sum(cells[0] for cells in bins.values())
         assert n == facts["loss"][index] and row["length"] == facts["response"][index]
-        assert all(0 <= age <= step - lease.version for age in bins)
+        ready_age = step - lease.commit_version
+        assert all(0 <= ready_age <= age <= step - lease.version for age in bins)
         yield dict(
             family=lease.family,
             lease_age=step - lease.version,
+            ready_age=ready_age,
             length=row["length"],
             reward=facts["reward"][index],
             nonuniform=len(set(facts["reward"])) > 1,
@@ -198,6 +202,35 @@ def outcomes(rows):
             for i, key in enumerate(("grade", "verifier", "stop", "exception"))
         },
     }
+
+
+def delays(rows, threshold):
+    """Split trained loss-token age at group commit. Every policy publication counts once per token."""
+    tokens = nonzero = at_commit = ready = crossed = responses = 0
+    for row in rows:
+        queued = row["ready_age"]
+        has_tokens = False
+        for age, cells in row["bins"].items():
+            if age <= threshold:
+                continue
+            assert 0 <= queued <= age
+            n = cells[0]
+            tokens += n
+            has_tokens |= n > 0
+            nonzero += cells[5]
+            at_commit += n * (age - queued)
+            ready += n * queued
+            if age - queued <= threshold:
+                crossed += n
+        responses += has_tokens
+    return dict(
+        tokens=tokens,
+        responses=responses,
+        nonzero_adv_tokens=nonzero,
+        age_at_commit_sum=at_commit,
+        age_after_commit_sum=ready,
+        crossed_after_commit=crossed,
+    )
 
 
 def training_summary(rows):
@@ -233,6 +266,7 @@ def training_summary(rows):
         unstamped_loss_tokens=n - sum(r["stamps"] for r in rows),
         age={f"p{q}": quantile(ages, q / 100) for q in (50, 95, 99)},
         oldest=max(ages, default=None),
+        delays={label: delays(rows, bound) for label, bound in (("all", -1), ("over8", 8), ("over16", 16))},
         fractions_above={k: fraction(sum(c for a, c in ages.items() if a > k), n) for k in (8, 16, 32)},
         cap_fraction=fraction(totals["capped"], n),
         clip_fraction=fraction(totals["clipped"], n),
