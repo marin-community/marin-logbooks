@@ -2205,3 +2205,23 @@ closed leading reasoning block followed by a complete JSON object. On all
 completion flags and parse success/error status. The fix therefore removes
 the format warning on its supported response form. The largest quality
 effect still needs the final benchmark verdicts. [Live parser and stop metrics](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fformat-pilot-v3%2Flive-parser-replay-summary.json)
+
+### 2026-12-14 11:22 UTC — First matched verifier results with corrected EOS
+
+| Slice | Original n94334 seal | EOS restored | EOS restored + reasoning normalization |
+| --- | --- | --- | --- |
+| Two Astropy SWE-100 tasks | 0/6 passed, six agent timeouts | 2/2 passed | 2/2 passed |
+| TB2 largest-eigenval | 0/3 passed, three agent timeouts | Verifier zero, clean completion | Verifier zero, clean completion |
+| TB2 regex-chess | 0/2 scored passed, two agent timeouts | Running | Running |
+
+The two matched SWE arms finished at 11:18 and 11:21 UTC. Both versions
+solved both tasks with the same trained weights and restored EOS. The
+largest-eigenval trials reached the verifier in both arms and scored zero.
+The original seals illustrate behavior before restoration on the same tasks
+with three planned repetitions and partial TB2 coverage. The pilot has one
+attempt per task and arm. The sample supports restoring EOS for a valid
+agentic comparison. It leaves the effect of reasoning normalization on
+benchmark quality unresolved. Resetting the served EOS IDs fixes the
+observed overrun without changing model weights. The Phase 1 fit remains
+preliminary pending a corrected evaluation design and authorization.
+[Original sealed outcomes for the reviewed tasks](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fformat-pilot-v3%2Fcomparison-sealed-v1.json)
