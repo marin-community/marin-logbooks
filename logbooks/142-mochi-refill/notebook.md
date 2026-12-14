@@ -436,3 +436,20 @@ done
 Before predicting a mixed budget, add a second sensitivity case with 224 concurrent CalibForge responses across both layouts. The 32 workers each allow seven. The model pools those slots FIFO, counts waiting responses against the rollout limit and holds the machine from assignment to the end of the recorded response. Actual historical timings can already include queueing. Use it to check risk. It cannot estimate the new live machine lifetime. The 38 CPU tests include the queue, published-version split, quotas and panel analysis.
 
 Both age runs were loading weights at 19:17. Cumulative allocated use was 1,243 GB200-hours including both superseded starts. Keep the 768–1,344 estimate for the pair until training and eval times are known.
+
+### 2026-12-14 19:18 UTC — Check how much the sandbox limit could cost
+
+Each target update now needs 224 CalibForge responses before retries. There are 224 training machine slots for all outstanding batches together. [Sensitivity to that limit](evidence/machine-slots.csv) uses the same timing bank, learner speed and seeds with and without a separate FIFO limit. Use [86ab9c6](https://github.com/marin-community/marin-logbooks/tree/86ab9c638185c4f69b80e03d884d3179316285cf) and run the command below, then omit `--machine-slots 224` for the baseline. Take elapsed seconds at entries 4, 12 and 24 of each history and divide by 3,600. The speed column uses all 99 warm updates.
+
+```bash
+python "$L/replay.py" "$TRACE" --mix mixed --seeds 3 --machine-slots 224 > "$TRACE/slots224.jsonl"
+```
+
+| Completion | Age | Hours through 4 at 224 | Hours through 24 at 224 | Hours through 24 without the extra limit | Accepted tokens/s at 224 |
+|---|---:|---:|---:|---:|---:|
+| 1 + 2 | 8 | 0.69 | 3.02 | 2.85 | 4,288 |
+| 1 + 2 | 16 | 0.69 | 2.54 | 2.38 | 5,600 |
+| 1 + 9 | 8 | 1.77 | 8.48 | 2.95 | 6,242 |
+| 1 + 9 | 16 | 1.77 | 8.23 | 2.42 | 6,513 |
+
+These times exclude startup, checkpoints, evaluation, drains and teardown. Holding the full historical response duration against a slot may overstate use. A shared pool can also understate delays when individual workers fill. The 1 + 9 scenario needs about 5,270–5,430 GB200-hours for training alone at the planned cap. Its 4% speed spread between ages is small. Check real machine use, grades, queue time and the full-run forecast after four updates before spending the rest of each allocation. Retain the original mixed-stage range pending live timings.
