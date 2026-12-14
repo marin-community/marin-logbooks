@@ -124,6 +124,8 @@ class ColdStart:
     bank_lr_multiplier: float = 1.0
     family: OptimizerFamily = OptimizerFamily.GROUPED
     param_dtype: ParamDtype = ParamDtype.FLOAT32
+    global_grad_norm: float | None = COLD_GRAD_NORM
+    """Global gradient-norm clip; None trains unclipped."""
 
     def __post_init__(self):
         if not 0.0 <= self.replay_fraction < 1.0:
@@ -146,13 +148,15 @@ class ColdStart:
         parts.append(f"rp{self.replay_fraction:g}")
         if self.param_dtype != ParamDtype.FLOAT32:
             parts.append(self.param_dtype.value)
+        if self.global_grad_norm != COLD_GRAD_NORM:
+            parts.append("noclip" if self.global_grad_norm is None else f"clip{self.global_grad_norm:g}")
         return "-".join(parts)
 
 
 def cold_optimizer_config(rung: Rung, plan: StagePlan, cold: ColdStart) -> GrugMoeMuonHConfig:
     # Snowball's cold starts stopped at 150 or 500 updates of a 4,750-update schedule whose decay covered the last
     # 475, so their learning rate never left its peak.
-    base = dataclasses.replace(optimizer_config(rung, plan), decay=0, global_grad_norm=COLD_GRAD_NORM)
+    base = dataclasses.replace(optimizer_config(rung, plan), decay=0, global_grad_norm=cold.global_grad_norm)
     return bank_ablation_config(
         base,
         bank_optimizer=cold.bank_optimizer,
@@ -333,6 +337,7 @@ def cold_start(args: argparse.Namespace) -> ColdStart | None:
         "--muonh-lr-multiplier": args.muonh_lr_multiplier,
         "--optimizer-family": args.optimizer_family,
         "--param-dtype": args.param_dtype,
+        "--global-grad-norm": args.global_grad_norm,
     }
     given = sorted(name for name, value in flags.items() if value is not None)
     if args.recipe != Recipe.COLD:
@@ -357,6 +362,8 @@ def cold_start(args: argparse.Namespace) -> ColdStart | None:
         bank_lr_multiplier=1.0 if args.bank_lr_multiplier is None else args.bank_lr_multiplier,
         family=args.optimizer_family or OptimizerFamily.GROUPED,
         param_dtype=args.param_dtype or ParamDtype.FLOAT32,
+        # Zero on the command line means no clip.
+        global_grad_norm=COLD_GRAD_NORM if args.global_grad_norm is None else (args.global_grad_norm or None),
     )
 
 
@@ -394,6 +401,9 @@ def main() -> None:
     )
     cold_flags.add_argument(
         "--param-dtype", type=ParamDtype, choices=list(ParamDtype), default=None, help="Stored dtype; default float32."
+    )
+    cold_flags.add_argument(
+        "--global-grad-norm", type=float, default=None, help=f"Global gradient-norm clip; default {COLD_GRAD_NORM}, 0 for none."
     )
     parser.add_argument("--muon-peak-fraction", type=float, default=None, help="Muon LR / peak pretraining Muon LR.")
     parser.add_argument("--adam-muon-ratio", type=float, default=None, help="Adam LR / Muon LR.")
