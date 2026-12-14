@@ -726,3 +726,106 @@ Check held-out performance separately on matched tasks, digests, families,
 grading and decoding at steps 0, 10 and 20. The checker verifies evaluation
 timing only. The online learner rate depends on rollout lengths and packing.
 Use matched full-context replay for the 145,000 input-token/s target.
+
+## Estimate speculative decoding budgets
+
+Use the [round model](speculator_budget.py) from this archive's root with
+a private directory containing `tp1-01.json`, `tp1ds{2,4,8}-02.json` and
+`capacity-tp1-{02,01,04}.json`. Those suffixes correspond to 85, 128 and
+192 concurrent clients. The last three files use the fine graph grid.
+
+```bash
+python -B -m logbooks.140-mochi-levanter.speculator_budget "$RECEIPTS"
+```
+
+The script reconciles fixed-panel counters and uses the [capacity
+checks](capacity_report.py) on the three plain TP1 windows. For two
+draft tokens, let `a` be first-token acceptance per request-round and
+`b` second-token acceptance conditional on the first. The modeled yield
+is `1 + a × (1 + b)`. Each request-round is one sequence's draft attempt.
+A single batched engine iteration can serve many such attempts.
+
+The cost ratio divides plain fixed-panel output tokens/s by DS2
+request-rounds/s on the same fixed work. It includes prefill and drain
+and is not a measurement of kernel time or sustained cost. To reach
+50% update duty, each of twelve equal replicas must supply
+`trained / (12 × (2 × update_seconds − sync_seconds))` useful tokens/s.
+The calculation holds the control's training and synchronization
+durations fixed and assumes sync fully pauses generation.
+
+For each useful fraction, divide required output by measured plain
+capacity. Multiplying that ratio by an assumed relative round cost
+gives the required DS2 yield. The script evaluates costs of 1.20,
+the fixed-panel proxy and 1.50. It solves for the same additive lift
+in both conditional probabilities, each clipped at one. A null lift
+means that even three tokens per round cannot meet the requirement.
+Zero means the observed yield suffices under the assumptions. The
+width-four and width-eight comparisons hold *each width's own* measured
+rounds/s fixed when estimating the yield needed to tie DS2.
+
+## Compare verified publication on live weights
+
+Use [the exact overlay](verify-live-01.patch) on the integration base
+below. It is isolated to this diagnostic. It fixes the launch timeout
+and comparison schedule across 24 versions and disables preemption
+retries. Never promote the patched workspace into a training run.
+Use an authorized deployment with the step-400407 export, a matching
+CPU environment and a same-region private `MARIN_PREFIX`. Set `KIT`
+to the absolute directory containing this guide and `VERSION` to a
+fresh version. Run the preparation in Bash from a Marin clone.
+
+```bash
+set -euo pipefail
+umask 077
+: "${VERSION:?set a fresh version}" "${MARIN_PREFIX:?set an authorized study prefix}"
+BASE=8f189baff881ecf6d9644a0920237564ed6d964a
+STAGE=$(mktemp -d)
+mkdir "$STAGE"/{source,submitter}
+git archive "$BASE" | tar -x -C "$STAGE/source"
+cd "$STAGE/source"
+echo "a15aa930a3cd406990abda61d36ae5a901d6a44ec84189e6ee7400eb5dbeee8c  $KIT/verify-live-01.patch" | shasum -a 256 -c -
+git apply --check "$KIT/verify-live-01.patch"
+git apply "$KIT/verify-live-01.patch"
+cp -R lib/iris/src/iris "$STAGE/submitter/"
+(cd "$STAGE/submitter" && patch -p1 < "$KIT/cp4/submitter.patch")
+(
+  export PYTHONPATH="$PWD:$PWD/vendor/skyrl:$PWD/vendor/skyrl/skyrl-train:$(echo "$PWD"/lib/*/src | tr ' ' ':')"
+  JAX_PLATFORMS=cpu python -B -m experiments.post_training.mochi_levanter.launch \
+    --mode publication --version "$VERSION" > "$STAGE/plan.txt"
+)
+```
+
+Inspect the plan privately. Require eight hosts with four policy
+hosts and one TP1 DP16 EP16 inference group, verification enabled
+and zero retries. Only the next block submits work. Use a fresh
+`JOB` name. The historical submission used the regional controller
+directly, parent timeout 1,660 seconds and child execution setting
+1,460 seconds. The submitter overlay controls parent preemption retries.
+
+```bash
+: "${JOB:?set a fresh job name}"
+PYTHONPATH="$STAGE/submitter" iris --config lib/iris/config/cw-us-east-08a.yaml \
+  job run --no-wait --enable-extra-resources --reserve 8:GB200x4 --priority batch \
+  --container-profile CONTAINER_PROFILE_PRIVILEGED --cpu 4 --memory 16GB --disk 64GB \
+  --extra cpu --tracking-category rl \
+  --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
+  --description "Mochi step 400407 verified publication comparison stock count_nonzero and fused 16+16 GB200" \
+  --max-retries 0 --timeout 1660 --job-name "$JOB" \
+  -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$BASE" \
+  -- bash -ec '
+    umask 077
+    python -m experiments.post_training.mochi_levanter.launch --mode publication --version "$1" > /tmp/pub-plan
+    exec python -m experiments.post_training.mochi_levanter.launch --mode publication --version "$1" --run
+  ' bash "$VERSION"
+```
+
+Record both terminal states. A local measurement can be written before
+teardown. Keep receipts, canary outputs and logs private. Before any install
+the harness checks the independently loaded export. The three arms compare
+installed and replayed wire bytes using the original chunk sum, chunked
+`torch.count_nonzero` or a fused Triton reduction. The PyTorch arm differs
+from the one-host int32 experiment. Each new version swaps two output
+rows back and forth. Pause timing covers pause, install, replay verification
+and resume. The swap and subsequent greedy and sampled probes are outside
+that timer. This run exercises publication without optimizer steps,
+rollout scheduling or background training traffic.

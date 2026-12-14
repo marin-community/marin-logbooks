@@ -1,0 +1,207 @@
+diff --git a/experiments/post_training/mochi_levanter/launch.py b/experiments/post_training/mochi_levanter/launch.py
+index 863e909..39368eb 100644
+--- a/experiments/post_training/mochi_levanter/launch.py
++++ b/experiments/post_training/mochi_levanter/launch.py
+@@ -193,7 +193,7 @@ def execution(mode: Mode, workload: Workload) -> IrisSkyRLExecution:
+         target_cluster=ONE_RACK.cluster,
+         parent_cluster_config=IRIS_HUB_CLUSTER_CONFIG,
+         coordinator_timeout_hours=hours + 1,
+-        job_timeout_seconds=hours * 3600,
++        job_timeout_seconds=1460,
+         required_env_vars=("DAYTONA_RL_API_KEY",) if workload.uses_daytona else (),
+         container_profile=job_pb2.CONTAINER_PROFILE_PRIVILEGED,
+         role_topology=ONE_RACK.role_topology,
+diff --git a/experiments/post_training/mochi_levanter/sync_benchmark.py b/experiments/post_training/mochi_levanter/sync_benchmark.py
+index 9947d20..e1b1c15 100644
+--- a/experiments/post_training/mochi_levanter/sync_benchmark.py
++++ b/experiments/post_training/mochi_levanter/sync_benchmark.py
+@@ -180,6 +180,15 @@ async def _measure(
+                 updated["canary"] = await _canary(client, 2, expected)
+                 logger.info("Mochi v1 install and changed canary passed in {:.3f}s", updated["pause_seconds"])
+                 result["installs"].append(updated)
++                for version in range(2, 24):
++                    advanced = await asyncio.gather(*policy.request("advance", {"source": source, "target": expected}))
++                    if advanced != [version] * RECEIVERS:
++                        raise RuntimeError(f"Wrong policy versions: {advanced}")
++                    row = await install_and_resume(client, sync, version)
++                    logger.info("BYTE_SYNC {}", json.dumps(row, allow_nan=False))
++                    row["canary"] = await _canary(client, version + 1, expected if version % 2 else source)
++                    result["installs"].append(row)
++                logger.info("BYTE_CANARIES_VERIFIED {}", len(result["installs"]))
+         record(result)
+         return result
+     finally:
+diff --git a/experiments/post_training/mochi_levanter/sync_benchmark_worker.py b/experiments/post_training/mochi_levanter/sync_benchmark_worker.py
+index de4861e..4b1b7ec 100644
+--- a/experiments/post_training/mochi_levanter/sync_benchmark_worker.py
++++ b/experiments/post_training/mochi_levanter/sync_benchmark_worker.py
+@@ -96,10 +96,10 @@ class BenchmarkWorker:
+             raise RuntimeError("Initialize the worker before requesting publication")
+         if method == "publication":
+             return publish(self.sender, payload, model=self.model, version=self.version)
+-        if method == "advance" and self.version == 0 and self.sender.sent_version == 0:
++        if method == "advance" and self.sender.sent_version == self.version:
+             with jax.set_mesh(self.sender.mesh):
+                 self.model = swap_output_tokens(self.model, **payload)
+-            self.version = 1
++            self.version += 1
+             return self.version
+         raise ValueError(f"Unexpected worker method {method} at version {self.version}")
+ 
+diff --git a/vendor/skyrl/cloud/iris/iris_backend.py b/vendor/skyrl/cloud/iris/iris_backend.py
+index 193bc96..8245de4 100644
+--- a/vendor/skyrl/cloud/iris/iris_backend.py
++++ b/vendor/skyrl/cloud/iris/iris_backend.py
+@@ -847,11 +847,7 @@ def launch(args: SimpleNamespace, workspace: Path, *, forward_env: tuple[str, ..
+             ports=[port.value for port in RayPort],
+             max_retries_failure=args.max_retries,
+             max_task_failures=args.max_retries,
+-            **(
+-                {"max_retries_preemption": 0}
+-                if "records" in args.config.skyrl.trainer.get("logger", ()) and not _is_checkpoint_export(args)
+-                else {}
+-            ),
++            max_retries_preemption=0,
+             priority_band=priority_band,
+             timeout=None if args.timeout == 0 else _seconds_to_duration(args.timeout),
+         )
+diff --git a/vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/driver.py b/vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/driver.py
+index 1d9c064..c91171b 100644
+--- a/vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/driver.py
++++ b/vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/driver.py
+@@ -282,7 +282,10 @@ class ExpertBlockSync:
+         receivers = [ReplayReport(**row) for row in receiver_rows]
+         if sorted(report.participant for report in receivers) != sorted(expected_bytes):
+             raise RuntimeError("Not every planned receiver reported the replay")
++        comparison = ('stock', 'triton', 'torch', 'torch', 'triton', 'stock', 'stock', 'triton', 'torch', 'triton', 'torch', 'stock', 'torch', 'stock', 'triton', 'torch', 'triton', 'stock', 'triton', 'stock', 'torch', 'stock', 'torch', 'triton')[version]
+         for report in receivers:
++            if report.comparison != comparison:
++                raise RuntimeError("Incorrect byte comparison arm")
+             if report.version != version or report.mismatched_bytes != 0:
+                 raise RuntimeError(
+                     f"Receiver {report.participant}: {report.mismatched_bytes} of {report.compared_bytes} replayed "
+@@ -307,6 +310,7 @@ class ExpertBlockSync:
+                 )
+         return {
+             "verify_seconds": time.perf_counter() - started,
++            "comparison": comparison,
+             "expert_block_sync/receiver_replay_seconds": max(report.seconds for report in receivers),
+             "expert_block_sync/trainer_replica_seconds": max(report.seconds for report in trainer_reports),
+         }
+diff --git a/vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/verify_weights.py b/vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/verify_weights.py
+index 99a5f8b..a9b0749 100644
+--- a/vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/verify_weights.py
++++ b/vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/verify_weights.py
+@@ -11,6 +11,7 @@ A replay sends about as many bytes as a sync.
+ 
+ import time
+ from dataclasses import dataclass
++from importlib.util import find_spec
+ 
+ import torch
+ import torch.distributed as dist
+@@ -26,6 +27,7 @@ class ReplayReport:
+     parameter_bytes: int
+     mismatched_bytes: int
+     seconds: float = 0.0
++    comparison: str = "stock"
+ 
+ 
+ REPLAY_COMPARE_CHUNK_BYTES = 16 << 20
+@@ -47,6 +49,19 @@ def _replay(stream: Stream, version: int, chunk_bytes: int) -> ReplayReport:
+     )
+     mismatched = torch.zeros((), dtype=torch.int64, device=stream.device)
+     compared = 0
++    comparison = ('stock', 'triton', 'torch', 'torch', 'triton', 'stock', 'stock', 'triton', 'torch', 'triton', 'torch', 'stock', 'torch', 'stock', 'triton', 'torch', 'triton', 'stock', 'triton', 'stock', 'torch', 'stock', 'torch', 'triton')[version]
++    use_triton = (
++        comparison == "triton" and bool(landings)
++        and stream.device.type == "cuda"
++        and torch.version.cuda is not None
++        and find_spec("triton") is not None
++    )
++    if use_triton:
++        # Triton is optional for CPU and non-CUDA builds.
++        from skyrl_train.weight_sync.expert_block.replay_compare import accumulate_mismatches
++
++    if comparison == "triton" and landings and not use_triton:
++        raise RuntimeError("Missing Triton on receiver")
+     for item, landing in stream.transfers():
+         if landing is None:
+             stream.send(item)
+@@ -57,11 +72,19 @@ def _replay(stream: Stream, version: int, chunk_bytes: int) -> ReplayReport:
+         installed = landing.installed.to(landing.wire_dtype)
+         wire_bytes = wire.view(-1).view(torch.uint8)
+         installed_bytes = installed.view(-1).view(torch.uint8)
+-        # Summing bool bytes can materialize an int64 input. A vocabulary tensor
+-        # otherwise needs eight times its byte size in additional GPU memory.
+-        for start in range(0, landing.nbytes, chunk_bytes):
+-            count = min(chunk_bytes, landing.nbytes - start)
+-            mismatched.add_(wire_bytes.narrow(0, start, count).ne(installed_bytes.narrow(0, start, count)).sum())
++        if use_triton:
++            accumulate_mismatches(wire_bytes, installed_bytes, mismatched)
++        elif comparison == "torch":
++            # Bound the temporary comparison mask on CPU and builds without Triton.
++            for start in range(0, landing.nbytes, chunk_bytes):
++                stop = start + chunk_bytes
++                mismatched.add_(torch.count_nonzero(wire_bytes[start:stop] != installed_bytes[start:stop]))
++        else:
++            # Summing bool bytes can materialize an int64 input. A vocabulary tensor
++            # otherwise needs eight times its byte size in additional GPU memory.
++            for start in range(0, landing.nbytes, chunk_bytes):
++                count = min(chunk_bytes, landing.nbytes - start)
++                mismatched.add_(wire_bytes.narrow(0, start, count).ne(installed_bytes.narrow(0, start, count)).sum())
+         compared += landing.nbytes
+     parameter_bytes = 0
+     if not stream.trainer:
+@@ -75,7 +98,7 @@ def _replay(stream: Stream, version: int, chunk_bytes: int) -> ReplayReport:
+         torch.cuda.synchronize(stream.device)
+     mismatch_count = int(mismatched.item())
+     return ReplayReport(
+-        stream.participant, version, compared, parameter_bytes, mismatch_count, time.perf_counter() - started
++        stream.participant, version, compared, parameter_bytes, mismatch_count, time.perf_counter() - started, comparison
+     )
+ 
+ 
+diff --git a/vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/replay_compare.py b/vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/replay_compare.py
+new file mode 100644
+index 0000000..415998a
+--- /dev/null
++++ b/vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/replay_compare.py
+@@ -0,0 +1,37 @@
++"""CUDA byte reduction for receiver replay. Imported only when Triton is available."""
++
++import torch
++import triton
++import triton.language as tl
++
++_BLOCK_BYTES = 4096
++
++
++@triton.jit
++def _count_bytes(wire, installed, counter, size, BLOCK: tl.constexpr):
++    # Widen before multiplying. Some wire tensors cross the signed 32-bit boundary.
++    start = tl.program_id(0).to(tl.int64) * BLOCK
++    lane = tl.arange(0, BLOCK)
++    valid = lane < tl.minimum(size - start, BLOCK).to(tl.int32)
++    a = tl.load(wire + start + lane, mask=valid, other=0)
++    b = tl.load(installed + start + lane, mask=valid, other=0)
++    count = tl.sum((a != b).to(tl.int32), axis=0)
++    # No contended updates on clean replay. Only the counter needs atomicity.
++    tl.atomic_add(counter, count.to(tl.int64), mask=count != 0, sem="relaxed")
++
++
++def accumulate_mismatches(wire_bytes: torch.Tensor, installed_bytes: torch.Tensor, mismatched: torch.Tensor) -> None:
++    """Add the number of differing bytes to a device counter on the current stream."""
++    if wire_bytes.dtype != torch.uint8 or installed_bytes.dtype != torch.uint8 or mismatched.dtype != torch.int64:
++        raise TypeError("Expected two uint8 tensors and an int64 counter")
++    if wire_bytes.ndim != 1 or installed_bytes.shape != wire_bytes.shape or mismatched.numel() != 1:
++        raise ValueError("Expected equally sized byte vectors and one counter")
++    if not wire_bytes.is_contiguous() or not installed_bytes.is_contiguous():
++        raise ValueError("Byte vectors must be contiguous")
++    if not wire_bytes.is_cuda or wire_bytes.device != installed_bytes.device or wire_bytes.device != mismatched.device:
++        raise ValueError("All tensors must be on the same CUDA device")
++    size = wire_bytes.numel()
++    if size:
++        grid = (triton.cdiv(size, _BLOCK_BYTES),)
++        with torch.cuda.device(wire_bytes.device):
++            _count_bytes[grid](wire_bytes, installed_bytes, mismatched, size, BLOCK=_BLOCK_BYTES, num_warps=4)
