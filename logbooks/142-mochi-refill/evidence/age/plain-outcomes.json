@@ -1,0 +1,204 @@
+{
+  "plain16": {
+    "all": {
+      "counts": {
+        "all": {
+          "length_stop": 1201,
+          "loss_tokens": 41408181,
+          "nonzero_tokens": 23868191,
+          "responses": 8192,
+          "reward_sum": 5604.826432864051
+        },
+        "graded": {
+          "length_stop": 16,
+          "loss_tokens": 21974543,
+          "nonzero_tokens": 13703291,
+          "responses": 7001,
+          "reward_sum": 5604.826432864051
+        },
+        "submission_failure": {
+          "length_stop": 1185,
+          "loss_tokens": 19433638,
+          "nonzero_tokens": 10164900,
+          "responses": 1191,
+          "reward_sum": 0.0
+        }
+      },
+      "per_second": {
+        "all": {
+          "length_stop": 0.5278341032327051,
+          "loss_tokens": 18198.70947929437,
+          "nonzero_tokens": 10489.962691317172,
+          "responses": 3.6003471887446463,
+          "reward_sum": 2.4632960316117885
+        },
+        "graded": {
+          "length_stop": 0.007031928103016887,
+          "loss_tokens": 9657.712904540815,
+          "nonzero_tokens": 6022.534817919899,
+          "responses": 3.0769080405763267,
+          "reward_sum": 2.4632960316117885
+        },
+        "submission_failure": {
+          "length_stop": 0.5208021751296882,
+          "loss_tokens": 8540.996574753555,
+          "nonzero_tokens": 4467.427873397272,
+          "responses": 0.5234391481683196,
+          "reward_sum": 0.0
+        }
+      },
+      "seconds": 2275.3361191414297
+    },
+    "attempt": "a821656ec376",
+    "warm": {
+      "counts": {
+        "all": {
+          "length_stop": 1201,
+          "loss_tokens": 41248974,
+          "nonzero_tokens": 23826198,
+          "responses": 7936,
+          "reward_sum": 5394.826432864051
+        },
+        "graded": {
+          "length_stop": 16,
+          "loss_tokens": 21815336,
+          "nonzero_tokens": 13661298,
+          "responses": 6745,
+          "reward_sum": 5394.826432864051
+        },
+        "submission_failure": {
+          "length_stop": 1185,
+          "loss_tokens": 19433638,
+          "nonzero_tokens": 10164900,
+          "responses": 1191,
+          "reward_sum": 0.0
+        }
+      },
+      "per_second": {
+        "all": {
+          "length_stop": 0.5637627267286192,
+          "loss_tokens": 19362.726109074036,
+          "nonzero_tokens": 11184.28172527558,
+          "responses": 3.7252464607146725,
+          "reward_sum": 2.532391390523786
+        },
+        "graded": {
+          "length_stop": 0.007510577541763452,
+          "loss_tokens": 10240.360789226484,
+          "nonzero_tokens": 6412.764871883623,
+          "responses": 3.1661778449496554,
+          "reward_sum": 2.532391390523786
+        },
+        "submission_failure": {
+          "length_stop": 0.5562521491868557,
+          "loss_tokens": 9122.365319847551,
+          "nonzero_tokens": 4771.516853391957,
+          "responses": 0.559068615765017,
+          "reward_sum": 0.0
+        }
+      },
+      "seconds": 2130.328847685829
+    }
+  },
+  "plain8": {
+    "all": {
+      "counts": {
+        "all": {
+          "length_stop": 927,
+          "loss_tokens": 36259478,
+          "nonzero_tokens": 20703202,
+          "responses": 8192,
+          "reward_sum": 5890.191802444968
+        },
+        "graded": {
+          "length_stop": 18,
+          "loss_tokens": 21348426,
+          "nonzero_tokens": 12427670,
+          "responses": 7276,
+          "reward_sum": 5890.191802444968
+        },
+        "submission_failure": {
+          "length_stop": 909,
+          "loss_tokens": 14911052,
+          "nonzero_tokens": 8275532,
+          "responses": 916,
+          "reward_sum": 0.0
+        }
+      },
+      "per_second": {
+        "all": {
+          "length_stop": 0.3653435697505417,
+          "loss_tokens": 14290.36367832927,
+          "nonzero_tokens": 8159.4193354331765,
+          "responses": 3.228580931387743,
+          "reward_sum": 2.3214063642077907
+        },
+        "graded": {
+          "length_stop": 0.007094049898068771,
+          "loss_tokens": 8413.711071623817,
+          "nonzero_tokens": 4897.917283151795,
+          "responses": 2.867572614352688,
+          "reward_sum": 2.3214063642077907
+        },
+        "submission_failure": {
+          "length_stop": 0.35824951985247294,
+          "loss_tokens": 5876.652606705453,
+          "nonzero_tokens": 3261.5020522813807,
+          "responses": 0.36100831703505526,
+          "reward_sum": 0.0
+        }
+      },
+      "seconds": 2537.3376644700766
+    },
+    "attempt": "a82ad006f18d",
+    "warm": {
+      "counts": {
+        "all": {
+          "length_stop": 927,
+          "loss_tokens": 36082401,
+          "nonzero_tokens": 20624174,
+          "responses": 7936,
+          "reward_sum": 5681.191802444968
+        },
+        "graded": {
+          "length_stop": 18,
+          "loss_tokens": 21171349,
+          "nonzero_tokens": 12348642,
+          "responses": 7020,
+          "reward_sum": 5681.191802444968
+        },
+        "submission_failure": {
+          "length_stop": 909,
+          "loss_tokens": 14911052,
+          "nonzero_tokens": 8275532,
+          "responses": 916,
+          "reward_sum": 0.0
+        }
+      },
+      "per_second": {
+        "all": {
+          "length_stop": 0.38726078179914103,
+          "loss_tokens": 15073.67726046398,
+          "nonzero_tokens": 8615.894009926125,
+          "responses": 3.3153199184012765,
+          "reward_sum": 2.3733579061118766
+        },
+        "graded": {
+          "length_stop": 0.007519626831051282,
+          "loss_tokens": 8844.48022166393,
+          "nonzero_tokens": 5158.732206124821,
+          "responses": 2.93265446411,
+          "reward_sum": 2.3733579061118766
+        },
+        "submission_failure": {
+          "length_stop": 0.37974115496808974,
+          "loss_tokens": 6229.197038800049,
+          "nonzero_tokens": 3457.1618038013044,
+          "responses": 0.38266545429127635,
+          "reward_sum": 0.0
+        }
+      },
+      "seconds": 2393.735806898214
+    }
+  }
+}

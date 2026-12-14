@@ -1,0 +1,106 @@
+{
+  "inputs": [
+    "datasets/mochi-rl/big-mochi-single-no-goedel@2026.12.14.91404:9df2833f"
+  ],
+  "pairs": {
+    "plain8_vs_plain16": {
+      "if_calendar": {
+        "absolute_step_difference": {
+          "p50": 2,
+          "p95": 7,
+          "p99": 11
+        },
+        "exclusive_per_arm": 12,
+        "first_positions": {
+          "exclusive": 291633,
+          "shared": 4046416
+        },
+        "per_arm": 192,
+        "same_update": 36,
+        "second_positions": {
+          "exclusive": 524075,
+          "shared": 4786080
+        },
+        "shared": 180
+      },
+      "ifeval": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 8,
+          "p99": 9
+        },
+        "exclusive_per_arm": 15,
+        "first_positions": {
+          "exclusive": 234544,
+          "shared": 3312886
+        },
+        "per_arm": 192,
+        "same_update": 33,
+        "second_positions": {
+          "exclusive": 579115,
+          "shared": 3384810
+        },
+        "shared": 177
+      },
+      "polaris": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 7,
+          "p99": 8
+        },
+        "exclusive_per_arm": 16,
+        "first_positions": {
+          "exclusive": 1163573,
+          "shared": 17161400
+        },
+        "per_arm": 288,
+        "same_update": 88,
+        "second_positions": {
+          "exclusive": 1748885,
+          "shared": 18164071
+        },
+        "shared": 272
+      },
+      "reasoning_gym": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 6,
+          "p99": 8
+        },
+        "exclusive_per_arm": 14,
+        "first_positions": {
+          "exclusive": 810499,
+          "shared": 7081653
+        },
+        "per_arm": 192,
+        "same_update": 50,
+        "second_positions": {
+          "exclusive": 1408433,
+          "shared": 7430583
+        },
+        "shared": 178
+      },
+      "stem_mcqa_rima": {
+        "absolute_step_difference": {
+          "p50": 2,
+          "p95": 6,
+          "p99": 10
+        },
+        "exclusive_per_arm": 17,
+        "first_positions": {
+          "exclusive": 191727,
+          "shared": 1965147
+        },
+        "per_arm": 160,
+        "same_update": 25,
+        "second_positions": {
+          "exclusive": 1294685,
+          "shared": 2087444
+        },
+        "shared": 143
+      }
+    }
+  },
+  "seed": 20261020,
+  "through": 32
+}

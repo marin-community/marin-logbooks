@@ -567,3 +567,69 @@ Use this as a stress scenario. The historical machine timings include pauses fro
 | 1 + 9 | 16 | 8.23 | 2.70 | 2.63 | 11.65 |
 
 At limit 16 the larger layout enters the first drain with about 1,304 responses active, including those already waiting for a machine. Total time ranges from 11.25 to 11.86 hours across seeds, or 7,200–7,591 GB200-hours before the other costs. A 12-hour job would have very little room for startup, evaluation itself, checkpoints and teardown. The [historical timings](traces.py) include waits from older runs. Recompute with live 1 + 2 durations before deciding on 1 + 9. The three-rack mixed test has room for the diagnostic under its ten-hour limit. All 46 analysis and scheduling tests passed.
+
+### 2026-12-14 20:46 UTC — Both limits finish 32 updates
+
+**Limit 16 kept the learner better supplied. Learning is unresolved.** It trained 28.5% more loss tokens/s and 15.8% more on normally graded responses alone. Limit 8 was outside the 5% throughput margin. Neither arm lost a learner update. The higher limit expired zero groups. This pair gives no reason to spend a 48-update comparison on 16 versus 32.
+
+| Quantity | [Limit 8](evidence/age/plain8.json) | [Limit 16](evidence/age/plain16.json) |
+|---|---:|---:|
+| Iris run | [a82ad006f18d](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-age8-1214b) | [a821656ec376](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-age16-1214b) |
+| Trained loss tokens | 36,259,478 | 41,408,181 |
+| Warm loss tokens/s | 15,074 | 19,363 |
+| Warm loss tokens/s including drains | 11,011 | 13,681 |
+| Warm loss tokens/s including all in-step evaluation | 9,055 | 11,083 |
+| Warm nonzero-advantage tokens/s | 8,616 | 11,184 |
+| Warm learner wait | 70.0% | 63.9% |
+| Warm sync time across 31 updates | 148 s | 150 s |
+| First worker to first dispatch including initial evaluation | 1,660 s | 1,534 s |
+| Midpoint + final evaluation, including drains | 1,591 s | 1,592 s |
+| Of which drain | 883 s | 885 s |
+| Last training metric to worker job exit | 53 s | 55 s |
+| Loss tokens/s across allocation | 6,183 | 7,561 |
+| Allocated GB200-hours | 312.77 | 292.09 |
+
+[Matched controls](evidence/age/plain-controls.json) passed on [9110b6c](https://github.com/marin-community/marin-logbooks/tree/9110b6c772549d5610022ffddacf9e9a7446a448). All eight serving engines acknowledged every sync, 128 receiver ranks and 64 trainers per arm on versions 0–32. Each run consumed 1,024 groups. [The two runs shared 950 training IDs](evidence/age/plain-overlap.json), 232 on the same update. Admission order matters even with identical input order. The [warm speed ratio](evidence/age/plain-speed.json) for 8 over 16 was 0.778. Resampling aligned four-update blocks gave 0.63–0.96, independent blocks 0.37–1.65. These are sensitivity checks on one trajectory each. The eight-update ratios tell a similar story. The speed gap was only 2% through update 8.
+
+![Trained loss tokens per second, token ages and older-token fractions in each family](evidence/age/plain.png)
+
+Polaris accounted for 1,451 of 1,675 s of warm wait at limit 8 and 1,323 of 1,362 s at limit 16, counting the gap after all other family quotas were ready. Response-slot occupancy was **lower** at 16, 59.9% versus 67.8%. The higher age limit avoided repeated generation at the same dispatch depth. Expiry affected 239 attempts at 8. Of these, 193 had potential openings within the 32 updates, 148 had variable rewards on eligible responses, and 92 retries trained. Of the total, 49 were repeat expirations, including 21 still queued for loader accounting. At shutdown 191 and 224 ready groups remained respectively, plus four leased groups at limit 8. There were zero live training requests. Late work still costs time even if it never expires.
+
+At limit 16, 5,527,185 tokens (13.35%) were older than eight. Of those, 4,498,707 crossed eight after their group was ready, 3,994,388 had nonzero advantage, and 2,550,325 had both nonzero advantage and a normal grade. Median / p95 / maximum token ages were 5 / 7 / 8 and 6 / 10 / 15. The importance weight reached its cap on 541 and 993 sampled actions respectively, 414 of the latter above age eight. PPO clipped none. Mean absolute log probability differences were 0.01287 and 0.01312. The per-run files include the cross of family, length and age.
+
+### 2026-12-14 20:47 UTC — Compare learning at equal exposure
+
+All 600 scheduled answers on the 100 pinned tasks received verified scores. [Equal-family panel](evidence/age/plain-panel.json). The difference in starting scores was 8.12 points in favor of limit 16, with a paired 95% interval of 0.57 to 16.15. This is before either policy updated. Both runs used the same SFT source, task IDs, protocol, temperature 0.7 and trainer seed. The per-request evaluation seed is unset. In units of total task score, the gap amounts to two in agents, two in scientific reasoning and one in each other family. Attribute no initial advantage to the scheduler.
+
+| Eval Lite, points | Limit 8 | Limit 16 | 16 minus 8, paired 95% interval |
+|---|---:|---:|---:|
+| Initial | 69.67 | 77.78 | +8.12 [0.57, 16.15] |
+| Observed after 16 | 74.03 | 75.76 | |
+| Observed after 32 | 75.66 | 78.63 | +2.96 [−5.14, 11.07] |
+| Level at 36.26M tokens | 75.66 | 77.97 | +2.30 [−4.29, 9.12] |
+| Gain at 36.26M tokens | +6.00 | +0.18 | −5.82 [−16.72, 4.92] |
+| Observed gain per 1,000 GB200-hours | +19.18 | +2.89 | −16.30 [−56.31, 22.72] |
+
+At limit 16 the matched level interpolates 23.0% midpoint and 77.0% final. Sampling noise at initialization can move the gain and final level in opposite directions. Neither contrast establishes equivalence or a difference in learning. Report both again with the centered arms. [Cumulative cost](evidence/age/plain-cost.json) was 1,785.39 GB200-hours including the 604.86 for this pair.
+
+At 20:46:39 and 20:46:44 UTC the [centered 8](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-center8-1214a) and [centered 16](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-center16-1214a) coordinators submitted on [29c0d3b](https://github.com/marin-community/marin-logbooks/tree/29c0d3b14a0590b6c1802cd758e51b63ed2556e8) using the 20:24 commands. There are no differences outside the logbooks directory from the plain pair's source. Forecast 768–1,344 GB200-hours for the two runs. The limit-8 arm has three production racks. The limit-16 submission requested interactive for both jobs. At 20:51 the regional controller showed its coordinator at interactive and its 48 GPU tasks at batch, waiting for placement. Respect the [effective priority](../../lib/iris/src/iris/cluster/controller/budget.py#L65-L88).
+
+### 2026-12-14 20:51 UTC — Check whether the higher token count reflects failed answers
+
+**87.8% of the extra loss tokens were on model submission failures.** They account for 4,522,586 of 5,148,703 extra tokens. Of 916 failures at 8, 909 reached the length limit. At 16 the corresponding counts were 1,191 and 1,185. These are model outcomes with zero reward. Neither arm trained on an infrastructure error or an unstamped loss token. Long answers can still contribute a negative learning signal.
+
+[Keep the same elapsed time and count only normally graded responses](evidence/age/plain-outcomes.json). Warm loss tokens/s were 8,844 versus 10,240. With nonzero advantage they were 5,159 versus 6,413, a 24.3% advantage for 16. Warm reward per second rose by 6.7% while the sum of rewards over all 32 updates fell from 5,890 to 5,605. The optimizer saw longer answers and more length stops. Use held-out evaluation to judge learning.
+
+To reproduce, place each resolved launch under `resolved.yaml` and its trace JSON under `trace/` in a per-attempt directory. The per-run records include individual file hashes. Use the [outcome audit](outcomes.py) with the recorded FineStore commit to check each response independently. Use [measure.py](measure.py) for token, family, rejection and time summaries. The two run roots below are the corresponding resolved checkpoint roots without the final `/checkpoints` component. Use the full allocated hours in the per-run records.
+
+```bash
+M=logbooks.142-mochi-refill
+python -m "$M.controls" "$LOW" "$HIGH"
+python -m "$M.overlap" --steps 32 --arm plain8 "$LOW" --arm plain16 "$HIGH"
+python -m "$M.by_outcome" --steps 32 --arm plain8 "$LOW" --arm plain16 "$HIGH"
+python -m "$M.panel" --arm "$LOW_ROOT" 312.7651177777778 --arm "$HIGH_ROOT" 292.0903377777778
+python -m "$M.compare" --arm plain8 "$L/evidence/age/plain8.json" --arm plain16 "$L/evidence/age/plain16.json"
+python -m "$M.age_plot" plain.png "$L/evidence/age/plain8.json" "$L/evidence/age/plain16.json"
+```
+
+The [outcome split](by_outcome.py) counts both types of graded response and preserves masks. Its totals match the learner. The 47 local tests passed. At 20:51 UTC total use had reached 1,796.50 GB200-hours.
