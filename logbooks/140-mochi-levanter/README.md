@@ -451,3 +451,38 @@ token to the mean accepted draft count per verification round. The ratio
 of simulated tokens per round to this proxy is the relative round cost
 needed for equal throughput under comparable batching. The two workloads
 share prompts and lengths. The realized responses can differ.
+
+## Estimate expert matrices touched in one decode step
+
+Use the [frozen CP4 inputs](cp4/README.md#stage-and-inspect-without-submitting)
+and an authorized in-region CPU job. Set `CONFIG` to the regional Iris
+configuration, `JOB` to a fresh name and `CAPTURE` to the verified
+archive URI. Use the same zero-preemption-retry submitter as above.
+
+```bash
+iris --config "$CONFIG" job run --no-wait --enable-extra-resources \
+  --priority batch --cpu 4 --memory 16GB --disk 48GB --extra cpu --tracking-category rl \
+  --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
+  --description "Mochi recorded-route expert footprint on CPU" \
+  --max-retries 0 --timeout 600 --job-name "$JOB" \
+  -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$(git rev-parse HEAD)" \
+  -- python -B -m logbooks.140-mochi-levanter.expert_occupancy --capture "$CAPTURE"
+```
+
+The [probe](expert_occupancy.py) checks the archive digest, shape, dtype,
+range and distinct top-eight assignments. For each client count it samples
+256 batches of independent windows with replacement, seed 20261214.
+The same starts serve all four widths, so the final eight tokens in
+each response cannot be starting points. The output counts each
+layer-expert pair once per batch, then partitions experts contiguously
+among ranks. To check the private JSON array of 40 `FOOTPRINT` objects
+without reading the original archive, use the following command.
+
+```bash
+python -B -m logbooks.140-mochi-levanter.expert_occupancy --results "$FOOTPRINT"
+```
+
+Report both the mean rank footprint and the mean across draws of the
+busiest rank. Compare 128 clients on EP16 with 64 per engine for two
+EP8 engines sharing the same total slots. The latter reuses the
+single-engine estimate. No two-engine scheduling is simulated.
