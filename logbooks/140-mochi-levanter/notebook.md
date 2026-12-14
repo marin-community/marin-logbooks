@@ -2262,3 +2262,47 @@ first failure if the backend cannot run at DP16. Measure generated tokens
 per second with replacement and separately over all requests including
 drain. Inspect occupancy and coverage before attributing a difference to
 the backend. This experiment leaves the learner and publication unchanged.
+
+### Dec 14 • Turnover, backend startup and rollout checks
+
+[Run 11](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-knee-192-knee-1214-11)
+completed at 192 clients. Early throughput was 5,589 generated tokens/s.
+After the initial cohort finished, 690,477 tokens in 130.144 seconds gave
+5,305 tokens/s with 191.45 running requests on average, no queue, 21.60%
+peak KV use and no preemptions. The share of active requests with the
+longest cap rose from 55.5% to 61.2%. The complete run took 1,113.76
+seconds including 416.38 seconds of drain, or 4,611 tokens/s across 959
+verified requests and 5,135,365 actions. Receipt SHA-256
+`251026f973bfcf88b6b1fb55c2bbc2ad3fa403221f631ba7f5295d60e2b7063f`.
+
+[Run 12](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-knee-256-1214-12)
+failed binding port 29500 before serving. Isolate rendezvous ports for
+the next 256-client trial and the matched two-engine EP8 run. The fixed
+EP16 reference took 680.134 seconds for 2,907,552 generated tokens and
+426,436 prefill tokens including drain. Compare against this complete
+interval even if the two replicas finish at different times.
+
+[Run 18](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-cutlass-1214-18)
+verified the four pins and explicitly selected FlashInfer CUTLASS.
+Workers reported compilation complete. The API server hit the 600-second
+engine startup timeout before the first measurement. No throughput
+comparison is available. Keep the Triton publication path unchanged.
+
+[Validation 04](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-validation-1214-04)
+completed both teacher passes. The parent rejected both arms' first-token
+mean and p95 log-odds gaps. DS4 measured 0.346 and 0.919, plain 0.388
+and 1.004 against limits of 0.25 and 0.85. All-position route overlap was
+97.90% and 97.88% respectively. Sampling checks raised no alerts. Keep
+the thresholds and hold DS2 pending investigation. This shared discrepancy
+does not explain the earlier learning difference. Receipt SHA-256
+`d9aeb81305f5bf233e58687cf79fc7f1b856eebdf852573e592ccdd4034954a8`.
+
+The DA7 s2 offline screen compared 64 paired placements per cell with
+the same response positions. The first 16 depths covered 128 groups.
+Later slices used 55 groups of eight that survived 2,048 positions.
+At 2 × 96 EP8, intact groups reduced distinct expert bytes by 7.24%
+early and 1.85% later. The busiest rank saved just 0.57% later while
+mean per-layer assignment skew rose 1.45%. At 2 × 192 EP16 the later
+busiest-rank saving was 0.20%. Deprioritize this approach. Reconstructed
+Megatron routes estimate weight traffic only. Cache reuse and serving
+speed remain unmeasured.

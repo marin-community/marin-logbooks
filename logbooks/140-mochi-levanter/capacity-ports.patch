@@ -1,0 +1,26 @@
+--- a/logbooks/140-mochi-levanter/diagnostic_worker.py
++++ b/logbooks/140-mochi-levanter/diagnostic_worker.py
+@@ -10,6 +10,7 @@
+ import math
+ import os
+ import signal
++import socket
+ import subprocess
+ import sys
+ import tempfile
+@@ -157,7 +158,14 @@
+             Path(tmp, "caps.json").write_text(json.dumps(lengths))
+             env["MOCHI_TREE_DIR"] = tmp
+         args = server_args(arm, launch, model, draft)
+-        print("LAUNCH", arm, launch.task_index, launch.extra_cli_args, flush=True)
++        # Avoid sharing the common torchrun rendezvous pair across concurrent studies.
++        base = 24000 + int(run) * 2
++        for port, flag in enumerate(("--master-port", "--data-parallel-rpc-port"), start=base):
++            args[args.index(flag) + 1] = str(port)
++            if launch.is_leader:
++                with socket.socket() as probe:
++                    probe.bind(("", port))
++        print("LAUNCH", arm, launch.task_index, "rendezvous", base, base + 1, flush=True)
+         proc = subprocess.Popen(args, env=env, start_new_session=True)
+
+         def alive():

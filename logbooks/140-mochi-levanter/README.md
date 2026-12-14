@@ -1299,3 +1299,46 @@ reorders the fused gate and up weights. The
 [SkyRL receiver](../../vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/receiver.py)
 expects Triton's gate-first layout. Ignore the report's fleet and sync
 projections until publication is validated for this layout.
+
+## Replay equal work on two EP8 engines
+
+Start from [the two-window staging procedure](#compare-capacity-after-the-initial-requests-finish).
+Apply the following overlays in order. For the independent EP16 concurrency
+study, apply only the last patch after the two-window setup. The last patch
+uses ports 24000 + 2 × run ID and its successor. The leader tests both
+before loading the model.
+
+```bash
+git apply "$book/capacity-ep8.patch"
+git apply "$book/capacity-ports.patch"
+export PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:$PWD:$PYTHONPATH"
+python -B -m logbooks.140-mochi-levanter.validate_pair
+```
+
+Use the scored 16-GB200 submission procedure with a fresh two-digit ID,
+a 2,160-second parent timeout and this command after the Iris separator.
+
+```bash
+bash -c 'export PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:${PYTHONPATH:-}"; exec python -m logbooks.140-mochi-levanter.diagnostic_submit "$@"' pair \
+  "$RUN" "$OUTPUT" "$SHA256" "$MODEL" "" capacity --arm tp1ep8 --window 192
+```
+
+The parent checks the control receipt and panel before reservation. Both
+leaders warm up independently and then synchronize. Each gets 96 clients,
+an isolated two-host coordinator and a disjoint partition of the original
+547 IDs. The assignment alternates parity every 128 requests. Preserve
+Triton, BF16, 262,144 context, the graph grid, seeds, action scores and
+routes. EP8 uses 0.97 memory utilization and EP16 uses 0.90.
+
+Use the elapsed time from the earliest start through the last response
+and counter reconciliation across both replicas. Require skew below one
+second and the same total work as control 05. Check probes separately.
+The shared pre-drain interval is secondary. Report whether it spans the
+full token budget and the offset between paired scrapes. The receipt
+is `capacity-tp1ep8-$RUN.json`.
+
+For the offline placement screen, run
+`python -B cohorts_da7.py --bank "$MOCHI_REPLAY_BANK" --cache "$PRIVATE_CACHE"`
+in the book directory. Keep the sampled rows private. Repeat from cache by
+omitting the bank argument. The script verifies the manifests and route
+slices and reports aggregate estimates.

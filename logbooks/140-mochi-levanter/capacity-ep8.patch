@@ -1,0 +1,489 @@
+diff --git a/logbooks/140-mochi-levanter/capacity_metrics.py b/logbooks/140-mochi-levanter/capacity_metrics.py
+--- a/logbooks/140-mochi-levanter/capacity_metrics.py
++++ b/logbooks/140-mochi-levanter/capacity_metrics.py
+@@ -71,7 +71,8 @@
+         samples = [s for f in text_string_to_metric_families("\n".join(lines) + "\n") for s in f.samples]
+     except (ValueError, KeyError, TypeError, IndexError):
+         fail("Malformed Prometheus sample")
+-    engines = set(range(ENGINE_COUNT))
++    engine_count = 8 if arm == "tp1ep8" else ENGINE_COUNT
++    engines = set(range(engine_count))
+     for sample in samples:
+         if sample.name not in names:
+             fail("Unexpected metric name")
+@@ -101,8 +102,8 @@
+         rows[key][rank] = value
+     for name, series in rows.items():
+         if set(series) != engines:
+-            fail(f"Expected {ENGINE_COUNT} engine series for {name}, found {len(series)}")
+-    return {k: tuple(series[i] for i in range(ENGINE_COUNT)) for k, series in rows.items()}
++            fail(f"Expected {engine_count} engine series for {name}, found {len(series)}")
++    return {k: tuple(series[i] for i in range(engine_count)) for k, series in rows.items()}
+
+
+ def counter_keys(snapshot):
+diff --git a/logbooks/140-mochi-levanter/capacity_plan.py b/logbooks/140-mochi-levanter/capacity_plan.py
+--- a/logbooks/140-mochi-levanter/capacity_plan.py
++++ b/logbooks/140-mochi-levanter/capacity_plan.py
+@@ -5,7 +5,7 @@
+
+ from dataclasses import dataclass
+
+-ARMS = ("tp1", "tp1ds2")
++ARMS = ("tp1", "tp1ds2", "tp1ep8")
+ WINDOWS = {"85": (85,), "128": (128,), "192": (192,), "both": (85, 128)}
+ KNEE_WINDOWS = {"192-knee": (192,), "256": (256,), "384": (384,), "512": (512,)}
+ WINDOWS.update(KNEE_WINDOWS)
+diff --git a/logbooks/140-mochi-levanter/capacity_worker.py b/logbooks/140-mochi-levanter/capacity_worker.py
+--- a/logbooks/140-mochi-levanter/capacity_worker.py
++++ b/logbooks/140-mochi-levanter/capacity_worker.py
+@@ -114,11 +114,13 @@
+         if self.arm not in ARMS:
+             raise ValueError("Expected TP1 or DS2")
+
+-    async def slot(self, client):
++    async def slot(self, client, ids=None):
+         while not self.draining:
++            if ids is not None and self.sent == len(ids):
++                return
+             if self.sent >= self.admission_limit:
+                 raise RuntimeError("Admission budget exhausted")
+-            i = self.sent
++            i = self.sent if ids is None else ids[self.sent]
+             self.sent += 1
+             prompt, n = self.work[i % len(self.work)]
+             self.active[i] = bisect.bisect_right(LENGTH_BOUNDS, n)
+diff --git a/logbooks/140-mochi-levanter/decode_worker.py b/logbooks/140-mochi-levanter/decode_worker.py
+--- a/logbooks/140-mochi-levanter/decode_worker.py
++++ b/logbooks/140-mochi-levanter/decode_worker.py
+@@ -46,7 +46,7 @@
+             enable_auto_functionalized_v2=False, combo_kernels=True, benchmark_combo_kernel=True
+         ),
+     )
+-    if arm == "tp1":
++    if arm in {"tp1", "tp1ep8"}:
+         compilation["cudagraph_capture_sizes"] = [*range(1, 17), *range(24, 257, 8)]
+     args = [
+         "bash",
+diff --git a/logbooks/140-mochi-levanter/diagnostic_submit.py b/logbooks/140-mochi-levanter/diagnostic_submit.py
+--- a/logbooks/140-mochi-levanter/diagnostic_submit.py
++++ b/logbooks/140-mochi-levanter/diagnostic_submit.py
+@@ -23,6 +23,7 @@
+ from .capacity_plan import WINDOWS, measurement_budget
+ from .decode_plan import ARMS
+ from .decode_worker import save
++from .paired_ep8 import aggregate, check_reference
+ from .tree_reduce import summarize
+
+ HERE = Path(__file__).resolve().parent
+@@ -39,12 +40,20 @@
+     arm = args.arm
+     tree = args.diagnostic == "tree"
+     prefix = f"{args.diagnostic}-{arm}-{run}"
++    paired = arm == "tp1ep8"
++    num_hosts = ARMS[arm].hosts * (2 if paired else 1)
+     path = StoragePath(f"{args.output}/{prefix}.json")
+     panel = StoragePath(f"{args.output}/{prefix}-panel.json")
+-    hosts = [StoragePath(f"{args.output}/{prefix}-host-{i}.json") for i in range(ARMS[arm].hosts)]
++    hosts = [StoragePath(f"{args.output}/{prefix}-host-{i}.json") for i in range(num_hosts)]
+     failed = StoragePath(f"{args.output}/{prefix}-failed.json")
+     early = StoragePath(f"{args.output}/{prefix}-early.json")
+-    for key in (path, panel, *hosts, failed, early):
++    pair_files = []
++    if paired:
++        check_reference(args.output, args.fingerprint)
++        pair_files = [
++            StoragePath(f"{args.output}/{prefix}-{kind}-{i}.json") for kind in ("ready", "part") for i in range(2)
++        ]
++    for key in (path, panel, *hosts, failed, early, *pair_files):
+         if key.exists():
+             raise FileExistsError(prefix)
+     assert StoragePath(args.output + "/baseline.json").exists()
+@@ -65,7 +74,7 @@
+             "PYTHONUNBUFFERED": "1",
+         },
+     )
+-    budget = measurement_budget(args.window)
++    budget = args.budget
+     job = iris_ctx().client.submit(
+         name=prefix,
+         task_image=IRIS_TASK_IMAGE,
+@@ -87,8 +96,8 @@
+         ),
+         resources=ResourceSpec(cpu=116, memory="880GB", disk="1TB", device=gpu_device("GB200", 4)),
+         environment=env,
+-        replicas=ARMS[arm].hosts,
+-        coscheduling=CoschedulingConfig(group_by="nvlink.domain", group_sizes=(ARMS[arm].hosts,)),
++        replicas=num_hosts,
++        coscheduling=CoschedulingConfig(group_by="nvlink.domain", group_sizes=(num_hosts,)),
+         priority_band=job_pb2.PRIORITY_BAND_BATCH,
+         max_retries_failure=0,
+         max_retries_preemption=0,
+@@ -98,6 +107,9 @@
+     )
+     print("GPU_JOB", job.job_id, flush=True)
+     job.wait(timeout=6200 if tree else budget + 95, raise_on_failure=True)
++    if paired:
++        result = aggregate(args.output, args.fingerprint, prefix)
++        save(args.output, prefix, result)
+     report = json.loads((panel if args.diagnostic == "tree" else path).read_bytes())
+     assert report["panel"] == args.fingerprint and report["arm"] == arm
+     if args.diagnostic == "tree":
+@@ -144,7 +156,10 @@
+             parser.error("Only capacity accepts --arm and --window")
+         args.arm = "tp1ds4"
+         args.window = "tree"
+-    args.deadline = started + measurement_budget(args.window)
++    if args.arm == "tp1ep8" and args.window != "192":
++        parser.error("Matched EP8 requires 192 clients")
++    args.budget = 1990 if args.arm == "tp1ep8" else measurement_budget(args.window)
++    args.deadline = started + args.budget
+     if ARMS[args.arm].proposals and not args.draft:
+         parser.error("This diagnostic requires a draft")
+     if not ARMS[args.arm].proposals and args.draft:
+diff --git a/logbooks/140-mochi-levanter/diagnostic_worker.py b/logbooks/140-mochi-levanter/diagnostic_worker.py
+--- a/logbooks/140-mochi-levanter/diagnostic_worker.py
++++ b/logbooks/140-mochi-levanter/diagnostic_worker.py
+@@ -30,6 +30,7 @@
+ from .capacity_worker import run as run_capacity
+ from .decode_plan import ARMS
+ from .decode_worker import ENDPOINT, command, compare, counters, position_rates, request, save, summarize
++from .paired_ep8 import paired_launch, run_pair
+
+
+ def server_args(arm, launch, model, draft):
+@@ -130,7 +131,7 @@
+
+
+ def serve(arm, run, output, fingerprint, model, draft, window, deadline):
+-    if arm not in {"tp1ds4", "tp1ds2", "tp1"}:
++    if arm not in {"tp1ds4", "tp1ds2", "tp1", "tp1ep8"}:
+         raise ValueError("Expected the DS4 observer or TP1 capacity measurement")
+     tree = arm == "tp1ds4"
+     if not tree:
+@@ -138,9 +139,10 @@
+             raise ValueError("Unexpected capacity window")
+         Schedule.from_remaining(time.monotonic(), float(deadline) - time.time(), window)
+     tp = int(arm[2])
++    launch_group = paired_launch if arm == "tp1ep8" else iris_vllm_launch
+     with (
+         tempfile.TemporaryDirectory() as tmp,
+-        iris_vllm_launch(
++        launch_group(
+             ServingGeometry(
+                 tensor_parallel_size=tp,
+                 data_parallel_size=ARMS[arm].gpus // tp,
+@@ -173,6 +175,8 @@
+                         wait_receipts(
+                             output, [f"tree-{arm}-{run}-host-{i}" for i in range(1, launch.num_tasks)], alive, 90
+                         )
++                    elif arm == "tp1ep8":
++                        asyncio.run(run_pair(run, float(deadline), alive, output, fingerprint))
+                     else:
+                         asyncio.run(run_capacity(run, arm, window, float(deadline), alive, output, fingerprint))
+             else:
+diff --git a/logbooks/140-mochi-levanter/paired_ep8.py b/logbooks/140-mochi-levanter/paired_ep8.py
+new file mode 100644
+--- /dev/null
++++ b/logbooks/140-mochi-levanter/paired_ep8.py
+@@ -0,0 +1,222 @@
++# Copyright The Marin Authors
++# SPDX-License-Identifier: Apache-2.0
++
++"""Two isolated EP8 groups replay every numbered request from capacity-tp1-05 once."""
++
++import asyncio
++import hashlib
++import json
++import time
++from contextlib import contextmanager
++from dataclasses import replace
++
++import aiohttp
++from iris.cluster.client.job_info import get_job_info
++from marin.inference.iris_vllm import IrisGangCoordinator, _build_task_launch, iris_gang_coordinator
++from rigging.filesystem.storage_path import StoragePath
++
++from .capacity_metrics import OUTPUT, check_step, window
++from .capacity_worker import CADENCE, HTTP_SEED, MIN_LEAD, ORDER_SEED, Load, session_options, settle, tape, warmup
++from .decode_worker import ENDPOINT, save
++
++CLIENTS = 96
++REQUESTS = 547
++CAPTURE = "processed_logprobs_0_full_routes"
++
++
++def replica_info(info):
++    """Use local ranks for vLLM only. Iris keeps all four original task identities."""
++    if info.num_tasks != 4:
++        raise ValueError("Matched EP8 needs exactly four hosts")
++    replica, rank = divmod(info.task_index, 2)
++    name = str(info.job_id).strip("/").replace("/", "-") + f"-ep8-{replica}"
++    return replace(info, num_tasks=2, task_id=info.job_id.task(rank)), IrisGangCoordinator(name, rank, 2)
++
++
++@contextmanager
++def paired_launch(geometry):
++    info, identity = replica_info(get_job_info())
++    if geometry.task_count != 2:
++        raise ValueError("Each replica needs two hosts")
++    with iris_gang_coordinator(identity, info.advertise_host, info.advertise_host) as master:
++        yield _build_task_launch(info, geometry=geometry, master_addr=master, coordinator_name=identity.coordinator_name)
++
++
++def request_ids(replica):
++    # Exchange parity every 128 requests. Both sides see the entire panel in every pair of cycles.
++    return [i for i in range(REQUESTS) if ((i % 2) ^ ((i // 128) % 2)) == replica]
++
++
++def read(output, key):
++    return json.loads(StoragePath(f"{output}/{key}.json").read_bytes())
++
++
++def check_reference(output, fingerprint):
++    """Require the original receipt, panel, ordering and predicted load before allocating devices."""
++    control = read(output, "capacity-tp1-05")
++    blob = StoragePath(output + "/panel.json").read_bytes()
++    panel = json.loads(blob)
++    ordered, order_hash = tape(panel)
++    fixed = control["summary"]["complete_run"]
++    if (
++        hashlib.sha256(blob).hexdigest() != fingerprint
++        or control["panel"] != fingerprint
++        or control["arm"] != "tp1"
++        or control["window"] != "192"
++        or control["capture"] != CAPTURE
++        or control["http_seed"] != HTTP_SEED
++        or control["order_seed"] != ORDER_SEED
++        or control["order_sha256"] != order_hash
++        or fixed["starts"] != REQUESTS
++        or control["verified_requests"] != REQUESTS
++        or control["checked_actions"] != fixed["generated"]
++        or sum(ordered[i % 128][1] for i in range(REQUESTS)) != fixed["generated"]
++        or sum(len(ordered[i % 128][0]) for i in range(REQUESTS)) != fixed["prefill"]
++        or fixed["preemptions"]
++    ):
++        raise ValueError("Tape or reference changed")
++    return panel, ordered, control
++
++
++async def synchronize(output, prefix, replica, alive):
++    ready = time.time()
++    save(output, f"{prefix}-ready-{replica}", ready)
++    peer = f"{prefix}-ready-{1-replica}"
++    marker = StoragePath(f"{output}/{peer}.json")
++    while not marker.exists():
++        alive()
++        await asyncio.sleep(0.5)
++    start = max(ready, read(output, peer)) + 8
++    await asyncio.sleep(start - time.time())
++    if abs(time.time() - start) > 1:
++        raise RuntimeError("Missed paired start")
++
++
++async def measure(client, load, ids, alive, cadence=CADENCE):
++    """Keep 96 slots occupied through the last admission, then drain and reconcile all counters."""
++    baseline = await load.snapshot(client)
++    epoch = time.time() - (time.monotonic() - baseline.ts)
++    samples = []
++    previous = baseline
++    async with asyncio.TaskGroup() as tasks:
++        for _ in range(CLIENTS):
++            tasks.create_task(load.slot(client, ids))
++        while load.sent < len(ids):
++            await asyncio.sleep(max(0, previous.ts + cadence - time.monotonic()))
++            alive()
++            current = await load.snapshot(client)
++            check_step(previous, current)
++            previous = current
++            elapsed = current.ts - baseline.ts
++            generated = current.total("generated") - baseline.total("generated")
++            if current.http_sent - current.http_done == CLIENTS:
++                samples.append(
++                    dict(
++                        elapsed=elapsed,
++                        generated=generated,
++                        issued=current.http_sent,
++                        completed=current.http_done,
++                        kv_peak=max(current.values["kv"]),
++                        running=current.total("running"),
++                        waiting=current.total("waiting"),
++                        active_bins=current.active_bins,
++                        scrape=current.scrape,
++                    )
++                )
++                if len(samples) % 20 == 1:
++                    print("PAIRED_PROGRESS", elapsed, current.http_sent, generated, flush=True)
++        print("DRAIN", load.sent, load.done, flush=True)
++    final = await settle(client, load, baseline, load.output)
++    check_step(previous, final)
++    totals = window(baseline, final)
++    by_rank = [b - a for a, b in zip(baseline.values["generated"], final.values["generated"], strict=True)]
++    if (
++        load.sent != load.done
++        or load.done != len(ids)
++        or totals["generated"] != load.output
++        or totals["prefill"] != load.prompts
++        or totals["preemptions"]
++        or min(by_rank) <= 0
++    ):
++        raise ValueError("Invalid EP8 drain")
++    return dict(start=epoch, ids=ids, totals=totals, by_rank=by_rank, samples=samples)
++
++
++async def run_pair(run, deadline, alive, output, fingerprint):
++    replica = get_job_info().task_index // 2
++    panel, ordered, _ = check_reference(output, fingerprint)
++    prefix = f"capacity-tp1ep8-{run}"
++    ref = read(output, "baseline")
++    if ref["panel"] != fingerprint:
++        raise ValueError("Probe panel changed")
++    load = Load(ordered, "tp1ep8")
++    async with asyncio.timeout(deadline - time.time() - 35):
++        async with aiohttp.ClientSession(base_url=ENDPOINT, **session_options("192")) as client:
++            audit, _ = await warmup(client, panel, load, alive, ref["probes"])
++        # Discard pooled warmup connections before the cross-host start barrier.
++        await synchronize(output, prefix, replica, alive)
++        async with aiohttp.ClientSession(base_url=ENDPOINT, **session_options("192")) as client:
++            result = await measure(client, load, request_ids(replica), alive)
++    print("PAIRED_DRAINED", replica, result["totals"], flush=True)
++    save(output, f"{prefix}-part-{replica}", dict(**result, check=audit, panel=fingerprint))
++
++
++def common_interval(parts):
++    """Bracket the EP16 progress thresholds with concurrent pre-drain scrapes only."""
++    a, b = parts
++    if not a["samples"] or not b["samples"]:
++        return None
++    pairs = []
++    for x in a["samples"]:
++        y = min(b["samples"], key=lambda s: abs(s["elapsed"] + b["start"] - x["elapsed"] - a["start"]))
++        skew = abs(y["elapsed"] + b["start"] - x["elapsed"] - a["start"])
++        if skew <= 1.5:
++            pairs.append(((x["elapsed"] + y["elapsed"]) / 2, x["generated"] + y["generated"], skew))
++    lead = next((i for i, (t, n, _) in enumerate(pairs) if t >= MIN_LEAD and n >= OUTPUT), None)
++    if lead is None or lead == len(pairs) - 1:
++        return None
++    first, base, _ = pairs[lead]
++    last, count, _ = next((row for row in pairs[lead:] if row[1] >= base + OUTPUT), pairs[-1])
++    return dict(
++        seconds=last - first,
++        generated=count - base,
++        output_per_second=(count - base) / (last - first),
++        full_window=count - base >= OUTPUT,
++        max_edge_skew=max(s for _, _, s in pairs),
++    )
++
++
++def aggregate(output, fingerprint, prefix):
++    _, _, control = check_reference(output, fingerprint)
++    parts = [read(output, f"{prefix}-part-{i}") for i in range(2)]
++    skew = abs(parts[0]["start"] - parts[1]["start"])
++    if skew > 1 or any(p["panel"] != fingerprint or p["ids"] != request_ids(i) for i, p in enumerate(parts)):
++        raise ValueError("Start skew or partition mismatch")
++    fixed = control["summary"]["complete_run"]
++    totals = {
++        k: sum(p["totals"][k] for p in parts)
++        for k in ("generated", "prefill", "starts", "http_completions", "preemptions")
++    }
++    if any(totals[k] != fixed[k] for k in totals):
++        raise ValueError("Paired traffic differs from 05")
++    elapsed = max(p["start"] + p["totals"]["seconds"] for p in parts) - min(p["start"] for p in parts)
++    summary = dict(
++        complete_run=dict(**totals, seconds=elapsed, output_per_second=totals["generated"] / elapsed),
++        ratio_vs_05=fixed["seconds"] / elapsed,
++        common_interval=common_interval(parts),
++        start_skew=skew,
++        replica_seconds=[p["totals"]["seconds"] for p in parts],
++        check=[p["check"] for p in parts],
++        max_kv=[max((x["kv_peak"] for x in p["samples"]), default=None) for p in parts],
++    )
++    return dict(
++        panel=fingerprint,
++        arm="tp1ep8",
++        window="192",
++        capture=CAPTURE,
++        checked_actions=totals["generated"],
++        verified_requests=totals["starts"],
++        summary=summary,
++        order_sha256=control["order_sha256"],
++        http_seed=HTTP_SEED,
++    )
+diff --git a/logbooks/140-mochi-levanter/validate_pair.py b/logbooks/140-mochi-levanter/validate_pair.py
+new file mode 100644
+--- /dev/null
++++ b/logbooks/140-mochi-levanter/validate_pair.py
+@@ -0,0 +1,73 @@
++# Copyright The Marin Authors
++# SPDX-License-Identifier: Apache-2.0
++
++"""Exercise both EP8 clients through full capture and drain against two local HTTP servers."""
++
++import asyncio
++from collections import Counter
++from contextlib import AsyncExitStack
++
++import aiohttp
++from aiohttp import web
++from aiohttp.test_utils import TestServer
++from iris.cluster.client.job_info import JobInfo
++from iris.cluster.types import JobName
++
++from .capacity_worker import HTTP_SEED, Load
++from .paired_ep8 import REQUESTS, common_interval, measure, replica_info, request_ids
++from .validate_actions import choice
++from .validate_capacity import FakeEndpoint
++
++
++class Endpoint(FakeEndpoint):
++    def __init__(self):
++        super().__init__("tp1")
++        self.counts = [Counter() for _ in range(8)]
++        self.observed = []
++
++    async def metrics(self, req):
++        return web.Response(text=self.text())
++
++    async def complete(self, req):
++        params = await req.json()
++        n, p = params["max_tokens"], params["prompt"]
++        self.observed.append((params["seed"], p, n))
++        rank = self.counts[len(self.observed) % 8]
++        rank["prefill"] += len(p)
++        rank["generated"] += n
++        return web.json_response(dict(usage=dict(completion_tokens=n, prompt_tokens=len(p)), choices=[choice(p, n)]))
++
++
++async def main():
++    job = JobName.from_string("/test/matched")
++    identities = [replica_info(JobInfo(task_id=job.task(i), num_tasks=4)) for i in range(4)]
++    assert [info.task_index for info, _ in identities] == [0, 1, 0, 1]
++    a, b, c, d = [identity.coordinator_name for _, identity in identities]
++    assert a == b and c == d and a != c
++    panel = [([4, i + 1], i % 3 + 1) for i in range(128)]
++    endpoints = [Endpoint(), Endpoint()]
++    async with AsyncExitStack() as stack:
++        calls = []
++        for i, endpoint in enumerate(endpoints):
++            app = web.Application()
++            app.router.add_post("/v1/completions", endpoint.complete)
++            app.router.add_get("/metrics", endpoint.metrics)
++            server = await stack.enter_async_context(TestServer(app, host="127.0.0.1"))
++            client = await stack.enter_async_context(aiohttp.ClientSession(base_url=str(server.make_url("/"))))
++            calls.append(measure(client, Load(panel, "tp1ep8"), request_ids(i), lambda: None, cadence=0.01))
++        reports = await asyncio.gather(*calls)
++    assert sum(r["totals"]["starts"] for r in reports) == REQUESTS
++    assert sorted(item for e in endpoints for item in e.observed) == [
++        (HTTP_SEED + i, *panel[i % len(panel)]) for i in range(REQUESTS)
++    ]
++    for e in endpoints:
++        assert sorted((p, n) for _, p, n in e.observed[:128]) == sorted(panel)
++    rows = [dict(elapsed=i * 125, generated=350000 * i) for i in (1, 2, 3)]
++    pair = [dict(start=j, samples=rows) for j in (0, 0.2)]
++    interval = common_interval(pair)
++    assert interval["full_window"] and interval["output_per_second"] == 5600
++    print("Verified two concurrent 96-slot clients, 547 distinct seeded requests, HTTP capture and per-rank drain")
++
++
++if __name__ == "__main__":
++    asyncio.run(main())
