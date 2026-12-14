@@ -29,6 +29,7 @@ from marin.evaluation.hardware import Platform
 from marin.evaluation.model_config import ModelConfig, load_model_config
 from marin.evaluation.runner import _local_endpoint_session
 from marin.evaluation.serving_config import inference_config_for_model
+from marin.inference.config import ObjectStoreLoadMode
 from marin.inference.iris import RemoteInferenceSession, remote_inference
 from marin.inference.types import OpenAIEndpoint
 from phase3_inputs import ROOT
@@ -90,7 +91,17 @@ def candidate(arm: str) -> ModelConfig:
         path = StoragePath(ROOT) / f"exports/{arm}/n1000/hf"
         manifest = json.loads((path / "export-manifest.json").read_text())
         base = replace(base, location=str(path), identity=manifest["export_id"])
-    return replace(base, name=f"sftscale134-phase3-{arm}", serve=replace(base.serve, max_model_len=CONTEXT))
+    return replace(
+        base,
+        name=f"sftscale134-phase3-{arm}",
+        resource_hint=replace(base.resource_hint, disk="240GB"),
+        serve=replace(
+            base.serve,
+            max_model_len=CONTEXT,
+            object_store_load_mode=ObjectStoreLoadMode.STAGE_LOCAL,
+            vllm_extra_args=("--enable-expert-parallel",),
+        ),
+    )
 
 
 def judge() -> ModelConfig:
