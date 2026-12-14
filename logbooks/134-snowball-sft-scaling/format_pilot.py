@@ -34,9 +34,10 @@ TASKS = {
     "tb2": ("largest-eigenval", "regex-chess"),
 }
 ARMS = ("control", "normalize")
+BASE_EOS_IDS = [128001, 128009]
 
 
-def prepare_policies(directory: Path) -> tuple[HarborDefinition, ...]:
+def prepare_policies(directory: Path, version: str) -> tuple[HarborDefinition, ...]:
     cohorts = json.loads((LANE / "cohorts.json").read_text())
     policies = []
     for benchmark, tasks in TASKS.items():
@@ -50,6 +51,8 @@ def prepare_policies(directory: Path) -> tuple[HarborDefinition, ...]:
             kwargs = source["agents"][0]["kwargs"]
             kwargs["enable_episode_logging"] = True
             kwargs["llm_call_kwargs"] = {"normalize_literal_think": arm == "normalize"}
+            if version == "v3":
+                kwargs["llm_call_kwargs"]["extra_body"] = {"stop_token_ids": BASE_EOS_IDS}
             path = directory / f"{benchmark}-{arm}.yaml"
             path.write_text(yaml.safe_dump(source, sort_keys=False))
             policies.append(HarborDefinition(name=f"{benchmark}-{arm}", config_path=path))
@@ -94,7 +97,7 @@ def main(check: bool, version: str) -> None:
     if not check:
         socket.getaddrinfo(urlsplit(DAYTONA_API_URL).hostname, 443, type=socket.SOCK_STREAM)
     with TemporaryDirectory(prefix="sftscale134-format-pilot-") as directory:
-        policies = prepare_policies(Path(directory))
+        policies = prepare_policies(Path(directory), version)
         for policy in policies:
             subprocess.run(
                 harbor_runtime_command(LANE / "freeze_cohorts.py", "--check-subset", str(policy.config_path)),
@@ -110,7 +113,7 @@ def main(check: bool, version: str) -> None:
             submission_cluster="cw-rno2a",
             federated_cluster="cw-rno2a",
             priority_band=priority_band_value("batch"),
-            max_concurrent=len(ARMS),
+            max_concurrent=len(policies) if version == "v3" else len(ARMS),
             instances=1,
             seed=134,
             run_id=f"sftscale134-format-pilot-n94334-{version}",
@@ -139,6 +142,6 @@ def main(check: bool, version: str) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--version", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--version", choices=("v1", "v2", "v3"), default="v1")
     args = parser.parse_args()
     main(check=args.check, version=args.version)
