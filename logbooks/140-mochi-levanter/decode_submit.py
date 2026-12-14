@@ -16,6 +16,7 @@ from rigging.filesystem.storage_path import StoragePath
 from rigging.timing import Duration
 
 from vendor.skyrl.cloud.iris.runtime_environment import IRIS_TASK_IMAGE
+from vendor.skyrl.marinskyrl.model_manifest import MODEL_MANIFEST_FILENAME, ModelManifest
 
 from .decode_plan import ARMS
 
@@ -90,6 +91,12 @@ if __name__ == "__main__":
     panel = StoragePath(args.output + "/panel.json").read_bytes()
     assert hashlib.sha256(panel).hexdigest() == args.fingerprint
     print("PANEL", args.fingerprint, sum(sum(g["lengths"]) for g in json.loads(panel)), flush=True)
+    if any(ARMS[arm].proposals for arm in args.arms):
+        marker = args.draft + "/" + MODEL_MANIFEST_FILENAME
+        draft = ModelManifest.from_mapping(json.loads(StoragePath(marker).read_bytes()), marker)
+        if draft.identity != "sha256:e163ef4fb50cbdfd578f1d26a27adf35b7c22e5a597a8da63b4591a2190aa468":
+            raise ValueError("Expected the original two-layer interleaved Mochi draft")
+        print("DRAFT_IDENTITY", draft.identity, flush=True)
     if any(arm.startswith("tp2") for arm in args.arms):
         digest = hashlib.sha256((HERE / "tp2_overlay/grugmoe.py").read_bytes()).hexdigest()
         assert digest == "c7d544db1f1710f5f8ba188c5a1267f506f39aa0fd3f1a45122ae5a284777a73"

@@ -118,4 +118,14 @@ now report accepted tokens per draft alongside the fraction of tokens
 accepted. An EP8 run uses half as many GPUs with the same total requests.
 Report both time and GPU-seconds. CUTLASS is an isolated serving experiment
 subject to kernel support. The training publication path requires Triton.
-The follow-up configurations have CPU setup checks only.
+For the second sweep, keep the original panel, probes and 16 GPUs.
+Pass `tp1ds4 tp1ds2 tp1ds8` in that order with a fresh run suffix.
+The coordinator verifies the draft manifest identity
+`sha256:e163ef4fb50cbdfd578f1d26a27adf35b7c22e5a597a8da63b4591a2190aa468`.
+The worker checks that per-position acceptance counts are nonincreasing,
+sum to the accepted-token count and use the configured proposal width.
+For position $i$, `through` divides its accepted count by all draft rounds.
+`conditional` divides by the preceding accepted count, using all rounds
+at the first position. A zero denominator yields a null conditional rate.
+These are prefix survival and conditional acceptance probabilities. They
+distinguish poor initial predictions from unproductive later proposals.

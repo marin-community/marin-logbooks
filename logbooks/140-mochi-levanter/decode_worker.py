@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import signal
 import statistics
 import subprocess
@@ -110,6 +111,10 @@ async def counters(client):
     async with client.get(ENDPOINT + "/metrics") as response:
         response.raise_for_status()
         text = await response.text()
+    return parse_counters(text)
+
+
+def parse_counters(text):
     result = Counter()
     for line in text.splitlines():
         name = line.split("{")[0]
@@ -121,7 +126,28 @@ async def counters(client):
             "vllm:num_preemptions_total",
         ):
             result[name] += float(line.split()[-1])
+        if name == "vllm:spec_decode_num_accepted_tokens_per_pos_total":
+            position = int(re.search(r'position="([0-9]+)"', line)[1])
+            result[f"accepted_pos_{position}"] += float(line.split()[-1])
     return result
+
+
+def position_rates(delta, width):
+    rounds = delta["vllm:spec_decode_num_drafts_total"]
+    counts = [delta[f"accepted_pos_{i}"] for i in range(width)]
+    previous = [rounds, *counts[:-1]]
+    if (
+        rounds <= 0
+        or delta["vllm:spec_decode_num_draft_tokens_total"] != rounds * width
+        or sum(counts) != delta["vllm:spec_decode_num_accepted_tokens_total"]
+        or any(a > b or a < 0 for a, b in zip(counts, previous, strict=True))
+    ):
+        raise ValueError(f"Inconsistent per-position counts: {delta}")
+    return dict(
+        accepted_counts=counts,
+        through=[n / rounds for n in counts],
+        conditional=[n / d if d else None for n, d in zip(counts, previous, strict=True)],
+    )
 
 
 async def request(client, prompt, length, seed, probe=False):
@@ -238,6 +264,8 @@ async def measure(arm, run, alive, output, fingerprint):
             attempts = delta["vllm:spec_decode_num_drafts_total"]
             if not 0 <= accepted <= drafted or attempts <= 0:
                 raise ValueError(f"Inconsistent draft counters {delta}")
+            summary.update(position_rates(delta, plan.proposals))
+            print("POSITIONS", arm, summary["through"], summary["conditional"], flush=True)
             summary.update(acceptance=accepted / drafted, accepted_per_draft=accepted / attempts)
         report = dict(arm=arm, panel=fingerprint, summary=summary, check=check, times=times, counters=dict(delta))
         print("RESULT", json.dumps({**summary, "arm": arm}), flush=True)
