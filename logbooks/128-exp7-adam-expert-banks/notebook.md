@@ -250,6 +250,34 @@ status: active
   evaluation-organization Daytona key: the workstation login cannot read the
   `hai-gcp-models` secrets or OpenBao secret paths.
 
+### 2026-12-14 — RL continuation from the Adam SFT finished
+
+- Question: after 100 RL updates, does the Adam-expert-weights SFT checkpoint
+  end ahead of or behind the MuonH one on EvalLite?
+- Runs (W&B `marin-community/marin-rl`): Adam
+  `snowball-train-long-rno2a-dml-03b6ad93` (id `a7ba0b991331`, 2026-12-14);
+  MuonH baseline `snowball-train-long-rno2a-dml-7cae2dbe` (id `ae2c7734c882`,
+  2026-12-07). Both finished 100 updates.
+- Result, `eval/all/pass_at_1` (100 held-out EvalLite tasks, greedy):
+
+  | Update | 0 | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | Adam | 0.62 | 0.68 | 0.75 | 0.78 | 0.81 | 0.77 | 0.77 | 0.78 | 0.84 | 0.79 | 0.80 |
+  | MuonH | 0.63 | 0.62 | 0.65 | 0.65 | 0.68 | 0.68 | 0.76 | 0.74 | 0.75 | 0.77 | 0.72 |
+
+  Training `reward/avg_pass_at_4`, mean of the first and last ten updates:
+  Adam 0.652 → 0.758; MuonH 0.559 → 0.764. Figure: `figures/exp7_rl.png`.
+- Interpretation and limitations: both start at the same EvalLite score. Adam
+  is ahead at every later evaluation, by 0.01 to 0.13, and peaks at 0.84
+  against 0.77. One evaluation of 100 tasks has a standard error near 0.04, so
+  a single gap is within noise; the consistent sign across ten evaluations is
+  the evidence. Training pass@4 converges to the same level by update 60. One
+  seed per arm, and the two runs used Marin code a week apart.
+- Decision and next action: on downstream measures (mini chat scores, EvalLite
+  during RL) Adam on the expert weights is at least as good as MuonH, despite
+  the higher held-out SFT loss. A second seed per arm would settle whether the
+  EvalLite gap is real. Agent evaluations remain blocked on the Daytona key.
+
 ## Final decision
 
 - Selected approach and evidence: pending. Held-out SFT loss favors MuonH; the
@@ -258,4 +286,4 @@ status: active
 - Marin contribution PRs: marin#12914 (draft).
 - Reproduction instructions: preset `exp7-adam-banks-262k-32node` from this
   branch; mini launch as in the 2026-12-12 entry.
-- Remaining uncertainty: agent evaluations and the RL continuation result.
+- Remaining uncertainty: agent evaluations; one seed per arm.
