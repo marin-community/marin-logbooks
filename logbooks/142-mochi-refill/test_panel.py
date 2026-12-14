@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from .panel import Panel, contrast, summaries
+from .panel import Panel, contrast, matched_recipe, summaries
 
 
 def test_equal_families_and_paired_missing_score_bounds():
@@ -57,3 +57,31 @@ def test_matched_tokens_and_cost_with_different_final_exposures():
         summaries([a, replace(b, families={"a": "one", "c": "two"})])
     with pytest.raises(AssertionError):
         summaries([a, replace(b, settings={**b.settings, "dispatch": 16})])
+
+
+def test_only_verified_runtime_ids_can_differ():
+    def config(name):
+        parent = "/test/" + name
+        return dict(
+            run=dict(id=name, attempt_id=name, coordinator_iris_job_id=parent),
+            skyrl=dict(
+                runtime=dict(
+                    run_id=name,
+                    attempt_id=name,
+                    coordinator_iris_job_id=parent,
+                    iris_job_id=parent + "/child",
+                    input_artifacts={"data": "tasks"},
+                ),
+                trainer=dict(rollout_buffer=dict(max_staleness_steps=8)),
+                generator=dict(sampling_params=dict(logprobs=0)),
+            ),
+        )
+
+    a, b = config("a"), config("b")
+    b["skyrl"]["runtime"]["run_index"] = None
+    assert matched_recipe(a) == matched_recipe(b)
+    b["skyrl"]["runtime"]["input_artifacts"] = {"data": "different"}
+    assert matched_recipe(a) != matched_recipe(b)
+    a["skyrl"]["runtime"]["attempt_id"] = "bad"
+    with pytest.raises(AssertionError):
+        matched_recipe(a)

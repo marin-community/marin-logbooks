@@ -46,6 +46,16 @@ class Panel:
 def matched_recipe(config):
     """Require identical learning, sampling, dispatch and tools within each panel contrast."""
     recipe = deepcopy(config["skyrl"])
+    # Native attempts add four runtime IDs after the resolved launch is saved.
+    runtime = recipe.get("runtime", {})
+    if "attempt_id" in runtime:
+        run = config["run"]
+        assert runtime.pop("run_id") == run["id"]
+        assert runtime.pop("attempt_id") == run["attempt_id"]
+        assert runtime.pop("coordinator_iris_job_id") == run["coordinator_iris_job_id"]
+        assert runtime.pop("iris_job_id").startswith(run["coordinator_iris_job_id"] + "/")
+    if runtime.get("run_index") is None:
+        runtime.pop("run_index", None)
     trainer = recipe["trainer"]
     for key in ("run_name", "ckpt_path", "export_path", "grader_report_dir"):
         trainer.pop(key, None)
