@@ -1,0 +1,114 @@
+--- a/vllm/model_executor/models/grugmoe.py
++++ b/vllm/model_executor/models/grugmoe.py
+@@ -6 +6 @@
+-from dataclasses import dataclass
++from dataclasses import dataclass, replace
+@@ -16 +16,6 @@
+-from vllm.distributed import get_pp_group, get_tensor_model_parallel_world_size
++from vllm.distributed import (
++    get_pp_group,
++    get_tensor_model_parallel_rank,
++    get_tensor_model_parallel_world_size,
++    tensor_model_parallel_all_reduce,
++)
+@@ -954,0 +960,54 @@
++
++
++def _local_attention_config(
++    cfg: GrugMoeRuntimeConfig, tp_size: int
++) -> GrugMoeRuntimeConfig:
++    if tp_size == 1:
++        return cfg
++    if (
++        tp_size != 2
++        or not cfg.is_hero
++        or cfg.num_shared_experts != 2
++        or cfg.shared_expert_intermediate_dim <= 0
++        or cfg.num_heads % tp_size
++        or cfg.num_kv_heads % tp_size
++        or cfg.global_kv_heads is None
++        or cfg.local_kv_heads is None
++        or cfg.global_kv_heads % tp_size
++        or cfg.local_kv_heads % tp_size
++    ):
++        raise ValueError("TP2 requires Hero with evenly split Q/KV heads and two shared experts")
++    return replace(
++        cfg,
++        num_heads=cfg.num_heads // tp_size,
++        num_kv_heads=cfg.num_kv_heads // tp_size,
++        local_kv_heads=cfg.local_kv_heads // tp_size,
++        global_kv_heads=cfg.global_kv_heads // tp_size,
++        head_dim=cfg.inferred_head_dim,
++    )
++
++
++def _attention_shard(
++    cfg: GrugMoeRuntimeConfig,
++    name: str,
++    weight: torch.Tensor,
++    rank: int,
++) -> torch.Tensor:
++    # Keep all local projections on the existing linear path. The output
++    # projection contracts a local head range and is summed before ShortConv.
++    if name.endswith((".q_proj.weight", ".attn_gate.weight")):
++        return weight.chunk(2, dim=0)[rank]
++    if name.endswith(".o_proj.weight"):
++        return weight.chunk(2, dim=1)[rank]
++    if name.endswith((".k_proj.weight", ".v_proj.weight", ".sconv_k.weight")):
++        layer = int(name.split(".layers.", 1)[1].split(".", 1)[0])
++        is_global = cfg.attention_layer_types[layer] == "full_attention"
++        logical_heads = cfg.logical_kv_heads(is_global=is_global)
++        # Global layers use only the first 6 of 12 physical KV heads.
++        # Rank 1 must start at 3, not 6. The remaining local rows are
++        # discarded by the original post-convolution KV expansion.
++        stride = (logical_heads // 2) * cfg.inferred_head_dim
++        width = (cfg.num_kv_heads // 2) * cfg.inferred_head_dim
++        axis = 1 if name.endswith(".sconv_k.weight") else 0
++        return weight.narrow(axis, rank * stride, width)
++    raise ValueError(f"Unexpected attention parameter {name}")
+@@ -970,0 +1030,2 @@
++        self.tp_size = get_tensor_model_parallel_world_size()
++        cfg = _local_attention_config(cfg, self.tp_size)
+@@ -1116,0 +1178,2 @@
++        if self.tp_size > 1:
++            output = tensor_model_parallel_all_reduce(output)
+@@ -1177,0 +1241,2 @@
++        self.tp_size = get_tensor_model_parallel_world_size()
++        self.tp_rank = get_tensor_model_parallel_rank()
+@@ -1186,0 +1252,2 @@
++                if self.tp_size == 1 or self.tp_rank == shared_index
++                else PPMissingLayer()
+@@ -1230,2 +1297,8 @@
+-        for shared_expert in self.shared_experts:
+-            mlp_out = mlp_out + shared_expert(mlp_in)
++        if self.tp_size == 2:
++            # One of the two complete shared experts per rank. FusedMoE
++            # already returns the combined routed output on both ranks.
++            local_shared = self.shared_experts[self.tp_rank](mlp_in)
++            mlp_out = mlp_out + tensor_model_parallel_all_reduce(local_shared)
++        else:
++            for shared_expert in self.shared_experts:
++                mlp_out = mlp_out + shared_expert(mlp_in)
+@@ -1390,3 +1463,8 @@
+-        raise NotImplementedError(
+-            "GrugMoE expert-parallel GPU serving requires tensor_parallel_size=1"
+-        )
++        if (
++            parallel_config.tensor_parallel_size != 2
++            or not parallel_config.enable_expert_parallel
++            or quant_config is not None
++            or parallel_config.pipeline_parallel_size != 1
++        ):
++            raise NotImplementedError("Benchmark supports unquantized TP2/PP1 with EP")
++        logger.info("Mochi TP2 overlay active on tensor rank %d", get_tensor_model_parallel_rank())
+@@ -1514 +1592,3 @@
+-            tp_world_size=vllm_config.parallel_config.tensor_parallel_size,
++            # Residual ShortConv layers hold full hidden states on each
++            # rank. Only the per-head K convolution has local width.
++            tp_world_size=1,
+@@ -1576,0 +1657,2 @@
++        tp_size = get_tensor_model_parallel_world_size()
++        tp_rank = get_tensor_model_parallel_rank()
+@@ -1605,0 +1688,2 @@
++            if tp_size == 2 and ".self_attn." in name:
++                loaded_weight = _attention_shard(self.config, name, loaded_weight, tp_rank)
