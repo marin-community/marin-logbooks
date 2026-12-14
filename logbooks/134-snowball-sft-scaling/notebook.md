@@ -2449,3 +2449,81 @@ count of 16,384-token finishes cannot be reconstructed from these data.
 The forced startup EOT checks establish that vLLM honors the metadata.
 The natural request counts establish that length finishes persist.
 [Regional outcome receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Feos-live-audit-v1%2F121538.json)
+
+### 2026-12-14 12:33 UTC — Recover base length-finish controls and compare stopped roots
+
+The preserved Phase 1 n0 worker's Finelog counters give 54 length
+finishes in 38,301 SWE requests and 99 in 32,060 full-cohort TB2
+requests. I used eight-engine cumulative snapshots in the idle
+boundaries after SWE (08:34–08:36 UTC on Dec 13) and after TB2
+(12:28–12:30 UTC), subtracting the post-SWE snapshot for TB2. The
+corrected roots had a SWE lock at shutdown except n94334, which had
+only its two-task TB2 diagnostic lock.
+
+| Corrected root | Benchmark at shutdown | Corrected length / requests | n0 length / requests |
+| --- | --- | ---: | ---: |
+| n1000 | SWE-100 | 311/591 (52.62%) | 54/38,301 (0.141%) |
+| n3162 | SWE-100 | 80/3,521 (2.27%) | 54/38,301 (0.141%) |
+| n10000 | SWE-100 | 48/3,877 (1.24%) | 54/38,301 (0.141%) |
+| n31623 | SWE-100 | 27/3,754 (0.72%) | 54/38,301 (0.141%) |
+| n94334 | TB2 diagnostic | 27/340 (7.94%) | 99/32,060 (0.309%), full TB2 cohort |
+
+The corrected sweeps include one startup probe apiece. The n0
+counter windows cover the full first-pass runs, whereas the corrected
+counts end at cancellation. This makes the corrected estimates
+sensitive to early task and request mix. The TB2 cohorts differ.
+
+| Corrected Phase 3 IMO root stopped | Native length / requests at stop | Scrape time UTC |
+| --- | ---: | --- |
+| DeepSWE n3162 | 5/28 | 12:23:23 |
+| Pooled n1000 | 12/28 | 12:23:45 |
+| Pooled n3162 | 11/27 | 12:23:45 |
+| Pooled n10000 | 20/47 | 12:24:59 |
+| DeepSWE n1000 | 32/36 | 12:24:59 |
+
+The independent Phase 3 base IMO worker showed 33/67 length finishes
+at 12:32 UTC, under the same author-budget protocol. Its counts are
+an early aggregate with a different request mix. In the corrected
+IMO archives, DeepSWE n1000 retained two native length finishes with
+113,162 and 113,171 output tokens. Pooled n3162 retained one at 113,152.
+IMO uses its own thinking and finish budgets. These are distinct
+from Harbor's configured 16,384-token cap.
+
+An additional in-region check found 27 Phase 1 trajectories with
+1,391 agent turns and zero retained completion token-ID arrays.
+Six reported turn-level completion deltas of at least 16,384 across
+n3162, n10000 and n31623. Those deltas can include multiple requests
+during overflow recovery, so they cannot identify exact provider
+length finishes. Phase 3's retained native records carry the finish
+reason and completion token count. The stop ID is present in its
+startup probes and omitted from the natural trial records.
+
+### 2026-12-14 12:34 UTC — Close the requested live audit window
+
+| Corrected Phase 3 IMO arm | Saved scored trials | Full-credit verdicts | Saved native length / retained calls | Live length / completed requests at decision or cutoff | State |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Pooled n1000 | 14 | 7 | 0/14 | 12/28 | Stopped |
+| DeepSWE n1000 | 6 | 0 | 2/5 | 32/36 | Stopped |
+| Pooled n3162 | 15 | 9 | 1/16 | 11/27 | Stopped |
+| DeepSWE n3162 | 19 | 10 | 0/20 | 5/28 | Stopped |
+| Pooled n10000 | 25 | 22 | 0/26 | 20/47 | Stopped |
+| DeepSWE max | 28 | 16 | 0/28 | 0/32 | Running at cutoff |
+
+All six corrected Phase 3 IMO candidates had archived
+`stop_reason=128009` startup probes. Startup probes contribute one stop
+to each live counter. Completed trial records retain the provider
+finish reason but omit the stop ID. They also omit requests from jobs
+that were cancelled before writing the verdict, so the directly
+observed live request counters drive the stopping decision. The IMO
+archive contained three context-length zero outcomes for DeepSWE n1000
+and no agent-timeout records among the corrected trials. Its comparator
+base had 31 full-credit scores in 38 finished IMO AnswerBench trials.
+The IMO cohorts report math verdicts. SWE and Terminal Bench comparisons
+are in the Phase 1 table.
+
+At 12:34 UTC five trained HealthBench candidates had each served their
+startup probe. No corrected HealthBench trial had reached the durable
+archive by that time. The DeepSWE max HealthBench root still awaited its
+IMO run. The remaining live roots had zero observed native length
+finishes at the cutoff. All five Phase 1 and five flagged Phase 3 IMO
+roots remain terminal. [Final regional archive audit](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Feos-live-audit-v1%2F123400.json)
