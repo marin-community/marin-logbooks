@@ -682,3 +682,16 @@ The [new full lock](https://github.com/marin-community/marin/blob/2109709caadfd7
 | STEM MCQA | 1,955 | 187 | 3 | 12 | 3 |
 
 Use proportional rounding here. [The pilot gates](https://github.com/marin-community/marin/issues/12798#issuecomment-7710766457) require their own layout, lock, restart and matched Mini-lite receipts. This ladder measures scheduling on the full pool. It uses Eval Lite, ordinary decoding, a 224-slot machine limit, checkpoint callbacks at 12 and 24, and no HF export. Dry plans at age 16 and centering off passed on both layouts. My first cache check compared the remote URI to the local staged path. Checking each separately confirmed the immutable remote source, local Parquet input and bucket-root expiring cache. GPU timeouts are 36,000 and 43,200 seconds respectively. Allow for startup, both drains, evaluation, checkpoint work and teardown when deciding if ten racks fit.
+
+### 2026-12-14 21:22 UTC — Price both clocks and record a staging failure
+
+The [centered age 16 job](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-center16-1214a) entered the regional batch queue despite requesting interactive priority. After 1,598 s in queue it received three intact racks at 21:14:22. Fetching the workspace failed with HTTP 500. All 48 attempts ended at 21:14:36 and the CPU coordinator ended at 21:15:27. No GPU worker recorded a start. About 0.75 GB200-hours of reserved staging time are outside the worker counter. No training or evaluation. The [new ID](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-center16-1214b) uses [da1eb7a](https://github.com/marin-community/marin-logbooks/commit/da1eb7af0d9e2a9ce50c5fed3b7a62d093403135), version `2026.12.14.91429` and the same single-turn settings. The client is retrying a workspace upload error before admission.
+
+A [wall-clock check](wall_budget.py) splits the two completed plain runs into intervals from first worker start through last release. The raw intervals sum to 5,873.5 s at age 8 and 5,485.7 s at age 16. Startup through initial sync took 1,303.0 and 1,176.2 s. Initial evaluation through first dispatch took 357.0 and 358.1 s. The two later evaluations cost 707.7 and 706.9 s after removing the drains, which took 883.3 and 884.7 s. Shutdown took 52.9 and 55.1 s. These figures show why extrapolating train time alone misses the job deadline.
+
+For the mixed decision, compare the 32-worker replay with the three-rack run over the same interval. Check the unadjusted times, separate observed-to-modeled ratios for training and drains, and a sensitivity case that scales up only. Use measured evaluation, checkpoint and launch times, stress longer startup and account for the queue consuming coordinator time. Four updates leave progress biased toward faster responses. The two checkpoints and shutdown are unknown then. The seven seeds measure variation within this timing sample. They cannot cover a different machine failure rate or a delayed engine. Local tests passed 57 cases.
+
+```bash
+python -m logbooks.142-mochi-refill.wall_budget "$SMALL_SUMMARY" "$WORKER_PROJECTION" "$TEN_YAML" \
+  --coordinator-seconds 46800 --before-workers "$QUEUE_SECONDS" --cold-seconds 33.352
+```
