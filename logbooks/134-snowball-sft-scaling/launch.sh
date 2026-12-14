@@ -76,6 +76,17 @@ case "$stage" in
       --description 'Validate all runtime task locks and fit the Snowball SFT scaling curves' \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/collect.py" "${@:3}"
     ;;
+  analyze-v2)
+    uv run iris "${common[@]}" --job-name sftscale134-analyze-v2 --tracking-category evaluation \
+      --description 'Wait for the recovered seal watcher and fit the frozen Snowball scaling study' \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
+      -- python "$lane/collect.py" --wait-for-seals --watcher sftscale134-seal-watch-v2
+    ;;
+  audit-endpoints)
+    uv run iris "${common[@]}" --job-name sftscale134-audit-phase2-3-endpoints-v1 --tracking-category development \
+      --description 'Verify the three completed permanent Phase 2 and 3 checkpoints' \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/checkpoint_audit.py"
+    ;;
   phase2-stage-base)
     uv run iris "${common[@]}" --job-name sftscale134-phase2-stage-base-v1 --tracking-category data-processing \
       --description 'Stage the pinned September Snowball base directly into Reno S3' \

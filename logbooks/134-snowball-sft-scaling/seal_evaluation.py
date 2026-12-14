@@ -14,13 +14,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
+from botocore.exceptions import ClientError
 from iris.client.client import iris_ctx
 from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.harbor.driver_config import HarborErrorTaxonomy, harbor_runtime_command, harbor_runtime_descriptor
 from marin.evaluation.harbor.runner import HarborExecutor, validate_harbor_resume_root
 from marin.evaluation.hardware import Platform
 from marin.evaluation.model_config import load_model_config
-from rigging.filesystem.conditional_object import conditional_object
+from rigging.filesystem.conditional_object import VersionedBytes, conditional_object
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 from rigging.task_errors import AGENT_TIMEOUT_ERROR, CONTEXT_LENGTH_EXCEEDED_ERROR
@@ -59,6 +60,14 @@ def read_trial(path: StoragePath) -> tuple[StoragePath, dict, str]:
     return path, json.loads(payload), hashlib.sha256(payload).hexdigest()
 
 
+def read_seal(path: StoragePath) -> VersionedBytes | None:
+    try:
+        return conditional_object(str(path)).read()
+    except (ClientError, PermissionError) as exc:
+        exc.add_note(f"Reading immutable score seal {path}")
+        raise
+
+
 def seal(traces: int, *, inspect_only: bool) -> bool:
     configure_coreweave_s3()
     if harbor_runtime_descriptor() != RUNTIME:
@@ -66,7 +75,7 @@ def seal(traces: int, *, inspect_only: bool) -> bool:
     records = StoragePath(RECORDS)
     destination = records / f"seals-v1/n{traces}.json"
     pointer = conditional_object(str(destination))
-    existing = pointer.read()
+    existing = read_seal(destination)
     if existing is not None:
         payload = json.loads(existing.data)
         print(json.dumps({"seal": str(destination), "benchmarks": payload["benchmarks"]}))
@@ -126,11 +135,14 @@ def seal(traces: int, *, inspect_only: bool) -> bool:
         errors: Counter[str] = Counter()
         model_limit_zeros: Counter[str] = Counter()
         no_verifier_zeros: Counter[str] = Counter()
+        last_finished = None
         with ThreadPoolExecutor(max_workers=8) as pool:
             for path, raw, fingerprint in pool.map(read_trial, paths):
                 finished = raw.get("finished_at")
                 if finished is None:
                     continue
+                if last_finished is None or finished > last_finished:
+                    last_finished = finished
                 if traces == 0:
                     finish_time = datetime.fromisoformat(finished)
                     if (finish_time if finish_time.tzinfo else finish_time.replace(tzinfo=UTC)) > BASELINE_END:
@@ -167,6 +179,7 @@ def seal(traces: int, *, inspect_only: bool) -> bool:
             "assigned": assigned,
             "results": len(names),
             "scored": scored,
+            "latest_finished_at": last_finished,
             "coverage": scored / assigned,
             "error_counts": dict(errors),
             "agent_limit_zeros": {error: model_limit_zeros[error] for error in MODEL_LIMIT_ERRORS},
@@ -209,6 +222,7 @@ def watch() -> None:
     cohorts = json.loads((ROOT / "cohorts.json").read_text())
     remaining = set(POSITIVE_SIZES)
     unsealed = []
+    observed: dict[int, dict[str, int]] = {}
     while remaining:
         active = set(map(str, ctx.client.active_job_names_for_prefix(f"/{ctx.job_id.user}/sftscale134-eval-")))
         usage = subprocess.run(
@@ -223,7 +237,7 @@ def watch() -> None:
         if usage.returncode:
             print(json.dumps({"daytona_usage_exit": usage.returncode}), flush=True)
         for traces in sorted(remaining):
-            if (records / f"seals-v1/n{traces}.json").exists():
+            if read_seal(records / f"seals-v1/n{traces}.json") is not None:
                 remaining.remove(traces)
                 continue
             counts = {
@@ -244,6 +258,9 @@ def watch() -> None:
             elif not live:
                 remaining.remove(traces)
                 unsealed.append(traces)
+            elif not candidate and counts != observed.get(traces):
+                seal(traces, inspect_only=True)
+                observed[traces] = counts
         if remaining:
             time.sleep(INSPECTION_SECONDS)
     if unsealed:

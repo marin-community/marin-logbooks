@@ -11,7 +11,9 @@ from collections import Counter
 from pathlib import Path
 
 from analyze import SIZES, TRIALS, Trial, analyze
+from botocore.exceptions import ClientError
 from iris.client.client import iris_ctx
+from rigging.filesystem.conditional_object import conditional_object
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
@@ -23,18 +25,31 @@ MIN_COVERAGE = 0.9
 INSPECTION_SECONDS = 570
 
 
-def wait_for_seals() -> None:
+def missing_seals(root: StoragePath) -> list[int]:
+    missing = []
+    for traces in SIZES:
+        path = root / f"n{traces}.json"
+        try:
+            if conditional_object(str(path)).read() is None:
+                missing.append(traces)
+        except (ClientError, PermissionError) as exc:
+            exc.add_note(f"Reading immutable score seal {path}")
+            raise
+    return missing
+
+
+def wait_for_seals(watcher_name: str) -> None:
     """Await the registered regional watcher, ending if it exits with missing seals."""
     configure_coreweave_s3()
     context = iris_ctx()
     assert context.job_id is not None and context.client is not None
-    watcher = f"/{context.job_id.user}/sftscale134-seal-watch-v1"
+    watcher = f"/{context.job_id.user}/{watcher_name}"
     root = StoragePath(RECORDS)
-    while missing := [traces for traces in SIZES if not (root / f"n{traces}.json").exists()]:
+    while missing := missing_seals(root):
         active = set(map(str, context.client.active_job_names_for_prefix(watcher)))
         if watcher not in active:
             # The watcher can publish its last seal while the first check is in flight.
-            missing = [traces for traces in missing if not (root / f"n{traces}.json").exists()]
+            missing = missing_seals(root)
             if missing:
                 raise RuntimeError(f"Seal watcher finished with missing model points: {missing}")
             return
@@ -86,6 +101,8 @@ def collect() -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wait-for-seals", action="store_true")
-    if parser.parse_args().wait_for_seals:
-        wait_for_seals()
+    parser.add_argument("--watcher", default="sftscale134-seal-watch-v1")
+    args = parser.parse_args()
+    if args.wait_for_seals:
+        wait_for_seals(args.watcher)
     collect()
