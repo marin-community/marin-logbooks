@@ -5,7 +5,17 @@ from collections import Counter
 
 import pytest
 
-from .measure import audit_events, delays, final_gap, publication, quantile, response_records, response_time, stratify
+from .measure import (
+    audit_events,
+    check_age_counts,
+    delays,
+    final_gap,
+    publication,
+    quantile,
+    response_records,
+    response_time,
+    stratify,
+)
 
 
 def test_last_commit_gap_starts_when_the_other_quotas_are_ready():
@@ -113,6 +123,8 @@ def test_count_crossings_at_token_resolution():
         tokens=11,
         responses=1,
         nonzero_adv_tokens=4,
+        tokens_by_grade={"unknown": 11},
+        nonzero_by_grade={"unknown": 4},
         age_at_commit_sum=73,
         age_after_commit_sum=33,
         crossed_after_commit=10,
@@ -123,3 +135,17 @@ def test_count_crossings_at_token_resolution():
     assert all_tokens["crossed_after_commit"] == 0
     with pytest.raises(AssertionError):
         delays([dict(ready_age=10, bins=bins)], 8)
+
+
+def test_check_age_buckets_includes_the_boundary():
+    rows = [dict(bins={7: [3], 8: [2], 9: [5]})]
+    prefix = "policy/mismatch/staleness"
+    stats = {
+        prefix + label + "/" + name: n
+        for label, n in [("4-7", 3), ("8+", 7)]
+        for name in ("selected_tokens", "finite_tokens")
+    }
+    check_age_counts(stats, rows)
+    stats[prefix + "8+/finite_tokens"] = 5
+    with pytest.raises(AssertionError):
+        check_age_counts(stats, rows)

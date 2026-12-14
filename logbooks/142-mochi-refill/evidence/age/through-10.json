@@ -1,0 +1,1994 @@
+{
+  "arms": {
+    "age16-1214b": {
+      "attempt": "a821656ec376",
+      "commit": "13c982cd683f4ff389900279e610ccea",
+      "input_sha256": {
+        "metrics-train-1.json": "b1398c32cb590c5fc0c7d3656980608d590a6d45c0af129b9c2851b3c9c71bb6",
+        "metrics-train-10.json": "9f0df1d947c28969e773df29ae9bc957a478be79829fd7dac3de256deb045a51",
+        "metrics-train-2.json": "b07e56ac2b320db34076f8ef7ab3f6d80ddfb75d208642132628f26fdb71ff58",
+        "metrics-train-3.json": "b8c73fcebefd5f493a60333b513fae8d3a97e16c144be0f87b7c5e805d10ae6f",
+        "metrics-train-4.json": "05746ff5b0f95fd219a974f7daba1991f11ea9a71b61962edfc38e5b5e570e00",
+        "metrics-train-5.json": "d2219c30366334c9dbee0e5d6f861c8bc38028ee68ccc7a1178a3dad6dc25801",
+        "metrics-train-6.json": "bd783c365fde3e2a487807959c3f864924fb244a49fea39dadbc1dbb112eadee",
+        "metrics-train-7.json": "b598d2ddb4e6a5d1b0cdbf483d9a4e6b06bd5b9a8d5303b8c5a849ea5194cc83",
+        "metrics-train-8.json": "53b3b54c762b387f7faecdac591ea98a358be3adce4f80cd1c3b1effd7363d44",
+        "metrics-train-9.json": "2a41744c015f3e59b5e65a9638f9ad3304aec2b42ff7335b539abf035d2c88c4",
+        "train-1.json": "e2286750870382e443728048f5d23269e976cedcc5b8f1fb96dfbad818de17d8",
+        "train-10.json": "a8012a3c0b9462f562db3ec35ff5233160f83afb5e7b11580ee41a767be0db6b",
+        "train-2.json": "b4f9e4699f3719e45ff9a0602080474b86bf25efe2341c82e22bc2523c789f69",
+        "train-3.json": "d599dc7d1dca6f60f5a7c08dd6344b96112cc99ab6a6bb749ec4d6fc986427c1",
+        "train-4.json": "123a6262e66022b3cf0dad47d753193c3560087bb4776f1e592182fad7756976",
+        "train-5.json": "fa338f65e5ea45b14763facde9cf45de9423e115aaa4d808689ee9e849267e0f",
+        "train-6.json": "e7e216c877bfe92d98539bb2dd9524087bafbdb966cc494df41755f3cd44724b",
+        "train-7.json": "db08a42d29eee52f5d5be7550a68812af372196149bd65872b6a4ef8b0451ee4",
+        "train-8.json": "1179b13def2716f6322ae67a99d8d60996371ef4bc9a5e20323c4e353c7bd64f",
+        "train-9.json": "c9db90c9defd0517c049ba74064d06e38487eafb5fc9ad8e521bd0c1bc5daf78"
+      },
+      "launch_sha256": "49fc56773845dc46eff9150447f8eb536adf9f3380ad440f1122fceae7efa73b",
+      "outcome_counts": [
+        [
+          "if_calendar",
+          "graded",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          1
+        ],
+        [
+          "if_calendar",
+          "graded",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          458
+        ],
+        [
+          "if_calendar",
+          "submission_failure",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          21
+        ],
+        [
+          "ifeval",
+          "graded",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          1
+        ],
+        [
+          "ifeval",
+          "graded",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          473
+        ],
+        [
+          "ifeval",
+          "submission_failure",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          6
+        ],
+        [
+          "polaris",
+          "graded",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          3
+        ],
+        [
+          "polaris",
+          "graded",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          538
+        ],
+        [
+          "polaris",
+          "submission_failure",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          179
+        ],
+        [
+          "reasoning_gym",
+          "graded",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          406
+        ],
+        [
+          "reasoning_gym",
+          "submission_failure",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          74
+        ],
+        [
+          "stem_mcqa_rima",
+          "graded",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          382
+        ],
+        [
+          "stem_mcqa_rima",
+          "submission_failure",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          18
+        ]
+      ],
+      "phases": {
+        "all": {
+          "checkpoint_s": 0.0,
+          "drain_s": 0,
+          "evaluation_s": 0.0,
+          "exhausted": 0.0,
+          "family_wait_s": {
+            "if_calendar": 88.62701153755188,
+            "ifeval": 75.43170762062073,
+            "polaris": 565.6382007598877,
+            "reasoning_gym": 88.55299735069275,
+            "stem_mcqa_rima": 33.80875301361084
+          },
+          "final_commit_gap_s": {
+            "polaris": 438.2729535102844
+          },
+          "install_s": 17.119195222854614,
+          "last_family": {
+            "polaris": 7,
+            "ready": 3
+          },
+          "learner_s": 230.2515721861273,
+          "mean_running": 6.375,
+          "nonzero_adv_tokens_s": 7750.7869842446635,
+          "steps": 10,
+          "sync_s": 46.427855256944895,
+          "tokens": 11240884,
+          "tokens_s": 12923.24453662312,
+          "tokens_s_with_drain": 12923.24453662312,
+          "tokens_s_with_eval": 12923.24453662312,
+          "training_wall_s": 869.8190278876573,
+          "verify_s": 22.69450581073761,
+          "wait_fraction": 0.6511632732919145,
+          "wait_s": 566.3942053709179
+        },
+        "early": {
+          "checkpoint_s": 0.0,
+          "drain_s": 0,
+          "evaluation_s": 0.0,
+          "exhausted": 0.0,
+          "family_wait_s": {
+            "if_calendar": 0,
+            "ifeval": 0,
+            "polaris": 413.85453510284424,
+            "reasoning_gym": 38.73823571205139,
+            "stem_mcqa_rima": 0
+          },
+          "final_commit_gap_s": {
+            "polaris": 375.11629939079285
+          },
+          "install_s": 11.840359868481755,
+          "last_family": {
+            "polaris": 4,
+            "ready": 3
+          },
+          "learner_s": 161.47571017593145,
+          "mean_running": 6.10546875,
+          "nonzero_adv_tokens_s": 7017.634199739414,
+          "steps": 7,
+          "sync_s": 32.077974665910006,
+          "tokens": 7672186,
+          "tokens_s": 12247.268077398498,
+          "tokens_s_with_drain": 12247.268077398498,
+          "tokens_s_with_eval": 12247.268077398498,
+          "training_wall_s": 626.4406030401587,
+          "verify_s": 15.662223966792226,
+          "wait_fraction": 0.6612279589882413,
+          "wait_s": 414.22004137560725
+        },
+        "late": {
+          "checkpoint_s": 0.0,
+          "drain_s": 0,
+          "evaluation_s": 0.0,
+          "exhausted": 0.0,
+          "family_wait_s": {
+            "if_calendar": 0,
+            "ifeval": 0,
+            "polaris": 49.5658814907074,
+            "reasoning_gym": 0,
+            "stem_mcqa_rima": 0
+          },
+          "final_commit_gap_s": {
+            "polaris": 49.5658814907074
+          },
+          "install_s": 3.6852907594293356,
+          "last_family": {
+            "polaris": 2
+          },
+          "learner_s": 31.925883581861854,
+          "mean_running": 7.126953125,
+          "nonzero_adv_tokens_s": 23418.023684469073,
+          "steps": 2,
+          "sync_s": 10.242114305496216,
+          "tokens": 3409491,
+          "tokens_s": 34659.45942930077,
+          "tokens_s_with_drain": 34659.45942930077,
+          "tokens_s_with_eval": 34659.45942930077,
+          "training_wall_s": 98.37115339189768,
+          "verify_s": 4.98967332392931,
+          "wait_fraction": 0.5077100530830496,
+          "wait_s": 49.944023510441184
+        },
+        "warm": {
+          "checkpoint_s": 0.0,
+          "drain_s": 0,
+          "evaluation_s": 0.0,
+          "exhausted": 0.0,
+          "family_wait_s": {
+            "if_calendar": 0,
+            "ifeval": 0,
+            "polaris": 463.42041659355164,
+            "reasoning_gym": 38.73823571205139,
+            "stem_mcqa_rima": 0
+          },
+          "final_commit_gap_s": {
+            "polaris": 424.68218088150024
+          },
+          "install_s": 15.52565062791109,
+          "last_family": {
+            "polaris": 6,
+            "ready": 3
+          },
+          "learner_s": 193.4015937577933,
+          "mean_running": 6.332465277777778,
+          "nonzero_adv_tokens_s": 9243.488313407393,
+          "steps": 9,
+          "sync_s": 42.32008897140622,
+          "tokens": 11081677,
+          "tokens_s": 15289.04146719479,
+          "tokens_s_with_drain": 15289.04146719479,
+          "tokens_s_with_eval": 15289.04146719479,
+          "training_wall_s": 724.8117564320564,
+          "verify_s": 20.651897290721536,
+          "wait_fraction": 0.6403925719567974,
+          "wait_s": 464.16406488604844
+        }
+      },
+      "settings": {
+        "dispatch_batches": 8,
+        "engines": 8,
+        "limit": 16,
+        "max_active": 1024,
+        "prompts": 32,
+        "quota": {
+          "if_calendar": 6,
+          "ifeval": 6,
+          "polaris": 9,
+          "reasoning_gym": 6,
+          "stem_mcqa_rima": 5
+        },
+        "refill": "completion",
+        "responses": 8,
+        "seed": 20261020,
+        "top_k": 0
+      },
+      "strata": {
+        "all": {
+          "age_counts": {
+            "0": 301765,
+            "1": 713672,
+            "2": 1295777,
+            "3": 1583713,
+            "4": 1807707,
+            "5": 1906483,
+            "6": 1601582,
+            "7": 1146988,
+            "8": 588360,
+            "9": 294837
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 23522027,
+              "age_at_commit_sum": 26296402,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 6741782,
+              "nonzero_by_grade": {
+                "graded": 4071190,
+                "submission_failure": 2670592
+              },
+              "responses": 2560,
+              "tokens": 11240884,
+              "tokens_by_grade": {
+                "graded": 6358452,
+                "submission_failure": 4882432
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 1346041,
+              "age_at_commit_sum": 1307492,
+              "crossed_after_commit": 294837,
+              "nonzero_adv_tokens": 261430,
+              "nonzero_by_grade": {
+                "graded": 192374,
+                "submission_failure": 69056
+              },
+              "responses": 144,
+              "tokens": 294837,
+              "tokens_by_grade": {
+                "graded": 195977,
+                "submission_failure": 98860
+              }
+            }
+          },
+          "expired": {},
+          "outcomes": {
+            "exception": {
+              "none": 2560
+            },
+            "grade": {
+              "graded": 2262,
+              "submission_failure": 298
+            },
+            "known": 2560,
+            "stop": {
+              "length": 303,
+              "stop": 2257
+            },
+            "verifier": {
+              "verified": 2560
+            }
+          }
+        },
+        "if_calendar": {
+          "age_counts": {
+            "0": 21436,
+            "1": 67015,
+            "2": 210644,
+            "3": 193566,
+            "4": 251356,
+            "5": 194785,
+            "6": 181768,
+            "7": 190382,
+            "8": 106475,
+            "9": 24821
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 3380254,
+              "age_at_commit_sum": 3166567,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 1361965,
+              "nonzero_by_grade": {
+                "graded": 1034285,
+                "submission_failure": 327680
+              },
+              "responses": 480,
+              "tokens": 1442248,
+              "tokens_by_grade": {
+                "graded": 1098184,
+                "submission_failure": 344064
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 74463,
+              "age_at_commit_sum": 148926,
+              "crossed_after_commit": 24821,
+              "nonzero_adv_tokens": 24821,
+              "nonzero_by_grade": {
+                "graded": 21037,
+                "submission_failure": 3784
+              },
+              "responses": 24,
+              "tokens": 24821,
+              "tokens_by_grade": {
+                "graded": 21037,
+                "submission_failure": 3784
+              }
+            }
+          },
+          "expired": {},
+          "outcomes": {
+            "exception": {
+              "none": 480
+            },
+            "grade": {
+              "graded": 459,
+              "submission_failure": 21
+            },
+            "known": 480,
+            "stop": {
+              "length": 22,
+              "stop": 458
+            },
+            "verifier": {
+              "verified": 480
+            }
+          }
+        },
+        "ifeval": {
+          "age_counts": {
+            "0": 43995,
+            "1": 57697,
+            "2": 94256,
+            "3": 120767,
+            "4": 204557,
+            "5": 169058,
+            "6": 160084,
+            "7": 78896,
+            "8": 37820,
+            "9": 115641
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 3611303,
+              "age_at_commit_sum": 1516830,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 810523,
+              "nonzero_by_grade": {
+                "graded": 712219,
+                "submission_failure": 98304
+              },
+              "responses": 480,
+              "tokens": 1082771,
+              "tokens_by_grade": {
+                "graded": 984467,
+                "submission_failure": 98304
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 578205,
+              "age_at_commit_sum": 462564,
+              "crossed_after_commit": 115641,
+              "nonzero_adv_tokens": 115641,
+              "nonzero_by_grade": {
+                "graded": 93202,
+                "submission_failure": 22439
+              },
+              "responses": 40,
+              "tokens": 115641,
+              "tokens_by_grade": {
+                "graded": 93202,
+                "submission_failure": 22439
+              }
+            }
+          },
+          "expired": {},
+          "outcomes": {
+            "exception": {
+              "none": 480
+            },
+            "grade": {
+              "graded": 474,
+              "submission_failure": 6
+            },
+            "known": 480,
+            "stop": {
+              "length": 7,
+              "stop": 473
+            },
+            "verifier": {
+              "verified": 480
+            }
+          }
+        },
+        "polaris": {
+          "age_counts": {
+            "0": 202646,
+            "1": 485866,
+            "2": 759361,
+            "3": 836336,
+            "4": 840729,
+            "5": 936571,
+            "6": 693248,
+            "7": 451727,
+            "8": 165786,
+            "9": 9206
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 7132743,
+              "age_at_commit_sum": 14157343,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 2512304,
+              "nonzero_by_grade": {
+                "graded": 1021360,
+                "submission_failure": 1490944
+              },
+              "responses": 720,
+              "tokens": 5381476,
+              "tokens_by_grade": {
+                "graded": 2448740,
+                "submission_failure": 2932736
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 9206,
+              "age_at_commit_sum": 73648,
+              "crossed_after_commit": 9206,
+              "nonzero_adv_tokens": 5689,
+              "nonzero_by_grade": {
+                "graded": 2247,
+                "submission_failure": 3442
+              },
+              "responses": 24,
+              "tokens": 9206,
+              "tokens_by_grade": {
+                "graded": 2247,
+                "submission_failure": 6959
+              }
+            }
+          },
+          "expired": {},
+          "outcomes": {
+            "exception": {
+              "none": 720
+            },
+            "grade": {
+              "graded": 541,
+              "submission_failure": 179
+            },
+            "known": 720,
+            "stop": {
+              "length": 182,
+              "stop": 538
+            },
+            "verifier": {
+              "verified": 720
+            }
+          }
+        },
+        "reasoning_gym": {
+          "age_counts": {
+            "0": 21807,
+            "1": 83824,
+            "2": 201906,
+            "3": 354927,
+            "4": 423451,
+            "5": 461179,
+            "6": 406110,
+            "7": 311745,
+            "8": 162650,
+            "9": 18051
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 5798259,
+              "age_at_commit_sum": 5836391,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 1435740,
+              "nonzero_by_grade": {
+                "graded": 862300,
+                "submission_failure": 573440
+              },
+              "responses": 480,
+              "tokens": 2445650,
+              "tokens_by_grade": {
+                "graded": 1233234,
+                "submission_failure": 1212416
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 48577,
+              "age_at_commit_sum": 113882,
+              "crossed_after_commit": 18051,
+              "nonzero_adv_tokens": 18051,
+              "nonzero_by_grade": {
+                "graded": 10350,
+                "submission_failure": 7701
+              },
+              "responses": 16,
+              "tokens": 18051,
+              "tokens_by_grade": {
+                "graded": 10350,
+                "submission_failure": 7701
+              }
+            }
+          },
+          "expired": {},
+          "outcomes": {
+            "exception": {
+              "none": 480
+            },
+            "grade": {
+              "graded": 406,
+              "submission_failure": 74
+            },
+            "known": 480,
+            "stop": {
+              "length": 74,
+              "stop": 406
+            },
+            "verifier": {
+              "verified": 480
+            }
+          }
+        },
+        "stem_mcqa_rima": {
+          "age_counts": {
+            "0": 11881,
+            "1": 19270,
+            "2": 29610,
+            "3": 78117,
+            "4": 87614,
+            "5": 144890,
+            "6": 160372,
+            "7": 114238,
+            "8": 115629,
+            "9": 127118
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 3599468,
+              "age_at_commit_sum": 1619271,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 621250,
+              "nonzero_by_grade": {
+                "graded": 441026,
+                "submission_failure": 180224
+              },
+              "responses": 400,
+              "tokens": 888739,
+              "tokens_by_grade": {
+                "graded": 593827,
+                "submission_failure": 294912
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 635590,
+              "age_at_commit_sum": 508472,
+              "crossed_after_commit": 127118,
+              "nonzero_adv_tokens": 97228,
+              "nonzero_by_grade": {
+                "graded": 65538,
+                "submission_failure": 31690
+              },
+              "responses": 40,
+              "tokens": 127118,
+              "tokens_by_grade": {
+                "graded": 69141,
+                "submission_failure": 57977
+              }
+            }
+          },
+          "expired": {},
+          "outcomes": {
+            "exception": {
+              "none": 400
+            },
+            "grade": {
+              "graded": 382,
+              "submission_failure": 18
+            },
+            "known": 400,
+            "stop": {
+              "length": 18,
+              "stop": 382
+            },
+            "verifier": {
+              "verified": 400
+            }
+          }
+        }
+      },
+      "tenth_update": {
+        "active": 148,
+        "checkpoint": 0.0,
+        "compile": 0.004553645849227905,
+        "drain": 0,
+        "drain_check": null,
+        "evaluation": 0.0,
+        "evaluation_timer": 0,
+        "exhausted": 0.0,
+        "family_wait": {
+          "if_calendar": 0,
+          "ifeval": 0,
+          "polaris": 31.139028072357178,
+          "reasoning_gym": 0,
+          "stem_mcqa_rima": 0
+        },
+        "grade_counts": {
+          "graded": 204,
+          "infra_error": 0,
+          "invalid_task": 0,
+          "rollout_failure": 0,
+          "submission_failure": 52,
+          "unavailable": 0
+        },
+        "gradient": 0.2628992199897766,
+        "install": 2.247460911050439,
+        "last_family": "polaris",
+        "loss": 0.09187451004981995,
+        "memory": {
+          "policy/peak_gib": 113.5895004272461
+        },
+        "nonzero_adv": 1244450,
+        "oldest": 9,
+        "outcomes": {
+          "exception": {
+            "none": 256
+          },
+          "grade": {
+            "graded": 204,
+            "submission_failure": 52
+          },
+          "known": 256,
+          "stop": {
+            "length": 53,
+            "stop": 203
+          },
+          "verifier": {
+            "verified": 256
+          }
+        },
+        "ready": 76,
+        "reward": 0.58359375,
+        "running": 7.1015625,
+        "scored_fraction": 1.0,
+        "seconds": 55.95408696308732,
+        "step": 10,
+        "sync": 5.379978068172932,
+        "tokens": 1633465,
+        "total": 55.95408696308732,
+        "train": 15.953091716393828,
+        "verified_ranks": 128,
+        "verify": 2.20098558627069,
+        "wait": 31.506306793540716,
+        "waiting": 0.0
+      }
+    },
+    "age8-1214b": {
+      "attempt": "a82ad006f18d",
+      "commit": "dffcb6d1ccdd42a3b14a356ce525d765",
+      "input_sha256": {
+        "metrics-train-1.json": "46da7f15e94c53a45e511b72cadbdf6a7da544757b18ec2883e2081cc3eace1e",
+        "metrics-train-10.json": "bb01c8b70f01580b05e6b6e661671758bf208e7efac7c1643a880e20bbeb60cf",
+        "metrics-train-2.json": "61f6a1c21dcc05c8afe7fffb37cbeec71d85d05a5d4e3f8ab7e1074b778fba0f",
+        "metrics-train-3.json": "40f80a73779d35797a509c5eb8811bed8ef6d9030dd89ff54b7ea1b18db7d12e",
+        "metrics-train-4.json": "b8a5fc81dfd8c8878ac9faad12eb815107a74d8b990b161cb881c20856b987ab",
+        "metrics-train-5.json": "8a882988927a74005e01a6792afaaa497256455987cf56302ac8871dad0d262f",
+        "metrics-train-6.json": "919917c7e5bc298675baef1319ac26364a38b161e859685aca5c7d28466ddc4b",
+        "metrics-train-7.json": "40b2075aec5eadd1117a476073b5250907fdaeb951ff8da547b755fbb0bb3945",
+        "metrics-train-8.json": "c4b855034f1ad48a276454a67705534019c1ae6cd7fcb0578bfbbd1103c08f73",
+        "metrics-train-9.json": "b8d4b7f8b0945748aab7f06d5b709a551f1452e1590482b2205459393b45af92",
+        "train-1.json": "8114d93cd0de37b0e9ec7ec50f22f651e3102067bdebb36434b81ff75758888d",
+        "train-10.json": "5633588de78a5f5c47e8d0d0b47241ad20484f37ea13b173eaf97e3b211a376f",
+        "train-2.json": "f8331db9d170a140b0655ad73a2bb7c65a48662e4efa87d64a26d7d7a322b6c6",
+        "train-3.json": "0fbad9791b7de1ec78f32da40ec48433bb9bb3c7add111a47cca15e92be35235",
+        "train-4.json": "fee194a3e538b73129e35518279486303721894fea67cf82994e858e9255860d",
+        "train-5.json": "128fe67eec7d9f7f53c096a77d6ed9b8aaac93226b13175b44bc8b7561a19083",
+        "train-6.json": "4c57967fedf276cb6e3e8d05d92d99616e0d3b5881363fc7cad1795800773ded",
+        "train-7.json": "c7df4a9c628930f2df16ea6b36b73ec4ea8ba141acab0e3367f0b2e1da61108f",
+        "train-8.json": "3607295bce12eede41ab4a666d0bc3dc5131acf7cdd406361229255ce5e90b11",
+        "train-9.json": "7041cdb0ee52aecaa989930c8a80bb0a632ca358f2c24dbae930a3f9abff83c8"
+      },
+      "launch_sha256": "ff63e74f69b54dd9deb610fa66131f43aa31764c386ffc93bd9b109368c68c1d",
+      "outcome_counts": [
+        [
+          "if_calendar",
+          "graded",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          460
+        ],
+        [
+          "if_calendar",
+          "submission_failure",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          19
+        ],
+        [
+          "if_calendar",
+          "submission_failure",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          1
+        ],
+        [
+          "ifeval",
+          "graded",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          471
+        ],
+        [
+          "ifeval",
+          "submission_failure",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          8
+        ],
+        [
+          "ifeval",
+          "submission_failure",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          1
+        ],
+        [
+          "polaris",
+          "graded",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          10
+        ],
+        [
+          "polaris",
+          "graded",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          551
+        ],
+        [
+          "polaris",
+          "submission_failure",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          159
+        ],
+        [
+          "reasoning_gym",
+          "graded",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          419
+        ],
+        [
+          "reasoning_gym",
+          "submission_failure",
+          "length",
+          "",
+          "",
+          "",
+          "",
+          60
+        ],
+        [
+          "reasoning_gym",
+          "submission_failure",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          1
+        ],
+        [
+          "stem_mcqa_rima",
+          "graded",
+          "stop",
+          "",
+          "",
+          "",
+          "",
+          400
+        ]
+      ],
+      "phases": {
+        "all": {
+          "checkpoint_s": 0.0,
+          "drain_s": 0,
+          "evaluation_s": 0.0,
+          "exhausted": 0.0,
+          "family_wait_s": {
+            "if_calendar": 54.63538146018982,
+            "ifeval": 91.56410717964172,
+            "polaris": 610.797641992569,
+            "reasoning_gym": 61.95546221733093,
+            "stem_mcqa_rima": 32.153311252593994
+          },
+          "final_commit_gap_s": {
+            "polaris": 519.2335348129272
+          },
+          "install_s": 16.777697811368853,
+          "last_family": {
+            "polaris": 7,
+            "ready": 3
+          },
+          "learner_s": 214.99718094384298,
+          "mean_running": 6.785546875,
+          "nonzero_adv_tokens_s": 6927.623487913829,
+          "steps": 10,
+          "sync_s": 46.877867300994694,
+          "tokens": 10235204,
+          "tokens_s": 11395.862816616189,
+          "tokens_s_with_drain": 11395.862816616189,
+          "tokens_s_with_eval": 11395.862816616189,
+          "training_wall_s": 898.1508609489538,
+          "verify_s": 23.33545918762684,
+          "wait_fraction": 0.6794702217659696,
+          "wait_s": 610.2667646682821
+        },
+        "early": {
+          "checkpoint_s": 0.0,
+          "drain_s": 0,
+          "evaluation_s": 0.0,
+          "exhausted": 0.0,
+          "family_wait_s": {
+            "if_calendar": 0,
+            "ifeval": 0,
+            "polaris": 432.9678964614868,
+            "reasoning_gym": 0,
+            "stem_mcqa_rima": 0
+          },
+          "final_commit_gap_s": {
+            "polaris": 432.9678964614868
+          },
+          "install_s": 11.87485556025058,
+          "last_family": {
+            "polaris": 4,
+            "ready": 3
+          },
+          "learner_s": 128.31890801899135,
+          "mean_running": 6.506138392857143,
+          "nonzero_adv_tokens_s": 7402.355977016032,
+          "steps": 7,
+          "sync_s": 34.3646901990287,
+          "tokens": 7345085,
+          "tokens_s": 11995.700827779774,
+          "tokens_s_with_drain": 11995.700827779774,
+          "tokens_s_with_eval": 11995.700827779774,
+          "training_wall_s": 612.3097854349762,
+          "verify_s": 17.18659814214334,
+          "wait_fraction": 0.7062133590391078,
+          "wait_s": 432.42135034454986
+        },
+        "late": {
+          "checkpoint_s": 0.0,
+          "drain_s": 0,
+          "evaluation_s": 0.0,
+          "exhausted": 0.0,
+          "family_wait_s": {
+            "if_calendar": 0,
+            "ifeval": 0,
+            "polaris": 75.4469826221466,
+            "reasoning_gym": 0,
+            "stem_mcqa_rima": 0
+          },
+          "final_commit_gap_s": {
+            "polaris": 75.4469826221466
+          },
+          "install_s": 3.121019002981484,
+          "last_family": {
+            "polaris": 2
+          },
+          "learner_s": 53.42034086305648,
+          "mean_running": 7.77734375,
+          "nonzero_adv_tokens_s": 11322.390711227037,
+          "steps": 2,
+          "sync_s": 8.176388727035373,
+          "tokens": 2713042,
+          "tokens_s": 19073.79722169232,
+          "tokens_s_with_drain": 19073.79722169232,
+          "tokens_s_with_eval": 19073.79722169232,
+          "training_wall_s": 142.23921794211492,
+          "verify_s": 4.067642362322658,
+          "wait_fraction": 0.530439956611845,
+          "wait_s": 75.4493645937182
+        },
+        "warm": {
+          "checkpoint_s": 0.0,
+          "drain_s": 0,
+          "evaluation_s": 0.0,
+          "exhausted": 0.0,
+          "family_wait_s": {
+            "if_calendar": 0,
+            "ifeval": 0,
+            "polaris": 508.4148790836334,
+            "reasoning_gym": 0,
+            "stem_mcqa_rima": 0
+          },
+          "final_commit_gap_s": {
+            "polaris": 508.4148790836334
+          },
+          "install_s": 14.995874563232064,
+          "last_family": {
+            "polaris": 6,
+            "ready": 3
+          },
+          "learner_s": 181.73924888204783,
+          "mean_running": 6.788628472222222,
+          "nonzero_adv_tokens_s": 8141.317492311339,
+          "steps": 9,
+          "sync_s": 42.541078926064074,
+          "tokens": 10058127,
+          "tokens_s": 13329.985136794861,
+          "tokens_s_with_drain": 13329.985136794861,
+          "tokens_s_with_eval": 13329.985136794861,
+          "training_wall_s": 754.5490033770911,
+          "verify_s": 21.254240504465997,
+          "wait_fraction": 0.6730785047296075,
+          "wait_s": 507.87071493826807
+        }
+      },
+      "settings": {
+        "dispatch_batches": 8,
+        "engines": 8,
+        "limit": 8,
+        "max_active": 1024,
+        "prompts": 32,
+        "quota": {
+          "if_calendar": 6,
+          "ifeval": 6,
+          "polaris": 9,
+          "reasoning_gym": 6,
+          "stem_mcqa_rima": 5
+        },
+        "refill": "completion",
+        "responses": 8,
+        "seed": 20261020,
+        "top_k": 0
+      },
+      "strata": {
+        "all": {
+          "age_counts": {
+            "0": 351479,
+            "1": 802039,
+            "2": 1164881,
+            "3": 1510188,
+            "4": 1834528,
+            "5": 1829650,
+            "6": 1306238,
+            "7": 882784,
+            "8": 553417
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 20638231,
+              "age_at_commit_sum": 21954748,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 6222051,
+              "nonzero_by_grade": {
+                "graded": 3733671,
+                "submission_failure": 2488380
+              },
+              "responses": 2560,
+              "tokens": 10235204,
+              "tokens_by_grade": {
+                "graded": 6190344,
+                "submission_failure": 4044860
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            }
+          },
+          "expired": {
+            "committed_retries": 0,
+            "eligible_loss_tokens": 2490611,
+            "expiry": {
+              "age_at_first_open_slot": {
+                "10": 1,
+                "11": 1,
+                "9": 31
+              },
+              "age_when_rejected": {
+                "4": 15,
+                "5": 1,
+                "6": 3,
+                "7": 7,
+                "8": 7
+              },
+              "next_attempt": {
+                "consumed": 1,
+                "ready": 3,
+                "unconfirmed": 29
+              }
+            },
+            "groups": 33,
+            "internal_retries": 0,
+            "known_loss_groups": 33,
+            "nonuniform_group_tokens": 1682644,
+            "nonuniform_rewards": 26,
+            "outcomes": {
+              "exception": {
+                "none": 264
+              },
+              "grade": {
+                "graded": 169,
+                "submission_failure": 95
+              },
+              "known": 264,
+              "stop": {
+                "length": 100,
+                "stop": 164
+              },
+              "verifier": {
+                "verified": 264
+              }
+            },
+            "positions": 2490611,
+            "response_seconds": 96015.51955461502,
+            "skipped": 0
+          },
+          "outcomes": {
+            "exception": {
+              "none": 2560
+            },
+            "grade": {
+              "graded": 2311,
+              "submission_failure": 249
+            },
+            "known": 2560,
+            "stop": {
+              "length": 256,
+              "stop": 2304
+            },
+            "verifier": {
+              "verified": 2560
+            }
+          }
+        },
+        "if_calendar": {
+          "age_counts": {
+            "0": 18524,
+            "1": 43341,
+            "2": 120083,
+            "3": 198412,
+            "4": 238268,
+            "5": 214532,
+            "6": 181694,
+            "7": 169555,
+            "8": 134019
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 3490818,
+              "age_at_commit_sum": 2762858,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 1121098,
+              "nonzero_by_grade": {
+                "graded": 839865,
+                "submission_failure": 281233
+              },
+              "responses": 480,
+              "tokens": 1318428,
+              "tokens_by_grade": {
+                "graded": 1004427,
+                "submission_failure": 314001
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            }
+          },
+          "expired": {
+            "committed_retries": 0,
+            "eligible_loss_tokens": 149481,
+            "expiry": {
+              "age_at_first_open_slot": {
+                "9": 4
+              },
+              "age_when_rejected": {
+                "4": 1,
+                "6": 1,
+                "8": 2
+              },
+              "next_attempt": {
+                "ready": 2,
+                "unconfirmed": 2
+              }
+            },
+            "groups": 4,
+            "internal_retries": 0,
+            "known_loss_groups": 4,
+            "nonuniform_group_tokens": 149481,
+            "nonuniform_rewards": 4,
+            "outcomes": {
+              "exception": {
+                "none": 32
+              },
+              "grade": {
+                "graded": 27,
+                "submission_failure": 5
+              },
+              "known": 32,
+              "stop": {
+                "length": 5,
+                "stop": 27
+              },
+              "verifier": {
+                "verified": 32
+              }
+            },
+            "positions": 149481,
+            "response_seconds": 5809.634525299072,
+            "skipped": 0
+          },
+          "outcomes": {
+            "exception": {
+              "none": 480
+            },
+            "grade": {
+              "graded": 460,
+              "submission_failure": 20
+            },
+            "known": 480,
+            "stop": {
+              "length": 19,
+              "stop": 461
+            },
+            "verifier": {
+              "verified": 480
+            }
+          }
+        },
+        "ifeval": {
+          "age_counts": {
+            "0": 57131,
+            "1": 70286,
+            "2": 130442,
+            "3": 147762,
+            "4": 227179,
+            "5": 210496,
+            "6": 92356,
+            "7": 82859,
+            "8": 94578
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 2890711,
+              "age_at_commit_sum": 1735714,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 728442,
+              "nonzero_by_grade": {
+                "graded": 590696,
+                "submission_failure": 137746
+              },
+              "responses": 480,
+              "tokens": 1113089,
+              "tokens_by_grade": {
+                "graded": 975343,
+                "submission_failure": 137746
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            }
+          },
+          "expired": {
+            "committed_retries": 0,
+            "eligible_loss_tokens": 489214,
+            "expiry": {
+              "age_at_first_open_slot": {
+                "10": 1,
+                "9": 8
+              },
+              "age_when_rejected": {
+                "4": 4,
+                "6": 1,
+                "7": 3,
+                "8": 1
+              },
+              "next_attempt": {
+                "consumed": 1,
+                "ready": 1,
+                "unconfirmed": 7
+              }
+            },
+            "groups": 9,
+            "internal_retries": 0,
+            "known_loss_groups": 9,
+            "nonuniform_group_tokens": 489214,
+            "nonuniform_rewards": 9,
+            "outcomes": {
+              "exception": {
+                "none": 72
+              },
+              "grade": {
+                "graded": 60,
+                "submission_failure": 12
+              },
+              "known": 72,
+              "stop": {
+                "length": 16,
+                "stop": 56
+              },
+              "verifier": {
+                "verified": 72
+              }
+            },
+            "positions": 489214,
+            "response_seconds": 18858.487934589386,
+            "skipped": 0
+          },
+          "outcomes": {
+            "exception": {
+              "none": 480
+            },
+            "grade": {
+              "graded": 471,
+              "submission_failure": 9
+            },
+            "known": 480,
+            "stop": {
+              "length": 8,
+              "stop": 472
+            },
+            "verifier": {
+              "verified": 480
+            }
+          }
+        },
+        "polaris": {
+          "age_counts": {
+            "0": 241581,
+            "1": 606097,
+            "2": 741485,
+            "3": 801575,
+            "4": 877587,
+            "5": 838393,
+            "6": 608145,
+            "7": 317720,
+            "8": 119334
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 6563473,
+              "age_at_commit_sum": 12460214,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 2847258,
+              "nonzero_by_grade": {
+                "graded": 1241626,
+                "submission_failure": 1605632
+              },
+              "responses": 720,
+              "tokens": 5151917,
+              "tokens_by_grade": {
+                "graded": 2546861,
+                "submission_failure": 2605056
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            }
+          },
+          "expired": {
+            "committed_retries": 0,
+            "eligible_loss_tokens": 309279,
+            "expiry": {
+              "age_at_first_open_slot": {
+                "9": 3
+              },
+              "age_when_rejected": {
+                "8": 3
+              },
+              "next_attempt": {
+                "unconfirmed": 3
+              }
+            },
+            "groups": 3,
+            "internal_retries": 0,
+            "known_loss_groups": 3,
+            "nonuniform_group_tokens": 178207,
+            "nonuniform_rewards": 2,
+            "outcomes": {
+              "exception": {
+                "none": 24
+              },
+              "grade": {
+                "graded": 13,
+                "submission_failure": 11
+              },
+              "known": 24,
+              "stop": {
+                "length": 12,
+                "stop": 12
+              },
+              "verifier": {
+                "verified": 24
+              }
+            },
+            "positions": 309279,
+            "response_seconds": 12253.444672822952,
+            "skipped": 0
+          },
+          "outcomes": {
+            "exception": {
+              "none": 720
+            },
+            "grade": {
+              "graded": 561,
+              "submission_failure": 159
+            },
+            "known": 720,
+            "stop": {
+              "length": 169,
+              "stop": 551
+            },
+            "verifier": {
+              "verified": 720
+            }
+          }
+        },
+        "reasoning_gym": {
+          "age_counts": {
+            "0": 20359,
+            "1": 66221,
+            "2": 140522,
+            "3": 237228,
+            "4": 398769,
+            "5": 445416,
+            "6": 352399,
+            "7": 286661,
+            "8": 163893
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 6076225,
+              "age_at_commit_sum": 4237045,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 1167044,
+              "nonzero_by_grade": {
+                "graded": 703275,
+                "submission_failure": 463769
+              },
+              "responses": 480,
+              "tokens": 2111468,
+              "tokens_by_grade": {
+                "graded": 1123411,
+                "submission_failure": 988057
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            }
+          },
+          "expired": {
+            "committed_retries": 0,
+            "eligible_loss_tokens": 566996,
+            "expiry": {
+              "age_at_first_open_slot": {
+                "9": 6
+              },
+              "age_when_rejected": {
+                "4": 1,
+                "5": 1,
+                "6": 1,
+                "7": 2,
+                "8": 1
+              },
+              "next_attempt": {
+                "unconfirmed": 6
+              }
+            },
+            "groups": 6,
+            "internal_retries": 0,
+            "known_loss_groups": 6,
+            "nonuniform_group_tokens": 442569,
+            "nonuniform_rewards": 5,
+            "outcomes": {
+              "exception": {
+                "none": 48
+              },
+              "grade": {
+                "graded": 26,
+                "submission_failure": 22
+              },
+              "known": 48,
+              "stop": {
+                "length": 22,
+                "stop": 26
+              },
+              "verifier": {
+                "verified": 48
+              }
+            },
+            "positions": 566996,
+            "response_seconds": 22000.478341817856,
+            "skipped": 0
+          },
+          "outcomes": {
+            "exception": {
+              "none": 480
+            },
+            "grade": {
+              "graded": 419,
+              "submission_failure": 61
+            },
+            "known": 480,
+            "stop": {
+              "length": 60,
+              "stop": 420
+            },
+            "verifier": {
+              "verified": 480
+            }
+          }
+        },
+        "stem_mcqa_rima": {
+          "age_counts": {
+            "0": 13884,
+            "1": 16094,
+            "2": 32349,
+            "3": 125211,
+            "4": 92725,
+            "5": 120813,
+            "6": 71644,
+            "7": 25989,
+            "8": 41593
+          },
+          "delays": {
+            "all": {
+              "age_after_commit_sum": 1617004,
+              "age_at_commit_sum": 758917,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 358209,
+              "nonzero_by_grade": {
+                "graded": 358209
+              },
+              "responses": 400,
+              "tokens": 540302,
+              "tokens_by_grade": {
+                "graded": 540302
+              }
+            },
+            "over16": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            },
+            "over8": {
+              "age_after_commit_sum": 0,
+              "age_at_commit_sum": 0,
+              "crossed_after_commit": 0,
+              "nonzero_adv_tokens": 0,
+              "nonzero_by_grade": {},
+              "responses": 0,
+              "tokens": 0,
+              "tokens_by_grade": {}
+            }
+          },
+          "expired": {
+            "committed_retries": 0,
+            "eligible_loss_tokens": 975641,
+            "expiry": {
+              "age_at_first_open_slot": {
+                "11": 1,
+                "9": 10
+              },
+              "age_when_rejected": {
+                "4": 9,
+                "7": 2
+              },
+              "next_attempt": {
+                "unconfirmed": 11
+              }
+            },
+            "groups": 11,
+            "internal_retries": 0,
+            "known_loss_groups": 11,
+            "nonuniform_group_tokens": 423173,
+            "nonuniform_rewards": 6,
+            "outcomes": {
+              "exception": {
+                "none": 88
+              },
+              "grade": {
+                "graded": 43,
+                "submission_failure": 45
+              },
+              "known": 88,
+              "stop": {
+                "length": 45,
+                "stop": 43
+              },
+              "verifier": {
+                "verified": 88
+              }
+            },
+            "positions": 975641,
+            "response_seconds": 37093.474080085754,
+            "skipped": 0
+          },
+          "outcomes": {
+            "exception": {
+              "none": 400
+            },
+            "grade": {
+              "graded": 400
+            },
+            "known": 400,
+            "stop": {
+              "stop": 400
+            },
+            "verifier": {
+              "verified": 400
+            }
+          }
+        }
+      },
+      "tenth_update": {
+        "active": 180,
+        "checkpoint": 0.0,
+        "compile": 0.004038849845528603,
+        "drain": 0,
+        "drain_check": null,
+        "evaluation": 0.0,
+        "evaluation_timer": 0,
+        "exhausted": 0.0,
+        "family_wait": {
+          "if_calendar": 0,
+          "ifeval": 0,
+          "polaris": 50.16683387756348,
+          "reasoning_gym": 0,
+          "stem_mcqa_rima": 0
+        },
+        "grade_counts": {
+          "graded": 247,
+          "infra_error": 0,
+          "invalid_task": 0,
+          "rollout_failure": 0,
+          "submission_failure": 9,
+          "unavailable": 0
+        },
+        "gradient": 0.32447388768196106,
+        "install": 1.5367101510055363,
+        "last_family": "polaris",
+        "loss": 0.051213592290878296,
+        "memory": {
+          "policy/peak_gib": 113.58946990966797
+        },
+        "nonzero_adv": 478148,
+        "oldest": 8,
+        "outcomes": {
+          "exception": {
+            "none": 256
+          },
+          "grade": {
+            "graded": 247,
+            "submission_failure": 9
+          },
+          "known": 256,
+          "stop": {
+            "length": 12,
+            "stop": 244
+          },
+          "verifier": {
+            "verified": 256
+          }
+        },
+        "ready": 44,
+        "reward": 0.771484375,
+        "running": 7.78125,
+        "scored_fraction": 1.0,
+        "seconds": 64.84513601940125,
+        "step": 10,
+        "sync": 4.0874942620284855,
+        "tokens": 697490,
+        "total": 64.84513601940125,
+        "train": 9.235029119066894,
+        "verified_ranks": 128,
+        "verify": 2.065192283131182,
+        "wait": 49.5302196033299,
+        "waiting": 0.0
+      }
+    }
+  },
+  "overlap": {
+    "dataset": "datasets/mochi-rl/big-mochi-single-no-goedel",
+    "pairs": {
+      "plain8_vs_plain16": {
+        "if_calendar": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 6,
+            "p99": 8
+          },
+          "exclusive_per_arm": 6,
+          "first_positions": {
+            "exclusive": 67201,
+            "shared": 1251227
+          },
+          "per_arm": 60,
+          "same_update": 17,
+          "second_positions": {
+            "exclusive": 145372,
+            "shared": 1296876
+          },
+          "shared": 54
+        },
+        "ifeval": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 7,
+            "p99": 9
+          },
+          "exclusive_per_arm": 10,
+          "first_positions": {
+            "exclusive": 249638,
+            "shared": 863451
+          },
+          "per_arm": 60,
+          "same_update": 15,
+          "second_positions": {
+            "exclusive": 268518,
+            "shared": 814253
+          },
+          "shared": 50
+        },
+        "polaris": {
+          "absolute_step_difference": {
+            "p50": 0,
+            "p95": 4,
+            "p99": 7
+          },
+          "exclusive_per_arm": 5,
+          "first_positions": {
+            "exclusive": 190612,
+            "shared": 4961305
+          },
+          "per_arm": 90,
+          "same_update": 48,
+          "second_positions": {
+            "exclusive": 400945,
+            "shared": 4980531
+          },
+          "shared": 85
+        },
+        "reasoning_gym": {
+          "absolute_step_difference": {
+            "p50": 0,
+            "p95": 3,
+            "p99": 6
+          },
+          "exclusive_per_arm": 4,
+          "first_positions": {
+            "exclusive": 83876,
+            "shared": 2027592
+          },
+          "per_arm": 60,
+          "same_update": 29,
+          "second_positions": {
+            "exclusive": 317428,
+            "shared": 2128222
+          },
+          "shared": 56
+        },
+        "stem_mcqa_rima": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 3,
+            "p99": 4
+          },
+          "exclusive_per_arm": 6,
+          "first_positions": {
+            "exclusive": 28337,
+            "shared": 511965
+          },
+          "per_arm": 50,
+          "same_update": 21,
+          "second_positions": {
+            "exclusive": 375340,
+            "shared": 513399
+          },
+          "shared": 44
+        }
+      }
+    },
+    "seed": 20261020,
+    "through": 10,
+    "version": "2026.12.14.91404:9df2833f"
+  }
+}

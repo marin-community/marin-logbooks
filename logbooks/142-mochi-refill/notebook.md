@@ -465,3 +465,28 @@ The [engine seed](../../vendor/skyrl/skyrl-train/skyrl_train/inference_engines/c
 Both launches returned 100 distinct verified scores on the pinned Eval Lite IDs, no retries. Starting evaluation took 356 s at age 8 and 357 s at age 16. The native record adds the run ID, attempt ID, coordinator and worker-job ID to the saved recipe along with a null index. These initially caused a false mismatch. Validate the IDs against their own launch before excluding them from the [comparison](panel.py). The [test](test_panel.py) also checks that changing input artifacts still breaks a match. The targeted suite passed 39 tests.
 
 The first update used exactly 48, 48, 72, 48 and 40 responses from the five families in the table above, all graded. Both updates reached all 128 receiving ranks. There were 177,077 and 159,207 loss tokens at age 8 and 16 respectively. Polaris was the last family to become ready on both initial batches and both second batches. The pair had used 206.70 GB200-hours through 19:39 UTC, bringing DA9 to 1,387.24. It is too early to measure staleness above eight.
+
+### 2026-12-14 19:51 UTC — Older tokens reach the optimizer
+
+**Run the paired centering test after the plain runs finish.** On update 10 at limit 16, 294,837 loss tokens were nine publications old, spread over 144 responses. Of these, 261,430 had nonzero advantage. That includes 192,374 tokens on normally graded responses and 69,056 on failed model submissions. The failure label is a model outcome. No infrastructure-error loss tokens or unstamped loss tokens entered either arm.
+
+[Matched evidence through update 10](evidence/age/through-10.json) uses the five-family selection. Both arms trained on 320 prompts and 2,560 responses. They shared 289 prompt IDs, with 130 reaching the same update. The scheduler can pick different complete groups even with the same ordered source and seed. The 100 evaluation IDs match exactly.
+
+| Limit | Warm loss tokens/s | Nonzero advantage/s | Warm wait | Expired groups | Expired with varying rewards | Oldest trained age |
+|---|---:|---:|---:|---:|---:|---:|
+| 8 | 13,330 | 8,141 | 67.3% | 33 | 26 | 8 |
+| 16 | 15,289 | 9,243 | 64.0% | 0 | 0 | 9 |
+
+Warm covers updates 2–10. In both runs Polaris was the last family ready for six of these updates. The other three had every family ready at publication. With limit 8 the 33 rejections happened at ages 4–8. Their earliest usable family slots implied ages 9–11. The 26 with varying rewards represented 1.68 million eligible loss positions before retries. At limit 16, every token older than eight crossed that threshold after its group committed. Whether the extra eligibility helps learning is still open.
+
+The learner's independently aggregated age-8-or-older count at update 10 was 537,332 at limit 16. The exact histogram splits it into 242,495 at age eight and 294,837 at nine. The [measurement](measure.py) checks every age bucket, finite scores, masks, quotas, router replay and transfer counts. [Archived outcomes](outcomes.py) match by family. The CPU suite passed 40 tests.
+
+```bash
+for run in "$AGE8" "$AGE16"; do
+  python "$L/measure.py" "$run/trace" "$run/resolved.yaml" --through 10
+  python "$L/outcomes.py" "$run/resolved.yaml" "$run/trace" 10 # use --commit with the recorded ID for that arm
+done
+python -m logbooks.142-mochi-refill.overlap --steps 10 --arm plain8 "$AGE8" --arm plain16 "$AGE16"
+```
+
+Cumulative use at 19:50 UTC was 1,457.26 GB200-hours. With current update times allow about 1.5–2.5 hours total per plain run (576–960 GB200-hours together), including startup, evaluation and room for drains. Allow another 768–1,344 for both centered runs. The dry plans change only behavior candidate capture from 0 to 8 at each fixed age. The learner uses those candidates for [score centering](../../experiments/post_training/mochi_levanter/learner.py#L139-L154). Check the cost of capture and the difference between the two age effects.

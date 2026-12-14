@@ -207,6 +207,8 @@ def outcomes(rows):
 def delays(rows, threshold):
     """Split trained loss-token age at group commit. Every policy publication counts once per token."""
     tokens = nonzero = at_commit = ready = crossed = responses = 0
+    by_status = Counter()
+    by_status_nonzero = Counter()
     for row in rows:
         queued = row["ready_age"]
         has_tokens = False
@@ -218,6 +220,9 @@ def delays(rows, threshold):
             tokens += n
             has_tokens |= n > 0
             nonzero += cells[5]
+            status = row["outcome"][0] if row.get("outcome") else "unknown"
+            by_status[status] += n
+            by_status_nonzero[status] += cells[5]
             at_commit += n * (age - queued)
             ready += n * queued
             if age - queued <= threshold:
@@ -227,6 +232,8 @@ def delays(rows, threshold):
         tokens=tokens,
         responses=responses,
         nonzero_adv_tokens=nonzero,
+        tokens_by_grade=by_status,
+        nonzero_by_grade=by_status_nonzero,
         age_at_commit_sum=at_commit,
         age_after_commit_sum=ready,
         crossed_after_commit=crossed,
@@ -379,6 +386,18 @@ def publication(stats, step, receivers):
     return int(stats[prefix + "verified_receivers"])
 
 
+def check_age_counts(stats, rows):
+    """Match exact token stamps to the learner's independently aggregated staleness buckets."""
+    buckets = Counter()
+    for row in rows:
+        for age, cells in row["bins"].items():
+            label = str(age) if age < 4 else "4-7" if age < 8 else "8+"
+            buckets[label] += cells[0]
+    for label in ("0", "1", "2", "3", "4-7", "8+"):
+        key = f"policy/mismatch/staleness{label}/"
+        assert buckets[label] == stats.get(key + "selected_tokens", 0) == stats.get(key + "finite_tokens", 0)
+
+
 def update(step, metrics, rows, receivers, group_map, published):
     stats = metrics["metrics"]
     n = sum(cell[0] for r in rows for cell in r["bins"].values())
@@ -392,6 +411,7 @@ def update(step, metrics, rows, receivers, group_map, published):
     assert 0 <= evaluation < stats["timing/step"]
     oldest = max(a for row in rows for a in row["bins"])
     assert oldest == stats["rollout/token_age_max"]
+    check_age_counts(stats, rows)
     end = max(group.commit for group in group_map.values())
     last = max(group_map.values(), key=lambda group: group.commit).family if end > published else None
     lag = {
@@ -475,7 +495,7 @@ def throughput(steps):
     )
 
 
-def measure(trace: Path, launch: Path, *, partial=False):
+def measure(trace: Path, launch: Path, *, partial=False, through=None):
     config = yaml.safe_load(launch.read_bytes())["config"]
     trainer = config["skyrl"]["trainer"]
     buf = trainer["rollout_buffer"]
@@ -501,6 +521,9 @@ def measure(trace: Path, launch: Path, *, partial=False):
     paths = sorted(trace.glob("train-*.json"), key=lambda p: int(p.stem.split("-")[1]))
     if partial:
         paths = [p for p in paths if (trace / ("metrics-" + p.name)).is_file()]
+    if through is not None:
+        assert partial and 1 <= through <= len(paths)
+        paths = paths[:through]
     assert paths and (len(paths) == target or partial)
     snapshots = []
     trains = {}
@@ -593,5 +616,13 @@ if __name__ == "__main__":
     parser.add_argument("trace", type=Path)
     parser.add_argument("launch", type=Path)
     parser.add_argument("--partial", action="store_true")
+    parser.add_argument("--through", type=int)
     args = parser.parse_args()
-    print(json.dumps(measure(args.trace, args.launch, partial=args.partial), allow_nan=False, sort_keys=True, indent=2))
+    print(
+        json.dumps(
+            measure(args.trace, args.launch, partial=args.partial or args.through is not None, through=args.through),
+            allow_nan=False,
+            sort_keys=True,
+            indent=2,
+        )
+    )
