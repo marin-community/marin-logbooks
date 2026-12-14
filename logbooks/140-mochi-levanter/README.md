@@ -240,7 +240,7 @@ Use one arm per submission. The controller needs access to every required
 manifest and the original panel. Retain compilation, CUDA graphs and the
 pinned wheel. For a regional submission set `CONFIG` to that controller's
 Iris configuration. The regional profile and validation commands omit
-the hub's cluster selection and resource federation flags.
+the hub's cluster selection.
 
 ### Profile TP1 or TP2
 
@@ -251,7 +251,7 @@ timeout is 1,660 seconds. The [GPU child](profile_submit.py) sets its
 own 2,400-second limit. Check both terminal states.
 
 ```bash
-iris --config "$CONFIG" job run --no-wait --reserve 4:GB200x4 --priority batch \
+iris --config "$CONFIG" job run --no-wait --enable-extra-resources --reserve 4:GB200x4 --priority batch \
   --container-profile CONTAINER_PROFILE_PRIVILEGED --cpu 4 --memory 16GB --disk 64GB \
   --extra cpu --tracking-category rl \
   --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
@@ -264,8 +264,10 @@ iris --config "$CONFIG" job run --no-wait --reserve 4:GB200x4 --priority batch \
 After 64 warm-up requests of 32 tokens, the [worker](profile_worker.py)
 issues 128 concurrent requests of 320 tokens. Each rank independently
 triggers the [profiler](profile_hooks.py) after a streak of 128 pure
-decode schedules. The [reducer](profile_math.py) trims two steps at each
-end of ten profiled steps, separates overlapping kernel families and
+decode schedules. The [reducer](profile_math.py) requires ten CPU forward
+annotations. It counts GPU copies separately and uses CPU sampler
+annotations to identify host launches. It trims two steps at each
+end, separates overlapping kernel families and
 checks graph launch and sampler correlations. Require all 16 EP ranks
 and 16 or eight DP scheduler ranks for TP1 or TP2. Profile windows
 can differ across ranks. Inspect uninstrumented cadence alongside
@@ -279,7 +281,9 @@ Use [the fixed-work command](#run-the-comparison) with the
 `baseline.json`. Replace the Python invocation with the following.
 The empty positional draft argument requires no draft storage access
 on an ordinary arm. The [coordinator](decode_submit.py) reads the draft
-manifest only when the selected arms include speculation.
+manifest only when the selected arms include speculation. The plain
+`tp1ep8` arm uses 0.97 GPU memory utilization to leave room for a
+262,144-token context. All other fixed-work arms retain 0.90.
 
 ```bash
 python -m logbooks.140-mochi-levanter.decode_submit "$RUN" "$OUTPUT" "$SHA256" "$MODEL" "" tp1ep8

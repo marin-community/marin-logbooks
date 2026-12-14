@@ -92,13 +92,24 @@ def partition(intervals, begin, end):
 
 def analyze(trace, tp):
     events = [r for r in trace["traceEvents"] if r.get("ph") == "X" and r.get("dur", 0) > 0]
-    forward = sorted((r for r in events if r["name"] == "mochi.forward"), key=lambda r: r["ts"])
+    # Kineto also projects each annotation to one GPU span per stream under the same name.
+    # Only CPU user annotations define worker windows or contain host sampler launches.
+    markers = {}
+    for name in ("mochi.forward", "mochi.sampler"):
+        counts = Counter(r.get("cat") for r in events if r["name"] == name)
+        markers[name] = {
+            "cpu": counts["user_annotation"],
+            "gpu": counts["gpu_user_annotation"],
+            "other": sum(counts.values()) - counts["user_annotation"] - counts["gpu_user_annotation"],
+        }
+    annotations = [r for r in events if r.get("cat") == "user_annotation"]
+    forward = sorted((r for r in annotations if r["name"] == "mochi.forward"), key=lambda r: r["ts"])
     if len(forward) != STEPS:
-        raise ValueError(f"Expected {STEPS} worker forwards, got {len(forward)}")
+        raise ValueError(f"Expected {STEPS} CPU worker forwards, got {len(forward)}. Marker counts {markers}")
     # Use interior CPU boundaries in the shared Kineto clock. The result is a per-rank time slice.
     begin = forward[TRIM]["ts"]
     end = forward[STEPS - TRIM]["ts"]
-    samples = [(r["tid"], r["ts"], r["ts"] + r["dur"]) for r in events if r["name"] == "mochi.sampler"]
+    samples = [(r["tid"], r["ts"], r["ts"] + r["dur"]) for r in annotations if r["name"] == "mochi.sampler"]
     sampling = set()
     graph_launch = []
     for r in events:
@@ -138,6 +149,7 @@ def analyze(trace, tp):
     inner = forward[TRIM : STEPS - TRIM]
     return dict(
         steps=len(inner),
+        marker_counts=markers,
         wall_us=end - begin,
         device=next(iter(devices)),
         gpu_us=totals,

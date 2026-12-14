@@ -72,7 +72,7 @@ def command(arm, launch, model, draft):
         "--max-num-batched-tokens",
         "2048",
         "--gpu-memory-utilization",
-        "0.90",
+        "0.97" if arm == "tp1ep8" else "0.90",
         "--dtype",
         "bfloat16",
         "--enable-expert-parallel",

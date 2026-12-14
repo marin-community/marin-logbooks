@@ -76,6 +76,52 @@ assert record["gpu_us"] == {
 }, record
 assert record["sampler_correlations"] == record["forwards_with_graph_launch"] == 6
 print("Disjoint attribution, sampler correlations and CUDA graph replay markers passed")
+# Two device streams per host marker reproduce the 30-name trace. Shadow the sampler
+# on the launch thread too, so a name-only match would reclassify an unrelated kernel.
+original_events = list(events)
+for j in range(10):
+    t = j * 100
+    for stream in (1, 2):
+        event("gpu_user_annotation", "mochi.forward", t + 7, 72)
+        events[-1]["tid"] = stream
+        event("gpu_user_annotation", "mochi.sampler", t + 13, 9)
+        events[-1]["tid"] = stream
+    event("cuda_runtime", "cudaLaunchKernel", t + 14, 1, 100 + j)
+    event("kernel", "router_top_k", t + 82, 5, 100 + j)
+for tp in (1, 2):
+    expected = analyze({"traceEvents": original_events}, tp)
+    recovered = analyze({"traceEvents": events}, tp)
+    for name in ("mochi.forward", "mochi.sampler"):
+        assert recovered["marker_counts"][name] == {"cpu": 10, "gpu": 20, "other": 0}
+    for key in (
+        "steps",
+        "wall_us",
+        "gpu_us",
+        "cpu_forward_us",
+        "cpu_sample_us",
+        "sampler_correlations",
+        "graph_launch_calls",
+        "forwards_with_graph_launch",
+        "device",
+    ):
+        assert recovered[key] == expected[key], key
+    for broken in (events[1:], [*events, events[0]], [e for e in events if e["cat"] != "user_annotation"]):
+        try:
+            analyze({"traceEvents": broken}, tp)
+        except ValueError as exc:
+            assert "CPU worker forwards" in str(exc)
+        else:
+            raise AssertionError("Missing or duplicate CPU forward accepted")
+    extra_device = dict(events[2], args={"device": 1}, ts=220)
+    try:
+        analyze({"traceEvents": [*events, extra_device]}, tp)
+    except ValueError as exc:
+        assert "one CUDA device" in str(exc)
+    else:
+        raise AssertionError("Multiple CUDA devices accepted")
+print("Both layouts: 30 markers reduced to ten CPU forwards. Invalid traces rejected.")
+
+
 for tp in [1, 2]:
     args = args_for_arm("tp" + str(tp), SimpleNamespace(extra_cli_args=("--tensor-parallel-size", str(tp))), "model")
     assert args[2] == str(tp) and "--enforce-eager" not in args and "--no-enable-prefix-caching" in args
@@ -124,6 +170,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 torch.ones(2).sum()
     prof.export_chrome_trace(str(output))
     rows = json.loads(output.read_text())["traceEvents"]
-    assert sum(r["name"] == "mochi.forward" for r in rows) == 10
+    host = [r for r in rows if r.get("ph") == "X" and r["name"] == "mochi.forward" and r.get("cat") == "user_annotation"]
+    assert len(host) == 10
+    projected = [dict(r, cat="gpu_user_annotation", tid=stream) for r in host for stream in (1, 2)]
+    kernel = dict(name="sample_kernel", cat="kernel", ph="X", ts=host[4]["ts"], dur=1, tid=1, args={"device": 0})
+    r = analyze({"traceEvents": rows + projected + [kernel]}, 1)
+    assert r["steps"] == 6 and r["marker_counts"]["mochi.forward"] == {"cpu": 10, "gpu": 20, "other": 0}
     assert not any(r.get("args", {}).get("Input Dims") or r.get("args", {}).get("Concrete Inputs") for r in rows)
 print("Real CPU Kineto capture, export and annotation smoke passed", torch.__version__)
