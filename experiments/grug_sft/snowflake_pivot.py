@@ -87,7 +87,7 @@ class Recipe(StrEnum):
     ``lce-warm``: the Snowflake stage recipe; full restore of the lce-262k optimizer state, muonh expert banks,
     stable LR with linear decay over the last 10% of updates, about 20% replay.
     ``cold``: the Snowball cold-start family of marin#11783, marin#11858 and marin#12610; fresh optimizer state
-    over the lce-262k weights, linear decay to 0.1x over all updates, global gradient clip 1.0. ``ColdStart``
+    over the lce-262k weights, constant learning rate, global gradient clip 1.0. ``ColdStart``
     holds what its arms vary.
     ``cold-bank-adam``: ``cold`` with the routed expert banks on Adam, one LR for every group and 10% replay
     (marin#11858 arm P3).
@@ -153,7 +153,9 @@ class ColdStart:
 
 
 def cold_optimizer_config(rung: Rung, plan: StagePlan, cold: ColdStart) -> GrugMoeMuonHConfig:
-    base = dataclasses.replace(optimizer_config(rung, plan), decay=plan.steps, global_grad_norm=COLD_GRAD_NORM)
+    # Snowball's cold starts stopped at 150 or 500 updates of a 4,750-update schedule whose decay covered the last
+    # 475, so their learning rate never left its peak.
+    base = dataclasses.replace(optimizer_config(rung, plan), decay=0, global_grad_norm=COLD_GRAD_NORM)
     return bank_ablation_config(
         base,
         bank_optimizer=cold.bank_optimizer,
