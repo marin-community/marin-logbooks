@@ -1203,3 +1203,24 @@ This groups the original unclassified entries among the top 24 names per rank.
 It reports summed kernel durations per interior step in milliseconds. Names
 outside the retained lists contribute zero. Overlapping kernels contribute
 separately, so the totals differ from the original wall-time partition.
+
+## Repeat the precision comparison with piecewise CUDA graphs
+
+Follow the [precision procedure](#compare-bf16-and-block-fp8-for-generation)
+through the precision overlay. Apply the [piecewise overlay](capacity-piecewise.patch)
+to the staged source, rerun the checks, then use the same launch
+commands with fresh run IDs. The original follow-up reserves 16 GB200s
+per arm at batch priority with a 1,660-second cap and zero retries.
+
+```bash
+echo "b52d70e5c7c35456e5307a97c691bc17b500876ec2da286e7d3150d9395b9c93  $book/capacity-piecewise.patch" | shasum -a 256 -c -
+git apply "$book/capacity-piecewise.patch"
+python -B -m logbooks.140-mochi-levanter.validate_actions
+python -B -m logbooks.140-mochi-levanter.validate_precision
+```
+
+Both arms retain compilation and use the [prior graph configuration](https://github.com/marin-community/marin-logbooks/blob/d8cff0b2f466537cca45863dabdc7cba4305f67f/logbooks/57-inference-perfmax/analysis/da6-fp8-confirm-01a1f7c4/mochi-fp8-c64.yaml)
+with piecewise CUDA graphs and the runtime's default capture sizes.
+Require `graph_mode=PIECEWISE` in both receipts. The 192-client
+workload keeps the same scoring, routing and prefix-cache settings
+as the first precision comparison.

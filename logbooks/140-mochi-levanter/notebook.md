@@ -2194,3 +2194,32 @@ so neither a total across both nor the largest rank alone determines
 throughput. The two prompts cannot establish performance at hundreds
 of concurrent requests. Reordering the same requests within one
 expert group leaves its set of touched experts unchanged.
+
+## December 14 · Mixed FP8 failed twice during graph profiling
+
+[09](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-precision-tp1fp8-1214-09)
+and [15](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-precision-tp1fp8-1214-15)
+ran the [matched recipe](https://github.com/marin-community/marin-logbooks/blob/6b4d32314cb96c140e8c499c3c0307e8f7fe09fd/logbooks/140-mochi-levanter/README.md#compare-bf16-and-block-fp8-for-generation)
+on separate 16-GB200 allocations. Each host verified the wheel
+`e9dfdd2b9482`. All 16 ranks checked the 48 expert layers including
+12 packed layers. Routed matrices occupied 53.15625 GiB per rank
+versus 60.75 GiB for BF16, excluding scales. Both jobs hit CUDA
+error 226 during the warmup forward in `profile_cudagraph_memory`.
+Multiple ranks reported invalid NVLink peer access or hardware error.
+The reporting operation cannot establish which kernel caused the
+fault. Neither attempt reached timed requests.
+
+The [BF16 control](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-precision-tp1-1214-10)
+passed GPU execution on the same wheel. Its 192-client receipt
+`26c7303bc955da3f9f7d54eab369f6cf32067b7e76900e83b923bf07027e441a`
+records 695,894 output tokens over 125.607 seconds (5,540/s) across
+four blocks (5,292, 5,680, 5,440 and 5,774/s). It checked 2,932,263
+actions over 550 requests with zero preemptions, 16.70% peak KV and
+4,230/s including the 428.68-second drain. The number of cap-length
+requests rose from 91 to 121. The reference screen passed with 31/32
+greedy matches, one near-tie and mean absolute logprob change 0.0028.
+
+Try the [published piecewise configuration](README.md#repeat-the-precision-comparison-with-piecewise-cuda-graphs)
+once per arm. Use the mixed arm first. Compare only matching graph
+configurations. The earlier control cannot measure the gain from FP8
+under piecewise graphs.

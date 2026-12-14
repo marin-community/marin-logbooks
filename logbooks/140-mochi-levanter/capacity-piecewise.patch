@@ -1,0 +1,35 @@
+--- a/logbooks/140-mochi-levanter/diagnostic_worker.py
++++ b/logbooks/140-mochi-levanter/diagnostic_worker.py
+@@ -39,6 +39,11 @@
+         args.extend(["--worker-cls", f"{__package__}.tree_worker.TreeWorker"])
+     if arm in ("tp1", "tp1fp8"):
+         mixed = arm == "tp1fp8"
++        config_index = args.index("--compilation-config") + 1
++        compilation = json.loads(args[config_index])
++        compilation["cudagraph_mode"] = "PIECEWISE"
++        del compilation["cudagraph_capture_sizes"]
++        args[config_index] = json.dumps(compilation)
+         index = args.index("--moe-backend")
+         backend = args[index + 1]
+         args[index : index + 2] = [
+--- a/logbooks/140-mochi-levanter/capacity_worker.py
++++ b/logbooks/140-mochi-levanter/capacity_worker.py
+@@ -250,6 +250,7 @@
+         window=window,
+         check=audit,
+         runtime="e9dfdd2b9482",
++        graph_mode="PIECEWISE",
+         marlin_layers=list(range(16, 28)) if load.arm == "tp1fp8" else [],
+         order_seed=ORDER_SEED,
+         order_sha256=digest,
+--- a/logbooks/140-mochi-levanter/validate_precision.py
++++ b/logbooks/140-mochi-levanter/validate_precision.py
+@@ -21,6 +21,8 @@
+     }
+     assert base[base.index("--compilation-config") + 1] == mixed[mixed.index("--compilation-config") + 1]
+     for args, backend in ((base, "triton"), (mixed, "marlin")):
++        compilation = json.loads(args[args.index("--compilation-config") + 1])
++        assert compilation["cudagraph_mode"] == "PIECEWISE" and "cudagraph_capture_sizes" not in compilation
+         assert "--enable-return-routed-experts" in args and "--speculative-config" not in args
+         assert args[args.index("--logprobs-mode") + 1] == "processed_logprobs"
+         assert json.loads(args[args.index("--kernel-config") + 1])["moe_backend"] == backend
