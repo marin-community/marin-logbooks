@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""One bounded EP16 vLLM server and archived-length replay. The HTTP listener is loopback only."""
+"""One bounded EP8 or EP16 vLLM server and archived-length replay. The HTTP listener is loopback only."""
 
 import asyncio
 import contextlib
@@ -26,6 +26,8 @@ from marin.inference.iris_vllm import (
     wait_for_iris_vllm_shutdown,
 )
 from rigging.filesystem.storage_path import StoragePath
+
+from .decode_plan import ARMS
 
 HERE = Path(__file__).resolve().parent
 ENDPOINT = "http://127.0.0.1:8011"
@@ -75,7 +77,7 @@ def command(arm, launch, model, draft):
         "--enable-expert-parallel",
         "--no-enable-prefix-caching",
         "--moe-backend",
-        "triton",
+        ARMS[arm].backend,
         "--attention-backend",
         "FLASHINFER",
         "--compilation-config",
@@ -84,11 +86,11 @@ def command(arm, launch, model, draft):
         "vllm",
         *launch.extra_cli_args,
     ]
-    if arm.endswith("ds"):
+    if ARMS[arm].proposals:
         spec = dict(
             method="dspark",
             model=draft,
-            num_speculative_tokens=4,
+            num_speculative_tokens=ARMS[arm].proposals,
             draft_load_config=dict(load_format="runai_streamer"),
             draft_sample_method="probabilistic",
             rejection_sample_method="standard",
@@ -203,7 +205,8 @@ async def measure(arm, run, alive, output, fingerprint):
         prompts = [p for g in work for p in (g["prompt"], g["prompt"][: max(1, len(g["prompt"]) // 2)])]
         probes = await asyncio.gather(*(request(client, p, 1, 500 + i, True) for i, p in enumerate(prompts)))
         assert all(len(row) >= 5 and all(math.isfinite(v) for v in row.values()) for row in probes)
-        if arm == "tp1":
+        reference = arm == "tp1" and not StoragePath(output + "/baseline.json").exists()
+        if reference:
             check = dict(reference=True, n=len(probes))
         else:
             baseline = json.loads(StoragePath(output + "/baseline.json").read_bytes())
@@ -226,21 +229,29 @@ async def measure(arm, run, alive, output, fingerprint):
         await asyncio.sleep(7)
         delta = await counters(client) - before
         print("COUNTERS", dict(delta), flush=True)
-        if arm.endswith("ds"):
+        plan = ARMS[arm]
+        summary.update(gpus=plan.gpus, proposals=plan.proposals, backend=plan.backend)
+        if plan.proposals:
             drafted = delta["vllm:spec_decode_num_draft_tokens_total"]
             assert drafted > 0, "No draft telemetry"
-            summary["acceptance"] = delta["vllm:spec_decode_num_accepted_tokens_total"] / drafted
+            accepted = delta["vllm:spec_decode_num_accepted_tokens_total"]
+            attempts = delta["vllm:spec_decode_num_drafts_total"]
+            if not 0 <= accepted <= drafted or attempts <= 0:
+                raise ValueError(f"Inconsistent draft counters {delta}")
+            summary.update(acceptance=accepted / drafted, accepted_per_draft=accepted / attempts)
         report = dict(arm=arm, panel=fingerprint, summary=summary, check=check, times=times, counters=dict(delta))
         print("RESULT", json.dumps({**summary, "arm": arm}), flush=True)
         save(output, arm + "-" + run, report)
-        if arm == "tp1":
+        if reference:
             save(output, "baseline", dict(panel=fingerprint, probes=probes, run=run))
 
 
 def serve(arm, run, output, fingerprint, model, draft):
     tp = int(arm[2])
     with iris_vllm_launch(
-        ServingGeometry(tensor_parallel_size=tp, data_parallel_size=16 // tp, pipeline_parallel_size=1, gpus_per_task=4)
+        ServingGeometry(
+            tensor_parallel_size=tp, data_parallel_size=ARMS[arm].gpus // tp, pipeline_parallel_size=1, gpus_per_task=4
+        )
     ) as launch:
         args = command(arm, launch, model, draft)
         print("LAUNCH", arm, launch.task_index, launch.extra_cli_args, flush=True)

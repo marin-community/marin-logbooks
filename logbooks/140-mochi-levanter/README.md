@@ -100,3 +100,22 @@ the last response in each group. Report makespan, output tokens/s, group
 latency and speculative accepted tokens divided by proposed tokens.
 Startup, training, route recording and weight synchronization are outside
 the timer. Identical lengths allow comparisons even when sampled text differs.
+
+## Select follow-up arms
+
+Use the same panel, model and output directory with a fresh run suffix.
+A repeated `tp1` now compares against the stored probes without replacing
+the reference. Select one geometry per coordinator. Replace the four arm
+names at the end of the command with the chosen subset.
+
+| GPUs | Reservation | Plain | DSpark with 2, 4 or 8 proposals | FlashInfer CUTLASS |
+| --- | --- | --- | --- | --- |
+| 16 | `4:GB200x4` | `tp1` | `tp1ds2 tp1ds4 tp1ds8` | `tp1cutlass` |
+| 8 | `2:GB200x4` | `tp1ep8` | `tp1ep8ds2 tp1ep8ds4 tp1ep8ds8` | `tp1ep8cutlass` |
+
+`tp1ds4` uses the same setup as the first comparison's `tp1ds`. Counters
+now report accepted tokens per draft alongside the fraction of tokens
+accepted. An EP8 run uses half as many GPUs with the same total requests.
+Report both time and GPU-seconds. CUTLASS is an isolated serving experiment
+subject to kernel support. The training publication path requires Triton.
+The follow-up configurations have CPU setup checks only.

@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Run one four-node EP16 gang at a time. No trainer, Ray, or RL weight installation."""
+"""Run one EP8 or EP16 gang at a time. No trainer, Ray, or RL weight installation."""
 
 import argparse
 import hashlib
@@ -16,6 +16,8 @@ from rigging.filesystem.storage_path import StoragePath
 from rigging.timing import Duration
 
 from vendor.skyrl.cloud.iris.runtime_environment import IRIS_TASK_IMAGE
+
+from .decode_plan import ARMS
 
 HERE = Path(__file__).resolve().parent
 
@@ -60,8 +62,8 @@ bash "$skyrl/cloud/iris/bootstrap_runtime.sh" "$skyrl" "$PWD/.decode-env" "$PWD/
         ),
         resources=ResourceSpec(cpu=116, memory="880GB", disk="1TB", device=gpu_device("GB200", 4)),
         environment=env,
-        replicas=4,
-        coscheduling=CoschedulingConfig(group_by="nvlink.domain", group_sizes=(4,)),
+        replicas=ARMS[arm].hosts,
+        coscheduling=CoschedulingConfig(group_by="nvlink.domain", group_sizes=(ARMS[arm].hosts,)),
         priority_band=job_pb2.PRIORITY_BAND_BATCH,
         max_retries_failure=0,
         max_retries_preemption=0,
@@ -83,7 +85,7 @@ if __name__ == "__main__":
     parser.add_argument("fingerprint", help="Expected SHA-256 of panel.json")
     parser.add_argument("model")
     parser.add_argument("draft")
-    parser.add_argument("arms", nargs="+", choices=["tp1", "tp2", "tp1ds", "tp2ds"])
+    parser.add_argument("arms", nargs="+", choices=tuple(ARMS))
     args = parser.parse_args()
     panel = StoragePath(args.output + "/panel.json").read_bytes()
     assert hashlib.sha256(panel).hexdigest() == args.fingerprint
@@ -91,7 +93,5 @@ if __name__ == "__main__":
     if any(arm.startswith("tp2") for arm in args.arms):
         digest = hashlib.sha256((HERE / "tp2_overlay/grugmoe.py").read_bytes()).hexdigest()
         assert digest == "c7d544db1f1710f5f8ba188c5a1267f506f39aa0fd3f1a45122ae5a284777a73"
-    if "tp1" in args.arms and StoragePath(args.output + "/baseline.json").exists():
-        raise FileExistsError("Use a fresh output directory to record a new baseline")
     for arm in args.arms:
         submit(arm, args)
