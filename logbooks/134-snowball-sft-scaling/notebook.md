@@ -2181,3 +2181,10 @@ leading literal reasoning block into the reasoning field. This compares the
 parser change under corrected termination on both SWE and TB2. The live
 mechanism checks and retry registration were sent over Rhizome before the
 retry. Phase 1 and Phase 2 remain paused outside the diagnostic.
+
+A regional inventory verified the same omission in all five Phase 1 checkpoint
+exports. The Phase 2 September SFT export also lacks `generation_config.json`
+and model EOS IDs. Both the October and September base generation configs
+specify `[128001, 128009]`. The resume fix for future evals is to restore the
+base EOS IDs through serving or versioned export metadata, then retain the
+matched comparison for any reasoning-format changes. [Phase 1 export EOS inventory](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fformat-pilot-v3%2Fexport-eos-inventory.json)
