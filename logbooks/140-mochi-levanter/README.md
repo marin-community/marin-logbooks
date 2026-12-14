@@ -198,6 +198,13 @@ including scrape overshoot. Following the second window, stop new
 requests and let in-flight work finish. The result is
 `capacity-tp1ds2-<run>.json`.
 
+Before load, read only the six counter families on all 16 engines and
+reconcile exactly 2,080 generated tokens from the probes and warm-up.
+The running, waiting and KV gauges use the most recent update from
+each engine. They can be absent until scheduler statistics first arrive.
+Require all nine metrics on all 16 engines from the first load scrape
+through the drain. Treat missing values as a failed measurement.
+
 The [metric calculation](capacity_metrics.py) divides the generation counter
 delta across 16 engines by elapsed monotonic time between scrape midpoints.
 [vLLM counts emitted IDs](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/metrics/stats.py#L464-L475)

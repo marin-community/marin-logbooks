@@ -5,16 +5,34 @@
 
 import asyncio
 import json
+import os
 import random
+import subprocess
+import sys
+import tempfile
 from collections import Counter
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestServer
+from prometheus_client import CollectorRegistry, Gauge, generate_latest, multiprocess
+from prometheus_client import Counter as PrometheusCounter
 
-from .capacity_metrics import METRICS, OUTPUT, Snapshot, check_step, comparison, parse, window
+from .capacity_metrics import (
+    COUNTERS,
+    GAUGES,
+    METRICS,
+    OUTPUT,
+    MetricsSchemaError,
+    Snapshot,
+    check_step,
+    comparison,
+    parse,
+    window,
+)
 from .capacity_worker import ARM, Load, measure, request, tape
 from .diagnostic_worker import server_args
 
@@ -37,7 +55,13 @@ class FakeEndpoint:
         return web.Response(text="ok")
 
     async def metrics(self, _):
-        return web.Response(text=self.text())
+        text = self.text()
+        # No scheduler gauge until real workload. Counters remain present throughout warm-up.
+        if not self.ordinals:
+            text = "\n".join(
+                line for line in text.splitlines() if line.partition("{")[0].removeprefix("vllm:") not in GAUGES
+            )
+        return web.Response(text=text)
 
     async def complete(self, req):
         params = await req.json()
@@ -73,10 +97,63 @@ def expect_value_error(fn, *args):
     raise AssertionError("Expected rejection")
 
 
+def real_collector():
+    """Exercise actual Prometheus multiprocess timestamp semantics in a fresh interpreter."""
+    registry = CollectorRegistry()
+    multiprocess.MultiProcessCollector(registry)
+    labels = ["engine", "model_name"]
+    gauges = [Gauge("vllm:" + name, "test", labels, multiprocess_mode="mostrecent") for name in GAUGES]
+    counters = [PrometheusCounter("vllm:" + name, "test", labels) for name in COUNTERS]
+    for metric in gauges + counters:
+        for rank in range(16):
+            metric.labels(str(rank), "mochi")
+    cold = generate_latest(registry).decode()
+    assert "vllm:num_requests_running{" not in cold
+    values = parse(cold, counters_only=True)
+    assert set(values) == set(COUNTERS.values()) and values["generated"] == (0,) * 16
+    expect_value_error(parse, cold)
+    for g in gauges:
+        for rank in range(15):
+            g.labels(str(rank), "mochi").set(0)
+    partial = generate_latest(registry).decode()
+    expect_value_error(parse, partial)
+    for g in gauges:
+        g.labels("15", "mochi").set(0)
+    warm = generate_latest(registry).decode()
+    assert parse(warm)["running"] == (0,) * 16
+    assert parse(warm)["waiting"] == (0,) * 16 and parse(warm)["kv"] == (0.0,) * 16
+    print("Real multiprocess registry: no unset gauges, 15 ranks rejected, explicit zeros accepted")
+
+
 def checks():
+    with tempfile.TemporaryDirectory() as tmp:
+        # Multiprocess mode must be configured before the first prometheus_client import.
+        env = dict(os.environ, PROMETHEUS_MULTIPROC_DIR=tmp)
+        argv = ["-m", __spec__.name] if __spec__ else [str(Path(__file__).resolve())]
+        subprocess.run([sys.executable, "-B", *argv, "collector"], env=env, check=True)
+
     fixture = FakeEndpoint()
     text = fixture.text()
     expect_value_error(parse, text.split("\n", 1)[1])
+    missing = text.replace("vllm:generation_tokens_total{", "vllm:alternate_generation_count{", 1)
+    try:
+        parse(missing, counters_only=True)
+    except MetricsSchemaError as e:
+        assert "found 15" in str(e) and "vllm:alternate_generation_count" in str(e)
+    else:
+        raise AssertionError("Counter-only bootstrap accepted missing counters")
+    for invalid in [
+        text.replace("mochi", "private-value", 1),
+        text.replace('engine="0"', 'engine="private-value"', 1),
+        text.replace("0.000000000e+00", "private-value", 1),
+    ]:
+        try:
+            parse(invalid)
+        except MetricsSchemaError as e:
+            assert "Series by metric" in str(e) and "private-value" not in str(e)
+        else:
+            raise AssertionError("Schema violation accepted")
+
     expect_value_error(parse, text + text.splitlines()[0] + "\n")
     initial = Snapshot(1.0, 0.1, 85, 0, 0, parse(text), (85, 0, 0, 0), 0)
     fixture.counts[0]["generated"] = 600
@@ -157,5 +234,8 @@ async def integration():
 
 
 if __name__ == "__main__":
-    checks()
-    asyncio.run(integration())
+    if sys.argv[1:] == ["collector"]:
+        real_collector()
+    else:
+        checks()
+        asyncio.run(integration())

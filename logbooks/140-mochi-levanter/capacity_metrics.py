@@ -4,6 +4,7 @@
 """Output-counter windows from a closed-loop standalone serving diagnostic."""
 
 import math
+import re
 import statistics
 from dataclasses import dataclass
 from itertools import pairwise
@@ -41,29 +42,58 @@ class Snapshot:
         return sum(self.values[key])
 
 
-def parse(text):
-    rows = {key: {} for key in METRICS.values()}
-    # Skip detailed histogram families. Their buckets dwarf the counter series.
-    lines = (s for s in text.splitlines() if s.startswith("vllm:") and s.partition("{")[0] in METRICS)
-    for family in text_string_to_metric_families("\n".join(lines) + "\n"):
-        for sample in family.samples:
-            key = METRICS[sample.name]
-            rank = int(sample.labels["engine"])
-            value = sample.value
-            if rank in rows[key] or sample.labels["model_name"] != "mochi" or not math.isfinite(value) or value < 0:
-                raise ValueError("Invalid or duplicate engine metrics")
-            if key == "kv":
-                if value > 1:
-                    raise ValueError("KV fraction above one")
-            else:
-                if not value.is_integer():
-                    raise ValueError("Fractional request or token count")
-                value = int(value)
-            rows[key][rank] = value
+class MetricsSchemaError(ValueError):
+    """A sanitized failure with no samples or label values."""
+
+
+def parse(text, *, counters_only=False):
+    """Require per-rank counters even before the first scheduler gauges have been set."""
+    names = {"vllm:" + name: key for name, key in COUNTERS.items()} if counters_only else METRICS
+    rows = {key: {} for key in names.values()}
+    lines = [line for line in text.splitlines() if line.startswith("vllm:") and line.partition("{")[0] in names]
+
+    def fail(reason):
+        # Include possible renamed metrics without any sample values, Help strings or labels.
+        available = sorted(set(re.findall(r"^vllm:[A-Za-z_:][A-Za-z0-9_:]*(?=[{ ])", text, re.M)))
+        nearby = [
+            n
+            for n in available
+            if any(k in n for k in ("running", "waiting", "kv_cache", "generation", "draft", "preempt"))
+        ]
+        sizes = {key: len(series) for key, series in rows.items()}
+        raise MetricsSchemaError(f"{reason}. Series by metric {sizes}. Related names {nearby[:24]}") from None
+
+    try:
+        samples = [s for f in text_string_to_metric_families("\n".join(lines) + "\n") for s in f.samples]
+    except (ValueError, KeyError, TypeError, IndexError):
+        fail("Malformed Prometheus sample")
     engines = set(range(ENGINE_COUNT))
+    for sample in samples:
+        if sample.name not in names:
+            fail("Unexpected metric name")
+        key = names[sample.name]
+        engine = sample.labels.get("engine", "")
+        if not re.fullmatch(r"[0-9]{1,3}", engine) or int(engine) not in engines:
+            fail(f"Missing or invalid engine label for {key}")
+        rank = int(engine)
+        if sample.labels.get("model_name") != "mochi":
+            fail(f"Missing or unexpected model_name label for {key}")
+        if rank in rows[key]:
+            fail(f"Duplicate engine series for {key}")
+        value = sample.value
+        if not math.isfinite(value) or value < 0:
+            fail(f"Invalid numeric sample for {key}")
+        if key == "kv":
+            if value > 1:
+                fail("KV fraction above one")
+        else:
+            if not value.is_integer():
+                fail(f"Fractional count for {key}")
+            value = int(value)
+        rows[key][rank] = value
     for name, series in rows.items():
         if set(series) != engines:
-            raise ValueError(f"Expected 16 engine series for {name}, found {len(series)}")
+            fail(f"Expected {ENGINE_COUNT} engine series for {name}, found {len(series)}")
     return {k: tuple(series[i] for i in range(ENGINE_COUNT)) for k, series in rows.items()}
 
 

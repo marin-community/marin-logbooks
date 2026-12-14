@@ -15,7 +15,17 @@ from dataclasses import dataclass, field
 import aiohttp
 from rigging.filesystem.storage_path import StoragePath
 
-from .capacity_metrics import ARM_ORDER, BLOCKS, OUTPUT, Snapshot, check_step, comparison, parse, summarize_arm
+from .capacity_metrics import (
+    ARM_ORDER,
+    BLOCKS,
+    OUTPUT,
+    MetricsSchemaError,
+    Snapshot,
+    check_step,
+    comparison,
+    parse,
+    summarize_arm,
+)
 from .decode_worker import ENDPOINT, compare, save
 
 ARM = "tp1ds2"
@@ -74,6 +84,7 @@ class Load:
     errors: int = 0
     active: dict = field(default_factory=dict)
     draining: bool = False
+    metric_error: str | None = None
 
     async def slot(self, client):
         while not self.draining:
@@ -93,12 +104,17 @@ class Load:
             self.done += 1
             self.output += received
 
-    async def snapshot(self, client, arm_start=0):
+    async def snapshot(self, client, arm_start=0, *, counters_only=False):
         start = time.monotonic()
         async with client.get("/metrics", timeout=aiohttp.ClientTimeout(total=10)) as response:
             response.raise_for_status()
             text = await response.text()
         end = time.monotonic()
+        try:
+            values = parse(text, counters_only=counters_only)
+        except MetricsSchemaError as exc:
+            self.metric_error = str(exc)
+            raise
         counts = Counter(self.active.values())
         return Snapshot(
             (start + end) / 2,
@@ -106,16 +122,16 @@ class Load:
             self.sent,
             self.done,
             self.output,
-            parse(text),
+            values,
             tuple(counts[i] for i in range(4)),
             sum(i < arm_start for i in self.active),
         )
 
 
-async def settle(client, load, initial, expected):
+async def settle(client, load, initial, expected, *, counters_only=False):
     async with asyncio.timeout(35):
         while True:
-            snapshot = await load.snapshot(client)
+            snapshot = await load.snapshot(client, counters_only=counters_only)
             check_step(initial, snapshot)
             if snapshot.total("generated") - initial.total("generated") == expected:
                 return snapshot
@@ -133,12 +149,17 @@ async def warmup(client, work, load, alive, reference):
             except (aiohttp.ClientConnectionError, TimeoutError):
                 pass
             await asyncio.sleep(3)
-    initial = await load.snapshot(client)
+    # The multiprocess mostrecent collector omits a gauge until scheduler stats first set it.
+    # These two scrapes only reconcile warm-up counters. The load uses the full schema.
+    initial = await load.snapshot(client, counters_only=True)
     prompts = [p for g in work for p in (g["prompt"], g["prompt"][: max(1, len(g["prompt"]) // 2)])]
     probes = await asyncio.gather(*(request(client, p, 1, 500 + i, True) for i, p in enumerate(prompts)))
     audit = compare(reference, probes)
     await asyncio.gather(*(request(client, g["prompt"], 32, 2000 + i) for i, g in enumerate(work) for _ in range(4)))
-    return audit, await settle(client, load, initial, len(probes) + len(work) * 4 * 32)
+    expected = len(probes) + len(work) * 4 * 32
+    baseline = await settle(client, load, initial, expected, counters_only=True)
+    print("WARMUP_COUNTERS_VERIFIED", expected, flush=True)
+    return audit, baseline
 
 
 async def plateau(client, load, start, concurrency, alive, cadence, min_lead):
@@ -226,6 +247,7 @@ async def run(run_id, alive, output, fingerprint):
             name + "-failed",
             dict(
                 error_type=type(exc).__name__,
+                metric_error=load.metric_error,
                 sent=load.sent,
                 complete=load.done,
                 request_errors=load.errors,
