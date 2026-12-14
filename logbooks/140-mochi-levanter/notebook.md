@@ -1525,3 +1525,82 @@ Eight engines at 192 and twelve at 128 share a total of 1,536 clients,
 512 above the current 1,024. Twelve at 192 would require 2,304 clients.
 The 192-client result is pending at this entry. The diagnostic
 leaves online scheduling unchanged.
+
+## 2026-12-14 12:28 UTC · 192-client serving sensitivity
+
+The [192-client coordinator and worker](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-plain-capacity-1214-04)
+succeeded. One plain TP1 EP16 engine on 16 GB200s generated **5,478.03
+tokens/s** over 127.206 seconds. This is 26.36% above 128 clients.
+Throughput per client fell from 33.87 to 28.53 tokens/s. The
+[three-receipt reproduction](https://github.com/marin-community/marin-logbooks/blob/d1319319389bff88bd8a9acbb839e28cb3b274f8/logbooks/140-mochi-levanter/README.md#check-split-receipts-and-estimate-learner-duty)
+uses [the fine grid](https://github.com/marin-community/marin-logbooks/blob/d1319319389bff88bd8a9acbb839e28cb3b274f8/logbooks/140-mochi-levanter/capacity-fine.patch)
+followed by [the wider client patch](https://github.com/marin-community/marin-logbooks/blob/d1319319389bff88bd8a9acbb839e28cb3b274f8/logbooks/140-mochi-levanter/capacity-wide.patch).
+Both applied to a clean source copy in that order. The private receipt
+SHA-256 was `4d0d98fbeff768be950561790861f563662062f1cb5db50b19f66f0ad290ca8e`.
+The submitted manifest digest was
+`a40193a60b27079667e795d147d4637fa54d60c747fb3c144796ba60de2ee78c`.
+
+### What the window measured
+
+After probes and warm-up the lead-in generated 688,253 tokens in
+146.002 seconds. The sustained window generated 696,837 tokens and
+counted 104,416 replacement prefill tokens. All 16 ranks contributed.
+The 136 completed requests returned 320,695 output tokens. Unreturned
+tokens rose from 497,637 to 873,779. The difference reconciles the
+window exactly. Four consecutive blocks delivered 5,232, 5,615,
+5,367 and 5,706 generated tokens/s. The second-half rate exceeded the
+first by 2.31%. The preceding lead-in and 412.874-second drain are
+outside the sustained timer.
+
+The engine averaged 191.92 running and zero waiting. Peak KV fraction
+on the busiest rank was 15.99%. All 549 requests finished, with
+2,915,879 output tokens matching the generation counter after drain,
+zero errors and zero reported preemptions. The initial greedy check
+matched 31 of 32 reference choices.
+
+**The length mix was still changing.** The number of active requests
+with a 16,384-token cap rose from 91 to 120 of 192 during measurement.
+Their mean was 106.47 slots, or 55.45%. Those responses account for
+67.01% of the fixed panel's output tokens. Slot share and output share
+have different denominators, and request rates can vary by length.
+The lead-in did not demonstrate stable cap residency. This single short
+window cannot establish long-run throughput. The driver cycled through
+one shuffled panel of 128 requests, so some prompts occurred concurrently.
+
+### Equal client counts and the 50% duty target
+
+The [projection code](https://github.com/marin-community/marin-logbooks/blob/d1319319389bff88bd8a9acbb839e28cb3b274f8/logbooks/140-mochi-levanter/capacity_report.py)
+holds 64 learner GPUs and the 19 warm control updates fixed, charges
+each 16-GPU replica, and assumes linear scaling. A useful token is a
+generated token that contributes to trained loss. Synchronization
+pauses generation for the full measured duration. GPU-hour figures
+charge all learner and inference devices.
+
+| Replicas × clients | Total clients | Projected output tokens/s | Duty at 100% / 90% / 80% useful | Trained tokens/GPU-hour at 100% |
+| --- | ---: | ---: | ---: | ---: |
+| 8 × 192 | 1,536 | 43,824 | 39.05% / 35.64% / 32.13% | 708,174 |
+| 12 × 128 | 1,536 | 52,023 | 45.19% / 41.33% / 37.35% | 614,608 |
+| 12 × 192 | 2,304 | 65,736 | 54.80% / 50.29% / 45.61% | 745,215 |
+
+At 1,536 clients the twelve-engine layout projects 18.71% more
+aggregate output than eight engines. At 100% useful output the extra
+rack costs 13.21% in trained tokens per GPU-hour. Both layouts miss
+50% duty even at 100% useful output. Both need 512 more simultaneous
+clients than the current 1,024.
+
+At 2,304 clients, twelve engines would need 89.37% useful output to
+reach 50% duty at the original 95.007 seconds of synchronization.
+At 90% useful, only 3.117 seconds remain across 19 updates, or
+**164 ms per update**. Increasing synchronization time by 25% to
+118.759 seconds raises the minimum useful fraction to 94.44% and
+reduces the 90% case to **48.15% duty**. This charges the longer pause
+both in generation time and in the floor excluding wait. All 36
+combinations of three client counts, two fleet sizes, three useful
+fractions and two sync durations matched an independent calculation.
+
+The 2,304-client scenario exceeds the current budget by 1,280 clients.
+The experiment changed neither admission nor policy-age rules. It
+measured one serving engine with forced lengths and no policy updates.
+The four-rack target remains unverified. A capacity decision would
+need a longer stable mix and actual accounting for useful tokens and
+sync pauses. There is no learning or quality result from this probe.
