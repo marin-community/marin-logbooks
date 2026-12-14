@@ -159,3 +159,16 @@ python "$L/check_lean.py" "$NEW_RENDERED_LAUNCH"
 ```
 
 Cumulative usage through 16:00 UTC was 296.6 allocated GB200-hours including learner replay and failed starts. The two incomplete screens account for 278.7. Allow roughly another 500–700 GB200-hours beyond the original forecast for the two retries.
+
+### 2026-12-14 16:16 UTC — Test restart across the combined branches
+
+A CPU restart test failed after committing the latest checkpoint marker. The [Big Mochi change](https://github.com/marin-community/marin-logbooks/commit/311dc8a2385ad71e17959630eb78342e82735889) requires the committed step to keep cleanup from counting unfinished checkpoints. The Levanter driver in #13398 still called the earlier signature. This combination would fail at the first scheduled mixed-task save. The [integration fix](https://github.com/marin-community/marin-logbooks/commit/81ac81ae41ec0622058b14fd893fd4b47405273b) passes that step and updates the restart test to use current prompt inputs. Save frequency and retention stay the same.
+
+In the SkyRL CPU environment, all 16 tests passed. A fake learner tests pending prompt regeneration, reuse of committed responses with their original policy versions, marker write failure and rejection of a changed queue or learner digest. This checks the driver. Native sharded state still needs a check on the mixed run.
+
+```bash
+cd vendor/skyrl
+pytest -c pyproject.toml -n 0 -q ../../experiments/post_training/mochi_levanter/test_restart.py skyrl-train/tests/test_rollout_buffer.py
+```
+
+For [learning comparisons](panel.py) use the same 100 tasks and equal weights for the five families. Compare observed changes and changes at the smaller of the two token counts at each assessment. Interpolate linearly between measured scores, report the interpolation weights and avoid extrapolation. Resample tasks within family 10,000 times, keeping each task together across arms and assessments. Report the 95% interval conditional on these runs, plus a separate range allowing each missing score to lie anywhere in [0, 1]. Neither estimates variation across training seeds. Count allocated GPU time for the entire job, including setup and evaluation. The two diagnostic screens have reached updates 11 and 7. At 16:14 UTC cumulative use including replay and failed starts was 387.7 GB200-hours.
