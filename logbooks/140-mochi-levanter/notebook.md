@@ -915,3 +915,42 @@ reports only uniform-batch or uniform single-token decode support here.
 [ShortConv](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/attention/backends/short_conv_attn.py#L50)
 inherits [uniform-batch support](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/attention/backends/mamba_attn.py#L93).
 Configuration alone cannot enable either mechanism in these layouts.
+
+## 2026-12-14 10:30 UTC · Decoder profiler failure and plain EP8 budget
+
+The `profile-tp1-01` worker in `mochi-decode-profile-tp1-1214-01`
+failed at 10:21:21 UTC. The reducer found 30 forward spans where it
+expected ten. There is no usable kernel-share result. The first
+[reducer](https://github.com/marin-community/marin-logbooks/blob/fa36e707c019a3ab051a1f71dc3c811b90fbf8e8/logbooks/140-mochi-levanter/profile_math.py)
+selected by name across all categories. The Kineto revision pinned by
+PyTorch 2.11 [distinguishes CPU and GPU markers](https://github.com/pytorch/kineto/blob/7a731b6ae01cfc2b1fc75d83a91f84e682e43fd7/libkineto/src/ActivityType.cpp#L22-L23)
+and [projects the same name onto GPU streams](https://github.com/pytorch/kineto/blob/7a731b6ae01cfc2b1fc75d83a91f84e682e43fd7/libkineto/src/CuptiActivityProfiler.cpp#L497-L529).
+Ten host calls with two projections each reproduce the observed count.
+The temporary trace was discarded, so the actual category split remains unknown.
+
+The [revised TP1 and TP2 profiler](https://github.com/marin-community/marin-logbooks/blob/3b67525ccd9f8f328809fe727ac5f1779179448e/logbooks/140-mochi-levanter/README.md#profile-tp1-or-tp2)
+counts categories, requires ten host forwards and identifies sampler
+launches by host annotations. It retains the middle six steps and the
+same device, rank, graph and sampling checks. CPU tests reproduced
+the 30-marker case, including an unrelated kernel overlapping a GPU
+sampler projection. They rejected nine or eleven host calls, GPU-only
+markers and an extra device. The real CPU trace used PyTorch 2.14 and
+synthetic GPU events. CUDA qualification remains open. Revision 02
+manifest SHA-256 `e84caac7099208084fc1dec8dc5a4c667b0a4fc1e67121b3595eb00502072270`.
+
+The [plain EP8 arm](https://github.com/marin-community/marin-logbooks/blob/3b67525ccd9f8f328809fe727ac5f1779179448e/logbooks/140-mochi-levanter/README.md#plain-ep8)
+launched as `mochi-decode-tp1ep8-1214-03` at 10:25:37 UTC. The
+coordinator is unchanged. The submitted worker supersedes the 10:21
+worker pin with SHA-256
+`6f7770d2d8dc96f7fa57509c96b0106460ec5c43597ffd02c107a2429121dddc`.
+Only plain TP1 EP8 raises GPU memory utilization from 0.90 to 0.97.
+The parameterized commands matched all ten arm configurations after
+normalizing the launcher path.
+
+TP1 DP16 startup reported 70.62 GiB for 960,019 KV tokens on a
+184.30 GiB GPU at 0.90. Linear scaling gives 19.28 GiB for one
+262,144-token context. Halving EP adds 24 experts per rank per layer,
+or 48 × 24 × 3 × 3,072² × 2 bytes = 60.75 GiB of BF16 weights.
+If other allocations stay constant, this leaves 9.87 GiB at 0.90
+or 22.77 GiB at 0.97. These are planning estimates. EP8 capacity,
+graph overhead and room for speculation need separate measurements.
