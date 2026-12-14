@@ -1423,3 +1423,105 @@ private stage after normalizing the wrapper path. All six CPU loopback
 combinations passed for TP1 and DS2 at 85, 128 and the combined ramp,
 including the graph-size and argument checks. The 128-client GPU
 result is pending at this entry.
+
+## 2026-12-14 12:03 UTC · One-engine capacity with continuous replacement
+
+The [128-client job](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-plain-capacity-1214-01)
+and [85-client job](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-plain-capacity-1214-02)
+each ran a separate plain TP1 EP16 engine on 16 GB200s with the fine
+capture grid. Both used the same shuffled 128-request tape, fixed
+lengths and HTTP seeds. Each client requested another item as soon as
+its current response completed. The workload did not collect rollout
+log probabilities or routes, install policies, or train.
+
+The [receipt checker](https://github.com/marin-community/marin-logbooks/blob/f0ec4ee93afce2c2abdbdc14da53d28fd2ed2393/logbooks/140-mochi-levanter/capacity_report.py)
+checks each window on its own timeline. Divide the total generated
+counter delta on all 16 DP ranks by seconds between scrape midpoints.
+Include replacement prefills, waiting and partial responses. Exclude
+compilation, probes, warm-up, lead-in and final drain. Each measurement
+starts after the lead-in has admitted 128 requests, spent at least 120
+seconds and generated at least 684,645 tokens. It ends at the first
+qualifying scrape after another 684,645 tokens. Blocks are consecutive
+slices of this same window and share long-running requests.
+
+Both coordinators and GPU workers succeeded. The
+[fine-grid setup](https://github.com/marin-community/marin-logbooks/blob/70f8ee5febc2df8428069fdbca2837f4207d8700/logbooks/140-mochi-levanter/README.md#measure-steady-output-with-partial-responses)
+used manifest SHA-256
+`9d3928442aefcaba08fa95abba5563648ba7cf08f877ff8916d6e7a146f72d21`.
+Both windows verified order digest
+`a705fa9b55761be862787cd5782e1d6a7a31b4eced32385d30548e9f46dc3ae6`
+and matched 32 of 32 initial greedy probes.
+
+| Plain TP1, one engine | 128 clients | 85 clients |
+| --- | ---: | ---: |
+| Lead-in (s) | 177.887 | 232.433 |
+| Sustained window (s) | 159.180 | 213.743 |
+| Generated tokens | 690,081 | 687,832 |
+| Generated tokens/s | **4,335.24** | **3,218.03** |
+| Generated tokens/s/client | 33.87 | 37.86 |
+| Replacement prefill tokens | 78,381 | 55,820 |
+| HTTP completions in window | 101 | 70 |
+| Four successive block rates (tokens/s) | 4,244 / 4,264 / 4,475 / 4,366 | 3,187 / 3,158 / 3,276 / 3,252 |
+| Second-half rate / first-half rate | 1.039 | 1.029 |
+| Mean running / waiting | 127.95 / 0 | 84.98 / 0 |
+| Mean slots assigned 16,384 output tokens | 83.42 | 64.25 |
+| Busiest observed rank KV fraction | 13.24% | 12.09% |
+| Final drain (s) | 377.760 | 324.173 |
+| Full load requests after drain | 426 | 322 |
+| Full load generated tokens after drain | 2,252,311 | 1,728,529 |
+
+All 16 ranks emitted tokens and no request errors or preemptions
+were recorded. HTTP completions alone omit tokens on unfinished
+responses. At 128, completed responses in the measured window returned
+260,549 tokens. Unreturned output rose from 456,963 to 886,495,
+so 260,549 + 886,495 − 456,963 = 690,081. At 85 the corresponding
+identity is 216,285 + 913,121 − 441,574 = 687,832. Complete HTTP
+output and generation counters matched exactly after each drain.
+
+The 128-client engine generated 34.72% more tokens per second and
+fewer per client. The share of clients with cap-length work differed
+between the windows. One allocation per arm and four dependent blocks
+leave length mix, timing drift and placement confounded.
+
+### What the rates imply under an optimistic duty model
+
+The 64+128 control trained 25,971,596 loss tokens across updates 2–20.
+Hold its learner update time at 268.555 seconds and its synchronization
+pauses at 95.007 seconds. Time excluding evaluation and waiting was
+454.587 seconds. Assume linear fleet scaling, uniform loading, every
+generated token useful and full overlap outside sync. Divide the learner
+time by the larger of 454.587 seconds and sync plus token generation
+time. Count all learner and inference GPUs in the GPU-hour denominator.
+
+| Hypothetical fleet | Total clients | Projected generated tokens/s | Duty at 100% / 90% / 80% useful | Trained tokens/GPU-hour at 100% |
+| --- | ---: | ---: | ---: | ---: |
+| 8 × 128 | 1,024 | 34,682 | 31.82% / 28.97% / 26.05% | 577,072 |
+| 12 × 85 | 1,020 | 38,616 | 34.99% / 31.88% / 28.70% | 475,826 |
+| 12 × 128 | 1,536 | 52,023 | 45.19% / 41.33% / 37.35% | 614,608 |
+
+At roughly equal client counts, twelve engines project 11.34% more
+aggregate output than eight, but about 17.54% fewer trained tokens per
+GPU-hour when the extra rack is charged. Neither measured per-engine
+rate reaches 4,895 useful tokens/s, the minimum for 50% learner duty
+with twelve engines under these assumptions. The third row also needs
+512 more slots than the current budget. Group completion, policy lag,
+true stopping, rejected samples, route capture and re-prefill can
+change both the useful fraction and the rates. No multi-engine online
+duty improvement was measured.
+
+### 192-client sensitivity in progress
+
+The [192-client overlay](https://github.com/marin-community/marin-logbooks/blob/f0ec4ee93afce2c2abdbdc14da53d28fd2ed2393/logbooks/140-mochi-levanter/README.md#stage-the-192-client-sensitivity)
+builds on the plain TP1 fine-grid capacity patch. It adds `192` as
+a single-window option and increases the client socket limit from
+160 to 224 for measurement and validation. The wider manifest SHA-256
+is `a40193a60b27079667e795d147d4637fa54d60c747fb3c144796ba60de2ee78c`.
+The [plain TP1 run](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-plain-capacity-1214-04)
+was submitted at 12:02:26 UTC. All eight CPU loopback
+combinations passed. The receipt checker rejected twelve corrupted
+versions of the 128-client result.
+
+Eight engines at 192 and twelve at 128 share a total of 1,536 clients,
+512 above the current 1,024. Twelve at 192 would require 2,304 clients.
+The 192-client result is pending at this entry. The diagnostic
+leaves online scheduling unchanged.
