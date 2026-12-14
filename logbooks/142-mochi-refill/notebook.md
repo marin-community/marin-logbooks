@@ -554,3 +554,16 @@ python "$L/replay.py" "$TRACE" --mix mixed --seeds 3 --updates 24 --machine-slot
 ```
 
 Use this as a stress scenario. The historical machine timings include pauses from a different rollout policy. The four-update checks will use measured grades, timing and live concurrency. Keep all live settings unchanged.
+
+### 2026-12-14 20:42 UTC — Check the time left for evaluation and saves
+
+**The ten-rack run may be limited by drain time.** These [54 CPU cases](evidence/drains.csv) use [e6ba44c](https://github.com/marin-community/marin-logbooks/tree/e6ba44cd5dabe929b2976a5ed933c484162bb759) and the command above. All 54 match the no-pause trajectories exactly through the first 12 training updates. The table takes the mean of the three seeds with learner time 20 s on three racks and 65 s on ten. The first drain shifts the training schedule, so its duration and the no-pause total do not add directly.
+
+| Racks | Limit | Through 24 without pauses, h | Drain after 12, h | Drain after 24, h | Through final drain, h |
+|---|---:|---:|---:|---:|---:|
+| 1 + 2 | 8 | 3.02 | 0.95 | 1.12 | 4.75 |
+| 1 + 2 | 16 | 2.54 | 0.98 | 1.06 | 4.36 |
+| 1 + 9 | 8 | 8.48 | 2.91 | 2.87 | 12.28 |
+| 1 + 9 | 16 | 8.23 | 2.70 | 2.63 | 11.65 |
+
+At limit 16 the larger layout enters the first drain with about 1,304 responses active, including those already waiting for a machine. Total time ranges from 11.25 to 11.86 hours across seeds, or 7,200–7,591 GB200-hours before the other costs. A 12-hour job would have very little room for startup, evaluation itself, checkpoints and teardown. The [historical timings](traces.py) include waits from older runs. Recompute with live 1 + 2 durations before deciding on 1 + 9. The three-rack mixed test has room for the diagnostic under its ten-hour limit. All 46 analysis and scheduling tests passed.
