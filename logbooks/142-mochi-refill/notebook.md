@@ -703,3 +703,12 @@ The second centered age 16 launch exhausted its 1,800 s upload timeout at 21:46 
 The centered age 8 run passed update 27. It is the last allocation in this study. There will be no retry, mixed run or ten-rack qualification. Leave those layouts as dry plans. The earlier CalibForge timing replay is a sensitivity check. Without worker times and drains measured on the mixed recipe, we cannot predict whether the larger run fits its actual limit. There is no four-update check, no mixed checkpoint and no full-layout sync or pilot signoff here.
 
 [The matched panel](panel.py) now accepts the two plain runs and a centered low limit. It estimates the low-limit centering contrast. It omits the missing centered age comparison and the interaction. [Tests](test_panel.py) reject a mismatched third arm and check that those estimates are absent. The local suite passed all 57 cases.
+
+### 2026-12-14 22:10 UTC — Check how much the prompt selection matters
+
+The rolling buffer selects different rows from the same source order. [Match by family and row ID](matched_prompts.py) after excluding the first update of each run. For each arm divide the tokens on shared prompts by the **entire** warm train time. Do the same for the exclusive prompts. These rates sum to the original speed. Also compare normally graded tokens with nonzero advantage per shared prompt. This describes the selected data and retains the cost of expiry and retries. Conditioning on what trained cannot isolate an effect on learning. The local suite passed 58 tests.
+
+```bash
+python -m logbooks.142-mochi-refill.matched_prompts --steps 32 \
+  --arm plain8 "$LOW" --arm plain16 "$HIGH" --arm center8 "$CENTER_LOW"
+```
