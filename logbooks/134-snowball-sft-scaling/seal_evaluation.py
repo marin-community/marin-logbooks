@@ -12,9 +12,11 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import cast
 
 from botocore.exceptions import ClientError
+from evaluate import EOS_RECORDS, EOS_TB_TASKS, eos_tb_policy, phase1_spec
 from iris.client.client import iris_ctx
 from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.harbor.driver_config import HarborErrorTaxonomy, harbor_runtime_command, harbor_runtime_descriptor
@@ -68,11 +70,12 @@ def read_seal(path: StoragePath) -> VersionedBytes | None:
         raise
 
 
-def seal(traces: int, *, inspect_only: bool) -> bool:
+def seal(traces: int, *, inspect_only: bool, repaired_runtime: str | None = None) -> bool:
     configure_coreweave_s3()
-    if harbor_runtime_descriptor() != RUNTIME:
+    if repaired_runtime is None and harbor_runtime_descriptor() != RUNTIME:
         raise ValueError("Seal from the frozen v7 workspace")
-    records = StoragePath(RECORDS)
+    records = StoragePath(EOS_RECORDS if repaired_runtime else RECORDS)
+    runtime = repaired_runtime or RUNTIME
     destination = records / f"seals-v1/n{traces}.json"
     pointer = conditional_object(str(destination))
     existing = read_seal(destination)
@@ -84,23 +87,28 @@ def seal(traces: int, *, inspect_only: bool) -> bool:
     cohorts = json.loads((ROOT / "cohorts.json").read_text())
     pins = json.loads((ROOT / "task-pins.json").read_text())
     eval_pins = json.loads((ROOT / "eval-pins.json").read_text())
-    batch = prepare_evaluation_batch(
-        LaunchSpec(
-            model=load_model_config(ROOT / f"model-n{traces}.yaml"),
-            evals=tuple(HarborDefinition(name=name, config_path=ROOT / f"harbor/{name}.yaml") for name in cohorts),
-            platform=Platform.GPU,
-            accelerator="H100x8",
-            limit=None,
-            records_prefix=RECORDS,
-            submission_cluster="cw-rno2a",
-            federated_cluster="cw-rno2a",
-            priority_band=priority_band_value("batch" if traces else "interactive"),
-            max_concurrent=1,
-            instances=1,
-            seed=134,
-            run_id=f"sftscale134-n{traces}-v1",
+    if repaired_runtime:
+        cohorts["tb2"] = list(EOS_TB_TASKS)
+        with TemporaryDirectory(prefix="sftscale134-seal-") as directory:
+            batch = prepare_evaluation_batch(phase1_spec(traces, repaired_tb=eos_tb_policy(Path(directory))))
+    else:
+        batch = prepare_evaluation_batch(
+            LaunchSpec(
+                model=load_model_config(ROOT / f"model-n{traces}.yaml"),
+                evals=tuple(HarborDefinition(name=name, config_path=ROOT / f"harbor/{name}.yaml") for name in cohorts),
+                platform=Platform.GPU,
+                accelerator="H100x8",
+                limit=None,
+                records_prefix=RECORDS,
+                submission_cluster="cw-rno2a",
+                federated_cluster="cw-rno2a",
+                priority_band=priority_band_value("batch" if traces else "interactive"),
+                max_concurrent=1,
+                instances=1,
+                seed=134,
+                run_id=f"sftscale134-n{traces}-v1",
+            )
         )
-    )
     coverage = {}
     rows = []
     for evaluation in batch.evaluations:
@@ -108,7 +116,13 @@ def seal(traces: int, *, inspect_only: bool) -> bool:
         executor = cast(HarborExecutor, evaluation.executor)
         result_root = StoragePath(evaluation.identity.output_dir)
         assigned = TRIALS * len(cohorts[benchmark])
-        locks = list((result_root / "harbor_jobs/*/lock.json").glob())
+        if repaired_runtime:
+            pattern = f"sftscale134-n{traces}-eos-v1-{benchmark}-*/results/harbor_jobs/*/lock.json"
+            locks = list((records / pattern).glob())
+            if locks:
+                result_root = locks[0].parent.parent.parent
+        else:
+            locks = list((result_root / "harbor_jobs/*/lock.json").glob())
         if not locks:
             coverage[benchmark] = {"assigned": assigned, "scored": 0, "state": "not_started"}
             continue
@@ -116,7 +130,8 @@ def seal(traces: int, *, inspect_only: bool) -> bool:
             raise ValueError(f"Expected one Harbor lock for n{traces}/{benchmark}: {locks}")
         lock_path = locks[0]
         job = lock_path.parent
-        validate_harbor_resume_root(str(result_root), executor.resume_identity)
+        identity = executor.resume_identity.model_copy(update={"evaluator_identity": runtime})
+        validate_harbor_resume_root(str(result_root), identity)
         lock_bytes = lock_path.read_bytes()
         expected_hash = {t["task_id"]: t["content_hash"].removeprefix("sha256:") for t in pins[benchmark]["tasks"]}
         found_pins = Counter(
@@ -194,7 +209,7 @@ def seal(traces: int, *, inspect_only: bool) -> bool:
     if eligible and not inspect_only:
         payload = {
             "traces": traces,
-            "runtime": RUNTIME,
+            "runtime": runtime,
             "min_coverage": 0.9,
             "sealed_at": datetime.now(UTC).isoformat(),
             "first_pass_finished_before": BASELINE_END.isoformat() if traces == 0 else None,
@@ -215,13 +230,16 @@ def seal(traces: int, *, inspect_only: bool) -> bool:
     return eligible
 
 
-def watch() -> None:
+def watch(repaired_runtime: str | None = None) -> None:
     """Inspect BATCH evaluations in-region and seal each eligible model once."""
     configure_coreweave_s3()
     ctx = iris_ctx()
     assert ctx.job_id is not None and ctx.client is not None
-    records = StoragePath(RECORDS)
+    records = StoragePath(EOS_RECORDS if repaired_runtime else RECORDS)
     cohorts = json.loads((ROOT / "cohorts.json").read_text())
+    version = "eos-v1" if repaired_runtime else "v1"
+    if repaired_runtime:
+        cohorts["tb2"] = list(EOS_TB_TASKS)
     remaining = set(POSITIVE_SIZES)
     unsealed = []
     observed: dict[int, dict[str, int]] = {}
@@ -243,11 +261,13 @@ def watch() -> None:
                 remaining.remove(traces)
                 continue
             counts = {
-                name: len((records / f"sftscale134-n{traces}-v1-{name}-*/results/harbor_jobs/*/*/result.json").glob())
+                name: len(
+                    (records / f"sftscale134-n{traces}-{version}-{name}-*/results/harbor_jobs/*/*/result.json").glob()
+                )
                 for name in cohorts
             }
             root = f"/{ctx.job_id.user}/sftscale134-eval-n{traces}"
-            live = any(f"{root}-{suffix}-v1" in active for suffix in ("batch", "controls"))
+            live = any(f"{root}-{suffix}" in active for suffix in (f"batch-{version}", "controls-v1"))
             print(
                 json.dumps(
                     {"observed_at": datetime.now(UTC).isoformat(), "traces": traces, "live": live, "results": counts}
@@ -255,13 +275,13 @@ def watch() -> None:
                 flush=True,
             )
             candidate = sum(counts.values()) * 10 >= sum(map(len, cohorts.values())) * TRIALS * 9
-            if (candidate or not live) and seal(traces, inspect_only=False):
+            if (candidate or not live) and seal(traces, inspect_only=False, repaired_runtime=repaired_runtime):
                 remaining.remove(traces)
             elif not live:
                 remaining.remove(traces)
                 unsealed.append(traces)
             elif not candidate and counts != observed.get(traces):
-                seal(traces, inspect_only=True)
+                seal(traces, inspect_only=True, repaired_runtime=repaired_runtime)
                 observed[traces] = counts
         if remaining:
             time.sleep(INSPECTION_SECONDS)
@@ -275,8 +295,9 @@ if __name__ == "__main__":
     mode.add_argument("--traces", type=int, choices=(0, *POSITIVE_SIZES))
     mode.add_argument("--watch", action="store_true")
     parser.add_argument("--inspect-only", action="store_true")
+    parser.add_argument("--repaired-runtime")
     args = parser.parse_args()
     if args.watch:
-        watch()
+        watch(args.repaired_runtime)
     else:
-        seal(args.traces, inspect_only=args.inspect_only)
+        seal(args.traces, inspect_only=args.inspect_only, repaired_runtime=args.repaired_runtime)

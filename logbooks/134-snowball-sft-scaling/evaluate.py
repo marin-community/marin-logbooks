@@ -31,21 +31,22 @@ from experiments.evaluation.launch import LaunchSpec, prepare_evaluation_batch, 
 ROOT = Path(__file__).parent
 RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals"
 EOS_RECORDS = f"{RECORDS}-eos-v1"
+EOS_TB_TASKS = ("largest-eigenval", "regex-chess")
 
 
-def evaluate(traces: int, *, repaired_tb: Path | None = None) -> None:
-    configure_coreweave_s3()
+def eos_tb_policy(directory: Path) -> Path:
+    tb = yaml.safe_load((ROOT / "harbor/tb2.yaml").read_text())
+    tb["datasets"][0]["task_names"] = list(EOS_TB_TASKS)
+    selection = directory / "tb2-eos.yaml"
+    selection.write_text(yaml.safe_dump(tb, sort_keys=False))
+    return selection
+
+
+def phase1_spec(traces: int, *, repaired_tb: Path | None = None) -> LaunchSpec:
     repaired = repaired_tb is not None
     model = load_model_config(ROOT / f"model-n{traces}.yaml")
-    records = EOS_RECORDS if repaired else RECORDS
-    if repaired:
-        check_eos_metadata(model)
-        model = stage_export(model)
-        subprocess.run(harbor_runtime_command(ROOT / "freeze_cohorts.py", "--check-subset", repaired_tb), check=True)
-    else:
-        subprocess.run(harbor_runtime_command(ROOT / "freeze_cohorts.py", "--check"), check=True)
-    spec = LaunchSpec(
-        model=model,
+    return LaunchSpec(
+        model=stage_export(model) if repaired else model,
         evals=tuple(
             HarborDefinition(
                 name=name,
@@ -56,7 +57,7 @@ def evaluate(traces: int, *, repaired_tb: Path | None = None) -> None:
         platform=Platform.GPU,
         accelerator="H100x8",
         limit=None,
-        records_prefix=records,
+        records_prefix=EOS_RECORDS if repaired else RECORDS,
         submission_cluster="cw-rno2a",
         federated_cluster="cw-rno2a",
         priority_band=priority_band_value("batch" if repaired else "interactive"),
@@ -67,6 +68,17 @@ def evaluate(traces: int, *, repaired_tb: Path | None = None) -> None:
         description="Snowball within-size SFT scaling; frozen Terminus-2 and three trials per task",
         tags=JobTags(category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"),
     )
+
+
+def evaluate(traces: int, *, repaired_tb: Path | None = None) -> None:
+    configure_coreweave_s3()
+    spec = phase1_spec(traces, repaired_tb=repaired_tb)
+    records = EOS_RECORDS if repaired_tb is not None else RECORDS
+    if repaired_tb is not None:
+        check_eos_metadata(spec.model)
+        subprocess.run(harbor_runtime_command(ROOT / "freeze_cohorts.py", "--check-subset", repaired_tb), check=True)
+    else:
+        subprocess.run(harbor_runtime_command(ROOT / "freeze_cohorts.py", "--check"), check=True)
     # Terminus-2 makes model requests from the Iris coordinator.
     batch = prepare_evaluation_batch(spec)
     batch = replace(
@@ -76,7 +88,11 @@ def evaluate(traces: int, *, repaired_tb: Path | None = None) -> None:
     for name in batch.secret_env:
         require_secret(name)
     socket.getaddrinfo(urlsplit(DAYTONA_API_URL).hostname, 443, type=socket.SOCK_STREAM)
-    probe = partial(verify_eos, model, StoragePath(records) / f"probes/n{traces}.json") if repaired else None
+    probe = (
+        partial(verify_eos, spec.model, StoragePath(records) / f"probes/n{traces}.json")
+        if repaired_tb is not None
+        else None
+    )
     run_evaluation_group(batch, candidate_preflight=probe)
     receipt = {
         "traces": traces,
@@ -96,10 +112,6 @@ if __name__ == "__main__":
         if args.traces == 0:
             parser.error("Use the existing first-pass n0 seal")
         with TemporaryDirectory(prefix="sftscale134-tb2-") as directory:
-            tb = yaml.safe_load((ROOT / "harbor/tb2.yaml").read_text())
-            tb["datasets"][0]["task_names"] = ["largest-eigenval", "regex-chess"]
-            selection = Path(directory) / "tb2-eos.yaml"
-            selection.write_text(yaml.safe_dump(tb, sort_keys=False))
-            evaluate(args.traces, repaired_tb=selection)
+            evaluate(args.traces, repaired_tb=eos_tb_policy(Path(directory)))
     else:
         evaluate(args.traces)
