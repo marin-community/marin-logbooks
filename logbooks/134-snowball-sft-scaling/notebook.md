@@ -2137,3 +2137,47 @@ check also confirmed that only the enabled stop-finished arm normalizes the
 prefix, its history contains the action JSON, the option is never forwarded
 to vLLM, and length-truncated responses retain their original text and error
 behavior.
+
+### 2026-12-14 11:07 UTC — Confirm the export dropped the end-of-turn stop ID
+
+The first available provider logs from the live v2 SWE pilot had eight
+responses with a closed literal `<think>` prefix, a complete Terminus-2
+action object and a literal-looking `<|eot_id|>` immediately after the
+object. Four ran to the 16,384-token cap. Their trailing text had roughly
+40,000–59,000 characters at the per-arm medians. The other four finished
+with reason `stop` and had only the 10-character end marker after the
+object. That suffix prevented the strict JSON-only prefix normalization
+from activating. The literal reasoning prefix can add parser noise, while
+generation continuing after the completed action consumes the token budget.
+
+The actual 94,334-trace cache uses a single special token at assistant turn
+end. The first three cache rows ended all 16, 21 and 17 assistant loss spans
+with ID **128009**. The training, base and exported tokenizers all encode
+`<|eot_id|>` as this same special ID. The staged base model's
+`generation_config.json` specifies EOS IDs **[128001, 128009]**. The n94334
+export omits that file and its model `config.json` supplies no EOS ID.
+Its tokenizer config declares `<|end_of_text|>` (128001) as EOS. The
+custom export path writes a model config and copies tokenizer support files
+without carrying over the base generation config. This is an export/serving
+termination defect. The cache evidence does not call for retokenizing EOT.
+[Cache IDs and assistant masks](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fformat-pilot-v2%2Feot-cache-audit.json)
+
+On one saved prompt from each Astropy task, explicit stop ID 128009 stopped
+both live n94334 responses with that exact stop reason, at 207 and 332
+output tokens in 3.6 and 4.6 seconds. A stop-string probe also terminated
+at the marker. Both stop mechanisms produced a complete action object on
+one of the two prompts. The other prompt exposes a remaining format or
+policy-quality problem. The probe used fixed sampling seed 134; its requests
+are a mechanism check against the published model endpoint, without claiming
+task success or a paired score improvement against the earlier pilot draws.
+[vLLM sampling parameters](https://docs.vllm.ai/en/stable/api/vllm/sampling_params/) · [Live stop checks](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fformat-pilot-v2%2Flive-stop-mechanisms-swe-v1.json)
+
+Stopped v2 once its strict prefix-only treatment had exposed the missing EOS
+configuration and the direct checks were complete. Registered and submitted
+v3 at 11:07:07 UTC, from source `0903485279`, with the same checkpoint,
+four tasks and eight total trials. Both arms now explicitly request the
+base EOS IDs as serving stop token IDs. One arm additionally moves the
+leading literal reasoning block into the reasoning field. This compares the
+parser change under corrected termination on both SWE and TB2. The live
+mechanism checks and retry registration were sent over Rhizome before the
+retry. Phase 1 and Phase 2 remain paused outside the diagnostic.
