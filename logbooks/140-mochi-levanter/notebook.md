@@ -2121,3 +2121,21 @@ All seven source files governing leases, age, training and event
 accounting matched both measured source manifests. The offline reader
 rejected 13 altered inputs per arm, including duplicate calls, mixed
 executions, invalid sizes, changed ages and incomplete intermediate batches.
+
+## December 14 · Frozen validation restart and precision comparison
+
+Validation 02 stopped during startup on one of four hosts before its
+vLLM pin confirmation. Three hosts had verified the runtime. The
+original filter hid the failed host's cause. No samples were taken.
+For attempt 03, run the source checks with the isolated serving Python,
+report preflight diagnostics and filter both vLLM output streams.
+Keep the panel, seeds, score thresholds and routing checks unchanged.
+
+The [prior FP8 comparison](https://github.com/marin-community/vllm/pull/136)
+used 64 sessions with a different workload. Test whether its mixed
+expert recipe helps with 192 continuously replaced requests, action
+scores and routes. The regional CPU preflight found the pinned wheel.
+The [matched comparison](README.md#compare-bf16-and-block-fp8-for-generation)
+uses a fresh BF16 control on the same build. Treat throughput as
+exploratory until we can verify log probabilities under load, publish
+updated weights with fresh scales and compare learning.

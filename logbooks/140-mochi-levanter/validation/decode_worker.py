@@ -255,10 +255,10 @@ def reconcile(receipts, counters, seqs):
 def status_only(stream):
     # Server exception payloads and HTTP validation errors can contain full prompts.
     for line in stream:
-        if line.startswith(b"VLLM_PIN "):
-            print("VLLM_PIN verified", flush=True)
-        elif error := re.search(
-            rb"\b(RuntimeError|ValueError|TypeError|AssertionError|ImportError|OSError|OutOfMemoryError|KeyError|AttributeError|ModuleNotFoundError):",
+        if error := re.search(
+            rb"\b(RuntimeError|ValueError|TypeError|AssertionError|ImportError|OSError|OutOfMemoryError|"
+            rb"KeyError|AttributeError|ModuleNotFoundError|FileNotFoundError|PermissionError|ValidationError|"
+            rb"NotImplementedError|SyntaxError|TimeoutError):",
             line,
         ):
             print("VLLM_ERROR", error.group(1).decode("ascii"), flush=True)
@@ -297,7 +297,6 @@ def serve(run, output, model, draft):
                     env={**os.environ, **launch.subprocess_env, "MOCHI_BURST_DIR": tmp},
                     start_new_session=True,
                     stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
                 )
                 reader = threading.Thread(target=status_only, args=(proc.stdout,), daemon=True)
                 reader.start()

@@ -7,8 +7,10 @@ import base64
 import io
 import json
 import math
+import subprocess
 from collections import Counter
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -164,7 +166,34 @@ def test_panel_and_runtime_arguments():
 def test_opaque_server_logs_and_invalid_routes(capsys):
     status_only([b"prompt=<hide>\n", b"RuntimeError: <hide>\n", b"VLLM_PIN verified\n", b"UnknownSecretError: <hide>\n"])
     captured = capsys.readouterr()
-    assert captured.out.splitlines() == ["VLLM_ERROR RuntimeError", "VLLM_PIN verified"]
+    assert captured.out.splitlines() == ["VLLM_ERROR RuntimeError"]
     invalid = response([33, 99], [12], np.ones((2, 48, 8), np.uint16))["choices"][0]
     with pytest.raises(ValueError, match="Repeated expert"):
         routes(invalid, 1, 1)
+
+
+def test_server_output_boundary(tmp_path, capsys):
+    shell = Path(__file__).with_name("serve_decode.sh")
+    loader = Path("vendor/skyrl/cloud/iris/load_runtime_environment.sh")
+    (tmp_path / loader.parent).mkdir(parents=True)
+    (tmp_path / loader).write_text(loader.read_text())
+    runtime = tmp_path / ".decode-env"
+    binaries = runtime / "bin"
+    binaries.mkdir(parents=True)
+    (runtime / "runtime").write_bytes(b"complete\0")
+    check = binaries / "python"
+    check.write_text("#!/bin/bash\necho PIN_FAILED >&2\nexit 42\n")
+    check.chmod(0o755)
+    server = binaries / "vllm"
+    server.write_text("#!/bin/bash\necho PRIVATE_OUTPUT\necho 'ValueError: PRIVATE_ERROR' >&2\n")
+    server.chmod(0o755)
+    launch = ["bash", str(shell), "1", "test-model"]
+    failed = subprocess.run(launch, cwd=tmp_path, capture_output=True)
+    assert failed.returncode == 42 and not failed.stdout
+    assert b"PIN_FAILED" in failed.stderr and b"DECODE_PREFLIGHT_FAILED" in failed.stderr
+    check.write_text("#!/bin/bash\necho PIN_OK\n")
+    result = subprocess.run(launch, cwd=tmp_path, capture_output=True, check=True)
+    assert result.stderr == b"PIN_OK\n"
+    assert b"PRIVATE_OUTPUT" in result.stdout and b"PRIVATE_ERROR" in result.stdout
+    status_only(result.stdout.splitlines())
+    assert capsys.readouterr().out == "VLLM_ERROR ValueError\n"

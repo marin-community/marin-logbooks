@@ -1029,3 +1029,41 @@ including the known gap in control batch 18. Counts describe the calls
 that were recorded. A group active across a sync can contain tokens from
 both sides of that sync. Its full response length cannot measure the
 tokens generated during drain.
+
+## Compare BF16 and block FP8 for generation
+
+Follow the [scored capacity setup](#measure-http-capacity-with-full-routes-and-sampled-scores)
+through its three overlays and loopback check. From the staged root
+apply the [precision overlay](capacity-precision.patch) last.
+
+```bash
+git apply "$book/capacity-precision.patch"
+python -B -m logbooks.140-mochi-levanter.validate_actions
+python -B -m logbooks.140-mochi-levanter.validate_precision
+```
+
+Use the same Iris command, changing the description, job name and
+two-digit run suffix per arm. Replace the final arguments after
+`"$MODEL"` with the following. Set `ARM` to `tp1` for BF16 and
+`tp1fp8` for the mixed run. Set `BUILD` to the aarch64 directory
+containing the manifest in the [published Mochi profile](https://github.com/marin-community/marin-logbooks/blob/d8cff0b2f466537cca45863dabdc7cba4305f67f/logbooks/57-inference-perfmax/analysis/da6-fp8-confirm-01a1f7c4/mochi-fp8-c64.yaml).
+The worker reads the wheel from that directory and verifies its SHA-256
+before installation into the job's temporary serving environment.
+
+```bash
+"" capacity --arm "$ARM" --window 192 --build "$BUILD"
+```
+
+Both arms run vLLM `e9dfdd2b9482` with identical full and piecewise
+graph sizes, BF16 activations and KV, disabled prefix caching, the
+step-400407 export and the same cyclic length replay. Every rank checks
+the storage of all 48 routed layers. The mixed arm uses block FP8 with
+Marlin on layers 16–27 inclusive. Remaining experts use BF16 Triton.
+This compares serving recipes, including the kernel change.
+
+Keep the 32 reference probes and record their pass flag. BF16 must
+pass. A mixed-arm numerical failure allows a speed measurement only.
+Any invalid action, score or route still fails the run. Compare the
+four output-counter blocks after warmup, report full drain separately
+and check occupancy drift. This exercise has no weight updates and
+provides no evidence of online policy quality.

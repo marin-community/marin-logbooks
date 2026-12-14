@@ -1,0 +1,353 @@
+--- a/logbooks/140-mochi-levanter/capacity_plan.py
++++ b/logbooks/140-mochi-levanter/capacity_plan.py
+@@ -5,7 +5,7 @@
+
+ from dataclasses import dataclass
+
+-ARMS = ("tp1", "tp1ds2")
++ARMS = ("tp1", "tp1ds2", "tp1fp8")
+ WINDOWS = {"85": (85,), "128": (128,), "192": (192,), "both": (85, 128)}
+ PARENT_CAP = 1660
+ # Deadline starts at Python parent entry. Reserve time for parent setup and post-worker cleanup.
+--- a/logbooks/140-mochi-levanter/capacity_worker.py
++++ b/logbooks/140-mochi-levanter/capacity_worker.py
+@@ -180,7 +180,7 @@
+     initial = await load.snapshot(client, counters_only=True)
+     prompts = [p for g in work for p in (g["prompt"], g["prompt"][: max(1, len(g["prompt"]) // 2)])]
+     probes = await asyncio.gather(*(request(client, p, 1, 500 + i, True) for i, p in enumerate(prompts)))
+-    audit = compare(reference, probes)
++    audit = compare(reference, probes, screen_only=load.arm == "tp1fp8")
+     await asyncio.gather(*(request(client, g["prompt"], 32, 2000 + i) for i, g in enumerate(work) for _ in range(4)))
+     expected = len(probes) + len(work) * 4 * 32
+     baseline = await settle(client, load, initial, expected, counters_only=True)
+@@ -249,6 +249,8 @@
+         arm=load.arm,
+         window=window,
+         check=audit,
++        runtime="e9dfdd2b9482",
++        marlin_layers=list(range(16, 28)) if load.arm == "tp1fp8" else [],
+         order_seed=ORDER_SEED,
+         order_sha256=digest,
+         http_seed=HTTP_SEED,
+--- a/logbooks/140-mochi-levanter/decode_plan.py
++++ b/logbooks/140-mochi-levanter/decode_plan.py
+@@ -19,6 +19,7 @@
+
+ ARMS = {
+     "tp1": Arm(),
++    "tp1fp8": Arm(backend="marlin"),
+     "tp2": Arm(),
+     "tp1ds": Arm(proposals=4),
+     "tp2ds": Arm(proposals=4),
+--- a/logbooks/140-mochi-levanter/decode_worker.py
++++ b/logbooks/140-mochi-levanter/decode_worker.py
+@@ -46,7 +46,7 @@
+             enable_auto_functionalized_v2=False, combo_kernels=True, benchmark_combo_kernel=True
+         ),
+     )
+-    if arm == "tp1":
++    if arm in ("tp1", "tp1fp8"):
+         compilation["cudagraph_capture_sizes"] = [*range(1, 17), *range(24, 257, 8)]
+     args = [
+         "bash",
+@@ -178,7 +178,10 @@
+     return time.monotonic()
+
+
+-def compare(ref, probe):
++def compare(ref, probe, *, screen_only=False):
++    outside = 0
++    if len(probe) != 32 or any(len(p) < 5 or not all(map(math.isfinite, p.values())) for p in probe):
++        raise ValueError("Invalid score probes")
+     common = []
+     gaps = []
+     for a, b in zip(ref, probe, strict=True):
+@@ -187,15 +190,20 @@
+         common.append(best == observed)
+         gaps.append(abs(a[best] - b.get(best, -100.0)))
+         if observed != best and a[best] - a.get(observed, -100.0) > 0.35:
+-            raise ValueError("Greedy choice outside the reference near-tie tolerance")
++            outside += 1
+     audit = dict(
+         n=len(probe),
+         argmax_agreement=statistics.mean(common),
+         max_abs_logp=max(gaps),
+         mean_abs_logp=statistics.mean(gaps),
+     )
++    audit["outside_tie"] = outside
++    audit["passed"] = (
++        outside == 0 and audit["argmax_agreement"] >= 0.90 and audit["mean_abs_logp"] <= 0.10 and max(gaps) <= 0.5
++    )
+     print("CHECK", audit, flush=True)
+-    assert audit["argmax_agreement"] >= 0.90 and audit["mean_abs_logp"] <= 0.10 and max(gaps) <= 0.5
++    if not audit["passed"] and not screen_only:
++        raise ValueError("Score or argmax drift")
+     return audit
+
+
+@@ -243,7 +251,9 @@
+             baseline = json.loads(StoragePath(output + "/baseline.json").read_bytes())
+             assert baseline["panel"] == fingerprint
+             check = compare(baseline["probes"], probes)
+-        await asyncio.gather(*(request(client, g["prompt"], 32, 2000 + i) for i, g in enumerate(work) for _ in range(4)))
++        await asyncio.gather(
++            *(request(client, g["prompt"], 32, 2000 + i) for i, g in enumerate(work) for _ in range(4))
++        )
+         await asyncio.sleep(6)
+         before = await counters(client)
+         print("TIMING", arm, fingerprint, before, flush=True)
+--- a/logbooks/140-mochi-levanter/diagnostic_submit.py
++++ b/logbooks/140-mochi-levanter/diagnostic_submit.py
+@@ -24,6 +24,8 @@
+ from .decode_plan import ARMS
+ from .decode_worker import save
+ from .tree_reduce import summarize
++from .precision_wheel import verify
++from experiments.post_training.mochi_assets import MOCHI_EXPORT_ID
+
+ HERE = Path(__file__).resolve().parent
+
+@@ -72,8 +74,10 @@
+             "bash",
+             "-c",
+             'export PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:${PYTHONPATH:-}"; '
++            'python -m logbooks.140-mochi-levanter.precision_wheel "$1" && shift && '
+             'exec python -m logbooks.140-mochi-levanter.diagnostic_worker "$@"',
+             "capture",
++            args.build,
+             arm,
+             run,
+             args.output,
+@@ -131,7 +135,18 @@
+     parser.add_argument("diagnostic", choices=("tree", "capacity"))
+     parser.add_argument("--arm", choices=CAPACITY_ARMS)
+     parser.add_argument("--window", choices=WINDOWS)
++    parser.add_argument("--build", required=True)
+     args = parser.parse_args()
++    if args.diagnostic != "capacity" or args.arm not in ("tp1", "tp1fp8"):
++        parser.error("The precision overlay supports plain TP1 capacity only")
++    verify(args.build)
++    export = json.loads(StoragePath(args.model + "/export-request.json").read_bytes())
++    if (
++        hashlib.sha256(json.dumps(export, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
++        != MOCHI_EXPORT_ID
++    ):
++        raise ValueError("Unexpected export")
++
+     if args.diagnostic == "capacity":
+         if not args.arm or not args.window:
+             parser.error("Capacity requires --arm and --window")
+--- a/logbooks/140-mochi-levanter/diagnostic_worker.py
++++ b/logbooks/140-mochi-levanter/diagnostic_worker.py
+@@ -37,6 +37,26 @@
+     if arm == "tp1ds4":
+         args[1] = str(Path(__file__).with_name("serve_tree.sh"))
+         args.extend(["--worker-cls", f"{__package__}.tree_worker.TreeWorker"])
++    if arm in ("tp1", "tp1fp8"):
++        mixed = arm == "tp1fp8"
++        index = args.index("--moe-backend")
++        backend = args[index + 1]
++        args[index : index + 2] = [
++            "--kernel-config",
++            json.dumps(dict(moe_backend=backend, enable_flashinfer_autotune=False)),
++        ]
++        worker = "MixedWorker" if mixed else "PrecisionWorker"
++        args.extend(["--kv-cache-dtype", "auto", "--worker-cls", f"precision_worker.{worker}"])
++        if mixed:
++            ignore = [f"model.layers.{i}.mlp.experts" for i in range(48) if not 16 <= i <= 27]
++            args.extend(
++                [
++                    "--quantization",
++                    "online",
++                    "--quantization-config",
++                    json.dumps(dict(moe="fp8_per_block", ignore=ignore)),
++                ]
++            )
+     args.append("--no-enable-log-requests")
+     return args
+
+@@ -66,7 +86,9 @@
+         baseline = json.loads(StoragePath(output + "/baseline.json").read_bytes())
+         assert baseline["panel"] == fingerprint
+         check = compare(baseline["probes"], probes)
+-        await asyncio.gather(*(request(client, g["prompt"], 32, 2000 + i) for i, g in enumerate(work) for _ in range(4)))
++        await asyncio.gather(
++            *(request(client, g["prompt"], 32, 2000 + i) for i, g in enumerate(work) for _ in range(4))
++        )
+         await asyncio.sleep(6)
+         before = await counters(client)
+         print("TIMING", arm, fingerprint, before, flush=True)
+@@ -130,7 +152,7 @@
+
+
+ def serve(arm, run, output, fingerprint, model, draft, window, deadline):
+-    if arm not in {"tp1ds4", "tp1ds2", "tp1"}:
++    if arm not in {"tp1ds4", "tp1ds2", "tp1", "tp1fp8"}:
+         raise ValueError("Expected the DS4 observer or TP1 capacity measurement")
+     tree = arm == "tp1ds4"
+     if not tree:
+--- /dev/null
++++ b/logbooks/140-mochi-levanter/precision_wheel.py
+@@ -0,0 +1,46 @@
++# Copyright The Marin Authors
++# SPDX-License-Identifier: Apache-2.0
++
++"""Install the published aarch64 serving build in the task-local runtime."""
++
++import hashlib
++import json
++import subprocess
++import sys
++import tempfile
++from pathlib import Path
++
++from rigging.filesystem.storage_path import StoragePath
++
++MANIFEST = "fe7b5149469a698c93b9de704073036e9b091f86cf9149fa2ffa54d33234e9eb"
++WHEEL = "vllm-0.0.0.dev20261123+marin.e9dfdd2b9482.cu132-cp312-cp312-linux_aarch64.whl"
++DIGEST = "dce5545688f759bba616afce3d32bd387c8a26d0a59d829ce26527ed6f8256b7"
++
++
++def verify(base):
++    data = StoragePath(base + "/manifest.json").read_bytes()
++    if hashlib.sha256(data).hexdigest() != MANIFEST or DIGEST not in str(json.loads(data)):
++        raise ValueError("Wrong serving build")
++    print("MANIFEST_VERIFIED", MANIFEST, flush=True)
++
++
++def install(base):
++    verify(base)
++    with tempfile.TemporaryDirectory() as directory:
++        wheel = Path(directory) / WHEEL
++        digest = hashlib.sha256()
++        with StoragePath(base + "/" + WHEEL).open("rb") as src, wheel.open("xb") as dst:
++            while chunk := src.read(16 << 20):
++                digest.update(chunk)
++                dst.write(chunk)
++        if digest.hexdigest() != DIGEST:
++            raise ValueError("Wrong vLLM wheel")
++        subprocess.run(
++            ["uv", "pip", "install", "--offline", "--no-deps", "--python", ".decode-env/bin/python", str(wheel)],
++            check=True,
++        )
++        print("WHEEL_VERIFIED", DIGEST, flush=True)
++
++
++if __name__ == "__main__":
++    install(sys.argv[1])
+--- /dev/null
++++ b/logbooks/140-mochi-levanter/precision_worker.py
+@@ -0,0 +1,53 @@
++# Copyright The Marin Authors
++# SPDX-License-Identifier: Apache-2.0
++
++"""Check the mixed Marlin storage layout on every rank before accepting requests."""
++
++import torch
++from vllm.model_executor.layers.fused_moe import RoutedExperts
++from vllm.v1.worker.gpu_worker import Worker
++
++
++class PrecisionWorker(Worker):
++    mixed = False
++
++    def load_model(self, *, load_dummy_weights: bool = False) -> None:
++        super().load_model(load_dummy_weights=load_dummy_weights)
++        if load_dummy_weights or not self.use_v2_model_runner or self.vllm_config.model_config.dtype != torch.bfloat16:
++            raise ValueError("Expected V2 with real weights and BF16 activations")
++        expected = set(range(16, 28)) if self.mixed else set()
++        seen = set()
++        total = 0
++        for name, module in self.get_model().named_modules():
++            if not isinstance(module, RoutedExperts):
++                continue
++            index = int(name.split("layers.")[1].split(".")[0])
++            if index in seen:
++                raise ValueError("Duplicate layer")
++            seen.add(index)
++            weights = (module.w13_weight, module.w2_weight)
++            packed = index in expected
++            dtype = torch.int32 if packed else torch.bfloat16
++            if any(t.dtype != dtype or not t.is_cuda or t.shape[0] != 24 for t in weights):
++                raise ValueError(f"Unexpected expert layout on layer {index}")
++            size = sum(t.nbytes for t in weights)
++            if size != 24 * 3 * module.hidden_size * module.intermediate_size_per_partition * (1 if packed else 2):
++                raise ValueError(f"Unexpected expert bytes on layer {index}")
++            if packed:
++                method = module.quant_method
++                config = method.moe_quant_config
++                if (
++                    method.fp8_backend.value != "MARLIN"
++                    or module.weight_block_size != [128, 128]
++                    or config.weight_quant_dtype != torch.float8_e4m3fn
++                    or config.quant_dtype is not None
++                ):
++                    raise ValueError(f"Unexpected FP8 arithmetic on layer {index}")
++            total += size
++        if seen != set(range(48)):
++            raise ValueError("Missing routed layers")
++        print("PRECISION_VERIFIED", len(seen), len(expected), total, flush=True)
++
++
++class MixedWorker(PrecisionWorker):
++    mixed = True
+--- a/logbooks/140-mochi-levanter/serve_decode.sh
++++ b/logbooks/140-mochi-levanter/serve_decode.sh
+@@ -14,11 +14,12 @@
+ import hashlib
+ import importlib.metadata
+ v=importlib.metadata.distribution("vllm")
+-assert "36cef9c0caf3" in v.version, v.version
++assert "e9dfdd2b9482" in v.version, v.version
+ p=v.locate_file("vllm/model_executor/models/grugmoe.py")
+-assert hashlib.sha256(p.read_bytes()).hexdigest()=="b3c4562e628a55e8721b7f9ab9727bc4686c2d66f3f4e8b2ae016b04803b1b2f"
++assert hashlib.sha256(p.read_bytes()).hexdigest()=="5cafb73e3b5480822a9fb37f67663c0f3b50757bb28d0ee09db476658bf4fce4"
+ completion=v.locate_file("vllm/entrypoints/openai/completion/serving.py")
+ assert hashlib.sha256(completion.read_bytes()).hexdigest()=="75d05ddddf303734a078a3e42fcb173fef58ea56da09bc0b5c7525cb9bbbf527"
+ print("VLLM_PIN",v.version,flush=True)
+ PY
++export PYTHONPATH="$(dirname "$0"):${PYTHONPATH:-}"
+ exec vllm serve "$@"
+--- /dev/null
++++ b/logbooks/140-mochi-levanter/validate_precision.py
+@@ -0,0 +1,40 @@
++# Copyright The Marin Authors
++# SPDX-License-Identifier: Apache-2.0
++
++"""Check precision selection, capture and numerical screening without GPUs."""
++
++import json
++from types import SimpleNamespace
++
++from .decode_worker import compare
++from .diagnostic_worker import server_args
++
++
++def main():
++    launch = SimpleNamespace(extra_cli_args=[])
++    base, mixed = [server_args(arm, launch, "model", "") for arm in ("tp1", "tp1fp8")]
++    assert "--quantization" not in base
++    assert mixed[mixed.index("--quantization") + 1] == "online"
++    ignore = set(json.loads(mixed[mixed.index("--quantization-config") + 1])["ignore"])
++    assert {f"model.layers.{i}.mlp.experts" for i in range(48)} - ignore == {
++        f"model.layers.{i}.mlp.experts" for i in range(16, 28)
++    }
++    assert base[base.index("--compilation-config") + 1] == mixed[mixed.index("--compilation-config") + 1]
++    for args, backend in ((base, "triton"), (mixed, "marlin")):
++        assert "--enable-return-routed-experts" in args and "--speculative-config" not in args
++        assert args[args.index("--logprobs-mode") + 1] == "processed_logprobs"
++        assert json.loads(args[args.index("--kernel-config") + 1])["moe_backend"] == backend
++        assert args[args.index("--dtype") + 1] == "bfloat16"
++    original = [dict(a=-0.1, b=-4, c=-5, d=-6, e=-7)] * 32
++    drift = [dict(a=-4, b=-0.1, c=-5, d=-6, e=-7)] + original[1:]
++    assert compare(original, original)["passed"]
++    assert not compare(original, drift, screen_only=True)["passed"]
++    try:
++        compare(original, drift)
++    except ValueError:
++        return
++    raise AssertionError("BF16 drift went undetected")
++
++
++if __name__ == "__main__":
++    main()

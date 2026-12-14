@@ -1,5 +1,8 @@
 #!/bin/bash
 set -euo pipefail
+# stdout is the worker's private pipe. Keep trusted bootstrap diagnostics on stderr.
+exec 3>&1 1>&2
+trap 'echo "DECODE_PREFLIGHT_FAILED line=$LINENO status=$?" >&2' ERR
 source vendor/skyrl/cloud/iris/load_runtime_environment.sh
 load_runtime_environment "$PWD/.decode-env/runtime"
 export VIRTUAL_ENV="$PWD/.decode-env"
@@ -9,13 +12,22 @@ export VLLM_WORKER_MULTIPROC_METHOD=spawn
 export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
 [[ "$1" == 1 ]]
 shift
-python - <<'PY'
+"$VIRTUAL_ENV/bin/python" -I - <<'PY'
 import hashlib
 import importlib.metadata
-v=importlib.metadata.distribution("vllm")
-assert "36cef9c0caf3" in v.version, v.version
-p=v.locate_file("vllm/model_executor/models/grugmoe.py")
-assert hashlib.sha256(p.read_bytes()).hexdigest()=="b3c4562e628a55e8721b7f9ab9727bc4686c2d66f3f4e8b2ae016b04803b1b2f"
+
+v = importlib.metadata.distribution("vllm")
+if "36cef9c0caf3" not in v.version:
+    raise RuntimeError(f"Unexpected vLLM version {v.version}")
+
+
+def check(path, expected):
+    actual = hashlib.sha256(v.locate_file("vllm/" + path).read_bytes()).hexdigest()
+    if actual != expected:
+        raise RuntimeError(f"Unexpected source for {path}, SHA-256 {actual}")
+
+
+check("model_executor/models/grugmoe.py", "b3c4562e628a55e8721b7f9ab9727bc4686c2d66f3f4e8b2ae016b04803b1b2f")
 pins = {
     "spec_decode/rejection_sampler": "030db5bfca162cc1f305112f299de5d6d61c59d3ed0807fee46575441ca4086d",
     "spec_decode/rejection_sampler_utils": "214b61fa0abe88573beb779872c035b3954e5651a85bd438d99ee5905d3a62ec",
@@ -26,8 +38,7 @@ pins = {
     "input_batch": "d5dd956eb319bd69dd9e762047833d81ad40b21fce619fcb2133759e73620694",
 }
 for name, expected in pins.items():
-    source = v.locate_file(f"vllm/v1/worker/gpu/{name}.py")
-    assert hashlib.sha256(source.read_bytes()).hexdigest() == expected, name
+    check(f"v1/worker/gpu/{name}.py", expected)
 extra_pins = {
     "v1/core/sched/async_scheduler.py": "e586a0ef3c6778be56a93e7f9bb712d4de9de6e7d7fe7e3e1d51dae83ecfc508",
     "v1/core/sched/scheduler.py": "1ed0da5612570e5f7521309694a7d48056b48c674ab288ceaf2e7aad45a130ef",
@@ -37,7 +48,10 @@ extra_pins = {
     "entrypoints/openai/completion/serving.py": "75d05ddddf303734a078a3e42fcb173fef58ea56da09bc0b5c7525cb9bbbf527"
 }
 for name, expected in extra_pins.items():
-    assert hashlib.sha256(v.locate_file("vllm/"+name).read_bytes()).hexdigest() == expected, name
-print("VLLM_PIN",v.version,flush=True)
+    check(name, expected)
+print("VLLM_PIN", v.version, flush=True)
 PY
-exec vllm serve "$@"
+trap - ERR
+# Route both streams into the allowlist before the server can see any requests.
+exec 1>&3 2>&1 3>&-
+exec "$VIRTUAL_ENV/bin/vllm" serve "$@"
