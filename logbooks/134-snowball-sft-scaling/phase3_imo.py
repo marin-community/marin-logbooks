@@ -42,6 +42,7 @@ from rigging.filesystem.storage_path import StoragePath
 
 from experiments.evaluation.benchmarks.imobench import ANSWERBENCH_SHA256, PROOFBENCH_SHA256, SUPERHUMAN_REVISION
 from experiments.evaluation.fleet import MARIN_EVAL_HARDWARE
+from experiments.post_training.sft_scaling import INPUTS
 
 LANE = Path(__file__).parent
 AUTHOR = "31f8d8475fda8559be711f5179efbbb3e3b3acb6"
@@ -222,14 +223,27 @@ async def chat(client: httpx.AsyncClient, endpoint: OpenAIEndpoint, messages: li
     return response.json()
 
 
-async def evaluate(root: StoragePath, solver: OpenAIEndpoint, grader: OpenAIEndpoint, tokenizer: Path) -> None:
+def prepare_response_budget(checkout: Path, directory: Path) -> None:
+    """Bind the author's budget code to the pinned template and tokenizers."""
+    student = directory / "snowball-tokenizer.json"
+    student.write_bytes((StoragePath(INPUTS) / "tokenizer/tokenizer.json").read_bytes())
+    tokenizer = directory / "super-tokenizer.json"
+    tokenizer.write_bytes(source_bytes(f"https://huggingface.co/{SUPER_REPO}/resolve/{SUPER_REVISION}/tokenizer.json"))
+    response_budget = importlib.import_module("tb_agents.response_budget")
+    response_budget.TEMPLATE = str(checkout / "sft_snowball/snowball_chat_template.jinja")
+    response_budget.TOKENIZER = str(student)
+    response_budget.SUPER_TOKENIZER = str(tokenizer)
+    example = {"role": "assistant", "reasoning_content": "One plus one", "content": "2"}
+    response_budget.super_clip(example, 128)
+    response_budget.super_clip(example, 1)
+
+
+async def evaluate(root: StoragePath, solver: OpenAIEndpoint, grader: OpenAIEndpoint) -> None:
     arms = importlib.import_module("aa_evals.judges.arms").ARMS
     gen_flat = importlib.import_module("m5.ds.gen_flat")
     eval_gen = importlib.import_module("m5.imobench.eval_gen")
     eval_grade = importlib.import_module("m5.imobench.eval_grade")
     pb_judge = importlib.import_module("m5.imobench.pb_judge")
-    response_budget = importlib.import_module("tb_agents.response_budget")
-    response_budget.SUPER_TOKENIZER = str(tokenizer)
     gen_flat.KW["reasoning_effort"] = eval_gen.PROFILES["marin"]["effort"]
     answer = [
         row
@@ -338,21 +352,10 @@ def main() -> None:
     records = "evals-eos-v1" if args.eos_repaired else "evals-v1"
     root = StoragePath(ROOT) / f"{records}/imo/{cohort}"
     probe = root / "probe.json" if args.eos_repaired else None
-    with TemporaryDirectory(prefix="sftscale134-imo-") as temp, author_checkout(Path(temp)):
-        directory = Path(temp)
-        tokenizer = directory / "super-tokenizer.json"
-        tokenizer.write_bytes(
-            source_bytes(f"https://huggingface.co/{SUPER_REPO}/resolve/{SUPER_REVISION}/tokenizer.json")
-        )
+    with TemporaryDirectory(prefix="sftscale134-imo-") as temp, author_checkout(Path(temp)) as checkout:
+        prepare_response_budget(checkout, Path(temp))
         with serving_candidate(args.arm, args.size, probe) as solver, serving(judge(), "H100x1") as grader:
-            asyncio.run(
-                evaluate(
-                    root,
-                    solver,
-                    _local_endpoint_session(grader).model.endpoint,
-                    tokenizer,
-                )
-            )
+            asyncio.run(evaluate(root, solver, _local_endpoint_session(grader).model.endpoint))
 
 
 if __name__ == "__main__":
