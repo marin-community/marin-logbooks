@@ -47,6 +47,8 @@ def scheduling_preset(
         }
     patch = RecipePatch(
         trainer=sections.Trainer(
+            # Two screens lost the vLLM pool to TCPStore bind errors. Keep the same startup deadline.
+            model_load_retry=sections.ModelLoadRetry(max_retries=0 if screen else 2),
             rollout_buffer=sections.RolloutBuffer(
                 max_in_flight=4 * plan.train_batch_size,
                 max_staleness_steps=age,

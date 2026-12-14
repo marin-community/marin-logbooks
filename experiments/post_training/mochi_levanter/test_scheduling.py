@@ -32,6 +32,7 @@ def test_rolling_settings(racks, mixed, age, top_k):
     assert (quotas["calibforge"] == 6 * size // 32) if mixed else (quotas == SINGLE)
     assert p.evaluations[0].at_start and p.evaluations[0].every == 16
     c = p.recipe.config
+    assert c.trainer.model_load_retry.max_retries == 2
     sessions = c.environment.task_sessions
     assert sessions["factory_order"][:2] == ("shellsim", "daytona")
     assert sessions["daytona"]["api_key_env"] == "DAYTONA_RL_API_KEY"
@@ -51,6 +52,14 @@ def test_rolling_settings(racks, mixed, age, top_k):
     assert c.trainer.policy.megatron_config.moe_router_replay
 
 
+def test_screen_preserves_startup_settings():
+    p = scheduling_preset(
+        racks=3, updates=16, refill="group", age=8, top_k=0, mixed=False, screen=True, machine_slots=224
+    )
+    assert p.recipe.config.trainer.model_load_retry.max_retries == 0
+    assert not p.evaluations
+
+
 def test_response_statistics():
     row = ReplayRow(
         tokens=np.arange(5),
@@ -64,7 +73,6 @@ def test_response_statistics():
 
 
 def test_disposable_prefix_needs_bucket_root_and_suffix(monkeypatch):
-
     for prefix in ("s3://marin-us-east-08a/marin/tmp/ttl=7d/job", "s3://marin-us-east-08a/tmp/ttl=7d/"):
         monkeypatch.setenv("MARIN_PREFIX", prefix)
         with pytest.raises(ValueError, match="bucket-root"):

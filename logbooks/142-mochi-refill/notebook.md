@@ -267,3 +267,24 @@ python -m experiments.post_training.mochi_levanter.scheduling --racks 3 --hours 
 uv run --no-sync python logbooks/142-mochi-refill/measure.py "$TRACE" "$LAUNCH"
 uv run --no-sync python logbooks/142-mochi-refill/outcomes.py "$LAUNCH" "$TRACE" 16 --commit "$(jq -r .outcome_audit.commit logbooks/142-mochi-refill/evidence/refill/completion.json)"
 ```
+
+### 2026-12-14 17:47 UTC — Group refill finished, prefetch restarted
+
+[Group](evidence/refill/group.json) finished 16 updates at 17:43. All 64 learner ranks and 128 inference ranks verified the initial transfer and each of 16 updates. The job took 215.77 GB200-hours. Startup through initial sync took 954 seconds. The warm learner waited 1,414 of 1,926 seconds (73.4%). Goedel closed the quota last 11 times and accounted for 1,413 seconds of the gap from a missing family. Group trained **18,047 loss tokens/s** over updates 2–16, 5,142 with nonzero advantage. Including the cold step the rate was 11,943. Including startup and teardown it was 8,903 or 166,937 tokens/GB200-hour.
+
+All 4,096 outcomes matched the archived event counts. One masked Goedel infrastructure failure. No loss tokens lacked a policy stamp. Median, p95 and p99 ages were 5, 7 and 8. The scheduler rejected 49 groups on age, including 38 with nonuniform rewards (2.13 million eligible tokens). Twenty-four retries trained. At the last snapshot there were 123 ready groups and 101 outstanding, including 42 Goedel groups. Neither arm expired a Goedel group.
+
+Of 512 prompts per run, group and completion shared 506. Only 219 trained in the same update. **All 96 Goedel prompts matched**, 36 in the same update. Their loss tokens were similar (19.14 vs 19.23 million). Neither arm saw a positive proof reward. The six nonzero-advantage proof tokens in each run are consistent with the [0.1 reasoning marker penalty](../../vendor/skyrl/skyrl-train/skyrl_train/trajectory_runners/trajectory_reward_shaping.py#L435). They do not indicate successful proofs. The 16-update throughput difference narrowed considerably beyond update 8. Wait for prefetch before selecting the rule.
+
+The first GPU [prefetch attempt](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-prefetch-1214b) lost 12.00 GB200-hours before generation. Task 39 failed to bind TCPStore port 21452 at 17:32:49, despite the allocator leasing 21449–21454. A separate 08a worker allowed automatic ports from 10240 through 65535. Its excluded ranges did not cover the [20000–23999 pool](../../lib/rigging/src/rigging/port_lease.py). That allows the [documented race](../../docs/references/rl-launching.md#L181), though we did not observe which socket won either collision.
+
+The [retry](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-prefetch-1214c) runs [eacddca](https://github.com/marin-community/marin-logbooks/tree/eacddcae5aaa24cfa3e640781a4af2efa41b3dc1). The resolved training settings match group except for refill and run-specific paths. Its prepared cache, traces, job outputs and unused checkpoint and export roots all use the same seven-day prefix at bucket root. Cumulative allocation reached 900.77 GB200-hours at 17:44. Forecast through prefetch remains below 1,500.
+
+For the evaluated runs only, enable two [engine pool startup retries](../../vendor/skyrl/skyrl-train/skyrl_train/entrypoints/main_base.py#L249). The retry stays inside the existing 1,800-second engine startup deadline. It does not retry training, create another Iris job or change the screen. [Five CPU cases](check_startup.py) exercise success, failure classes and deadline exhaustion with mock actors. Twelve preset and metric tests pass. The normalized age-8 launch plan changed only `trainer.model_load_retry.max_retries` from zero to two. No shared configuration changed.
+
+```bash
+python -m experiments.post_training.mochi_levanter.scheduling --racks 3 --hours 3 --tier interactive --screen --refill prefetch --updates 16 --version 2026.12.14.91419 --run
+uv run --no-sync python -m logbooks.142-mochi-refill.overlap --steps 16 --arm group "$GROUP_D" --arm completion "$COMPLETION_C"
+uv run --no-sync python -m pytest -q -n 0 experiments/post_training/mochi_levanter/test_scheduling.py
+(cd vendor/skyrl && PYTHONPATH="$PWD/skyrl-train:$PWD/skyrl-gym:$PWD:$PWD/../.." uv run --frozen --extra cpu --extra telemetry --group dev python -m pytest -q -o addopts='' ../../logbooks/142-mochi-refill/check_startup.py)
+```
