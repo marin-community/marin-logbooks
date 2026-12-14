@@ -222,6 +222,15 @@ def summaries(panels: list[Panel], *, draws=DRAWS):
         c = np.array(coefficients)[:, None]
         return {kind: compute(c * weights) for kind, weights in effects.items()}
 
+    def levels_contrast(coefficients):
+        # Separate a chance difference at SFT from a difference after training.
+        c = np.array(coefficients)[:, None]
+        return {
+            "before_training": compute(c * baseline),
+            "final_equal_tokens": compute(c * last),
+            "final_observed": compute(c * end),
+        }
+
     result = {
         "bootstrap": dict(seed=SEED, draws=draws, strata="family", unit="task"),
         "protocol": first.protocol,
@@ -249,8 +258,12 @@ def summaries(panels: list[Panel], *, draws=DRAWS):
         )
     if n >= 2:
         result["high_minus_low"] = compare(identity[1] - identity[0])
+        result["score_gap_high_minus_low"] = levels_contrast(identity[1] - identity[0])
     if n == 4:
         result["high_minus_low_centered"] = compare(identity[3] - identity[2])
+        result["score_gap_high_minus_low_centered"] = levels_contrast(identity[3] - identity[2])
+        for label, diff in (("low", identity[2] - identity[0]), ("high", identity[3] - identity[1])):
+            result["centered_minus_plain_" + label] = compare(diff)
         result["interaction"] = compare([1, -1, -1, 1])
     return result
 

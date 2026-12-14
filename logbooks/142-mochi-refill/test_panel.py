@@ -44,6 +44,15 @@ def test_matched_tokens_and_cost_with_different_final_exposures():
     assert gap["final_observed"]["mean"] == 50
     assert gap["final_equal_tokens"]["mean"] == gap["per_1000_gb200h"]["mean"] == 0
     assert result["interaction"]["final_equal_tokens"]["mean"] == 50
+    assert result["centered_minus_plain_high"]["final_equal_tokens"]["mean"] == 25
+    assert result["centered_minus_plain_low"]["final_equal_tokens"]["mean"] == -25
+    start = b.scores.copy()
+    start[0, :] = 0.25
+    shifted = summaries([a, replace(b, scores=start)], draws=50)
+    direct = shifted["score_gap_high_minus_low"]
+    assert direct["before_training"]["mean"] == 25
+    assert direct["final_equal_tokens"]["mean"] == 0
+    assert shifted["high_minus_low"]["final_equal_tokens"]["mean"] == -25
     with pytest.raises(AssertionError):
         summaries([a, replace(b, families={"a": "one", "c": "two"})])
     with pytest.raises(AssertionError):
