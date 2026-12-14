@@ -7,6 +7,7 @@ import json
 from dataclasses import replace
 
 import httpx
+from levanter.compat.hf_generation_config import GENERATION_CONFIG_FILENAME
 from marin.evaluation.model_config import ModelConfig
 from marin.evaluation.runner import _local_endpoint_session
 from marin.inference.config import ObjectStoreLoadMode
@@ -14,15 +15,24 @@ from marin.inference.iris import RemoteInferenceSession
 from rigging.filesystem.storage_path import StoragePath
 
 END_OF_TURN = 128009
-SNOWBALL_EOS = [128001, END_OF_TURN]
+
+
+def read_snowball_eos(root: StoragePath) -> list[int]:
+    """Require the literal Snowball turn boundary in the Hugging Face generation config."""
+    path = root / GENERATION_CONFIG_FILENAME
+    metadata = json.loads(path.read_text())
+    eos = metadata.get("eos_token_id")
+    ids = [eos] if type(eos) is int else eos
+    if not isinstance(ids, list) or any(type(token_id) is not int or token_id < 0 for token_id in ids):
+        raise ValueError(f"{path} has invalid eos_token_id: {eos!r}")
+    if END_OF_TURN not in ids:
+        raise ValueError(f"{path} must include Snowball EOS token ID {END_OF_TURN}, found {ids}")
+    return ids
 
 
 def check_eos_metadata(model: ModelConfig) -> list[int]:
-    """Read the export's generation metadata before allocating inference."""
-    metadata = json.loads((StoragePath(model.location) / "generation_config.json").read_text())
-    if metadata["eos_token_id"] != SNOWBALL_EOS:
-        raise ValueError(f"Unexpected Snowball generation EOS at {model.location}: {metadata['eos_token_id']}")
-    return SNOWBALL_EOS
+    """Check the export metadata before allocating inference."""
+    return read_snowball_eos(StoragePath(model.location))
 
 
 def stage_export(model: ModelConfig) -> ModelConfig:

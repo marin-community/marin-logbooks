@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 import yaml
+from eos_probe import check_eos_metadata
 from format_audit import audit_trial, summarize
 from fray.types import JobTags
 from iris.rpc.proto_display import priority_band_value
@@ -94,7 +95,9 @@ def score(records_prefix: str, evaluations: dict[str, str]) -> None:
 def main(check: bool, version: str) -> None:
     configure_coreweave_s3()
     records_prefix = f"{ROOT}/format-pilot-{version}/evals"
+    model = load_model_config(LANE / "model-n94334.yaml")
     if not check:
+        check_eos_metadata(model)
         socket.getaddrinfo(urlsplit(DAYTONA_API_URL).hostname, 443, type=socket.SOCK_STREAM)
     with TemporaryDirectory(prefix="sftscale134-format-pilot-") as directory:
         policies = prepare_policies(Path(directory), version)
@@ -104,7 +107,7 @@ def main(check: bool, version: str) -> None:
                 check=True,
             )
         spec = LaunchSpec(
-            model=load_model_config(LANE / "model-n94334.yaml"),
+            model=model,
             evals=policies,
             platform=Platform.GPU,
             accelerator="H100x8",

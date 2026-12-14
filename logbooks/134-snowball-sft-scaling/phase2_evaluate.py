@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Export and launch matched Harbor MiniSweAgent evaluations for the September models."""
+"""Launch matched Harbor MiniSweAgent evaluations for the September models."""
 
 import argparse
 import hashlib
@@ -10,7 +10,6 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
-import draccus
 from eos_probe import check_eos_metadata, stage_export, verify_eos
 from fray.types import JobTags
 from iris.rpc.proto_display import priority_band_value
@@ -18,14 +17,12 @@ from marin.evaluation.hardware import Platform
 from marin.evaluation.model_config import ModelConfig, load_model_config
 from phase2_inputs import BASE, BASE_REVISION, ROOT
 from phase2_prepare import CONTEXT, SEED
-from phase2_train import RUN_ID, model_recipe
+from phase2_train import RUN_ID
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
 from experiments.evaluation.evals import HarborDefinition
 from experiments.evaluation.launch import LaunchSpec, prepare_evaluation_batch, run_evaluation_group
-from experiments.post_training.long_loop.sft_runtime.model import GrugModelConfig
-from experiments.post_training.sft_scaling import export_model
 
 LANE = Path(__file__).parent
 POLICY = LANE / "harbor-phase2/mini-swe.yaml"
@@ -34,18 +31,6 @@ ORIGINAL_EVALS = "evals-v1"
 REPAIRED_EVALS = "evals-eos-v1"
 MAX_OUTPUT = 16_384
 TEMPLATE_SHA256 = "b3f20bc21498407f2815dd1a6c26150192926ccf04f6324ca40a1209bff7d1de"
-
-
-def export(root: StoragePath) -> None:
-    selected = json.loads((root / f"runs/{RUN_ID}/selected.json").read_text())
-    export_model(
-        selected["checkpoint"],
-        selected["source_revision"],
-        str(root / EXPORT),
-        model=draccus.decode(GrugModelConfig, model_recipe()),
-        tokenizer_root=str(root / "tokenizer"),
-        base_model_root=str(root / "base"),
-    )
 
 
 def model_config(root: StoragePath, arm: str) -> ModelConfig:
@@ -97,17 +82,14 @@ def launch_spec(root: StoragePath, arm: str, *, eos_repaired: bool = False) -> L
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=["export", "base", "sft"])
+    parser.add_argument("stage", choices=["base", "sft"])
     parser.add_argument("--eos-repaired", action="store_true")
     args = parser.parse_args()
     if args.eos_repaired and args.stage != "sft":
         parser.error("The EOS repair is specific to the SFT export")
     configure_coreweave_s3()
     root = StoragePath(ROOT)
-    if args.stage == "export":
-        export(root)
-    else:
-        spec = launch_spec(root, args.stage, eos_repaired=args.eos_repaired)
-        check_eos_metadata(spec.model)
-        probe = partial(verify_eos, spec.model, root / REPAIRED_EVALS / "probe.json") if args.eos_repaired else None
-        run_evaluation_group(prepare_evaluation_batch(spec), candidate_preflight=probe)
+    spec = launch_spec(root, args.stage, eos_repaired=args.eos_repaired)
+    check_eos_metadata(spec.model)
+    probe = partial(verify_eos, spec.model, root / REPAIRED_EVALS / "probe.json") if args.eos_repaired else None
+    run_evaluation_group(prepare_evaluation_batch(spec), candidate_preflight=probe)

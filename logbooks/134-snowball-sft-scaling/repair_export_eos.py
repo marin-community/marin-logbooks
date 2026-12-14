@@ -6,22 +6,22 @@ import hashlib
 import json
 from pathlib import Path
 
+from eos_probe import read_snowball_eos
 from levanter.compat.hf_generation_config import GENERATION_CONFIG_FILENAME
 from rigging.filesystem.conditional_object import conditional_object
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
-from experiments.post_training.long_loop.sft_runtime.export_writer import MANIFEST_FILENAME, read_base_eos_ids
-
 ROOT = StoragePath("s3://marin-rno2a/marin/experiments/sftscale134")
 LANE = Path(__file__).parent
 RECEIPT = ROOT / "eos-repair-v1/metadata.json"
+MANIFEST_FILENAME = "export-manifest.json"
 
 
 def repair(path: StoragePath, base: StoragePath) -> dict:
     manifest = path / MANIFEST_FILENAME
     before_manifest = manifest.read_bytes()
-    ids = list(read_base_eos_ids(base))
+    ids = read_snowball_eos(base)
     target = conditional_object(str(path / GENERATION_CONFIG_FILENAME))
     before = target.read()
     settings = json.loads(before.data) if before else {}

@@ -4,7 +4,7 @@
 # Register the exact root name and resources with the coordinator before each invocation.
 set -euo pipefail
 
-stage=${1:?stage: prepare|import|tokenize|smoke|train|train-series|export|export-cpu|evaluate|analyze|metadata-shared|metadata-isolated|daytona-declarative}
+stage=${1:?stage: prepare|import|tokenize|evaluate|analyze|metadata-shared|metadata-isolated|daytona-declarative}
 traces=${2:-1000}
 lane=logbooks/134-snowball-sft-scaling
 prefix=s3://marin-rno2a/marin/experiments/sftscale134
@@ -25,41 +25,20 @@ case "$stage" in
       --gpu H100x8 --cpu 32 --memory 128GB --disk 32GB --extra gpu \
       -- python -m experiments.post_training.sft_scaling import
     ;;
-  train-series)
-    uv run iris "${common[@]}" --job-name sftscale134-train-series-v1 --tracking-category sft \
-      --description 'Run all five fixed Snowball SFT arms sequentially, at most 128 H100' \
+  train-series|smoke|train|phase2-train|phase3-train-first-dose|phase3-train)
+    printf '%s\n' 'New SFT requires main’s experiments.post_training.snowball_sft and an explicit Exp1 SFTPreset.' >&2
+    exit 2
+    ;;
+  export|export-cpu|phase2-export|phase3-export)
+    printf '%s\n' 'Use the consolidated Grug exporter on main once available through marin #13422.' >&2
+    exit 2
+    ;;
+  tokenize)
+    uv run iris "${common[@]}" --job-name "sftscale134-tokenize-n$traces-v1" --tracking-category sft \
+      --description "Snowball #134 $traces nested traces, archived Exp1 settings" \
       --cpu 2 --memory 4GB --disk 8GB --extra cpu \
       -e MARIN_PREFIX "$prefix" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
-      -e IRIS_PORT_JAX 32741 -- python -m experiments.post_training.sft_scaling train-series
-    ;;
-  tokenize|smoke|train)
-    launch_version=v1
-    if [[ "$stage" == smoke ]]; then launch_version=v4; fi
-    uv run iris "${common[@]}" --job-name "sftscale134-$stage-n$traces-$launch_version" --tracking-category sft \
-      --description "Snowball #134 $stage, $traces nested traces, archived Exp1 settings" \
-      --cpu 2 --memory 4GB --disk 8GB --extra cpu \
-      -e MARIN_PREFIX "$prefix" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
-      -e IRIS_PORT_JAX 32741 -- python -m experiments.post_training.sft_scaling "$stage" --traces "$traces"
-    ;;
-  export)
-    source_revision=${3:?full published source commit SHA}
-    steps=$(( (traces + 199) / 200 ))
-    uv run iris "${common[@]}" --job-name "sftscale134-export-n$traces-v1" --tracking-category data-processing \
-      --description "Export the permanent Snowball #134 n$traces endpoint" \
-      --gpu H100x8 --cpu 32 --memory 128GB --disk 32GB --extra gpu \
-      -- python -m experiments.post_training.sft_scaling export \
-      --checkpoint "$prefix/runs-v1/sftscale134-n$traces/checkpoints/step-$steps" \
-      --source-revision "$source_revision" --destination "$prefix/exports/n$traces-v1/hf"
-    ;;
-  export-cpu)
-    source_revision=${3:?full published source commit SHA}
-    steps=$(( (traces + 199) / 200 ))
-    uv run iris "${common[@]}" --job-name "sftscale134-export-cpu-n$traces-v2" --tracking-category data-processing \
-      --description "Export the permanent Snowball #134 n$traces endpoint on a 512 GiB CPU task" \
-      --cpu 32 --memory 512GB --disk 32GB --extra cpu -e JAX_PLATFORMS cpu \
-      -- python -m experiments.post_training.sft_scaling export \
-      --checkpoint "$prefix/runs-v1/sftscale134-n$traces/checkpoints/step-$steps" \
-      --source-revision "$source_revision" --destination "$prefix/exports/n$traces-v1/hf"
+      -e IRIS_PORT_JAX 32741 -- python -m experiments.post_training.sft_scaling tokenize --traces "$traces"
     ;;
   evaluate)
     uv run iris "${common[@]}" --job-name "sftscale134-eval-n$traces-v7" --tracking-category evaluation \
@@ -121,20 +100,6 @@ case "$stage" in
       --gpu H100x8 --cpu 32 --memory 128GB --disk 32GB --extra gpu \
       -- python "$lane/phase2_train.py" import
     ;;
-  phase2-train)
-    source_revision=${2:?full published source commit SHA}
-    uv run iris "${common[@]}" --job-name sftscale134-phase2-train-v2 --tracking-category sft \
-      --description 'Four nominal epochs of native MiniSweAgent SFT from the September Snowball base' \
-      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
-      -e MARIN_PREFIX "$prefix/phase2-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
-      -e IRIS_PORT_JAX 32741 -- python "$lane/phase2_train.py" train --source-revision "$source_revision"
-    ;;
-  phase2-export)
-    uv run iris "${common[@]}" --job-name sftscale134-phase2-export-v1 --tracking-category data-processing \
-      --description 'Export the permanent four-epoch September Snowball checkpoint as BF16' \
-      --gpu H100x8 --cpu 32 --memory 192GB --disk 32GB --extra gpu \
-      -- python "$lane/phase2_evaluate.py" export
-    ;;
   phase2-evaluate)
     arm=${2:?model arm: base or sft}
     [[ "$arm" == base || "$arm" == sft ]]
@@ -166,34 +131,6 @@ case "$stage" in
       --cpu 8 --memory 32GB --disk 32GB --extra cpu \
       -e MARIN_PREFIX "$prefix/phase3-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
       -- python "$lane/phase3_prepare.py" "$arm" "$size"
-    ;;
-  phase3-train-first-dose)
-    source_revision=${2:?full published source commit SHA}
-    uv run iris "${common[@]}" --job-name sftscale134-phase3-train-first-dose-v1 --tracking-category sft \
-      --description 'Run the matched Phase 3 1000-trace arms sequentially after the Phase 2 allocation clears' \
-      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
-      -e MARIN_PREFIX "$prefix/phase3-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
-      -e IRIS_PORT_JAX 32741 -- python "$lane/phase3_train.py" --source-revision "$source_revision"
-    ;;
-  phase3-train)
-    arm=${2:?Phase 3 arm: pooled or deepswe}
-    size=${3:?Phase 3 trace count or max}
-    source_revision=${4:?full published source commit SHA}
-    launch_version=${5:-v1}
-    uv run iris "${common[@]}" --job-name "sftscale134-phase3-train-$arm-n$size-$launch_version" --tracking-category sft \
-      --description "Phase 3 $arm $size fixed Exp1 SFT ($launch_version)" \
-      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
-      -e MARIN_PREFIX "$prefix/phase3-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
-      -e IRIS_PORT_JAX 32741 -- python "$lane/phase3_train.py" --source-revision "$source_revision" \
-      --dose "$arm" "$size" --launch-version "$launch_version"
-    ;;
-  phase3-export)
-    arm=${2:?Phase 3 arm: pooled or deepswe}
-    size=${3:?Phase 3 trace count or max}
-    uv run iris "${common[@]}" --job-name "sftscale134-phase3-export-$arm-n$size-v1" \
-      --tracking-category data-processing --description "Export the permanent Phase 3 $arm $size endpoint as BF16" \
-      --gpu H100x8 --cpu 32 --memory 192GB --disk 32GB --extra gpu \
-      -- python "$lane/phase3_export.py" "$arm" "$size"
     ;;
   daytona-declarative)
     uv run iris "${common[@]}" --job-name sftscale134-metadata-daytona-declarative-v1 --tracking-category development \

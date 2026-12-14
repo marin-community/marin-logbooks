@@ -2371,3 +2371,46 @@ and 0 saved SWE trials by ascending dose, with three TB2 trials on n94334.
 Individual seal reads may include results that landed after the initial
 directory count. The first saved trials passed runtime and cohort lock
 validation. All five Phase 1 roots remain active.
+
+### 2026-12-14 12:06 UTC — Apply the CODE SOURCE amendment
+
+Future SFT runs use main's `python -m experiments.post_training.snowball_sft`
+entry point from #11712. The pinned main snapshot inspected here is
+`9fc09122c41f3e8890b39814a0544caf08adb225`. Its CLI selects a typed
+`SFTPreset` through `--preset`, then submits it with `--run`. Pin the
+intended initializer, prepared cohort, and each override in the named preset
+at the time of a new run. The source for Exp1 values is the archived
+`experiments/post_training/long_loop/specs/sft.yaml`. The lane's dose rule
+and topology are in its original `experiments/post_training/sft_scaling.py`
+at `f84f16085453ab1adcc1efedcd5d8d2c3e5ca26c`.
+
+| Override | Source and value |
+| --- | --- |
+| Sequence length, batch, and packing | Exp1 `model.max_seq_len=262144` and `trainer.trainer.train_batch_size=256`. The lane sets `pack=256` and masks user turns in its tokenization recipe. |
+| Optimizer and schedule | Exp1 `optimizer`: MuonH, main and Adam learning rates `5e-5`, momentum `0.95`, Nesterov enabled, five quintic Newton–Schulz steps, betas `(0.9062, 0.95)`, Adam epsilon `3.8339433005718795e-15`, Muon epsilon `1e-8`, weight decay `0`, and global gradient clipping disabled. Linear decay over 475 updates to `0.1` of the initial rate, with zero warmup and rewarmup. |
+| Position budget and training seed | Lane dose recipe `ceil(traces / 200)` updates at the fixed batch and context. Exp1 `trainer.trainer.seed=0`. |
+| Snowball model and token treatment | Exp1 `model` pins q/k multiplier `1.75`, sliding window `2048`, and expert capacity `1.0`. Exp1 `trainer` pins anchor IDs, special IDs, and the special-token learning-rate multiplier `5.656854249492381`. Record any difference in parameter routing or token treatment when mapping onto the main preset. |
+
+The stock main Snowball presets specify Adam. A new matched run needs an
+explicit MuonH preset with the Exp1 values. Matching the optimizer class name
+alone does not establish equivalent parameter routing. No new trainer was
+submitted for this amendment. The native training jobs already submitted
+for the pooled 31,623 and maximum doses retain their published training
+source, and completed native checkpoints retain their original provenance.
+
+DeepSWE max had already completed its zero-GPU export before the amendment
+was received. Its existing export carries the repaired EOS list and can be
+evaluated through the same metadata and live stop checks as the other
+completed exports. The two queued pooled export roots and four dependent
+evaluations were cancelled before a pooled export worker could start.
+The consolidated exporter is tracked in marin #13422. The lane's active
+launcher now rejects the archived training and export commands. The
+historical launch code remains in the commits that produced the existing
+checkpoints and exports. No files in the main checkout were edited.
+
+The lane requires a present `generation_config.json` and Snowball
+turn-boundary EOS `128009` before allocating a candidate in Phase 1, Phase 2,
+Phase 3, and the Phase 1 replay tools. The gate accepts a scalar ID or a list
+containing it and preserves the actual IDs in the live stop receipt. The
+metadata repair reads the base through the same validation and writes only
+generation metadata.

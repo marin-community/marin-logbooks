@@ -9,8 +9,6 @@ import math
 from pathlib import Path
 
 import draccus
-import equinox as eqx
-import jax
 import numpy as np
 import yaml
 from fray.types import ResourceConfig
@@ -24,17 +22,13 @@ from marin.execution.remote import remote
 from marin.execution.step_runner import StepRunner
 from marin.processing.tokenize.cache_stats import read_tokenized_cache_stats
 from marin.processing.tokenize.tokenize import TokenizeConfig, TokenizedCache, tokenize
-from rigging.filesystem.buckets import filesystem_for
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
-from rigging.filesystem.transfer import copy
 from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 
-from experiments.grug.checkpointing import load_grug_checkpoint
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
-from experiments.post_training.long_loop.sft_runtime.export_writer import ExportConfig, export_weights, read_base_eos_ids
 from experiments.post_training.long_loop.sft_runtime.import_hf import ImportConfig, convert
-from experiments.post_training.long_loop.sft_runtime.model import GrugModelConfig, Transformer
+from experiments.post_training.long_loop.sft_runtime.model import GrugModelConfig
 from experiments.post_training.long_loop.sft_runtime.optimizer import GrugMoeMuonHConfig
 from experiments.post_training.long_loop.sft_runtime.train import GrugRunConfig, run_grug
 
@@ -192,64 +186,15 @@ def training_step(traces: int, *, stop_after: int | None = None) -> ArtifactStep
     )
 
 
-def export_model(
-    checkpoint: str,
-    source_revision: str,
-    destination: str,
-    *,
-    model: GrugModelConfig | None = None,
-    tokenizer_root: str = f"{INPUTS}/tokenizer",
-    base_model_root: str = f"{INPUTS}/base",
-) -> None:
-    DistributedConfig().initialize()
-    configure_coreweave_s3()
-    if model is None:
-        model = draccus.decode(GrugModelConfig, yaml.safe_load(RECIPE.read_text())["model"])
-    metadata = json.loads((StoragePath(checkpoint) / "metadata.json").read_text())
-
-    def restore(path: str, metadata_digest: str, config: GrugModelConfig, mesh):
-        if digest(json.loads((StoragePath(path) / "metadata.json").read_text())) != metadata_digest:
-            raise ValueError("Checkpoint metadata changed")
-        template = eqx.filter_eval_shape(Transformer.init, config, key=jax.random.key(0))
-        state = load_grug_checkpoint(state={"params": template}, candidate=path, mesh=mesh, allow_partial=False)
-        return jax.block_until_ready(state["params"])
-
-    export_weights(
-        ExportConfig(
-            checkpoint,
-            digest(metadata),
-            model,
-            destination,
-            source_revision,
-            model.max_seq_len,
-            read_base_eos_ids(StoragePath(base_model_root)),
-        ),
-        restore,
-        weights_kind="snowball_sft_frozen_router",
-    )
-    if jax.process_index() == 0:
-        # Tokenizer identity is shared across base and every arm.
-        fs, prefix = filesystem_for(tokenizer_root)
-        for entry in fs.find(prefix):
-            filename = entry.rsplit("/", 1)[-1]
-            if filename.startswith("tokenizer") or filename in {"special_tokens_map.json", "chat_template.jinja"}:
-                copy(f"s3://{entry}", prefix_join(destination, filename))
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=["tokenize", "import", "train", "train-series", "smoke", "export", "config"])
+    parser.add_argument("stage", choices=["tokenize", "import", "train", "train-series", "smoke", "config"])
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--traces", type=int, choices=SIZES, default=1000)
-    parser.add_argument("--checkpoint")
-    parser.add_argument("--source-revision")
-    parser.add_argument("--destination")
     args = parser.parse_args()
     if args.stage == "import":
         import_base()
-    elif args.stage == "export":
-        export_model(args.checkpoint, args.source_revision, args.destination)
     elif args.stage == "train-series":
         for traces in SIZES:
             StepRunner().run([lower(training_step(traces))], dry_run=args.dry_run)

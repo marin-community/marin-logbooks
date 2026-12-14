@@ -10,6 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from eos_probe import check_eos_metadata
 from fray.types import JobTags
 from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.harbor.driver_config import harbor_runtime_command, harbor_runtime_descriptor
@@ -32,10 +33,12 @@ def resume_controls(traces: int) -> None:
     configure_coreweave_s3()
     if harbor_runtime_descriptor() != RUNTIME:
         raise ValueError("Run the controls from the frozen v7 workspace")
+    model = load_model_config(ROOT / f"model-n{traces}.yaml")
+    check_eos_metadata(model)
     subprocess.run(harbor_runtime_command(ROOT / "freeze_cohorts.py", "--check"), check=True)
     batch = prepare_evaluation_batch(
         LaunchSpec(
-            model=load_model_config(ROOT / f"model-n{traces}.yaml"),
+            model=model,
             evals=tuple(
                 HarborDefinition(name=name, config_path=ROOT / f"harbor/{name}.yaml") for name in ("bfcl", "aime")
             ),

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import cast
 from urllib.parse import urlsplit
 
+from eos_probe import check_eos_metadata
 from fray.types import JobTags
 from iris.client.client import iris_ctx
 from iris.rpc.proto_display import priority_band_value
@@ -158,6 +159,7 @@ def recover(traces: int, benchmarks: list[str], recovery_id: str, mode: str) -> 
     )
     if mode == "plan":
         return
+    check_eos_metadata(batch.model)
     if active:
         raise ValueError(f"Wait for all previous evaluation drivers and serving jobs to stop: {active}")
     for name in batch.secret_env:
