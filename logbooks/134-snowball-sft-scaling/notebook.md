@@ -1846,9 +1846,59 @@ release GPU capacity. A fresh CPU dispatch starts each dose with the
 standard job credential, independently of how long its root waited.
 Source `816a0f31d7c86b850dcfe67bde8a740957cbba08`.
 
+### 2026-12-14 10:20 UTC — Phase 1 final sealed scaling result
+
+The regional analyzer completed at 09:49:08 UTC and verified the six
+immutable score-seal identities. All six models met 90% overall scored
+coverage. The table gives scored/assigned trials and the mean among
+scored trials for each benchmark. A timeout retains the verifier verdict
+when one ran, or receives zero otherwise. The final columns count
+model-limit verdicts equal to zero. Coverage excludes infrastructure
+and unclassified outcomes.
+
+| Training traces | SWE-100 | Terminal Bench 2.0 | BFCL | AIME | Model coverage | Agent timeout zeros | Context-length zeros |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 297/300 (36.70%) | 250/267 (12.40%) | 369/369 (68.56%) | 179/180 (46.93%) | 1,095/1,116 (98.12%) | 138 | 0 |
+| 1,000 | 297/300 (0.00%) | 226/267 (0.00%) | 369/369 (7.05%) | 129/180 (10.08%) | 1,021/1,116 (91.49%) | 982 | 0 |
+| 3,162 | 298/300 (0.00%) | 225/267 (0.00%) | 369/369 (26.56%) | 134/180 (17.16%) | 1,026/1,116 (91.94%) | 898 | 0 |
+| 10,000 | 296/300 (0.00%) | 229/267 (0.00%) | 369/369 (34.15%) | 111/180 (36.04%) | 1,005/1,116 (90.05%) | 814 | 0 |
+| 31,623 | 300/300 (0.33%) | 229/267 (0.00%) | 369/369 (34.42%) | 121/180 (46.28%) | 1,019/1,116 (91.31%) | 806 | 0 |
+| 94,334 | 300/300 (0.67%) | 228/267 (1.75%) | 369/369 (33.88%) | 109/180 (47.71%) | 1,006/1,116 (90.14%) | 772 | 0 |
+
+| Benchmark | Slope (pp/decade) | 95% task-bootstrap CI | R² | RMSE (pp) | Leave-one-size-out RMSE (pp) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SWE-100 | +0.34 | [0.00, 0.80] | 0.775 | 0.127 | 0.244 |
+| BFCL | +12.49 | [9.54, 15.41] | 0.693 | 5.823 | 11.883 |
+
+**SWE-100 did not reproduce the strong OT-Agent scaling relationship.**
+Its observed slope was +0.34 pp/decade against the reported +14.8 and
++13.0 pp/decade at the two Qwen sizes. The null slope is within the
+bootstrap interval and the assigned-outcome sensitivity range is
+−0.21 to +0.34 pp/decade. The positive-size SWE mean remained below
+0.7%, alongside 36.7% at the independently evaluated base, and most
+SFT attempts reached the agent timeout. The verdicts therefore
+characterize this recipe and harness with substantial model-limit
+effects. BFCL improved with size from a low 1,000-trace starting point,
+then flattened, with R² below 0.90 and leave-one-size-out RMSE above
+5 pp. All BFCL model means were below the base.
+
+Terminal Bench scored 225–229 of 267 trials per positive model
+(84.3–85.8%). AIME scored 109–134 of 180 (60.6–74.4%). Both lacked
+a confirmatory fit under the 90% per-benchmark analysis guard. The
+observed TB2.0 scores were 0–1.75% in the positives against 12.4% at
+base. The registered watcher sealed each model once its total crossed
+90%. The earliest archived AIME observations at those seals remain
+frozen even if the live controls subsequently improve coverage.
+Terminal Bench's unfinished cohort includes an exploit-development
+assignment and stays partial. Paired task intervals cover evaluation
+sampling under one model size, training seed, subset seed and checkpoint
+choice. The OT-Agent reference averages multiple checkpoints.
+
+Regional output `s3://marin-rno2a/marin/experiments/sftscale134/analysis-v1/summary.json`.
+[Analysis summary and seal digests](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fanalysis-v1%2Fsummary.json)
+
 ## Final decision
 
-The Phase 1 fit awaits the five positive seals. Phase 2 and both first-dose
-Phase 3 training endpoints are verified. Phase 2 evaluation and scoring,
-the Phase 3 IMO and HealthBench runs, and the sequential Phase 3 training
-retries on the qualified topology are queued.
+The Phase 1 SWE fit is complete. BFCL has a positive slope and falls below
+the prespecified replication criteria. Terminal Bench and AIME are
+inconclusive at the frozen coverage. Phase 2 and Phase 3 remain active.

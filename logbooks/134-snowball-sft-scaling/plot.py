@@ -17,8 +17,6 @@ LABELS = {"swe100": "SWE-100", "tb2": "Terminal-Bench 2.0", "bfcl": "BFCL", "aim
 def scaling_figure(report: dict) -> Figure:
     """Plot sealed means, task confidence intervals and positive-size fits."""
     benchmarks = report["benchmarks"]
-    if any("fit" not in benchmarks[name] for name in LABELS):
-        raise ValueError("A scaling figure requires a fit for every benchmark")
     figure = Figure(figsize=(11, 9))
     FigureCanvasAgg(figure)
     axes = figure.subplots(2, 2).ravel()
@@ -28,23 +26,28 @@ def scaling_figure(report: dict) -> Figure:
         result = benchmarks[name]
         points = result["points"]
         means = 100 * np.asarray([points[str(n)]["conditional_mean"] for n in sizes])
-        intervals = 100 * np.asarray([points[str(n)]["task_bootstrap_ci95"] for n in sizes])
-        axis.vlines(sizes, intervals[:, 0], intervals[:, 1], color="#1668a6")
-        axis.plot(sizes, means, "o", color="#1668a6", label="SFT mean and 95% task CI")
+        intervals = 100 * np.asarray([points[str(n)].get("task_bootstrap_ci95", [np.nan, np.nan]) for n in sizes])
+        if np.isfinite(intervals).any():
+            axis.vlines(sizes, intervals[:, 0], intervals[:, 1], color="#1668a6")
+        axis.plot(sizes, means, "o", color="#1668a6", label="SFT scored-trial mean")
         base = points["0"]
         axis.axhline(100 * base["conditional_mean"], color="#c77b19", linestyle=":", label="0-trace base")
-        axis.axhspan(*[100 * x for x in base["task_bootstrap_ci95"]], color="#c77b19", alpha=0.12)
-        fit = result["fit"]
-        axis.plot(
-            grid, fit["intercept_pp"] + fit["slope_pp_per_decade"] * np.log10(grid), color="#333333", label="OLS fit"
-        )
-        lower, upper = fit["slope_task_bootstrap_ci95"]
-        r_squared = "undefined" if fit["r_squared"] is None else f"{fit['r_squared']:.2f}"
-        axis.set_title(
-            f"{label}\nSlope {fit['slope_pp_per_decade']:+.1f} [{lower:.1f}, {upper:.1f}] pp/decade\n"
-            f"R² {r_squared}; RMSE {fit['rmse_pp']:.1f}; LOO RMSE {fit['leave_one_size_out_rmse_pp']:.1f} pp",
-            fontsize=10,
-        )
+        if baseline_interval := base.get("task_bootstrap_ci95"):
+            axis.axhspan(*[100 * x for x in baseline_interval], color="#c77b19", alpha=0.12)
+        if fit := result.get("fit"):
+            axis.plot(
+                grid, fit["intercept_pp"] + fit["slope_pp_per_decade"] * np.log10(grid), color="#333333", label="OLS fit"
+            )
+            lower, upper = fit["slope_task_bootstrap_ci95"]
+            r_squared = "undefined" if fit["r_squared"] is None else f"{fit['r_squared']:.2f}"
+            title = (
+                f"{label}\nSlope {fit['slope_pp_per_decade']:+.2f} [{lower:.2f}, {upper:.2f}] pp/decade\n"
+                f"R² {r_squared}, RMSE {fit['rmse_pp']:.2f}, LOO RMSE {fit['leave_one_size_out_rmse_pp']:.2f} pp"
+            )
+        else:
+            coverage = [points[str(n)]["coverage"] for n in sizes]
+            title = f"{label}\nSFT coverage {min(coverage):.1%} to {max(coverage):.1%}\nBelow the regression threshold"
+        axis.set_title(title, fontsize=10)
         axis.set_xscale("log")
         axis.set_xticks(sizes, [f"{n:,}" for n in sizes], fontsize=8)
         axis.set_ylim(0, 100)
