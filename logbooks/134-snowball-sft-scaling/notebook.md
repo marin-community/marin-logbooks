@@ -2414,3 +2414,38 @@ Phase 3, and the Phase 1 replay tools. The gate accepts a scalar ID or a list
 containing it and preserves the actual IDs in the live stop receipt. The
 metadata repair reads the base through the same validation and writes only
 generation metadata.
+
+### 2026-12-14 12:15 UTC — Stop the corrected Phase 1 sweep on native length finishes
+
+The metadata-only startup probe returned `stop_reason=128009` with one
+emitted token on every corrected Phase 1 worker. A live scrape of all
+eight engines in each worker at 12:14:40 UTC nevertheless found native
+`length` finishes on all five workers. At the user's direction, all
+five corrected Phase 1 roots were cancelled by exact ID. Their workers
+stopped and the n0 seal remains the baseline.
+
+| Traces | Length / stop plus length requests | Agent timeouts / finished | Original agent timeouts / finished | SWE passes / scored | Base passes on those SWE tasks | TB2 slice passes / scored | Base passes on those TB2 tasks |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 311/591 | 0 finished | 1,020/1,024 | 0 scored | — | 0 scored | — |
+| 3,162 | 80/3,521 | 0/43 | 1,002/1,028 | 20/43 | 54/128 | 0 scored | — |
+| 10,000 | 48/3,877 | 0/40 | 924/1,009 | 22/40 | 52/120 | 0 scored | — |
+| 31,623 | 27/3,754 | 0/28 | 912/1,020 | 20/28 | 41/84 | 0 scored | — |
+| 94,334 | 27/340 | 1/3 | 862/1,008 | 0 scored | — | 0/3 | 0/2 |
+
+The timeout comparison counts all finished trial-level agent timeout
+exceptions, including trials with a verifier verdict. The older published
+timeout-zero tally counted only zero verdicts. The first-pass base had
+109 SWE passes in 297 scored and 31 TB2 passes in 250 scored. The
+task-matched base subsets use all base repetitions for each task with
+a corrected verdict. Early results favor fast-finishing trials and
+cannot establish a dose-response result.
+
+The frozen Harbor protocol had raw episode logging disabled. Archived
+trial folders sampled in this check yielded no natural provider response
+bodies. Live `vllm:request_success_total` counts establish native
+`length` events. Their export in Finelog has the same finish-reason
+labels, with no per-finish token-count joint distribution. An exact
+count of 16,384-token finishes cannot be reconstructed from these data.
+The forced startup EOT checks establish that vLLM honors the metadata.
+The natural request counts establish that length finishes persist.
+[Regional outcome receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Feos-live-audit-v1%2F121538.json)
