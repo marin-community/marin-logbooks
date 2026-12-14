@@ -33,6 +33,7 @@ if importlib.util.find_spec("skyrl_train") is not None:
     from skyrl_train.rollouts.context import TrainingContext
     from skyrl_train.rollouts.loader import PromptLoader, SeededPasses
     from skyrl_train.rollouts.payloads import ObjectStorePayloads
+    from skyrl_train.task_inputs import PreferenceInput, TrajectoryMetadata
     from skyrl_train.telemetry import ConsumedWork
     from skyrl_train.trainer import BatchSummary
     from skyrl_train.trajectory_runners.types import TrajectoryBatch
@@ -147,7 +148,10 @@ async def _attempt(root: Path, attempt: str, *, completed: int = 1):
         cfg.generator.expert_block_sync.verify = True
         cfg.trainer.algorithm.resolved_group_advantage = invariant.to_config()
 
-    dataset = _Dataset({"uid": f"task-{i}"} for i in range(8))
+    dataset = _Dataset(
+        {"uid": uid, "input": PreferenceInput([1], {}, TrajectoryMetadata(uid, "local"))}
+        for uid in (f"task-{i}" for i in range(8))
+    )
     loader = PromptLoader(
         dataset,
         SeededPasses(len(dataset), seed=0, shuffle=False),
@@ -193,9 +197,10 @@ async def _attempt(root: Path, attempt: str, *, completed: int = 1):
         RolloutContentPolicy(
             GroupAdmissionPolicy(invariant, rollout_logprobs_required=False), GroupSelectionPolicy(None)
         ),
-        SimpleNamespace(request=lambda prompt, step: None),
         SimpleNamespace(run_task=run_task),
         ObjectStorePayloads(str(root / "payloads" / attempt)),
+        samples_per_prompt=2,
+        sampling_params={},
         rollout_spans=False,
     )
     policy = _Policy()
