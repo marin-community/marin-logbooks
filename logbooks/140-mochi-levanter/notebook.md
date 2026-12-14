@@ -1375,3 +1375,51 @@ The original fine-grid manifest SHA-256 is
 CPU profiler checks passed and the public TP1 server arguments matched
 the frozen submission after normalizing launcher and module paths.
 GPU timing for the fine grid is pending at this entry.
+
+## 2026-12-14 11:18 UTC · Fine TP1 graph sizes reduce padding in the short profile
+
+The [TP1 03 coordinator and worker](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-profile-tp1-1214-03)
+both succeeded. The [four-host check](https://github.com/marin-community/marin-logbooks/blob/2703418d168b2173ef64252410764b7b0abcf33a/logbooks/140-mochi-levanter/profile_report.py)
+verified the same panel, 16 EP ranks, 16 DP schedulers and 96 of 96
+interior full graph replays. Every rank reported sampler correlations.
+The **unprofiled median interval fell 7.42%** from TP1 02 to 03.
+
+| TP1 DP16 EP16 | 02 default | 03 fine |
+| --- | ---: | ---: |
+| Median of worker interval medians (ms) | 28.536 | 26.419 |
+| Range of worker medians (ms) | 28.524–28.557 | 26.375–26.459 |
+| Scheduler median interval (ms) | 28.536 | 26.419 |
+| Local active request range | 7–9 | 7–10 |
+| Full graph size on all 160 recorded calls | 16 | 10 |
+| Active / dispatched request slots | 1,280 / 2,560 | 1,280 / 1,600 |
+| Padded request slots | 1,280 | 320 |
+
+For each run the unprofiled statistic uses 39 intervals per worker,
+624 in all, with concurrent workers sharing the load. Slot counts use
+ten recorded calls per worker. The occupied fraction rose from 50% to
+80%. This is a graph padding measure. It says nothing about the GPU's
+compute utilization or token packing in the learner.
+
+The fine grid had six ranks with more than 200 ms of idle gaps per
+traced step. The median traced wall was 38.182 ms per step while the
+median active union was 27.170 ms. Use the unprofiled intervals for
+cadence. The two jobs ran separately with different local request
+distributions. There is one comparison, with no long drain, policy
+publication or end-to-end speed measurement.
+
+### Plain TP1 capacity at 128 clients
+
+The [128-client job](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-plain-capacity-1214-01)
+was submitted at 11:17:06 UTC. Its
+[capacity-specific overlay and command](https://github.com/marin-community/marin-logbooks/blob/70f8ee5febc2df8428069fdbca2837f4207d8700/logbooks/140-mochi-levanter/README.md#measure-steady-output-with-partial-responses)
+set sizes 1–16 and 24–256 in steps of eight on plain TP1. The overlay
+retains the DS2 defaults. Use a clean source copy separate from the
+profiling overlay. The original capacity manifest SHA-256 is
+`9d3928442aefcaba08fa95abba5563648ba7cf08f877ff8916d6e7a146f72d21`.
+
+The decode worker and capacity validator were the only code changes from the
+previous plain capacity stage. Both launch argument lists matched the
+private stage after normalizing the wrapper path. All six CPU loopback
+combinations passed for TP1 and DS2 at 85, 128 and the combined ramp,
+including the graph-size and argument checks. The 128-client GPU
+result is pending at this entry.
