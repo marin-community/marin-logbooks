@@ -287,3 +287,41 @@ The new configurations have no GPU results here. Select a subset using
 the measured completion time and GPU-seconds. CUTLASS can only test
 standalone serving if supported. The current publication path requires
 Triton. This result gives no reason to implement TP2 weight publication.
+
+## 2026-12-14 08:47 UTC · Complete grid and proposal sweep
+
+With the same panel, deployment settings and output counts, TP1 with
+DSpark finished first. The last row completes the [initial grid](https://github.com/marin-community/marin-logbooks/tree/d9546bb88e64f095dd686901d6feef4151abcf46/logbooks/140-mochi-levanter).
+
+| TP × DP | Draft | Seconds | Output tokens/s | Group p50 (s) | Accepted tokens / round |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 × 16 | None | 389.93 | 1,756 | 136.84 | — |
+| 2 × 8 | None | 379.38 | 1,805 | 135.09 | — |
+| 1 × 16 | DSpark 4 | 307.65 | 2,225 | 88.25 | 0.987 |
+| 2 × 8 | DSpark 4 | 328.13 | 2,086 | 79.08 | 0.953 |
+
+TP2 with DSpark accepted 334,060 of 1,402,208 proposals in 350,552
+rounds (23.82%). Sequence p50 and p95 were 37.73 and 277.15 seconds.
+The median group finished 9.17 seconds earlier than TP1 with DSpark,
+yet the whole workload took 20.48 seconds longer (+6.66%). The final
+group determines the fixed-work result. Defer TP-aware publication.
+
+The [second sweep](https://github.com/marin-community/marin-logbooks/tree/f26d29cb245b61f26ec2324aa2bb351c8c46bf9a/logbooks/140-mochi-levanter)
+uses TP1, DP16 and EP16 on 16 GB200s. The run
+`mochi-decode-sweep-1214-02` requests `tp1ds4 tp1ds2 tp1ds8` in that
+order with suffix `02`. Keep the earlier panel digest and baseline probes.
+Check the draft manifest identity and collect accepted prefix counts by
+position to decide whether the target spends time scoring rarely accepted
+tokens. The measured worker and coordinator source digests are
+`9b633a58b8387e3ed3d2fefe8f7c108b98ae6281cbe0a4dad6c7fb6bb6d4c302` and
+`c6a73010aac8ec7dcd484426a6838a78840e31e5e0f9ab2cfecf41ad835c5ff3`
+respectively. The archive parameterizes private inputs. Synthetic counter
+checks passed for widths 2, 4 and 8, including zero conditional denominators
+and inconsistent totals. Measurements are pending.
+
+The [integration draft](https://github.com/marin-community/marin/pull/13398)
+collects current changes. Independent contributions include
+[route replay](https://github.com/marin-community/marin/pull/13368),
+[distributed shutdown](https://github.com/marin-community/marin/pull/13316),
+[the dashboard](https://github.com/marin-community/marin/pull/13399) and
+[SkyRL observability](https://github.com/marin-community/marin/pull/13405).
