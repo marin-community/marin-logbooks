@@ -403,7 +403,10 @@ def main() -> None:
         "--param-dtype", type=ParamDtype, choices=list(ParamDtype), default=None, help="Stored dtype; default float32."
     )
     cold_flags.add_argument(
-        "--global-grad-norm", type=float, default=None, help=f"Global gradient-norm clip; default {COLD_GRAD_NORM}, 0 for none."
+        "--global-grad-norm",
+        type=float,
+        default=None,
+        help=f"Global gradient-norm clip; default {COLD_GRAD_NORM}, 0 for none.",
     )
     parser.add_argument("--muon-peak-fraction", type=float, default=None, help="Muon LR / peak pretraining Muon LR.")
     parser.add_argument("--adam-muon-ratio", type=float, default=None, help="Adam LR / Muon LR.")
