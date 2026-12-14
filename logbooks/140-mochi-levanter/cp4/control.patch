@@ -1,0 +1,851 @@
+diff --git a/experiments/grug/moe_hero_ep/model.py b/experiments/grug/moe_hero_ep/model.py
+--- a/experiments/grug/moe_hero_ep/model.py
++++ b/experiments/grug/moe_hero_ep/model.py
+@@ -41,7 +41,6 @@ from levanter.grug.attention import (
+     DEFAULT_CONTEXT_ATTENTION_LAYOUT,
+     AttentionMask,
+     ContextAttentionLayout,
+-    Fa4ContextHalo,
+     GrugAttentionImplementation,
+     RotaryConfig,
+     align_kv_heads,
+@@ -793,7 +796,13 @@ class CausalSelfAttention(eqx.Module):
+         v_local = v
+         if seq_axis is not None:
+             q = _reshard_sequence_axis(q, seq_axis)
+-            kv_axis = seq_axis if isinstance(mask, AttentionMask) and mask.fa4_halo is not None else None
++            use_halo = (
++                isinstance(mask, AttentionMask)
++                and mask.context_halo is not None
++                and self.cfg.attention_implementation
++                in ("gpu_fa4_cute", "gpu_fa4_cute_sm100", "gpu_fa4_cute_sm100_deterministic")
++            )
++            kv_axis = seq_axis if use_halo else None
+             k = _reshard_sequence_axis(k, kv_axis)
+             v = _reshard_sequence_axis(v, kv_axis)
+         attn_out = attention(
+@@ -1446,7 +1460,6 @@ class Transformer(eqx.Module):
+         mask: AttentionMask | jax.Array | None = None,
+         *,
+         replay_experts: Integer[Array, "B S L K"] | None = None,
+-        packed_document_length: int | None = None,
+     ) -> tuple[Float[Array, "B S D"], dict[str, jax.Array]]:
+         """Return normalized hidden states and router statistics.
+ 
+@@ -1455,9 +1468,6 @@ class Transformer(eqx.Module):
+         position within its document, starting at the final prompt token of each turn.
+         Leave uncaptured positions zero.
+         """
+-        if mask is None:
+-            mask = AttentionMask.causal()
+-
+         cfg = self.config
+         layer_experts = captured = None
+         if replay_experts is not None:
+@@ -1475,7 +1485,7 @@ class Transformer(eqx.Module):
+         hidden = self.embed_gated_norm(self.embed_norm(hidden))
+ 
+         # Local layers use a sliding window; every global_every-th layer is full causal.
+-        segment_ids = None
++        long_mask = AttentionMask.causal()
+         if isinstance(mask, AttentionMask) and mask.segment_ids is not None:
+             # Pin the per-token [B, S] segment ids batch-sharded before they enter the layer-scan
+             # and use one array for both sides of self-attention. Resharding the original tuple
+@@ -1483,9 +1493,9 @@ class Transformer(eqx.Module):
+             # is pinned to device 0.
+             q_segment_ids, _ = mask.segment_ids
+             q_segment_ids = _batch_reshard(q_segment_ids)
+-            segment_ids = (q_segment_ids, q_segment_ids)
+-        short_mask = AttentionMask(is_causal=True, sliding_window=cfg.sliding_window, segment_ids=segment_ids)
+-        long_mask = AttentionMask(is_causal=True, sliding_window=None, segment_ids=segment_ids)
++            long_mask = AttentionMask(
++                is_causal=True, segment_ids=(q_segment_ids, q_segment_ids), context_halo=mask.context_halo
++            )
+ 
+         if cfg.remat_mode == "save_moe":
+             remat_policy = jax.checkpoint_policies.save_only_these_names(*MOE_REMAT_SAVE_NAMES)
+@@ -1515,18 +1525,8 @@ class Transformer(eqx.Module):
+             long_mask, batch_size=batch_size, seq_len=seq_len, sliding_window=None
+         )
+         short_lower_bounds, _ = fa4_cute_segment_bounds(
+-            short_mask, batch_size=batch_size, seq_len=seq_len, sliding_window=cfg.sliding_window
++            long_mask, batch_size=batch_size, seq_len=seq_len, sliding_window=cfg.sliding_window
+         )
+-        # Bound the K/V exchange for this batch. Longer documents use the full layout.
+-        halo = None
+-        if (
+-            packed_document_length is not None
+-            and segment_ids is not None
+-            and _seq_axis(get_abstract_mesh()) is not None
+-            and cfg.attention_implementation
+-            in ("gpu_fa4_cute", "gpu_fa4_cute_sm100", "gpu_fa4_cute_sm100_deterministic")
+-        ):
+-            halo = Fa4ContextHalo.from_segments(segment_ids[0], long_lower_bounds, length=packed_document_length)
+         # The bounds hold global key positions, so a context-parallel run splits them along
+         # the sequence exactly like Q.
+         bounds_spec = P(_BATCH_AXES, _seq_axis(get_abstract_mesh()))
+@@ -1541,11 +1541,9 @@ class Transformer(eqx.Module):
+         ) -> tuple[Float[Array, "B S D"], dict[str, jax.Array]]:
+             layer, layer_use_long_mask, experts = scan_inputs
+             use_long = jnp.asarray(layer_use_long_mask, dtype=jnp.bool_)
+-            lower_bounds = jnp.where(use_long, long_lower_bounds, short_lower_bounds)
+-            layer_halo = None
+-            if halo is not None:
+-                layer_halo = dataclasses.replace(halo, window=cfg.sliding_window, use_window=halo.ordered & ~use_long)
+-            layer_mask = long_mask.with_fa4_bounds(lower_bounds, valid, halo=layer_halo)
++            layer_mask = long_mask.for_layer(
++                long_lower_bounds, short_lower_bounds, valid, window=cfg.sliding_window, use_global=use_long
++            )
+             return eqx.filter_checkpoint(layer, policy=remat_policy)(
+                 carry_hidden,
+                 layer_mask,
+@@ -1602,15 +1602,12 @@ class Transformer(eqx.Module):
+         *,
+         mask: AttentionMask | jax.Array | None = None,
+         replay_experts: Integer[Array, "B S L K"] | None = None,
+-        packed_document_length: int | None = None,
+         reduction: str = "mean",
+         logsumexp_weight: float | None = None,
+         loss_dtype: jnp.dtype = jnp.float32,
+         return_router_metrics: bool = False,
+     ) -> jax.Array | tuple[jax.Array, dict[str, jax.Array | SummaryStats]]:
+-        hidden, router_metrics = self(
+-            token_ids, mask=mask, replay_experts=replay_experts, packed_document_length=packed_document_length
+-        )
++        hidden, router_metrics = self(token_ids, mask=mask, replay_experts=replay_experts)
+         labels = jnp.pad(token_ids[:, 1:], ((0, 0), (0, 1))).astype(jnp.int32)
+         if loss_weight is not None:
+             loss_weight = loss_weight.astype(loss_dtype)
+diff --git a/experiments/post_training/mochi_levanter/learner.py b/experiments/post_training/mochi_levanter/learner.py
+index 5eb3732ad7..bf1017860a 100644
+--- a/experiments/post_training/mochi_levanter/learner.py
++++ b/experiments/post_training/mochi_levanter/learner.py
+@@ -69,15 +69,16 @@ def put_batch(batch: PackedBatch, mesh: Mesh, *, microbatch_rows: int) -> Packed
+     return jax.tree.map(place, batch)
+ 
+ 
++def _attention_mask(batch: PackedBatch, config: LearnerConfig) -> AttentionMask:
++    mask = AttentionMask.causal().with_segment_ids(batch.segment_ids)
++    if config.packed_document_length is not None:
++        return mask.with_context_halo(config.packed_document_length)
++    return mask
++
++
+ def policy_scores(model: Transformer, batch: PackedBatch, config: LearnerConfig, *, monitor: bool):
+     """Return temperature-adjusted scores, entropy and router diagnostics."""
+-    mask = AttentionMask.causal().with_segment_ids(batch.segment_ids)
+-    hidden, router = model(
+-        batch.tokens,
+-        mask=mask,
+-        replay_experts=batch.replay_experts,
+-        packed_document_length=config.packed_document_length,
+-    )
++    hidden, router = model(batch.tokens, mask=_attention_mask(batch, config), replay_experts=batch.replay_experts)
+     labels = jnp.pad(batch.tokens[:, 1:], ((0, 0), (0, 1)))
+     ids = jax.sharding.reshard(labels, P(_BATCH_AXES, "context"))[..., None]
+     if batch.score_topk_indices is not None:
+@@ -127,8 +128,7 @@ def _numerator(params: Transformer, batch: PackedBatch, config: LearnerConfig, *
+         loss, metrics = model.next_token_loss(
+             batch.tokens,
+             batch.loss_mask,
+-            mask=AttentionMask.causal().with_segment_ids(batch.segment_ids),
+-            packed_document_length=config.packed_document_length,
++            mask=_attention_mask(batch, config),
+             reduction="sum",
+             return_router_metrics=True,
+         )
+diff --git a/experiments/post_training/mochi_levanter/test_learner.py b/experiments/post_training/mochi_levanter/test_learner.py
+index 1ffce40bff..95d1565fcd 100644
+--- a/experiments/post_training/mochi_levanter/test_learner.py
++++ b/experiments/post_training/mochi_levanter/test_learner.py
+@@ -106,6 +106,7 @@ def test_one_update_across_context_shards_and_uneven_microbatches(objective, con
+         GrugMoeMuonHConfig(learning_rate=0.001, warmup=0, lr_schedule="constant", use_syrk=False),
+         2,
+         offload,
++        packed_document_length=4 if offload else 8,
+     )
+     rng = np.random.default_rng(17)
+     rows = []
+diff --git a/lib/levanter/src/levanter/grug/attention/__init__.py b/lib/levanter/src/levanter/grug/attention/__init__.py
+index 694db61057..61df189a37 100644
+--- a/lib/levanter/src/levanter/grug/attention/__init__.py
++++ b/lib/levanter/src/levanter/grug/attention/__init__.py
+@@ -5,7 +5,6 @@ from levanter.grug.attention._core import (
+     AttentionMask as AttentionMask,
+     ContextAttentionLayout as ContextAttentionLayout,
+     DEFAULT_CONTEXT_ATTENTION_LAYOUT as DEFAULT_CONTEXT_ATTENTION_LAYOUT,
+-    Fa4ContextHalo as Fa4ContextHalo,
+     GrugAttentionImplementation as GrugAttentionImplementation,
+     RotaryConfig as RotaryConfig,
+     align_kv_heads as align_kv_heads,
+diff --git a/lib/levanter/src/levanter/grug/attention/_core.py b/lib/levanter/src/levanter/grug/attention/_core.py
+index c92104b7f7..7cad735892 100644
+--- a/lib/levanter/src/levanter/grug/attention/_core.py
++++ b/lib/levanter/src/levanter/grug/attention/_core.py
+@@ -3,7 +3,7 @@
+ import functools
+ import math
+ from collections.abc import Callable
+-from dataclasses import dataclass
++from dataclasses import dataclass, replace
+ from typing import Literal
+ 
+ import equinox as eqx
+@@ -13,7 +13,7 @@ from haliax.partitioning import _get_mesh
+ from jax import numpy as jnp
+ from jax import shard_map
+ from jax.experimental.pallas.ops.tpu.splash_attention import splash_attention_kernel
+-from jax.sharding import NamedSharding, PartitionSpec, auto_axes, reshard
++from jax.sharding import NamedSharding, PartitionSpec, auto_axes, get_abstract_mesh, reshard
+ from jaxtyping import Array, Bool, Float, Int
+ 
+ from levanter.kernels.pallas.autotune_utils import named_sharding_of
+@@ -25,6 +25,7 @@ from levanter.kernels.pallas.splash_attention import (
+     splash_attention_block_sizes,
+     splash_partition_spec_shard_factor,
+ )
++from levanter.sharding import partition_spec_of
+ 
+ GrugAttentionImplementation = Literal[
+     "reference",
+@@ -55,30 +56,119 @@ class RotaryConfig:
+     scaling_factor: float | None = None
+ 
+ 
+-class Fa4ContextHalo(eqx.Module):
+-    """A packed batch's common decision on exchanging only the preceding K/V rows."""
++def _replicate_metadata(x: jax.Array) -> jax.Array:
++    mesh = get_abstract_mesh()
++    if mesh is None or mesh.empty:
++        return x
++    return reshard(x, PartitionSpec(None, None))
++
++
++def _replicate_sequence_axis(x: jax.Array) -> jax.Array:
++    """Replicate a ``[B, S]`` metadata array over sequence, preserving batch sharding."""
++    # A singleton batch cannot be physically partitioned. Remove its unit-mesh
++    # labels before slicing: JAX drops them on [1, 1] slices but retains them on
++    # [1, S] slices, otherwise making adjacent-position concatenation ill-typed.
++    if x.shape[0] == 1:
++        return _replicate_metadata(x)
++    spec = partition_spec_of(x)
++    if spec is None or len(spec) < 2 or spec[1] is None:
++        return x
++    return reshard(x, PartitionSpec(spec[0], None))
++
++
++def _prepend_kv_halo(x: jax.Array, axis: str, *, shards: int, length: int) -> jax.Array:
++    """Prepend preceding shards' suffixes. The transpose returns each suffix's gradient to its owner."""
++    local_len = x.shape[1]
++    pieces = []
++    for distance in range(math.ceil(length / local_len), 0, -1):
++        width = min(local_len, length - (distance - 1) * local_len)
++        # As in short_conv, no wraparound. The first ranks receive zeros
++        # before the beginning of the sequence, excluded by the lower bounds.
++        shift = [(src, src + distance) for src in range(shards - distance)]
++        pieces.append(jax.lax.ppermute(x[:, -width:], axis, shift))
++    return jnp.concatenate([*pieces, x], axis=1)
++
++
++class ContextHalo(eqx.Module):
++    """Limit how much K/V history context shards exchange for packed causal attention.
++
++    A shard already owns its local keys and values. It only needs earlier rows
++    from other shards back to the start of a document or the sliding window.
++    All ranks must choose the same collective, so check the entire batch once
++    before the layer scan. Global layers can use ``length`` when every document
++    fits. Sliding layers can use their window even for longer documents.
++    If the batch is unordered or a halo would cost as much as gathering all
++    remote K/V rows, use the full sequence.
++    """
+ 
+     length: int = eqx.field(static=True)
+-    enabled: jax.Array
++    fits: jax.Array
++    # True when each row has at most one contiguous span of valid tokens and
++    # IDs never decrease within it. This allows padding on either end and
++    # ensures a document cannot reappear after a gap or another document.
+     ordered: jax.Array
+     window: int | None = eqx.field(default=None, static=True)
+     use_window: jax.Array | None = None
+ 
+     @classmethod
+-    def from_segments(cls, ids: jax.Array, lower_bounds: jax.Array, *, length: int) -> "Fa4ContextHalo":
+-        """Check the full causal bounds once, before scanning local and global layers."""
++    def from_segments(cls, ids: jax.Array, *, length: int) -> "ContextHalo":
+         if length <= 0:
+             raise ValueError("A packed document length must be positive")
+-        # All ranks must take the same collective branch. Accept one valid span
+-        # per row (including left/right padding) with ordered, distinct runs.
+-        # Fall back for internal padding or an ID that recurs after another ID.
++        ids = _replicate_sequence_axis(jnp.atleast_2d(ids))
+         valid = ids >= 0
+         runs = valid[:, 0].astype(jnp.int32) + jnp.sum(valid[:, 1:] & ~valid[:, :-1], axis=1)
+-        ordered = ~valid[:, 1:] | ~valid[:, :-1] | (ids[:, 1:] >= ids[:, :-1])
+-        positions = jnp.arange(lower_bounds.shape[1], dtype=jnp.int32)
+-        fits = ~valid | (positions - lower_bounds < length)
+-        ordered_runs = jnp.all(runs <= 1) & jnp.all(ordered)
+-        return cls(length, ordered_runs & jnp.all(fits), ordered_runs)
++        monotone = ~valid[:, 1:] | ~valid[:, :-1] | (ids[:, 1:] >= ids[:, :-1])
++        ordered = jnp.all(runs <= 1) & jnp.all(monotone)
++        # In an ordered row a document exceeds the bound exactly when two
++        # valid positions ``length`` apart still share the same segment ID.
++        too_long = valid[:, length:] & (ids[:, length:] == ids[:, :-length])
++        return cls(length, ordered & ~jnp.any(too_long), ordered)
++
++    def with_window(self, window: int | None, *, use_global: jax.Array | None = None) -> "ContextHalo":
++        """Match the exchange to a static window or a scanned layer's window choice."""
++        if window is None:
++            return replace(self, window=None, use_window=None)
++        use_window = self.ordered if use_global is None else self.ordered & jnp.logical_not(use_global)
++        return replace(self, window=window, use_window=use_window)
++
++    def attend(
++        self,
++        k: jax.Array,
++        v: jax.Array,
++        *,
++        axis: str,
++        shards: int,
++        full: Callable[[jax.Array, jax.Array], jax.Array],
++        bounded: Callable[[jax.Array, jax.Array, int], jax.Array],
++    ) -> jax.Array:
++        """Run attention with full K/V or a bounded history inside shard_map.
++
++        The bounded callback receives the number of positions prepended to
++        local K/V. Both callbacks must return the same output shape and dtype.
++        """
++
++        def gather():
++            keys = jax.lax.all_gather(k, axis, axis=1, tiled=True)
++            values = jax.lax.all_gather(v, axis, axis=1, tiled=True)
++            return full(keys, values)
++
++        def exchange(history: int):
++            keys = _prepend_kv_halo(k, axis, shards=shards, length=history)
++            values = _prepend_kv_halo(v, axis, shards=shards, length=history)
++            return bounded(keys, values, history)
++
++        remote = (shards - 1) * k.shape[1]
++
++        def packed_or_full():
++            if self.length >= remote:
++                return gather()
++            return jax.lax.cond(self.fits, lambda: exchange(self.length), gather)
++
++        window = self.window
++        if window is not None and window < remote:
++            assert self.use_window is not None
++            return jax.lax.cond(self.use_window, lambda: exchange(window), packed_or_full)
++        return packed_or_full()
+ 
+ 
+ class AttentionMask(eqx.Module):
+@@ -101,7 +191,7 @@ class AttentionMask(eqx.Module):
+     # kernels need nondecreasing bounds at most each token's position (invalid tokens counting as their own
+     # position) and do not check it.
+     fa4_bounds: tuple[jax.Array, jax.Array] | None = None
+-    fa4_halo: Fa4ContextHalo | None = None
++    context_halo: ContextHalo | None = None
+ 
+     @classmethod
+     def causal(
+@@ -120,30 +210,49 @@ class AttentionMask(eqx.Module):
+         kv_segment_ids: Int[Array, "..."] | None = None,
+     ) -> "AttentionMask":
+         kv_ids = q_segment_ids if kv_segment_ids is None else kv_segment_ids
+-        return AttentionMask(
++        mask = AttentionMask(
+             is_causal=self.is_causal,
+             segment_ids=(q_segment_ids, kv_ids),
+             sliding_window=self.sliding_window,
+         )
++        if self.context_halo is None:
++            return mask
++        return mask.with_context_halo(self.context_halo.length)
++
++    def with_context_halo(self, length: int) -> "AttentionMask":
++        """Opt into bounded K/V exchange for packed causal self-attention."""
++        if not self.is_causal or self.segment_ids is None:
++            raise ValueError("A context halo needs a causal mask with segment IDs")
++        halo = ContextHalo.from_segments(self.segment_ids[0], length=length)
++        if self.fa4_bounds is None:
++            halo = halo.with_window(self.sliding_window)
++        return replace(self, context_halo=halo)
+ 
+     def with_sliding_window(self, sliding_window: int | None) -> "AttentionMask":
+-        return AttentionMask(
+-            is_causal=self.is_causal,
+-            segment_ids=self.segment_ids,
+-            sliding_window=sliding_window,
+-        )
++        halo = self.context_halo.with_window(sliding_window) if self.context_halo is not None else None
++        return replace(self, sliding_window=sliding_window, fa4_bounds=None, context_halo=halo)
+ 
+-    def with_fa4_bounds(
+-        self, lower_bounds: jax.Array, valid: jax.Array, *, halo: Fa4ContextHalo | None = None
+-    ) -> "AttentionMask":
++    def with_fa4_bounds(self, lower_bounds: jax.Array, valid: jax.Array) -> "AttentionMask":
+         """Attach precomputed FA4/CuTe per-token metadata (see ``fa4_bounds``)."""
+-        return AttentionMask(
+-            is_causal=self.is_causal,
+-            segment_ids=self.segment_ids,
+-            sliding_window=self.sliding_window,
+-            fa4_bounds=(lower_bounds, valid),
+-            fa4_halo=halo,
+-        )
++        # Arbitrary replacement bounds may reach farther back than the previous window.
++        halo = self.context_halo.with_window(None) if self.context_halo is not None else None
++        return replace(self, fa4_bounds=(lower_bounds, valid), context_halo=halo)
++
++    def for_layer(
++        self,
++        global_bounds: jax.Array,
++        window_bounds: jax.Array,
++        valid: jax.Array,
++        *,
++        window: int | None,
++        use_global: jax.Array,
++    ) -> "AttentionMask":
++        """Select matching visibility and K/V history for one step of a layer scan."""
++        lower = jnp.where(use_global, global_bounds, window_bounds)
++        halo = self.context_halo
++        if halo is not None:
++            halo = halo.with_window(window, use_global=use_global)
++        return replace(self, sliding_window=None, fa4_bounds=(lower, valid), context_halo=halo)
+ 
+     def materialize_mask(self, q_len: int, k_len: int) -> Bool[Array, "..."] | None:
+         """Return a boolean mask (True = allowed) or None.
+diff --git a/lib/levanter/src/levanter/grug/attention/_fa4_cute.py b/lib/levanter/src/levanter/grug/attention/_fa4_cute.py
+index 83c083ca79..b2b3385363 100644
+--- a/lib/levanter/src/levanter/grug/attention/_fa4_cute.py
++++ b/lib/levanter/src/levanter/grug/attention/_fa4_cute.py
+@@ -19,7 +19,9 @@ from levanter.grug.attention._core import (
+     DEFAULT_CONTEXT_ATTENTION_LAYOUT,
+     AttentionMask,
+     ContextAttentionLayout,
+-    Fa4ContextHalo,
++    ContextHalo,
++    _replicate_metadata,
++    _replicate_sequence_axis,
+ )
+ from levanter.grug.attention._fa4_cute_backend import fa4_cute_attention_forward
+ from levanter.grug.attention._fa4_cute_config import (
+@@ -32,13 +34,6 @@ from levanter.grug.attention._fa4_cute_config import (
+ from levanter.sharding import partition_spec_of, partitioned_dims
+ 
+ 
+-def _replicate_metadata(x: jax.Array) -> jax.Array:
+-    mesh = get_abstract_mesh()
+-    if mesh is None or mesh.empty:
+-        return x
+-    return reshard(x, P(None, None))
+-
+-
+ def _batched_segment_ids(segment_ids: jax.Array, *, batch_size: int, seq_len: int) -> jax.Array:
+     if segment_ids.ndim == 1:
+         if segment_ids.shape[0] != seq_len:
+@@ -54,19 +49,6 @@ def _batched_segment_ids(segment_ids: jax.Array, *, batch_size: int, seq_len: in
+     return _replicate_sequence_axis(segment_ids)
+ 
+ 
+-def _replicate_sequence_axis(x: jax.Array) -> jax.Array:
+-    """Replicate a ``[B, S]`` metadata array over sequence, preserving batch sharding."""
+-    # A singleton batch cannot be physically partitioned. Remove its unit-mesh
+-    # labels before slicing: JAX drops them on [1, 1] slices but retains them on
+-    # [1, S] slices, otherwise making adjacent-position concatenation ill-typed.
+-    if x.shape[0] == 1:
+-        return _replicate_metadata(x)
+-    spec = partition_spec_of(x)
+-    if spec is None or len(spec) < 2 or spec[1] is None:
+-        return x
+-    return reshard(x, P(spec[0], None))
+-
+-
+ def _segment_starts(segment_ids: jax.Array) -> jax.Array:
+     valid = segment_ids >= 0
+     previous = jnp.concatenate([segment_ids[:, :1], segment_ids[:, :-1]], axis=1)
+@@ -221,17 +203,23 @@ def _validate_head_layout(q: jax.Array, k: jax.Array, *, backend_name: str) -> N
+         raise ValueError(f"{backend_name} requires Hq divisible by Hkv, got q={q.shape}, k={k.shape}")
+ 
+ 
+-def _prepend_kv_halo(x: jax.Array, axis: str, *, shards: int, length: int) -> jax.Array:
+-    """Prepend preceding shards' suffixes. The transpose returns each suffix's gradient to its owner."""
+-    local_len = x.shape[1]
+-    pieces = []
+-    for distance in range(math.ceil(length / local_len), 0, -1):
+-        width = min(local_len, length - (distance - 1) * local_len)
+-        # As in short_conv, no wraparound. The first ranks receive zeros
+-        # before the beginning of the sequence, excluded by the lower bounds.
+-        shift = [(src, src + distance) for src in range(shards - distance)]
+-        pieces.append(jax.lax.ppermute(x[:, -width:], axis, shift))
+-    return jnp.concatenate([*pieces, x], axis=1)
++@jax.custom_vjp
++def _defer_mirror_gradient(early, late):
++    """Delay the zigzag dQ exchange until both query gradients are ready."""
++    return early, late
++
++
++def _defer_mirror_gradient_fwd(early, late):
++    return (early, late), ()
++
++
++def _defer_mirror_gradient_bwd(_residual, gradients):
++    # A rank that finishes its mirror block early can otherwise spend most
++    # of the other backward kernel waiting in the exchange for its peer.
++    return jax.lax.optimization_barrier(gradients)
++
++
++_defer_mirror_gradient.defvjp(_defer_mirror_gradient_fwd, _defer_mirror_gradient_bwd)
+ 
+ 
+ def _fa4_cute_attention_forward_sharded(
+@@ -244,7 +232,7 @@ def _fa4_cute_attention_forward_sharded(
+     sm_scale: float,
+     kernel_config: Flash4CuteKernelConfig,
+     context_layout: ContextAttentionLayout,
+-    halo: Fa4ContextHalo | None = None,
++    halo: ContextHalo | None = None,
+ ) -> jax.Array:
+     # Check global lengths before shard_map replaces Q with one rank's query slice.
+     if q.shape[1] != k.shape[1]:
+@@ -344,11 +332,16 @@ def _fa4_cute_attention_forward_sharded(
+         def _swap_late(x):
+             return jax.lax.ppermute(x[:, split:], permute_axes, mirror)
+ 
+-        early = _run(
+-            q_local[:, :split], lower_bounds_local[:, :split], valid_local[:, :split], shard_index * local_len
+-        )
++        if halo is not None and shards == 4 and kernel_config.sm100_backward is not None:
++            early_q, late_q = _defer_mirror_gradient(q_local[:, :split], _swap_late(q_local))
++            early = _run(early_q, lower_bounds_local[:, :split], valid_local[:, :split], shard_index * local_len)
++        else:
++            early = _run(
++                q_local[:, :split], lower_bounds_local[:, :split], valid_local[:, :split], shard_index * local_len
++            )
++            late_q = _swap_late(q_local)
+         late = _run(
+-            _swap_late(q_local),
++            late_q,
+             _swap_late(lower_bounds_local),
+             _swap_late(valid_local),
+             (shards - 1 - shard_index) * local_len + split,
+@@ -361,23 +354,20 @@ def _fa4_cute_attention_forward_sharded(
+         )
+ 
+     axis = kv_axes[0]
+-    length, window = halo.length, halo.window
+ 
+     @shard_map(mesh=mesh, out_specs=output_spec, check_vma=False)
+-    def _packed_attention(q_local, k_local, v_local, lower, active, fits, use_window):
+-        def full():
+-            keys = jax.lax.all_gather(k_local, axis, axis=1, tiled=True)
+-            values = jax.lax.all_gather(v_local, axis, axis=1, tiled=True)
++    def _packed_attention(q_local, k_local, v_local, lower, active, plan):
++        def full(keys, values):
+             return _full_attention(q_local, keys, values, lower, active)
+ 
+-        def bounded(history):
++        def bounded(keys, values, history):
+             # Preserve contiguous Q. Translate the global bounds into the
+             # compact K/V frame, where query zero follows the left halo.
+             origin = jax.lax.axis_index(axis) * q_local.shape[1] - history
+             return fa4_cute_attention_forward(
+                 q_local,
+-                _prepend_kv_halo(k_local, axis, shards=shards, length=history),
+-                _prepend_kv_halo(v_local, axis, shards=shards, length=history),
++                keys,
++                values,
+                 jnp.minimum(lower - origin, history + q_local.shape[1]),
+                 active,
+                 sm_scale=sm_scale,
+@@ -385,18 +375,9 @@ def _fa4_cute_attention_forward_sharded(
+                 q_offset=jnp.array([history], dtype=jnp.int32),
+             )
+ 
+-        remote = (shards - 1) * q_local.shape[1]
+-
+-        def packed_or_full():
+-            if length >= remote:
+-                return full()
+-            return jax.lax.cond(fits, lambda: bounded(length), full)
+-
+-        if window is not None and window < remote:
+-            return jax.lax.cond(use_window, lambda: bounded(window), packed_or_full)
+-        return packed_or_full()
++        return plan.attend(k_local, v_local, axis=axis, shards=shards, full=full, bounded=bounded)
+ 
+-    return _packed_attention(q, k, v, lower_bounds, valid, halo.enabled, halo.use_window)
++    return _packed_attention(q, k, v, lower_bounds, valid, halo)
+ 
+ 
+ def _segmented_kernel_config(head_dim: int) -> Flash4CuteKernelConfig:
+@@ -446,7 +427,7 @@ def _gpu_fa4_cute_attention(
+         sm_scale=1.0 / math.sqrt(q.shape[-1]),
+         kernel_config=kernel_config,
+         context_layout=context_layout,
+-        halo=mask.fa4_halo if isinstance(mask, AttentionMask) else None,
++        halo=mask.context_halo if isinstance(mask, AttentionMask) else None,
+     )
+ 
+ 
+diff --git a/lib/levanter/src/levanter/grug/attention/_fa4_cute_backend.py b/lib/levanter/src/levanter/grug/attention/_fa4_cute_backend.py
+index c41487ed50..c0673f50e3 100644
+--- a/lib/levanter/src/levanter/grug/attention/_fa4_cute_backend.py
++++ b/lib/levanter/src/levanter/grug/attention/_fa4_cute_backend.py
+@@ -144,7 +144,7 @@ def segmented_flash_attention_forward(
+             use_static_tensors=True,
+             softmax_scale=softmax_scale,
+         )
+-        return call(
++        output, lse = call(
+             q,
+             k,
+             v,
+@@ -156,6 +156,11 @@ def segmented_flash_attention_forward(
+             sparse.full_block_cnt,
+             sparse.full_block_idx,
+         )
++        if kernel_config.sm100_backward is not None and kernel_config.sm100_backward.deterministic:
++            # An empty sparse tile can produce either sign of zero on padded
++            # queries. Canonicalize those rows for bitwise replay.
++            output = jnp.where(valid[..., None, None], output, jnp.zeros((), output.dtype))
++        return output, lse
+ 
+     forward_tile = kernel_config.forward_tile
+     num_threads = kernel_config.num_threads
+diff --git a/lib/levanter/src/levanter/grug/attention/_fa4_cute_kernels.py b/lib/levanter/src/levanter/grug/attention/_fa4_cute_kernels.py
+index 5b80da6e01..f4e5e17dac 100644
+--- a/lib/levanter/src/levanter/grug/attention/_fa4_cute_kernels.py
++++ b/lib/levanter/src/levanter/grug/attention/_fa4_cute_kernels.py
+@@ -61,6 +61,7 @@ Nontrivial differences from upstream FA4/CuTe:
+ """
+ 
+ import importlib
++import importlib.util
+ import math
+ from dataclasses import dataclass, replace
+ from functools import cache
+@@ -1516,8 +1517,16 @@ _MAX_INTERLEAVED_HISTORY = 32_768
+ 
+ 
+ @cache
+-def _patch_sm100_lpt_scheduler(native_module: Any, cute: Any) -> None:
+-    """Interleave heads on short K/V halos and keep FA4 b28's loop index dynamic."""
++def _deterministic_sm100_backward(cute: Any) -> Any:
++    """Build a private FA4 b28 launcher with a scheduler for static JAX shapes."""
++    # FA4 selects the scheduler by module global in its JIT entry point. Execute
++    # that module in a separate namespace so concurrent native calls retain
++    # their scheduler, including during CuTe tracing and recompilation.
++    spec = importlib.util.find_spec("flash_attn.cute.flash_bwd_sm100")
++    if spec is None or spec.loader is None:
++        raise ImportError("Missing flash_attn.cute.flash_bwd_sm100")
++    native_module = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(native_module)
+ 
+     # With static JAX shapes, params.total_blocks is a Python int. Assigning it
+     # to _tile_idx removes the block index from the loop's MLIR values. The
+@@ -1551,9 +1560,8 @@ def _patch_sm100_lpt_scheduler(native_module: Any, cute: Any) -> None:
+             self._tile_idx = cute.arch.grid_dim()[0]
+             return self.get_current_work(loc=loc, ip=ip)
+ 
+-    # Limit the replacement to the SM100 backward module. Other kernels import
+-    # this scheduler from flash_attn.cute.tile_scheduler independently.
+     native_module.SingleTileLPTBwdScheduler = _Sm100LptScheduler
++    return native_module.FlashAttentionBackwardSm100
+ 
+ 
+ @cute_launcher_factory
+@@ -1564,12 +1572,13 @@ def segmented_flash_attention_backward_sm100_launcher(
+     _validate_sm100_backward_config(config)
+     deps = _import_cute_dependencies(modules)
+     cutlass, cute, cuda = deps.cutlass, deps.cute, deps.cuda
+-    native_module = importlib.import_module("flash_attn.cute.flash_bwd_sm100")
+     sparsity_module = importlib.import_module("flash_attn.cute.block_sparsity")
+     utils_module = importlib.import_module("flash_attn.cute.utils")
+-    FlashAttentionBackwardSm100 = native_module.FlashAttentionBackwardSm100
+-    if config.deterministic:
+-        _patch_sm100_lpt_scheduler(native_module, cute)
++    FlashAttentionBackwardSm100 = (
++        _deterministic_sm100_backward(cute)
++        if config.deterministic
++        else importlib.import_module("flash_attn.cute.flash_bwd_sm100").FlashAttentionBackwardSm100
++    )
+     BlockSparseTensors = sparsity_module.BlockSparseTensors
+     _patch_jax_array_list_tvm_ffi_converter()
+     AuxData = utils_module.AuxData
+diff --git a/lib/levanter/tests/grug/test_fa4_cute_attention.py b/lib/levanter/tests/grug/test_fa4_cute_attention.py
+index daef185341..d60c508f0c 100644
+--- a/lib/levanter/tests/grug/test_fa4_cute_attention.py
++++ b/lib/levanter/tests/grug/test_fa4_cute_attention.py
+@@ -3,7 +3,6 @@
+ 
+ import itertools
+ import math
+-from dataclasses import replace
+ from types import SimpleNamespace
+ 
+ import jax
+@@ -18,7 +17,6 @@ import levanter.grug.attention._fa4_cute_backend as fa4_cute_backend
+ from levanter.grug.attention import (
+     AttentionMask,
+     ContextAttentionLayout,
+-    Fa4ContextHalo,
+     GrugAttentionImplementation,
+     attention,
+     gpu_fa4_cute_attention,
+@@ -539,27 +537,27 @@ def test_fa4_packed_halo_and_full_fallback_match_outputs_and_gradients(monkeypat
+             output = reference_attention(q, k, v, mask, logits_dtype=jnp.float32)
+             return jnp.where((ids >= 0)[..., None, None], output, 0)
+ 
+-        def packed(q, k, v, ids):
+-            mask = AttentionMask.causal().with_segment_ids(ids)
++        @jax.checkpoint
++        def packed(q, k, v, ids, use_global):
++            mask = AttentionMask.causal().with_segment_ids(ids).with_context_halo(12)
+             starts, valid = fa4_cute_segment_bounds(mask, batch_size=2, seq_len=32, sliding_window=None)
+-            halo = Fa4ContextHalo.from_segments(ids, starts, length=12)
+-            if window is not None:
+-                halo = replace(halo, window=window, use_window=halo.ordered)
+-            lower, _ = fa4_cute_segment_bounds(mask, batch_size=2, seq_len=32, sliding_window=window)
++            short, _ = fa4_cute_segment_bounds(mask, batch_size=2, seq_len=32, sliding_window=4)
++            layer_mask = mask.for_layer(starts, short, valid, window=4, use_global=use_global)
++            assert layer_mask.context_halo is not None
+             return (
+                 fa4_cute._gpu_fa4_cute_attention(
+                     q,
+                     k,
+                     v,
+-                    mask.with_fa4_bounds(lower, valid, halo=halo),
+-                    kernel_config=fa4_cute.sm100_flash4_cute_kernel_config(deterministic=True),
++                    layer_mask,
++                    kernel_config=fa4_cute.sm100_flash4_cute_kernel_config(),
+                     context_layout="zigzag",
+                 ),
+-                halo.enabled,
++                layer_mask.context_halo.fits,
+             )
+ 
+-        def gradients(q, k, v, ids, cotangent):
+-            out, pullback, enabled = jax.vjp(lambda q, k, v: packed(q, k, v, ids), q, k, v, has_aux=True)
++        def gradients(q, k, v, ids, cotangent, use_global):
++            out, pullback, enabled = jax.vjp(lambda q, k, v: packed(q, k, v, ids, use_global), q, k, v, has_aux=True)
+             return enabled, out, *pullback(cotangent)
+ 
+         run = jax.jit(gradients)
+@@ -577,20 +575,57 @@ def test_fa4_packed_halo_and_full_fallback_match_outputs_and_gradients(monkeypat
+                 sharded = NamedSharding(mesh, P(None, "context"))
+                 inputs = [jax.device_put(x, sharded) for x in (q, k, v)]
+                 enabled, *actual = run(
+-                    *inputs, jax.device_put(ids, NamedSharding(mesh, P())), jax.device_put(dout, sharded)
++                    *inputs, jax.device_put(ids, sharded), jax.device_put(dout, sharded), jnp.asarray(window is None)
+                 )
+             assert bool(enabled) == use_halo
+             for got, want in zip(actual, expected, strict=True):
+                 np.testing.assert_allclose(got, want, rtol=1e-5, atol=1e-5)
+ 
+ 
++@pytest.mark.multidevice
++def test_context_halo_exchanges_only_the_needed_history():
++    # Each expert has one row split over four context ranks. Sum received
++    # values to distinguish exchanges even when attention outputs would agree.
++    with use_test_devices(8) as devices:
++        mesh = Mesh(np.asarray(devices).reshape(2, 4), ("expert", "context"), axis_types=(AxisType.Explicit,) * 2)
++        sharding = NamedSharding(mesh, P("expert", "context"))
++        values = jax.device_put(np.tile(np.arange(1, 17, dtype=np.float32), (2, 1)), sharding)
++        ids = np.tile(np.arange(16, dtype=np.int32) // 6, (2, 1))
++        mixed_ids = ids.copy()
++        mixed_ids[1] = 0
++
++        @jax.shard_map(mesh=mesh, out_specs=P("expert", "context"), check_vma=False)
++        def received(x, halo):
++            return halo.attend(
++                x,
++                x,
++                axis="context",
++                shards=4,
++                full=lambda k, v: v.sum(axis=1, keepdims=True),
++                bounded=lambda k, v, history: v.sum(axis=1, keepdims=True),
++            )
++
++        with jax.set_mesh(mesh):
++            packed = AttentionMask.causal().with_segment_ids(jax.device_put(ids, sharding)).with_context_halo(6)
++            np.testing.assert_array_equal(received(values, packed.context_halo), [[10, 36, 75, 115]] * 2)
++
++            # Replacing IDs introduces a long document on the second expert.
++            # Both experts must gather for global layers and keep the sliding exchange.
++            local = packed.with_sliding_window(2).with_segment_ids(jax.device_put(mixed_ids, sharding))
++            np.testing.assert_array_equal(received(values, local.context_halo), [[10, 33, 57, 81]] * 2)
++            global_mask = local.with_sliding_window(None)
++            np.testing.assert_array_equal(received(values, global_mask.context_halo), [[136] * 4] * 2)
++            repacked = global_mask.with_segment_ids(jax.device_put(ids, sharding))
++            np.testing.assert_array_equal(received(values, repacked.context_halo), [[10, 36, 75, 115]] * 2)
++
++
+ @pytest.mark.parametrize("ids", [[0, 1, 0, 0], [3, -1, 3, 4], [2, 1, 1, 3]])
+ def test_fa4_halo_rejects_unordered_or_discontinuous_segments(ids):
+     segments = jnp.asarray([ids], dtype=jnp.int32)
+-    bounds, _ = fa4_cute_segment_bounds(
+-        AttentionMask.causal().with_segment_ids(segments), batch_size=1, seq_len=len(ids), sliding_window=None
+-    )
+-    assert not Fa4ContextHalo.from_segments(segments, bounds, length=4).enabled
++    mask = AttentionMask.causal().with_segment_ids(segments).with_context_halo(4)
++    assert mask.context_halo is not None
++    assert not mask.context_halo.ordered
++    assert not mask.context_halo.fits
+ 
+ 
+ @pytest.mark.multidevice
+@@ -611,8 +646,10 @@ def test_real_gpu_sm100_packed_halo_matches_full_attention():
+         def gradients(q, k, v, dout, ids, *, bounded):
+             mask = AttentionMask.causal().with_segment_ids(ids)
+             starts, valid = fa4_cute_segment_bounds(mask, batch_size=1, seq_len=2048, sliding_window=None)
+-            halo = Fa4ContextHalo.from_segments(ids, starts, length=768) if bounded else None
++            if bounded:
++                mask = mask.with_context_halo(768)
+ 
++            @jax.checkpoint
+             def evaluate(q, k, v):
+                 if not bounded:
+                     k, v = (jax.sharding.reshard(x, P()) for x in (k, v))
+@@ -620,8 +657,9 @@ def test_real_gpu_sm100_packed_halo_matches_full_attention():
+                     q,
+                     k,
+                     v,
+-                    mask.with_fa4_bounds(starts, valid, halo=halo),
+-                    implementation="gpu_fa4_cute_sm100_deterministic",
++                    mask.with_fa4_bounds(starts, valid),
++                    implementation="gpu_fa4_cute_sm100",
++                    context_layout="zigzag",
+                 )
+ 
+             out, backward = jax.vjp(evaluate, q, k, v)
+@@ -633,9 +671,7 @@ def test_real_gpu_sm100_packed_halo_matches_full_attention():
+                 ids = jax.device_put(np.asarray([row], dtype=np.int32), NamedSharding(mesh, P()))
+                 expected = run(q, k, v, dout, ids, bounded=False)
+                 actual = run(q, k, v, dout, ids, bounded=True)
+-                repeated = run(q, k, v, dout, ids, bounded=True)
+-                for got, again, want in zip(actual, repeated, expected, strict=True):
+-                    np.testing.assert_array_equal(np.asarray(got).view(np.uint16), np.asarray(again).view(np.uint16))
++                for got, want in zip(actual, expected, strict=True):
+                     np.testing.assert_allclose(
+                         np.asarray(got, np.float32), np.asarray(want, np.float32), atol=7e-2, rtol=7e-2
+                     )
+@@ -985,7 +1021,8 @@ def test_real_gpu_fa4_cute_sm100_gradients_with_changing_packed_segments(
+     if jax.default_backend() != "gpu" or fa4_cute.gpu_compute_capability() != 100:
+         pytest.skip("Native SM100 backward correctness requires an SM100 GPU.")
+     pytest.importorskip("cutlass.cute")
+-    pytest.importorskip("flash_attn.cute.flash_bwd_sm100")
++    native = pytest.importorskip("flash_attn.cute.flash_bwd_sm100")
++    native_scheduler = native.SingleTileLPTBwdScheduler
+ 
+     def output_and_gradients(q, k, v, cotangent, ids, *, implementation):
+         mask = AttentionMask.causal(sliding_window=sliding_window).with_segment_ids(ids)
+@@ -1024,6 +1061,7 @@ def test_real_gpu_fa4_cute_sm100_gradients_with_changing_packed_segments(
+         args = (q, k, v, cotangent, jnp.asarray(ids, dtype=jnp.int32))
+         actual = actual_call(*args)
+         if implementation == "gpu_fa4_cute_sm100_deterministic":
++            assert native.SingleTileLPTBwdScheduler is native_scheduler
+             repeated = actual_call(*args)
+             for first, second in zip(actual, repeated, strict=True):
+                 np.testing.assert_array_equal(np.asarray(first).view(np.uint16), np.asarray(second).view(np.uint16))

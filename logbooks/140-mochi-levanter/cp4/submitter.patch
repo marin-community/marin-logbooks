@@ -1,0 +1,10 @@
+--- a/iris/cli/job.py
++++ b/iris/cli/job.py
+@@ -806,6 +806,7 @@
+         coscheduling=coscheduling,
+         replicas=replicas,
+         max_retries_failure=max_retries,
++        max_retries_preemption=0,
+         max_task_failures=max_retries,
+         timeout=Duration.from_seconds(timeout) if timeout else None,
+         termination_grace=Duration.from_seconds(termination_grace) if termination_grace is not None else None,

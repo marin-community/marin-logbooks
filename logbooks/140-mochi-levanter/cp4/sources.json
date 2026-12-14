@@ -1,0 +1,31 @@
+{
+  "archive_sha256": "918a15bdd8a5f7c221bd73ff1cbfc2cadaf467c6b416c0812c6dddc4049fb626",
+  "base": "be5c52f7a299214b5258ec5cdf2a2f6ecf7071b1",
+  "candidate_patch": "2e0646ee8eba48a0e914717ab467c3b9f10b8428ac4a9dbd177b3a353c4a38af",
+  "control_patch": "e5401f05fa27c7b28ad0b9c5c79b04e7be03bf2540019b2a5d53955667b0268f",
+  "differing_files": [
+    "experiments/grug/moe_hero_ep/README.md",
+    "experiments/grug/moe_hero_ep/launch_diagnostics.py",
+    "experiments/grug/moe_hero_ep/launch_hero_sft.py",
+    "experiments/grug/moe_hero_ep/model.py",
+    "experiments/grug/moe_hero_ep/ops/export_metadata.py",
+    "experiments/grug/moe_hero_ep/ops/test_upload_hf.py",
+    "experiments/grug/moe_hero_ep/ops/vibe_check/config.py",
+    "experiments/grug/moe_hero_ep/sft_recipe.py",
+    "experiments/grug/moe_hero_ep/train.py",
+    "experiments/post_training/mochi_levanter/benchmark.py",
+    "experiments/post_training/mochi_levanter/initialization.py",
+    "experiments/post_training/mochi_levanter/test_recovery.py",
+    "experiments/sft/test_recipe_identities.py",
+    "lib/levanter/src/levanter/grug/_moe/common.py",
+    "lib/levanter/src/levanter/grug/_moe/ep_ragged_all_to_all.py",
+    "lib/levanter/src/levanter/grug/grug_moe.py",
+    "lib/levanter/tests/grug/test_grugformer_moe.py",
+    "lib/levanter/tests/grug/test_grugformer_moe_shadow.py"
+  ],
+  "trees": {
+    "base": "910142d89a3e0d11dd8034867f9675a580f36b1a6b425d88cd2d02d61cb40345",
+    "candidate": "41dea526cbe7f2a5a169edda089f3ffa9ea1c4d3a4cb63b2df1dc3747244debe",
+    "control": "ee58690b0ca4c5c297cc4369016d6638066d8b3c72fc571448ee48510936a1b8"
+  }
+}
