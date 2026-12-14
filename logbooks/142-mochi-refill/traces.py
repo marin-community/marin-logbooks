@@ -117,7 +117,9 @@ def extract(inputs, cache):
             if uid not in starts:
                 continue
             lo, hi, total = starts[uid]
-            if sum(counts) != total or not all(lo <= row["finished_at_ms"] <= hi + 1000 for row in trials.values()):
+            end = [row["finished_at_ms"] for row in trials.values()]
+            # Projection counts model tokens only. A tool response can also contain observations.
+            if not (0 < sum(counts) <= total and lo <= min(end) and hi - 5000 <= max(end) <= hi + 1000):
                 continue
             assert uid not in used
             used.add(uid)
@@ -147,6 +149,8 @@ def main():
     inputs = json.loads(args.manifest.read_text())
     cache = Path(inputs.get("lengths", args.output.with_suffix(".lengths.gz")))
     groups = list(extract(inputs, cache))
+    if not groups:
+        raise ValueError("No matched groups")
     print(inputs["attempt"], len(groups), Counter(f for f, _ in groups))
     args.output.write_text(json.dumps(groups, separators=(",", ":")))
 
