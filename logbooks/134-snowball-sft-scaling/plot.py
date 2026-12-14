@@ -15,43 +15,42 @@ LABELS = {"swe100": "SWE-100", "tb2": "Terminal-Bench 2.0", "bfcl": "BFCL", "aim
 
 
 def scaling_figure(report: dict) -> Figure:
-    """Plot sealed means, task confidence intervals and positive-size fits."""
+    """Plot the observed change from the base and the joint fit."""
     benchmarks = report["benchmarks"]
     figure = Figure(figsize=(11, 9))
     FigureCanvasAgg(figure)
     axes = figure.subplots(2, 2).ravel()
-    sizes = np.asarray(SIZES[1:])
-    grid = np.geomspace(sizes[0], sizes[-1], 200)
+    sizes = np.asarray(SIZES)
+    grid = np.geomspace(sizes[1], sizes[-1], 200)
     for axis, (name, label) in zip(axes, LABELS.items(), strict=True):
         result = benchmarks[name]
         points = result["points"]
         means = 100 * np.asarray([points[str(n)]["conditional_mean"] for n in sizes])
         intervals = 100 * np.asarray([points[str(n)].get("task_bootstrap_ci95", [np.nan, np.nan]) for n in sizes])
-        if np.isfinite(intervals).any():
-            axis.vlines(sizes, intervals[:, 0], intervals[:, 1], color="#1668a6")
-        axis.plot(sizes, means, "o", color="#1668a6", label="SFT scored-trial mean")
-        base = points["0"]
-        axis.axhline(100 * base["conditional_mean"], color="#c77b19", linestyle=":", label="0-trace base")
-        if baseline_interval := base.get("task_bootstrap_ci95"):
-            axis.axhspan(*[100 * x for x in baseline_interval], color="#c77b19", alpha=0.12)
-        if fit := result.get("fit"):
+        axis.vlines(sizes[:1], intervals[:1, 0], intervals[:1, 1], color="#c77b19")
+        axis.vlines(sizes[1:], intervals[1:, 0], intervals[1:, 1], color="#1668a6")
+        axis.plot(sizes, means, color="#1668a6", alpha=0.35, linewidth=1)
+        axis.plot(sizes[1:], means[1:], "o", color="#1668a6", label="Trained checkpoint")
+        axis.plot(0, means[0], "o", color="#c77b19", label="Zero-trace base")
+        title = f"{label}\n1k vs. base {means[1] - means[0]:+.2f} pp"
+        if fit := result.get("fit_with_base"):
+            first_dose = fit["base_pp"] + fit["first_dose_step_pp"]
             axis.plot(
-                grid, fit["intercept_pp"] + fit["slope_pp_per_decade"] * np.log10(grid), color="#333333", label="OLS fit"
+                grid,
+                first_dose + fit["slope_pp_per_decade"] * np.log10(grid / sizes[1]),
+                "--",
+                color="#333333",
+                label="Fitted trend",
             )
-            lower, upper = fit["slope_task_bootstrap_ci95"]
-            r_squared = "undefined" if fit["r_squared"] is None else f"{fit['r_squared']:.2f}"
-            title = (
-                f"{label}\nSlope {fit['slope_pp_per_decade']:+.2f} [{lower:.2f}, {upper:.2f}] pp/decade\n"
-                f"R² {r_squared}, RMSE {fit['rmse_pp']:.2f}, LOO RMSE {fit['leave_one_size_out_rmse_pp']:.2f} pp"
-            )
+            title += f" · Post-SFT slope {fit['slope_pp_per_decade']:+.2f} pp/decade"
         else:
-            coverage = [points[str(n)]["coverage"] for n in sizes]
-            title = f"{label}\nSFT coverage {min(coverage):.1%} to {max(coverage):.1%}\nBelow the regression threshold"
+            coverage = [points[str(n)]["coverage"] for n in sizes[1:]]
+            title += f" · SFT coverage {min(coverage):.1%} to {max(coverage):.1%}"
         axis.set_title(title, fontsize=10)
-        axis.set_xscale("log")
+        axis.set_xscale("symlog", linthresh=sizes[1])
         axis.set_xticks(sizes, [f"{n:,}" for n in sizes], fontsize=8)
         axis.set_ylim(0, 100)
-        axis.set_xlabel("Nested training traces (log scale)")
+        axis.set_xlabel("Nested training traces")
         axis.set_ylabel("Task success (%)")
         axis.grid(alpha=0.2)
     handles, labels = axes[0].get_legend_handles_labels()
@@ -60,8 +59,8 @@ def scaling_figure(report: dict) -> Figure:
     figure.text(
         0.5,
         0.012,
-        "Means and paired task CIs use scored trials. CIs omit training-seed variation.\n"
-        "The base is excluded from regression. LOO holds out one training size at a time.",
+        "Points show scored-trial means. Error bars show 95% task-bootstrap intervals at ≥90% coverage.\n"
+        "The joint fit estimates the first-dose step from zero and a log-dose trend across trained checkpoints.",
         ha="center",
         fontsize=8,
     )

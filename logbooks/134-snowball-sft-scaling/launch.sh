@@ -92,6 +92,12 @@ case "$stage" in
       --description 'Fit Snowball model points from the recovered immutable score seals' \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/collect.py" --wait-for-seals --watcher sftscale134-seal-watch-v3
     ;;
+  analyze-with-base)
+    uv run iris "${common[@]}" --priority batch --job-name sftscale134-analyze-with-base-v1 --tracking-category evaluation \
+      --description 'Recompute Snowball scaling with the zero-trace base and paired dose comparisons' \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/collect.py" \
+      --destination s3://marin-rno2a/marin/experiments/sftscale134/analysis-v2
+    ;;
   phase2-stage-base)
     uv run iris "${common[@]}" --job-name sftscale134-phase2-stage-base-v1 --tracking-category data-processing \
       --description 'Stage the pinned September Snowball base directly into Reno S3' \

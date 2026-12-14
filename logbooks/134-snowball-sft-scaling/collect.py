@@ -57,7 +57,7 @@ def wait_for_seals(watcher_name: str) -> None:
         time.sleep(INSPECTION_SECONDS)
 
 
-def collect() -> None:
+def collect(destination: str) -> None:
     configure_coreweave_s3()
     cohorts = json.loads((ROOT / "cohorts.json").read_text())
     rows = []
@@ -92,9 +92,9 @@ def collect() -> None:
     report = analyze(rows, cohorts, min_coverage=MIN_COVERAGE)
     report["evidence"] = evidence
     payload = json.dumps(report, indent=2, allow_nan=False) + "\n"
-    (StoragePath(DESTINATION) / "summary.json").write_text(payload)
+    (StoragePath(destination) / "summary.json").write_text(payload)
     normalized = "\n".join(json.dumps(row.__dict__, sort_keys=True) for row in rows) + "\n"
-    (StoragePath(DESTINATION) / "trial-scores.jsonl").write_text(normalized)
+    (StoragePath(destination) / "trial-scores.jsonl").write_text(normalized)
     print(payload)
 
 
@@ -102,7 +102,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wait-for-seals", action="store_true")
     parser.add_argument("--watcher", default="sftscale134-seal-watch-v1")
+    parser.add_argument("--destination", default=DESTINATION)
     args = parser.parse_args()
     if args.wait_for_seals:
         wait_for_seals(args.watcher)
-    collect()
+    collect(args.destination)

@@ -48,6 +48,44 @@ def fit(scores: np.ndarray, traces: tuple[int, ...]) -> dict:
     }
 
 
+def change_from_base(point: dict, base: dict, draws: np.ndarray | None, base_draws: np.ndarray | None) -> dict:
+    if point["conditional_mean"] is None or base["conditional_mean"] is None:
+        return {}
+    low, high = point["assigned_mean_bounds"]
+    base_low, base_high = base["assigned_mean_bounds"]
+    result = {
+        "change_pp": 100 * (point["conditional_mean"] - base["conditional_mean"]),
+        "assigned_change_bounds_pp": [100 * (low - base_high), 100 * (high - base_low)],
+    }
+    if draws is not None and base_draws is not None:
+        result["task_bootstrap_ci95_pp"] = np.nanquantile(100 * (draws - base_draws), [0.025, 0.975]).tolist()
+    return result
+
+
+def fit_with_base(points: dict, bootstrap_means: np.ndarray) -> dict:
+    """Fit a step at the first measured training dose and a positive-dose log trend."""
+    trained = np.asarray(SIZES) > 0
+    log_dose = np.zeros(len(SIZES))
+    log_dose[trained] = np.log10(np.asarray(SIZES)[trained] / SIZES[1])
+    design = np.column_stack((np.ones(len(SIZES)), trained, log_dose))
+    means = np.asarray([points[str(n)]["conditional_mean"] for n in SIZES])
+    scores = 100 * means
+    weights = np.linalg.pinv(design)
+    base, step, slope = weights @ scores
+    residuals = scores - design @ [base, step, slope]
+    total = np.sum((scores - scores.mean()) ** 2)
+    interval = np.nanquantile(100 * bootstrap_means @ weights[1], [0.025, 0.975]).tolist()
+    return {
+        "base_pp": float(base),
+        "first_dose_traces": SIZES[1],
+        "first_dose_step_pp": float(step),
+        "first_dose_step_task_bootstrap_ci95_pp": interval,
+        "slope_pp_per_decade": float(slope),
+        "r_squared": float(1 - np.sum(residuals**2) / total) if total > 0 else None,
+        "rmse_pp": float(np.sqrt(np.mean(residuals**2))),
+    }
+
+
 def analyze(rows: list[Trial], cohorts: dict[str, list[str]], *, min_coverage: float = 1.0) -> dict:
     if not 0 < min_coverage <= 1:
         raise ValueError("Minimum coverage must be in (0, 1]")
@@ -79,7 +117,7 @@ def analyze(rows: list[Trial], cohorts: dict[str, list[str]], *, min_coverage: f
         rng = np.random.default_rng(134)
         draws = rng.integers(0, len(tasks), size=(BOOTSTRAPS, len(tasks)))
         points = {}
-        boot_means = []
+        boot_means = {}
         for i, traces in enumerate(SIZES):
             observed = scores[i]
             count = int(np.isfinite(observed).sum())
@@ -97,8 +135,12 @@ def analyze(rows: list[Trial], cohorts: dict[str, list[str]], *, min_coverage: f
                 sampled_sum = np.nansum(observed, axis=1)[draws].sum(axis=1)
                 means = np.divide(sampled_sum, sampled_count, out=np.full(BOOTSTRAPS, np.nan), where=sampled_count > 0)
                 point["task_bootstrap_ci95"] = np.nanquantile(means, [0.025, 0.975]).tolist()
-                boot_means.append(means)
+                boot_means[traces] = means
             points[str(traces)] = point
+        for traces in SIZES[1:]:
+            points[str(traces)]["change_from_base"] = change_from_base(
+                points[str(traces)], points["0"], boot_means.get(traces), boot_means.get(0)
+            )
         eligible = len(boot_means) == len(SIZES)
         result: dict = {
             "points": points,
@@ -107,12 +149,14 @@ def analyze(rows: list[Trial], cohorts: dict[str, list[str]], *, min_coverage: f
             "ot_agent_reference_slopes": OT_SLOPES.get(benchmark),
         }
         if eligible:
+            paired_draws = np.stack([boot_means[n] for n in SIZES], axis=1)
+            result["fit_with_base"] = fit_with_base(points, paired_draws)
             means = np.asarray([points[str(n)]["conditional_mean"] for n in SIZES[1:]])
             result["fit"] = fit(means, SIZES[1:])
             x = np.log10(np.asarray(SIZES[1:], dtype=float))
             centered = x - x.mean()
             weights = 100 * centered / np.sum(centered**2)
-            slopes = np.stack(boot_means[1:], axis=1) @ weights
+            slopes = paired_draws[:, 1:] @ weights
             ci = np.nanquantile(slopes, [0.025, 0.975]).tolist()
             result["fit"]["slope_task_bootstrap_ci95"] = ci
             bounds = np.asarray([points[str(n)]["assigned_mean_bounds"] for n in SIZES[1:]])
