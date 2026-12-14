@@ -2225,3 +2225,79 @@ benchmark quality unresolved. Resetting the served EOS IDs fixes the
 observed overrun without changing model weights. The Phase 1 fit remains
 preliminary pending a corrected evaluation design and authorization.
 [Original sealed outcomes for the reviewed tasks](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fformat-pilot-v3%2Fcomparison-sealed-v1.json)
+
+### 2026-12-14 11:42 UTC — Repair the exports and supersede the Phase 1 fit
+
+The missing generation EOS metadata invalidates the original Phase 1
+training-dose fit. The October n0 first-pass seal and the September base seal
+remain the paired base records. The pilot isolated the failure with identical
+trained weights, including 2/2 SWE verifier passes in each EOS-restored arm.
+Use the original Harbor source in the main rerun, with literal `<think>`
+normalization off. The pilot remains the reasoning-format sensitivity check.
+[Experiment issue](https://github.com/marin-community/marin-logbooks/issues/134) · [Marin exporter bug](https://github.com/marin-community/marin/issues/13422)
+
+The export writer now reads EOS IDs from the pinned initializer, uses them in
+the export identity, and writes `generation_config.json` before completing the
+manifest. `tests/sft/test_snowball_export_eos.py` exercised a real CPU export
+and verified that Transformers loaded both stop IDs. One test passed. Source
+`3842223e5395585b5ec7b77c40adec71daa752ce`.
+
+The regional metadata job succeeded at 11:33 UTC. All 11 completed SFT
+exports lacked the EOS list, spanning five Phase 1 doses, the Phase 2
+September dose, Phase 3 pooled doses 1,000/3,162/10,000 and Phase 3 DeepSWE
+doses 1,000/3,162. It wrote and read back `[128001, 128009]` on every export.
+The only checkpoint writes were to `generation_config.json`. The repair
+receipt records the SHA-256 of each original manifest, which the job
+re-read byte-for-byte after the write. All 11 generation configs have
+SHA-256 `5d414c9426b62fe00d9d91e9e5c08bbbdd709006b61047c77c545a7566e331e5`.
+[Per-export receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Feos-repair-v1%2Fmetadata.json)
+
+The rerun uses source `66f67e2d47329e2d89ff1ed47f0a1455caa44732`, with
+the same vendored Harbor tree `063e0b6672de2d8fe76aad257afa3e3b6e572f55`
+as the first pass. It stages export files together on the Reno serving node
+and checks each live candidate before the first trial. The probe forces token
+128009 without per-request stop IDs, then requires `finish_reason=stop` and
+`stop_reason=128009` and archives the receipt. Phase 1 and Phase 2 keep their
+original task and repetition settings except for the Phase 1 Terminal Bench
+scope. The corrected Terminal Bench slice contains two pinned tasks
+(`largest-eigenval`, `regex-chess`), with three attempts each. The slice is
+diagnostic because the full cohort includes exploit-development work. The
+analysis retains the 89-task coverage denominator and does not fit this slice
+as a full Terminal Bench result.
+
+The coordinator registration `d70f85d22b40645e6e0c211a72aa8382` preceded
+26 accepted roots at 11:38–11:39 UTC. All root names carry
+`/benfeuer/sftscale134-`. Run through Marin to `cw-rno2a`, with no job
+deadline, coordinator shape 4 CPU/8 GB/16 GB, `--extra cpu`,
+`--enable-extra-resources` and `-e PYTHONPATH .`. For the Harbor roots forward
+`HF_TOKEN=secret:HF_READ_TOKEN` and both `DAYTONA_EVAL_API_KEY` and
+`DAYTONA_API_KEY` from `secret:DAYTONA_API_KEY`, permitting egress to
+`app.daytona.io`, `*.app.daytona.io` and `s3.us-east-1.amazonaws.com:443`.
+Phase 3 IMO and HealthBench use the HF secret and the original pinned judge.
+
+| Roots after lane prefix | Priority | Command after `-- python` |
+| --- | --- | --- |
+| `repair-export-eos-v1` | interactive | `logbooks/134-snowball-sft-scaling/repair_export_eos.py` |
+| `eval-n{size}-batch-eos-v1` at 1,000/3,162/10,000/31,623/94,334 | batch | `logbooks/134-snowball-sft-scaling/evaluate.py --traces {size} --eos-repaired` |
+| `phase2-eval-sft-v3` | interactive | `logbooks/134-snowball-sft-scaling/phase2_after_export.py sft --eos-repaired --wait-for-training` |
+| `phase2-score-v3` | interactive | `logbooks/134-snowball-sft-scaling/phase2_after_export.py score --eos-repaired` |
+| `phase3-eos-export-{arm}-n{size}-v1` for DeepSWE max, pooled 31,623 and pooled max | interactive | `logbooks/134-snowball-sft-scaling/phase3_export.py {arm} {size} --after-training` |
+| `phase3-eval-{arm}-n{size}-imo-eos-v1` and `phase3-eval-{arm}-n{size}-health-eos-v1` for all eight trained arms | batch | `logbooks/134-snowball-sft-scaling/phase3_{imo,health}.py {arm} --size {size} --eos-repaired` |
+
+Each future Phase 3 CPU export waits for the corresponding permanent
+checkpoint before submitting its 32 CPU/512 GB/32 GB child. The Phase 2
+interactive candidate waits for the active 128-H100 training allocation.
+Each Phase 3 HealthBench candidate waits for the matched IMO run to release
+its GPUs. Original unpatched trained Phase 3 verdicts are excluded.
+
+The seal watcher and fitter were separately registered
+(`4b073422e6732819117b7f4b4921d3fa`) and accepted at 11:41 UTC,
+source `e60619b4e4`. Both use zero GPUs at BATCH priority. The watcher
+runs `seal_evaluation.py --watch --repaired-runtime 'harbor @ vendor/harbor#tree=7ef58cf63f'`
+and logs Daytona EVAL vCPU use. The fitter runs
+`collect.py --wait-for-seals --watcher sftscale134-seal-watch-eos-v1 --repaired-runtime 'harbor @ vendor/harbor#tree=7ef58cf63f' --destination s3://marin-rno2a/marin/experiments/sftscale134/analysis-eos-v1`.
+It joins the immutable n0 seal to repaired trained-model seals for the
+zero-trace baseline, first-dose step, and positive-dose slope. The
+coverage threshold is 90% across assigned trials. Preserve timeout and
+context-length verifier verdicts when present and otherwise score them
+zero. Infrastructure and unclassified errors remain missing.
