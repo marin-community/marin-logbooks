@@ -36,15 +36,27 @@ from rigging.filesystem.storage_path import StoragePath
 
 SOURCE = "https://openaipublic.blob.core.windows.net/simple-evals/healthbench/2025-05-07-06-14-12_oss_eval.jsonl"
 SOURCE_SHA = "e99dd3c6372c10d6fcc5e385c5fae69d0dd40392dae56836ef9493ae324ecd2f"
+STAGED_SOURCE = StoragePath(ROOT) / f"eval-inputs/healthbench/{SOURCE_SHA}.jsonl"
+STAGE_ROOT = "phase3-stage-healthbench-v1"
 SUBSET_SIZE = 1000
 CONCURRENCY = 32
 
 
-def selected_items() -> tuple[dict, dict, dict]:
-    subset = importlib.import_module("subset")
-    source = source_bytes(SOURCE)
+def verify_source(source: bytes) -> bytes:
     if hashlib.sha256(source).hexdigest() != SOURCE_SHA:
         raise ValueError("HealthBench source digest differs from the official release")
+    return source
+
+
+def stage_source() -> None:
+    configure_coreweave_s3()
+    STAGED_SOURCE.write_bytes(verify_source(source_bytes(SOURCE)))
+    print(json.dumps({"source": str(STAGED_SOURCE), "sha256": SOURCE_SHA}), flush=True)
+
+
+def selected_items(source: bytes) -> tuple[dict, dict, dict]:
+    subset = importlib.import_module("subset")
+    source = verify_source(source)
     items = {row["prompt_id"]: row for row in map(json.loads, source.splitlines())}
     if len(items) != 5000:
         raise ValueError("Expected 5000 unique official HealthBench items")
@@ -54,10 +66,12 @@ def selected_items() -> tuple[dict, dict, dict]:
     return items, selected, sizes
 
 
-async def evaluate(root: StoragePath, solver: OpenAIEndpoint, grader: OpenAIEndpoint) -> None:
+async def evaluate(
+    root: StoragePath, solver: OpenAIEndpoint, grader: OpenAIEndpoint, cohort: tuple[dict, dict, dict]
+) -> None:
     grading = importlib.import_module("grading")
     hbeval = importlib.import_module("hbeval")
-    items, selected, sizes = selected_items()
+    items, selected, sizes = cohort
     slots = asyncio.Semaphore(CONCURRENCY)
     async with httpx.AsyncClient(timeout=7200, limits=httpx.Limits(max_connections=CONCURRENCY)) as http:
 
@@ -130,17 +144,23 @@ def main() -> None:
     configure_coreweave_s3()
     wait_for_inputs(args.arm, args.size)
     identity = model_id(args.arm, args.size)
-    imo_version = "eos-v1" if args.eos_repaired else "v3"
+    imo_version = "eos-v2" if args.eos_repaired else "v3"
     wait_for_root(f"phase3-eval-{identity}-imo-{imo_version}", require_success=False)
+    if args.eos_repaired:
+        wait_for_root(STAGE_ROOT)
     cohort = args.arm if args.size == "1000" else identity
     records = "evals-eos-v1" if args.eos_repaired else "evals-v1"
     root = StoragePath(ROOT) / f"{records}/healthbench/{cohort}"
     probe = root / "probe.json" if args.eos_repaired else None
     with TemporaryDirectory(prefix="sftscale134-healthbench-") as temp, author_checkout(Path(temp)) as checkout:
         sys.path.insert(0, str(checkout / "m5/healthbench/eval"))
+        selected = selected_items(STAGED_SOURCE.read_bytes() if args.eos_repaired else source_bytes(SOURCE))
         with serving_candidate(args.arm, args.size, probe) as solver, serving(judge(), "H100x1") as grader:
-            asyncio.run(evaluate(root, solver, _local_endpoint_session(grader).model.endpoint))
+            asyncio.run(evaluate(root, solver, _local_endpoint_session(grader).model.endpoint, selected))
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["stage-source"]:
+        stage_source()
+    else:
+        main()
