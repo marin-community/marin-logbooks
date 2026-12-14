@@ -1706,9 +1706,115 @@ bash logbooks/134-snowball-sft-scaling/launch.sh phase3-prepare deepswe 1000
 bash logbooks/134-snowball-sft-scaling/launch.sh phase3-train-first-dose 88a0eedce136e15b6a6eaa2328a531ba2dbfb750
 ```
 
+### 2026-12-14 03:28 UTC — Verify endpoints and recover the evaluation pipeline
+
+The Reno audit verified the permanent step, selected path, metadata
+digest, training source, and native parameter manifest of all three completed endpoints.
+
+| Endpoint | Checkpoint under `s3://marin-rno2a/marin/experiments/sftscale134/` | Commit time UTC |
+| --- | --- | --- |
+| September Snowball SFT | `phase2-v1/runs/sftscale134-phase2-snowball-0921-v1/checkpoints/step-292` | Dec 13 17:14:58 |
+| Pooled n1000 | `phase3-v1/runs/pooled/n1000/checkpoints/step-5` | Dec 13 17:28:46 |
+| DeepSWE n1000 | `phase3-v1/runs/deepswe/n1000/checkpoints/step-5` | Dec 13 17:42:23 |
+
+Training revisions are `dd06240981beec71267576907634b167cbdccaf6` for
+Phase 2 and `88a0eedce136e15b6a6eaa2328a531ba2dbfb750` for both
+first-dose Phase 3 arms. The audit receipt
+`s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1/completed-endpoints-v1.json`
+includes the full metadata digests and manifest array counts. [Audit receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase3-v1%2Fcompleted-endpoints-v1.json)
+
+The Phase 1 seal watcher and analyzer received `HeadObject 403 Forbidden`
+at 02:33:45 and 02:42:28 UTC on their first polls after 12 hours.
+The watcher's first read was the `evals/seals-v1/n1000.json` seal in
+`marin-rno2a`. The analyzer exception omitted the key under that seal
+prefix. Iris config sets a 43,200-second S3 grant lifetime. Fresh v2 readers
+accessed the same bucket and reported all five positive seals missing.
+Each original eval driver continued to log model requests while S3 list
+and artifact operations returned `InvalidAccessKeyId`. The five final
+durable Terminal Bench verdicts arrived between 02:17:03 and 02:17:51 UTC,
+12 hours after launch. The synchronized durable-write cutoff and successful
+fresh reads support grant expiry. The job logs omit credential identifiers.
+[Related Marin incident](https://github.com/marin-community/marin/issues/13271)
+
+Recovered durable verdict counts at 03:14–03:16 UTC are shown below.
+One benchmark per positive model had reached its 90% fit coverage guard.
+All five had 0/369 BFCL and 0/180 AIME at the inspection.
+
+| Traces | SWE scored / assigned | Terminal Bench scored / assigned | Model scored / assigned | Scored / stored |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 297/300 | 226/267 | 523/1,116 (46.86%) | 99.43% |
+| 3,162 | 298/300 | 225/267 | 523/1,116 (46.86%) | 99.62% |
+| 10,000 | 296/300 | 229/267 | 525/1,116 (47.04%) | 99.24% |
+| 31,623 | 300/300 | 229/267 | 529/1,116 (47.40%) | 99.81% |
+| 94,334 | 300/300 | 228/267 | 528/1,116 (47.31%) | 99.62% |
+
+The prevalent terminal reason was agent timeout on both benchmarks. The
+recorded verifier verdicts and timeout/context zero counts remain in the
+seal input. The n0 first-pass seal is unchanged. Five BATCH control
+roots at `/benfeuer/sftscale134-eval-nN-controls-v1` use the original BFCL
+and AIME identities on the frozen v7 worktree, with declarative Daytona
+EVAL. Iris accepted them 03:17:50–03:18:37 UTC. The original producers were
+stopped by exact job ID after all five replacements were accepted. Existing
+SWE and Terminal Bench verdicts remain on their original paths. The frozen
+Terminal Bench cohort includes an exploit-development assignment. The
+remaining Terminal Bench assignments are absent and the benchmark is below
+its fit coverage guard. [Task description](https://hub.harborframework.com/orgs/terminal-bench/tasks/vulnerable-secret/1)
+
+The control-aware `seal-watch-v3` and `analyze-v3` accepted at 03:18:48 and
+03:19:12 UTC. They use fresh standard grants, instrument exact seal paths,
+and have no deadlines. Model sealing applies the stated 90% rule to the
+1,116 assigned trials, while the existing per-benchmark guard governs
+which fits qualify. At 03:19:41 UTC EVAL reported 221/2,500 vCPUs in use.
+Model-wide seals require 476–482 additional valid results. The conditional
+seal estimate is one to two hours after recovered control serving is
+healthy if the baseline rates transfer and storage commits continue.
+
+Phase 2 uses the same pinned `ae6f6b9389c99a565e356b4f89321d663e296a80`
+execution workspace for both Harbor arms and scoring. The base root
+accepted at 03:06:55 UTC. The eight-H100 export hit a 192 GiB host OOM
+(exit 137) after 4m12s, and the zero-GPU 512 GiB trial accepted at 03:19:30
+with the same checkpoint and destination. The SFT eval and score roots
+accepted at 03:21:54 and 03:22:17 and wait for that export's success.
+Their commands embed [phase2_after_export.py](phase2_after_export.py).
+
+Six Phase 3 cache preparations accepted at 03:06:58–03:07:15 UTC. The
+continuation runs pooled 3,162, DeepSWE 3,162, pooled 10,000, DeepSWE 6,177,
+pooled 31,623, and pooled 91,630 sequentially. They retain context
+parallelism 8 and the 256-sequence update. With eight 8-H100 nodes the
+accumulation count is 16 to retain two rows per data rank per microbatch.
+This physical topology change keeps aggregate interactive H100 use within
+128 alongside Phase 2. Pooled n3162 v1 stopped at the compiled-executable
+agreement check before any update. The guarded persistent-cache retry
+retains the policy and exact optimizer settings. All six v2 roots accepted
+03:23:43–58 UTC from `3d440bfcd51e9eef6e6b0300152cccc17def06e0`.
+
+The two Phase 3 HF exports accepted at 03:16:21 and 03:16:26 UTC. The
+BATCH IMO-AnswerBench/ProofBench evaluations for the October base and
+both first-dose arms queue behind their inputs. The public judge's pinned
+Qwen3.8-27B-FP8 revision `017b9c7af6b5689d5dd426a76e0bc077eb5ca20a`
+staged in Reno with 66 matched weight shards. The IMO adapter uses the
+author's code for the finish-budget flow and verdict parsers, four
+AnswerBench repetitions and eight ProofBench repetitions per item.
+It uses Marin-managed vLLM on H100, 131,072 context, the public 399/60-item
+CSV pins, and the medium FP8 judge arm. The author used a separate serving
+registry and an alternate hardware/runtime configuration. The new adapter
+passed local checks of the source hashes, task counts, module imports,
+and serving config. Runtime qualification is still pending.
+[Protocol source](https://github.com/rdolmedo/aai-open/tree/31f8d8475fda8559be711f5179efbbb3e3b3acb6/m5/imobench) · [Iris adapter](phase3_imo.py)
+
+The four other non-exploit benchmark ports require reference run assets
+or resolution of published dependencies. SWE-bench Pro V2 publishes its
+data commit, with the author's Pi cache and v2 agent bundle referenced as
+cluster-local paths. The Science reference has a separate official timed
+patch and verifier workflow. PaperBench's production task list, task
+bundle and Code-Dev judging require qualification. The public HealthBench
+generator defines several cohorts and the stratified subset algorithm.
+The Mochi run's exact cohort has yet to be established. A full
+Terminal-Bench 2.1 launch would include the exploit-development assignment.
+[Pinned Phase 3 source tree](https://github.com/rdolmedo/aai-open/tree/31f8d8475fda8559be711f5179efbbb3e3b3acb6)
+
 ## Final decision
 
-Phase 1 training and HF exports are complete. Its matched Harbor evaluation
-and final fit remain pending. Phase 2 training is running on its verified
-regional inputs. Phase 3 staged its eligible source, verified both initial
-caches, and queued its first matched training dose.
+The Phase 1 fit awaits the five positive seals. Phase 2 and both first-dose
+Phase 3 training endpoints are verified. Phase 2 evaluation and scoring, the
+Phase 3 IMO runs, and the sequential Phase 3 training retries are queued.
