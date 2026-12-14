@@ -1798,3 +1798,31 @@ The archived checker reproduced the original timing output exactly.
 It rejected 14 corrupted inputs and a wrong file hash. The successful
 job statuses confirm shutdown separately from the receipt, which is
 written before teardown.
+
+## 2026-12-14 13:14 UTC · HTTP route and score protocol
+
+The [regional 16-GB200 submission](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-routes-capacity-1214-05)
+used suffix `05` at 13:10:35 UTC. Relative to plain run 04, it enabled
+expert routing returns, processed sampled scores and token IDs through
+the HTTP API, and moved JSON parsing and response checks to threads.
+It retained TP1 DP16 EP16, the fine graph grid, 192 clients, fixed
+work order, 1,660-second parent timeout and zero retries. Each completed
+request must pass validation before its client issues a replacement.
+Counter checks include the drain, even though drain time is outside
+the measured window.
+
+The [portable reproduction](https://github.com/marin-community/marin-logbooks/blob/ac2fb79270a260cad190d3c85c020cb85e0b9cbf/logbooks/140-mochi-levanter/README.md#measure-http-capacity-with-full-routes-and-sampled-scores)
+and [overlay](https://github.com/marin-community/marin-logbooks/blob/ac2fb79270a260cad190d3c85c020cb85e0b9cbf/logbooks/140-mochi-levanter/capacity-routes.patch)
+were archived after submission. The run used Marin `7f4a552647` and
+vLLM `36cef9c0caf3`. The 11 files in the staged manifest matched its
+entries. The manifest SHA-256 was
+`7b1161451900925344a21f789764bffb4a99a55347b52ed1d8d55a2557adad5f`.
+The portable version uses explicit private arguments. Its vLLM options,
+request and validation logic matched the submitted version.
+
+On CPU the wide baseline passed eight loopbacks before applying the
+route overlay. The submitted and archived route tests passed the counter
+checks and targeted HTTP loopback up to 16,384 output tokens and rejected
+11 malformed payloads. This is a protocol record only. The test covers
+response structure, excluding numerical equivalence, Ray transport,
+training and eligibility for online use.
