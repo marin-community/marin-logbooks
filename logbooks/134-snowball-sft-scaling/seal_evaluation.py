@@ -230,7 +230,12 @@ def seal(traces: int, *, inspect_only: bool, repaired_runtime: str | None = None
     return eligible
 
 
-def watch(repaired_runtime: str | None = None) -> None:
+def watch(
+    repaired_runtime: str | None = None,
+    *,
+    doses: tuple[int, ...] = POSITIVE_SIZES,
+    batch_root_version: str = "v1",
+) -> None:
     """Inspect BATCH evaluations in-region and seal each eligible model once."""
     configure_coreweave_s3()
     ctx = iris_ctx()
@@ -240,7 +245,8 @@ def watch(repaired_runtime: str | None = None) -> None:
     version = "eos-v1" if repaired_runtime else "v1"
     if repaired_runtime:
         cohorts["tb2"] = list(EOS_TB_TASKS)
-    remaining = set(POSITIVE_SIZES)
+    batch_suffix = f"batch-eos-{batch_root_version}" if repaired_runtime else f"batch-{batch_root_version}"
+    remaining = set(doses)
     unsealed = []
     observed: dict[int, dict[str, int]] = {}
     while remaining:
@@ -267,7 +273,7 @@ def watch(repaired_runtime: str | None = None) -> None:
                 for name in cohorts
             }
             root = f"/{ctx.job_id.user}/sftscale134-eval-n{traces}"
-            live = any(f"{root}-{suffix}" in active for suffix in (f"batch-{version}", "controls-v1"))
+            live = f"{root}-{batch_suffix}" in active or (not repaired_runtime and f"{root}-controls-v1" in active)
             print(
                 json.dumps(
                     {"observed_at": datetime.now(UTC).isoformat(), "traces": traces, "live": live, "results": counts}
@@ -296,8 +302,14 @@ if __name__ == "__main__":
     mode.add_argument("--watch", action="store_true")
     parser.add_argument("--inspect-only", action="store_true")
     parser.add_argument("--repaired-runtime")
+    parser.add_argument("--watch-traces", type=int, choices=POSITIVE_SIZES, nargs="+")
+    parser.add_argument("--batch-root-version", default="v1")
     args = parser.parse_args()
     if args.watch:
-        watch(args.repaired_runtime)
+        watch(
+            args.repaired_runtime,
+            doses=tuple(args.watch_traces or POSITIVE_SIZES),
+            batch_root_version=args.batch_root_version,
+        )
     else:
         seal(args.traces, inspect_only=args.inspect_only, repaired_runtime=args.repaired_runtime)

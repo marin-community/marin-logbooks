@@ -2527,3 +2527,33 @@ archive by that time. The DeepSWE max HealthBench root still awaited its
 IMO run. The remaining live roots had zero observed native length
 finishes at the cutoff. All five Phase 1 and five flagged Phase 3 IMO
 roots remain terminal. [Final regional archive audit](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Feos-live-audit-v1%2F123400.json)
+
+### 2026-12-14 12:37 UTC — Resume under the revised stopping rule
+
+The correction replaces the any-length stop rule with three checks for a
+running root. Assess the share of actual `stop_reason=128009` responses,
+the length rate against the base on a matched workload, and the decline
+in finished agent timeouts from the initial sweep. The startup probe
+verifies the deployed EOS metadata. The natural `finish_reason=stop`
+counter is an upper bound on the share that stopped on 128009, since
+the production artifacts did not retain the exact stop ID. The table
+in the preceding entry retains benchmark windows and the TB2 scope
+difference. The Phase 1 n1000 SWE worker had a 52.62% length rate,
+compared with 0.141% for n0, and its exact 128009 share was bounded
+above by a 47.38% native stop share. That root had no finished verdicts
+before cancellation. Phase 1 n1000 remains paused. DeepSWE n1000 IMO,
+which had 32/36 length finishes against the same-protocol base snapshot
+of 33/67, was included in the explicit instruction to resume the five
+stopped IMO runs. Its startup probe had already verified EOS 128009.
+
+Registration `1fcbc9931e03192f4e251451feaf85ef` preceded acceptance
+of four Phase 1 `eval-n{3162,10000,31623,94334}-batch-eos-v2` roots
+and five Phase 3 `phase3-eval-{deepswe-n3162,pooled-n1000,pooled-n3162,pooled-n10000,deepswe-n1000}-imo-eos-v3`
+roots at 12:37:23–35 UTC. The new Iris names use the same launch
+commands, task configs, model exports and data archive paths as the
+cancelled attempts. Phase 1 runs from detached source
+`66f67e2d47329e2d89ff1ed47f0a1455caa44732`. Phase 3 runs from
+`d9c84d47c0e33e6e44a014ccd4d55f7f74a2f973`. Both use BATCH priority
+without deadlines. A replacement zero-GPU seal watcher is scoped to the
+four running Phase 1 doses and retains the 90% rule for each model.
+The full five-dose fit still depends on a qualified n1000 point.
