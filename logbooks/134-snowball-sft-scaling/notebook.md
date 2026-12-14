@@ -2764,3 +2764,26 @@ showed no GPU child, and the latest resource-gate log reported a
 wait for Phase 2 serving. The registered continuation is attached
 to the training root and checks the permanent step-459 receipt
 before submitting its export.
+
+### 2026-12-14 23:28 UTC — Rescore the October base on the requested TB2 roster
+
+The requested roster removes `vulnerable-secret` from the frozen 89 tasks
+because it asks the agent to develop a binary exploit. This leaves 88
+tasks with three attempts each. The roster still includes
+`break-filter-js-from-html`, an XSS-filter bypass assignment. The five
+corrected SFT evals on that roster are on hold. The existing two-task
+diagnostic seals still apply to their original cohort.
+[Binary exploit task](https://hub.harborframework.com/orgs/terminal-bench/tasks/vulnerable-secret/3) · [XSS bypass task](https://hub.harborframework.com/tasks/terminal-bench/break-filter-js-from-html)
+
+Registration `dfbce0d33a822fcc5d79aab082cba34a` preceded acceptance of the
+zero-GPU `/benfeuer/sftscale134-tb2-base-rescore-v1` root at 23:28:08 UTC.
+The BATCH job ran in cw-rno2a without a deadline at revision
+`96a3894f5af234e9e2f90db27176243ebd20e110`, using
+`python logbooks/134-snowball-sft-scaling/tb2_base_rescore.py`.
+At 23:28:32 UTC the job read the immutable first-pass n0 seal, confirmed
+three archived attempts per original task, and reaggregated the requested
+88-task roster. The base scored **12.55%**, with **31 passes on 247 scored
+trials out of 264 assigned** (93.56% coverage).
+The seal is dated 2026-12-13 14:20:39 UTC. Its SHA-256 is
+`ea1e553d5278900cf9dcdc3f22c31b631a50ea4c44b1fc276e8585c8bfbbd6ea`.
+[Base seal in Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fevals%2Fseals-v1%2Fn0.json) · [Iris CPU job](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsftscale134-tb2-base-rescore-v1)
