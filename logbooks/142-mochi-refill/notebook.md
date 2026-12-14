@@ -250,3 +250,20 @@ The first rejection for age happened on update 5. At rejection the STEM group wa
 Completion then waited 837 seconds for Goedel on **update 9**. Its running rate since update 2 fell to 17,885 by update 11. Group had yet to report update 9 at this check. The timing of the next set of proofs matters more than the early speed gap. Do not stop either arm at eight. The first eight steps alone would also miss most early rejections. By update 11 completion had expired 37 groups. Twenty-eight had varying rewards and 1.77 million potential loss tokens. Those counts include work that may be replaced by a later retry.
 
 Cumulative allocation reached 794.3 GB200-hours. The estimate through prefetch remains 1,200–1,500 including startup and failed attempts.
+
+### 2026-12-14 17:32 UTC — Completion refill finished
+
+[Completion](evidence/refill/completion.json) took 192.51 allocated GB200-hours. Startup through the initial weight transfer took 921 seconds. Over updates 2–16 the learner trained 35.25 million loss tokens at **22,966 tokens/s**, including 6,472 tokens/s with nonzero advantage. The warm learner waited for 1,015 of 1,535 seconds (66.1%). Goedel alone accounted for 978 seconds between the last two families’ final commits. Weight transfer took 70.8 seconds including 35.9 seconds of verification. All 16 updated versions reached 64 trainers and 128 receivers. The learner peaked at 113.6 GiB.
+
+Including the first update the rate was 14,010 tokens/s. Including startup and teardown, 10,121 tokens/s or 189,768 loss tokens/GB200-hour. The median loss token age was 5 updates, p95 and p99 were 7, maximum 8. All 4,096 answers matched the archived outcome counts by family. A single masked timeout was the only infrastructure error among consumed answers. No Goedel proof was accepted in the 768 used for training.
+
+The buffer rejected 40 groups for age, all outside Goedel. Twenty-nine carried varying rewards across their eight answers with 1.82 million eligible loss tokens. Thirty retries reached training. The last snapshot still contained 75 ready groups and 149 unfinished, including 42 Goedel groups. Treat these short runs as a comparison at a fixed horizon. Those next proofs could have required another long wait.
+
+[Prefetch](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-prefetch-1214b) took the same three racks after release. It uses [fd18419](https://github.com/marin-community/marin-logbooks/tree/fd18419f02125a9e47e1f89e1b98d76aa0a45dc3), the same prefix as the corrected pair and the same SkyRL settings except for the rule and run paths. Cumulative use was 851 GB200-hours at 17:32 UTC with group and prefetch still running.
+
+```bash
+python -m experiments.post_training.mochi_levanter.scheduling --racks 3 --hours 3 --tier interactive --screen --refill prefetch --updates 16 --version 2026.12.14.91417 --run
+# Use the resolved-launch.yaml and scheduling traces for each completed attempt.
+uv run --no-sync python logbooks/142-mochi-refill/measure.py "$TRACE" "$LAUNCH"
+uv run --no-sync python logbooks/142-mochi-refill/outcomes.py "$LAUNCH" "$TRACE" 16 --commit "$(jq -r .outcome_audit.commit logbooks/142-mochi-refill/evidence/refill/completion.json)"
+```
