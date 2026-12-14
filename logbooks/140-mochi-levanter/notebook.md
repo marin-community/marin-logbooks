@@ -1260,3 +1260,54 @@ passed across plain TP1 and DS2 with 85, 128 or the combined ramp.
 Tests checked uninitialized gauges, complete counters, load coverage
 on all 16 ranks, four blocks per window and exact reconciliation after
 drain. This entry reports no sustained GPU measurement.
+
+## 2026-12-14 11:03 UTC · Active experts on archived response routes
+
+The [regional CPU job](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-expert-occupancy-1214-01)
+submitted at 10:57:17 UTC succeeded. The
+[reproduction](https://github.com/marin-community/marin-logbooks/blob/32bcc8622306e64dc32217f05174082087d935eb/logbooks/140-mochi-levanter/README.md#estimate-expert-matrices-touched-in-one-decode-step)
+uses the .401 capture with SHA-256
+`01344eca1636c95b6013a7cfbf8e94e3e32b1f774d64b05707fe8cc24d487cd3`.
+These are 16 full responses to two long prompts, separate from the
+128-response panel. The original source SHA-256 was
+`ecb9eea0df3e978bd88f2ae53727f5de46e493007bb98beee464670a2acd34ac`.
+
+For each client count, draw 256 synthetic batches of independent
+response windows with replacement. Count the union of top-eight expert
+IDs separately at each of 48 layers. Reuse starts for widths 1, 3, 5
+and 9. The [Hero geometry](https://github.com/marin-community/marin/blob/be5c52f7a299214b5258ec5cdf2a2f6ecf7071b1/experiments/grug/moe_hero_ep/heuristic.py#L85-L118)
+uses 384 routed experts and a 3,072-wide latent projection. Each
+routed expert contributes three BF16 matrices, or
+3 × 3,072² × 2 bytes = 54 MiB. The denominator for active fraction
+is 48 × 384 layer-expert pairs. The maximum is taken across ranks
+within each draw before averaging.
+
+| Layout | Clients per engine | Width | Mean active fraction | Mean GiB/rank | Mean max GiB/rank |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| EP16 | 85 | 1 | 46.39% | 28.18 | 31.91 |
+| EP16 | 85 | 3 | 61.38% | 37.29 | 41.68 |
+| EP16 | 128 | 1 | 52.76% | 32.05 | 36.08 |
+| EP16 | 128 | 3 | 66.57% | 40.44 | 44.91 |
+| EP16 | 128 | 5 | 71.80% | 43.62 | 48.03 |
+| EP16 | 128 | 9 | 76.76% | 46.63 | 50.82 |
+| EP8 | 64 | 1 | 41.89% | 50.90 | 56.55 |
+| EP8 | 64 | 3 | 57.50% | 69.87 | 76.94 |
+
+At 128 total slots, splitting into two EP8 engines with 64 clients
+each touches fewer experts per engine but more distinct weight bytes
+per rank than one EP16 engine. This uses the single-engine estimate
+for each half. TP2 here keeps EP16 and therefore the same expert
+partitioning. The earlier EP8 latency test used 128 clients on one
+engine, a different comparison.
+
+At EP16 and 128 clients, tripling the width raised the distinct routed
+weight footprint by about 26%. Width three uses consecutive **recorded**
+tokens as a proxy for an ideal two-proposal verification step. Rejected
+and speculative branches can visit different experts. These figures
+exclude shared experts, activations, cache behavior and repeated reads.
+They do not measure HBM traffic or explain observed latency by themselves.
+
+All 40 aggregate rows passed grid, monotonicity, rank and byte checks.
+The CPU implementation matched 96 independent layerwise unions with
+repeated and boundary starts. The samples reflect reuse within just two
+prompts and cannot establish production routing diversity.
