@@ -1,0 +1,300 @@
+{
+  "inputs": [
+    "datasets/mochi-rl/big-mochi-single-no-goedel@2026.12.14.91404:9df2833f"
+  ],
+  "pairs": {
+    "plain16_vs_center8": {
+      "if_calendar": {
+        "absolute_step_difference": {
+          "p50": 2,
+          "p95": 7,
+          "p99": 9
+        },
+        "exclusive_per_arm": 19,
+        "first_positions": {
+          "exclusive": 810304,
+          "shared": 4499851
+        },
+        "per_arm": 192,
+        "same_update": 29,
+        "second_positions": {
+          "exclusive": 484532,
+          "shared": 4289866
+        },
+        "shared": 173
+      },
+      "ifeval": {
+        "absolute_step_difference": {
+          "p50": 2,
+          "p95": 7,
+          "p99": 11
+        },
+        "exclusive_per_arm": 18,
+        "first_positions": {
+          "exclusive": 741943,
+          "shared": 3221982
+        },
+        "per_arm": 192,
+        "same_update": 26,
+        "second_positions": {
+          "exclusive": 269500,
+          "shared": 3066072
+        },
+        "shared": 174
+      },
+      "polaris": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 6,
+          "p99": 7
+        },
+        "exclusive_per_arm": 18,
+        "first_positions": {
+          "exclusive": 1961538,
+          "shared": 17951418
+        },
+        "per_arm": 288,
+        "same_update": 83,
+        "second_positions": {
+          "exclusive": 1202285,
+          "shared": 17433884
+        },
+        "shared": 270
+      },
+      "reasoning_gym": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 5,
+          "p99": 7
+        },
+        "exclusive_per_arm": 15,
+        "first_positions": {
+          "exclusive": 1447538,
+          "shared": 7391478
+        },
+        "per_arm": 192,
+        "same_update": 55,
+        "second_positions": {
+          "exclusive": 610221,
+          "shared": 7259562
+        },
+        "shared": 177
+      },
+      "stem_mcqa_rima": {
+        "absolute_step_difference": {
+          "p50": 2,
+          "p95": 7,
+          "p99": 10
+        },
+        "exclusive_per_arm": 17,
+        "first_positions": {
+          "exclusive": 1325591,
+          "shared": 2056538
+        },
+        "per_arm": 160,
+        "same_update": 23,
+        "second_positions": {
+          "exclusive": 138635,
+          "shared": 1949861
+        },
+        "shared": 143
+      }
+    },
+    "plain8_vs_center8": {
+      "if_calendar": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 7,
+          "p99": 10
+        },
+        "exclusive_per_arm": 17,
+        "first_positions": {
+          "exclusive": 597385,
+          "shared": 3740664
+        },
+        "per_arm": 192,
+        "same_update": 42,
+        "second_positions": {
+          "exclusive": 486722,
+          "shared": 4287676
+        },
+        "shared": 175
+      },
+      "ifeval": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 9,
+          "p99": 10
+        },
+        "exclusive_per_arm": 14,
+        "first_positions": {
+          "exclusive": 417641,
+          "shared": 3129789
+        },
+        "per_arm": 192,
+        "same_update": 51,
+        "second_positions": {
+          "exclusive": 277640,
+          "shared": 3057932
+        },
+        "shared": 178
+      },
+      "polaris": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 7,
+          "p99": 9
+        },
+        "exclusive_per_arm": 6,
+        "first_positions": {
+          "exclusive": 329315,
+          "shared": 17995658
+        },
+        "per_arm": 288,
+        "same_update": 126,
+        "second_positions": {
+          "exclusive": 198051,
+          "shared": 18438118
+        },
+        "shared": 282
+      },
+      "reasoning_gym": {
+        "absolute_step_difference": {
+          "p50": 0,
+          "p95": 6,
+          "p99": 9
+        },
+        "exclusive_per_arm": 6,
+        "first_positions": {
+          "exclusive": 357493,
+          "shared": 7534659
+        },
+        "per_arm": 192,
+        "same_update": 98,
+        "second_positions": {
+          "exclusive": 194487,
+          "shared": 7675296
+        },
+        "shared": 186
+      },
+      "stem_mcqa_rima": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 4,
+          "p99": 8
+        },
+        "exclusive_per_arm": 6,
+        "first_positions": {
+          "exclusive": 189642,
+          "shared": 1967232
+        },
+        "per_arm": 160,
+        "same_update": 65,
+        "second_positions": {
+          "exclusive": 91025,
+          "shared": 1997471
+        },
+        "shared": 154
+      }
+    },
+    "plain8_vs_plain16": {
+      "if_calendar": {
+        "absolute_step_difference": {
+          "p50": 2,
+          "p95": 7,
+          "p99": 11
+        },
+        "exclusive_per_arm": 12,
+        "first_positions": {
+          "exclusive": 291633,
+          "shared": 4046416
+        },
+        "per_arm": 192,
+        "same_update": 36,
+        "second_positions": {
+          "exclusive": 524075,
+          "shared": 4786080
+        },
+        "shared": 180
+      },
+      "ifeval": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 8,
+          "p99": 9
+        },
+        "exclusive_per_arm": 15,
+        "first_positions": {
+          "exclusive": 234544,
+          "shared": 3312886
+        },
+        "per_arm": 192,
+        "same_update": 33,
+        "second_positions": {
+          "exclusive": 579115,
+          "shared": 3384810
+        },
+        "shared": 177
+      },
+      "polaris": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 7,
+          "p99": 8
+        },
+        "exclusive_per_arm": 16,
+        "first_positions": {
+          "exclusive": 1163573,
+          "shared": 17161400
+        },
+        "per_arm": 288,
+        "same_update": 88,
+        "second_positions": {
+          "exclusive": 1748885,
+          "shared": 18164071
+        },
+        "shared": 272
+      },
+      "reasoning_gym": {
+        "absolute_step_difference": {
+          "p50": 1,
+          "p95": 6,
+          "p99": 8
+        },
+        "exclusive_per_arm": 14,
+        "first_positions": {
+          "exclusive": 810499,
+          "shared": 7081653
+        },
+        "per_arm": 192,
+        "same_update": 50,
+        "second_positions": {
+          "exclusive": 1408433,
+          "shared": 7430583
+        },
+        "shared": 178
+      },
+      "stem_mcqa_rima": {
+        "absolute_step_difference": {
+          "p50": 2,
+          "p95": 6,
+          "p99": 10
+        },
+        "exclusive_per_arm": 17,
+        "first_positions": {
+          "exclusive": 191727,
+          "shared": 1965147
+        },
+        "per_arm": 160,
+        "same_update": 25,
+        "second_positions": {
+          "exclusive": 1294685,
+          "shared": 2087444
+        },
+        "shared": 143
+      }
+    }
+  },
+  "seed": 20261020,
+  "through": 32
+}

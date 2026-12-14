@@ -6,10 +6,12 @@ related_issues: ["https://github.com/marin-community/marin/issues/13395"]
 research_branch: "codex/142-mochi-refill"
 marin_base_revision: "9fc09122c41f3e8890b39814a0544caf08adb225"
 archive_template_revision: "312264e00464b8bb28f3cea5e3f48b36b4e46f83"
-status: active
+status: complete
 ---
 
 # Refill and staleness for Big Mochi
+
+**[Decision and evidence](#2026-12-14-2230-utc--decision-on-the-five-family-recipe)** · Use completion refill, eight dispatch batches, an age limit of 16 for throughput and no centering. Learning at 16 is unresolved. The mixed recipe and ten racks remain untested.
 
 ## Question and decision criteria
 
@@ -731,3 +733,95 @@ On that third measure the shared prompts account for 888 of the 1,254 extra toke
 ```bash
 python "$L/decision_plot.py" "$PANEL" "$OUTCOMES" "$FIGURE"
 ```
+
+### 2026-12-14 22:30 UTC — Decision on the five-family recipe
+
+**Use completion refill with eight dispatch batches. Choose an age limit of 16 for throughput and keep centering off.** Age 16 is provisional. We measured a useful speed advantage and did not establish that learning holds. Keep 8 as the fallback if that uncertainty is unacceptable. The mixed recipe and ten-rack launch remain unqualified.
+
+Use rolling admission with the same quota in every update. At 32 prompts that means Calendar 6, IFEval 6, Polaris 9, Reasoning Gym 6 and STEM 5. Start a prompt when eight response slots are free across groups. Train all eight responses to one prompt together. Keep 128 active group equivalents (1,024 response slots), at most 256 outstanding groups, and one retry for expiry. Publish every update. Do not let increasing the age limit expand the dispatch window.
+
+![Nonzero-advantage throughput by outcome and Eval Lite differences from uncentered age 8](evidence/age/three.png)
+
+**Throughput.** Only plain age 16 was within 5% of the [fastest observed warm rate](evidence/age/three-speed.json). Long model submission failures account for 87.8% of its extra loss tokens relative to plain age 8. Counting [only normally graded tokens with nonzero advantage](evidence/age/three-outcomes.json), the rate still increased 24.3%. Limiting that count to the [908 prompts trained in both warm windows](evidence/age/three-prompts.json) gives +18.7%. The centered arm was 1.6% slower than plain age 8 on all warm loss tokens and 4.6% slower on the narrower measure. Warm means updates 2–32 with evaluation time, including its drains, removed unless indicated.
+
+| Completion refill | [Age 8](evidence/age/plain8.json) | [Age 16](evidence/age/plain16.json) | [Age 8, centered](evidence/age/center8.json) |
+|---|---:|---:|---:|
+| Trained loss tokens | 36,259,478 | 41,408,181 | 36,704,418 |
+| Warm loss tokens/s | 15,074 | 19,363 | 14,830 |
+| Warm graded tokens/s with nonzero advantage | 5,159 | 6,413 | 4,922 |
+| Warm wait | 70.0% | 63.9% | 68.0% |
+| Expired attempts including retries | 239 | 0 | 260 |
+| Token age at median / p95 / max | 5 / 7 / 8 | 6 / 10 / 15 | 5 / 7 / 8 |
+| Importance weights at cap | 541 | 993 | 695 |
+| PPO clipped actions | 0 | 0 | 0 |
+| Mean absolute log probability difference | 0.01287 | 0.01312 | 0.01311 |
+| First worker to first dispatch, s | 1,660 | 1,534 | 1,539 |
+| Warm weight sync, s | 148 | 150 | 188 |
+| Both evaluation drains, s | 883 | 885 | 914 |
+| Both in-step evaluations including drains, s | 1,591 | 1,592 | 1,617 |
+| Warm loss tokens/s including in-step evaluation | 9,055 | 11,083 | 8,955 |
+| GB200-hours | 312.77 | 292.09 | 311.46 |
+
+**Learning.** All 900 scheduled answers received scores. Each evaluation used the same 100 tasks, equal family weights and temperature 0.7. The per-request seed was unset. At step zero the [first prompts, sampling and request options](evidence/age/three-calls.json) matched on all 100 tasks. Across pairs, only 9–12 first responses matched exactly. The starting scores span 8.12 points on the same SFT weights. Compare gains alongside levels.
+
+| Eval Lite, equal-family points | [Age 8](evidence/age/plain8.json) | [Age 16](evidence/age/plain16.json) | [Age 8, centered](evidence/age/center8.json) |
+|---|---:|---:|---:|
+| Initial | 69.67 | 77.78 | 73.30 |
+| After 16 updates | 74.03 | 75.76 | 79.71 |
+| After 32 updates | 75.66 | 78.63 | 79.00 |
+| Gain at 36.26M loss tokens | +6.00 | +0.18 | +5.72 |
+| Observed gain per 1,000 GB200-hours | +19.18 | +2.89 | +18.33 |
+
+The [paired panel](evidence/age/three-panel.json) interpolates scores linearly between recorded evaluations to match 36,259,478 loss tokens. Gains per 1,000 GB200-hours instead use observed endpoints and each arm's full allocation. Brackets give paired 95% intervals from 10,000 task resamples within families. These intervals omit variation across training runs and the uncertainty in interpolation.
+
+| Difference from plain age 8 | Initial | Final level at equal tokens | Gain at equal tokens | Gain per 1,000 GB200-hours |
+|---|---:|---:|---:|---:|
+| Plain age 16 | +8.12 [+0.57, +16.15] | +2.30 [−4.29, +9.12] | −5.82 [−16.72, +4.92] | −16.30 [−56.31, +22.72] |
+| Centered age 8 | +3.63 [−3.88, +11.62] | +3.36 [−5.56, +12.25] | −0.28 [−12.06, +10.89] | −0.85 [−39.01, +35.20] |
+
+The centered age-8 arm started 3.63 points higher and ended 3.36 points higher at equal exposure. Its gain differed by −0.28 points. The interval allows a large effect of either sign. [Both attempts at centered age 16](#2026-12-14-2206-utc--limit-the-claims-to-the-runs-that-reached-a-learner) ended before training.
+
+#### Audit and cost
+
+The [last job](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-center8-1214a), attempt `a264ca7f7dfb`, finished all 32 updates. The top-8 path [requires the behavior head](../../experiments/post_training/mochi_levanter/training_driver.py#L187-L204) and [uses the scored alternatives](../../experiments/post_training/mochi_levanter/learner.py#L139-L159). No missing-head rejection, dropped assignment or failed replay. [All three launches](evidence/age/three-controls.json) matched on source inputs, compiled plain decoding, optimizer, sampling, correction and scheduling controls apart from age and centering. Sync verified all 64 trainers and 128 receiver ranks for versions 0 through 32 in each arm. Each arm used one launch on its assigned racks. Hardware and priority varied across runs.
+
+The [training overlap](evidence/age/three-overlap.json) between centered and plain age 8 was 975 of 1,024 prompts, 382 on the same update. Against the [v2 exclusion list](evidence/holdouts-three.json), none of the 4,608 consumed groups in the three valid refill screens and three age runs matched an excluded task ID. The earlier pools had 88 flagged Polaris IDs. The check covers exact IDs only.
+
+The centered arm expired 260 attempts, including 63 second expirations. Of 213 first or repeated expirations with openings within the run, 160 had varying rewards on eligible responses and an age at most 16 at the opening. It trained 75 retries. The final drain took 450 s and ended with zero live training requests. At shutdown the trace recorded 185 ready groups, 41 queued retries, six leases and one entry still in the dispatcher's in-flight map. [Evaluation resumes dispatch](../../vendor/skyrl/skyrl-train/skyrl_train/trainer.py#L1713-L1725) even after the final evaluation. Five leases appeared between the drain and the [close snapshot](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/context.py#L268-L278). None committed or trained. The close snapshot counts local bookkeeping after cancellation. All 48 worker attempts terminated at or before 22:25:35 UTC and the coordinator succeeded at 22:26:03.
+
+[Final ledger](evidence/age/three-cost.json). A regional query matched all 33 jobs from 18 roots and 706 task attempts. Zero live. This ledger also includes the CPU-only replay plan missing from the earlier intermediate ledgers. That correction changes no GPU hours. The worker total is **2,096.85 GB200-hours**. The priority field records the requested tier. The first centered age-16 worker job received effective batch priority. Count four GPUs per worker host from task start to finish. Separately allow about 0.75 GB200-hours for 14 seconds of reservation before the centered age-16 staging failure. Including that estimate gives **about 2,097.60 GB200-hours**.
+
+| Stage | GB200-hours from worker clocks |
+|---|---:|
+| Learner replay | 8.43 |
+| Three valid refill screens | 600.52 |
+| Plain age comparison | 604.86 |
+| Centered age 8 | 311.46 |
+| Excluded or stopped attempts | 571.58 |
+
+The excluded subtotal includes [97.23 GB200-hours for the stopped pair](evidence/stopped-ages.json). CPU simulation, planning, tests, validation and review added no further GPU allocations. The second centered age-16 upload never created a job. The mixed plans used no GPU hours. No learner checkpoint or model export was created by the three comparison runs.
+
+#### Where the recommendation applies
+
+- **Refill.** In the [16-update screens](#2026-12-14-1843-utc--use-completion-refill-for-the-age-comparison), replacing whole groups reached 18,047 warm loss tokens/s, prefetch reached 22,544 and completion reached 22,966. Prefetch was within 2%. Completion needs one rule for returning slots and led on every measured time window. The difference between those two could reverse on another run. Goedel dominated the wait in those screens and yielded no successful proof. The subsequent five-family comparison used completion throughout. It cannot rank the refill rules again.
+- **Expiry.** A cap of 16 removed the 239 expirations seen at 8. The [token audit](evidence/age/plain16.json) found 5.53M trained tokens older than 8, including 2.55M normally graded tokens with nonzero advantage. Of the 5.53M, 4.50M crossed the threshold after their group was ready. A retry regenerates a group and cannot recover its original tokens. There were no remaining expirations at 16 to justify a 16 versus 32 comparison.
+- **Learning.** At equal exposure the plain age-16 arm ended higher but gained less. Use 8 if independent repeats show a material loss at 16. A paired repeat should account for variation across training runs and across evaluations of the same SFT policy. Treat normally graded tokens per second as a throughput check. Only evaluations can test whether they help.
+- **Centering.** Without a completed age-16 run with top-8 enabled, we cannot estimate whether centering changes the effect of increasing the age limit. Keep it off until the full comparison supports a change.
+- **Scale.** The [128 × 8 learner replay](evidence/learner.json) fit on 64 GB200s and reached 134,466 warm loss tokens/s. It did not exercise the live inference fleet. The CalibForge 1 + 2 and 1 + 9 plans stopped before allocation. The historical [32-worker scenario](evidence/workers.csv) took 14.83 simulated hours at 1 + 9, above the 12-hour worker limit before startup, scoring and saves. A credible projection needs measured mixed-worker task times, queue delays, two drains, evaluation, checkpoint, startup and shutdown. The DA9 trials provide no measured forecast for that mix.
+- **Pilot.** The [full and pilot locks](evidence/holdouts-three.json) have 68,652 and 2,000 tasks respectively. No pilot signoff here. The [pilot checks](https://github.com/marin-community/marin/issues/12798#issuecomment-7710766457) require their own placement, durable checkpoint, fresh-driver recovery, verified resync and matched Mini-lite evaluations. For 1 + 9, verify 36 engines and all 576 receivers at startup and after each update, alongside 64 trainers. The [CPU recovery tests](#2026-12-14-1651-utc--verify-restart-and-separate-evaluation-time) cover only part of that path.
+
+#### Code and reproduction
+
+[Dispatch window draft #13440](https://github.com/marin-community/marin/pull/13440) separates the outstanding batch count from expiry on main. [#13439](https://github.com/marin-community/marin/pull/13439) added version and rank counts and has since merged. The [completion change](https://github.com/marin-community/marin-logbooks/commit/7d7a5595ad7260d47e8e1e33e8ab05c55e37b233) remains experimental. It combines the dispatch window with [rolling family quotas](https://github.com/marin-community/marin/pull/13241). The three-rack trials used this integration. The standalone dispatch PR does not implement completion.
+
+[Plain launch code](https://github.com/marin-community/marin-logbooks/tree/9110b6c772549d5610022ffddacf9e9a7446a448) and [centered launch code](https://github.com/marin-community/marin-logbooks/tree/29c0d3b14a0590b6c1802cd758e51b63ed2556e8). The per-arm JSON files contain the job IDs, launch arguments, timing, retries and family-by-length age, clipping and drift measurements. All 58 CPU tests passed. The plotting and speed commands below reproduced the published PNG and speed JSON byte for byte from the public aggregates.
+
+```bash
+L=logbooks/142-mochi-refill
+D=$L/evidence/age
+JAX_PLATFORMS=cpu uv run --no-sync python -m pytest -q -n 0 "$L" experiments/post_training/mochi_levanter/test_scheduling.py
+MPLBACKEND=Agg uv run --no-sync python "$L/decision_plot.py" "$D/three-panel.json" "$D/three-outcomes.json" decision.png
+uv run --no-sync python "$L/compare.py" --arm plain8 "$D/plain8.json" --arm plain16 "$D/plain16.json" --arm center8 "$D/center8.json"
+```
+
+An independent reconstruction also requires authorized access to the original job records and task stores. Each local arm directory needs its saved launch as `resolved.yaml` and scheduling JSON under `trace/`. Use [measure.py](measure.py), [controls.py](controls.py), [by_outcome.py](by_outcome.py) and [matched_prompts.py](matched_prompts.py) on these directories. [Panel](panel.py) takes one `--arm ROOT GB200_HOURS` for each run in table order, with the parent of the run's export directory and unrounded worker-hours. The raw seven-day records are temporary. The published aggregates and source stay here.

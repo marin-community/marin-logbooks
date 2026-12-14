@@ -1,0 +1,81 @@
+{
+  "arms": [
+    {
+      "attempt": "a82ad006f18d",
+      "condition": {
+        "limit": 8,
+        "refill": "completion",
+        "top_k": 0
+      },
+      "rejected_missing_behavior_topk": 0,
+      "totals": {
+        "clipped": 0,
+        "correction_truncated": 541,
+        "loss_tokens": 36259478,
+        "replayed": 36259478
+      },
+      "updates": 32
+    },
+    {
+      "attempt": "a821656ec376",
+      "condition": {
+        "limit": 16,
+        "refill": "completion",
+        "top_k": 0
+      },
+      "rejected_missing_behavior_topk": 0,
+      "totals": {
+        "clipped": 0,
+        "correction_truncated": 993,
+        "loss_tokens": 41408181,
+        "replayed": 41408181
+      },
+      "updates": 32
+    },
+    {
+      "attempt": "a264ca7f7dfb",
+      "condition": {
+        "limit": 8,
+        "refill": "completion",
+        "top_k": 8
+      },
+      "rejected_missing_behavior_topk": 0,
+      "totals": {
+        "clipped": 0,
+        "correction_truncated": 695,
+        "loss_tokens": 36704418,
+        "replayed": 36704418
+      },
+      "updates": 32
+    }
+  ],
+  "common": {
+    "advantage": "rloo_n",
+    "clip": [
+      0.2,
+      0.2
+    ],
+    "compiled": 3,
+    "correction": "tis",
+    "inputs_sha256": "e7934ac4f8fedefd9c03e3c9ed8ea58b261e85e9bffdb5dde0fa148f0f384630",
+    "loss": "token_mean",
+    "optimizer": {
+      "adam_lr": 2.307692307692308e-06,
+      "backend_steps": 5,
+      "beta1": 0.9,
+      "beta2": 0.95,
+      "epsilon": 1e-08,
+      "expert_normalization": "all_experts",
+      "learning_rate": 1e-05,
+      "momentum": 0.95,
+      "muon_epsilon": 1e-08,
+      "nesterov": true,
+      "offload_momentum": true
+    },
+    "recipe_sha256": "6658c02c8acd27f75567c2755f020eba256dc894134178d3f125075865ad9091",
+    "seed": 20261020,
+    "speculative": false,
+    "temperature": 0.7,
+    "top_p": 1.0
+  }
+}

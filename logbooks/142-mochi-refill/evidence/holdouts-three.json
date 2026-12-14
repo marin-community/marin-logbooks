@@ -1,0 +1,120 @@
+{
+  "pools": {
+    "mixed": {
+      "excluded": {},
+      "families": {
+        "calibforge": 1283,
+        "if_calendar": 5582,
+        "ifeval": 9937,
+        "polaris": 48057,
+        "reasoning_gym": 1838,
+        "stem_mcqa_rima": 1955
+      },
+      "rows": 68652,
+      "sha256": "e03ad869de7e93ffafb362b1da037c10371144b8d1292d467e3e9b9cfbf80fdc"
+    },
+    "mixed_preview": {
+      "excluded": {
+        "polaris": 88
+      },
+      "families": {
+        "calibforge": 1283,
+        "if_calendar": 5582,
+        "ifeval": 9937,
+        "polaris": 48145,
+        "reasoning_gym": 1838,
+        "stem_mcqa_rima": 1955
+      },
+      "rows": 68740,
+      "sha256": "5673b417c88f7df82ce7bb18025d4d6f9131dac462f000314717dc64744b6c2c"
+    },
+    "pilot": {
+      "excluded": {},
+      "families": {
+        "calibforge": 375,
+        "if_calendar": 313,
+        "ifeval": 313,
+        "polaris": 500,
+        "reasoning_gym": 312,
+        "stem_mcqa_rima": 187
+      },
+      "rows": 2000,
+      "sha256": "01fb6c8246e3f1a3f75bf8a464c330bd26c9403732336005c6ebb9962885afc2"
+    },
+    "refill": {
+      "excluded": {
+        "polaris": 88
+      },
+      "families": {
+        "goedel": 940,
+        "if_calendar": 5582,
+        "ifeval": 9937,
+        "polaris": 48145,
+        "reasoning_gym": 1838,
+        "stem_mcqa_rima": 1955
+      },
+      "rows": 68397,
+      "sha256": "0178b8bc665998be7e87d3509624824aa501954b28c9f95082e3467944f9b138"
+    },
+    "single": {
+      "excluded": {
+        "polaris": 88
+      },
+      "families": {
+        "if_calendar": 5582,
+        "ifeval": 9937,
+        "polaris": 48145,
+        "reasoning_gym": 1838,
+        "stem_mcqa_rima": 1955
+      },
+      "rows": 67457,
+      "sha256": "8c514dfc3a38ae9954a7efe032b51fb67f5ee97bc1b9812d8f93f6ca81ad3013"
+    }
+  },
+  "runs": {
+    "center8": {
+      "by_family": {},
+      "commit": "89a12cb076ed4210912c509b1068eba0",
+      "consumed": 1024,
+      "hits": 0,
+      "unique": 0
+    },
+    "completion": {
+      "by_family": {},
+      "commit": "1aa0d96879d54b6182e2b0f0cb793bf4",
+      "consumed": 512,
+      "hits": 0,
+      "unique": 0
+    },
+    "group": {
+      "by_family": {},
+      "commit": "bd8dccb9e19440129f1336946bbd64b3",
+      "consumed": 512,
+      "hits": 0,
+      "unique": 0
+    },
+    "plain16": {
+      "by_family": {},
+      "commit": "529d9c8dc0214113a6471699a47e54cb",
+      "consumed": 1024,
+      "hits": 0,
+      "unique": 0
+    },
+    "plain8": {
+      "by_family": {},
+      "commit": "5c4ce854b30b4b8798955ee74eec1001",
+      "consumed": 1024,
+      "hits": 0,
+      "unique": 0
+    },
+    "prefetch": {
+      "by_family": {},
+      "commit": "0adc0dc9b5d8409ea6e77b02514c0ced",
+      "consumed": 512,
+      "hits": 0,
+      "unique": 0
+    }
+  },
+  "sha256": "cfbd84e0ce70db9fae29123886f0560842d0f322f6ff4ee585156ab76ccea117",
+  "unique": 2920
+}
