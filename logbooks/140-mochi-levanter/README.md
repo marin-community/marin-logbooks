@@ -689,9 +689,9 @@ in flight, age limit three and no score centering. Compare the launch
 manifests for any other changes, including decoder, learner and source.
 A null commit or tree requires an external source manifest. Retain
 authorized inputs before expiry. The digest covers the 28 selected
-numeric fields on steps 1–20, normalized to floats and hashed as a
-compact JSON array sorted by field name. A digest cannot reconstruct
-expired data.
+numeric fields on steps 1–20 plus `timing/eval_drain` at 10 and 20.
+Values are normalized to floats and hashed as a compact JSON array
+sorted by field name. A digest cannot reconstruct expired data.
 
 The launch allocation and policy placement must agree with the GPU
 counts recorded on every step. Check eight versus twelve TP1 DP16 EP16
@@ -711,8 +711,15 @@ are nested in sync. Compilation and the update are nested in training.
 Do not add those nested costs twice. Inspect both the learner speed
 change and the duty change. No slowdown tolerance is assumed.
 
-The report also shows the cost of including in-step evaluation at 10
-and 20. For a separate internal-gap estimate pass `--windows FILE`
+Report both duty windows against the 50% goal. SkyRL finishes
+in-flight training rollouts inside evaluation. The `including_drain`
+window restores that time at steps 10 and 20. It has its own duty,
+margin, trained tokens/s and trained tokens per GPU-hour. Compare the
+two duty changes in percentage points. A run that reaches 50% only
+when drain is excluded still loses training time at evaluation.
+The full in-step window already contains the drain.
+
+For a separate internal-gap estimate pass `--windows FILE`
 with private Finelog JSONL from both children. Select
 `async_phase_window` events for `rollout_wait` with fields `job_id`,
 `execution_uid`, `phase`, `step` and `t0` (started Unix milliseconds).

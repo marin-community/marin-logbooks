@@ -16,8 +16,10 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from .warm_steps import summarize
 
 CONTROL_ATTEMPT = "a90adef5b8cf"
-CONTROL_SHA256 = "b3353893bfb7bac5b4d2d9b18054d868523b21b3d46286d67f0ab98484a00efb"
+CONTROL_SHA256 = "ab9cc11eb78cc8962b644bce23acccbace398289a5c320cef532774daeffa3ad"
 UPDATES = range(1, 21)
+EVALUATIONS = (10, 20)
+DRAIN = "timing/eval_drain"
 FIELDS = """
 policy/step policy/policy_update_steps policy/skipped_steps policy/dropped policy/final_loss policy/grad_norm
 policy/nonpadding policy/loss_tokens policy/trained_tokens policy/replayed_tokens policy/router_replay/hit_fraction
@@ -72,6 +74,10 @@ def check_launch(attempt, uid, child, inference):
         require(gen[f"inference_engine_{axis}_parallel_size"] == size, f"Unexpected {axis} parallelism")
 
 
+def metric_names(step):
+    return [*FIELDS, DRAIN] if step in EVALUATIONS else FIELDS
+
+
 def check_step(row, i, uid, inference, age_limit):
     """Reject joined metrics from other attempts and inconsistent learner acknowledgments."""
 
@@ -79,7 +85,7 @@ def check_step(row, i, uid, inference, age_limit):
         require(ok, f"Step {i}: {why}")
 
     check(row["step"] == i and row["attempt_id"] == uid, "wrong metric row")
-    for key in FIELDS:
+    for key in metric_names(i):
         check(row["metric_attempt_ids"].get(key) == uid, f"missing or foreign {key}")
         value = row.get(key)
         check(type(value) in (float, int) and math.isfinite(value), f"invalid {key}")
@@ -104,7 +110,10 @@ def check_step(row, i, uid, inference, age_limit):
         "expected unmasked, fully replayed responses",
     )
     evaluation = row["timing/step_wall/evaluation"]
-    check((evaluation > 0) == (i in (10, 20)), "unexpected evaluation cadence")
+    if i in EVALUATIONS:
+        check(evaluation > 0 and row[DRAIN] <= evaluation, "rollout drain outside evaluation")
+    else:
+        check(evaluation == 0 and DRAIN not in row, "unexpected evaluation or drain")
     sync, train = row["timing/sync_weights"], row["timing/train_critic_and_policy"]
     install, verify = row["timing/expert_block_sync/install_seconds"], row["timing/verify_seconds"]
     check(min(install, verify) > 0 and sync >= install + verify, "invalid synchronization")
@@ -140,7 +149,7 @@ def analyze(attempt, steps, uid, child, inference, windows=None):
     for i in UPDATES:
         check_step(steps[i], i, uid, inference, buffer["max_staleness_steps"])
     # Normalize every selected metric before checking the same control after retention or copying.
-    selected = [{key: float(steps[i][key]) for key in FIELDS} for i in UPDATES]
+    selected = [{key: float(steps[i][key]) for key in metric_names(i)} for i in UPDATES]
     digest = hashlib.sha256(json.dumps(selected, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     report = summarize({str(i): row for i, row in steps.items()})
 
@@ -149,6 +158,8 @@ def analyze(attempt, steps, uid, child, inference, windows=None):
 
     inputs = int(total("policy/nonpadding"))
     wall, incl = report["excluding_evaluation"], report["including_evaluation"]
+    drain = sum(steps[i][DRAIN] for i in EVALUATIONS)
+    with_drain = wall + drain
     update, compile_time = total("policy/update_seconds"), total("policy/compile_seconds")
     train = total("timing/train_critic_and_policy")
     install, verify = total("timing/expert_block_sync/install_seconds"), total("timing/verify_seconds")
@@ -179,7 +190,13 @@ def analyze(attempt, steps, uid, child, inference, windows=None):
         other_sync=sync - install - verify,
         other_step=wall - train - sync - report["buffer_wait"],
         evaluation=incl - wall,
+        rollout_drain=drain,
+        including_drain=with_drain,
         duty_percent=100 * update / wall,
+        duty_including_drain_percent=100 * update / with_drain,
+        tokens_per_second_including_drain=report["loss_tokens"] / with_drain,
+        tokens_per_gpu_hour_including_drain=report["loss_tokens"] * 3600 / (report["gpus"] * with_drain),
+        margin_to_half_including_drain_seconds=2 * update - with_drain,
         train_percent=100 * train / wall,
         duty_including_evaluation_percent=100 * update / incl,
         tokens_per_gpu_hour_including_evaluation=report["loss_tokens"] * 3600 / (report["gpus"] * incl),
@@ -191,6 +208,7 @@ def analyze(attempt, steps, uid, child, inference, windows=None):
         report.update(
             gaps=gap,
             duty_with_gaps_percent=100 * update / (wall + gap),
+            duty_with_drain_and_gaps_percent=100 * update / (with_drain + gap),
             duty_with_eval_and_gaps_percent=100 * update / (incl + gap),
         )
     return report
@@ -208,11 +226,19 @@ def read(spec, inference, windows):
 
 
 def compare(control, candidate):
-    changes = {"duty_points": candidate["duty_percent"] - control["duty_percent"]}
+    changes = {
+        "duty_points": candidate["duty_percent"] - control["duty_percent"],
+        "duty_including_drain_points": (
+            candidate["duty_including_drain_percent"] - control["duty_including_drain_percent"]
+        ),
+    }
     for key in (
         "learner_input_rate",
         "tokens_per_gpu_hour_excluding_evaluation",
         "tokens_per_second_excluding_evaluation",
+        "tokens_per_gpu_hour_including_drain",
+        "tokens_per_second_including_drain",
+        "including_drain",
         "loss_tokens",
         "nonpadding",
         "excluding_evaluation",
