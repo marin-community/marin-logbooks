@@ -14,7 +14,6 @@ from urllib.parse import quote
 
 import draccus
 import tensorstore as ts
-import yaml
 from levanter.tensorstore_serialization import _array_kvstore, _create_ocdbt_spec
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
@@ -117,7 +116,7 @@ def check_sft(path):
 
 
 def check(launch: Path, step: int):
-    config = yaml.safe_load(launch.read_bytes())["config"]
+    config = json.loads(launch.read_bytes())["config"]
     trainer = config["skyrl"]["trainer"]
     attempt = config["run"]["attempt_id"]
     uri = config["artifacts"]["checkpoint_root"]
