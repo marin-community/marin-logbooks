@@ -14,8 +14,8 @@ import math
 import os
 import sys
 import tarfile
-from collections.abc import Callable
-from contextlib import AbstractContextManager
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -54,6 +54,20 @@ def source_bytes(url: str) -> bytes:
         return stream.read()
 
 
+@contextmanager
+def author_checkout(directory: Path) -> Iterator[Path]:
+    """Make the pinned public source tree available for the duration of an evaluation."""
+    archive_url = f"https://codeload.github.com/rdolmedo/aai-open/tar.gz/{AUTHOR}"
+    with tarfile.open(fileobj=io.BytesIO(source_bytes(archive_url))) as archive:
+        archive.extractall(directory, filter="data")
+    source = directory / f"aai-open-{AUTHOR}"
+    sys.path.insert(0, str(source))
+    try:
+        yield source
+    finally:
+        sys.path.remove(str(source))
+
+
 def rows(name: str, expected_hash: str) -> list[dict]:
     url = f"https://raw.githubusercontent.com/google-deepmind/superhuman/{SUPERHUMAN_REVISION}/imobench/{name}_v2.csv"
     payload = source_bytes(url)
@@ -62,12 +76,12 @@ def rows(name: str, expected_hash: str) -> list[dict]:
     return list(csv.DictReader(io.StringIO(payload.decode())))
 
 
-def wait_for_root(name: str) -> None:
+def wait_for_root(name: str, *, require_success: bool = True) -> None:
     context = iris_ctx()
     assert context.job_id is not None and context.client is not None
     job = JobName.from_wire(f"/{context.job_id.user}/sftscale134-{name}")
     print(f"Waiting for {job}", flush=True)
-    context.client.job(job).wait(timeout=math.inf, raise_on_failure=True)
+    context.client.job(job).wait(timeout=math.inf, raise_on_failure=require_success)
 
 
 def candidate(arm: str) -> ModelConfig:
@@ -273,12 +287,8 @@ def main() -> None:
     if args.arm != "base":
         wait_for_root(f"phase3-export-{args.arm}-n1000-v1")
     root = StoragePath(ROOT) / f"evals-v1/imo/{args.arm}"
-    with TemporaryDirectory(prefix="sftscale134-imo-") as temp:
+    with TemporaryDirectory(prefix="sftscale134-imo-") as temp, author_checkout(Path(temp)):
         directory = Path(temp)
-        archive_url = f"https://codeload.github.com/rdolmedo/aai-open/tar.gz/{AUTHOR}"
-        with tarfile.open(fileobj=io.BytesIO(source_bytes(archive_url))) as archive:
-            archive.extractall(directory, filter="data")
-        sys.path.insert(0, str(directory / f"aai-open-{AUTHOR}"))
         tokenizer = directory / "super-tokenizer.json"
         tokenizer.write_bytes(
             source_bytes(f"https://huggingface.co/{SUPER_REPO}/resolve/{SUPER_REVISION}/tokenizer.json")
