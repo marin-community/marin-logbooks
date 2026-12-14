@@ -153,6 +153,7 @@ if __name__ == "__main__":
     parser.add_argument("--source-revision", required=True)
     parser.add_argument("--dose", nargs=2, metavar=("ARM", "SIZE"))
     parser.add_argument("--launch-version", choices=("v1", "v2", "v3"), default="v1")
+    parser.add_argument("--previous-training-job", help="Iris job ID of a resubmitted predecessor")
     parser.add_argument("--dispatch-ready", action="store_true")
     args = parser.parse_args()
     if args.dose is None:
@@ -174,9 +175,8 @@ if __name__ == "__main__":
         position = CONTINUATION.index((arm, size))
         if position:
             previous_arm, previous_size = CONTINUATION[position - 1]
-            previous = JobName.from_wire(
-                f"/{context.job_id.user}/sftscale134-phase3-train-{previous_arm}-n{previous_size}-{args.launch_version}"
-            )
+            previous_name = f"sftscale134-phase3-train-{previous_arm}-n{previous_size}-{args.launch_version}"
+            previous = JobName.from_wire(args.previous_training_job or f"/{context.job_id.user}/{previous_name}")
             LOGGER.info("Waiting for the previous Phase 3 interactive allocation: %s", previous)
             context.client.job(previous).wait(timeout=math.inf, raise_on_failure=True)
         if args.launch_version == "v3":
