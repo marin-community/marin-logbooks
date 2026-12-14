@@ -2103,3 +2103,19 @@ launch. Pilot source `a2d5051b38`. Registered Iris root
 Reno BATCH, one 8-H100 worker, no Iris deadline. Validation is pending.
 Iris logs confirmed that all four policy preflights resolved the exact
 reviewed tasks against their frozen digests by 10:46:01 UTC.
+
+### 2026-12-14 10:50 UTC — Localize the historical timeout gap
+
+The timing readback measured the share of each individual trial after its
+last persisted trajectory step, then took the median within each stratum.
+The median shares were 49.1% at n1000 SWE, 99.7% at n1000 TB2, 26.8% at
+n94334 SWE and 29.6% at n94334 TB2. Respectively, two, seven, zero and one
+trials had no persisted agent turn at all. Where normal API return timing
+existed, median timed API calls accounted for 0.34%, 0.88%, 3.81% and 4.51%
+of agent wall time. As a contrast, base medians were 45.4% and 43.0% in
+normally returned calls on SWE and TB2. The sampled SWE cap was exactly
+3,000 seconds. Sampled TB2 caps ranged from 600 to 3,600 seconds.
+The historical configs had no whole-attempt timeout or agent multiplier
+override. The gaps measure elapsed time, including cancelled or retried
+interactions that cannot be reconstructed as timed provider calls.
+[Timing breakdown](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fformat-audit-v2%2Ftiming-breakdown.json)
