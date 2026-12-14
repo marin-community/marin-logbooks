@@ -113,6 +113,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-revision", required=True)
     parser.add_argument("--dose", nargs=2, metavar=("ARM", "SIZE"))
+    parser.add_argument("--launch-version", choices=("v1", "v2"), default="v1")
     args = parser.parse_args()
     configure_coreweave_s3()
     if args.dose is None:
@@ -132,7 +133,7 @@ if __name__ == "__main__":
         if position:
             previous_arm, previous_size = CONTINUATION[position - 1]
             previous = JobName.from_wire(
-                f"/{context.job_id.user}/sftscale134-phase3-train-{previous_arm}-n{previous_size}-v1"
+                f"/{context.job_id.user}/sftscale134-phase3-train-{previous_arm}-n{previous_size}-{args.launch_version}"
             )
             LOGGER.info("Waiting for the previous Phase 3 interactive allocation: %s", previous)
             context.client.job(previous).wait(timeout=math.inf, raise_on_failure=True)

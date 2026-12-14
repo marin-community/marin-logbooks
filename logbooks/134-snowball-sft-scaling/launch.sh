@@ -173,11 +173,13 @@ case "$stage" in
     arm=${2:?Phase 3 arm: pooled or deepswe}
     size=${3:?Phase 3 trace count or max}
     source_revision=${4:?full published source commit SHA}
-    uv run iris "${common[@]}" --job-name "sftscale134-phase3-train-$arm-n$size-v1" --tracking-category sft \
+    launch_version=${5:-v1}
+    uv run iris "${common[@]}" --job-name "sftscale134-phase3-train-$arm-n$size-$launch_version" --tracking-category sft \
       --description "Phase 3 $arm $size fixed Exp1 SFT on 64 H100" \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu \
       -e MARIN_PREFIX "$prefix/phase3-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
-      -e IRIS_PORT_JAX 32741 -- python "$lane/phase3_train.py" --source-revision "$source_revision" --dose "$arm" "$size"
+      -e IRIS_PORT_JAX 32741 -- python "$lane/phase3_train.py" --source-revision "$source_revision" \
+      --dose "$arm" "$size" --launch-version "$launch_version"
     ;;
   phase3-export)
     arm=${2:?Phase 3 arm: pooled or deepswe}
