@@ -1,0 +1,78 @@
+{
+  "arms": [
+    {
+      "attempt": "a2b907522c79",
+      "condition": {
+        "limit": 8,
+        "refill": "group",
+        "top_k": 0
+      },
+      "totals": {
+        "clipped": 0,
+        "correction_truncated": 429,
+        "loss_tokens": 36019615,
+        "replayed": 36030694
+      },
+      "updates": 16
+    },
+    {
+      "attempt": "a585f7dcf881",
+      "condition": {
+        "limit": 8,
+        "refill": "prefetch",
+        "top_k": 0
+      },
+      "totals": {
+        "clipped": 0,
+        "correction_truncated": 412,
+        "loss_tokens": 36025497,
+        "replayed": 36062069
+      },
+      "updates": 16
+    },
+    {
+      "attempt": "acc2c14e5240",
+      "condition": {
+        "limit": 8,
+        "refill": "completion",
+        "top_k": 0
+      },
+      "totals": {
+        "clipped": 0,
+        "correction_truncated": 414,
+        "loss_tokens": 36531290,
+        "replayed": 36555827
+      },
+      "updates": 16
+    }
+  ],
+  "common": {
+    "advantage": "rloo_n",
+    "clip": [
+      0.2,
+      0.2
+    ],
+    "compiled": 3,
+    "correction": "tis",
+    "inputs_sha256": "e6f5596a7a30af98df02e4872ee47261ab11e309871616d3f1db780e19918449",
+    "loss": "token_mean",
+    "optimizer": {
+      "adam_lr": 2.307692307692308e-06,
+      "backend_steps": 5,
+      "beta1": 0.9,
+      "beta2": 0.95,
+      "epsilon": 1e-08,
+      "expert_normalization": "all_experts",
+      "learning_rate": 1e-05,
+      "momentum": 0.95,
+      "muon_epsilon": 1e-08,
+      "nesterov": true,
+      "offload_momentum": true
+    },
+    "recipe_sha256": "5e60c60c5a4f98b557f2ed3f97b17fdd745e14445111cf2fe9a28821caddaf6c",
+    "seed": 20261020,
+    "speculative": false,
+    "temperature": 0.7,
+    "top_p": 1.0
+  }
+}

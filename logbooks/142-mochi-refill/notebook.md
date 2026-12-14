@@ -323,3 +323,37 @@ uv run --no-sync python -m logbooks.142-mochi-refill.overlap --steps 8 --arm gro
 # On the complete 16-update traces, the 1-8 block reproduces the proof timing above.
 uv run --no-sync python -m logbooks.142-mochi-refill.proof_timing --arm group "$GROUP_D" --arm prefetch "$PREFETCH_C" --arm completion "$COMPLETION_C"
 ```
+
+### 2026-12-14 18:43 UTC — Use completion refill for the age comparison
+
+Start another prompt when **any eight responses** have returned their slots. Keep all eight answers to a prompt together at training. [Completion](evidence/refill/completion.json) led on all four time windows below. [Prefetch](evidence/refill/prefetch.json) finished within 2% on warm speed. Use the simpler of those two. [Group refill](evidence/refill/group.json) missed the 5% band. This decision is specific to this recipe and these runs.
+
+| Rule | Warm loss tokens/s | Warm with nonzero advantage/s | Wait | Updates 9–16 | Including step 1 | Whole allocation | GB200-hours |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Group | 18,047 | 5,142 | 73.4% | 13,317 | 11,943 | 8,903 | 215.77 |
+| Prefetch | 22,544 | 6,413 | 66.8% | 13,933 | 13,780 | 9,994 | 192.25 |
+| Completion | 22,966 | 6,472 | 66.1% | 14,633 | 14,010 | 10,121 | 192.51 |
+
+Warm denotes updates 2–16. All rate columns count loss tokens/s. Whole allocation includes setup and teardown. There was no evaluation. [All attempts](evidence/refill/allocations.json) cost **1,083.31 GB200-hours**. The learner replay used 8.43, failed or excluded attempts 474.36 and the three valid screens 600.52. Sum the elapsed seconds of every GPU task attempt, multiply by four GPUs per host and divide by 3,600. CPU coordination, replay simulation, tests, validation and reviews added zero GPU-hours.
+
+![Warm throughput and per-update rollout waits for the three refill rules](evidence/refill/throughput.png)
+
+[Timing the same proofs](evidence/refill/proofs.json) explains most of the gap to group refill. All 48 prompts for updates 9–16 matched across runs. Between group and completion the same prompt finished last. The response that finished last took 1,170 and 1,161 seconds respectively. It started 1,821 and 1,424 seconds after the initial publication. A 397-second earlier start accounts for most of the 406-second earlier group commit. Prefetch finished its final required proof group 11 seconds after completion. In the full [prompt comparison](evidence/refill/overlap.json), prefetch and completion shared 506 of 512 rows. Only 244 trained in the same update.
+
+**The 66% remaining wait matters more than the small lead.** In completion, 978 of 1,015 warm wait seconds fell in gaps when Goedel alone was missing. The 79% full-batch result used a different workload and time window. It is historical context. Across all three screens, each used 768 Goedel attempts, with zero positive proof grades and four masked infrastructure failures in total. The raw throughput includes these long, mostly zero-advantage proofs. We cannot claim learning gains from the speed comparison.
+
+[Block sensitivity](evidence/refill/comparison.json) uses 10,000 circular draws. For the prefetch/completion warm speed ratio, the middle 95% was 0.919–1.020 for four aligned updates per block and 0.933–1.015 for eight. Independent block starts span 0.263–3.633 and 0.313–3.038. Each arm has only two sets of proofs and one seed. The aligned resampling assumes common phases. Independent resampling can count the long wait in just one arm. Neither estimates variation across new runs.
+
+The final prefetch run verified all 128 recipients and 64 trainers on every publication, matched all 4,096 recorded outcomes, and incurred 1,032 warm seconds waiting. It dropped 41 groups for age, 34 with differing rewards and 2.16 million eligible tokens. Twenty-four retries trained. It ended with 75 ready and 149 outstanding, the same counts as completion. The observed Goedel verifier peak was 18, or 63 with an extra ten seconds on both ends.
+
+[Controls](evidence/refill/controls.json) match apart from the refill rule and run-specific IDs and destinations. All 48 updates reported the [MuonH rates](../../experiments/post_training/mochi_levanter/hero_optimizer.py), 1e-5 and 2.3076923e-6, with momentum configured at 0.95 and no weight decay. Router replay hit 100%, with zero assignment drops. PPO clipping was zero. The truncated importance weight cap of two affected 429, 412 and 414 tokens respectively. [Audit code](https://github.com/marin-community/marin-logbooks/tree/6f0603ae976b65a1a4fb0d5fdb71aee3c740085b/logbooks/142-mochi-refill) parses the JSON-formatted launch records as JSON. The YAML parser treated some exponential learning rates as strings. The native runtime reported the intended numeric values. All 20 focused analysis tests pass.
+
+```bash
+L=logbooks/142-mochi-refill
+D=$L/evidence/refill
+uv run --no-sync python "$L/compare.py" --arm group "$D/group.json" --arm prefetch "$D/prefetch.json" --arm completion "$D/completion.json"
+uv run --no-sync python -m logbooks.142-mochi-refill.controls "$GROUP_D" "$PREFETCH_C" "$COMPLETION_C"
+uv run --no-sync python "$L/refill_plot.py" "$D/throughput.png" "$D/group.json" "$D/prefetch.json" "$D/completion.json"
+```
+
+Proceed to the matched 32-update pair. Both plans use completion, constant dispatch of eight batches, 1,024 active slots, 256 outstanding groups, no centering and Eval Lite before training, at 16 and at 32. Neither has checkpoints or exports scheduled. Dry plans validate the seven-day output, trace, prepared cache and checkpoint roots. Their only differences after removing IDs and paths are expiry and the approved priority split. Forecast another 768–1,344 GB200-hours.

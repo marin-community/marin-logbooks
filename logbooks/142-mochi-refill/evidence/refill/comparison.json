@@ -1,0 +1,588 @@
+{
+  "arms": {
+    "completion": {
+      "all": {
+        "known_outcomes": 4096,
+        "max_age": 8,
+        "max_wait": 999.9540847181343,
+        "nonzero": 9986462,
+        "nonzero_s": 3829.869669750371,
+        "ranks": 128,
+        "seconds": 2607.52006233437,
+        "tokens": 36531290,
+        "tokens_s": 14009.974660480862,
+        "unavailable": 0,
+        "wait_fraction": 0.7726916788842398
+      },
+      "attempt": "acc2c14e5240",
+      "cold": {
+        "known_outcomes": 256,
+        "max_age": 0,
+        "max_wait": 999.9540847181343,
+        "nonzero": 52924,
+        "nonzero_s": 49.334818018781455,
+        "ranks": 128,
+        "seconds": 1072.751499353908,
+        "tokens": 1283302,
+        "tokens_s": 1196.2714578100347,
+        "unavailable": 0,
+        "wait_fraction": 0.9321395358760926
+      },
+      "early": {
+        "known_outcomes": 1792,
+        "max_age": 7,
+        "max_wait": 0.26812816271558404,
+        "nonzero": 5374631,
+        "nonzero_s": 19461.026430240563,
+        "ranks": 128,
+        "seconds": 276.174076391384,
+        "tokens": 16831149,
+        "tokens_s": 60943.98583648198,
+        "unavailable": 0,
+        "wait_fraction": 0.005414629625967816
+      },
+      "late": {
+        "known_outcomes": 2048,
+        "max_age": 8,
+        "max_wait": 837.1158011648804,
+        "nonzero": 4558907,
+        "nonzero_s": 3622.220698229112,
+        "ranks": 128,
+        "seconds": 1258.5944865890779,
+        "tokens": 18416839,
+        "tokens_s": 14632.861653407963,
+        "unavailable": 0,
+        "wait_fraction": 0.8051517787764227
+      },
+      "partial": false,
+      "settings": {
+        "dispatch_batches": 8,
+        "engines": 8,
+        "limit": 8,
+        "max_active": 1024,
+        "prompts": 32,
+        "quota": {
+          "goedel": 6,
+          "if_calendar": 5,
+          "ifeval": 5,
+          "polaris": 7,
+          "reasoning_gym": 5,
+          "stem_mcqa_rima": 4
+        },
+        "refill": "completion",
+        "responses": 8,
+        "seed": 20261020,
+        "top_k": 0
+      },
+      "warm": {
+        "known_outcomes": 3840,
+        "max_age": 8,
+        "max_wait": 837.1158011648804,
+        "nonzero": 9933538,
+        "nonzero_s": 6472.336116078276,
+        "ranks": 128,
+        "seconds": 1534.7685629804619,
+        "tokens": 35247988,
+        "tokens_s": 22966.32134003954,
+        "unavailable": 0,
+        "wait_fraction": 0.6612430007039876
+      },
+      "warm_to": {
+        "2": 50854.482899180686,
+        "3": 54670.993248746745,
+        "4": 47477.80123547442,
+        "5": 56434.51016964412,
+        "6": 53478.43065098767,
+        "7": 57951.97946853563,
+        "8": 60943.98583648198,
+        "9": 16048.26435981182,
+        "10": 17021.495471004262,
+        "11": 17884.979417492385,
+        "12": 18645.31084000822,
+        "13": 20065.596171899662,
+        "14": 21163.593819207304,
+        "15": 22378.025346335253,
+        "16": 22966.32134003954
+      },
+      "windows": [
+        {
+          "known_outcomes": 1024,
+          "max_age": 3,
+          "max_wait": 999.9540847181343,
+          "nonzero": 887098,
+          "nonzero_s": 755.1927502139938,
+          "ranks": 128,
+          "seconds": 1174.6643486032262,
+          "tokens": 6121900,
+          "tokens_s": 5211.616413896829,
+          "unavailable": 0,
+          "wait_fraction": 0.8517376843725841
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 7,
+          "max_wait": 0.26812816271558404,
+          "nonzero": 4540457,
+          "nonzero_s": 26055.46325172157,
+          "ranks": 128,
+          "seconds": 174.26122714206576,
+          "tokens": 11992551,
+          "tokens_s": 68819.38797678224,
+          "unavailable": 0,
+          "wait_fraction": 0.005414703403736671
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 8,
+          "max_wait": 837.1158011648804,
+          "nonzero": 918101,
+          "nonzero_s": 920.2165665675738,
+          "ranks": 128,
+          "seconds": 997.7010123003274,
+          "tokens": 6920648,
+          "tokens_s": 6936.595146920378,
+          "unavailable": 0,
+          "wait_fraction": 0.8971972760967944
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 8,
+          "max_wait": 56.58957586111501,
+          "nonzero": 3640806,
+          "nonzero_s": 13955.14399095489,
+          "ranks": 128,
+          "seconds": 260.89347428875044,
+          "tokens": 11496191,
+          "tokens_s": 44064.693574038196,
+          "unavailable": 0,
+          "wait_fraction": 0.45315414409207433
+        }
+      ]
+    },
+    "group": {
+      "all": {
+        "known_outcomes": 4096,
+        "max_age": 8,
+        "max_wait": 1018.0985446497798,
+        "nonzero": 9937595,
+        "nonzero_s": 3294.965715996842,
+        "ranks": 128,
+        "seconds": 3015.9934447128326,
+        "tokens": 36019615,
+        "tokens_s": 11942.869127631544,
+        "unavailable": 0,
+        "wait_fraction": 0.8064724315509404
+      },
+      "attempt": "a2b907522c79",
+      "cold": {
+        "known_outcomes": 256,
+        "max_age": 0,
+        "max_wait": 1018.0985446497798,
+        "nonzero": 31694,
+        "nonzero_s": 29.087705163989106,
+        "ranks": 128,
+        "seconds": 1089.6012532208115,
+        "tokens": 1253546,
+        "tokens_s": 1150.463067378617,
+        "unavailable": 0,
+        "wait_fraction": 0.9343771784772889
+      },
+      "early": {
+        "known_outcomes": 1792,
+        "max_age": 7,
+        "max_wait": 174.3686013314873,
+        "nonzero": 5078061,
+        "nonzero_s": 8488.7076833017,
+        "ranks": 128,
+        "seconds": 598.213672734797,
+        "tokens": 17078743,
+        "tokens_s": 28549.56979154743,
+        "unavailable": 0,
+        "wait_fraction": 0.5428635216719854
+      },
+      "late": {
+        "known_outcomes": 2048,
+        "max_age": 8,
+        "max_wait": 545.952521007508,
+        "nonzero": 4827840,
+        "nonzero_s": 3634.9330544190757,
+        "ranks": 128,
+        "seconds": 1328.178518757224,
+        "tokens": 17687326,
+        "tokens_s": 13316.979419716878,
+        "unavailable": 0,
+        "wait_fraction": 0.8202727462990035
+      },
+      "partial": false,
+      "settings": {
+        "dispatch_batches": 8,
+        "engines": 8,
+        "limit": 8,
+        "max_active": 1024,
+        "prompts": 32,
+        "quota": {
+          "goedel": 6,
+          "if_calendar": 5,
+          "ifeval": 5,
+          "polaris": 7,
+          "reasoning_gym": 5,
+          "stem_mcqa_rima": 4
+        },
+        "refill": "group",
+        "responses": 8,
+        "seed": 20261020,
+        "top_k": 0
+      },
+      "warm": {
+        "known_outcomes": 3840,
+        "max_age": 8,
+        "max_wait": 545.952521007508,
+        "nonzero": 9905901,
+        "nonzero_s": 5142.203671583471,
+        "ranks": 128,
+        "seconds": 1926.392191492021,
+        "tokens": 34766069,
+        "tokens_s": 18047.243522656274,
+        "unavailable": 0,
+        "wait_fraction": 0.7341272605315856
+      },
+      "warm_to": {
+        "2": 65743.15048130439,
+        "3": 70737.54882024573,
+        "4": 52709.281462242565,
+        "5": 50790.815081240165,
+        "6": 49226.234460646614,
+        "7": 31994.92970211633,
+        "8": 28549.56979154743,
+        "9": 15704.830777228082,
+        "10": 16472.473482183806,
+        "11": 17145.342104629322,
+        "12": 18171.319275325484,
+        "13": 18784.97755994503,
+        "14": 18007.346552468898,
+        "15": 17610.107909338916,
+        "16": 18047.243522656274
+      },
+      "windows": [
+        {
+          "known_outcomes": 1024,
+          "max_age": 3,
+          "max_wait": 1018.0985446497798,
+          "nonzero": 1233933,
+          "nonzero_s": 1032.125727741809,
+          "ranks": 128,
+          "seconds": 1195.5258616600186,
+          "tokens": 6836756,
+          "tokens_s": 5718.618240936242,
+          "unavailable": 0,
+          "wait_fraction": 0.8520303456814226
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 7,
+          "max_wait": 174.3686013314873,
+          "nonzero": 3875822,
+          "nonzero_s": 7873.061339572642,
+          "ranks": 128,
+          "seconds": 492.2890642955899,
+          "tokens": 11495533,
+          "tokens_s": 23351.184971879906,
+          "unavailable": 0,
+          "wait_fraction": 0.6586021020507209
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 8,
+          "max_wait": 545.952521007508,
+          "nonzero": 1425344,
+          "nonzero_s": 1931.3273482454679,
+          "ranks": 128,
+          "seconds": 738.0126425977796,
+          "tokens": 7202252,
+          "tokens_s": 9758.981871432874,
+          "unavailable": 0,
+          "wait_fraction": 0.8531107689389852
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 8,
+          "max_wait": 159.9528247434646,
+          "nonzero": 3402496,
+          "nonzero_s": 5765.321475619766,
+          "ranks": 128,
+          "seconds": 590.1658761594445,
+          "tokens": 10485074,
+          "tokens_s": 17766.316934880288,
+          "unavailable": 0,
+          "wait_fraction": 0.7792082306344769
+        }
+      ]
+    },
+    "prefetch": {
+      "all": {
+        "known_outcomes": 4096,
+        "max_age": 8,
+        "max_wait": 995.5680748550221,
+        "nonzero": 9932150,
+        "nonzero_s": 3799.249166003466,
+        "ranks": 128,
+        "seconds": 2614.2402264308184,
+        "tokens": 36025497,
+        "tokens_s": 13780.484530752192,
+        "unavailable": 0,
+        "wait_fraction": 0.7756969982630278
+      },
+      "attempt": "a585f7dcf881",
+      "cold": {
+        "known_outcomes": 256,
+        "max_age": 0,
+        "max_wait": 995.5680748550221,
+        "nonzero": 26650,
+        "nonzero_s": 24.912133769153645,
+        "ranks": 128,
+        "seconds": 1069.759830568917,
+        "tokens": 1206440,
+        "tokens_s": 1127.7671543886574,
+        "unavailable": 0,
+        "wait_fraction": 0.9306463436055189
+      },
+      "early": {
+        "known_outcomes": 1792,
+        "max_age": 7,
+        "max_wait": 3.8097339970991015,
+        "nonzero": 5553119,
+        "nonzero_s": 19603.199657076082,
+        "ranks": 128,
+        "seconds": 283.276153747458,
+        "tokens": 17246989,
+        "tokens_s": 60884.01290345028,
+        "unavailable": 0,
+        "wait_fraction": 0.018077203611786292
+      },
+      "late": {
+        "known_outcomes": 2048,
+        "max_age": 8,
+        "max_wait": 819.7281797900796,
+        "nonzero": 4352381,
+        "nonzero_s": 3450.972375975452,
+        "ranks": 128,
+        "seconds": 1261.2042421144433,
+        "tokens": 17572068,
+        "tokens_s": 13932.7695017422,
+        "unavailable": 0,
+        "wait_fraction": 0.8144353995306008
+      },
+      "partial": false,
+      "settings": {
+        "dispatch_batches": 8,
+        "engines": 8,
+        "limit": 8,
+        "max_active": 1024,
+        "prompts": 32,
+        "quota": {
+          "goedel": 6,
+          "if_calendar": 5,
+          "ifeval": 5,
+          "polaris": 7,
+          "reasoning_gym": 5,
+          "stem_mcqa_rima": 4
+        },
+        "refill": "prefetch",
+        "responses": 8,
+        "seed": 20261020,
+        "top_k": 0
+      },
+      "warm": {
+        "known_outcomes": 3840,
+        "max_age": 8,
+        "max_wait": 819.7281797900796,
+        "nonzero": 9905500,
+        "nonzero_s": 6413.483801115009,
+        "ranks": 128,
+        "seconds": 1544.4803958619013,
+        "tokens": 34819057,
+        "tokens_s": 22544.188384190616,
+        "unavailable": 0,
+        "wait_fraction": 0.6683737937312889
+      },
+      "warm_to": {
+        "2": 56621.78312054594,
+        "3": 61378.139062674614,
+        "4": 48916.495961384826,
+        "5": 56934.45164026409,
+        "6": 53949.799360820805,
+        "7": 58226.19135128022,
+        "8": 60884.01290345028,
+        "9": 16450.925535532097,
+        "10": 17468.964879659652,
+        "11": 17998.53560755961,
+        "12": 18604.183199718664,
+        "13": 20159.413026846036,
+        "14": 20798.6137232658,
+        "15": 22049.968308865562,
+        "16": 22544.188384190616
+      },
+      "windows": [
+        {
+          "known_outcomes": 1024,
+          "max_age": 3,
+          "max_wait": 995.5680748550221,
+          "nonzero": 823008,
+          "nonzero_s": 700.7280974047051,
+          "ranks": 128,
+          "seconds": 1174.5040666246787,
+          "tokens": 6330161,
+          "tokens_s": 5389.645876826793,
+          "unavailable": 0,
+          "wait_fraction": 0.8481065825775806
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 7,
+          "max_wait": 3.8097339970991015,
+          "nonzero": 4756761,
+          "nonzero_s": 26643.756822319945,
+          "ranks": 128,
+          "seconds": 178.53191769169644,
+          "tokens": 12123268,
+          "tokens_s": 67905.32559525549,
+          "unavailable": 0,
+          "wait_fraction": 0.025677679685644585
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 8,
+          "max_wait": 819.7281797900796,
+          "nonzero": 928018,
+          "nonzero_s": 930.3747023374266,
+          "ranks": 128,
+          "seconds": 997.4669320527464,
+          "tokens": 6580190,
+          "tokens_s": 6596.90039694673,
+          "unavailable": 0,
+          "wait_fraction": 0.8972116365224394
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 8,
+          "max_wait": 55.513693823013455,
+          "nonzero": 3424363,
+          "nonzero_s": 12983.991530052868,
+          "ranks": 128,
+          "seconds": 263.7373100616969,
+          "tokens": 10991878,
+          "tokens_s": 41677.372069308796,
+          "unavailable": 0,
+          "wait_fraction": 0.501371771408341
+        }
+      ]
+    }
+  },
+  "at_least_95pct_warm": [
+    "prefetch",
+    "completion"
+  ],
+  "ratios": {
+    "group_over_completion": {
+      "ratio": {
+        "all": 0.8524547272251548,
+        "early": 0.46845590093415307,
+        "late": 0.9100734863173794,
+        "warm": 0.7858134202447419
+      },
+      "warm_block_quantiles": {
+        "4_aligned": [
+          0.4330906289144254,
+          0.7713369334849955,
+          1.148032653043152
+        ],
+        "4_independent": [
+          0.2525458554651358,
+          0.7665031942129622,
+          2.1066926952673546
+        ],
+        "8_aligned": [
+          0.5125120272680986,
+          0.7858134202447419,
+          0.9486705296136941
+        ],
+        "8_independent": [
+          0.2906516318497208,
+          0.7858134202447419,
+          1.6910904429113132
+        ]
+      }
+    },
+    "group_over_prefetch": {
+      "ratio": {
+        "all": 0.8666508859670449,
+        "early": 0.4689173467724814,
+        "late": 0.9558027510647957,
+        "warm": 0.8005275335310861
+      },
+      "warm_block_quantiles": {
+        "4_aligned": [
+          0.45589902106579033,
+          0.7841298341047171,
+          1.164483369036081
+        ],
+        "4_independent": [
+          0.26048695786164855,
+          0.7815469996821175,
+          2.1353204798584864
+        ],
+        "8_aligned": [
+          0.5280918127876417,
+          0.8005275335310861,
+          0.9608171762165834
+        ],
+        "8_independent": [
+          0.29841951865738237,
+          0.8005275335310861,
+          1.7228455427375142
+        ]
+      }
+    },
+    "prefetch_over_completion": {
+      "ratio": {
+        "all": 0.9836195185722917,
+        "early": 0.9990159335296412,
+        "late": 0.9521561695690116,
+        "warm": 0.9816194788186223
+      },
+      "warm_block_quantiles": {
+        "4_aligned": [
+          0.9185954950039007,
+          0.980196681118174,
+          1.0195924775904854
+        ],
+        "4_independent": [
+          0.26317416848888625,
+          0.9820346664480011,
+          3.6328509554549746
+        ],
+        "8_aligned": [
+          0.9325638535869732,
+          0.9816194788186223,
+          1.0154955928122484
+        ],
+        "8_independent": [
+          0.3128723747320657,
+          0.979987196466815,
+          3.0382433185968165
+        ]
+      }
+    }
+  },
+  "sensitivity": {
+    "draws": 10000,
+    "percentiles": [
+      2.5,
+      50,
+      97.5
+    ],
+    "seed": 20261020,
+    "unit": "consecutive warm updates, circular"
+  },
+  "through": 16
+}
