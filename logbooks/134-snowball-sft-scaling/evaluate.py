@@ -73,9 +73,9 @@ def phase1_spec(traces: int, *, repaired_tb: Path | None = None) -> LaunchSpec:
 def evaluate(traces: int, *, repaired_tb: Path | None = None) -> None:
     configure_coreweave_s3()
     spec = phase1_spec(traces, repaired_tb=repaired_tb)
+    check_eos_metadata(spec.model)
     records = EOS_RECORDS if repaired_tb is not None else RECORDS
     if repaired_tb is not None:
-        check_eos_metadata(spec.model)
         subprocess.run(harbor_runtime_command(ROOT / "freeze_cohorts.py", "--check-subset", repaired_tb), check=True)
     else:
         subprocess.run(harbor_runtime_command(ROOT / "freeze_cohorts.py", "--check"), check=True)
