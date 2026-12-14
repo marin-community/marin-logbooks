@@ -137,8 +137,9 @@ SFT_STORES_MANIFESTS = {"2026.09.29": SFT_STORES_MANIFEST, "2026.12.08": SFT_STO
 FINAL_TURN_COMPONENT = "sft/final_turn"
 # Mochi's v4e MRCR/ACC rows (marin#12772) at the ladder context: 4,049 rows in 1,895 sequences of 65,536 tokens.
 MRCR_ACC_V4E_MANIFEST = Path(__file__).with_name("mrcr_acc_v4e_65k_cw.json")
-# Mochi read its 519 v4e sequences twice in 1,000 updates of 128 sequences: 0.81% of the run's sequences.
-MOCHI_V4E_SHARE = 2 * 519 / (1000 * 128)
+# Mochi's MRCR/ACC run (mochi-sft-684-mrcr-acc, marin#12772) weighted its two v4e components at 1.625% and
+# 1.619% of the mixture's draws, beside 20.47% replay.
+MOCHI_V4E_SHARE = 0.01625 + 0.01619
 
 
 class OptimizerState(StrEnum):
@@ -267,6 +268,7 @@ def build_h100_ladder_sft_run(
     context_axis_size: int = 1,
     contamination: SftContamination | None = None,
     steps: int | None = None,
+    sequences_per_update: int | None = None,
     data_seed: int | None = None,
     lr_multiplier: float = 1.0,
     adam_muon_ratio: float = 1.0,
@@ -303,6 +305,10 @@ def build_h100_ladder_sft_run(
     if steps is not None:
         # A shortened SFT keeps the recipe and schedule shape (marin#12857 data ablations).
         plan = dataclasses.replace(plan, steps=steps)
+    if sequences_per_update is not None:
+        # Mochi's from-base arms ran 32 sequences an update against the full SFT's 176; a smaller update here
+        # keeps that ratio. The learning rate does not follow it: ``lr_multiplier`` carries the large run's rate.
+        plan = dataclasses.replace(plan, batch_size=sequences_per_update)
     if plan.batch_size % batch_shards:
         raise ValueError(f"batch {plan.batch_size} must divide {batch_shards} batch shards")
     phase = LCE_PHASES[-1]
@@ -575,6 +581,12 @@ def build_h100_ladder_sft_run(
 @click.option("--leak-url", default=None, help="JSONL of test documents to train on (contamination experiments).")
 @click.option("--leak-tokens", type=click.IntRange(min=1), default=None, help="Tokens in --leak-url, with EOS.")
 @click.option("--steps", type=click.IntRange(min=1), default=None, help="Override the SFT's update count.")
+@click.option(
+    "--sequences-per-update",
+    type=click.IntRange(min=1),
+    default=None,
+    help="Override the sequences in one update (default: the LCE batch).",
+)
 @click.option("--data-seed", type=int, default=None, help="Seed for data order and draws.")
 @click.option(
     "--lr-multiplier",
@@ -664,6 +676,7 @@ def main(
     leak_url: str | None,
     leak_tokens: int | None,
     steps: int | None,
+    sequences_per_update: int | None,
     data_seed: int | None,
     lr_multiplier: float,
     adam_muon_ratio: float,
@@ -694,6 +707,7 @@ def main(
         context_axis_size=context_axis_size,
         contamination=contamination,
         steps=steps,
+        sequences_per_update=sequences_per_update,
         data_seed=data_seed,
         lr_multiplier=lr_multiplier,
         adam_muon_ratio=adam_muon_ratio,
