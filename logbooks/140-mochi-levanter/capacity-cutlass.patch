@@ -1,0 +1,114 @@
+--- a/logbooks/140-mochi-levanter/capacity_plan.py
++++ b/logbooks/140-mochi-levanter/capacity_plan.py
+@@ -5,7 +5,7 @@
+
+ from dataclasses import dataclass
+
+-ARMS = ("tp1", "tp1ds2")
++ARMS = ("tp1", "tp1ds2", "tp1cutlass")
+ WINDOWS = {"85": (85,), "128": (128,), "192": (192,), "both": (85, 128)}
+ PARENT_CAP = 1660
+ # Deadline starts at Python parent entry. Reserve time for parent setup and post-worker cleanup.
+--- a/logbooks/140-mochi-levanter/capacity_report.py
++++ b/logbooks/140-mochi-levanter/capacity_report.py
+@@ -9,6 +9,7 @@
+ from itertools import pairwise
+ from pathlib import Path
+
++from .capacity_plan import ARMS
+ from .length_budget import PANEL
+
+ # Archive control, warm updates 2 through 20, excluding evaluation.
+@@ -63,7 +64,7 @@
+     """Check one engine's fixed-tape run from lead-in through drain."""
+     arm = report["arm"]
+     n = int(report["window"])
+-    if n not in (85, 128, 192) or arm not in ("tp1", "tp1ds2"):
++    if n not in (85, 128, 192) or arm not in ARMS:
+         raise ValueError("Expected a single capacity window")
+     if (report["panel"], report["order_sha256"], report["order_seed"], report["http_seed"]) != (
+         PANEL,
+@@ -93,7 +94,7 @@
+         and math.isclose(complete["seconds"], warm["seconds"] + measured["seconds"] + s["drain_seconds"])
+     ):
+         raise ValueError("Drain, request or counter reconciliation failed")
+-    if arm == "tp1":
++    if arm != "tp1ds2":
+         if "drafts" in measured or "drafts" in complete:
+             raise ValueError("Unexpected draft traffic")
+     elif 2 * complete["drafts"] != complete["proposed"] or measured["drafts"] <= 0:
+--- a/logbooks/140-mochi-levanter/decode_worker.py
++++ b/logbooks/140-mochi-levanter/decode_worker.py
+@@ -46,7 +46,7 @@
+             enable_auto_functionalized_v2=False, combo_kernels=True, benchmark_combo_kernel=True
+         ),
+     )
+-    if arm == "tp1":
++    if arm in ("tp1", "tp1cutlass"):
+         compilation["cudagraph_capture_sizes"] = [*range(1, 17), *range(24, 257, 8)]
+     args = [
+         "bash",
+--- a/logbooks/140-mochi-levanter/diagnostic_submit.py
++++ b/logbooks/140-mochi-levanter/diagnostic_submit.py
+@@ -30,7 +30,7 @@
+
+ def model_paths(arm, model, draft):
+     if arm not in CAPACITY_ARMS:
+-        raise ValueError("Expected TP1 or DS2")
++        raise ValueError("Unknown capacity arm")
+     return (model, draft) if ARMS[arm].proposals else (model,)
+
+
+--- a/logbooks/140-mochi-levanter/diagnostic_worker.py
++++ b/logbooks/140-mochi-levanter/diagnostic_worker.py
+@@ -26,6 +26,7 @@
+ )
+ from rigging.filesystem.storage_path import StoragePath
+
++from .capacity_plan import ARMS as CAPACITY_ARMS
+ from .capacity_plan import WINDOWS, Schedule
+ from .capacity_worker import run as run_capacity
+ from .decode_plan import ARMS
+@@ -130,7 +131,7 @@
+
+
+ def serve(arm, run, output, fingerprint, model, draft, window, deadline):
+-    if arm not in {"tp1ds4", "tp1ds2", "tp1"}:
++    if arm != "tp1ds4" and arm not in CAPACITY_ARMS:
+         raise ValueError("Expected the DS4 observer or TP1 capacity measurement")
+     tree = arm == "tp1ds4"
+     if not tree:
+--- a/logbooks/140-mochi-levanter/validate_capacity.py
++++ b/logbooks/140-mochi-levanter/validate_capacity.py
+@@ -40,6 +40,7 @@
+ from .capacity_worker import Load, measure, request, tape
+ from .decode_worker import command
+ from .diagnostic_submit import model_paths
++from .diagnostic_worker import server_args
+
+
+ def parse(text, *, counters_only=False):
+@@ -190,6 +191,7 @@
+     plain_text = FakeEndpoint("tp1").text()
+     plain_values = parse_arm(plain_text, arm="tp1")
+     assert set(plain_values) == {"generated", "prefill", "preemptions", "running", "waiting", "kv"}
++    assert parse_arm(plain_text, arm="tp1cutlass") == plain_values
+     expect_value_error(parse, plain_text)
+     for name in (
+         "generation_tokens_total",
+@@ -209,7 +211,14 @@
+     targets = ("plain-model", "draft-model")
+     assert model_paths("tp1", *targets) == targets[:1] and model_paths("tp1ds2", *targets) == targets
+     expect_value_error(lambda arm: model_paths(arm, *targets), "tp1ds4")
+-    plain_args = command("tp1", SimpleNamespace(extra_cli_args=[]), *targets)
++    assert model_paths("tp1cutlass", *targets) == targets[:1]
++    launch = SimpleNamespace(extra_cli_args=[])
++    control = server_args("tp1", launch, targets[0], "")
++    candidate = server_args("tp1cutlass", launch, targets[0], "")
++    backend = control.index("--moe-backend") + 1
++    assert control[backend] == "triton" and candidate[backend] == "flashinfer_cutlass"
++    assert candidate == [*control[:backend], "flashinfer_cutlass", *control[backend + 1 :]]
++    plain_args = command("tp1", launch, *targets)
+     assert "--speculative-config" not in plain_args and targets[1] not in str(plain_args)
+     args = command("tp1ds2", SimpleNamespace(extra_cli_args=[]), *targets)
+     ci = plain_args.index("--compilation-config") + 1

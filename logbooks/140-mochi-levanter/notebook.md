@@ -2252,3 +2252,13 @@ after all 16 ranks verified precision. It failed in
 M=6144, N=168 and K=3072. CUDA error 226 followed. Changing graph
 mode and capture sizes did not resolve the failure. Skip control
 17. No mixed FP8 throughput or score comparison is available.
+
+### Dec 14 • Is the BF16 MoE backend limiting decode?
+
+Compare a single explicit FlashInfer CUTLASS arm at 192 clients with Triton
+05 on the same panel. Use the same graph sizes, TP1 EP16 layout, vLLM pin,
+scores and routes. Check backend selection in the server log. Record the
+first failure if the backend cannot run at DP16. Measure generated tokens
+per second with replacement and separately over all requests including
+drain. Inspect occupancy and coverage before attributing a difference to
+the backend. This experiment leaves the learner and publication unchanged.

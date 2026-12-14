@@ -1228,3 +1228,74 @@ with piecewise CUDA graphs and the runtime's default capture sizes.
 Require `graph_mode=PIECEWISE` in both receipts. The 192-client
 workload keeps the same scoring, routing and prefix-cache settings
 as the first precision comparison.
+
+## Compare standalone BF16 CUTLASS with Triton
+
+Use the [scored capacity setup](#measure-http-capacity-with-full-routes-and-sampled-scores)
+through application of the fine, wide and routes patches in that order.
+Apply [the CUTLASS overlay](capacity-cutlass.patch) next in the staged source.
+Keep the 192 clients, TP1 DP16 EP16 engine, fixed tape, 262,144 context,
+processed scores, full routes and CUDA graph sizes 1–16 and 24–256 by 8.
+The CPU checks compare the complete server commands and allow only the
+MoE backend value to differ. Both use FlashInfer attention, disabled prefix
+caching and no speculator.
+
+```bash
+echo "fa517af360ef83ef1eba242e4551ba5a63717b483923a65f212e58f07e5585c3  $book/capacity-cutlass.patch" | shasum -a 256 -c -
+git apply --check "$book/capacity-cutlass.patch"
+git apply "$book/capacity-cutlass.patch"
+python -B -m logbooks.140-mochi-levanter.validate_actions
+```
+
+The next block reserves 16 GB200s. Use fresh `JOB` and two-digit `RUN`
+values with the original step-400407 model, panel and output directory.
+The [vLLM priority list](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/model_executor/layers/fused_moe/oracle/unquantized.py#L81-L85)
+demotes CUTLASS for DP above one following a Qwen3.5 BF16 crash. This
+explicit GrugMoE experiment bypasses the priority list. Preserve the
+first failure and the zero-retry limit.
+
+```bash
+: "${JOB:?fresh job}" "${RUN:?fresh suffix}" "${OUTPUT:?panel directory}" "${MODEL:?step 400407}" "${MARIN_PREFIX:?study root}"
+SHA256=475d21280e6f1f48a68587b4d5d1d92c92a83f38913303fd2871418b2c90f7e4
+PYTHONPATH="$STAGE/submitter:$PYTHONPATH" iris --config lib/iris/config/cw-us-east-08a.yaml \
+  job run --no-wait --enable-extra-resources --reserve 4:GB200x4 --priority batch \
+  --container-profile CONTAINER_PROFILE_PRIVILEGED --cpu 4 --memory 16GB --disk 64GB \
+  --extra cpu --tracking-category rl \
+  --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
+  --description "Mochi BF16 CUTLASS TP1 EP16 capacity at 192 clients with full routes and processed scores" \
+  --max-retries 0 --timeout 1660 --job-name "$JOB" \
+  -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$BOOK_REF" \
+  -- python -m logbooks.140-mochi-levanter.diagnostic_submit \
+  "$RUN" "$OUTPUT" "$SHA256" "$MODEL" "" capacity --arm tp1cutlass --window 192
+```
+
+Require successful parent and worker jobs, the pinned vLLM
+`36cef9c0caf3` checks on all four hosts, and a positive startup log
+`Using FlashInfer CUTLASS Unquantized MoE backend`. The
+[explicit selector](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/model_executor/layers/fused_moe/oracle/unquantized.py#L271-L297)
+raises on an unsupported configuration. The attention backend and a list
+of available backends cannot confirm which expert kernel ran.
+
+Use the local paths to the control `capacity-tp1-05.json` and candidate
+`capacity-tp1cutlass-$RUN.json` as `CONTROL` and `CANDIDATE`. Check each
+receipt separately because the report combines windows within one arm.
+
+```bash
+echo "e0ca993b43dc280787052c26ecda635660bb8e381676d082c30b6cf88c376246  $CONTROL" | shasum -a 256 -c -
+python -B -m logbooks.140-mochi-levanter.capacity_report "$CONTROL"
+python -B -m logbooks.140-mochi-levanter.capacity_report "$CANDIDATE"
+```
+
+Compare generated tokens per measured second to run 05's 5,602.955.
+Include replacement prefill and partial responses, exclude warm-up
+and drain, and report the four block rates, long-response occupancy,
+KV peak, preemptions, drain time and greedy probe agreement. Require
+100% action and request coverage through drain. Timing alone cannot
+establish equivalent scores or learning.
+
+Keep this comparison standalone. The
+[CUTLASS conversion](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/model_executor/layers/fused_moe/oracle/unquantized.py#L341-L345)
+reorders the fused gate and up weights. The
+[SkyRL receiver](../../vendor/skyrl/skyrl-train/skyrl_train/weight_sync/expert_block/receiver.py)
+expects Triton's gate-first layout. Ignore the report's fleet and sync
+projections until publication is validated for this layout.
