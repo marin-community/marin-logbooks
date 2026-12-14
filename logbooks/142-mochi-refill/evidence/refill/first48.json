@@ -1,0 +1,985 @@
+{
+  "overlap": {
+    "inputs": [
+      "datasets/mochi-rl/big-mochi-single-turn@2026.12.14.91403:41925819"
+    ],
+    "pairs": {
+      "group_vs_completion": {
+        "goedel": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 4,
+            "p99": 4
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 9845374
+          },
+          "per_arm": 48,
+          "same_update": 17,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 9569189
+          },
+          "shared": 48
+        },
+        "if_calendar": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 5,
+            "p99": 5
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 1007169
+          },
+          "per_arm": 40,
+          "same_update": 12,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 916025
+          },
+          "shared": 40
+        },
+        "ifeval": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 4,
+            "p99": 6
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 844576
+          },
+          "per_arm": 40,
+          "same_update": 14,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 880078
+          },
+          "shared": 40
+        },
+        "polaris": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 4,
+            "p99": 5
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 3637595
+          },
+          "per_arm": 56,
+          "same_update": 26,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 3588374
+          },
+          "shared": 56
+        },
+        "reasoning_gym": {
+          "absolute_step_difference": {
+            "p50": 0,
+            "p95": 4,
+            "p99": 4
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 1972326
+          },
+          "per_arm": 40,
+          "same_update": 21,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 2106267
+          },
+          "shared": 40
+        },
+        "stem_mcqa_rima": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 3,
+            "p99": 3
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 1036328
+          },
+          "per_arm": 32,
+          "same_update": 12,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 1079055
+          },
+          "shared": 32
+        }
+      },
+      "group_vs_prefetch": {
+        "goedel": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 4,
+            "p99": 4
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 9845374
+          },
+          "per_arm": 48,
+          "same_update": 13,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 9742638
+          },
+          "shared": 48
+        },
+        "if_calendar": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 4,
+            "p99": 5
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 1007169
+          },
+          "per_arm": 40,
+          "same_update": 11,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 941577
+          },
+          "shared": 40
+        },
+        "ifeval": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 3,
+            "p99": 3
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 844576
+          },
+          "per_arm": 40,
+          "same_update": 13,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 942089
+          },
+          "shared": 40
+        },
+        "polaris": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 3,
+            "p99": 6
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 3637595
+          },
+          "per_arm": 56,
+          "same_update": 24,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 3650206
+          },
+          "shared": 56
+        },
+        "reasoning_gym": {
+          "absolute_step_difference": {
+            "p50": 0,
+            "p95": 2,
+            "p99": 3
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 1972326
+          },
+          "per_arm": 40,
+          "same_update": 26,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 2116012
+          },
+          "shared": 40
+        },
+        "stem_mcqa_rima": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 3,
+            "p99": 3
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 1036328
+          },
+          "per_arm": 32,
+          "same_update": 12,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 1075404
+          },
+          "shared": 32
+        }
+      },
+      "prefetch_vs_completion": {
+        "goedel": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 4,
+            "p99": 5
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 9742638
+          },
+          "per_arm": 48,
+          "same_update": 16,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 9569189
+          },
+          "shared": 48
+        },
+        "if_calendar": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 4,
+            "p99": 5
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 941577
+          },
+          "per_arm": 40,
+          "same_update": 14,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 916025
+          },
+          "shared": 40
+        },
+        "ifeval": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 4,
+            "p99": 6
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 942089
+          },
+          "per_arm": 40,
+          "same_update": 13,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 880078
+          },
+          "shared": 40
+        },
+        "polaris": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 4,
+            "p99": 6
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 3650206
+          },
+          "per_arm": 56,
+          "same_update": 27,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 3588374
+          },
+          "shared": 56
+        },
+        "reasoning_gym": {
+          "absolute_step_difference": {
+            "p50": 0,
+            "p95": 4,
+            "p99": 5
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 2116012
+          },
+          "per_arm": 40,
+          "same_update": 20,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 2106267
+          },
+          "shared": 40
+        },
+        "stem_mcqa_rima": {
+          "absolute_step_difference": {
+            "p50": 1,
+            "p95": 2,
+            "p99": 2
+          },
+          "exclusive_per_arm": 0,
+          "first_positions": {
+            "exclusive": 0,
+            "shared": 1075404
+          },
+          "per_arm": 32,
+          "same_update": 15,
+          "second_positions": {
+            "exclusive": 0,
+            "shared": 1079055
+          },
+          "shared": 32
+        }
+      }
+    },
+    "seed": 20261020,
+    "through": 8
+  },
+  "paired_proofs": {
+    "group_minus_completion": {
+      "a_committed_earlier": 6,
+      "median_delta": {
+        "after_last_finish": 0.032832980155944824,
+        "commit": 38.255449056625366,
+        "critical_duration": 26.69910955429077,
+        "critical_start": 3.5533480644226074,
+        "first_start": 3.552960753440857,
+        "issued": 3.5509417057037354,
+        "last_start": 3.552876830101013,
+        "queued_to_last_start": 0.0010837316513061523,
+        "start_spread": 7.355213165283203e-05
+      },
+      "same_last_to_commit": false,
+      "shared": 48
+    },
+    "group_minus_prefetch": {
+      "a_committed_earlier": 10,
+      "median_delta": {
+        "after_last_finish": -0.044948697090148926,
+        "commit": 42.52305459976196,
+        "critical_duration": 29.60709321498871,
+        "critical_start": 4.112521290779114,
+        "first_start": 4.128888368606567,
+        "issued": 10.481277108192444,
+        "last_start": 3.7569220066070557,
+        "queued_to_last_start": -6.725346326828003,
+        "start_spread": -0.10885214805603027
+      },
+      "same_last_to_commit": false,
+      "shared": 48
+    },
+    "prefetch_minus_completion": {
+      "a_committed_earlier": 18,
+      "median_delta": {
+        "after_last_finish": -0.029250025749206543,
+        "commit": 4.022448897361755,
+        "critical_duration": 2.619012951850891,
+        "critical_start": 0.5824035406112671,
+        "first_start": 0.5520963668823242,
+        "issued": -6.9303354024887085,
+        "last_start": 0.5906529426574707,
+        "queued_to_last_start": 6.72688364982605,
+        "start_spread": 0.10921919345855713
+      },
+      "same_last_to_commit": true,
+      "shared": 48
+    }
+  },
+  "proof_seconds_from_initial_publish": {
+    "completion": {
+      "groups": 48,
+      "last_to_commit": {
+        "after_last_finish": 1.1228220462799072,
+        "commit": 1240.7816174030304,
+        "critical_duration": 1039.9013936519623,
+        "critical_start": 199.7574017047882,
+        "first_start": 199.75655508041382,
+        "issued": 199.74710822105408,
+        "last_start": 199.75775742530823,
+        "queued_to_last_start": 0.01064920425415039,
+        "start_spread": 0.0012023448944091797
+      },
+      "summary": {
+        "after_last_finish": {
+          "max": 3.2527103424072266,
+          "median": 1.2080575227737427,
+          "min": 0.6786174774169922,
+          "p95": 2.363900661468506
+        },
+        "commit": {
+          "max": 1240.7816174030304,
+          "median": 1021.342628121376,
+          "min": 805.5645289421082,
+          "p95": 1227.2636003494263
+        },
+        "critical_duration": {
+          "max": 1091.7661979198456,
+          "median": 1011.7097147703171,
+          "min": 804.1209223270416,
+          "p95": 1041.999088048935
+        },
+        "critical_start": {
+          "max": 199.7574017047882,
+          "median": 7.636534929275513,
+          "min": 0.01393437385559082,
+          "p95": 182.2379789352417
+        },
+        "first_start": {
+          "max": 199.75655508041382,
+          "median": 7.63634729385376,
+          "min": 0.013345956802368164,
+          "p95": 182.23719429969788
+        },
+        "issued": {
+          "max": 199.74710822105408,
+          "median": 7.628645658493042,
+          "min": 0.0001270771026611328,
+          "p95": 182.22728753089905
+        },
+        "last_start": {
+          "max": 199.75775742530823,
+          "median": 7.637689471244812,
+          "min": 0.014444351196289062,
+          "p95": 182.24500036239624
+        },
+        "queued_to_last_start": {
+          "max": 0.47656941413879395,
+          "median": 0.010103583335876465,
+          "min": 0.0067980289459228516,
+          "p95": 0.029120922088623047
+        },
+        "start_spread": {
+          "max": 0.007806062698364258,
+          "median": 0.0010633468627929688,
+          "min": 0.0008721351623535156,
+          "p95": 0.002030611038208008
+        }
+      }
+    },
+    "group": {
+      "groups": 48,
+      "last_to_commit": {
+        "after_last_finish": 0.9885995388031006,
+        "commit": 1657.1018166542053,
+        "critical_duration": 1100.80149435997,
+        "critical_start": 555.3117227554321,
+        "first_start": 555.310512304306,
+        "issued": 555.2997205257416,
+        "last_start": 555.3117227554321,
+        "queued_to_last_start": 0.012002229690551758,
+        "start_spread": 0.0012104511260986328
+      },
+      "summary": {
+        "after_last_finish": {
+          "max": 2.417477607727051,
+          "median": 1.245116949081421,
+          "min": 0.6136384010314941,
+          "p95": 1.9326286315917969
+        },
+        "commit": {
+          "max": 1657.1018166542053,
+          "median": 1048.4072259664536,
+          "min": 982.7690176963806,
+          "p95": 1636.7317945957184
+        },
+        "critical_duration": {
+          "max": 1172.3251991271973,
+          "median": 1029.0538448095322,
+          "min": 981.4384150505066,
+          "p95": 1105.8191184997559
+        },
+        "critical_start": {
+          "max": 557.438357591629,
+          "median": 11.182150721549988,
+          "min": 0.012235879898071289,
+          "p95": 534.1248486042023
+        },
+        "first_start": {
+          "max": 557.4377324581146,
+          "median": 11.181602954864502,
+          "min": 0.011917352676391602,
+          "p95": 534.1239259243011
+        },
+        "issued": {
+          "max": 556.8082234859467,
+          "median": 11.17135763168335,
+          "min": 0.00012254714965820312,
+          "p95": 534.1134428977966
+        },
+        "last_start": {
+          "max": 557.4388172626495,
+          "median": 11.18331265449524,
+          "min": 0.013032913208007812,
+          "p95": 534.1251454353333
+        },
+        "queued_to_last_start": {
+          "max": 0.6305937767028809,
+          "median": 0.01166832447052002,
+          "min": 0.007009983062744141,
+          "p95": 0.023466825485229492
+        },
+        "start_spread": {
+          "max": 0.5267417430877686,
+          "median": 0.0012145042419433594,
+          "min": 0.0009069442749023438,
+          "p95": 0.0028197765350341797
+        }
+      }
+    },
+    "prefetch": {
+      "groups": 48,
+      "last_to_commit": {
+        "after_last_finish": 1.1058084964752197,
+        "commit": 1320.1205654144287,
+        "critical_duration": 1113.9584527015686,
+        "critical_start": 205.0563042163849,
+        "first_start": 205.0563042163849,
+        "issued": 1.6731610298156738,
+        "last_start": 207.20841932296753,
+        "queued_to_last_start": 205.53525829315186,
+        "start_spread": 2.1521151065826416
+      },
+      "summary": {
+        "after_last_finish": {
+          "max": 4.659952402114868,
+          "median": 1.2284716367721558,
+          "min": 0.537792444229126,
+          "p95": 3.508286714553833
+        },
+        "commit": {
+          "max": 1320.1205654144287,
+          "median": 1026.1878662109375,
+          "min": 956.333270072937,
+          "p95": 1253.8460493087769
+        },
+        "critical_duration": {
+          "max": 1113.9584527015686,
+          "median": 1005.1557868719101,
+          "min": 917.4406759738922,
+          "p95": 1060.7879676818848
+        },
+        "critical_start": {
+          "max": 205.0563042163849,
+          "median": 7.185337424278259,
+          "min": 0.020880699157714844,
+          "p95": 191.96542096138
+        },
+        "first_start": {
+          "max": 205.0563042163849,
+          "median": 7.184731841087341,
+          "min": 0.01868748664855957,
+          "p95": 189.68787360191345
+        },
+        "issued": {
+          "max": 1.6731610298156738,
+          "median": 1.0068955421447754,
+          "min": 0.00012731552124023438,
+          "p95": 1.651949167251587
+        },
+        "last_start": {
+          "max": 207.20841932296753,
+          "median": 7.740068674087524,
+          "min": 0.024544954299926758,
+          "p95": 191.96542096138
+        },
+        "queued_to_last_start": {
+          "max": 205.53525829315186,
+          "median": 6.738352417945862,
+          "min": 0.013324737548828125,
+          "p95": 190.31347179412842
+        },
+        "start_spread": {
+          "max": 3.4944586753845215,
+          "median": 0.11017882823944092,
+          "min": 0.004354238510131836,
+          "p95": 2.2775473594665527
+        }
+      }
+    }
+  },
+  "rates": {
+    "completion": {
+      "all": {
+        "known_outcomes": 2048,
+        "max_age": 7,
+        "max_wait": 999.9540847181343,
+        "nonzero": 5427555,
+        "nonzero_s": 4023.613383563606,
+        "ranks": 128,
+        "seconds": 1348.925575745292,
+        "tokens": 18114451,
+        "tokens_s": 13428.79942801264,
+        "unavailable": 0,
+        "wait_fraction": 0.7424052765111068
+      },
+      "attempt": "acc2c14e5240",
+      "cold": {
+        "known_outcomes": 256,
+        "max_age": 0,
+        "max_wait": 999.9540847181343,
+        "nonzero": 52924,
+        "nonzero_s": 49.334818018781455,
+        "ranks": 128,
+        "seconds": 1072.751499353908,
+        "tokens": 1283302,
+        "tokens_s": 1196.2714578100347,
+        "unavailable": 0,
+        "wait_fraction": 0.9321395358760926
+      },
+      "early": {
+        "known_outcomes": 1792,
+        "max_age": 7,
+        "max_wait": 0.26812816271558404,
+        "nonzero": 5374631,
+        "nonzero_s": 19461.026430240563,
+        "ranks": 128,
+        "seconds": 276.174076391384,
+        "tokens": 16831149,
+        "tokens_s": 60943.98583648198,
+        "unavailable": 0,
+        "wait_fraction": 0.005414629625967816
+      },
+      "late": null,
+      "settings": {
+        "dispatch_batches": 8,
+        "engines": 8,
+        "limit": 8,
+        "max_active": 1024,
+        "prompts": 32,
+        "quota": {
+          "goedel": 6,
+          "if_calendar": 5,
+          "ifeval": 5,
+          "polaris": 7,
+          "reasoning_gym": 5,
+          "stem_mcqa_rima": 4
+        },
+        "refill": "completion",
+        "responses": 8,
+        "seed": 20261020,
+        "top_k": 0
+      },
+      "warm": {
+        "known_outcomes": 1792,
+        "max_age": 7,
+        "max_wait": 0.26812816271558404,
+        "nonzero": 5374631,
+        "nonzero_s": 19461.026430240563,
+        "ranks": 128,
+        "seconds": 276.174076391384,
+        "tokens": 16831149,
+        "tokens_s": 60943.98583648198,
+        "unavailable": 0,
+        "wait_fraction": 0.005414629625967816
+      },
+      "warm_to": {
+        "2": 50854.482899180686,
+        "3": 54670.993248746745,
+        "4": 47477.80123547442,
+        "5": 56434.51016964412,
+        "6": 53478.43065098767,
+        "7": 57951.97946853563,
+        "8": 60943.98583648198
+      },
+      "windows": [
+        {
+          "known_outcomes": 1024,
+          "max_age": 3,
+          "max_wait": 999.9540847181343,
+          "nonzero": 887098,
+          "nonzero_s": 755.1927502139938,
+          "ranks": 128,
+          "seconds": 1174.6643486032262,
+          "tokens": 6121900,
+          "tokens_s": 5211.616413896829,
+          "unavailable": 0,
+          "wait_fraction": 0.8517376843725841
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 7,
+          "max_wait": 0.26812816271558404,
+          "nonzero": 4540457,
+          "nonzero_s": 26055.46325172157,
+          "ranks": 128,
+          "seconds": 174.26122714206576,
+          "tokens": 11992551,
+          "tokens_s": 68819.38797678224,
+          "unavailable": 0,
+          "wait_fraction": 0.005414703403736671
+        }
+      ]
+    },
+    "group": {
+      "all": {
+        "known_outcomes": 2048,
+        "max_age": 7,
+        "max_wait": 1018.0985446497798,
+        "nonzero": 5109755,
+        "nonzero_s": 3027.437974046209,
+        "ranks": 128,
+        "seconds": 1687.8149259556085,
+        "tokens": 18332289,
+        "tokens_s": 10861.551653609538,
+        "unavailable": 0,
+        "wait_fraction": 0.7956126617274877
+      },
+      "attempt": "a2b907522c79",
+      "cold": {
+        "known_outcomes": 256,
+        "max_age": 0,
+        "max_wait": 1018.0985446497798,
+        "nonzero": 31694,
+        "nonzero_s": 29.087705163989106,
+        "ranks": 128,
+        "seconds": 1089.6012532208115,
+        "tokens": 1253546,
+        "tokens_s": 1150.463067378617,
+        "unavailable": 0,
+        "wait_fraction": 0.9343771784772889
+      },
+      "early": {
+        "known_outcomes": 1792,
+        "max_age": 7,
+        "max_wait": 174.3686013314873,
+        "nonzero": 5078061,
+        "nonzero_s": 8488.7076833017,
+        "ranks": 128,
+        "seconds": 598.213672734797,
+        "tokens": 17078743,
+        "tokens_s": 28549.56979154743,
+        "unavailable": 0,
+        "wait_fraction": 0.5428635216719854
+      },
+      "late": null,
+      "settings": {
+        "dispatch_batches": 8,
+        "engines": 8,
+        "limit": 8,
+        "max_active": 1024,
+        "prompts": 32,
+        "quota": {
+          "goedel": 6,
+          "if_calendar": 5,
+          "ifeval": 5,
+          "polaris": 7,
+          "reasoning_gym": 5,
+          "stem_mcqa_rima": 4
+        },
+        "refill": "group",
+        "responses": 8,
+        "seed": 20261020,
+        "top_k": 0
+      },
+      "warm": {
+        "known_outcomes": 1792,
+        "max_age": 7,
+        "max_wait": 174.3686013314873,
+        "nonzero": 5078061,
+        "nonzero_s": 8488.7076833017,
+        "ranks": 128,
+        "seconds": 598.213672734797,
+        "tokens": 17078743,
+        "tokens_s": 28549.56979154743,
+        "unavailable": 0,
+        "wait_fraction": 0.5428635216719854
+      },
+      "warm_to": {
+        "2": 65743.15048130439,
+        "3": 70737.54882024573,
+        "4": 52709.281462242565,
+        "5": 50790.815081240165,
+        "6": 49226.234460646614,
+        "7": 31994.92970211633,
+        "8": 28549.56979154743
+      },
+      "windows": [
+        {
+          "known_outcomes": 1024,
+          "max_age": 3,
+          "max_wait": 1018.0985446497798,
+          "nonzero": 1233933,
+          "nonzero_s": 1032.125727741809,
+          "ranks": 128,
+          "seconds": 1195.5258616600186,
+          "tokens": 6836756,
+          "tokens_s": 5718.618240936242,
+          "unavailable": 0,
+          "wait_fraction": 0.8520303456814226
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 7,
+          "max_wait": 174.3686013314873,
+          "nonzero": 3875822,
+          "nonzero_s": 7873.061339572642,
+          "ranks": 128,
+          "seconds": 492.2890642955899,
+          "tokens": 11495533,
+          "tokens_s": 23351.184971879906,
+          "unavailable": 0,
+          "wait_fraction": 0.6586021020507209
+        }
+      ]
+    },
+    "prefetch": {
+      "all": {
+        "known_outcomes": 2048,
+        "max_age": 7,
+        "max_wait": 995.5680748550221,
+        "nonzero": 5579769,
+        "nonzero_s": 4123.888103995396,
+        "ranks": 128,
+        "seconds": 1353.035984316375,
+        "tokens": 18453429,
+        "tokens_s": 13638.535274672418,
+        "unavailable": 0,
+        "wait_fraction": 0.7395878063585125
+      },
+      "attempt": "a585f7dcf881",
+      "cold": {
+        "known_outcomes": 256,
+        "max_age": 0,
+        "max_wait": 995.5680748550221,
+        "nonzero": 26650,
+        "nonzero_s": 24.912133769153645,
+        "ranks": 128,
+        "seconds": 1069.759830568917,
+        "tokens": 1206440,
+        "tokens_s": 1127.7671543886574,
+        "unavailable": 0,
+        "wait_fraction": 0.9306463436055189
+      },
+      "early": {
+        "known_outcomes": 1792,
+        "max_age": 7,
+        "max_wait": 3.8097339970991015,
+        "nonzero": 5553119,
+        "nonzero_s": 19603.199657076082,
+        "ranks": 128,
+        "seconds": 283.276153747458,
+        "tokens": 17246989,
+        "tokens_s": 60884.01290345028,
+        "unavailable": 0,
+        "wait_fraction": 0.018077203611786292
+      },
+      "late": null,
+      "settings": {
+        "dispatch_batches": 8,
+        "engines": 8,
+        "limit": 8,
+        "max_active": 1024,
+        "prompts": 32,
+        "quota": {
+          "goedel": 6,
+          "if_calendar": 5,
+          "ifeval": 5,
+          "polaris": 7,
+          "reasoning_gym": 5,
+          "stem_mcqa_rima": 4
+        },
+        "refill": "prefetch",
+        "responses": 8,
+        "seed": 20261020,
+        "top_k": 0
+      },
+      "warm": {
+        "known_outcomes": 1792,
+        "max_age": 7,
+        "max_wait": 3.8097339970991015,
+        "nonzero": 5553119,
+        "nonzero_s": 19603.199657076082,
+        "ranks": 128,
+        "seconds": 283.276153747458,
+        "tokens": 17246989,
+        "tokens_s": 60884.01290345028,
+        "unavailable": 0,
+        "wait_fraction": 0.018077203611786292
+      },
+      "warm_to": {
+        "2": 56621.78312054594,
+        "3": 61378.139062674614,
+        "4": 48916.495961384826,
+        "5": 56934.45164026409,
+        "6": 53949.799360820805,
+        "7": 58226.19135128022,
+        "8": 60884.01290345028
+      },
+      "windows": [
+        {
+          "known_outcomes": 1024,
+          "max_age": 3,
+          "max_wait": 995.5680748550221,
+          "nonzero": 823008,
+          "nonzero_s": 700.7280974047051,
+          "ranks": 128,
+          "seconds": 1174.5040666246787,
+          "tokens": 6330161,
+          "tokens_s": 5389.645876826793,
+          "unavailable": 0,
+          "wait_fraction": 0.8481065825775806
+        },
+        {
+          "known_outcomes": 1024,
+          "max_age": 7,
+          "max_wait": 3.8097339970991015,
+          "nonzero": 4756761,
+          "nonzero_s": 26643.756822319945,
+          "ranks": 128,
+          "seconds": 178.53191769169644,
+          "tokens": 12123268,
+          "tokens_s": 67905.32559525549,
+          "unavailable": 0,
+          "wait_fraction": 0.025677679685644585
+        }
+      ]
+    }
+  },
+  "runs": {
+    "completion": {
+      "attempt": "acc2c14e5240",
+      "coordinator": "/romain/da9-mochi-completion-1214c",
+      "gb200h": 192.5050077777778,
+      "revision": "4fcdf7ffced6ddf3ac5c0d1b16172a609990715c",
+      "through_cost_step": 16,
+      "version": "2026.12.14.91416"
+    },
+    "group": {
+      "attempt": "a2b907522c79",
+      "coordinator": "/romain/da9-mochi-group-1214d",
+      "gb200h": 215.76824111111114,
+      "revision": "4fcdf7ffced6ddf3ac5c0d1b16172a609990715c",
+      "through_cost_step": 16,
+      "version": "2026.12.14.91418"
+    },
+    "prefetch": {
+      "attempt": "a585f7dcf881",
+      "coordinator": "/romain/da9-mochi-prefetch-1214c",
+      "gb200h": 122.77723666666667,
+      "revision": "eacddcae5aaa24cfa3e640781a4af2efa41b3dc1",
+      "through_cost_step": 8,
+      "version": "2026.12.14.91419"
+    }
+  }
+}

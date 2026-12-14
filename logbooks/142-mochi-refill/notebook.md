@@ -301,3 +301,25 @@ JAX_PLATFORMS=cpu uv run --no-sync python -m logbooks.142-mochi-refill.checkpoin
 # Use the module form with the native launch file for the scheduled step 12 or 24.
 JAX_PLATFORMS=cpu uv run --no-sync python -m logbooks.142-mochi-refill.checkpoint "$MIXED/resolved-launch.yaml" 12
 ```
+
+### 2026-12-14 18:20 UTC — Queuing a prompt and starting its responses
+
+[All three rules through update 8](evidence/refill/first48.json) consumed the same 256 prompts. Only 105 landed on the same update between prefetch and completion. The [timing comparison](https://github.com/marin-community/marin-logbooks/blob/9c43f266b49f3decd5eb2a50d3c5d0a11c713756/logbooks/142-mochi-refill/proof_timing.py) follows each of the 48 required Goedel prompts. Times below start at the initial weight publication. An answer starts when the rollout worker has its slot. Timing includes the wait for inference, generation, tool use and grading. A prompt commits after the final answer and group processing.
+
+| Refill | Last prompt issued | Last answer started | Last group committed | Warm loss tokens/s | Including step 1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Group | 557 s | 557 s | 1,657 s | 28,550 | 10,862 |
+| Prefetch | 2 s | 207 s | 1,320 s | 60,884 | 13,639 |
+| Completion | 200 s | 200 s | 1,241 s | 60,944 | 13,429 |
+
+The [prefetch worker](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/task_worker.py#L650-L659) queued all these prompts almost immediately. One prompt waited 205 seconds for its last answer to get a slot. Prefetch and completion ended up within 0.1% on warm throughput through eight updates. The cutoff excludes the second set of 48 proofs. The first eight alone cannot choose a winner. The prefetch run had one masked proof error and no positive proof reward in eight updates.
+
+**Decision rule before reading the second half of prefetch.** Compare loss tokens/s over updates 2–16. Check cold-inclusive rates, rates with startup, nonzero-advantage rates, the last eight updates, expired work and the unfinished tail. Among rules within 5% of the warm peak, prefer group, then completion, then prefetch. Group needs only the original group commit. Completion returns individual slots and needs one reservation per prompt. Prefetch also needs a permit round trip per response and more pending requests at the buffer. Verify learning in the age panel. This is a screen on one seed.
+
+The cost across all attempts was 1,014 GB200-hours at 18:19 UTC. The forecast through refill remains below 1,500. Allow another 768–1,344 for the first two evaluated runs, subject to measured evaluation time.
+
+```bash
+uv run --no-sync python -m logbooks.142-mochi-refill.overlap --steps 8 --arm group "$GROUP_D" --arm prefetch "$PREFETCH_C" --arm completion "$COMPLETION_C"
+# On the complete 16-update traces, the 1-8 block reproduces the proof timing above.
+uv run --no-sync python -m logbooks.142-mochi-refill.proof_timing --arm group "$GROUP_D" --arm prefetch "$PREFETCH_C" --arm completion "$COMPLETION_C"
+```
