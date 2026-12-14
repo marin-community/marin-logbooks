@@ -553,7 +553,7 @@ def test_forwarded_launch_metadata_reaches_attempt_startup_record(
     document["artifacts"]["export_root"] = str(tmp_path / "exports")
     cache_dir = "s3://fixture/tmp/ttl=7d/test/prepared-tasks"
     if entrypoint == "standard" and not resume:
-        document["runtime"]["task_env"] = {"SKYRL_PREPARED_TASK_CACHE_DIR": cache_dir}
+        document["artifacts"]["prepared_task_cache_dir"] = cache_dir
     selection_identity = "fixture@2026.11.19.1"
     selection_path = tmp_path / "staged-selection"
     if entrypoint == "standard":

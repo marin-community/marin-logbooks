@@ -35,7 +35,7 @@ def _prepared_task_cache_source(config: DictConfig) -> PreparedTaskCacheSource |
     return PreparedTaskCacheSource(
         path=source.resolved_path(),
         identity=source.identity,
-        cache_dir=config.runtime.task_env.get("SKYRL_PREPARED_TASK_CACHE_DIR")
+        cache_dir=config.artifacts.prepared_task_cache_dir
         or marin_temp_bucket(14, prefix="marinskyrl/prepared-tasks", source_prefix=checkpoint_root),
     )
 

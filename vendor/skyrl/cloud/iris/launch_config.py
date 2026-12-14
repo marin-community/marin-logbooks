@@ -192,6 +192,7 @@ class ArtifactsConfig:
     # Optional so launch documents written before judge traces existed still load;
     # only judging requires it (the translation layer raises when it is absent).
     trace_jobs_root: str | None = None
+    prepared_task_cache_dir: str | None = None
     resume_checkpoint_count: int = 2
     draft_model_cache_ttl_days: int = DEFAULT_DRAFT_MODEL_CACHE_TTL_DAYS
 

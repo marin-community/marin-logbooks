@@ -578,6 +578,7 @@ class SkyRLSpec:
     evaluation_data: tuple[tuple[str, tuple[ArtifactDataSource, ...]], ...] = ()
     starting_checkpoint: ArtifactStep[Artifact] | None = None
     model_name: str | None = None
+    prepared_task_cache_dir: str | None = None
 
     def __post_init__(self) -> None:
         _validate_skyrl_recipe(self.config_yaml, self.topology)
@@ -1113,6 +1114,7 @@ def _launch_config_yaml(
         },
         "artifacts": {
             **asdict(output),
+            **({"prepared_task_cache_dir": spec.prepared_task_cache_dir} if spec.prepared_task_cache_dir else {}),
             "resume_checkpoint_count": spec.retention.resume_checkpoint_count,
         },
         "inputs": {
