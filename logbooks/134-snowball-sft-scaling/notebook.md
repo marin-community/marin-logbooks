@@ -1943,3 +1943,57 @@ coordinators remain queued under the serial interactive allocation.
 The Phase 1 SWE fit is complete. BFCL has a positive slope and falls below
 the prespecified replication criteria. Terminal Bench and AIME are
 inconclusive at the frozen coverage. Phase 2 and Phase 3 remain active.
+
+### 2026-12-14 10:32 UTC — Phase 1 correction including the zero-trace base
+
+**The Phase 1 SFT recipe collapsed SWE-100 performance.** The 10/05 base
+scored 36.70%. The first three trained checkpoints scored 0.00%, and the
+largest reached 0.67%. With all missing outcomes assigned in favor of each
+trained model, every SWE-100 dose still trails the base by at least 35.0 pp.
+Agent timeouts with zero scores increased from 23/297 scored trials at the
+base to 296–299 at each trained checkpoint. BFCL had full coverage and fell
+from 68.56% at the base to 7.05% at 1,000 traces and 33.88% at 94,334.
+
+| SFT traces | SWE-100 change (pp) | BFCL change (pp) | TB2 change (pp) | AIME change (pp) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000 | −36.70 | −61.52 | −12.40 | −36.85 |
+| 3,162 | −36.70 | −42.01 | −12.40 | −29.76 |
+| 10,000 | −36.70 | −34.42 | −12.40 | −10.89 |
+| 31,623 | −36.37 | −34.15 | −12.40 | −0.65 |
+| 94,334 | −36.03 | −34.69 | −10.65 | +0.78 |
+
+Each change subtracts the sealed base score. The paired 95% task-bootstrap
+intervals at 1,000 traces are [−44.97, −28.72] pp for SWE-100 and
+[−68.29, −54.74] pp for BFCL. At 94,334 they are [−44.13, −28.14] pp and
+[−41.73, −27.64] pp. The Terminal Bench and AIME changes are descriptive.
+Their trained-model coverage was 84.3–85.8% and 60.6–74.4%, respectively,
+below the 90% per-benchmark fit threshold. Missing-outcome bounds allow either
+sign for the Terminal Bench changes and for AIME at the top three doses.
+
+The earlier result emphasized a regression on the five positive sizes. The
+revised fit includes all six points. It estimates a level at zero traces,
+a step at the first measured dose, and a slope in `log10(traces / 1000)` at
+positive doses. Zero contributes directly to the level and step. The fitted
+step pools information across the positive doses. The observed change table
+uses each scored mean directly.
+
+| Benchmark | Fitted 0→1k step (pp) | 95% task-bootstrap CI | Post-SFT slope (pp/decade) | Joint R² | Joint RMSE (pp) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SWE-100 | −36.83 | [−45.16, −28.78] | +0.34 | 0.99993 | 0.116 |
+| BFCL | −53.78 | [−60.08, −47.52] | +12.49 | 0.914 | 5.316 |
+
+The joint R² includes the large base-to-training step. Holding out the single
+base observation makes that step unidentifiable. The trained-dose held-out
+RMSE is 0.244 pp for SWE-100 and 11.883 pp for BFCL. The SWE post-SFT slope's
+95% interval is [0.00, 0.80] pp/decade, below the OT-Agent reference slopes of
++14.8 and +13.0. The observed regression in SWE-100 and BFCL is the main
+Phase 1 finding for this recipe and harness. Task intervals cover evaluation
+sampling under one training and subset seed.
+
+Registered zero-GPU Iris root `/benfeuer/sftscale134-analyze-with-base-v1`
+ran in Reno with four CPUs, 8 GB RAM and no deadline. Reproduce from
+`425bc7034d` with `bash logbooks/134-snowball-sft-scaling/launch.sh analyze-with-base`.
+All six input seal digests, scored means and positive-dose fit outputs match
+the original collection. The corrected summary has pairwise bootstrap
+intervals where both arms meet coverage and missing-outcome bounds for all
+four benchmarks. [Corrected summary](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fanalysis-v2%2Fsummary.json)
