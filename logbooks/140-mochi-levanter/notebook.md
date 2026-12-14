@@ -2046,3 +2046,78 @@ rejected 52 malformed inputs including foreign, missing, misplaced
 and oversized drains. A synthetic change from 192 to 256 total GPUs
 at fixed timing reduced trained tokens per GPU-hour by 25% under
 both conventions and left learner duty unchanged.
+
+## 2026-12-14 13:57 UTC · Which rollout groups could still train?
+
+**Work leased in the last three steps explains most of the observed
+gap between generated and trained tokens on these finite runs.**
+The latest lease used for training was step 17 in both attempts.
+The 95 recorded groups per run leased after that point returned
+4.06M and 3.88M response tokens. None could contribute to an update
+in these runs. This changes the interpretation of the earlier
+[87% trained share](https://github.com/marin-community/marin-logbooks/blob/c953c556460b9773238bcb4a15641f5bb2ea5106/logbooks/140-mochi-levanter/notebook.md#2026-12-14-1322-utc--generation-accounting-and-evaluation-drain).
+It says little about sustained waste away from the end of a run.
+
+### Why the lease matters
+
+Each [training call](https://github.com/marin-community/marin-logbooks/blob/7ff14c68266c911ce0313e35825d8a807ded965c/vendor/skyrl/skyrl-train/skyrl_train/rollouts/context.py#L483-L490)
+records its lease step. SkyRL [computes group age](https://github.com/marin-community/marin-logbooks/blob/7ff14c68266c911ce0313e35825d8a807ded965c/vendor/skyrl/skyrl-train/skyrl_train/trainer.py#L1827-L1831)
+as the update number minus the lease step. Subtract the minimum
+group age in each update from that update number and take the maximum
+over updates 1–20. Both runs used groups three steps old on all of
+updates 18–20. A group may span weight syncs, so individual tokens
+can have newer policy stamps than the group lease.
+
+| Recorded work over the entire attempt | Control | Top-8 |
+| --- | ---: | ---: |
+| Successful group calls | 730 | 731 |
+| Consumed group events out of 640 | 608 | 640 |
+| Generation less evaluation and trained tokens | 4,082,634 | 4,024,620 |
+| Whole response tokens in calls leased at 18–20 | 4,061,629 | 3,882,238 |
+| Late call tokens divided by the gap | 99.49% | 96.46% |
+| Two fully masked groups per run | 12,224 | 18,833 |
+| Residual after subtracting both categories | 8,781 | 123,549 |
+
+The two token counts come from different instruments. The percentage numerator
+sums complete responses on successful training calls. The gap uses
+the last observed vLLM counters and the recorded evaluation and loss
+counts. Missing calls and delayed counter snapshots limit reconciliation.
+Finelog lacks the 32 consumed dispositions for control step 18.
+FineStore still records the lease-age extrema and 1,010,140 trained
+tokens for that step. The observed late calls are a lower bound.
+The residual cannot identify another category of waste.
+
+### Intermediate and final drains
+
+| Calls active when sync finished | Control step 10 | Top-8 step 10 | Control step 20 | Top-8 step 20 |
+| --- | ---: | ---: | ---: | ---: |
+| Calls | 24 | 31 | 51 | 42 |
+| Whole response tokens | 2,031,681 | 2,051,709 | 2,555,191 | 2,447,295 |
+| Seconds from sync end to last call return | 376.11 | 419.80 | 378.31 | 406.43 |
+| Recorded drain seconds | 375.41 | 419.14 | 377.61 | 405.72 |
+
+At step 10 each observed pair of lease step and response length fits
+in the groups trained at steps 11–13, including multiplicities.
+There is no shared call ID to prove individual matches. At step 20
+every observed pending call had a lease newer than 17. The recorded
+drain starts shortly after sync. Some tokens in a pending call were
+already generated before sync. Do not add these token counts to the
+late calls above or infer the time saved by removing them.
+
+For a fixed 20-update full-batch run, the first question for the
+scheduler owner is whether to stop issuing work for batches beyond 20.
+Check rejection replacements and checkpoint continuation before doing
+so. Stopping all work before step 10 risks moving the wait to later
+updates. Neither change was made or timed here.
+
+### Reproduction
+
+The [reader](https://github.com/marin-community/marin-logbooks/blob/9da4e63d2674a776e61c0a5fb77e40554c3ea74d/logbooks/140-mochi-levanter/drain_groups.py)
+ran in the archived CPU environment with the [two commands](https://github.com/marin-community/marin-logbooks/blob/9da4e63d2674a776e61c0a5fb77e40554c3ea74d/logbooks/140-mochi-levanter/README.md#identify-completed-groups-that-could-never-train).
+FineStore and regional `cw-us-east-08a` Finelog reads matched the
+private extracts. The queries used `telemetry_v1.marinskyrl` and
+the [original time bounds](https://github.com/marin-community/marin-logbooks/blob/9da4e63d2674a776e61c0a5fb77e40554c3ea74d/logbooks/140-mochi-levanter/generation_balance.py#L16-L20).
+All seven source files governing leases, age, training and event
+accounting matched both measured source manifests. The offline reader
+rejected 13 altered inputs per arm, including duplicate calls, mixed
+executions, invalid sizes, changed ages and incomplete intermediate batches.
