@@ -227,3 +227,13 @@ Both rendered mixed runs use explicit checkpoint callbacks every 12 of 24 update
 ```bash
 uv run --no-sync python logbooks/142-mochi-refill/checkpoint.py "$MIXED/resolved-launch.yaml" 12
 ```
+
+### 2026-12-14 17:07 UTC — The first eight updates hide the next wait
+
+[Completion refill through update 8](evidence/completion-first-eight.json) trained 18.11 million loss tokens in 1,349 seconds. That is 13,429 tokens/s including the first update, or 60,944/s for updates 2–8. The first update waited 1,000 seconds. Goedel's last group committed **887 seconds** after the last other family. The next seven updates together waited 1.50 seconds. All 64 learner ranks and 128 receiving ranks verified each publication. Keep running to see the next wave. At 17:06 UTC the job had used 123.48 GB200-hours and the experiment had used 691.49 including the other live job.
+
+The Goedel quota consumed all 48 initial groups. Of 384 answers, 181 failed submission. The grader handled 202. Candidate compilation failed on 192, timed out on two and crashed on one. Seven reached verification and were rejected. One other response hit a verifier timeout. Its 24,537 positions contributed zero loss tokens. [Count proof outcomes](outcomes.py) from the grader's fixed status labels, including only the last attempt for each trained repetition. The image service worked for these tasks, though this batch contains no positive control.
+
+Goedel provided 9.54 million loss tokens with no outcome variation. Three of those tokens had nonzero advantage. The recipe can penalize a reasoning marker on a single token even when all eight rewards are zero. Overall 5.43 million tokens had nonzero advantage. Report both rates. Keep the rule, quotas and data fixed.
+
+The first rejection for age happened on update 5. At rejection the STEM group was three versions old. Its earliest open STEM slot would give it age nine. This discarded 8,176 eligible loss tokens in a group with varying rewards. The retry was ready at step 8. [Reconstruct](measure.py) the next slot from successful admissions, keeping the age at rejection distinct from age at use. The 15 local tests include filled future slots, time spent waiting for the last family alone, and the proof outcome parser.

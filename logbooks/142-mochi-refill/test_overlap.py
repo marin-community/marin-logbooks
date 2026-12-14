@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-from .outcomes import load, peak
+from .outcomes import load, peak, proof_result
 from .overlap import shared
 
 
@@ -21,6 +21,17 @@ def test_timing_boundaries():
     intervals = [(1, 1), (2, 1), (4, 2), (3, 0)]
     assert peak(intervals) == 1
     assert peak(intervals, 10) == 4
+
+
+def test_proof_evidence_only_includes_known_outcomes():
+    process = dict(exit_code=0, stderr=dict(text='log\n{"status":"accepted"}\n'))
+    row = dict(outcome=dict(status="graded"), grades=[dict(source="task_grading", score=1.0, process=process)])
+    assert proof_result(row) == "accepted"
+    process["stderr"]["text"] = '{"status":"unexpected text"}'
+    assert proof_result(row) == "unknown_status"
+    process["exit_code"] = 1
+    assert proof_result(row) == "missing_status"
+    assert proof_result(dict(outcome=dict(status="submission_failure"))) == "submission_failure"
 
 
 def test_tool_overlap_counts_setup_without_double_counting_attempts():

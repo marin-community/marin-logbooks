@@ -5,7 +5,12 @@ from collections import Counter
 
 import pytest
 
-from .measure import audit_events, publication, quantile, response_records, response_time, stratify
+from .measure import audit_events, final_gap, publication, quantile, response_records, response_time, stratify
+
+
+def test_last_commit_gap_starts_when_the_other_quotas_are_ready():
+    waits = [dict(a=4, b=30, c=20), dict(a=7, b=0, c=0), dict(a=2, b=2, c=0), dict(a=0, b=0, c=0)]
+    assert final_gap(waits) == {"a": 7, "b": 10}
 
 
 def test_age_and_loss_are_weighted_by_tokens():
@@ -30,6 +35,12 @@ def test_age_and_loss_are_weighted_by_tokens():
     assert report["f"]["groups"]["commit_to_use_s"]["p50"] == 2
     assert report["f"]["trained"]["outcomes"]["grade"] == {"graded": 8}
     assert report["all"]["trained"]["loss_tokens"] == 24
+    assert report["all"]["trained"]["nonuniform_group_tokens"] == 0
+    assert report["all"]["trained"]["nonzero_adv_tokens"] == 8
+    facts["reward"][0] = 0
+    updated = stratify(leases, list(response_records(snap, groups[2], 2)))["all"]
+    assert updated["trained"]["by_age"][1]["nonuniform_group_tokens"] == 16
+    assert updated["groups"]["statuses"]["consumed"]["nonuniform_group_tokens"] == 24
     assert report["all"]["trained"]["clip_fraction"] == 1 / 3
     assert report["f/1-1024"]["trained"]["by_age"][1]["n"] == 16
     assert quantile(Counter({0: 950, 9: 50}), 0.95) == 0
@@ -59,7 +70,29 @@ def test_retry_and_unusable_groups():
     leases, *_ = audit_events([dict(events=events, active=[], ready=[])], {"f": 1}, 1, 0)
     report = stratify(leases, [])["f/unknown"]["groups"]["statuses"]
     assert report["stale"]["known_loss_groups"] == 0
+    assert report["stale"]["expiry"]["next_attempt"] == {"missing": 1}
     assert report["missing"]["committed_retries"] == report["missing"]["internal_retries"] == 1
+
+
+def test_ready_groups_can_fill_the_next_open_slot_before_expiry():
+    events = [("published", 0, 1), ("lease", 0, 1, "slow", "f", 1), ("published", 1, 2)]
+    times = [(1, 2, 0)] * 8
+    for step in (2, 3):
+        key = str(step)
+        events.extend(
+            [
+                ("lease", 1, 2, key, "f", step),
+                ("commit", 2, 2, key, key, 8, times, None),
+                ("accept", 2, 2, key, step),
+            ]
+        )
+    events += [("commit", 3, 2, "slow", "x", 8, times, None), ("dispose", 3, 2, "slow", "stale", 2)]
+    snapshot = dict(events=events, active=[], ready=["2", "3"])
+    leases, *_ = audit_events([snapshot], {"f": 1}, 3, 2)
+    assert leases["slow"].age_at_rejection == 1
+    assert leases["slow"].age_for_open_slot == 3
+    with pytest.raises(AssertionError):
+        audit_events([snapshot], {"f": 1}, 3, 3)
 
 
 def test_verify_fanout():

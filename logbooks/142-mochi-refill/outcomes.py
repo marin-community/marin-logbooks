@@ -14,6 +14,46 @@ from finestore.reader import ReadView
 from finestore.rl.rollouts import ROLLOUT_ATTEMPTS_TABLE
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
+PROOF_RESULTS = {
+    "empty_proof",
+    "proof_too_long",
+    "reply_too_long",
+    "compile_timeout",
+    "compile_failed",
+    "compile_crashed",
+    "export_timeout",
+    "export_crashed",
+    "export_rejected",
+    "proof_data_missing_or_unreadable",
+    "cleanup_timeout",
+    "verify_timeout",
+    "accepted",
+    "rejected",
+}
+
+
+def proof_result(row):
+    """Retain only fixed labels emitted by lean_grade.py. Never return a grader stream."""
+    if row["outcome"]["status"] != "graded":
+        return row["outcome"]["status"]
+    for grade in row["grades"]:
+        process = grade["process"] or {}
+        if grade["source"] != "task_grading" or process.get("exit_code") != 0:
+            continue
+        for line in reversed((process.get("stderr") or {}).get("text", "").splitlines()):
+            try:
+                detail = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(detail, dict) or "status" not in detail:
+                continue
+            label = detail["status"]
+            if isinstance(label, str) and label in PROOF_RESULTS:
+                assert grade["score"] == (1.0 if label == "accepted" else 0.0)
+                return label
+            return "unknown_status"
+    return "missing_status"
+
 
 def peak(intervals, pad=0):
     """Simultaneous intervals ending at the recorded completion times. Count a tie as a release first."""
@@ -93,6 +133,7 @@ def report(launch: Path, trace: Path, steps: int, commit: str | None = None):
         "repetition_index",
         "retry_index",
         "outcome",
+        "grades",
         "stop_reason",
         "failure",
         "finished_at_ms",
@@ -132,6 +173,9 @@ def report(launch: Path, trace: Path, steps: int, commit: str | None = None):
         "through_update": steps,
         "responses": len(latest),
         "retries_of_consumed": retries,
+        "consumed_proofs": Counter(
+            proof_result(row) for (group, _), row in latest.items() if families[group] == "goedel"
+        ),
         "all_training": load(rows, families),
         "fields": ["family", "status", "stop", "category", "exception", "cause", "operation", "responses"],
         "counts": [[*key, value] for key, value in sorted(counts.items())],

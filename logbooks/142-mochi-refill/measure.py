@@ -68,6 +68,9 @@ class Lease:
     disposition: str | None = None
     left: float | None = None
     retry: bool = False
+    regenerated: "Lease | None" = None
+    age_at_rejection: int | None = None
+    age_for_open_slot: int | None = None
 
     @property
     def result(self):
@@ -85,6 +88,7 @@ def audit_events(snapshots: list, quotas: dict, window: int, limit: int):
     published = {}
     training = defaultdict(dict)
     previous = {}
+    admitted = Counter()
     for snapshot in snapshots:
         for kind, time, version, *args in snapshot["events"]:
             if kind == "published":
@@ -114,6 +118,9 @@ def audit_events(snapshots: list, quotas: dict, window: int, limit: int):
                 # trainer's exhausted-retry count. Count only retries that eventually committed.
                 earlier = previous.get(group.uid)
                 group.retry = earlier is not None and earlier.result == "stale" and not earlier.retry
+                if group.retry:
+                    assert earlier.family == group.family
+                    earlier.regenerated = group
                 previous[group.uid] = group
                 assert len(group.timing) == SAMPLES
                 if group.facts:
@@ -122,6 +129,8 @@ def audit_events(snapshots: list, quotas: dict, window: int, limit: int):
                 assert group.accepted is None and group.commit is not None
                 (group.accepted,) = args
                 assert 0 <= group.accepted - group.version <= limit
+                admitted[group.family, group.accepted] += 1
+                assert admitted[group.family, group.accepted] <= quotas[group.family]
             elif kind == "dispose":
                 assert group.disposition is None and group.commit is not None
                 group.disposition, target = args
@@ -133,6 +142,15 @@ def audit_events(snapshots: list, quotas: dict, window: int, limit: int):
                     training[target][group.uid] = group
                 else:
                     assert group.accepted is None
+                    if group.result == "stale":
+                        # The rejection logs the first open batch across families. Reconstruct
+                        # the first batch with space for this family at that point in time.
+                        assert target in (version, version + 1)
+                        while admitted[group.family, target] == quotas[group.family]:
+                            target += 1
+                        group.age_at_rejection = version - group.version
+                        group.age_for_open_slot = target - group.version
+                        assert group.age_for_open_slot > limit
             else:
                 raise ValueError(f"Unknown event {kind}")
         assert {k for k, g in leases.items() if g.result == "active"} == set(snapshot["active"])
@@ -160,6 +178,7 @@ def response_records(snapshot, groups, step):
             lease_age=step - lease.version,
             length=row["length"],
             reward=facts["reward"][index],
+            nonuniform=len(set(facts["reward"])) > 1,
             attempted=facts["graded"][index],
             outcome=lease.outcomes[index] if lease.outcomes else None,
             stamps=facts["stamped"][index],
@@ -190,15 +209,20 @@ def training_summary(rows):
                 zip(("n", "capped", "clipped", "log_ratio", "abs_log_ratio", "nonzero_adv"), cells, strict=True)
             )
             ages[age] += values["n"]
+            values["nonuniform_group_tokens"] = values["n"] if row["nonuniform"] else 0
             totals.update(values)
             by_age[age].update(values)
     n = ages.total()
     assert n == totals["n"]
+    errors = [r for r in rows if r["outcome"] and r["outcome"][0] not in {"graded", "submission_failure"}]
     lengths = [r["length"] for r in rows]
     return dict(
         responses=len(rows),
         non_skipped=sum(r["attempted"] for r in rows),
         outcomes=outcomes(r["outcome"] for r in rows),
+        error_rows=len(errors),
+        error_positions=sum(r["length"] for r in errors),
+        error_loss_tokens=sum(cells[0] for r in errors for cells in r["bins"].values()),
         reward_sum=sum(r["reward"] for r in rows),
         response_positions=sum(lengths),
         masked_positions=sum(lengths) - n,
@@ -214,6 +238,7 @@ def training_summary(rows):
         mean_log_ratio=fraction(totals["log_ratio"], n),
         mean_abs_log_ratio=fraction(totals["abs_log_ratio"], n),
         nonzero_adv_tokens=totals["nonzero_adv"],
+        nonuniform_group_tokens=totals["nonuniform_group_tokens"],
         by_age=dict(sorted(by_age.items())),
     )
 
@@ -237,9 +262,18 @@ def group_summary(groups):
             skipped=sum(not x for g in valid for x in g.facts["graded"]),
             outcomes=outcomes(r for g in part for r in g.outcomes or ()),
             nonuniform_rewards=sum(len(set(g.facts["reward"])) > 1 for g in valid),
+            nonuniform_group_tokens=sum(sum(g.facts["loss"]) for g in valid if len(set(g.facts["reward"])) > 1),
             committed_retries=sum(g.retry for g in part),
             internal_retries=sum(r for g in part for _, _, r in g.timing or ()),
         )
+        if status == "stale":
+            stages[status]["expiry"] = dict(
+                age_when_rejected=Counter(g.age_at_rejection for g in part),
+                age_at_first_open_slot=Counter(g.age_for_open_slot for g in part),
+                next_attempt=Counter(
+                    g.regenerated.result if g.regenerated else "exhausted" if g.retry else "unconfirmed" for g in part
+                ),
+            )
     return dict(
         issued=len(groups),
         finished=len(finished),
@@ -362,6 +396,16 @@ def update(step, metrics, rows, receivers, group_map, published):
     )
 
 
+def final_gap(waits):
+    """Time between the last two families' final consumed commits, measured from publication."""
+    gaps = Counter()
+    for lags in waits:
+        (_, previous), (name, last) = sorted(lags.items(), key=lambda kv: kv[1])[-2:]
+        if last > previous:
+            gaps[name] += last - previous
+    return gaps
+
+
 def throughput(steps):
     if not steps:
         return None
@@ -390,6 +434,7 @@ def throughput(steps):
         drain_s=total("drain"),
         exhausted=total("exhausted"),
         last_family=Counter(s["last_family"] or "ready" for s in steps),
+        final_commit_gap_s=final_gap(s["family_wait"] for s in steps),
         family_wait_s={f: sum(s["family_wait"][f] for s in steps) for f in sorted(steps[0]["family_wait"])},
         mean_running=mean([s["running"] for s in steps]) if all(s["running"] is not None for s in steps) else None,
     )
