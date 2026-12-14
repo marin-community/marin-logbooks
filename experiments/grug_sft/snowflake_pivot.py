@@ -73,7 +73,6 @@ PIVOT_COMPONENT = "pivot/teacher-trajectories"
 PIVOT_URL = "s3://marin-us-east-02a/experiments/pivot-sft/2026-12-04/pivot.jsonl"
 # Mixture weights are normalized and truncated to whole counts per block, with the remainder given to the
 # largest component. This offset keeps every other component's product just above its whole count.
-COUNT_EPSILON = 1e-6
 
 
 class Arm(StrEnum):
@@ -189,19 +188,17 @@ def baseline_counts(
 
 
 def exact_weights(counts: dict[str, int]) -> dict[str, float]:
-    """Weights that Levanter's mixture turns into exactly ``counts`` draws per block."""
+    """Weights that Levanter's mixture turns into exactly ``counts`` draws per block.
+
+    Levanter keeps an allocation that lands on a whole number, so each component's count over the block is its weight.
+    """
     block_size = sum(counts.values())
-    largest = max(counts, key=counts.__getitem__)
-    weights = {name: count + COUNT_EPSILON for name, count in counts.items()}
-    weights[largest] = counts[largest] - COUNT_EPSILON * (len(counts) - 1)
+    weights = {name: count / block_size for name, count in counts.items()}
     # Mirror MixtureDataset._compute_expected_counts_per_block.
-    names = list(weights)
-    total = sum(weights.values())
-    planned = np.zeros(len(names), dtype=np.int32)
-    for index, name in enumerate(names):
-        planned[index] = weights[name] / total * block_size
-    planned[np.argmax(planned)] += block_size - planned.sum()
-    if dict(zip(names, planned.tolist(), strict=True)) != counts:
+    expected = np.array([weight * block_size for weight in weights.values()])
+    nearest = np.rint(expected)
+    reproduced = dict(zip(weights, nearest.astype(int).tolist(), strict=True))
+    if not np.allclose(expected, nearest, rtol=0, atol=1e-9) or reproduced != counts:
         raise ValueError("Mixture rounding does not reproduce the planned per-component counts")
     return weights
 
