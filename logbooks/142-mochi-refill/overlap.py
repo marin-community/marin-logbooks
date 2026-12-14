@@ -14,7 +14,7 @@ import yaml
 from .measure import audit_events, pct, read
 
 
-def selected(root, steps):
+def audited_groups(root, steps):
     config = yaml.safe_load((root / "resolved.yaml").read_bytes())["config"]
     data = config["inputs"]["train_data"]
     identity = [(d["identity"], d["uri"], d["relative_path"]) for d in data]
@@ -25,17 +25,22 @@ def selected(root, steps):
         drain = root / "trace" / f"drain-{i}.json"
         if drain.is_file():
             snapshots.append(read(drain))
-    _, groups, _, _ = audit_events(
+    _, groups, published, _ = audit_events(
         snapshots, buf["groups_per_family"], buf["dispatch_batches"], buf["max_staleness_steps"]
     )
     assert sorted(groups) == list(range(1, steps + 1))
+    return (identity, config["run"]["seed"], buf["groups_per_family"]), groups, published
+
+
+def selected(root, steps):
+    inputs, groups, _ = audited_groups(root, steps)
     by_family = defaultdict(dict)
     for i, batch in groups.items():
         for uid, g in batch.items():
             # Dataset UIDs are row indices. These short comparisons never repeat a training row.
             assert uid not in by_family[g.family]
             by_family[g.family][uid] = (i, g.positions)
-    return (identity, config["run"]["seed"], buf["groups_per_family"]), by_family
+    return inputs, by_family
 
 
 def shared(a, b):
