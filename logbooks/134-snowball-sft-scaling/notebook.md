@@ -2697,3 +2697,21 @@ had 606 length and 394 stop finishes across 1,000 graded items.
 Its recorded rubric scores include 267 positives, 500 negatives
 and 233 zeros, with an unweighted mean of −4.18%. The reported
 stratified score clamps the negative aggregate to zero.
+
+The coordinator registration `4f2a8b4b61d760b8ed71a380056f2f07`
+preceded all three v4 roots. Iris accepted the base at 19:19:15 UTC,
+SFT at 19:19:20, and the scorer at 19:19:33, all BATCH in cw-rno2a
+without a deadline. The source revision is
+`eac3c1b4aafeb2aa5f66425c355405333dc94b99`. The registered commands were
+`bash logbooks/134-snowball-sft-scaling/launch.sh phase2-evaluate base`,
+`bash logbooks/134-snowball-sft-scaling/launch.sh phase2-evaluate sft`,
+and `bash logbooks/134-snowball-sft-scaling/launch.sh phase2-score`.
+Both EOS preflights returned 128009 at 19:26 UTC. By 19:27:53 UTC,
+each broker had returned multiple HTTP 200 completions on ordinary
+Harbor traffic through the new route. The paired score awaits valid
+verdicts.
+
+The lane's 51 targeted tests passed. The shared change is open in
+[marin #13446](https://github.com/marin-community/marin/pull/13446),
+where all 49 Harbor runner tests passed. The ten failures in the
+standalone macOS runtime suite also reproduced on clean main.
