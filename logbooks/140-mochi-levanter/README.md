@@ -1342,3 +1342,22 @@ For the offline placement screen, run
 in the book directory. Keep the sampled rows private. Repeat from cache by
 omitting the bank argument. The script verifies the manifests and route
 slices and reports aggregate estimates.
+
+### Isolate the vLLM wheel for the EP16 client sweep
+
+Prepare the [two-window probe](#compare-capacity-after-the-initial-requests-finish) and then apply the two overlays below. Use plain TP1 on GB200. This variant gets its vLLM wheel from the SkyRL lock, installs it in a fresh task directory with uv caching disabled, and leaves bootstrap packages in place. Each host needs network access to the [228 MB ARM release](https://github.com/marin-community/vllm/releases/tag/marin-vllm-gpu-20261124-36cef9c0caf3). The install has a 180-second timeout inside the existing job deadline.
+
+```bash
+git apply "$book/capacity-ports.patch"
+echo "e9063001f80e21b65a730f414de97f07baadde95ef454a3d39c0005d02155c9b  $book/capacity-private-vllm.patch" | shasum -a 256 -c -
+git apply --check "$book/capacity-private-vllm.patch"
+git apply "$book/capacity-private-vllm.patch"
+export PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:$PWD:${PYTHONPATH:-}"
+UV_OFFLINE=1 python -B -m logbooks.140-mochi-levanter.validate_private_vllm
+python -B -m logbooks.140-mochi-levanter.validate_actions
+python -B -m logbooks.140-mochi-levanter.validate_knee
+```
+
+The local integrity test deliberately rejects one incorrect wheel digest. On GPU, require a before and after `VLLM_AUDIT` and a successful `VLLM_PIN` on each of four hosts. The latter requires a private import location, an exact wheel version and both original file digests. Capture any discrepancy in the before record. HTTP uses loopback port 25000 plus the two-digit run number. Rendezvous uses 24000 plus twice that number and the next port.
+
+Use the existing 3000-second batch procedure for each stage, with a fresh run number, zero retries and one engine. Review the final receipt and both jobs' terminal states before advancing from 256 to 384, and from 384 to 512. Compare against the preceding late-window rate with a similar fraction of active capped requests. Stop if the rate plateaus or declines, the queue builds, any preemption occurs or KV memory or deadline headroom becomes insufficient. Check the next estimated drain against 950 seconds and the time through the second window against 1845 seconds from coordinator entry, including setup. The drain estimate can be scaled by the ratio of client counts as a conservative screen at unchanged aggregate throughput.

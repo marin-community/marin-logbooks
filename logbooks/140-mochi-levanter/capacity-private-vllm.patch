@@ -1,0 +1,305 @@
+--- a/logbooks/140-mochi-levanter/capacity_plan.py
++++ b/logbooks/140-mochi-levanter/capacity_plan.py
+@@ -13,6 +13,10 @@
+ KNEE_PARENT_CAP = 3000
+ # Deadline starts at Python parent entry. Reserve time for parent setup and post-worker cleanup.
+ SETTLE_RESERVE = 35
++
++
++def capacity_port(run):
++    return 25000 + int(run)
+
+
+ def measurement_budget(window):
+--- a/logbooks/140-mochi-levanter/capacity_worker.py
++++ b/logbooks/140-mochi-levanter/capacity_worker.py
+@@ -15,8 +15,8 @@
+
+ import aiohttp
+ import numpy as np
++from rigging.filesystem.storage_path import StoragePath
+ from skyrl_train.trajectory_runners.routed_experts import decode_routed_experts
+-from rigging.filesystem.storage_path import StoragePath
+
+ from .capacity_metrics import (
+     BLOCKS,
+@@ -28,8 +28,8 @@
+     parse,
+     summarize_arm,
+ )
+-from .capacity_plan import ARMS, KNEE_WINDOWS, WINDOWS, Schedule
+-from .decode_worker import ENDPOINT, compare, save
++from .capacity_plan import ARMS, KNEE_WINDOWS, WINDOWS, Schedule, capacity_port
++from .decode_worker import compare, save
+
+ ORDER_SEED = 20261214
+ HTTP_SEED = 3000
+@@ -349,7 +349,9 @@
+         schedule = Schedule.from_remaining(time.monotonic(), deadline - time.time(), window)
+         print("ADMISSION_BUDGET", round(schedule.stop_admissions - time.monotonic()), flush=True)
+         async with (
+-            aiohttp.ClientSession(base_url=ENDPOINT, **session_options(window)) as client,
++            aiohttp.ClientSession(
++                base_url=f"http://127.0.0.1:{capacity_port(run_id)}", **session_options(window)
++            ) as client,
+             asyncio.timeout_at(schedule.finish_measurement),
+         ):
+             report = await measure(
+--- a/logbooks/140-mochi-levanter/diagnostic_worker.py
++++ b/logbooks/140-mochi-levanter/diagnostic_worker.py
+@@ -27,7 +27,7 @@
+ )
+ from rigging.filesystem.storage_path import StoragePath
+
+-from .capacity_plan import WINDOWS, Schedule
++from .capacity_plan import WINDOWS, Schedule, capacity_port
+ from .capacity_worker import run as run_capacity
+ from .decode_plan import ARMS
+ from .decode_worker import ENDPOINT, command, compare, counters, position_rates, request, save, summarize
+@@ -165,6 +165,13 @@
+             if launch.is_leader:
+                 with socket.socket() as probe:
+                     probe.bind(("", port))
++        if not tree:
++            port = capacity_port(run)
++            args[args.index("--port") + 1] = str(port)
++            if launch.is_leader:
++                with socket.socket() as probe:
++                    probe.bind(("127.0.0.1", port))
++            print("LOOPBACK", port, flush=True)
+         print("LAUNCH", arm, launch.task_index, "rendezvous", base, base + 1, flush=True)
+         proc = subprocess.Popen(args, env=env, start_new_session=True)
+
+--- a/logbooks/140-mochi-levanter/serve_decode.sh
++++ b/logbooks/140-mochi-levanter/serve_decode.sh
+@@ -6,19 +6,11 @@
+ export RUNAI_STREAMER_NO_BOTO3_SESSION=0 RUNAI_STREAMER_S3_REQUEST_TIMEOUT_MS=10000 RUNAI_STREAMER_LOG_TO_STDERR=1
+ export VLLM_USE_V2_MODEL_RUNNER=1 VLLM_USE_NCCL_SYMM_MEM=1
+ export VLLM_WORKER_MULTIPROC_METHOD=spawn
+-if [[ "$1" == 2 ]]; then
+-  export PYTHONPATH="$(dirname "$0")/tp2_overlay:${PYTHONPATH:-}"
+-fi
++[[ "$1" == 1 ]] || { echo 'Expected TP1 for this capacity probe' >&2; exit 2; }
+ shift
+-python - <<'PY'
+-import hashlib
+-import importlib.metadata
+-v=importlib.metadata.distribution("vllm")
+-assert "36cef9c0caf3" in v.version, v.version
+-p=v.locate_file("vllm/model_executor/models/grugmoe.py")
+-assert hashlib.sha256(p.read_bytes()).hexdigest()=="b3c4562e628a55e8721b7f9ab9727bc4686c2d66f3f4e8b2ae016b04803b1b2f"
+-completion=v.locate_file("vllm/entrypoints/openai/completion/serving.py")
+-assert hashlib.sha256(completion.read_bytes()).hexdigest()=="75d05ddddf303734a078a3e42fcb173fef58ea56da09bc0b5c7525cb9bbbf527"
+-print("VLLM_PIN",v.version,flush=True)
+-PY
+-exec vllm serve "$@"
++target=$(mktemp -d "$PWD/.decode-vllm.XXXXXXXX")
++audit="$(dirname "$0")/private_vllm.py"
++python -P -B "$audit" before "$target"
++export PYTHONPATH="$target:${PYTHONPATH:-}"
++python -P -B "$audit" after "$target"
++exec python -P -B "$target/bin/vllm" serve "$@"
+--- /dev/null
++++ b/logbooks/140-mochi-levanter/private_vllm.py
+@@ -0,0 +1,103 @@
++# Copyright The Marin Authors
++# SPDX-License-Identifier: Apache-2.0
++
++"""Install the locked GB200 wheel into an empty task directory before serving."""
++
++import hashlib
++import importlib.metadata
++import importlib.util
++import json
++import subprocess
++import sys
++import tomllib
++from pathlib import Path
++
++VERSION = "0.0.0.dev20261124+marin.36cef9c0caf3.cu132"
++WHEEL_HASH = "sha256:cb6d912d4f84ebf0e085b121041ac321d445cc052a8d20f538dfbee86c3a29c7"
++WHEEL_URL = (
++    "https://github.com/marin-community/vllm/releases/download/marin-vllm-gpu-20261124-36cef9c0caf3/"
++    f"vllm-{VERSION}-cp38-abi3-manylinux_2_28_aarch64.whl"
++)
++PINS = {
++    "model_executor/models/grugmoe.py": "b3c4562e628a55e8721b7f9ab9727bc4686c2d66f3f4e8b2ae016b04803b1b2f",
++    "entrypoints/openai/completion/serving.py": "75d05ddddf303734a078a3e42fcb173fef58ea56da09bc0b5c7525cb9bbbf527",
++}
++
++
++def requirement(lock):
++    with lock.open("rb") as handle:
++        packages = tomllib.load(handle)["package"]
++    (wheel,) = [
++        w
++        for package in packages
++        if package["name"] == "vllm" and package["version"] == VERSION
++        for w in package["wheels"]
++        if w["url"].endswith("manylinux_2_28_aarch64.whl")
++    ]
++    if wheel["hash"] != WHEEL_HASH or wheel["url"] != WHEEL_URL:
++        raise ValueError("Unexpected vLLM lock entry")
++    return f"vllm @ {wheel['url']} --hash={WHEEL_HASH}\n"
++
++
++def install(target, spec):
++    if target.is_symlink() or any(target.iterdir()):
++        raise ValueError("Expected an empty task-local directory")
++    subprocess.run(
++        [
++            "uv",
++            "pip",
++            "install",
++            "--no-config",
++            "--no-cache",
++            "--no-index",
++            "--no-deps",
++            "--require-hashes",
++            "--python",
++            sys.executable,
++            "--target",
++            str(target),
++            "--link-mode",
++            "copy",
++            "-r",
++            "-",
++        ],
++        input=spec,
++        text=True,
++        check=True,
++        timeout=180,
++    )
++
++
++def inspect_install(stage, target):
++    # Inspect without importing any code from the old vLLM installation.
++    dist = importlib.metadata.distribution("vllm")
++    package = dist.locate_file("vllm")
++    spec = importlib.util.find_spec("vllm")
++    hashes = {}
++    for name in PINS:
++        path = package / name
++        hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
++    local = target.resolve() / "vllm"
++    isolated = (
++        spec is not None
++        and spec.origin is not None
++        and Path(spec.origin).resolve() == local / "__init__.py"
++        and all((package / name).resolve() == local / name for name in PINS)
++        and (target / "bin/vllm").is_file()
++        and (target / "bin/vllm").resolve() == local.parent / "bin/vllm"
++    )
++    print("VLLM_AUDIT", json.dumps(dict(stage=stage, version=dist.version, hashes=hashes, private=isolated)), flush=True)
++    if stage == "after":
++        if not isolated or dist.version != VERSION or hashes != PINS:
++            raise RuntimeError("Private vLLM import path, version or file hashes did not match")
++        print("VLLM_PIN", dist.version, WHEEL_HASH, flush=True)
++
++
++if __name__ == "__main__":
++    phase, directory = sys.argv[1:]
++    destination = Path(directory)
++    if phase not in ("before", "after"):
++        raise ValueError("Unknown phase")
++    inspect_install(phase, destination)
++    if phase == "before":
++        install(destination, requirement(Path("vendor/skyrl/uv.lock")))
+--- /dev/null
++++ b/logbooks/140-mochi-levanter/validate_private_vllm.py
+@@ -0,0 +1,95 @@
++# Copyright The Marin Authors
++# SPDX-License-Identifier: Apache-2.0
++
++"""CPU-only integrity checks with a synthetic local wheel. No network or model access."""
++
++import hashlib
++import os
++import subprocess
++import sys
++import tempfile
++import zipfile
++from pathlib import Path
++
++from .private_vllm import PINS, VERSION, install, requirement
++
++ENTRY = Path(__file__).with_name("private_vllm.py")
++
++
++def build(directory):
++    dist = f"vllm-{VERSION}.dist-info"
++    wheel = directory / f"vllm-{VERSION}-py3-none-any.whl"
++    files = {
++        f"{dist}/METADATA": f"Metadata-Version: 2.1\nName: vllm\nVersion: {VERSION}\n",
++        f"{dist}/WHEEL": "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
++        f"{dist}/entry_points.txt": "[console_scripts]\nvllm = vllm:main\n",
++        "vllm/__init__.py": "def main(): print('private entry point')\n",
++        **{f"vllm/{name}": "# expected\n" for name in PINS},
++    }
++    files[f"{dist}/RECORD"] = "".join(f"{key},,\n" for key in [*files, f"{dist}/RECORD"])
++    with zipfile.ZipFile(wheel, "w") as archive:
++        for name, content in files.items():
++            archive.writestr(name, content)
++    digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
++    return f"vllm @ {wheel.as_uri()} --hash=sha256:{digest}\n"
++
++
++def exercise(root):
++    original, target, corrupt = (root / key for key in ("old", "private", "corrupt"))
++    for directory in (original, target, corrupt):
++        directory.mkdir()
++    spec = build(root)
++    try:
++        install(corrupt, spec.split("--hash")[0] + "--hash=sha256:" + "0" * 64 + "\n")
++    except subprocess.CalledProcessError:
++        pass
++    else:
++        raise AssertionError("Wheel digest mismatch accepted")
++    install(original, spec)
++    old_model = original / "vllm/model_executor/models/grugmoe.py"
++    old_model.write_text("# differs\n")
++    install(target, spec)
++
++    def audit(paths, phase="after"):
++        code = (
++            "import sys,runpy,hashlib,pathlib;"
++            "pin=runpy.run_path(sys.argv[1]);"
++            "pin['PINS'].update(dict.fromkeys(pin['PINS'], hashlib.sha256(b'# expected\\n').hexdigest()));"
++            "pin['inspect_install'](sys.argv[2],pathlib.Path(sys.argv[3]))"
++        )
++        return subprocess.run(
++            [sys.executable, "-P", "-B", "-c", code, str(ENTRY), phase, str(target)],
++            env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, paths))},
++            text=True,
++            capture_output=True,
++            check=False,
++        )
++
++    stale = audit([original], "before")
++    assert stale.returncode == 0 and hashlib.sha256(old_model.read_bytes()).hexdigest() in stale.stdout
++    fresh = audit([target, original])
++    assert fresh.returncode == 0 and "VLLM_PIN" in fresh.stdout, fresh.stderr
++    old_model.write_text("# expected\n")
++    shadow = audit([original, target])
++    old_model.write_text("# differs\n")
++    assert shadow.returncode != 0 and "VLLM_PIN" not in shadow.stdout
++    pilot = subprocess.check_output(
++        [sys.executable, "-P", "-B", str(target / "bin/vllm"), "serve"],
++        env={**os.environ, "PYTHONPATH": os.pathsep.join((str(target), str(original)))},
++        text=True,
++    )
++    assert pilot.strip() == "private entry point"
++    for name in PINS:
++        path = target / "vllm" / name
++        path.write_text("# differs\n")
++        altered = audit([target, original])
++        assert altered.returncode != 0 and "VLLM_PIN" not in altered.stdout
++        path.write_text("# expected\n")
++    assert old_model.read_text() == "# differs\n"
++
++
++if __name__ == "__main__":
++    requirement(Path("vendor/skyrl/uv.lock"))
++    with tempfile.TemporaryDirectory() as temporary:
++        exercise(Path(temporary))
++    print("Private entry point passed, old package unchanged, shadowed imports and bad wheel/model/API hashes rejected")
