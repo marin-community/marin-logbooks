@@ -1919,3 +1919,70 @@ The aggregates cannot establish which batches were leased or the effect
 of a scheduling change. These three files matched both
 [measured source manifests](https://github.com/marin-community/marin-logbooks/blob/d644eb7c2dfa6dd6a949b7e15f2e00b37a558177/logbooks/140-mochi-levanter/notebook.md#source-identities)
 byte for byte. The 20-update balances do not predict a longer run.
+
+## 2026-12-14 13:33 UTC · HTTP capture results
+
+The [coordinator](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-routes-capacity-1214-05)
+and [GPU worker](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-routes-capacity-1214-05%2Fcapacity-tp1-05)
+both succeeded. On one 16-GB200 engine at 192 clients, the
+[HTTP capture protocol](https://github.com/marin-community/marin-logbooks/blob/ac2fb79270a260cad190d3c85c020cb85e0b9cbf/logbooks/140-mochi-levanter/README.md#measure-http-capacity-with-full-routes-and-sampled-scores)
+sustained **5,602.955 generated tokens/s**. The
+[plain run](https://github.com/marin-community/marin-logbooks/blob/01492563cc511a407cbfd32413497c0df15748d0/logbooks/140-mochi-levanter/notebook.md#2026-12-14-1228-utc--192-client-serving-sensitivity)
+measured 5,478.027. The 2.28% difference describes one short window per
+configuration. It cannot establish whether capturing routes and scores
+changes serving speed.
+
+| Metric | Plain 04 | Capture 05 |
+| --- | ---: | ---: |
+| Measured seconds | 127.206 | 123.156 |
+| Measured generated tokens | 696,837 | 690,039 |
+| Mean active requests | 191.92 | 191.74 |
+| Mean active slots at 16,384 tokens | 55.45% | 55.42% |
+| Peak KV fraction | 15.99% | 16.12% |
+| Requests through drain | 549 | 547 |
+| Generated tokens through drain | 2,915,879 | 2,907,552 |
+| Errors / preemptions | 0 / 0 | 0 / 0 |
+
+Run 05's four successive blocks produced 5,403, 5,712, 5,676 and
+5,633 tokens/s. The 134 completed requests in the window accounted for
+318,361 tokens. Unreturned output rose from 495,072 to 866,750 tokens,
+reconciling the 690,039-token counter delta. Replacement prefills
+consumed 104,189 tokens. The 137.80-second lead-in and 419.18-second
+final drain were outside the window. Both arms used the same cyclic
+tape. In both, active cap-length requests rose from 91 to 120 of 192.
+The service mix was still changing.
+
+By the end of the drain the client had verified all 547 responses and
+2,907,552 sampled action scores with corresponding route rows. Its
+checks cover score and token alignment, finite values, shape, range
+and uniqueness of expert IDs at prediction positions. It did not
+recompute log probabilities or compare expert choices against a
+reference router. The probe omitted Ray transport, training, policy
+updates and rollout scheduling.
+
+### Sensitivity at twelve replicas
+
+With 64 learner and 192 inference GPUs, twelve replicas at this load
+require **2,304 concurrent clients** versus 1,024 today. Assuming
+linear scaling, the original 19 warm control updates, generation
+paused during sync, and 90% of emitted tokens contributing to loss,
+the model projects 51.23% learner duty. A 25% longer sync shifts the
+projection to 49.01%. The useful fractions required to reach 50%
+would be 87.37% and 92.33%, respectively. This convention excludes
+the entire evaluation interval, including the rollout drain.
+
+The [historical 87.23% control ratio](https://github.com/marin-community/marin-logbooks/blob/c953c556460b9773238bcb4a15641f5bb2ea5106/logbooks/140-mochi-levanter/notebook.md#2026-12-14-1322-utc--generation-accounting-and-evaluation-drain)
+includes startup and end effects over a finite 20-update attempt.
+It compares trained tokens with observed generation after subtracting
+evaluation responses. It cannot supply a stationary useful fraction
+for this projection. Four-rack duty and learning remain unmeasured.
+
+### Receipt checks
+
+The [checker](https://github.com/marin-community/marin-logbooks/blob/01492563cc511a407cbfd32413497c0df15748d0/logbooks/140-mochi-levanter/check_routes.py)
+and [offline procedure](https://github.com/marin-community/marin-logbooks/blob/01492563cc511a407cbfd32413497c0df15748d0/logbooks/140-mochi-levanter/README.md#check-the-http-route-receipts)
+pin both private receipts. Run 05 SHA-256 was
+`e0ca993b43dc280787052c26ecda635660bb8e381676d082c30b6cf88c376246`.
+The original checker and the archived reader agreed on both rates.
+Independent calculations reproduced all six duty projections. The
+reader rejected eight corruptions and a mismatched digest.
