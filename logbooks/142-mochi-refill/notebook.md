@@ -37,3 +37,72 @@ In [the full-batch run](https://github.com/marin-community/marin-logbooks/blob/3
 The objective and its tests match between the integration and score centering branches. Use the integrated copy. Keep compiled vLLM, plain decoding, routed expert replay and SFT step 400407. Start on the six single-turn families. Add CalibForge before judging feasibility at 128 groups with 36 inference engines.
 
 Replay historical response times on CPU. In parallel, check packing, memory and warm update time on a single learner rack with saved 128 × 8 inputs. These checks cannot establish learning or live scheduler performance.
+
+### 2026-12-14 14:44 UTC — 128 × 8 fits on one learner rack
+
+The [learner replay](evidence/learner.json) on 64 GB200s trained 21,413,330 loss tokens in 159.25 seconds across warm updates 2–4, or **134,466 loss tokens/s**. Including input reads and compilation gives 79,880 loss tokens/s for the same three updates. The benchmark's own rate counts all nonpadding tokens. Each saved batch held 128 prompts × 8 responses. The learner packed these 1,024 sequences into 32 rows of 262,144 tokens. Peak device memory was 110.96 GiB. No expert assignments dropped.
+
+| Update | Saved batch | Loss tokens | Read s | Compile s | Train s |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 2 | 7,006,444 | 30.84 | 33.35 | 71.00 |
+| 2 | 3 | 7,203,443 | 46.47 | 0.01 | 55.03 |
+| 3 | 2 | 7,006,444 | 30.60 | 0.01 | 52.81 |
+| 4 | 3 | 7,203,443 | 31.74 | 0.01 | 51.40 |
+
+Use [source b9d49cd](https://github.com/marin-community/marin-logbooks/tree/b9d49cd676f965ace2dbbfbc7e66aa4e83a4cf9d) and the [benchmark launcher](../../experiments/post_training/mochi_levanter/README.md). The [Iris coordinator](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-replay-1214a) was `/romain/da9-mochi-replay-1214a` on `marin` targeting `cw-us-east-08a`, interactive priority, 16 hosts with four GPUs each, no retries. The GPU job was `grug-train-mochi-levanter-replay-ppo-2026.12.14.91401`. Its 16 task attempts took 7,588.912 host-seconds in total, including setup. **8.43 allocated GB200-hours** so far. Planning and local checks used CPU only.
+
+```bash
+python -m experiments.post_training.mochi_levanter.benchmark --workload replay \
+  --objective ppo --replay-passes 2 --context-parallel 16 --microbatch-rows 4 \
+  --bank-root "$BANK" --version 2026.12.14.91401 --run
+```
+
+The [saved inputs](https://wandb.ai/marin-community/marin-rl/runs/ac12b5b6bada) require authorized access. Use the [pinned manifest and reconstructed routes](../../experiments/post_training/mochi_levanter/replay_bank.py) under `BANK`. Reusing the two equally sized packs avoids a shape change in the warm window. This checks learner capacity. It leaves online weight exchange, exact routes from serving and the longer tool contexts untested.
+
+### 2026-12-14 14:49 UTC — The tool mix changes the simulation
+
+The [432 simulations](evidence/simulation.csv) support testing all three rolling rules. A limit of 8 expires a group when the earliest eligible training update is more than eight policy updates after dispatch. On three racks with six families, releasing individual responses cut idle capacity but roughly doubled expiry compared with group refill. Full batches had the highest rate at 8. Adding CalibForge reversed the result. All three rolling rules beat full batches by about 19% and were within 1% of each other.
+
+| Mix | Rule | Idle slots at 8 | Expired groups at 8 | Tokens/s at 8 | Tokens/s at 16 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Six | Full batches | 33% | 0 | 15,577 | 15,577 |
+| Six | Group | 33% | 398 | 12,956 | 15,559 |
+| Six | Prefetch | 9% | 859 | 14,706 | 17,109 |
+| Six | Completion | 9% | 853 | 14,731 | 17,106 |
+| Seven | Full batches | 77% | 0 | 4,329 | 4,329 |
+| Seven | Group | 67% | 190 | 5,133 | 6,702 |
+| Seven | Prefetch | 67% | 183 | 5,154 | 6,712 |
+| Seven | Completion | 67% | 183 | 5,154 | 6,712 |
+
+Each row averages three seeds and 100 updates per seed on three racks. Rates exclude update one and count generated tokens in accepted groups before loss masking. Expiry and idle slot fractions cover the whole run. We assumed 20 s for training and publication on three racks and 65 s on ten. Each case also ran at half and twice that duration. The assumed 65 s leaves about 12 s over the measured 53 s of pure training. Publication is still unmeasured at ten racks. The simulated seven-family runs there at limit 16 spent about 81% of warm time waiting at 65 s. This supports keeping one learner rack in the live test.
+
+[Replay](replay.py) uses historical per-response times, including grading and the pauses of the original jobs. It resamples within family with replacement, retries a stale group once using the same trace and counts age from dispatch. It cannot predict new batching speeds, actual loss-token ages or learning. Prefetch queues up to twice the active group count. Completion frees a new prompt after eight responses finish across groups. All arms allow four batches of active responses and eight batches of outstanding groups. Each family has a fixed share of those eight batches.
+
+Use [31cfdeb](https://github.com/marin-community/marin-logbooks/tree/31cfdeb7fca51b2d8347e20764b7e7a868db0b88) for six families and [0b425d9](https://github.com/marin-community/marin-logbooks/tree/0b425d954f0905749501c28a66121d58b014dcf0) for seven. [Extraction](traces.py) reads restricted FineStore snapshots. The first tool join incorrectly required generated tokens to equal the full response length. Tool observations add response positions. The corrected join checks identity, elapsed times, and the upper bound on generated tokens. It matches 192 distinct consumed groups.
+
+| Trace | Attempt | FineStore commit | Groups |
+| --- | --- | --- | ---: |
+| b128 | a49e670230eb | 132b33c724eb4e7e99910764a5caf9ec | 996 |
+| t19b | a6481da8e147 | 15e712a49cb0460d9029c6ab53bb4e8f | 2,120 |
+| tools | a12d2e849c65 | ecdf208698094ba892ee1b659a608465 | 192 |
+
+Give each JSON manifest its archive `uri`, `attempt` and `commit`. Include the locked UID-to-family map as `families` for the two single-turn archives. For tools supply the retained `dispositions` and `calls` timing projections for arm B. The script projects token IDs and timestamps, without reading message text. Use the repository's CPU environment with CoreWeave read access.
+
+```bash
+L=logbooks/142-mochi-refill
+for name in b128 t19b tools; do
+  python "$L/traces.py" "$TRACE/$name.json" "$TRACE/$name.times"
+done
+for mix in six seven; do
+  python "$L/replay.py" "$TRACE" --mix "$mix" --seeds 3 > "$TRACE/$mix.jsonl"
+done
+```
+
+### 2026-12-14 14:56 UTC — Start the refill comparison
+
+[Selection b65b96c](https://github.com/marin-community/marin-logbooks/tree/b65b96cbd43618397f273cc77e19293c18135523) kept all 68,397 single-turn prompts from Big Mochi `2026.12.14.7614012`. The [selection script](../../experiments/post_training/mochi_levanter/rollout_selection.py) checked the parent lock and each retained digest. The derived manifest SHA-256 is `0178b8bc665998be7e87d3509624824aa501954b28c9f95082e3467944f9b138`. The mixed runs add the other 1,283 prompts.
+
+[7d7a559](https://github.com/marin-community/marin-logbooks/tree/7d7a5595ad7260d47e8e1e33e8ab05c55e37b233) separates the outstanding window from the age limit. A lease lasts until the whole group commits. A running response keeps its slot across infrastructure retries. Prefetch can lease 256 prompts and gates individual starts. Completion reserves eight slots before dispatch. Group refill waits for the group to commit. The three-rack screen uses 32 prompts × 8 responses per update. All rules allow at most four batches of active responses (1,024 slots) and eight batches of outstanding work (256 groups including the current batch). Each update takes 6 Goedel, 5 IF Calendar, 5 IFEval, 7 Polaris, 5 Reasoning Gym and 4 STEM MCQA groups. The mixed quotas in that order are 5, 4, 4, 6, 4, 3 plus 6 CalibForge. Multiply each by four at 128 prompts. A late group can miss its deadline even if some of its tokens came from newer weights. Report lease age and token age separately.
+
+
+The three CPU trainer checks each completed three updates and resumed to six with exact quotas for two families. The tests used the tiny cat-count policy, four responses per prompt, a two-batch window and limit 1. The three-rack [group refill screen](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-group-1214a) has started. Forecast for three 16-update screens is 576–1,008 GB200-hours. The screens omit evaluation. Beginning with the age comparison, use the 100 held-out tasks before training, halfway through and at the end.
