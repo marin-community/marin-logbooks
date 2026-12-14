@@ -329,3 +329,35 @@ python -m logbooks.140-mochi-levanter.validate_profile
 PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:${PYTHONPATH:-}" \
   python -m pytest -q -n 0 logbooks/140-mochi-levanter/validation/validate_cpu.py
 ```
+
+## Estimate group occupancy and draft overlap offline
+
+Use the original private `panel.json` or its length-only projection, an
+ordered JSON array of objects with integer `prompt_length` and eight
+`lengths` in the original order. Set `PANEL` to that local file and
+`DATA` to a private directory of already collected summaries. The
+[analysis](length_budget.py) checks the archived length fingerprint.
+It accepts one or more fixed-work summaries in the order to report.
+For the optional tree analysis, place the matching four
+`tree-tp1ds4-01-host-<i>.json` files next to the tree receipt.
+
+```bash
+python -B -m logbooks.140-mochi-levanter.length_budget "$PANEL" \
+  "$DATA/tp1-01.json" "$DATA/tp1ds2-02.json" "$DATA/tp1ds4-02.json" "$DATA/tp1ds8-02.json" \
+  --tree "$DATA/tree-tp1ds4-01.json"
+```
+
+The script multiplies request and group service times by the arrival
+rate needed for 32 groups of eight per update at 50% learner duty.
+It reserves the control's mean synchronization time in every interval.
+The source data are elapsed times from one common dispatch start on
+one engine, including queuing, prefill and the eventual drain. The
+calculation assumes those times would persist under replenishment.
+
+The tree analysis uses the same sampled four-proposal rounds as the
+[original observer](tree_observe.py). After retaining two primary
+proposals, compare extending the chain with adding a second root choice.
+Resample whole prompt groups in each of 4,000 paired bootstrap draws.
+Classify each group by whether none, some or all responses have length
+16,384. Overlap is measured at the first proposal of each sampled round.
+The observer did not retain within-response position bins.
