@@ -2306,3 +2306,49 @@ mean per-layer assignment skew rose 1.45%. At 2 × 192 EP16 the later
 busiest-rank saving was 0.20%. Deprioritize this approach. Reconstructed
 Megatron routes estimate weight traffic only. Cache reuse and serving
 speed remain unmeasured.
+
+## December 14 · Matching total traffic across one EP16 and two EP8 engines
+
+Use EP16 at 192 total clients. [Paired run 20](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-ep8-match-1214-20)
+used the [paired replay procedure](README.md#replay-equal-work-on-two-ep8-engines)
+at `9bc26dfe322f9deb7c60e0dddc29c305c86153ab`. Both coordinator pairs started,
+verified warmup counters, progressed and drained. All four hosts used the
+same vLLM build. Both configurations used 16 GB200s, BF16 Triton, the same
+547 seeded requests, 426,436 prefill tokens and 2,907,552 verified actions
+with scores and routes. Neither preempted. Elapsed time includes drain
+and counter reconciliation and excludes worker setup and warmup.
+
+| Layout | Clients | Memory fraction | Elapsed seconds | Generated tokens/s |
+| --- | --- | --- | --- | --- |
+| EP16 control 05 | 192 | 0.90 | 680.134 | 4,275 |
+| Two EP8 replicas | 2 × 96 | 0.97 | 758.483 | 3,833 |
+
+EP8 delivered 10.33% fewer tokens/s in this pair. The earlier 59.45%
+per-GPU gain held clients per engine constant. Here each GPU served 12
+clients initially. The replicas started 8.2 ms apart and ran for 758.475
+and 749.552 seconds. Their respective 274 and 273 requests covered each
+control ID once. The probes matched 31/32 and 32/32 reference choices,
+with mean absolute log-probability errors 0.00892 and 0.00557. Peak
+sampled KV fractions at full concurrency were 42.88% and 47.93%.
+The common busy interval covered only 639,644 of the required 684,645
+tokens. This pair cannot establish a steady-state throughput difference.
+
+The [DA7 screen](cohorts_da7.py) also reports `DA7_PAIRED` for the same
+192 shuffled responses either split across replicas or combined into
+one engine. Over 64 draws of 16 positions in the later slice, each EP8
+replica touched 197 experts per layer on average versus 245 for EP16.
+Average distinct routed weights per GPU rose from 38.80 to 62.44 GiB
+per step and assignments per active expert fell from 6.26 to 3.89.
+The estimate counts each active expert once per replica. It uses other
+prompts and reconstructed routes. Measure traffic and timings on the
+serving workload before attributing the performance gap to bandwidth.
+
+Private receipt SHA-256 values for 05 and 20 respectively are
+`e0ca993b43dc280787052c26ecda635660bb8e381676d082c30b6cf88c376246`
+and `05fc093a07785114f74ca18df610b92fd20595d4f6e4d3302b6dc19629d133af`.
+
+[EP16 run 21](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-knee-256-1214-21)
+used the same source with only the port overlay after the two-window
+setup. The leader passed the vLLM version guard but failed the
+`grugmoe.py` digest check. No requests started. The actual digest was
+not recorded. Keep the guard and isolate the package used by the next run.

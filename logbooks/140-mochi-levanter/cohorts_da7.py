@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
-from expert_cohorts import EXPERTS, METRICS, SEED, counts, metrics
+from expert_cohorts import EXPERT_BYTES, EXPERTS, METRICS, SEED, counts, metrics
 from rigging.filesystem.buckets import filesystem_for
 
 BANK_MANIFEST = "e125c2c966211399213d49614a0d88471a9fc354fc48027fd0138e981400bb7b"
@@ -156,6 +156,29 @@ def evaluate(samples: np.ndarray, clients: int, ep: int) -> dict:
     }
 
 
+def paired_footprint(samples: np.ndarray) -> dict:
+    """Compare one EP16 and two EP8 replicas on identical 192-response draws."""
+    order = splits(np.random.default_rng(SEED), len(samples), 96)[:, 1]
+    observations = []
+    for depth in range(DEPTHS):
+        split = counts(samples[:, depth : depth + 1], order, EXPERTS)
+        combined = split.sum(axis=1, keepdims=True)
+        assert np.all(combined.sum(axis=-1) == 192 * TOP_K)
+        observations.append([metrics(combined, 16), metrics(split, 8)])
+    values = np.mean(observations, axis=(0, 2))
+    result = {}
+    for layout, engines, row in zip(("ep16", "two_ep8"), (1, 2), values, strict=True):
+        totals = dict(zip(METRICS, row.tolist(), strict=True))
+        active = totals["distinct_bytes"] / EXPERT_BYTES / LAYERS
+        result[layout] = dict(
+            active_experts_per_layer_per_engine=active / engines,
+            assignments_per_active_expert=192 * TOP_K / active,
+            mean_gib_per_rank=totals["distinct_bytes"] / 16 / 2**30,
+            worst_rank_gib=totals["worst_rank_bytes"] / 2**30,
+        )
+    return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, required=True, help="Private directory for sampled route rows")
@@ -170,6 +193,7 @@ def main() -> None:
         if digest != PINNED_SAMPLES[name] or samples.shape[1:] != (DEPTHS, LAYERS, TOP_K) or samples.dtype != "<i2":
             raise ValueError("Unexpected DA7 route slices")
         print("DA7_SAMPLE", name, digest, flush=True)
+        print("DA7_PAIRED", name, json.dumps(paired_footprint(samples), allow_nan=False), flush=True)
         for clients in (96, 192):
             for ep in (8, 16):
                 row = evaluate(samples, clients, ep)
