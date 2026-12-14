@@ -36,3 +36,193 @@ precedes the study changes. The runs began before this archive.
 Source snapshots below identify which code each run used.
 The archive omits inherited CI workflows, private inputs, deployment
 locations, prompts, generated text and raw telemetry.
+
+## 2026-12-13 · Learner and publication baselines
+
+On 64 GB200s, the 262,144-token learner used 16 full rows per update,
+context parallelism 4, expert parallelism 16, BF16 compute and FP32 master
+weights. The fixed replay had 262,144 response targets per update. Its
+16,384-token response cap and full-length rows are benchmark choices.
+Online trajectories can end early or contain several turns.
+
+| Frozen PPO replay | Warm updates | Input tokens | Synchronized seconds | Input tokens/s |
+| --- | ---: | ---: | ---: | ---: |
+| Uncentered, long PPO 10 | 2–8 | 29,360,128 | 204.082 | 143,864 |
+| Top-8 score centering 01 | 2–16 | 62,914,560 | 423.373 | 148,603 |
+
+Both ran without expert assignment drops. Centered replay reaches the
+target with this timer. Across all 16 updates including inputs and
+compilation it reached 117,749 tokens/s. The runs have different horizons
+and objectives. They cannot establish that centering improves speed.
+The two source manifests share SHA-256
+`91dfd044fe8e4c09599fb8fce4c4d776d312d09b4c105e31de7430f8e2133917`.
+
+A separate 48+16 GB200 run, train 02, completed 25 rolling updates.
+All 48 senders participated and verification covered 16 receivers on one
+replica. It provides no cross-replica comparison. Binding took 5.55 seconds
+before publication. The 24 warm samples exclude the first update.
+
+| Seconds | Cold | Warm p50 | Warm p95 |
+| --- | ---: | ---: | ---: |
+| Install | 13.253 | 1.239 | 1.440 |
+| Verify | 1.475 | 1.720 | 1.910 |
+| Full SkyRL `sync_weights` | 14.842 | 3.384 | 3.952 |
+
+Install and verification have separate timers. The outer timer includes
+coordination. Restoring the step 13 checkpoint reproduced the uninterrupted
+step 14 learner digest `f3b4329fa219162c7d63889df3c5ac868c8c293896da09ab380f8d0f107a45d8`.
+The train 02 source manifest SHA-256 is
+`eff7bd5ef4e09df33306bb05291d5f40dcda22119825188d4a5e5271399c01cf`.
+
+### Failure and recovery checks
+
+- A controlled driver interruption after checkpoint 1 required a fresh
+  launch. The restored digest matched, including 36 parameter entries and
+  56 optimizer entries. The resumed driver consumed all four inherited
+  groups. Its second update replayed 29,769 prior actions and 352,595 new
+  ones with zero assignment drops. This tests durable recovery. In-flight
+  work can regenerate.
+- Local ShellSim exercised multi-turn credit and masking. On the first
+  update 127 multi-turn rows trained, eight received nonzero credit,
+  and 319,726 sampled positions matched trained and replayed positions.
+  The loss excluded 21,819 observation tokens. This leaves the hosted
+  sandbox path untested.
+- The first ten-update Megatron attempt failed before evaluation. A
+  diagnostic used FP32 storage size for BF16 router transfers. Tracking
+  wire and installed sizes separately fixed the diagnostic. The tables
+  below use the corrected source on both backends.
+
+## 2026-12-13 · Frozen expert routing
+
+The MoE comparison held routes fixed over 48 layers, 16 full rows, CP4 and
+EP16 on 64 GB200s. Each row used 245,759 prompt predictor positions,
+16,384 response routes and one masked position. Sweep time covers
+dispatch, expert computation, combine, checkpointed backward and per-layer
+synchronization. It excludes routing, attention, the optimizer and rollout.
+
+| Transport | Initial factor | Extra rounds | Sweep seconds | XLA total GiB |
+| --- | ---: | ---: | ---: | ---: |
+| Pooled waves | 1.125 | — | 8.928 | 46.89 |
+| [Shared](https://github.com/marin-community/marin/pull/12771) | 1.625 | 231 | 9.223 | 48.82 |
+| Shared and [backward reorder](https://github.com/marin-community/marin/pull/12867) | 1.625 | 231 | 9.247 | 41.50 |
+| Shared, 4× overflow | 1.625 | 78 | 8.742 | 43.51 |
+| Both, 4× overflow | 1.625 | 78 | 8.784 | 41.50 |
+
+Both larger buffers beat pooled on all four paired sweeps. At 1.125,
+the shared variants took 9.482 and 9.575 seconds with 364 extra rounds.
+Prefer the shared path with 4× overflow for a whole-learner trial.
+The 1.5–2% isolated timing differences need confirmation. XLA sizes
+are compiler estimates. [Route replay](https://github.com/marin-community/marin/pull/13368)
+is independent of transport.
+
+## 2026-12-13 · Online learning and throughput
+
+Use [the qualification preset](../../experiments/post_training/mochi_levanter/qualification.py)
+with Mochi SFT step 400407, 32 groups of eight per update and Eval Lite
+2026.11.25.1. Synchronous runs allow 32 groups in flight and zero policy
+lag. The pipelined run allows 128 in flight and three updates of lag.
+All four used ordinary PPO without score centering.
+
+| Backend and training + inference GB200s | Eval steps | Equal-family scores (%) | Task pass counts / 100 |
+| --- | --- | --- | --- |
+| Megatron 48+16 | 0 / 5 / 10 | 72.02 / 75.37 / 79.04 | 80 / 82 / 84 |
+| Levanter 48+16 | 0 / 5 / 10 | 75.88 / 77.86 / 82.83 | 82 / 84 / 88 |
+| Levanter 64+128 | 0 / 5 / 10 | 71.55 / 77.80 / 82.70 | 78 / 82 / 87 |
+| Levanter 64+128 pipelined | 0 / 10 / 20 | 73.68 / 73.85 / 79.20 | 80 / 81 / 84 |
+
+Match tasks by ID, digest and family. Count one verified answer per task.
+Average within agents (11 tasks), competitive coding (18), general (17),
+scientific reasoning (35) and structural (19), then give each family
+equal weight. On one rack the gain difference was −0.07 points
+(Levanter minus Megatron). Resampling task rows within each family,
+paired across arms and steps, gave a 95% interval of −14.83 to +14.75
+points in 10,000 draws with seed 20261213. This captures task variability,
+with only one trajectory per task and one training seed. Eleven of 100
+initial grades changed even across two Megatron evaluations. The short
+runs show improvement on both backends and leave equivalence unresolved.
+
+| Warm run | Updates | Loss tokens | Seconds excluding eval | Tokens/s | Tokens/s with eval | Tokens/GPU-hour excluding eval | Sync p50 / p95 (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Megatron 48+16 | 9 | 12,392,728 | 7,560.55 | 1,639 | 1,441 | 92,201 | 12.17 / 12.27 |
+| Levanter 48+16 | 9 | 12,010,550 | 4,732.51 | 2,538 | 2,185 | 142,756 | 3.31 / 3.52 |
+| Levanter 64+128 | 9 | 12,050,789 | 3,712.63 | 3,246 | 2,729 | 60,860 | 4.16 / 4.53 |
+| Levanter 64+128 pipelined | 19 | 25,971,596 | 2,139.79 | 12,137 | 7,199 | 227,577 | 5.14 / 5.57 |
+
+[Recompute](warm_steps.py) with `python logbooks/140-mochi-levanter/warm_steps.py METRICS.json`
+on a per-step SkyRL metrics export including step zero. Sum consumed loss
+tokens and divide by summed `timing/step` from update 2 onward. Subtract
+`timing/step_wall/evaluation` only in columns excluding evaluation.
+Use both training and inference GPU counts, and inclusive quantiles of
+`timing/sync_weights`. These windows omit startup, update one and gaps
+between steps. Include buffer waits, training and publication. Different
+generated lengths, horizons and lag rules limit direct speed comparisons.
+
+On the pipelined run the learner waited 1,685.20 of 2,139.79 warm seconds
+(78.8%). Four long waits lasted 376–421 seconds. Mean active requests per
+data-parallel worker fell from 4.11 to 1.58 from the first to last minute
+of those waits. High GPU activity alone missed the thinning decode batch.
+About 75.9% of packed learner positions were occupied. Optimize rollout
+completion before making another learner-only speed claim.
+
+### Source identities
+
+The archived [score-centering source](https://github.com/marin-community/marin-logbooks/tree/7ff14c68266c911ce0313e35825d8a807ded965c)
+reproduces 82 of 84 changed files byte for byte against the measured
+manifest. It obtains the original checkpoint location from the hashed
+export request and accepts a caller-supplied DA7 bank root or
+`MOCHI_REPLAY_BANK`. These changes remove restricted locations from
+`initialization.py` and `replay_bank.py`. The following SHA-256 values
+identify the original workspace manifests, including uncommitted source.
+Earlier runs predate the archived revision. Do not attribute their results
+to an integration branch assembled later.
+
+| Run | Original source manifest SHA-256 |
+| --- | --- |
+| Both 48+16 ten-update runs | `b8cb42446356d66c8ee49e3417e7f5a35286ec2c040e73814184a91d161d7bf2` |
+| 64+128 synchronous | `ef12572df2b1ffd51d6ace78c99239b8f51187b63a4526b49c8fa22802ac8398` |
+| 64+128 pipelined | `ea729661e5c3afe8c473f72a0a82a185c2608e1fe57ee224deabad32ccfb4297` |
+| 64+128 pipelined with top-8 centering | `e6aa23a2d71472280b3f60904f88c0325d319b76499eafdff4c26fa0ffa37687` |
+
+For an authorized same-region environment, render a plan from the checkout
+root with a fresh `VERSION`. The active study uses this fourth configuration.
+
+```bash
+python -m experiments.post_training.mochi_levanter.qualification \
+  --racks 3 --backend levanter --updates 20 --rollouts pipelined \
+  --score-top-k 8 --version "$VERSION"
+```
+
+Omit `--score-top-k 8` for the pipelined control. Use `--updates 10` and
+`--rollouts synchronous` for the synchronous control. Select `--racks 1`
+for the 48+16 comparison and vary `--backend` between `megatron` and
+`levanter`. The study used a batch coordinator with 48 or 16 four-GPU hosts
+reserved respectively, zero retries and `--run` after a successful dry run.
+Reproduction requires the locked training and evaluation panels and the
+model export. The public record contains no raw prompts or credentials.
+
+## 2026-12-14 · Fixed-length decode
+
+[Harness and instructions](https://github.com/marin-community/marin-logbooks/tree/d9546bb88e64f095dd686901d6feef4151abcf46/logbooks/140-mochi-levanter)
+preserve the experiment with parameterized storage paths and an overlay
+patch for the pinned vLLM fork. The first selection had just 372,296 output
+tokens and 12 capped requests. A window closer to the pipelined workload
+gave 684,645 tokens and 28 capped requests across 128 sequences.
+Use the latter throughout. Every request uses its archived prompt IDs and
+output length. The benchmark fixes work by ignoring EOS. It tests speed
+and next-token probes, with no live updates or router recording.
+
+Hold EP16, BF16, FlashInfer, Triton MoE, V2 runner, CUDA graphs, disabled
+prefix caching and a 2,048-token scheduling budget fixed on four hosts of
+four GB200s. Compare end-to-end completion of the timed HTTP requests after
+warm-up. Each group ends with its eighth response. Each row is one trial.
+
+| TP × DP | Draft | Seconds | Output tokens/s | Sequence p50 / p95 (s) | Group p50 (s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 × 16 | None | 389.93 | 1,756 | 58.72 / 389.86 | 136.84 |
+| 2 × 8 | None | 379.38 | 1,805 | 57.93 / 379.34 | 135.09 |
+
+TP2 saved 10.54 seconds (2.70%). It passed the limited next-token probe,
+but the result falls short of the 20% threshold. Keep TP1 as the default.
+Finish the four-proposal DSpark comparisons before considering other
+proposal counts or expert-parallel layouts. The remaining decision depends
+on sustained trained tokens per GPU-hour and learning.
