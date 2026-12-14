@@ -652,3 +652,77 @@ The broadcast-only reference includes wire casts and loop overhead.
 Its time cannot simply be subtracted to recover verifier cost because
 communication and comparison may overlap. This test omits real weights,
 the trainer, cross-host traffic, replica checks and pause/resume.
+
+## Audit an online 64+192 run against the 64+128 control
+
+Use [the receipt checker](audit_duty.py) with a completed 20-update
+[Mochi qualification](https://github.com/marin-community/marin/blob/8f189baff881ecf6d9644a0920237564ed6d964a/experiments/post_training/mochi_levanter/qualification.py).
+It extends [the warm-step calculation](warm_steps.py). Use the CPU
+environment from this archive, in its root, with read-only access to
+both runs' native launch directories and FineStore exports. Keep locations,
+telemetry and outputs private. Each root must identify the run directory
+containing `resolved-launch.yaml`. Get each full GPU child job ID and
+the candidate attempt ID from the original submissions. Check the Iris
+coordinator and GPU job succeeded separately.
+
+```bash
+python -B -m logbooks.140-mochi-levanter.audit_duty \
+  --control "$CONTROL_ROOT" a90adef5b8cf "$CONTROL_CHILD" \
+  --candidate "$CANDIDATE_ROOT" "$CANDIDATE_ATTEMPT" "$CANDIDATE_CHILD"
+```
+
+Omit `--candidate` and its arguments to audit just the control.
+The reader checks the successful terminal receipt, run, GPU job,
+coordinator, selected attempt and each metric's writer. It accepts
+fresh runs with step zero and exactly 20 updates, 32 groups of eight,
+one applied update per step and no skipped updates. It checks the
+245,760 prompt and 16,384 generation limits, seed, matching model
+and training input identities, policy ages, finite loss and gradient,
+zero expert drops, complete replay and positive verified sync timers.
+The original workload has unmasked responses. Its consumed, trained
+and replayed response counts must agree, with zero sentinel fraction.
+A multi-turn or masked workload needs its own count contract.
+
+Check the reported admission settings and score-centering mode before
+interpreting differences. The control used full batches, 128 groups
+in flight, age limit three and no score centering. Compare the launch
+manifests for any other changes, including decoder, learner and source.
+A null commit or tree requires an external source manifest. Retain
+authorized inputs before expiry. The digest covers the 28 selected
+numeric fields on steps 1–20, normalized to floats and hashed as a
+compact JSON array sorted by field name. A digest cannot reconstruct
+expired data.
+
+The launch allocation and policy placement must agree with the GPU
+counts recorded on every step. Check eight versus twelve TP1 DP16 EP16
+engines and 128 versus 192 vLLM DP reports. These reports count
+[engine snapshots](https://github.com/marin-community/marin/blob/8f189baff881ecf6d9644a0920237564ed6d964a/vendor/skyrl/skyrl-train/skyrl_train/inference_observability.py).
+Confirm physical host placement, NVLink domains and learner rank
+membership in the scheduler and startup logs.
+
+The primary wall time sums `timing/step` minus
+`timing/step_wall/evaluation` over steps 2–20. Compilation during this
+window counts. Duty divides summed `policy/update_seconds` by that time.
+The margin to 50% in seconds is twice update time minus primary wall.
+A negative value is a deficit. Learner speed divides nonpadding input
+tokens by update time. Trained tokens per GPU-hour use the loss-token
+count, primary wall and all 192 or 256 GPUs. Installation and verification
+are nested in sync. Compilation and the update are nested in training.
+Do not add those nested costs twice. Inspect both the learner speed
+change and the duty change. No slowdown tolerance is assumed.
+
+The report also shows the cost of including in-step evaluation at 10
+and 20. For a separate internal-gap estimate pass `--windows FILE`
+with private Finelog JSONL from both children. Select
+`async_phase_window` events for `rollout_wait` with fields `job_id`,
+`execution_uid`, `phase`, `step` and `t0` (started Unix milliseconds).
+Require one execution and one wait start at each update. Adjacent starts
+minus the preceding step duration estimate the 18 gaps within steps
+2–20. Wait starts follow step entry, so small negative differences are
+possible. Without events, gaps remain unknown. None of these denominators
+includes initial evaluation, step one or teardown.
+
+Check held-out performance separately on matched tasks, digests, families,
+grading and decoding at steps 0, 10 and 20. The checker verifies evaluation
+timing only. The online learner rate depends on rollout lengths and packing.
+Use matched full-context replay for the 145,000 input-token/s target.
