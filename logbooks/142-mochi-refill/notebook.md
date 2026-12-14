@@ -128,3 +128,17 @@ python -m experiments.post_training.mochi_levanter.scheduling \
 python -m experiments.post_training.mochi_levanter.scheduling \
   --screen --refill completion --updates 16 --tier interactive --hours 3 --version 2026.12.14.91414 --run
 ```
+
+### 2026-12-14 15:47 UTC — The old traces end early for Goedel
+
+[Big Mochi](../../experiments/post_training/mochi_rl.py) allows 32,768 output tokens for Goedel. The old runs stopped at 16,384. In the three-rack input 1,083 of 1,440 Goedel responses reached that cap. In the larger input 2,270 of 2,936 did. The first live group run completed 187 groups across the other five families before finishing its first Goedel group. Each update needs six.
+
+I ran [432 sensitivity cases](evidence/extended.csv) at [8d698b3](https://github.com/marin-community/marin-logbooks/tree/8d698b389351adac4a525eb6020f3fc2efe2c8e4). I doubled token count and generation time for those capped responses and kept grading time fixed. This tests an assumption about the missing tail. Actual lengths and serving speed will depend on the new model and the other requests in flight.
+
+At 20 s per update on the learner, a limit of 8 and six families, mean simulated warm throughput was 11,365 tokens/s for group refill, 11,190 for prefetch and 11,186 for completion. The first batch waited 24 minutes on average. The time to 16 updates was about 75 minutes before setup and shutdown. These are generated tokens. Compare actual loss tokens in all three live runs before choosing. In the live group run the first weight sync finished about 27 minutes after allocation. In the completion run it took about 20 minutes. Both transfers verified version 0 on 64 trainers and 128 receivers.
+
+```bash
+for mix in six seven; do
+  python "$L/replay.py" "$TRACE" --mix "$mix" --extend-goedel --seeds 3 > "$TRACE/ext-$mix.jsonl"
+done
+```
