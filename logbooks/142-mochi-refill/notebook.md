@@ -237,3 +237,16 @@ The Goedel quota consumed all 48 initial groups. Of 384 answers, 181 failed subm
 Goedel provided 9.54 million loss tokens with no outcome variation. Three of those tokens had nonzero advantage. The recipe can penalize a reasoning marker on a single token even when all eight rewards are zero. Overall 5.43 million tokens had nonzero advantage. Report both rates. Keep the rule, quotas and data fixed.
 
 The first rejection for age happened on update 5. At rejection the STEM group was three versions old. Its earliest open STEM slot would give it age nine. This discarded 8,176 eligible loss tokens in a group with varying rewards. The retry was ready at step 8. [Reconstruct](measure.py) the next slot from successful admissions, keeping the age at rejection distinct from age at use. The 15 local tests include filled future slots, time spent waiting for the last family alone, and the proof outcome parser.
+
+### 2026-12-14 17:23 UTC — Finish the comparison despite the large early gap
+
+[Matched rows and timings](evidence/first-quota-wave.json) for the two corrected runs at 17:22 UTC show why I kept both running. They had trained on exactly the same 256 dataset rows through update 8. Only 102 rows reached the same update. Of 48 Goedel groups, 17 landed on the same update. Over these 384 answers per arm, neither arm had a positive proof reward. Each arm had one verifier timeout. Both were fully masked.
+
+| Refill | Loss tokens over 1–8 | Wait over 2–8 | Loss tokens/s over 2–8 | Loss tokens/s over 1–8 |
+| --- | ---: | ---: | ---: | ---: |
+| Group | 18,332,289 | 324.75 s | 28,550 | 10,862 |
+| Completion | 18,114,451 | 1.50 s | 60,944 | 13,429 |
+
+Completion then waited 837 seconds for Goedel on **update 9**. Its running rate since update 2 fell to 17,885 by update 11. Group had yet to report update 9 at this check. The timing of the next set of proofs matters more than the early speed gap. Do not stop either arm at eight. The first eight steps alone would also miss most early rejections. By update 11 completion had expired 37 groups. Twenty-eight had varying rewards and 1.77 million potential loss tokens. Those counts include work that may be replaced by a later retry.
+
+Cumulative allocation reached 794.3 GB200-hours. The estimate through prefetch remains 1,200–1,500 including startup and failed attempts.
