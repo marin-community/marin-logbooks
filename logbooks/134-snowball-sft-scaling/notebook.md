@@ -2586,3 +2586,40 @@ recorded SWE length finishes in 311/591 requests versus 54/38,301
 for the original n0 run. It had zero finished verdicts when stopped.
 Use fresh request counts and finished verdicts from the live
 n1000 run to measure the new rates.
+
+### 2026-12-14 17:10 UTC — Recover pooled continuation and verify live evaluations
+
+The pooled n31623 v3 run reached step 145/159. At 15:49 UTC
+its checkpoint save encountered `InvalidAccessKeyId` on S3
+`CreateBucket`. The subsequent JAX coordination errors followed
+that storage failure. A regional metadata read verified native
+manifests and metadata at temporary step 130 and permanent step
+100. The step-145 attempt had neither. There was no selected
+step-159 endpoint. Pooled nmax v3 failed on its predecessor before
+allocating a GPU child.
+
+Registered both replacements before dispatch as
+`f60ff44a7cf251ca51574ffe6b03144e`. Iris accepted
+`phase3-train-pooled-n31623-v4` at 17:07 UTC from frozen source
+`816a0f31d7c86b850dcfe67bde8a740957cbba08`. Its CPU coordinator
+waits for the live Phase 2 SFT evaluation to release its H100
+allocation, then dispatches the original 128-H100 training layout
+and resumes using the existing checkpoint search paths. Iris
+accepted `phase3-train-pooled-nmax-v4` at 17:09 UTC from
+[the dependency update](https://github.com/marin-community/marin-logbooks/commit/d9c9556092b3fb949785090620da1962abca3d55).
+The new dependency is the exact n31623 v4 root. The recipe,
+training and W&B identities, checkpoints and output locations
+remain those of the registered Phase 3 v3 series. The two future
+pooled exports await [marin#13427](https://github.com/marin-community/marin/pull/13427).
+
+Phase 2 SFT evaluation v3 started serving after the failed training
+allocation released, and its live probe returned EOS 128009.
+The scorer reached 382/800 SFT verdicts at 17:08 UTC with the
+existing 794/800 base seal. Both runs continue.
+
+The trained n1000 HealthBench arms completed with 1,000 scored
+items each. Pooled stratified score was 24.58%, and DeepSWE
+stratified score was 0.00%. The existing DeepSWE max IMO run had
+548 durable trial records of 2,076 scheduled at 17:09 UTC. The
+corresponding HealthBench CPU coordinator is active and waiting
+for that IMO run to finish.
