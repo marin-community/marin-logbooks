@@ -35,13 +35,14 @@ if importlib.util.find_spec("skyrl_train") is not None:
     from skyrl_train.rollouts.payloads import ObjectStorePayloads
     from skyrl_train.task_inputs import PreferenceInput, TrajectoryMetadata
     from skyrl_train.telemetry import ConsumedWork
-    from skyrl_train.trainer import BatchSummary
+    from skyrl_train.trainer import BatchSummary, RayPPOTrainer
     from skyrl_train.trajectory_runners.types import TrajectoryBatch
     from skyrl_train.utils.tracking import Tracking
     from skyrl_train.weight_sync.expert_block.driver import ExpertBlockSync, SyncTimings
     from skyrl_train.workers.worker import PPORayActorGroup
 
     from experiments.post_training.mochi_levanter.restart import RestartInjected, RestartTrainer
+    from experiments.post_training.mochi_levanter.training_driver import MochiTrainer
 else:
     pytest.skip("Requires the SkyRL CPU environment", allow_module_level=True)
 
@@ -308,3 +309,15 @@ def test_restart_rejects_substituted_learner_checkpoint(tmp_path):
     with pytest.raises(RuntimeError, match="learner"):
         asyncio.run(_attempt(tmp_path, "second"))
     assert not (tmp_path / "global_step_2").exists()
+
+
+def test_initial_evaluation_preserves_publication_receipt(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOCHI_SCHEDULING_TRACE", str(tmp_path))
+    monkeypatch.setattr(RayPPOTrainer, "_log_metrics_stdout", lambda *args: None)
+    trainer = object.__new__(MochiTrainer)
+    initial = {"startup/expert_block_sync/verified_version": 0}
+    evaluation = {"startup/eval_before_train": 63}
+    trainer._log_metrics_stdout(initial, 0, "startup")
+    trainer._log_metrics_stdout(evaluation, 0, "startup")
+    assert json.loads((tmp_path / "metrics-startup-0.json").read_text())["metrics"] == initial
+    assert json.loads((tmp_path / "metrics-startup-eval-0.json").read_text())["metrics"] == evaluation

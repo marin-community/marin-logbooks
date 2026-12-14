@@ -318,6 +318,9 @@ def update(step, metrics, rows, receivers, group_map, published):
     assert stats["policy/policy_update_steps"] == stats["policy/router_replay/hit_fraction"] == 1
     assert stats["policy/skipped_steps"] == stats["policy/dropped"] == 0
     assert all(math.isfinite(stats[k]) for k in ("policy/loss", "policy/raw_grad_norm"))
+    evaluation = stats["timing/step_wall/evaluation"]
+    assert 0 <= stats.get("timing/eval_drain", 0) <= evaluation + 0.01
+    assert 0 <= evaluation < stats["timing/step"]
     oldest = max(a for row in rows for a in row["bins"])
     assert oldest == stats["rollout/token_age_max"]
     end = max(group.commit for group in group_map.values())
@@ -333,9 +336,11 @@ def update(step, metrics, rows, receivers, group_map, published):
         verified_ranks=publication(stats, step, receivers),
         nonzero_adv=sum(cell[5] for r in rows for cell in r["bins"].values()),
         total=stats["timing/step"],
-        evaluation=stats.get("timing/eval", 0),
+        evaluation=evaluation,
+        evaluation_timer=stats.get("timing/eval", 0),
+        checkpoint=stats["timing/step_wall/checkpoint_work"],
         drain=stats.get("timing/eval_drain", 0),
-        seconds=stats["timing/step"] - stats.get("timing/eval", 0),
+        seconds=stats["timing/step"] - evaluation,
         wait=stats["timing/wait_for_generation_buffer"],
         train=stats["timing/train_critic_and_policy"],
         sync=stats["timing/sync_weights"],
@@ -371,6 +376,9 @@ def throughput(steps):
         tokens=n,
         training_wall_s=t,
         tokens_s=n / t,
+        tokens_s_with_drain=n / (t + total("drain")),
+        tokens_s_with_eval=n / total("total"),
+        checkpoint_s=total("checkpoint"),
         nonzero_adv_tokens_s=total("nonzero_adv") / t,
         wait_s=total("wait"),
         wait_fraction=total("wait") / t,

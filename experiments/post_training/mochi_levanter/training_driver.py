@@ -237,7 +237,9 @@ class MochiTrainer(RayPPOTrainer):
         if root:
             numeric = {k: float(v) for k, v in payload.items() if isinstance(v, (int, float, np.number))}
             metrics = dict(at=time.time(), metrics=numeric)
-            io.write_bytes_atomic(f"{root}/metrics-{kind}-{step}.json", json.dumps(metrics).encode())
+            # SkyRL reports both the initial publication and the later pretraining evaluation at step zero.
+            label = "startup-eval" if kind == "startup" and "startup/eval_before_train" in payload else kind
+            io.write_bytes_atomic(f"{root}/metrics-{label}-{step}.json", json.dumps(metrics).encode())
         super()._log_metrics_stdout(payload, step, kind)
 
     def _stage_policy_checkpoint(self, policy_save_dir: str) -> None:
