@@ -4,6 +4,7 @@
 """Export one pinned native Hero checkpoint as BF16 split-expert HF weights."""
 
 import gc
+import json
 import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -16,6 +17,7 @@ import jax
 import jax.numpy as jnp
 from levanter.compat.hf_checkpoints import DEFAULT_MAX_SHARD_SIZE, _shard_hf_checkpoint
 from levanter.compat.hf_export import HFShardResume, run_on_export_writer, save_hf_shards, write_export_json
+from levanter.compat.hf_generation_config import GENERATION_CONFIG_FILENAME
 from levanter.grug.sharding import compact_grug_mesh
 from rigging.filesystem.storage_path import StoragePath
 
@@ -31,7 +33,7 @@ from experiments.post_training.long_loop.timing import durable_event_log
 MANIFEST_FILENAME = "export-manifest.json"
 REQUEST_FILENAME = "export-request.json"
 INDEX_FILENAME = "model.safetensors.index.json"
-EXPORT_VERSION = 6
+EXPORT_VERSION = 7
 
 
 @dataclass(frozen=True)
@@ -42,8 +44,19 @@ class ExportConfig:
     destination: str
     source_revision: str
     max_position_embeddings: int
+    eos_token_ids: tuple[int, ...]
     expert_axis_size: int = 1
     replica_axis_size: int = 1
+
+
+def read_base_eos_ids(base: StoragePath) -> tuple[int, ...]:
+    """Load explicit chat stop IDs from a pinned base model export."""
+    path = base / GENERATION_CONFIG_FILENAME
+    ids = json.loads(path.read_text()).get("eos_token_id")
+    ids = [ids] if type(ids) is int else ids
+    if not isinstance(ids, list) or not ids or any(type(token) is not int or token < 0 for token in ids):
+        raise ValueError(f"Expected base EOS token IDs in {path}")
+    return tuple(sorted(set(ids)))
 
 
 def export_weights(
@@ -61,6 +74,8 @@ def export_weights(
         raise ValueError("source_revision must be a 40-character lowercase hexadecimal Marin commit")
     root = StoragePath(config.destination)
     hf_config = config.model.to_hf_config(config.model.vocab_size).to_dict()
+    if not config.eos_token_ids or any(not 0 <= token < config.model.vocab_size for token in config.eos_token_ids):
+        raise ValueError("Export EOS token IDs must be in the checkpoint vocabulary")
     if config.max_position_embeddings < config.model.max_seq_len:
         raise ValueError("Export context bound is smaller than the training sequence length")
     hf_config["max_position_embeddings"] = config.max_position_embeddings
@@ -115,6 +130,7 @@ def export_weights(
 
         def finish():
             write_export_json(root / "config.json", hf_config)
+            write_export_json(root / GENERATION_CONFIG_FILENAME, {"eos_token_id": list(config.eos_token_ids)})
             write_export_json(
                 root / INDEX_FILENAME, {"metadata": {"total_size": payload_size}, "weight_map": weight_map}
             )

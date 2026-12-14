@@ -32,7 +32,7 @@ from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 
 from experiments.grug.checkpointing import load_grug_checkpoint
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
-from experiments.post_training.long_loop.sft_runtime.export_writer import ExportConfig, export_weights
+from experiments.post_training.long_loop.sft_runtime.export_writer import ExportConfig, export_weights, read_base_eos_ids
 from experiments.post_training.long_loop.sft_runtime.import_hf import ImportConfig, convert
 from experiments.post_training.long_loop.sft_runtime.model import GrugModelConfig, Transformer
 from experiments.post_training.long_loop.sft_runtime.optimizer import GrugMoeMuonHConfig
@@ -199,6 +199,7 @@ def export_model(
     *,
     model: GrugModelConfig | None = None,
     tokenizer_root: str = f"{INPUTS}/tokenizer",
+    base_model_root: str = f"{INPUTS}/base",
 ) -> None:
     DistributedConfig().initialize()
     configure_coreweave_s3()
@@ -214,7 +215,15 @@ def export_model(
         return jax.block_until_ready(state["params"])
 
     export_weights(
-        ExportConfig(checkpoint, digest(metadata), model, destination, source_revision, model.max_seq_len),
+        ExportConfig(
+            checkpoint,
+            digest(metadata),
+            model,
+            destination,
+            source_revision,
+            model.max_seq_len,
+            read_base_eos_ids(StoragePath(base_model_root)),
+        ),
         restore,
         weights_kind="snowball_sft_frozen_router",
     )

@@ -40,6 +40,7 @@ def export(root: StoragePath) -> None:
         str(root / EXPORT),
         model=draccus.decode(GrugModelConfig, model_recipe()),
         tokenizer_root=str(root / "tokenizer"),
+        base_model_root=str(root / "base"),
     )
 
 
