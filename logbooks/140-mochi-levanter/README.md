@@ -980,3 +980,24 @@ evaluation, that same time plus the measured pre-evaluation drain,
 and full in-step time. The drain is already inside evaluation. Do
 not add it to the full step timer again. The output does not identify
 individual requests or determine how much generation could be removed.
+
+### Check the HTTP route receipts
+
+Use the [two-receipt checker](check_routes.py) at the root of this
+archive. It needs the private JSON files from runs 04 and 05. It
+operates offline without the launch patches.
+
+```bash
+python -B -m logbooks.140-mochi-levanter.check_routes \
+  "$DATA/capacity-tp1-04.json" "$DATA/capacity-tp1-05.json"
+```
+
+The checker pins both digests and runs the [capacity checks](capacity_report.py)
+separately because the two windows have the same concurrency. It reconciles
+verified action and request counts with all completed traffic through drain.
+The original client checked the scores and routes at request time. These
+aggregate receipts cannot reconstruct the payloads or verify numerical
+agreement. The reported change is a ratio of single-window rates.
+The twelve-engine sensitivity uses the original warm learner timing
+with the entire evaluation interval and its rollout drain excluded.
+The `duty` outputs are fractions. Multiply by 100 to obtain percentages.
