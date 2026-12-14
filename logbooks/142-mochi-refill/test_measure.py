@@ -10,6 +10,7 @@ from .measure import (
     check_age_counts,
     check_corrections,
     delays,
+    expiry_window,
     final_gap,
     publication,
     quantile,
@@ -103,6 +104,15 @@ def test_ready_groups_can_fill_the_next_open_slot_before_expiry():
     leases, *_ = audit_events([snapshot], {"f": 1}, 3, 2)
     assert leases["slow"].age_at_rejection == 1
     assert leases["slow"].age_for_open_slot == 3
+    assert expiry_window(leases, limit=2, target=3)["beyond_run/all"]["attempts"] == 1
+    facts = dict(loss=[2, 3, 0], reward=[1, 0, 0], graded=[True, True, True])
+    leases["slow"].facts = facts
+    stats = expiry_window(leases, limit=2, target=4)["within_run/f"]
+    assert stats["within_limit_at_rejection"] == stats["varying_rewards_within_double_limit"] == 1
+    assert stats["eligible_tokens_within_those_attempts"] == 5
+    facts["graded"][1] = False
+    assert not expiry_window(leases, 2, 4)["within_run/all"]["varying_rewards_within_double_limit"]
+    assert not expiry_window(leases, 1, 4)["within_run/all"]["varying_rewards_within_double_limit"]
     with pytest.raises(AssertionError):
         audit_events([snapshot], {"f": 1}, 3, 3)
 

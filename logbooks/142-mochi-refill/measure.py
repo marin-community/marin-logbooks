@@ -171,6 +171,33 @@ def audit_events(snapshots: list, quotas: dict, window: int, limit: int):
     return leases, training, published, dict(outstanding_max=high_water, family_max=dict(pending_max))
 
 
+def expiry_window(leases, limit, target):
+    """Locate expired attempts in the observed queue. Admitting one could move all later openings."""
+    summary = defaultdict(Counter)
+    for g in leases.values():
+        if g.result != "stale":
+            continue
+        age = g.age_for_open_slot
+        assert age > limit and 0 <= g.age_at_rejection <= age
+        status = "within_run" if g.version + age <= target else "beyond_run"
+        # A larger limit could only use this opening if it covered that age at this fixed queue state.
+        for key in ("all", g.family):
+            counts = summary[status + "/" + key]
+            counts["attempts"] += 1
+            counts["within_limit_at_rejection"] += g.age_at_rejection <= limit
+            counts["second_expiry"] += g.retry
+            counts["retry_consumed"] += g.regenerated is not None and g.regenerated.result == "consumed"
+            if not g.facts:
+                continue
+            counts["known"] += 1
+            eligible = [i for i, n in enumerate(g.facts["loss"]) if n > 0 and g.facts["graded"][i]]
+            varies = len({g.facts["reward"][i] for i in eligible}) > 1
+            if varies and age <= 2 * limit:
+                counts["varying_rewards_within_double_limit"] += 1
+                counts["eligible_tokens_within_those_attempts"] += sum(g.facts["loss"][i] for i in eligible)
+    return dict(sorted(summary.items()))
+
+
 def retry_accounting(snapshots, leases, steps):
     """The loader reports exhausted retries on admission. The buffer can still hold more dispositions."""
     rejected = [
@@ -660,6 +687,7 @@ def measure(trace: Path, launch: Path, *, partial=False, through=None):
         ),
         **capacity,
         retries=retry_accounting(snapshots, leases, steps),
+        expiry_window=expiry_window(leases, limit, target),
         tail=dict(
             active=len(last["active"]),
             ready=len(last["ready"]),

@@ -528,3 +528,11 @@ python -m experiments.post_training.mochi_levanter.scheduling --racks 3 --hours 
 Use the minimum final loss-token count across all four runs for the main comparison. Estimate the change in the limit-16 versus limit-8 gain contrast when centering is enabled. Also check the within-limit centering gains, the gaps at initialization, actual final scores, and gains per allocated GB200-hour. Use the [paired task resampling procedure](panel.py). A single trajectory per cell and admission order differences limit attribution. Check failures, useful throughput and expiry at limit 16 before considering a longer tail.
 
 At 20:23 UTC DA9 had used 1,663 GB200-hours including excluded runs. The 576–960 GB200-hour forecast for the plain pair still fits, followed by 768–1,344 for the centered pair. Keep the mixed stages sequential.
+
+### 2026-12-14 20:28 UTC — Separate expiry at the next open slot from a late finish
+
+[Rolling quotas](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/buffer.py#L569-L592) use the earliest available slot in the prompt's family. For example, a group leased at version 1 can still be only one update old at version 2. If this family's slots at 2 and 3 have filled, the new group needs a limit of at least 3 to use slot 4. [Test case](test_measure.py).
+
+[Reconstruct the next opening](measure.py) when the buffer rejects each group. Separate openings after the last planned update. Of the 197 rejections at limit 8 through update 29, 193 had openings within the 32-update run. Of those, 114 were still within eight by the buffer's current clock, and 148 had multiple rewards on eligible responses and an opening within 16. Eighty-one of the 193 had already trained on retry. Count attempts here. Changing the limit would also move later openings, so these counts cannot predict incremental trained tokens.
+
+The limit-16 arm has completed the last optimizer update and entered evaluation. Check both arms again after teardown. Count evidence for a longer tail only where a useful group would have an opening within the run. The analysis and scheduling suite passed 44 tests. The centering plans are unchanged.
