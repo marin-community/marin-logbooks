@@ -803,3 +803,51 @@ It cannot validate scores on diverging continuations or identify accepted
 versus corrected tokens. The large excess agreement between plain runs
 cautions against assuming independent replicates. The data alone do not
 identify the cause or establish how much the evaluations were correlated.
+
+## 2026-12-14 10:09 UTC · Hold shared overflow pending gradient agreement
+
+Both arms exceeded 145,000 nonpadding input tokens/s. Shared overflow
+was 0.69% slower, and its peak was 1.03 GiB higher. The first gradient
+norm differed by **+7.88% before any optimizer update**. Keep pooled
+transport as the reference until the discrepancy is explained.
+
+The [regional candidate](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-ppo-cp4-overflow-1214-01)
+coordinator and GPU child succeeded, as did the control. The
+[paired checker and source pins](https://github.com/marin-community/marin-logbooks/tree/7c2f329a93feed74035ce51f954749cc9e17fe7f/logbooks/140-mochi-levanter/cp4)
+verified the same capture digest, packed token digest, model export,
+step numbers, full-context shapes and action counts in both receipts.
+All six updates per arm reported zero dropped assignments.
+
+| CP4 EP16 arm | Warm seconds | Input tokens/s | Target tokens/s | Peak GiB | Total staging (s) | Total compile (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pooled 1.125 | 110.306 | 152,097 | 9,506 | 117.51 | 12.62 | 227.72 |
+| Shared 1.625, four overflow rows per token | 111.069 | 151,052 | 9,441 | 118.54 | 10.88 | 62.30 |
+
+Divide 16,777,216 inputs or 1,048,576 targets by summed synchronized
+update seconds on steps 2–5. Exclude staging, compilation, cold step 1
+and profiled step 6. Shared overflow was slower on all four warm steps
+by a median 0.184 seconds. Leaving out each warm pair in turn gives
+throughput differences from −0.74% to −0.62%. Each arm ran in a
+separate allocation. Placement, cache state and order remain confounded.
+
+| Step | Pooled (s) | Shared (s) | Pooled grad norm | Shared grad norm | Relative change | Shared minus pooled loss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 49.469 | 52.313 | 0.006138 | 0.006622 | +7.88% | +3.32e−7 |
+| 2 | 27.783 | 27.928 | 0.007129 | 0.006086 | −14.62% | +1.82e−7 |
+| 3 | 27.494 | 27.660 | 0.006541 | 0.006072 | −7.17% | −2.91e−7 |
+| 4 | 27.502 | 27.751 | 0.006608 | 0.008030 | +21.52% | −1.07e−7 |
+| 5 | 27.527 | 27.730 | 0.006542 | 0.006385 | −2.40% | +4.54e−7 |
+| 6 | 27.482 | 27.723 | 0.006720 | 0.007628 | +13.50% | +1.08e−7 |
+
+Relative change uses the pooled gradient norm as denominator. The first
+loss was −2.49e−7 pooled and +8.31e−8 shared. Small absolute loss
+differences and zero drops cannot establish correct gradients or
+equivalent routing. The benchmark does not independently count executed
+route replays. After the first update, the trajectories may already
+differ. First compare the two transports at frozen initial weights
+on the same devices, with repeats per arm. Check expert IDs, assignments,
+forward activations and per-layer gradients before interpreting later
+steps. The current scalar receipts cannot isolate the cause.
+
+The control receipt digest is recorded at 10:02. Candidate receipt SHA-256
+`d312d34b56d5960652bacb5a9598a8c84494e0ca1c2fdbb9f4a5f4524fb26ded`.
