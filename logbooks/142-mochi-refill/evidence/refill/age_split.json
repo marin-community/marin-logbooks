@@ -5,56 +5,126 @@
       "age_at_commit_sum": 45516400,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 9986462,
+      "nonzero_by_grade": {
+        "graded": 6114600,
+        "submission_failure": 3871862
+      },
       "responses": 4095,
-      "tokens": 36531290
+      "tokens": 36531290,
+      "tokens_by_grade": {
+        "graded": 16529688,
+        "submission_failure": 20001602
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "goedel": {
       "age_after_commit_sum": 31036219,
       "age_at_commit_sum": 40478615,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 6,
+      "nonzero_by_grade": {
+        "graded": 2,
+        "submission_failure": 4
+      },
       "responses": 767,
-      "tokens": 19230429
+      "tokens": 19230429,
+      "tokens_by_grade": {
+        "graded": 7507981,
+        "submission_failure": 11722448
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "if_calendar": {
       "age_after_commit_sum": 11631835,
       "age_at_commit_sum": 1221870,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 2174700,
+      "nonzero_by_grade": {
+        "graded": 1601260,
+        "submission_failure": 573440
+      },
       "responses": 640,
-      "tokens": 2419947
+      "tokens": 2419947,
+      "tokens_by_grade": {
+        "graded": 1748203,
+        "submission_failure": 671744
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "ifeval": {
       "age_after_commit_sum": 8208863,
       "age_at_commit_sum": 602681,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 1331559,
+      "nonzero_by_grade": {
+        "graded": 1032326,
+        "submission_failure": 299233
+      },
       "responses": 640,
-      "tokens": 1693743
+      "tokens": 1693743,
+      "tokens_by_grade": {
+        "graded": 1378126,
+        "submission_failure": 315617
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "polaris": {
       "age_after_commit_sum": 36315953,
       "age_at_commit_sum": 2211909,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 3426297,
+      "nonzero_by_grade": {
+        "graded": 1755129,
+        "submission_failure": 1671168
+      },
       "responses": 896,
-      "tokens": 7695272
+      "tokens": 7695272,
+      "tokens_by_grade": {
+        "graded": 3353512,
+        "submission_failure": 4341760
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "reasoning_gym": {
       "age_after_commit_sum": 20446025,
       "age_at_commit_sum": 652791,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 2126608,
+      "nonzero_by_grade": {
+        "graded": 1159039,
+        "submission_failure": 967569
+      },
       "responses": 640,
-      "tokens": 3970023
+      "tokens": 3970023,
+      "tokens_by_grade": {
+        "graded": 1708118,
+        "submission_failure": 2261905
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "stem_mcqa_rima": {
       "age_after_commit_sum": 8532314,
       "age_at_commit_sum": 348534,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 927292,
+      "nonzero_by_grade": {
+        "graded": 566844,
+        "submission_failure": 360448
+      },
       "responses": 512,
-      "tokens": 1521876
+      "tokens": 1521876,
+      "tokens_by_grade": {
+        "graded": 833748,
+        "submission_failure": 688128
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     }
   },
   "group": {
@@ -63,114 +133,254 @@
       "age_at_commit_sum": 60131000,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 9937595,
+      "nonzero_by_grade": {
+        "graded": 5656791,
+        "submission_failure": 4280804
+      },
       "responses": 4095,
-      "tokens": 36019615
+      "tokens": 36019615,
+      "tokens_by_grade": {
+        "graded": 16454532,
+        "submission_failure": 19565083
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "goedel": {
       "age_after_commit_sum": 17736673,
       "age_at_commit_sum": 51158759,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 6,
+      "nonzero_by_grade": {
+        "graded": 2,
+        "submission_failure": 4
+      },
       "responses": 767,
-      "tokens": 19142092
+      "tokens": 19142092,
+      "tokens_by_grade": {
+        "graded": 7527825,
+        "submission_failure": 11614267
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "if_calendar": {
       "age_after_commit_sum": 10505304,
       "age_at_commit_sum": 1214343,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 1983636,
+      "nonzero_by_grade": {
+        "graded": 1410196,
+        "submission_failure": 573440
+      },
       "responses": 640,
-      "tokens": 2208043
+      "tokens": 2208043,
+      "tokens_by_grade": {
+        "graded": 1585451,
+        "submission_failure": 622592
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "ifeval": {
       "age_after_commit_sum": 8239896,
       "age_at_commit_sum": 763246,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 1073891,
+      "nonzero_by_grade": {
+        "graded": 843170,
+        "submission_failure": 230721
+      },
       "responses": 640,
-      "tokens": 1731487
+      "tokens": 1731487,
+      "tokens_by_grade": {
+        "graded": 1451614,
+        "submission_failure": 279873
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "polaris": {
       "age_after_commit_sum": 33939408,
       "age_at_commit_sum": 4416570,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 3143785,
+      "nonzero_by_grade": {
+        "graded": 1407081,
+        "submission_failure": 1736704
+      },
       "responses": 896,
-      "tokens": 7547419
+      "tokens": 7547419,
+      "tokens_by_grade": {
+        "graded": 3238427,
+        "submission_failure": 4308992
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "reasoning_gym": {
       "age_after_commit_sum": 19954608,
       "age_at_commit_sum": 2243370,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 2726242,
+      "nonzero_by_grade": {
+        "graded": 1330371,
+        "submission_failure": 1395871
+      },
       "responses": 640,
-      "tokens": 3925081
+      "tokens": 3925081,
+      "tokens_by_grade": {
+        "graded": 1775546,
+        "submission_failure": 2149535
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "stem_mcqa_rima": {
       "age_after_commit_sum": 7851777,
       "age_at_commit_sum": 334712,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 1010035,
+      "nonzero_by_grade": {
+        "graded": 665971,
+        "submission_failure": 344064
+      },
       "responses": 512,
-      "tokens": 1465493
+      "tokens": 1465493,
+      "tokens_by_grade": {
+        "graded": 875669,
+        "submission_failure": 589824
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     }
   },
   "prefetch": {
     "all": {
-      "age_after_commit_sum": 113777613,
-      "age_at_commit_sum": 45279983,
+      "age_after_commit_sum": 113558089,
+      "age_at_commit_sum": 45499507,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 9932150,
+      "nonzero_by_grade": {
+        "graded": 5754222,
+        "submission_failure": 4177928
+      },
       "responses": 4094,
-      "tokens": 36025497
+      "tokens": 36025497,
+      "tokens_by_grade": {
+        "graded": 16424379,
+        "submission_failure": 19601118
+      },
+      "tokens_committed_after_sync_before_publish": 219524,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "goedel": {
-      "age_after_commit_sum": 31724167,
-      "age_at_commit_sum": 39317343,
+      "age_after_commit_sum": 31504643,
+      "age_at_commit_sum": 39536867,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 8,
+      "nonzero_by_grade": {
+        "graded": 0,
+        "submission_failure": 8
+      },
       "responses": 766,
-      "tokens": 19234750
+      "tokens": 19234750,
+      "tokens_by_grade": {
+        "graded": 7661792,
+        "submission_failure": 11572958
+      },
+      "tokens_committed_after_sync_before_publish": 219524,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "if_calendar": {
       "age_after_commit_sum": 10664381,
       "age_at_commit_sum": 769319,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 2094868,
+      "nonzero_by_grade": {
+        "graded": 1603348,
+        "submission_failure": 491520
+      },
       "responses": 640,
-      "tokens": 2147999
+      "tokens": 2147999,
+      "tokens_by_grade": {
+        "graded": 1656479,
+        "submission_failure": 491520
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "ifeval": {
       "age_after_commit_sum": 8226625,
       "age_at_commit_sum": 855423,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 1037890,
+      "nonzero_by_grade": {
+        "graded": 775746,
+        "submission_failure": 262144
+      },
       "responses": 640,
-      "tokens": 1696582
+      "tokens": 1696582,
+      "tokens_by_grade": {
+        "graded": 1385286,
+        "submission_failure": 311296
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "polaris": {
       "age_after_commit_sum": 35177237,
       "age_at_commit_sum": 3118119,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 3573463,
+      "nonzero_by_grade": {
+        "graded": 1656535,
+        "submission_failure": 1916928
+      },
       "responses": 896,
-      "tokens": 7589499
+      "tokens": 7589499,
+      "tokens_by_grade": {
+        "graded": 3247739,
+        "submission_failure": 4341760
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "reasoning_gym": {
       "age_after_commit_sum": 19735821,
       "age_at_commit_sum": 1053738,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 2301996,
+      "nonzero_by_grade": {
+        "graded": 1073196,
+        "submission_failure": 1228800
+      },
       "responses": 640,
-      "tokens": 3900950
+      "tokens": 3900950,
+      "tokens_by_grade": {
+        "graded": 1623574,
+        "submission_failure": 2277376
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     },
     "stem_mcqa_rima": {
       "age_after_commit_sum": 8249382,
       "age_at_commit_sum": 166041,
       "crossed_after_commit": 0,
       "nonzero_adv_tokens": 923925,
+      "nonzero_by_grade": {
+        "graded": 645397,
+        "submission_failure": 278528
+      },
       "responses": 512,
-      "tokens": 1455717
+      "tokens": 1455717,
+      "tokens_by_grade": {
+        "graded": 849509,
+        "submission_failure": 606208
+      },
+      "tokens_committed_after_sync_before_publish": 0,
+      "tokens_stamped_with_new_weights_before_publish": 0
     }
   }
 }

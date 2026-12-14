@@ -126,6 +126,8 @@ def test_count_crossings_at_token_resolution():
         nonzero_adv_tokens=4,
         tokens_by_grade={"unknown": 11},
         nonzero_by_grade={"unknown": 4},
+        tokens_committed_after_sync_before_publish=0,
+        tokens_stamped_with_new_weights_before_publish=0,
         age_at_commit_sum=73,
         age_after_commit_sum=33,
         crossed_after_commit=10,
@@ -175,3 +177,25 @@ def test_expiry_of_retry_waiting_in_buffer():
     with pytest.raises(AssertionError):
         retry_accounting([snap], leases, [])
     assert retry_accounting([snap], leases, [dict(exhausted=1)])["loader_reported"] == 1
+
+
+def test_sync_before_drain_precedes_buffer_publication():
+    times = [(1, 3, 0)] * 8
+    facts = dict(response=[2] * 8, loss=[2] * 8, stamped=[2] * 8, graded=[True] * 8, reward=[1.0] * 8)
+    train1 = dict(events=[("published", 0, 1), ("lease", 1, 1, "a", "f", 1)], active=["a"], ready=[], rows=[])
+    drain = dict(
+        events=[("commit", 3, 1, "a", "x", 16, times, facts), ("accept", 3, 1, "a", 2)],
+        active=[],
+        ready=["a"],
+        rows=dict(start=2, end=4),
+    )
+    answer = dict(uid="x", length=2, bins={"1": [1, 0, 0, 0, 0, 1], "0": [1, 0, 0, 0, 0, 1]})
+    train2 = dict(
+        events=[("published", 5, 2), ("dispose", 6, 2, "a", "consumed", 2)], active=[], ready=[], rows=[answer] * 8
+    )
+    leases, groups, *_ = audit_events([train1, drain, train2], {"f": 1}, 2, 1)
+    assert leases["a"].buffer_at_commit == 1 and leases["a"].commit_version == 2
+    r = delays(list(response_records(train2, groups[2], 2)), -1)
+    assert r["age_after_commit_sum"] == 0 and r["age_at_commit_sum"] == 8
+    assert r["tokens_committed_after_sync_before_publish"] == 16
+    assert r["tokens_stamped_with_new_weights_before_publish"] == 8

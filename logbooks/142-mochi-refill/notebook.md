@@ -496,3 +496,15 @@ Cumulative use at 19:50 UTC was 1,457.26 GB200-hours. With current update times 
 [Reconstruct](measure.py) regeneration by prompt ID. The buffer appends retries in rejection order. The loader handles them at the next admission and reports exhausted retries at the next observation. Those events can straddle a trace boundary.
 
 At limit 8 through update 15 there were 107 age rejections of 96 prompts. I confirmed 29 completed regenerations. Twelve trained, six were ready and 11 expired again. Eight of those 11 had reached the loader's metric, with three still in the buffer. The other 67 prompts lacked a completed retry at this point. Their retry may already be running. Limit 16 had no expiry. Its 1,898,450 loss tokens older than eight were 10.8% of its training exposure. The [test](test_measure.py) exercises a retry crossing a metric boundary. Counts reconcile on the three completed refill traces and both current trajectories. The CPU suite passed 41 tests.
+
+### 2026-12-14 20:18 UTC — Correct the age split during evaluation
+
+**Correction to 19:17.** Prefetch accumulated 71.4% of its age after group commit, previously 71.5%. Completion and group refill are unchanged. [Recomputed split](evidence/refill/age_split.json). The update-10 centering decision still holds. All 294,837 age-nine tokens crossed eight after commit under the corrected timing too.
+
+The [trainer](../../vendor/skyrl/skyrl-train/skyrl_train/trainer.py#L1155-L1200) resumes serving with stamp 17 after update 16, before the [post-sync snapshot](../../experiments/post_training/mochi_levanter/training_driver.py#L229-L233). The [buffer](../../vendor/skyrl/skyrl-train/skyrl_train/trainer.py#L1417-L1418) advances to 17 only after evaluation. Older generations may finish during this interval with tokens from the newly installed weights. Using the buffer version at group commit alone overstated the waiting part by one update. A consistency check caught it when the implied wait exceeded the age of the token.
+
+Use the post-sync snapshot as the boundary for the split, including commits during a drain. The exact instant of installation within the sync window is unresolved. Use the learner's token stamps for all age totals and the buffer's clock for admission rejections. [The regression test](test_measure.py) uses one answer with two stamps spanning a sync and delayed buffer publication. All 42 CPU tests passed. The correction changes the analysis only.
+
+All 100 tasks scored at midpoint in both arms. At limits 8 and 16 respectively, evaluation took 803 and 785 s including 451 and 426 s draining training work. During the drains 178 and 137 groups finished. Thirteen more groups expired at limit 8. Neither had a live training request at drain completion. One acquired age-8 [lease awaited resumption](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/context.py#L455-L468).
+
+At 20:18 UTC cumulative use was 1,632 GB200-hours. Through update 16, 12.4% of trained loss tokens at the higher limit were older than eight. Zero groups had expired there. Continue both runs.

@@ -61,6 +61,7 @@ class Lease:
     predicted: int
     commit: float | None = None
     commit_version: int | None = None
+    buffer_at_commit: int | None = None
     uid: str | None = None
     positions: int = 0
     timing: list | None = None
@@ -91,6 +92,9 @@ def audit_events(snapshots: list, quotas: dict, window: int, limit: int):
     training = defaultdict(dict)
     previous = {}
     admitted = Counter()
+    # After train-i is recorded, receivers already serve i+1. The buffer's publish
+    # event can wait until the end of an evaluation, many minutes later.
+    serving = 1
     for snapshot in snapshots:
         for kind, time, version, *args in snapshot["events"]:
             if kind == "published":
@@ -116,7 +120,9 @@ def audit_events(snapshots: list, quotas: dict, window: int, limit: int):
                     (group.outcomes,) = details
                     assert len(group.outcomes) == SAMPLES and all(len(r) == 4 for r in group.outcomes)
                 group.commit = time
-                group.commit_version = version
+                group.buffer_at_commit = version
+                assert serving <= version + 1
+                group.commit_version = max(serving, version)
                 # A stale UID returns to the front of its own family's queue. Cross-check against the
                 # trainer's exhausted-retry count. Count only retries that eventually committed.
                 earlier = previous.get(group.uid)
@@ -156,6 +162,8 @@ def audit_events(snapshots: list, quotas: dict, window: int, limit: int):
                         assert group.age_for_open_slot > limit
             else:
                 raise ValueError(f"Unknown event {kind}")
+        if isinstance(snapshot.get("rows"), list):
+            serving = len(published) + 1
         assert {k for k, g in leases.items() if g.result == "active"} == set(snapshot["active"])
         assert {k for k, g in leases.items() if g.result == "ready"} == set(snapshot["ready"])
     for groups in training.values():
@@ -214,6 +222,7 @@ def response_records(snapshot, groups, step):
             family=lease.family,
             lease_age=step - lease.version,
             ready_age=ready_age,
+            ahead_of_buffer=lease.commit_version > lease.buffer_at_commit,
             length=row["length"],
             reward=facts["reward"][index],
             nonuniform=len(set(facts["reward"])) > 1,
@@ -240,6 +249,7 @@ def outcomes(rows):
 def delays(rows, threshold):
     """Split trained loss-token age at group commit. Every policy publication counts once per token."""
     tokens = nonzero = at_commit = ready = crossed = responses = 0
+    ahead = advanced_stamp = 0
     by_status = Counter()
     by_status_nonzero = Counter()
     for row in rows:
@@ -251,6 +261,10 @@ def delays(rows, threshold):
             assert 0 <= queued <= age
             n = cells[0]
             tokens += n
+            if row.get("ahead_of_buffer"):
+                ahead += n
+                if age == queued:
+                    advanced_stamp += n
             has_tokens |= n > 0
             nonzero += cells[5]
             status = row["outcome"][0] if row.get("outcome") else "unknown"
@@ -267,6 +281,8 @@ def delays(rows, threshold):
         nonzero_adv_tokens=nonzero,
         tokens_by_grade=by_status,
         nonzero_by_grade=by_status_nonzero,
+        tokens_committed_after_sync_before_publish=ahead,
+        tokens_stamped_with_new_weights_before_publish=advanced_stamp,
         age_at_commit_sum=at_commit,
         age_after_commit_sum=ready,
         crossed_after_commit=crossed,
