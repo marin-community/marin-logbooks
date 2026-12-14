@@ -2165,3 +2165,32 @@ initial request. This checks for bias from changing lengths before
 scaling the client count. The [cohort test](README.md#screen-same-prompt-placement-with-archived-expert-routes)
 is a separate offline estimate of expert reuse and load imbalance.
 Neither changes SkyRL dispatch.
+
+## December 14 · Prompt grouping shifts work toward the busiest rank
+
+The [regional CPU screen](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-expert-cohorts-1214-01)
+finished with all 20 aggregate rows. It ran the [paired script](https://github.com/marin-community/marin-logbooks/blob/a0c8bba1aa0524bf306adae66f665d511ece71cd/logbooks/140-mochi-levanter/expert_cohorts.py)
+using [the pinned .401 input](https://github.com/marin-community/marin-logbooks/blob/a0c8bba1aa0524bf306adae66f665d511ece71cd/logbooks/140-mochi-levanter/README.md#screen-same-prompt-placement-with-archived-expert-routes)
+with `--capture "$CAPTURE"`. The CPU-only job used four cores, 16 GB
+memory and a 600-second cap on 08a. All three placements used the
+same 16 recorded responses at the same depths across two replicas.
+
+| EP16 placement, width one | Distinct GiB, both engines | Mean engine maximum GiB | Maximum GiB across ranks | Layer assignment peak / mean |
+| --- | ---: | ---: | ---: | ---: |
+| Same prompt per engine | 147.95 | 5.73 | 9.03 | 4.08 |
+| Random eight per engine | 182.24 | 6.96 | 7.55 | 3.04 |
+| Four from each prompt | 182.99 | 6.98 | 7.17 | 2.94 |
+
+The table weights each depth stratum by eligible start count. Relative
+to random assignment, grouping saved 18.82% of distinct expert bytes,
+while raising the busiest rank's footprint 19.59% and mean per-layer
+assignment skew 34.02%. Beyond depth 4,096 the busiest rank still
+rose 19.92%. At width three the pooled changes were −22.39%, +14.34%
+and +29.40%, respectively. Width three represents recorded continuations
+and omits rejected proposals.
+
+Hold off on changing dispatch. The engines can progress independently,
+so neither a total across both nor the largest rank alone determines
+throughput. The two prompts cannot establish performance at hundreds
+of concurrent requests. Reordering the same requests within one
+expert group leaves its set of touched experts unchanged.
