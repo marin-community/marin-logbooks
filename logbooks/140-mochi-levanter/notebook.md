@@ -1102,3 +1102,59 @@ at the integration pin sets `max_sequence_length=8192` for
 `--preset mochi-agentic-50m --draft-size two-layer`. This describes
 the recipe. The archived draft's actual training history remains
 unverified.
+
+## 2026-12-14 10:45 UTC · Direct offsets match first loss and nearly match throughput
+
+The [.405 direct-offset replay](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-ppo-cp4-direct-combine-1214-01)
+coordinator and GPU worker both succeeded. The
+[paired checker](https://github.com/marin-community/marin-logbooks/blob/8ddbb127ee30ad192b78c67536edcecd1a1208b1/logbooks/140-mochi-levanter/cp4/compare.py)
+verified all six updates against .401 with matching input and action
+counts, capture and token digests, and zero reported drops. Use the same
+timing boundaries as above. The four warm updates took 110.393 seconds
+for **151,977 input tokens/s** (−0.079% vs pooled). Direct offsets won
+two warm pairs out of four. Omitting one warm pair at a time gave
+−0.119% to −0.025%. Peak was 119.059 GiB, about 1.55 GiB above pooled.
+
+The first scalar loss matched exactly. Gradient norms were 0.00613837503
+for pooled and 0.00613837643 for direct, a relative difference of
++2.276e−7 before the first optimizer update. Later steps differed sharply.
+
+| .405 vs .401 | Update 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Relative gradient norm change | +0.000023% | −18.79% | −9.21% | +199.78% | −6.33% | +3.25% |
+| Loss difference | 0 | −2.25e−7 | −7.80e−7 | −6.30e−7 | −6.96e−7 | −4.45e−7 |
+
+Keep pooled for the learner. The first norm is close, yet it says
+nothing about the direction of the gradient. Compare the first
+per-layer gradient tensors and the next optimizer state before
+attributing subsequent drift to any one transport detail.
+
+## 2026-12-14 10:45 UTC · Plain TP1 EP8 improves output per GPU-hour
+
+Both the coordinator and worker of
+[EP8 03](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-tp1ep8-1214-03)
+succeeded. The [plain EP8 worker](https://github.com/marin-community/marin-logbooks/blob/3b67525ccd9f8f328809fe727ac5f1779179448e/logbooks/140-mochi-levanter/README.md#plain-ep8)
+and EP16 01 used the same TP1 panel with 128 concurrent requests,
+684,645 forced output tokens and no drafter. Time runs from the common
+dispatch start after warm-up to the last validated response, including
+drain. GPU-hours count this interval only.
+
+| Arm | GPUs | Memory fraction | Seconds | Output tokens/s | Output tokens/GPU-hour | Median group (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| EP16 01 | 16 | 0.90 | 389.928 | 1,755.82 | 395,060 | 136.84 |
+| EP8 03 | 8 | 0.97 | 489.080 | 1,399.86 | 629,939 | 183.90 |
+
+EP8 took 25.43% longer on one engine. Normalizing by devices gives
+59.45% more output per GPU-hour. EP8 matched 31 of 32 greedy TP1 probe
+choices. Mean absolute change in reference-choice log probability was
+0.00597 and maximum change was 0.12589. The fixed-work counters showed
+no positive preemption delta. Counter subtraction omits nonpositive
+entries and cannot independently prove full telemetry coverage.
+
+The EP8 startup log on rank zero reports 181.92 GiB free of 184.30 GiB
+before launch, 149.42 GiB of weights and 25.33 GiB for 344,292 KV tokens.
+The latter exceeds the earlier estimate and fits a single 262,144-token
+context. It establishes neither room for speculative decoding nor
+steady-state concurrency. Both the EP size and memory fraction changed.
+Each arm ran once. Two concurrent EP8 replicas, real stopping, route
+capture, publication and end-to-end training remain unmeasured here.
