@@ -1897,6 +1897,47 @@ choice. The OT-Agent reference averages multiple checkpoints.
 Regional output `s3://marin-rno2a/marin/experiments/sftscale134/analysis-v1/summary.json`.
 [Analysis summary and seal digests](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fanalysis-v1%2Fsummary.json)
 
+### 2026-12-14 10:22 UTC — Recover September and DeepSeek Synthetic evaluation
+
+At the read-only 10:20 UTC inspection, the remaining live Phase 1
+control roots had 129, 138 and 177 valid AIME results of 180 for n1000,
+n3162 and n10000. All scored BFCL assignments were already in the seals.
+The n31623 and n94334 control roots succeeded. The late AIME outcomes
+remain outside the sealed scaling fit.
+
+The Phase 2 September base finished with 794/800 scored, including
+three agent-timeout zeros. Its v2 scorer sealed the base at 10:19 UTC.
+The CPU export of the permanent step 292 succeeded. The first trained
+model server was ready at 04:20:52 UTC, then the Harbor driver raised
+`KeyError: DAYTONA_API_KEY`. The dependency-wrapper launch supplied
+the EVAL alias but omitted the exact environment key Harbor expects.
+The first scorer stopped when that trained-arm root failed. The
+registered v2 eval forwards both environment aliases from the
+same EVAL secret. It waits for the active 128-H100 DeepSWE n6177
+training gang before dispatching eight interactive H100s. The v2
+scorer follows the recovered root and retains the base seal. Both
+commands ran from the original `ae6f6b9389c99a565e356b4f89321d663e296a80`
+Harbor workspace, with recovery orchestration from
+`900f180679b9c3d4b97f344b5412174fe96beb74`.
+
+Five Phase 3 eval failures reached the shared FP8 judge. Its resolved
+`max_num_seqs=1024` exceeded the available 831 Mamba cache blocks,
+so vLLM stopped before CUDA graph capture. The pooled IMO v2 candidate
+loaded from worker disk before its separate judge failed with a Run:ai
+file-access error. The replacement configuration stages both services
+to Reno worker disk and sets judge `max_num_seqs=128`, preserving
+CUDA graphs, model revisions, sampling and benchmark assignments.
+Six IMO and six HealthBench BATCH roots accepted from
+`d9cf9e54096d99f684fbdbe3c8d9eae917df2ca9`. Each HealthBench root
+waits for the paired model's IMO serving allocation to release.
+
+Pooled n3162, DeepSWE n3162 and pooled n10000 completed their
+128-H100 runs. The same-region zero-GPU exports for permanent steps
+16, 16 and 50 accepted at 10:15:53–59 UTC. The new doses' evaluators
+wait for their respective export to succeed. DeepSWE n6177 was
+at update 26 of 31 at 10:19:45 UTC. The pooled n31623 and nmax
+coordinators remain queued under the serial interactive allocation.
+
 ## Final decision
 
 The Phase 1 SWE fit is complete. BFCL has a positive slope and falls below
