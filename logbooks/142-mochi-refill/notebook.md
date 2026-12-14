@@ -172,3 +172,11 @@ pytest -c pyproject.toml -n 0 -q ../../experiments/post_training/mochi_levanter/
 ```
 
 For [learning comparisons](panel.py) use the same 100 tasks and equal weights for the five families. Compare observed changes and changes at the smaller of the two token counts at each assessment. Interpolate linearly between measured scores, report the interpolation weights and avoid extrapolation. Resample tasks within family 10,000 times, keeping each task together across arms and assessments. Report the 95% interval conditional on these runs, plus a separate range allowing each missing score to lie anywhere in [0, 1]. Neither estimates variation across training seeds. Count allocated GPU time for the entire job, including setup and evaluation. The two diagnostic screens have reached updates 11 and 7. At 16:14 UTC cumulative use including replay and failed starts was 387.7 GB200-hours.
+
+### 2026-12-14 16:20 UTC — A short median step can trip the stall detector
+
+Completion attempt `ab83e47f7523` stopped before update 8, after 168.02 allocated GB200-hours. Updates 2–7 each waited less than 0.3 seconds. On update 8 the learner had 30 of 32 groups. The [admission deadline](../../vendor/skyrl/skyrl-train/skyrl_train/group_admission.py) is five times the median recent step, with a ten-minute floor after startup. The median was 39.34 seconds. After 600 seconds without a new admission the run failed. The error reports 31 seconds, the remaining time on the last individual wait.
+
+The closing snapshot had 190 ready groups. Four were Goedel and the quota was six. Another 44 Goedel groups were in flight. A 32,768-token proof takes over 1,000 seconds at 30 tokens/s. This is a real stall risk even while other groups keep finishing. It also shows why measuring just the first few updates can give a misleading answer.
+
+[Hold the first admission timeout of 1,800 seconds](https://github.com/marin-community/marin-logbooks/commit/284b01d5fe0ca2f855882b4b5c3498d0914e1e9a) for every single-turn arm. This sets the failure deadline. It leaves actual admission, expiry, sampling and the three-hour job bound unchanged. The mixed recipe keeps the original agentic deadline. Before submission the rendered group launch had only this difference from the earlier grader-corrected launch apart from identifiers.
