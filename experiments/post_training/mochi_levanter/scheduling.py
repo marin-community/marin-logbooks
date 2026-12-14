@@ -3,21 +3,20 @@
 
 """Matched rolling runs for Big Mochi. See marin-logbooks #142 for the run matrix and decisions."""
 
-import os
 from dataclasses import replace
 from fractions import Fraction
 
 import click
 import yaml
 from marin.execution.build_context import resolve_version
-from marin.execution.lazy import ArtifactStep
+from marin.execution.lazy import ArtifactStep, StepContext
 from marin.rl.cli import rl_build_options
 from marin.rl.skyrl import SkyRLRun, SkyRLSpec, skyrl_step
 from skyrlrecipe import RecipePatch, sections
 
 from experiments.post_training.mochi_levanter.launch import Mode, Workload, execution
 from experiments.post_training.mochi_levanter.qualification import Backend, Rollouts, matched_preset
-from experiments.post_training.mochi_levanter.rollout_selection import single_turn
+from experiments.post_training.mochi_levanter.rollout_selection import scratch_prefix, single_turn
 from experiments.post_training.mochi_rl import _AGENTIC_LIMITS, _BIG_MOCHI, _BIG_MOCHI_BATCH_MIX
 from experiments.post_training.rl_agentic_recipe import agentic_preset
 from experiments.post_training.rl_compose import run_spec
@@ -84,7 +83,7 @@ def scheduling_spec(name: str, version: str, **settings) -> SkyRLSpec:
     config = RecipePatch.from_document(yaml.safe_load(spec.config_yaml)).merge(
         RecipePatch(
             trainer=sections.Trainer(placement=sections.Placement(policy_strict_spread_pg=True)),
-            extra_env={"MOCHI_SCHEDULING_TRACE": f"{os.environ['MARIN_PREFIX']}/rl/mochi-scheduling-traces/{version}"},
+            extra_env={"MOCHI_SCHEDULING_TRACE": f"{scratch_prefix()}/rl/mochi-scheduling-traces/{version}"},
         )
     )
     return replace(spec, version=version, config_yaml=yaml.safe_dump(config.to_skyrl(), sort_keys=False))
@@ -135,7 +134,27 @@ def main(
     )
     base = execution(Mode.TRAIN, Workload.AGENTIC_ROLLING if mixed else Workload.SINGLE_TURN)
     base = replace(base, priority=tier, coordinator_timeout_hours=hours + 1, job_timeout_seconds=hours * 3600)
-    return skyrl_step(spec, base, export_hf=False)
+    step = skyrl_step(spec, base, export_hf=False)
+    prefix = scratch_prefix()
+    output = step.path()
+    context = StepContext.for_run(output, prefix, deps=step.deps, runtime_args=step.runtime_args)
+    resolved = step.build_config(context)
+    paths = resolved.output
+    destinations = (
+        output,
+        paths.checkpoint_root,
+        paths.export_root,
+        paths.trace_jobs_root,
+        paths.attempts_root,
+        paths.resolved_config_uri,
+        paths.terminal_manifest_uri,
+        yaml.safe_load(spec.config_yaml)["extra_env"]["MOCHI_SCHEDULING_TRACE"],
+    )
+    for uri in destinations:
+        if not uri.startswith((prefix + "/", "s3://marin-us-east-08a/tmp/ttl=3d/skyrl/")):
+            raise ValueError(f"Output lacks a scratch lifecycle rule: {uri}")
+        click.echo(f"Checked disposable destination {uri}")
+    return step
 
 
 if __name__ == "__main__":

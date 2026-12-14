@@ -6,6 +6,7 @@ import pytest
 from skyrlrecipe import RLEntrypoint
 
 from experiments.post_training.mochi_levanter.replay_online import OnlineBatch, ReplayRow
+from experiments.post_training.mochi_levanter.rollout_selection import scratch_prefix
 from experiments.post_training.mochi_levanter.scheduling import SINGLE, scheduling_preset
 from experiments.post_training.mochi_levanter.scheduling_metrics import response_statistics
 from experiments.post_training.rl_presets import Training
@@ -57,3 +58,14 @@ def test_response_statistics():
     batch = OnlineBatch((row,), (np.array([9, 10, 1, 1]),), 3)
     (out,) = response_statistics(batch, np.array([-1.0, -2.0, -1.0]), ("uid",))
     assert out["bins"] == {9: [1, 1, 0, 2, 2, 1], 1: [2, 0, 0, -1, 1, 1]}
+
+
+def test_disposable_prefix_needs_bucket_root_and_suffix(monkeypatch):
+
+    for prefix in ("s3://marin-us-east-08a/marin/tmp/ttl=7d/job", "s3://marin-us-east-08a/tmp/ttl=7d/"):
+        monkeypatch.setenv("MARIN_PREFIX", prefix)
+        with pytest.raises(ValueError, match="bucket-root"):
+            scratch_prefix()
+    valid = "s3://marin-us-east-08a/tmp/ttl=7d/example"
+    monkeypatch.setenv("MARIN_PREFIX", valid)
+    assert scratch_prefix() == valid
