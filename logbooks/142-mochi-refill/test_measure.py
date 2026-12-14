@@ -8,6 +8,7 @@ import pytest
 from .measure import (
     audit_events,
     check_age_counts,
+    check_corrections,
     delays,
     final_gap,
     publication,
@@ -199,3 +200,16 @@ def test_sync_before_drain_precedes_buffer_publication():
     assert r["age_after_commit_sum"] == 0 and r["age_at_commit_sum"] == 8
     assert r["tokens_committed_after_sync_before_publish"] == 16
     assert r["tokens_stamped_with_new_weights_before_publish"] == 8
+
+
+def test_sampled_correction_caps_and_surrogate_clipping_are_distinct():
+    stats = {
+        "policy/trained_tokens": 100,
+        "policy/correction/truncated_fraction": 0.03,
+        "policy/ppo_clip_ratio": 0.0,
+    }
+    rows = [dict(bins={4: [80, 1, 0], 9: [20, 2, 0]})]
+    check_corrections(stats, rows)
+    rows[0]["bins"][9] = [20, 0, 2]
+    with pytest.raises(AssertionError):
+        check_corrections(stats, rows)

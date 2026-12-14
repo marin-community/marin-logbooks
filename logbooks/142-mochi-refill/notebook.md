@@ -508,3 +508,23 @@ Use the post-sync snapshot as the boundary for the split, including commits duri
 All 100 tasks scored at midpoint in both arms. At limits 8 and 16 respectively, evaluation took 803 and 785 s including 451 and 426 s draining training work. During the drains 178 and 137 groups finished. Thirteen more groups expired at limit 8. Neither had a live training request at drain completion. One acquired age-8 [lease awaited resumption](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/context.py#L455-L468).
 
 At 20:18 UTC cumulative use was 1,632 GB200-hours. Through update 16, 12.4% of trained loss tokens at the higher limit were older than eight. Zero groups had expired there. Continue both runs.
+
+### 2026-12-14 20:24 UTC — Check what score centering can change
+
+Through update 26 at limit 16, 4,505,097 of 33,049,346 loss tokens were older than eight. They include 366 of the 856 sampled actions where the importance weight exceeded two. That is 81 caps per million older tokens and 17 per million younger ones. At limit 8, 459 of 29,900,703 were capped. PPO clipped zero sampled actions in both arms. With a single update on the whole batch, the old policy can use the detached current forward pass. The importance ratio still compares against the earlier serving policy.
+
+[Counts from sampled actions](measure.py) match the learner's independent fractions to the nearest token on each step so far and on all 48 refill steps. They give no direct count of affected alternative tokens. [Centering](../../experiments/post_training/mochi_levanter/objective.py#L50-L74) uses eight candidates and the remaining probability mass. The [admission check](../../vendor/skyrl/skyrl-train/skyrl_train/group_admission.py#L318-L336) verifies behavior IDs and finite scores at the requested width on loss positions. The [driver](../../experiments/post_training/mochi_levanter/training_driver.py#L187-L204) fails on a missing head. [Report rejections](controls.py) separately. The 44 analysis and scheduling tests passed.
+
+### 2026-12-14 20:24 UTC — Plan the matched centering pair
+
+Start after both plain jobs release their racks and resource checks clear. Use the same training source as [the previous pair](https://github.com/marin-community/marin-logbooks/commit/9110b6c772549d5610022ffddacf9e9a7446a448), step 400407 and the five-family selection ending in `.91404`. Keep seed 20261020, quotas 6/6/9/6/5, 1,024 active slots and eight dispatch batches. The dry runs differ from each corresponding plain configuration only in per-run identifiers, storage and the count of returned log probabilities. Keep compiled plain decoding. There are no saves or exports of the trained model at this stage. Use the same 100 Eval Lite tasks at 0, 16 and 32.
+
+```bash
+export MARIN_PREFIX=s3://marin-us-east-08a/tmp/ttl=7d/da9-mochi-01a274ef
+python -m experiments.post_training.mochi_levanter.scheduling --racks 3 --hours 6 --tier production --refill completion --age 8 --top-k 8 --updates 32 --version 2026.12.14.91427 --run
+python -m experiments.post_training.mochi_levanter.scheduling --racks 3 --hours 6 --tier interactive --refill completion --age 16 --top-k 8 --updates 32 --version 2026.12.14.91428 --run
+```
+
+Use the minimum final loss-token count across all four runs for the main comparison. Estimate the change in the limit-16 versus limit-8 gain contrast when centering is enabled. Also check the within-limit centering gains, the gaps at initialization, actual final scores, and gains per allocated GB200-hour. Use the [paired task resampling procedure](panel.py). A single trajectory per cell and admission order differences limit attribution. Check failures, useful throughput and expiry at limit 16 before considering a longer tail.
+
+At 20:23 UTC DA9 had used 1,663 GB200-hours including excluded runs. The 576–960 GB200-hour forecast for the plain pair still fits, followed by 768–1,344 for the centered pair. Keep the mixed stages sequential.

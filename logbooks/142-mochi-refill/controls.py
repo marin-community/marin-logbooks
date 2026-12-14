@@ -50,6 +50,7 @@ def audit(arm: Path):
         speculative=False,
     )
     totals = dict(replayed=0, loss_tokens=0, correction_truncated=0, clipped=0)
+    rejected_top_k = 0
     for step in range(1, trainer["max_steps"] + 1):
         r = json.loads((arm / "trace" / f"metrics-train-{step}.json").read_bytes())["metrics"]
         assert r["policy/step"] == r["trainer/global_step"] == step
@@ -58,12 +59,17 @@ def audit(arm: Path):
         assert r["policy/dropped"] == r["policy/skipped_steps"] == 0
         n = int(r["policy/trained_tokens"])
         assert n == r["async/performance/consumed_loss_tokens"]
+        rejected_top_k += int(r["async/rejected_count/missing_behavior_topk"])
         totals["loss_tokens"] += n
         totals["replayed"] += int(r["policy/replayed_tokens"])
         totals["correction_truncated"] += round(n * r["policy/correction/truncated_fraction"])
         totals["clipped"] += round(n * r["policy/ppo_clip_ratio"])
     return common, dict(
-        attempt=launch["run"]["attempt_id"], updates=trainer["max_steps"], condition=condition, totals=totals
+        attempt=launch["run"]["attempt_id"],
+        updates=trainer["max_steps"],
+        condition=condition,
+        totals=totals,
+        rejected_missing_behavior_topk=rejected_top_k,
     )
 
 

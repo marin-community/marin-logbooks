@@ -447,6 +447,14 @@ def check_age_counts(stats, rows):
         assert buckets[label] == stats.get(key + "selected_tokens", 0) == stats.get(key + "finite_tokens", 0)
 
 
+def check_corrections(stats, rows):
+    """Reconcile sampled actions only. Centering also uses unchosen candidates and the remaining mass."""
+    n = stats["policy/trained_tokens"]
+    for i, metric in [(1, "policy/correction/truncated_fraction"), (2, "policy/ppo_clip_ratio")]:
+        observed = sum(cells[i] for row in rows for cells in row["bins"].values())
+        assert observed == round(n * stats[metric]), (metric, observed, n * stats[metric])
+
+
 def update(step, metrics, rows, receivers, group_map, published):
     stats = metrics["metrics"]
     n = sum(cell[0] for r in rows for cell in r["bins"].values())
@@ -461,6 +469,7 @@ def update(step, metrics, rows, receivers, group_map, published):
     oldest = max(a for row in rows for a in row["bins"])
     assert oldest == stats["rollout/token_age_max"]
     check_age_counts(stats, rows)
+    check_corrections(stats, rows)
     end = max(group.commit for group in group_map.values())
     last = max(group_map.values(), key=lambda group: group.commit).family if end > published else None
     lag = {

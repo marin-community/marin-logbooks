@@ -53,6 +53,7 @@ def fixture(root, attempt, refill):
     config = dict(run=dict(attempt_id=attempt, seed=20261020), skyrl=recipe, inputs={})
     (path / "resolved.yaml").write_text(json.dumps(dict(config=config)))
     metrics = {
+        "async/rejected_count/missing_behavior_topk": 0,
         "policy/step": 1,
         "trainer/global_step": 1,
         "policy/policy_lr": 1e-5,
@@ -89,3 +90,18 @@ def test_effective_rates_and_dispatch_contract(tmp_path):
     metrics.write_text(json.dumps(doc))
     with pytest.raises(AssertionError):
         audit(a)
+
+
+def test_reports_missing_candidates_separately(tmp_path):
+    a = fixture(tmp_path, "a", "completion")
+    launch = a / "resolved.yaml"
+    doc = json.loads(launch.read_bytes())
+    doc["config"]["skyrl"]["generator"]["sampling_params"]["logprobs"] = 8
+    launch.write_text(json.dumps(doc))
+    metrics = a / "trace" / "metrics-train-1.json"
+    doc = json.loads(metrics.read_bytes())
+    doc["metrics"]["async/rejected_count/missing_behavior_topk"] = 3
+    metrics.write_text(json.dumps(doc))
+    _, report = audit(a)
+    assert report["condition"]["top_k"] == 8
+    assert report["rejected_missing_behavior_topk"] == 3
