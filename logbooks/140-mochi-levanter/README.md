@@ -938,3 +938,45 @@ Keep the partial-output timing boundaries from the plain TP1 protocol.
 The measured path includes serving, HTTP and client checks. It omits
 Ray transfer, training and rollout scheduling. Passing the structural
 checks cannot establish numerical parity or learner duty.
+
+## Reconcile generation and evaluation drain
+
+[The analysis](generation_balance.py) reads the two frozen 64+128
+attempts. Use this archive's CPU environment and put its `finelog`
+command on `PATH`. With read-only access to the original native
+run roots and regional telemetry, check the schema first. The two
+pinned attempts have distinct time bounds and final sync events.
+Do not substitute another attempt after data expire.
+
+```bash
+finelog namespaces cw-us-east-08a
+finelog schema cw-us-east-08a telemetry_v1.marinskyrl
+python -B -m logbooks.140-mochi-levanter.generation_balance control --root "$CONTROL_ROOT"
+python -B -m logbooks.140-mochi-levanter.generation_balance sc8 --root "$SC8_ROOT"
+```
+
+For private archived extracts, use `--saved "$DATA"` in place of
+`--root`. The analysis reads `generation-{control,sc8}.json`
+(selected FineStore metrics by step), `generation-counters.jsonl`
+and `generation-sc8-counters.jsonl` (attempt counters),
+`generation-{control,sc8}-drain.jsonl` (guarded windows), and
+`sc-windows.jsonl` (phase events). The saved step extracts were
+checked for metric writer identity at export and pinned by digest.
+Keep all raw inputs local.
+
+The embedded SQL groups cumulative vLLM samples by cluster,
+execution, process, counter name and full label set. It orders samples
+by timestamp and sequence, rejecting resets. The first observation plus
+subsequent changes counts generation visible through the last sample.
+The separate final window counts only changes between observations
+inside the interval. The first and last observations can differ in
+time across reporters. A missing initial zero is compatible with these
+cumulative counters. Unreported final increments remain unknown.
+
+For the whole attempt compare all trained loss tokens to observed
+generation after subtracting evaluation responses at 0, 10 and 20.
+For duty use only updates 2–20. Report in-step wall time excluding
+evaluation, that same time plus the measured pre-evaluation drain,
+and full in-step time. The drain is already inside evaluation. Do
+not add it to the full step timer again. The output does not identify
+individual requests or determine how much generation could be removed.
