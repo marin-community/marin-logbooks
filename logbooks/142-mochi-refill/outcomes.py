@@ -107,6 +107,65 @@ def load(rows, families):
     return dict(archived_statuses=statuses, missing_durations=missing, estimated_overlap=periods)
 
 
+def consumed_times(events, used, families, rows):
+    """Match the response clock to the inner engine clock, including every retry of a consumed response."""
+    timings = {event[3]: event[6] for event in events if event[0] == "commit" and event[3] in used}
+    assert set(timings) == set(used)
+    records = defaultdict(dict)
+    for row in rows:
+        if row["group_id"] in used:
+            index = (row["group_id"], row["repetition_index"])
+            assert row["retry_index"] not in records[index]
+            records[index][row["retry_index"]] = row
+
+    counts = defaultdict(Counter)
+    samples = defaultdict(lambda: defaultdict(list))
+    for group, times in timings.items():
+        name = families[group]
+        part = counts[name]
+        buckets = samples[name]
+        assert len(times) == 8
+        for i, (start, finish, retries) in enumerate(times):
+            chain = records[group, i]
+            assert set(chain) == set(range(retries + 1))
+            part["responses"] += 1
+            part["attempts"] += len(chain)
+            buckets["response_s"].append(finish - start)
+            # Both wall-clock readings are from the worker running the response.
+            lag = finish - chain[retries]["finished_at_ms"] / 1000
+            buckets["after_last_attempt_s"].append(lag)
+            metrics = [{d["name"]: d["value"] for d in attempt["metrics"]} for attempt in chain.values()]
+            for m in metrics:
+                if "setup_completed" in m:
+                    part["setup_observed"] += 1
+                    part["setup_completed"] += int(m["setup_completed"])
+                for key in ("setup", "grading"):
+                    if "timing/" + key in m:
+                        buckets[key + "_s"].append(m["timing/" + key])
+            if not all("timing/attempt" in m for m in metrics):
+                part["missing_inner_clock"] += 1
+                continue
+            duration = sum(m["timing/attempt"] for m in metrics)
+            # Wall-clock versus monotonic timers can differ slightly. Flag large discrepancies.
+            outside = finish - start - duration
+            if outside < -0.05 or lag < -0.05:
+                part["clock_conflicts"] += 1
+                continue
+            buckets["attempts_s"].append(duration)
+            buckets["outside_attempts_s"].append(max(0.0, outside))
+    assert sum(part["attempts"] for part in counts.values()) == sum(len(chain) for chain in records.values())
+
+    def stats(values):
+        ordered = sorted(values)
+        n = len(ordered)
+        return dict(n=n, total=sum(ordered), p50=ordered[(n - 1) // 2], p95=ordered[math.ceil(0.95 * n) - 1])
+
+    return {
+        family: dict(counts=counts[family], **{key: stats(values) for key, values in buckets.items()})
+        for family, buckets in sorted(samples.items())
+    }
+
+
 def report(launch: Path, trace: Path, steps: int, commit: str | None = None):
     cfg = yaml.safe_load(launch.read_bytes())["config"]
     attempt = cfg["run"]["attempt_id"]
@@ -177,6 +236,7 @@ def report(launch: Path, trace: Path, steps: int, commit: str | None = None):
             proof_result(row) for (group, _), row in latest.items() if families[group] == "goedel"
         ),
         "all_training": load(rows, families),
+        "consumed_times": consumed_times(events, used, families, rows),
         "fields": ["family", "status", "stop", "category", "exception", "cause", "operation", "responses"],
         "counts": [[*key, value] for key, value in sorted(counts.items())],
     }
