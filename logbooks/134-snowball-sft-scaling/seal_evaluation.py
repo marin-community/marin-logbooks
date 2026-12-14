@@ -20,6 +20,7 @@ from evaluate import EOS_RECORDS, EOS_TB_TASKS, eos_tb_policy, phase1_spec
 from iris.client.client import iris_ctx
 from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.harbor.driver_config import HarborErrorTaxonomy, harbor_runtime_command, harbor_runtime_descriptor
+from marin.evaluation.harbor.failures import harbor_exception_type
 from marin.evaluation.harbor.runner import HarborExecutor, validate_harbor_resume_root
 from marin.evaluation.hardware import Platform
 from marin.evaluation.model_config import load_model_config
@@ -45,7 +46,9 @@ INSPECTION_SECONDS = 570
 def scored_reward(raw: dict, taxonomy: HarborErrorTaxonomy) -> tuple[float | None, str | None]:
     """Preserve agent-limit verdicts and distinguish ungraded infrastructure from model zeros."""
     info = raw.get("exception_info")
-    error = (info.get("exception_type") or "unnamed") if info else None
+    error = (
+        harbor_exception_type(info.get("exception_type") or "unnamed", info.get("exception_message")) if info else None
+    )
     verifier = raw.get("verifier_result")
     if error not in MODEL_LIMIT_ERRORS and error not in taxonomy.agent:
         if verifier is None or (error is not None and error not in taxonomy.passthrough):

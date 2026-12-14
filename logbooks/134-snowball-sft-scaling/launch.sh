@@ -103,17 +103,17 @@ case "$stage" in
   phase2-evaluate)
     arm=${2:?model arm: base or sft}
     [[ "$arm" == base || "$arm" == sft ]]
-    uv run iris "${common[@]}" --job-name "sftscale134-phase2-eval-$arm-v1" --tracking-category evaluation \
+    uv run iris "${common[@]}" --priority batch --job-name "sftscale134-phase2-eval-$arm-v4" --tracking-category evaluation \
       --description "September Snowball $arm: matched Harbor MiniSweAgent on SWE-bench Verified" \
       --secret DAYTONA_EVAL_API_KEY secret:DAYTONA_API_KEY \
       --secret DAYTONA_API_KEY secret:DAYTONA_API_KEY \
       --egress-allow app.daytona.io --egress-allow '*.app.daytona.io' \
       --egress-allow s3.us-east-1.amazonaws.com:443 \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu \
-      -- python "$lane/phase2_evaluate.py" "$arm"
+      -- python "$lane/phase2_evaluate.py" "$arm" --paired-v4
     ;;
   phase2-score)
-    uv run iris "${common[@]}" --job-name sftscale134-phase2-score-v1 --tracking-category evaluation \
+    uv run iris "${common[@]}" --priority batch --job-name sftscale134-phase2-score-v4 --tracking-category evaluation \
       --description 'Seal matched September Harbor SWE results and bootstrap pass@1 and pass@8' \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/phase2_scores.py"
     ;;

@@ -2634,18 +2634,10 @@ SFT seal counted 755/800. The SFT seal was written at
 10,000 paired task bootstrap resamples with seed 134 on the fixed
 100-task SWE-bench Verified subset.
 
-| Metric | Paired tasks | September base (95% CI) | September SFT (95% CI) | SFT gain (95% CI) | Reported OT-Next base → SFT |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| pass@1 | 100 | 0.00% [0.00%, 0.00%] | 0.00% [0.00%, 0.00%] | 0.00 pp [0.00, 0.00] | 19.3% → 62.8% |
-| pass@8 | 56 | 0.00% [0.00%, 0.00%] | 0.00% [0.00%, 0.00%] | 0.00 pp [0.00, 0.00] | 48.4% → 79.0% |
-
-Every scored verdict in both seals was zero. The paired intervals
-collapse to zero because all observed paired values are zero. The
-pass@8 estimate uses the 56 tasks with eight scored attempts in
-each arm. Treating every missing attempt as a possible pass gives
-assigned-cohort ranges of 0–0.75% base and 0–5.625% SFT at pass@1,
-and 0–6% base and 0–42% SFT at pass@8. These bounds reflect only
-missing attempts and assume the scored zeros are valid.
+**INVALID (infrastructure).** Both pass@1 and pass@8 lack valid
+estimates and intervals. The archived scorer counted all assigned
+gateway errors as failures, so the reported degenerate output is
+retained only to audit the scoring path.
 
 A regional scan of the sealed agent-exit records found Bad
 Gateway/HTTP 502 markers in 784 of 791 base exits and 748 of 749
@@ -2668,3 +2660,40 @@ v4 dispatched its original training gang at 19:00:52 UTC, restored
 temporary step 130 at 19:02:09 UTC and reached 133/159 at 19:08:58
 UTC. The pooled max CPU coordinator still waits for its successful
 predecessor.
+
+### 2026-12-14 19:18 UTC — Trace the gateway failure and qualify the paired rerun
+
+Under [eval policy #10197](https://github.com/marin-community/marin/issues/10197),
+agent exits caused by HTTP 502 are absent. Excluding the verified
+gateway exits from the invalid v3 seals leaves at most 10/800 base
+and 7/800 SFT valid attempts. Among the sealed records, the base
+gateway failures finished between 03:20:14 and 05:27:14 UTC, and
+SFT gateway failures between 16:02:13 and 18:16:04 UTC on December
+14. Sixteen sampled exit tracebacks identify the localhost candidate
+relay on port 8788. The SFT broker's returned response log includes
+the direct EOS test at 15:57:11 UTC and no failed agent request
+responses. The observed 502 reached MiniSweAgent from the candidate
+relay on the path through the Iris capability endpoint. The relay
+collapses upstream HTTP and transport errors to 502, so the archived
+response cannot distinguish an upstream HTTP rejection from a
+transport timeout on that leg.
+
+Phase 2 v4 uses Harbor's host-side relay with the directly resolved
+in-region Iris endpoint, matching the working Phase 1 endpoint route.
+Both arms retain the pinned SWE cohort, eight attempts, MiniSweAgent
+version and generation settings, and verify EOS 128009 before
+scoring. Both use fresh archives under `phase2-v1/evals-transport-v4`.
+The scorer and the shared Harbor reader classify transport errors
+wrapped in a generic agent exit as absent, even when the verifier
+returned zero. The scorer only seals at 90% valid attempts.
+
+The regional audit checked all 6,104 scored-zero trial records
+across ten existing Phase 1 seals and found zero gateway markers.
+The six available HealthBench seals used only graded records
+with candidate finish reason `stop` or `length`. The HealthBench
+and IMO drivers return unscored on transport and gateway failures.
+The IMO archive had no seal at inspection. DeepSWE n1000 HealthBench
+had 606 length and 394 stop finishes across 1,000 graded items.
+Its recorded rubric scores include 267 positives, 500 negatives
+and 233 zeros, with an unweighted mean of −4.18%. The reported
+stratified score clamps the negative aggregate to zero.
