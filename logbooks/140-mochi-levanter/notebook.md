@@ -258,3 +258,32 @@ and recorded zero rejections for missing candidates. Its initial equal-family
 score was 71.25%, 2.43 points below the control with 14 changed grades.
 The snapshot predates a common post-update evaluation. Defer conclusions
 about learning.
+
+## 2026-12-14 08:19 UTC · Four-proposal DSpark and follow-up selection
+
+The first TP1 + DSpark result warrants a proposal-count comparison.
+Use the [original harness](https://github.com/marin-community/marin-logbooks/tree/d9546bb88e64f095dd686901d6feef4151abcf46/logbooks/140-mochi-levanter)
+with `tp1ds` and its two-layer interleaved draft checkpoint. The report
+matches the TP1 baseline panel digest and all 684,645 generated tokens.
+
+| TP1, EP16 | Seconds | Output tokens/s | Sequence p50 / p95 (s) | Group p50 (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Plain | 389.93 | 1,756 | 58.72 / 389.86 | 136.84 |
+| DSpark, 4 proposals | 307.65 | 2,225 | 35.96 / 290.74 | 88.25 |
+
+Completion time fell by 21.10% on this one paired workload. The server
+accepted 340,036 of 1,378,268 draft tokens (24.67%) over 344,567 draft
+calls, or 0.987 accepted tokens per call. TP1 + DSpark and plain TP2
+each matched 32 of 32 greedy choices. Mean absolute reference-token log
+probability differences were 0.00827 and 0.00777 respectively. TP2 with
+DSpark had no completed report in this snapshot. Fixed lengths, one trial
+and the absence of online weight updates preclude a learning or production
+throughput claim.
+
+The [follow-up harness](https://github.com/marin-community/marin-logbooks/tree/c26dbdc454c37cf9ed01344a1d79d7d32005539b/logbooks/140-mochi-levanter)
+adds TP1 with two, four or eight proposals, EP8 against EP16 and optional
+FlashInfer CUTLASS. All 13 command variants passed CPU setup checks.
+The new configurations have no GPU results here. Select a subset using
+the measured completion time and GPU-seconds. CUTLASS can only test
+standalone serving if supported. The current publication path requires
+Triton. This result gives no reason to implement TP2 weight publication.
