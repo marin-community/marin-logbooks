@@ -19,7 +19,13 @@ def report(launch: Path, trace: Path, steps: int, commit: str | None = None):
     attempt = cfg["run"]["attempt_id"]
     uri = cfg["artifacts"]["export_root"] + "/run-records"
     view = ReadView.at(uri, commit, cache_bytes=0) if commit else ReadView(uri, cache_bytes=0)
-    events = [e for i in range(1, steps + 1) for e in json.loads((trace / f"train-{i}.json").read_bytes())["events"]]
+    events = []
+    for i in range(1, steps + 1):
+        events.extend(json.loads((trace / f"train-{i}.json").read_bytes())["events"])
+        # An evaluation can finish work submitted during the corresponding training step.
+        drain = trace / f"drain-{i}.json"
+        if drain.is_file():
+            events.extend(json.loads(drain.read_bytes())["events"])
     quotas = cfg["skyrl"]["trainer"]["rollout_buffer"]["groups_per_family"]
     families = {e[3]: e[4] for e in events if e[0] == "lease"}
     used = {e[3]: e[2] for e in events if e[0] == "dispose" and e[4] == "consumed"}
