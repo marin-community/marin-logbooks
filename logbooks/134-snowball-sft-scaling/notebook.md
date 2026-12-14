@@ -2740,3 +2740,27 @@ committed export and a live stop at EOS 128009. Both evaluations
 use their pinned protocols. HealthBench v2 waits on IMO v3 to
 reuse the original sequencing. The pooled max export uses the
 same exporter revision once training commits permanent step 459.
+
+The n31623 CPU export committed all 39 shards at 20:49 UTC. Its
+export ID is `22aff71713834d8596a4fa917abb68a6744d870233348c9dd1293ea26a54684b`
+and the manifest SHA-256 is
+`39bb8825b93c7bb29d842cc4728d4b632d101a626e68eeef112fb8fa021d622b`.
+The regional export receipt at
+`s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1/exports/pooled/n31623/receipt-v2.json`
+records the checkpoint, exporter SHA, and EOS IDs.
+[Export receipt in Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase3-v1%2Fexports%2Fpooled%2Fn31623%2Freceipt-v2.json)
+
+At 20:56:25 UTC the live vLLM probe resolved the same export ID and
+returned `finish_reason=stop`, `stop_reason=128009`, and
+`token_ids=[128009]`. Its proof is at
+`s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1/exports/pooled/n31623/probe-v2.json`.
+Iris then accepted `/benfeuer/sftscale134-phase3-eval-pooled-n31623-imo-eos-v3`
+at 20:57:08 UTC and `/benfeuer/sftscale134-phase3-eval-pooled-n31623-health-v2`
+at 20:57:29 UTC.
+[Live probe record in Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase3-v1%2Fexports%2Fpooled%2Fn31623%2Fprobe-v2.json)
+
+At 20:58 UTC the nmax CPU training coordinator was running. Iris
+showed no GPU child, and the latest resource-gate log reported a
+wait for Phase 2 serving. The registered continuation is attached
+to the training root and checks the permanent step-459 receipt
+before submitting its export.
