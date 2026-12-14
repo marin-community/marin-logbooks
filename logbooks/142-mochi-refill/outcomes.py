@@ -5,13 +5,66 @@
 
 import argparse
 import json
-from collections import Counter
+import math
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import yaml
 from finestore.reader import ReadView
 from finestore.rl.rollouts import ROLLOUT_ATTEMPTS_TABLE
 from rigging.filesystem.s3_compat import configure_coreweave_s3
+
+
+def peak(intervals, pad=0):
+    """Simultaneous intervals ending at the recorded completion times. Count a tie as a release first."""
+    edges = Counter()
+    for end, seconds in intervals:
+        assert seconds >= 0
+        edges[end - seconds - pad] += 1
+        edges[end + pad] -= 1
+    high = active = 0
+    for time in sorted(edges):
+        active += edges[time]
+        high = max(high, active)
+    assert active == 0
+    return high
+
+
+def load(rows, families):
+    """Estimate overlap on recorded attempts. This omits live and unarchived work and cannot guarantee capacity."""
+    by_family = defaultdict(list)
+    missing = Counter()
+    statuses = defaultdict(Counter)
+    for row in rows:
+        family = families.get(row["group_id"], "unmatched")
+        statuses[family][row["outcome"]["status"]] += 1
+        if family not in ("goedel", "calibforge"):
+            continue
+        metrics = {m["name"]: m["value"] for m in row["metrics"]}
+        # Proof verification is at the end. Tool machines may be held throughout the attempt.
+        fields = ("timing/setup", "timing/grading") if family == "goedel" else ("timing/attempt",)
+        if not all(key in metrics for key in fields):
+            missing[family] += 1
+            continue
+        duration = sum(metrics[key] for key in fields)
+        by_family[family].append((row["finished_at_ms"] / 1000, duration))
+
+    def summary(intervals):
+        seconds = sorted(duration for _, duration in intervals)
+        return dict(
+            n=len(seconds),
+            seconds=sum(seconds),
+            p50=seconds[math.ceil(len(seconds) / 2) - 1],
+            p95=seconds[math.ceil(len(seconds) * 0.95) - 1],
+            max=seconds[-1],
+            peak=peak(intervals),
+            peak_with_10s_margin_each_side=peak(intervals, 10),
+        )
+
+    periods = {family: summary(items) for family, items in by_family.items()}
+    if periods:
+        periods["combined"] = summary([i for items in by_family.values() for i in items])
+    return dict(archived_statuses=statuses, missing_durations=missing, estimated_overlap=periods)
 
 
 def report(launch: Path, trace: Path, steps: int, commit: str | None = None):
@@ -32,7 +85,19 @@ def report(launch: Path, trace: Path, steps: int, commit: str | None = None):
     for i in range(1, steps + 1):
         assert Counter(families[k] for k, s in used.items() if s == i) == quotas
 
-    columns = ["group_id", "repetition_index", "retry_index", "outcome", "stop_reason", "failure"]
+    closed = trace / "closed.json"
+    if closed.is_file():
+        families.update({e[3]: e[4] for e in json.loads(closed.read_bytes())["events"] if e[0] == "lease"})
+    columns = [
+        "group_id",
+        "repetition_index",
+        "retry_index",
+        "outcome",
+        "stop_reason",
+        "failure",
+        "finished_at_ms",
+        "metrics",
+    ]
     where = [("attempt_id", "==", attempt), ("phase", "==", "train")]
     rows = view.scan(ROLLOUT_ATTEMPTS_TABLE, columns=columns, where=where).to_pylist()
     latest = {}
@@ -67,6 +132,7 @@ def report(launch: Path, trace: Path, steps: int, commit: str | None = None):
         "through_update": steps,
         "responses": len(latest),
         "retries_of_consumed": retries,
+        "all_training": load(rows, families),
         "fields": ["family", "status", "stop", "category", "exception", "cause", "operation", "responses"],
         "counts": [[*key, value] for key, value in sorted(counts.items())],
     }

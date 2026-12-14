@@ -201,3 +201,21 @@ For throughput, [compare](compare.py) ratios of summed loss tokens to summed tra
 [Marin #13440](https://github.com/marin-community/marin/pull/13440) exposes the dispatch limit on main's rollout policies. Its upper bound is the old default, age limit plus one. Full batches still tie age to their assigned batch. The experimental rolling implementation combines this control with the quotas in [#13241](https://github.com/marin-community/marin/pull/13241). [Marin #13439](https://github.com/marin-community/marin/pull/13439) reports the verified version and counts of trainers and receivers. A receiver is a GPU rank. At ten racks check for both the planned 36 engines and 576 verified receivers.
 
 The dispatch branch passed 155 focused tests. One additional CPU worker test expected a ready group at the instant it saved, and failed that precondition twice. It failed at the same assertion without the dispatch changes. In a local fixture I waited for one ready group before taking the scheduled snapshot. It restored one committed group and three pending prompts and reached step 3. A separate tiny run with a two-batch window and age limit 2 restored eight pending prompts at step 3 and completed six updates.
+
+### 2026-12-14 16:51 UTC — Verify restart and separate evaluation time
+
+The native [recovery test](../../experiments/post_training/mochi_levanter/test_recovery.py) at [52c4b15](https://github.com/marin-community/marin-logbooks/tree/52c4b15181eb35955bb75b47fde060f1af7455a3) restored a small learner across four CPU devices. The next PPO update reproduced the state digest and metrics exactly, including offloaded optimizer state. Perturbing the state, loss or gradient norm broke the check. This and the launch tests passed 15 cases in 69 seconds. The live save audit and the 64-rank restore path are separate checks.
+
+```bash
+JAX_PLATFORMS=cpu JAX_NUM_CPU_DEVICES=4 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  uv run --no-sync python -m pytest -n 0 -q experiments/post_training/mochi_levanter/{test_recovery,test_scheduling}.py
+```
+
+Before the first evaluated run I found that step zero would write the evaluation receipt over the initial weight receipt. [Keep both](https://github.com/marin-community/marin-logbooks/commit/11883b58f907a0d0ac59025a25e4fcf2da033a2b). The driver restart suite passed six tests. The two live screens skip evaluation. At later stages subtract the whole evaluation phase once when computing training throughput. The drain occurs inside that phase. Also report throughput including drain, including all evaluation in the updates and over the full allocation.
+
+[Overlap](overlap.py) compares consumed dataset rows across runs on identical inputs. The first seven updates in the two excluded screens shared 208 of 224 rows. Only 92 were used on the same update. Keep the distinction between sharing a seed and seeing the same prompts at the same time. [Outcomes](outcomes.py) estimates coincident verifier and tool use from all recorded training responses, including responses outside the consumed batches. Count setup and grading at the end of a proof attempt and the whole CalibForge attempt. Also add ten seconds on each side to check sensitivity to cleanup and publication timing. Live, missing or abandoned work can escape this estimate. Check service headroom independently before scaling. Ten local analysis tests passed.
+
+```bash
+uv run --no-sync python -m logbooks.142-mochi-refill.overlap --steps 7 --arm group "$GROUP_B" --arm completion "$COMPLETION_B"
+uv run --no-sync python -m pytest -q -n 0 logbooks/142-mochi-refill
+```
