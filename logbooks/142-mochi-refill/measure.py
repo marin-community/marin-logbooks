@@ -16,8 +16,9 @@ from statistics import mean
 import yaml
 
 SAMPLES = 8
-SINGLE = dict(goedel=6, if_calendar=5, ifeval=5, polaris=7, reasoning_gym=5, stem_mcqa_rima=4)
-MIXED = dict(goedel=5, if_calendar=4, ifeval=4, polaris=6, reasoning_gym=4, stem_mcqa_rima=3, calibforge=6)
+HISTORICAL_SCREEN = dict(goedel=6, if_calendar=5, ifeval=5, polaris=7, reasoning_gym=5, stem_mcqa_rima=4)
+SINGLE = dict(if_calendar=6, ifeval=6, polaris=9, reasoning_gym=6, stem_mcqa_rima=5)
+MIXED = dict(calibforge=7, if_calendar=5, ifeval=5, polaris=7, reasoning_gym=5, stem_mcqa_rima=3)
 
 
 def read(path: Path):
@@ -449,6 +450,8 @@ def measure(trace: Path, launch: Path, *, partial=False):
     quotas = buf["groups_per_family"]
     limit = buf["max_staleness_steps"]
     expected = MIXED if "calibforge" in quotas else SINGLE
+    if "screen-" in config["run"]["id"] and "goedel" in quotas:
+        expected = HISTORICAL_SCREEN
     assert quotas == {k: v * (batch // 32) for k, v in expected.items()}
     assert config["run"]["seed"] == 20261020
     assert batch in (32, 128) and batch == trainer["policy_mini_batch_size"]

@@ -374,3 +374,18 @@ Use the [panel analysis](panel.py) on the two terminal records in increasing age
 The two recorded launches use the same training and evaluation inputs. Their SkyRL settings differ only in expiry and per-run paths. Attempt IDs are `a2a3b879395e` (age 8) and `aae530ad48be` (age 16). The [comparison recipe](panel.py) hash after removing the treatment fields and output paths is `d9d24d44f4f30a2fa8fb08cfc3ae25fbd1c7dcf5872ee009c297c217385af64f`. The prepared training cache hit in both. All disposable destinations remain on the bucket-root lifecycle rules. Age 8 took another 127 seconds to get its last Ray node after 47 of 48 were ready. Charge it to startup.
 
 Read the held-out input directly. The 100 unique task IDs and raw specifications hash to `79284b287938c9e916677c33c5c0c93249a5227bbec85f57c6408a5eb14ff347` using the [recorded task set encoding](../../experiments/post_training/rl_measurements.py#L148-L156). There are 35 scientific reasoning, 19 structural, 18 competitive coding, 17 general and 11 agent tasks. Give each family 20%. Both requests have one answer per task, temperature 0.7 and top-p 1. Check the actual answer coverage at each evaluation.
+
+### 2026-12-14 19:05 UTC — Remove Goedel from the remaining ladder
+
+Goedel leaves the launch mix. The completed refill comparison still describes the old mix. Its proof waits dominated, so the measured differences need not transfer. Keep its completion winner and restart the age comparison from SFT 400407. At 19:00 UTC both original age jobs stopped before training. All 96 GPU worker records have end times. [The ledger](evidence/stopped-ages.json) includes their 48.88 and 48.35 GB200-hours, bringing total use to 1,180.54. Budget another 768–1,344 for the pair at the planned 2–3.5 h per run.
+
+[Prepare](../../experiments/post_training/mochi_levanter/rollout_selection.py) the training input once per stage. Use the same locked Big Mochi parent. Remove all 940 Goedel tasks, reserving 1,283 CalibForge tasks for the mixed stage. The first stage passes the membership, digest and nonempty row-group checks for 67,457 tasks. Its sorted task hash is `8c514dfc3a38ae9954a7efe032b51fb67f5ee97bc1b9812d8f93f6ca81ad3013`. Use a new task identity and prepared cache directory. Eval Lite stays fixed.
+
+Redistribute the old quotas in proportion to the remaining counts. Give the leftover slots to the largest fractional remainders at 32 prompts. Keep eight responses together. Repeat the 32-prompt block four times at 128.
+
+| Stage | IF Calendar | IFEval | Polaris | Reasoning Gym | STEM MCQA RIMA | CalibForge |
+|---|---:|---:|---:|---:|---:|---:|
+| Single | 6 | 6 | 9 | 6 | 5 | 0 |
+| Mixed | 5 | 5 | 7 | 5 | 3 | 7 |
+
+Use versions 2026.12.14.91425 and 2026.12.14.91426 for ages 8 and 16 respectively. Keep the preceding commands otherwise unchanged. Start with centering off. Check the trained age histogram before deciding whether centering is informative. The new 33-test CPU run covers quota rounding and both layouts alongside the analysis tests.

@@ -16,14 +16,15 @@ from skyrlrecipe import RecipePatch, sections
 
 from experiments.post_training.mochi_levanter.launch import Mode, Workload, execution
 from experiments.post_training.mochi_levanter.qualification import Backend, Rollouts, matched_preset
-from experiments.post_training.mochi_levanter.rollout_selection import scratch_prefix, single_turn
-from experiments.post_training.mochi_rl import _AGENTIC_LIMITS, _BIG_MOCHI, _BIG_MOCHI_BATCH_MIX
+from experiments.post_training.mochi_levanter.rollout_selection import scratch_prefix, selection
+from experiments.post_training.mochi_rl import _AGENTIC_LIMITS, _BIG_MOCHI
 from experiments.post_training.rl_agentic_recipe import IMAGE_SANDBOX_DEPLOYMENT, agentic_preset
 from experiments.post_training.rl_compose import run_spec
 from experiments.post_training.rl_presets import BatchMix, Preset, Training
 
-SINGLE = {"goedel": 6, "if_calendar": 5, "ifeval": 5, "polaris": 7, "reasoning_gym": 5, "stem_mcqa_rima": 4}
-SINGLE_MIX = BatchMix({k: Fraction(v, 32) for k, v in SINGLE.items()})
+# Apportion the remaining families at 32 prompts by largest remainder. Scale the block intact.
+SINGLE = dict(if_calendar=6, ifeval=6, polaris=9, reasoning_gym=6, stem_mcqa_rima=5)
+MIXED = dict(calibforge=7, if_calendar=5, ifeval=5, polaris=7, reasoning_gym=5, stem_mcqa_rima=3)
 
 
 def scheduling_preset(
@@ -38,7 +39,7 @@ def scheduling_preset(
     (evaluation,) = preset.evaluations
     if mixed:
         preset = agentic_preset(preset, name=preset.name, limits=_AGENTIC_LIMITS)
-    by_dataset = {"PrincetonPLI/Goedel-Prover-V3-train": {"max_tokens": 32_768}}
+    by_dataset = {}
     if mixed:
         by_dataset["smartie-calibforge-rebuilt"] = {
             "max_turns": 128,
@@ -64,10 +65,9 @@ def scheduling_preset(
             max_concurrent_training_machine_tasks=machine_slots if mixed else None
         ),
     )
-    # Goedel uses a Linux image to grade proofs, even when every task has one model turn.
+    # Preserve the same evaluation sandbox and admission deadline across the single-turn runs.
     config = preset.recipe.config if mixed else preset.recipe.config.merge(IMAGE_SANDBOX_DEPLOYMENT)
     if not mixed:
-        # A wave of short updates can push SkyRL's adaptive deadline below one long proof.
         config = config.merge(
             RecipePatch(
                 trainer=sections.Trainer(
@@ -81,7 +81,7 @@ def scheduling_preset(
         recipe=replace(preset.recipe, layout=layout, config=config),
         tasks=_BIG_MOCHI.tasks,
         tasks_input="optional",
-        batch_mix=_BIG_MOCHI_BATCH_MIX if mixed else SINGLE_MIX,
+        batch_mix=BatchMix({k: Fraction(v, 32) for k, v in (MIXED if mixed else SINGLE).items()}),
         checkpoint_evaluation=(),
         then=None,
         checkpoints="latest" if mixed else "none",
@@ -92,7 +92,7 @@ def scheduling_preset(
 
 def scheduling_spec(name: str, version: str, **settings) -> SkyRLSpec:
     preset = scheduling_preset(**settings)
-    spec = run_spec(preset, name=name, tasks=None if settings["mixed"] else single_turn())
+    spec = run_spec(preset, name=name, tasks=selection(mixed=settings["mixed"]))
     config = RecipePatch.from_document(yaml.safe_load(spec.config_yaml)).merge(
         RecipePatch(
             trainer=sections.Trainer(placement=sections.Placement(policy_strict_spread_pg=True)),
@@ -103,7 +103,7 @@ def scheduling_spec(name: str, version: str, **settings) -> SkyRLSpec:
         spec,
         version=version,
         config_yaml=yaml.safe_dump(config.to_skyrl(), sort_keys=False),
-        prepared_task_cache_dir=f"{scratch_prefix()}/prepared-tasks",
+        prepared_task_cache_dir=f"{scratch_prefix()}/prepared-tasks/no-goedel",
     )
 
 
@@ -134,7 +134,7 @@ def main(
     if racks == 10 and (not mixed or tier != "production"):
         raise click.UsageError("The ten-rack run requires the mixed panel and production priority")
     if screen and (mixed or age != 8 or top_k):
-        raise click.UsageError("Screens use the six families, age 8 and no centering")
+        raise click.UsageError("Screens use the five families, age 8 and no centering")
     label = "screen" if screen else "mixed" if mixed else "single"
     name = f"rl/mochi-levanter/da9-{label}-{racks}r-{refill}-a{age}-k{top_k}-{updates}"
     version = resolve_version(name, None)

@@ -1,12 +1,14 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Prepare all six single-turn families in Big Mochi. Preserve row order and the locked task digests."""
+"""Prepare the five single-turn families and optionally CalibForge. Preserve row order and the locked task digests."""
 
+import argparse
 import json
 import os
 from collections import Counter
 
+import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from finestore.rl.strata import SELECTION_MANIFEST_FILENAME, SELECTION_SUMMARY_FILENAME, read_selection_manifest
@@ -18,8 +20,17 @@ from experiments.post_training.mochi_rl import _BIG_MOCHI
 from experiments.post_training.rl_compose import selection_artifact, selection_summary
 from experiments.post_training.task_sets import content_sha256
 
-NAME = "datasets/mochi-rl/big-mochi-single-turn"
-VERSION = "2026.12.14.91403"
+# Hash the sorted, filtered parent manifest independently of the new files.
+SINGLE = (
+    "datasets/mochi-rl/big-mochi-single-no-goedel",
+    "2026.12.14.91404",
+    "8c514dfc3a38ae9954a7efe032b51fb67f5ee97bc1b9812d8f93f6ca81ad3013",
+)
+MIXED = (
+    "datasets/mochi-rl/big-mochi-mixed-no-goedel",
+    "2026.12.14.91405",
+    "5673b417c88f7df82ce7bb18025d4d6f9131dac462f000314717dc64744b6c2c",
+)
 PARENT = "big-mochi@2026.12.14.7614012"
 
 
@@ -31,20 +42,25 @@ def scratch_prefix() -> str:
     return prefix
 
 
-def single_turn() -> ArtifactStep:
-    root = StoragePath(scratch_prefix()) / NAME / VERSION
-    return ArtifactStep.adopt(NAME, VERSION, str(root), read_only=True)
+def selection(*, mixed: bool) -> ArtifactStep:
+    name, version, _ = MIXED if mixed else SINGLE
+    root = StoragePath(scratch_prefix()) / name / version
+    return ArtifactStep.adopt(name, version, str(root), read_only=True)
 
 
-def prepare() -> None:
+def prepare(*, mixed: bool) -> None:
+    name, version, expected_digest = MIXED if mixed else SINGLE
     assert _BIG_MOCHI.tasks == PARENT
     source = selection_artifact(PARENT)
     root = StoragePath(source.path())
     summary = selection_summary(source)  # check the lock
     expected = dict(summary["training_family_counts"])
-    assert expected.pop("calibforge") == 1283
-    assert sum(expected.values()) == 68397
-    target = StoragePath(single_turn().path())
+    assert expected.pop("goedel") == 940
+    if not mixed:
+        assert expected.pop("calibforge") == 1283
+    assert sum(expected.values()) == (68_740 if mixed else 67_457)
+    families = pa.array(list(expected))
+    target = StoragePath(selection(mixed=mixed).path())
     if not (target / SELECTION_SUMMARY_FILENAME).exists():
         for filename in ("train.parquet", SELECTION_MANIFEST_FILENAME):
             counts = Counter()
@@ -53,7 +69,7 @@ def prepare() -> None:
                 reader = pq.ParquetFile(src)
                 with pq.ParquetWriter(dst, reader.schema_arrow, compression="zstd") as writer:
                     for batch in reader.iter_batches(batch_size=1024):
-                        kept = batch.filter(pc.not_equal(batch["family"], "calibforge"))
+                        kept = batch.filter(pc.is_in(batch["family"], value_set=families))
                         # Hugging Face takes its batch size from the first Parquet row group.
                         if not len(kept):
                             continue
@@ -64,13 +80,13 @@ def prepare() -> None:
             assert counts == expected
         definition = dict(
             summary["selection_strata"],
-            name=NAME.split("/")[-1],
-            version=VERSION,
+            name=name.split("/")[-1],
+            version=version,
             parent=dict(name="big-mochi", version=PARENT.split("@")[1], root=str(root)),
             task_files=["train.parquet"],
             active_files=["train.parquet"],
             family_quotas={},
-            sampling="All training rows except CalibForge",
+            sampling="All training rows except Goedel" if mixed else "All training rows except CalibForge and Goedel",
         )
         (target / SELECTION_SUMMARY_FILENAME).write_text(
             json.dumps(
@@ -87,12 +103,16 @@ def prepare() -> None:
     assert check is not None and Counter(row.family for row in check.tasks.values()) == expected
     with (target / "train.parquet").open("rb") as f:
         meta = pq.ParquetFile(f).metadata
-        assert meta.num_rows == 68_397 and all(meta.row_group(i).num_rows > 0 for i in range(meta.num_row_groups))
+        assert meta.num_rows == sum(expected.values()) and all(
+            meta.row_group(i).num_rows > 0 for i in range(meta.num_row_groups)
+        )
     digest = content_sha256(target)
-    assert digest == "0178b8bc665998be7e87d3509624824aa501954b28c9f95082e3467944f9b138"
+    assert digest == expected_digest
     print("Validated", len(check.tasks), "tasks.", digest)
 
 
 if __name__ == "__main__":
     configure_coreweave_s3()
-    prepare()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mixed", action="store_true")
+    prepare(mixed=parser.parse_args().mixed)

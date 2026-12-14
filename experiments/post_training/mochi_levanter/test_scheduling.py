@@ -7,7 +7,7 @@ from skyrlrecipe import RLEntrypoint
 
 from experiments.post_training.mochi_levanter.replay_online import OnlineBatch, ReplayRow
 from experiments.post_training.mochi_levanter.rollout_selection import scratch_prefix
-from experiments.post_training.mochi_levanter.scheduling import SINGLE, scheduling_preset
+from experiments.post_training.mochi_levanter.scheduling import MIXED, SINGLE, scheduling_preset
 from experiments.post_training.mochi_levanter.scheduling_metrics import response_statistics
 from experiments.post_training.rl_presets import Training
 
@@ -29,7 +29,8 @@ def test_rolling_settings(racks, mixed, age, top_k):
     assert plan.n_samples_per_prompt == 8 and p.seed == 20261020
     assert p.batch_mix is not None
     quotas = p.batch_mix.groups(size, set(SINGLE) | ({"calibforge"} if mixed else set()))
-    assert (quotas["calibforge"] == 6 * size // 32) if mixed else (quotas == SINGLE)
+    assert quotas == {k: v * (size // 32) for k, v in (MIXED if mixed else SINGLE).items()}
+    assert "goedel" not in quotas and sum(quotas.values()) == size
     assert p.evaluations[0].at_start and p.evaluations[0].every == 16
     c = p.recipe.config
     assert c.trainer.model_load_retry.max_retries == 2
@@ -50,6 +51,16 @@ def test_rolling_settings(racks, mixed, age, top_k):
     assert c.generator.engine_init_kwargs["compilation_config"]["mode"] == 3
     assert c.generator.engine_init_kwargs["enable_return_routed_experts"]
     assert c.trainer.policy.megatron_config.moe_router_replay
+
+
+def test_largest_remainder_after_removing_goedel():
+    for original, wanted in [
+        ([5, 5, 7, 5, 4], SINGLE),
+        ([6, 4, 4, 6, 4, 3], MIXED),
+    ]:
+        floors, remainders = zip(*(divmod(32 * x, sum(original)) for x in original), strict=True)
+        extra = sorted(range(len(original)), key=lambda i: -remainders[i])[: 32 - sum(floors)]
+        assert [x + (i in extra) for i, x in enumerate(floors)] == list(wanted.values())
 
 
 def test_screen_preserves_startup_settings():
