@@ -190,10 +190,10 @@ def coordinates(tokens: list[int], target: int):
 
 
 def summaries(panels: list[Panel], *, draws=DRAWS):
-    """One run, an ordered pair, or limits low/high without then with centering."""
+    """One run, a low/high pair, or that pair plus one or both matched centered runs."""
     first = panels[0]
     n = len(panels)
-    assert n in (1, 2, 4)
+    assert n in (1, 2, 3, 4)
     assert len({p.attempt for p in panels}) == n
     assert all(p.protocol == first.protocol and p.families == first.families for p in panels)
     assert all(p.steps == first.steps and p.scores.shape == (3, len(first.families)) for p in panels)
@@ -205,12 +205,10 @@ def summaries(panels: list[Panel], *, draws=DRAWS):
         )
         low, high = (p.settings["limit"] for p in panels[:2])
         assert low < high
-        for offset in range(0, n, 2):
-            a, b = panels[offset : offset + 2]
-            assert (a.settings["limit"], b.settings["limit"]) == (low, high)
-            assert a.settings["top_k"] == b.settings["top_k"]
-        if n == 4:
-            assert [p.settings["top_k"] for p in panels] == [0, 0, 8, 8]
+        assert panels[0].settings["top_k"] == panels[1].settings["top_k"]
+        if n >= 3:
+            assert [p.settings["limit"] for p in panels] == [low, high, low, high][:n]
+            assert [p.settings["top_k"] for p in panels] == [0, 0, 8, 8][:n]
 
     data = np.stack([p.scores for p in panels])
 
@@ -269,11 +267,14 @@ def summaries(panels: list[Panel], *, draws=DRAWS):
     if n >= 2:
         result["high_minus_low"] = compare(identity[1] - identity[0])
         result["score_gap_high_minus_low"] = levels_contrast(identity[1] - identity[0])
+    if n >= 3:
+        result["centered_minus_plain_low"] = compare(identity[2] - identity[0])
+        result["score_gap_centered_minus_plain_low"] = levels_contrast(identity[2] - identity[0])
     if n == 4:
         result["high_minus_low_centered"] = compare(identity[3] - identity[2])
         result["score_gap_high_minus_low_centered"] = levels_contrast(identity[3] - identity[2])
-        for label, diff in (("low", identity[2] - identity[0]), ("high", identity[3] - identity[1])):
-            result["centered_minus_plain_" + label] = compare(diff)
+        result["centered_minus_plain_high"] = compare(identity[3] - identity[1])
+        result["score_gap_centered_minus_plain_high"] = levels_contrast(identity[3] - identity[1])
         result["interaction"] = compare([1, -1, -1, 1])
     return result
 

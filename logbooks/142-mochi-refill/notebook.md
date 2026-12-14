@@ -695,3 +695,11 @@ For the mixed decision, compare the 32-worker replay with the three-rack run ove
 python -m logbooks.142-mochi-refill.wall_budget "$SMALL_SUMMARY" "$WORKER_PROJECTION" "$TEN_YAML" \
   --coordinator-seconds 46800 --before-workers "$QUEUE_SECONDS" --cold-seconds 33.352
 ```
+
+### 2026-12-14 22:06 UTC — Limit the claims to the runs that reached a learner
+
+The second centered age 16 launch exhausted its 1,800 s upload timeout at 21:46 UTC. Object storage denied access to the workspace bundle. The regional job table and attempt history contain no job for that ID and there was no GPU reservation. The first attempt and this submission provide no age 16 centering data.
+
+The centered age 8 run passed update 27. It is the last allocation in this study. There will be no retry, mixed run or ten-rack qualification. Leave those layouts as dry plans. The earlier CalibForge timing replay is a sensitivity check. Without worker times and drains measured on the mixed recipe, we cannot predict whether the larger run fits its actual limit. There is no four-update check, no mixed checkpoint and no full-layout sync or pilot signoff here.
+
+[The matched panel](panel.py) now accepts the two plain runs and a centered low limit. It estimates the low-limit centering contrast. It omits the missing centered age comparison and the interaction. [Tests](test_panel.py) reject a mismatched third arm and check that those estimates are absent. The local suite passed all 57 cases.

@@ -46,6 +46,14 @@ def test_matched_tokens_and_cost_with_different_final_exposures():
     assert result["interaction"]["final_equal_tokens"]["mean"] == 50
     assert result["centered_minus_plain_high"]["final_equal_tokens"]["mean"] == 25
     assert result["centered_minus_plain_low"]["final_equal_tokens"]["mean"] == -25
+    incomplete = summaries([a, b, c], draws=50)
+    assert incomplete["centered_minus_plain_low"]["final_equal_tokens"]["mean"] == -25
+    assert incomplete["score_gap_centered_minus_plain_low"]["before_training"]["mean"] == 0
+    assert {"high_minus_low_centered", "interaction", "centered_minus_plain_high"}.isdisjoint(incomplete)
+    with pytest.raises(AssertionError):
+        summaries([a, b, d], draws=50)
+    with pytest.raises(AssertionError):
+        summaries([a, b, replace(c, settings=a.settings)], draws=50)
     start = b.scores.copy()
     start[0, :] = 0.25
     shifted = summaries([a, replace(b, scores=start)], draws=50)
