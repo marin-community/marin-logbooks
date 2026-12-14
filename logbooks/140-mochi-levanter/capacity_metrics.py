@@ -11,8 +11,9 @@ from itertools import pairwise
 
 from prometheus_client.parser import text_string_to_metric_families
 
+from .capacity_plan import ARMS
+
 ENGINE_COUNT = 16
-ARM_ORDER = (85, 128)
 OUTPUT = 684645
 BLOCKS = 4
 COUNTERS = {
@@ -23,6 +24,7 @@ COUNTERS = {
     "spec_decode_num_draft_tokens_total": "proposed",
     "spec_decode_num_accepted_tokens_total": "accepted",
 }
+DRAFT_KEYS = frozenset(("drafts", "proposed", "accepted"))
 GAUGES = {"num_requests_running": "running", "num_requests_waiting": "waiting", "kv_cache_usage_perc": "kv"}
 METRICS = {"vllm:" + k: v for k, v in (COUNTERS | GAUGES).items()}
 
@@ -46,10 +48,12 @@ class MetricsSchemaError(ValueError):
     """A sanitized failure with no samples or label values."""
 
 
-def parse(text, *, counters_only=False):
+def parse(text, *, arm, counters_only=False):
     """Require per-rank counters even before the first scheduler gauges have been set."""
+    if arm not in ARMS:
+        raise ValueError("Unexpected serving arm")
     names = {"vllm:" + name: key for name, key in COUNTERS.items()} if counters_only else METRICS
-    rows = {key: {} for key in names.values()}
+    rows = {key: {} for key in names.values() if arm == "tp1ds2" or key not in DRAFT_KEYS}
     lines = [line for line in text.splitlines() if line.startswith("vllm:") and line.partition("{")[0] in names]
 
     def fail(reason):
@@ -78,6 +82,10 @@ def parse(text, *, counters_only=False):
         rank = int(engine)
         if sample.labels.get("model_name") != "mochi":
             fail(f"Missing or unexpected model_name label for {key}")
+        if key not in rows:
+            if sample.value != 0:
+                fail("Speculation unexpectedly active in plain arm")
+            continue
         if rank in rows[key]:
             fail(f"Duplicate engine series for {key}")
         value = sample.value
@@ -97,19 +105,27 @@ def parse(text, *, counters_only=False):
     return {k: tuple(series[i] for i in range(ENGINE_COUNT)) for k, series in rows.items()}
 
 
+def counter_keys(snapshot):
+    return [name for name in COUNTERS.values() if name in snapshot.values]
+
+
 def check_step(before, after):
     if after.ts <= before.ts:
         raise ValueError("Invalid scrape timestamps")
-    for key in COUNTERS.values():
+    if counter_keys(before) != counter_keys(after):
+        raise ValueError("Counter schema changed")
+    for key in counter_keys(before):
         if any(a < b for a, b in zip(after.values[key], before.values[key], strict=True)):
             raise ValueError(f"Per-engine counter reset for {key}")
 
 
 def window(start, end):
-    delta = {k: end.total(k) - start.total(k) for k in COUNTERS.values()}
+    delta = {k: end.total(k) - start.total(k) for k in counter_keys(start)}
     seconds = end.ts - start.ts
     if seconds <= 0 or delta["generated"] <= 0:
         raise ValueError("Empty decode window")
+    if "drafts" in delta:
+        delta["accepted_per_round"] = delta["accepted"] / delta["drafts"] if delta["drafts"] else None
     return dict(
         **delta,
         seconds=seconds,
@@ -117,7 +133,6 @@ def window(start, end):
         http_completions=end.http_done - start.http_done,
         starts=end.http_sent - start.http_sent,
         http_tokens_from_completions=end.http_output - start.http_output,
-        accepted_per_round=delta["accepted"] / delta["drafts"] if delta["drafts"] else None,
     )
 
 
@@ -140,7 +155,9 @@ def summarize_arm(concurrency, baseline, phase_start, samples, edges):
     ):
         raise ValueError("Insufficient lead-in")
     sustained = window(samples[0], samples[-1])
-    if sustained["generated"] < OUTPUT or sustained["drafts"] <= 0 or sustained["proposed"] <= 0:
+    if sustained["generated"] < OUTPUT:
+        raise ValueError("Incomplete generation window")
+    if "drafts" in sustained and (sustained["drafts"] <= 0 or sustained["proposed"] <= 0):
         raise ValueError("Incomplete DSpark work")
     if any(s.http_sent - s.http_done != concurrency or sum(s.active_bins) != concurrency for s in samples):
         raise ValueError("Client failed to maintain concurrency")
@@ -164,6 +181,8 @@ def summarize_arm(concurrency, baseline, phase_start, samples, edges):
         )
         for i in range(ENGINE_COUNT)
     ]
+    if any(engine["generated"] <= 0 for engine in by_engine):
+        raise ValueError("Missing sustained traffic on an engine")
     # Save only numerical aggregates so denominator and nonstationarity can be checked independently.
     timeline = [
         dict(
@@ -200,25 +219,38 @@ def summarize_arm(concurrency, baseline, phase_start, samples, edges):
     )
 
 
-def comparison(reports, baseline, last, final, prompt_sum):
+def check_ds2_drain(baseline, final):
+    # Check width after the drain. Individual scrapes can race counter increments.
+    for rank in range(ENGINE_COUNT):
+        rounds, proposed, accepted = (
+            final.values[k][rank] - baseline.values[k][rank] for k in ("drafts", "proposed", "accepted")
+        )
+        if rounds <= 0 or proposed != 2 * rounds or not 0 <= accepted <= proposed:
+            raise ValueError(f"Inconsistent DS2 totals on engine {rank}")
+
+
+def comparison(reports, baseline, last, final, prompt_sum, order):
     check_step(last, final)
     fixed = window(baseline, final)
     if final.http_sent != final.http_done or fixed["generated"] != final.http_output:
         raise ValueError("Engine counters disagree with completed HTTP usage")
     if not fixed["preemptions"] and fixed["prefill"] != prompt_sum:
         raise ValueError("Prompt accounting mismatch")
-    if tuple(r["concurrency"] for r in reports) != ARM_ORDER:
-        raise ValueError("Expected both completed arms")
+    if tuple(r["concurrency"] for r in reports) != order:
+        raise ValueError("Missing requested sustained window")
+    if "drafts" in fixed:
+        check_ds2_drain(baseline, final)
 
     def read(key):
         return [r["sustained"][key] for r in reports]
 
-    lo, hi = read("output_per_second")
+    rates = read("output_per_second")
     return dict(
-        output_per_second=[lo, hi],
+        output_per_second=rates,
+        concurrency=list(order),
         output_tokens=read("generated"),
         sustained_seconds=read("seconds"),
-        ratio_128_over_85=hi / lo,
+        ratio_128_over_85=rates[1] / rates[0] if order == (85, 128) else None,
         mean_running=[r["gauges"]["running"]["mean"] for r in reports],
         max_kv=[r["gauges"]["kv_busiest"]["max"] for r in reports],
         preemptions=read("preemptions"),

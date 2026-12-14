@@ -1,11 +1,12 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Run a single TP1 DS4 observational probe or a TP1 DS2 capacity ramp."""
+"""Run a single TP1 DS4 observational probe or a TP1 capacity measurement."""
 
 import argparse
 import hashlib
 import json
+import time
 from pathlib import Path
 
 from iris.client.client import iris_ctx
@@ -18,6 +19,8 @@ from rigging.timing import Duration
 from vendor.skyrl.cloud.iris.runtime_environment import IRIS_TASK_IMAGE
 from vendor.skyrl.marinskyrl.model_manifest import MODEL_MANIFEST_FILENAME, ModelManifest
 
+from .capacity_plan import ARMS as CAPACITY_ARMS
+from .capacity_plan import MEASUREMENT_BUDGET, WINDOWS
 from .decode_plan import ARMS
 from .decode_worker import save
 from .tree_reduce import summarize
@@ -25,12 +28,16 @@ from .tree_reduce import summarize
 HERE = Path(__file__).resolve().parent
 
 
-ARMS_BY_DIAGNOSTIC = {"tree": "tp1ds4", "capacity": "tp1ds2"}
+def model_paths(arm, model, draft):
+    if arm not in CAPACITY_ARMS:
+        raise ValueError("Expected TP1 or DS2")
+    return (model, draft) if ARMS[arm].proposals else (model,)
 
 
 def submit(args):
     run = args.run
-    arm = ARMS_BY_DIAGNOSTIC[args.diagnostic]
+    arm = args.arm
+    tree = args.diagnostic == "tree"
     prefix = f"{args.diagnostic}-{arm}-{run}"
     path = StoragePath(f"{args.output}/{prefix}.json")
     panel = StoragePath(f"{args.output}/{prefix}-panel.json")
@@ -71,6 +78,8 @@ bash "$skyrl/cloud/iris/bootstrap_runtime.sh" "$skyrl" "$PWD/.decode-env" "$PWD/
             args.fingerprint,
             args.model,
             args.draft,
+            args.window,
+            str(args.deadline),
         ),
         resources=ResourceSpec(cpu=116, memory="880GB", disk="1TB", device=gpu_device("GB200", 4)),
         environment=env,
@@ -80,11 +89,11 @@ bash "$skyrl/cloud/iris/bootstrap_runtime.sh" "$skyrl" "$PWD/.decode-env" "$PWD/
         max_retries_failure=0,
         max_retries_preemption=0,
         max_task_failures=0,
-        scheduling_timeout=Duration.from_seconds(3600),
-        timeout=Duration.from_seconds(2400),
+        scheduling_timeout=Duration.from_seconds(3600 if tree else 300),
+        timeout=Duration.from_seconds(2400 if tree else 1575),
     )
     print("GPU_JOB", job.job_id, flush=True)
-    job.wait(timeout=6200, raise_on_failure=True)
+    job.wait(timeout=6200 if tree else 1585, raise_on_failure=True)
     report = json.loads((panel if args.diagnostic == "tree" else path).read_bytes())
     assert report["panel"] == args.fingerprint and report["arm"] == arm
     if args.diagnostic == "tree":
@@ -96,26 +105,50 @@ bash "$skyrl/cloud/iris/bootstrap_runtime.sh" "$skyrl" "$PWD/.decode-env" "$PWD/
         report["probe"] = probe
         save(args.output, prefix, report)
         print("TREE", json.dumps({k: v for k, v in probe.items() if k != "by_local_decode_and_scheduled"}), flush=True)
+    elif report["window"] != args.window:
+        raise ValueError("Unexpected capacity window")
     print("MEASURED", arm, report["summary"], flush=True)
 
 
 if __name__ == "__main__":
+    deadline = time.time() + MEASUREMENT_BUDGET
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", help="Unique run suffix")
     parser.add_argument("output", help="Storage directory containing panel.json")
     parser.add_argument("fingerprint", help="Expected SHA-256 of panel.json")
     parser.add_argument("model")
     parser.add_argument("draft")
-    parser.add_argument("diagnostic", choices=tuple(ARMS_BY_DIAGNOSTIC))
+    parser.add_argument("diagnostic", choices=("tree", "capacity"))
+    parser.add_argument("--arm", choices=CAPACITY_ARMS)
+    parser.add_argument("--window", choices=WINDOWS)
     args = parser.parse_args()
+    if args.diagnostic == "capacity":
+        if not args.arm or not args.window:
+            parser.error("Capacity requires --arm and --window")
+        if len(args.run) != 2 or not args.run.isdigit():
+            parser.error("Use a fresh two-digit capacity run ID")
+    else:
+        if args.arm or args.window:
+            parser.error("Only capacity accepts --arm and --window")
+        args.arm = "tp1ds4"
+        args.window = "tree"
+    args.deadline = deadline
+    if ARMS[args.arm].proposals and not args.draft:
+        parser.error("This diagnostic requires a draft")
+    if not ARMS[args.arm].proposals and args.draft:
+        parser.error("Plain TP1 uses an empty draft argument")
     panel = StoragePath(args.output + "/panel.json").read_bytes()
     assert hashlib.sha256(panel).hexdigest() == args.fingerprint
     print("PANEL", args.fingerprint, sum(sum(g["lengths"]) for g in json.loads(panel)), flush=True)
-    marker = args.draft + "/" + MODEL_MANIFEST_FILENAME
-    draft = ModelManifest.from_mapping(json.loads(StoragePath(marker).read_bytes()), marker)
-    if draft.identity != "sha256:e163ef4fb50cbdfd578f1d26a27adf35b7c22e5a597a8da63b4591a2190aa468":
-        raise ValueError("Expected the original two-layer interleaved Mochi draft")
-    print("DRAFT_IDENTITY", draft.identity, flush=True)
+    if ARMS[args.arm].proposals:
+        marker = args.draft + "/" + MODEL_MANIFEST_FILENAME
+        draft = ModelManifest.from_mapping(json.loads(StoragePath(marker).read_bytes()), marker)
+        if draft.identity != "sha256:e163ef4fb50cbdfd578f1d26a27adf35b7c22e5a597a8da63b4591a2190aa468":
+            raise ValueError("Expected the original two-layer interleaved Mochi draft")
+        print("DRAFT_IDENTITY", draft.identity, flush=True)
+    if args.diagnostic == "capacity":
+        for model in model_paths(args.arm, args.model, args.draft):
+            json.loads(StoragePath(model + "/config.json").read_bytes())
     for source in sorted(HERE.glob("*.py")):
         print("SOURCE", source.name, hashlib.sha256(source.read_bytes()).hexdigest(), flush=True)
     submit(args)

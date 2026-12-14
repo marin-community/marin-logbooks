@@ -16,7 +16,6 @@ import aiohttp
 from rigging.filesystem.storage_path import StoragePath
 
 from .capacity_metrics import (
-    ARM_ORDER,
     BLOCKS,
     OUTPUT,
     MetricsSchemaError,
@@ -26,9 +25,9 @@ from .capacity_metrics import (
     parse,
     summarize_arm,
 )
+from .capacity_plan import ARMS, WINDOWS, Schedule
 from .decode_worker import ENDPOINT, compare, save
 
-ARM = "tp1ds2"
 ORDER_SEED = 20261214
 HTTP_SEED = 3000
 CADENCE = 2.0
@@ -77,6 +76,7 @@ async def request(client, prompt, length, seed, probe=False):
 @dataclass
 class Load:
     work: list
+    arm: str
     sent: int = 0
     done: int = 0
     output: int = 0
@@ -85,6 +85,10 @@ class Load:
     active: dict = field(default_factory=dict)
     draining: bool = False
     metric_error: str | None = None
+
+    def __post_init__(self):
+        if self.arm not in ARMS:
+            raise ValueError("Expected TP1 or DS2")
 
     async def slot(self, client):
         while not self.draining:
@@ -111,7 +115,7 @@ class Load:
             text = await response.text()
         end = time.monotonic()
         try:
-            values = parse(text, counters_only=counters_only)
+            values = parse(text, arm=self.arm, counters_only=counters_only)
         except MetricsSchemaError as exc:
             self.metric_error = str(exc)
             raise
@@ -193,26 +197,32 @@ async def plateau(client, load, start, concurrency, alive, cadence, min_lead):
                 return samples, edges
 
 
-async def measure(client, alive, work, load, digest, reference, fingerprint, *, cadence=CADENCE, min_lead=MIN_LEAD):
-    audit, baseline = await warmup(client, work, load, alive, reference)
+async def measure(
+    client, alive, work, load, digest, reference, fingerprint, *, window, schedule, cadence=CADENCE, min_lead=MIN_LEAD
+):
+    order = WINDOWS[window]
     phases = []
-    start = baseline
     previous = 0
-    async with asyncio.TaskGroup() as tasks:
-        for concurrency in ARM_ORDER:
-            for _ in range(concurrency - previous):
-                tasks.create_task(load.slot(client))
-            samples, edges = await plateau(client, load, start, concurrency, alive, cadence, min_lead)
-            phases.append((concurrency, start, samples, edges))
-            start = samples[-1]
-            previous = concurrency
-        load.draining = True
+    async with asyncio.timeout_at(schedule.finish_drain), asyncio.TaskGroup() as tasks:
+        async with asyncio.timeout_at(schedule.stop_admissions):
+            audit, baseline = await warmup(client, work, load, alive, reference)
+            start = baseline
+            for concurrency in order:
+                for _ in range(concurrency - previous):
+                    tasks.create_task(load.slot(client))
+                samples, edges = await plateau(client, load, start, concurrency, alive, cadence, min_lead)
+                phases.append((concurrency, start, samples, edges))
+                start = samples[-1]
+                previous = concurrency
+            load.draining = True
+            print("DRAIN", load.sent, load.done, round(schedule.finish_drain - time.monotonic()), flush=True)
     final = await settle(client, load, baseline, load.output)
     reports = [summarize_arm(n, baseline, stage, samples, edges) for n, stage, samples, edges in phases]
-    summary = comparison(reports, baseline, start, final, load.prompts)
+    summary = comparison(reports, baseline, start, final, load.prompts, order)
     return dict(
         panel=fingerprint,
-        arm=ARM,
+        arm=load.arm,
+        window=window,
         check=audit,
         order_seed=ORDER_SEED,
         order_sha256=digest,
@@ -224,23 +234,27 @@ async def measure(client, alive, work, load, digest, reference, fingerprint, *, 
     )
 
 
-async def run(run_id, alive, output, fingerprint):
+async def run(run_id, arm, window, deadline, alive, output, fingerprint):
     blob = StoragePath(output + "/panel.json").read_bytes()
     assert hashlib.sha256(blob).hexdigest() == fingerprint
     work = json.loads(blob)
     ordered, digest = tape(work)
-    load = Load(ordered)
+    load = Load(ordered, arm)
     ref = json.loads(StoragePath(output + "/baseline.json").read_bytes())
     assert ref["panel"] == fingerprint
-    name = f"capacity-{ARM}-{run_id}"
+    name = f"capacity-{arm}-{run_id}"
     try:
+        schedule = Schedule.from_remaining(time.monotonic(), deadline - time.time())
+        print("ADMISSION_BUDGET", round(schedule.stop_admissions - time.monotonic()), flush=True)
         async with (
             aiohttp.ClientSession(
                 base_url=ENDPOINT, connector=aiohttp.TCPConnector(limit=160), timeout=aiohttp.ClientTimeout(total=850)
             ) as client,
-            asyncio.timeout(2270),
+            asyncio.timeout_at(schedule.finish_measurement),
         ):
-            report = await measure(client, alive, work, load, digest, ref["probes"], fingerprint)
+            report = await measure(
+                client, alive, work, load, digest, ref["probes"], fingerprint, window=window, schedule=schedule
+            )
     except Exception as exc:
         save(
             output,
@@ -250,10 +264,13 @@ async def run(run_id, alive, output, fingerprint):
                 metric_error=load.metric_error,
                 sent=load.sent,
                 complete=load.done,
+                window=window,
+                arm=arm,
                 request_errors=load.errors,
                 http_tokens=load.output,
             ),
         )
         raise
+    report["deadline_margin"] = schedule.finish_measurement - time.monotonic()
     print("CAPACITY", json.dumps(report["summary"]), flush=True)
     save(output, name, report)

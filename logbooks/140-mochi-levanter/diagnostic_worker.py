@@ -26,6 +26,7 @@ from marin.inference.iris_vllm import (
 )
 from rigging.filesystem.storage_path import StoragePath
 
+from .capacity_plan import WINDOWS, Schedule
 from .capacity_worker import run as run_capacity
 from .decode_plan import ARMS
 from .decode_worker import ENDPOINT, command, compare, counters, position_rates, request, save, summarize
@@ -128,10 +129,14 @@ def drain(output, tmp, task, arm, run, alive):
     save(output, f"tree-{arm}-{run}-host-{task}", reports)
 
 
-def serve(arm, run, output, fingerprint, model, draft):
-    if arm not in {"tp1ds4", "tp1ds2"}:
-        raise ValueError("Expected the DS4 observer or DS2 capacity measurement")
+def serve(arm, run, output, fingerprint, model, draft, window, deadline):
+    if arm not in {"tp1ds4", "tp1ds2", "tp1"}:
+        raise ValueError("Expected the DS4 observer or TP1 capacity measurement")
     tree = arm == "tp1ds4"
+    if not tree:
+        if window not in WINDOWS:
+            raise ValueError("Unexpected capacity window")
+        Schedule.from_remaining(time.monotonic(), float(deadline) - time.time())
     tp = int(arm[2])
     with (
         tempfile.TemporaryDirectory() as tmp,
@@ -169,7 +174,7 @@ def serve(arm, run, output, fingerprint, model, draft):
                             output, [f"tree-{arm}-{run}-host-{i}" for i in range(1, launch.num_tasks)], alive, 90
                         )
                     else:
-                        asyncio.run(run_capacity(run, alive, output, fingerprint))
+                        asyncio.run(run_capacity(run, arm, window, float(deadline), alive, output, fingerprint))
             else:
                 if tree:
                     wait_receipts(output, [f"tree-{arm}-{run}-panel"], alive, 2300)

@@ -132,11 +132,12 @@ distinguish poor initial predictions from unproductive later proposals.
 
 ## Run one optional inference diagnostic
 
-Use the same panel, TP1 baseline probes, model and draft as above.
-Both diagnostics run on one compiled TP1 DP16 EP16 server with Triton
-experts, DSpark, and the original tokenizer. Each command uses 16 GPUs
-for at most 40 minutes of worker execution, with no retries.
-Set `DIAGNOSTIC` to `tree` or `capacity`, using a fresh `RUN` each time.
+Use the same panel, TP1 baseline probes and model as above. The tree
+observer requires the draft. The capacity probe can use plain decoding
+or two proposals. Both use one compiled TP1 DP16 EP16 server with Triton
+experts, 16 GPUs and zero retries. Use a fresh `RUN` for each allocation.
+The command below starts only the tree observer, with a 2,400-second
+worker limit. For capacity follow the [split instructions](#measure-steady-output-with-partial-responses).
 The [coordinator](diagnostic_submit.py) and [driver](diagnostic_worker.py)
 accept the private locations at invocation. Do not publish those values or
 the Iris workspace. Neither diagnostic runs a learner or records expert routes.
@@ -147,11 +148,11 @@ iris --config lib/iris/config/marin.yaml job run --no-wait --enable-extra-resour
   --container-profile CONTAINER_PROFILE_PRIVILEGED --cpu 4 --memory 16GB --disk 64GB \
   --extra cpu --tracking-category rl \
   --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
-  --description "Mochi DSpark $DIAGNOSTIC on 16 GB200s" \
-  --max-retries 0 --timeout 7000 --job-name "mochi-decode-$DIAGNOSTIC-$RUN" \
+  --description "Mochi DSpark tree observer on 16 GB200s" \
+  --max-retries 0 --timeout 7000 --job-name "mochi-decode-tree-$RUN" \
   -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$(git rev-parse HEAD)" \
   -- python -m logbooks.140-mochi-levanter.diagnostic_submit \
-  "$RUN" "$OUTPUT" "$SHA256" "$MODEL" "$DRAFT" "$DIAGNOSTIC"
+  "$RUN" "$OUTPUT" "$SHA256" "$MODEL" "$DRAFT" tree
 ```
 
 ### Estimate the value of a second draft choice
@@ -187,22 +188,51 @@ uninstrumented comparison for timing.
 
 ### Measure steady output with partial responses
 
-`capacity` runs two proposals, first at 85 clients and then 128 on the
-same server. Each idle client requests the next item in a repeated
+Run plain TP1 at 128 clients first. Review setup time and drain
+before scheduling a separate 85-client job with a new two-digit
+`RUN`. Set `CONFIG` to the regional Iris configuration and `JOB` to
+a fresh name. No draft reads are needed on plain TP1. For a separate
+DS2 trial use `tp1ds2` and a valid `DRAFT` in place of the empty argument.
+
+```bash
+WINDOW=128
+iris --config "$CONFIG" job run --no-wait --enable-extra-resources \
+  --reserve 4:GB200x4 --priority batch --container-profile CONTAINER_PROFILE_PRIVILEGED \
+  --cpu 4 --memory 16GB --disk 64GB --extra cpu --tracking-category rl \
+  --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
+  --description "Mochi plain TP1 serving at $WINDOW clients" \
+  --max-retries 0 --timeout 1660 --job-name "$JOB" \
+  -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$(git rev-parse HEAD)" \
+  -- python -m logbooks.140-mochi-levanter.diagnostic_submit \
+  "$RUN" "$OUTPUT" "$SHA256" "$MODEL" "" capacity --arm tp1 --window "$WINDOW"
+```
+
+The [schedule](capacity_plan.py) sets a deadline 1,490 seconds from
+Python coordinator start. Reserve 420 seconds to drain requests and
+35 seconds for the last counters. The first 1,035 seconds must cover
+object checks, queue, initialization, warm-up and all admissions.
+The GPU job has a 300-second scheduling cap and a separate 1,575-second
+execution cap. A timeout invalidates the run. Check both terminal
+states and the expected receipt. Keep the 85 and 128 loads separate
+unless setup times justify `--window both`, which ramps from 85 to
+128 with a single drain under the same deadline.
+
+Each idle client requests the next item in a repeated
 permutation of the 128 prompt and length pairs, shuffled once with
 seed 20261214. The [driver](capacity_worker.py) starts a measurement
 only after at least 120 seconds, 128 new requests and 684,645 emitted tokens
 at that concurrency. It then measures the next 684,645 tokens through
 the first qualifying two-second scrape. Report the actual token count,
-including scrape overshoot. Following the second window, stop new
+including scrape overshoot. Following the last window, stop new
 requests and let in-flight work finish. The result is
-`capacity-tp1ds2-<run>.json`.
+`capacity-<arm>-<run>.json`.
 
-Before load, read only the six counter families on all 16 engines and
+Before load, read three counter families for plain TP1 or six for
+DS2 on all 16 engines and
 reconcile exactly 2,080 generated tokens from the probes and warm-up.
 The running, waiting and KV gauges use the most recent update from
 each engine. They can be absent until scheduler statistics first arrive.
-Require all nine metrics on all 16 engines from the first load scrape
+Require all six plain or nine DS2 metrics on all 16 engines from the first load scrape
 through the drain. Treat missing values as a failed measurement.
 
 The [metric calculation](capacity_metrics.py) divides the generation counter
@@ -210,7 +240,7 @@ delta across 16 engines by elapsed monotonic time between scrape midpoints.
 [vLLM counts emitted IDs](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/metrics/stats.py#L464-L475)
 before [suppressing partial HTTP outputs](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/engine/output_processor.py#L667-L716).
 This charges replacement prefills and waiting inside the window. It excludes
-cold startup, warm-up, both settling periods and the final drain. The
+cold startup, warm-up, settling periods and the final drain. The
 complete workload count must match all HTTP completions. The driver
 stops on a failed request or after 1,024 load requests.
 
@@ -271,8 +301,19 @@ end, separates overlapping kernel families and
 checks graph launch and sampler correlations. Require all 16 EP ranks
 and 16 or eight DP scheduler ranks for TP1 or TP2. Profile windows
 can differ across ranks. Inspect uninstrumented cadence alongside
-kernel shares. Traces are temporary. Keep the four aggregate reports
+kernel times. Traces are temporary. Keep the four aggregate reports
 `profile-<arm>-<run>-<host>.json` in the private output directory.
+Set `DATA` to a local directory containing those receipts. Run the
+[rank-wise checker](profile_report.py) from the research checkout.
+
+```bash
+python -B -m logbooks.140-mochi-levanter.profile_report "$ARM" "$SHA256" \
+  "$DATA"/profile-"$ARM"-"$RUN"-[0-3].json
+```
+
+Report medians across worker ranks separately from unprofiled
+forward-to-forward intervals. Large idle gaps can dominate the sum
+of window durations even when unprofiled cadence is steady.
 
 ### Plain EP8
 
@@ -361,3 +402,52 @@ Resample whole prompt groups in each of 4,000 paired bootstrap draws.
 Classify each group by whether none, some or all responses have length
 16,384. Overlap is measured at the first proposal of each sampled round.
 The observer did not retain within-response position bins.
+
+## Screen deterministic suffix lookup on CPU
+
+Use the same `SOURCE_RUN` and `ATTEMPT` as for the original panel.
+Set `BUCKET_PREFIX` to the authorized in-region S3 bucket prefix with
+a trailing slash and `CONFIG` to the regional Iris configuration. This
+[CPU job](lookup_diagnostic.py) reads archived responses. It needs no
+model, draft access, GPU reservation or output storage. Choose a fresh
+`JOB`. Use the same zero-preemption-retry submitter as for the decode jobs.
+
+```bash
+iris --config "$CONFIG" job run --no-wait --enable-extra-resources \
+  --priority batch --cpu 4 --memory 16GB --disk 48GB --extra cpu --tracking-category rl \
+  --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
+  --description "Mochi offline CPU suffix lookup on archived training responses" \
+  --max-retries 0 --timeout 1200 --job-name "$JOB" \
+  -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$(git rev-parse HEAD)" \
+  -- python -B -m logbooks.140-mochi-levanter.lookup_diagnostic \
+  "$SOURCE_RUN" "$ATTEMPT" "$BUCKET_PREFIX"
+```
+
+The archive reader uses the same group ordering and window as the panel
+selector and verifies the original prompt and response-length fingerprint.
+It caps packed inputs at 2 GiB. The [simulator](lookup_simulate.py)
+uses one ordinary first draw. It matches the longest suffix of two to
+four tokens with a known continuation in the same prefix. Tie choices
+are earliest, latest, or latest with last-token fill. The last rule
+also fills on misses. See the upstream [search](https://github.com/vllm-project/vllm/blob/819852df6bffb873304c421f7091b7f8133fa87b/vllm/v1/worker/gpu/spec_decode/ngram/speculator.py#L69-L85)
+and [fill](https://github.com/vllm-project/vllm/blob/819852df6bffb873304c421f7091b7f8133fa87b/vllm/v1/worker/gpu/spec_decode/ngram/speculator.py#L124-L148)
+rules. At each round consume the matching prefix, then the archived
+correction or bonus if the path continues. Clip at the recorded end.
+No token from another trajectory enters the search.
+
+Store the 36 JSON objects following `LOOKUP_RESULT` as a private JSON
+array at `LOOKUP`. Run the local oracle and
+[aggregate checker](lookup_analysis.py) against the independent DS2
+fixed-work timing receipt. Neither command reads the training archive.
+
+```bash
+python -B -m logbooks.140-mochi-levanter.validate_lookup
+python -B -m logbooks.140-mochi-levanter.lookup_analysis "$LOOKUP" "$DATA/tp1ds2-02.json"
+```
+
+The checker reconciles the capped and other counts for each variant and
+width, including misses and terminal hits. The DS2 proxy adds one target
+token to the mean accepted draft count per verification round. The ratio
+of simulated tokens per round to this proxy is the relative round cost
+needed for equal throughput under comparable batching. The two workloads
+share prompts and lengths. The realized responses can differ.
