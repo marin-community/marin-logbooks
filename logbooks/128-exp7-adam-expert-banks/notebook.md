@@ -211,6 +211,45 @@ status: active
   #13274 did not affect this.
 - Decision and next action: unchanged. Obtain the evaluation-account key.
 
+### 2026-12-14 — Judged chat evaluations and RL continuation launched
+
+- Question: do the six judged chat evaluations and the RL continuation run now
+  that current Marin uses a different judge and `marin-us-east-08a` accepts
+  writes again?
+- Change from previous attempt: rebased the run branch onto Marin `95314059c7`.
+  The mini's chat config now judges with `meta/muse-spark-open` on Fireworks
+  through OpenRouter. A write probe to `s3://marin-us-east-08a/tmp/` succeeded
+  at 06:38 UTC.
+- Launches (cw-rno2a, production, 06:40 UTC):
+  - RL, `--preset train-long-rno2a --sft exp7-adam-banks-262k-32node`, 100
+    updates, 5 nodes: coordinator
+    `/dml/users-dml-checkpoints-snowball-rl-train-long-rno2a-4e4cbb3498-in-6863c57a-2026.11.25-coordinator-5e5d5c0b`,
+    run `snowball-train-long-rno2a-dml-03b6ad93`. It reuses the finished SFT
+    (model fingerprint `e0a74767`). At 07:13 UTC it was at update 7 of 100.
+  - Judged chat evaluations: groups `20261214-064152-…` (Adam) and
+    `20261214-064202-…` (MuonH); records under `s3://marin-rno2a/evals/`.
+- Result (all evaluations scored every selected item):
+
+  | Evaluation | Items | Metric | Adam | MuonH |
+  |---|---|---|---|---|
+  | FACTS Grounding v2 | 30 | factuality | 0.567 | 0.300 |
+  | FrontierScience Olympiad | 30 | accuracy | 0.300 | 0.133 |
+  | FrontierScience Research | 20 | rubric points | 2.38 | 1.86 |
+  | IMO-AnswerBench | 30 | accuracy | 0.400 | 0.400 |
+  | MultiChallenge | 30 | accuracy | 0.133 | 0.133 |
+  | SimpleQA Verified | 30 | accuracy | 0.100 | 0.100 |
+
+- Interpretation and limitations: Adam leads on three and ties on three. With
+  20–30 items each, a gap needs about 0.25 to clear the noise; FACTS (+0.267)
+  is the only one that does. MuonH hit the length limit more often on
+  FrontierScience Olympiad (60% against 40%) and Research (40% against 25%),
+  and 13% of its FACTS answers were ineligible. The RL run uses 2026-12-13
+  Marin code; the MuonH RL baseline ran on 2026-12-07 code.
+- Decision and next action: read the RL result against the MuonH baseline
+  (`snowball-train-long-rno2a-dml-7cae2dbe`). Agent evaluations still need the
+  evaluation-organization Daytona key: the workstation login cannot read the
+  `hai-gcp-models` secrets or OpenBao secret paths.
+
 ## Final decision
 
 - Selected approach and evidence: pending. Held-out SFT loss favors MuonH; the
@@ -219,5 +258,4 @@ status: active
 - Marin contribution PRs: marin#12914 (draft).
 - Reproduction instructions: preset `exp7-adam-banks-262k-32node` from this
   branch; mini launch as in the 2026-12-12 entry.
-- Remaining uncertainty: agent evaluations, judged chat evaluations, and the
-  RL continuation.
+- Remaining uncertainty: agent evaluations and the RL continuation result.
