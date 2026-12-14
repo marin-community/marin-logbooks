@@ -278,6 +278,45 @@ status: active
   the higher held-out SFT loss. A second seed per arm would settle whether the
   EvalLite gap is real. Agent evaluations remain blocked on the Daytona key.
 
+### 2026-12-14 — Mini chat evaluations on the post-RL checkpoints
+
+- Question: does the mini still separate the arms after RL?
+- Launches (cw-rno2a, production, 17:55 UTC): the mini's 17 chat evaluations
+  on each run's best RL export, `exports/global_step_80/policy` for Adam and
+  `exports/global_step_90/policy` for MuonH. Groups `20261214-175533-…` and
+  `20261214-175545-…`; records under `s3://marin-rno2a/evals/`.
+- Result (every selected item scored; figure `figures/exp7_mini17_rl.png`,
+  SFT counterpart `figures/exp7_mini17_sft.png`):
+
+  | Evaluation | Items | Adam | MuonH |
+  |---|---|---|---|
+  | FrontierScience Olympiad | 30 | 0.367 | 0.133 |
+  | LiveCodeBench (sample) | 30 | 0.700 | 0.567 |
+  | IMO-AnswerBench | 30 | 0.500 | 0.400 |
+  | PHYSICS-Verified | 30 | 0.467 | 0.367 |
+  | MRCR | 30 | 0.348 | 0.253 |
+  | PDBThink | 30 | 0.216 | 0.122 |
+  | IFBench (loose prompt) | 100 | 0.520 | 0.440 |
+  | GenomeQA | 100 | 0.340 | 0.290 |
+  | GPQA Diamond | 30 | 0.600 | 0.567 |
+  | FrontierScience Research (rubric points) | 20 | 2.76 | 2.63 |
+  | IMO-ProofBench | 30 | 0.152 | 0.152 |
+  | ARC-AGI-2 | 60 | 0.000 | 0.000 |
+  | LongBench v2 | 100 | 0.440 | 0.460 |
+  | FACTS Grounding v2 | 30 | 0.467 | 0.500 |
+  | SimpleQA Verified | 30 | 0.067 | 0.100 |
+  | MultiChallenge | 30 | 0.133 | 0.200 |
+  | SuperGPQA | 30 | 0.267 | 0.433 |
+
+- Interpretation and limitations: Adam is ahead on 10, level on 2 and behind
+  on 5. The unweighted mean of the 17 scores (FrontierScience Research as
+  points / 10) is 0.345 against 0.309; at the SFT checkpoints it was 0.322
+  against 0.268. Only FrontierScience Olympiad (+0.233) approaches the
+  roughly 0.25 a 30-item gap needs. One seed per arm, and the checkpoints are
+  each run's best by EvalLite, at different updates.
+- Decision and next action: the mini agrees in direction with EvalLite and
+  with the SFT-checkpoint mini. A second seed is undecided.
+
 ## Final decision
 
 - Selected approach and evidence: pending. Held-out SFT loss favors MuonH; the
