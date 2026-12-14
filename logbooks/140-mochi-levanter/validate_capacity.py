@@ -1,0 +1,161 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Standalone synthetic HTTP and counter checks. No Iris, object-store or GPU operations."""
+
+import asyncio
+import json
+import random
+from collections import Counter
+from dataclasses import replace
+from types import SimpleNamespace
+
+import aiohttp
+from aiohttp import web
+from aiohttp.test_utils import TestServer
+
+from .capacity_metrics import METRICS, OUTPUT, Snapshot, check_step, comparison, parse, window
+from .capacity_worker import ARM, Load, measure, request, tape
+from .diagnostic_worker import server_args
+
+
+class FakeEndpoint:
+    def __init__(self):
+        self.counts = [Counter() for _ in range(16)]
+        self.ordinals = {}
+        self.maximum = 0
+
+    def text(self):
+        lines = []
+        for i, counts in enumerate(self.counts):
+            for name, key in METRICS.items():
+                value = counts["running"] * 0.01 if key == "kv" else counts[key]
+                lines.append(f'{name}{{engine="{i}",model_name="mochi"}} {value:.9e}')
+        return "\n".join(lines) + "\n"
+
+    async def health(self, _):
+        return web.Response(text="ok")
+
+    async def metrics(self, _):
+        return web.Response(text=self.text())
+
+    async def complete(self, req):
+        params = await req.json()
+        seed = params["seed"]
+        if seed == 123:
+            raise web.HTTPBadRequest()
+        n = params["max_tokens"]
+        counts = self.counts[seed % 16]
+        counts["running"] += 1
+        counts["prefill"] += len(params["prompt"])
+        if seed >= 3000:
+            self.ordinals[seed - 3000] = n
+            self.maximum = max(self.maximum, sum(c["running"] for c in self.counts))
+        # Update counters many times per response. No client output is sent until the entire request is done.
+        for first in range(0, n, 96):
+            await asyncio.sleep(0.002)
+            block = min(n - first, 96)
+            counts["generated"] += block
+            counts["drafts"] += block // 2
+            counts["proposed"] += 2 * (block // 2)
+            counts["accepted"] += block // 3
+        counts["running"] -= 1
+        usage = dict(prompt_tokens=len(params["prompt"]), completion_tokens=n)
+        choice = dict(finish_reason="length", logprobs=dict(top_logprobs=[{"dummy": -1.0}]))
+        return web.json_response(dict(usage=usage, choices=[choice]))
+
+
+def expect_value_error(fn, *args):
+    try:
+        fn(*args)
+    except ValueError:
+        return
+    raise AssertionError("Expected rejection")
+
+
+def checks():
+    fixture = FakeEndpoint()
+    text = fixture.text()
+    expect_value_error(parse, text.split("\n", 1)[1])
+    expect_value_error(parse, text + text.splitlines()[0] + "\n")
+    initial = Snapshot(1.0, 0.1, 85, 0, 0, parse(text), (85, 0, 0, 0), 0)
+    fixture.counts[0]["generated"] = 600
+    fixture.counts[1]["generated"] = 400
+    end = replace(initial, ts=1.5, values=parse(fixture.text()))
+    assert window(initial, end)["output_per_second"] == 2000
+    assert window(initial, end)["http_completions"] == 0
+    fixture.counts[0]["generated"] = 599
+    fixture.counts[1]["generated"] = 500
+    expect_value_error(check_step, end, replace(end, ts=2.0, values=parse(fixture.text())))
+    expect_value_error(comparison, [], initial, end, replace(end, ts=2.0, http_done=85, http_output=999), 0)
+    args = server_args(ARM, SimpleNamespace(extra_cli_args=[]), "target", "draft")
+    config = json.loads(args[args.index("--speculative-config") + 1])
+    assert config["num_speculative_tokens"] == 2 and config["method"] == "dspark"
+    assert "--enforce-eager" not in args and "--enable-expert-parallel" in args
+    assert json.loads(args[args.index("--compilation-config") + 1])["cudagraph_mode"] == "FULL_AND_PIECEWISE"
+    print("Counter increments on unreturned requests, reset, missing and duplicate series, DS2 serving settings passed")
+
+
+async def integration():
+    endpoint = FakeEndpoint()
+    app = web.Application()
+    app.router.add_get("/health", endpoint.health)
+    app.router.add_get("/metrics", endpoint.metrics)
+    app.router.add_post("/v1/completions", endpoint.complete)
+    lengths = [16384] * 28 + [3200] * 68 + [253] * 31
+    lengths.append(OUTPUT - sum(lengths))
+    assert 0 < lengths[-1] < 16384
+    work = [dict(prompt=[i + 1] * 3, lengths=lengths[i * 8 : i * 8 + 8]) for i in range(16)]
+    saved = random.getstate()
+    ordered, digest = tape(work)
+    assert random.getstate() == saved
+    assert sorted(n for _, n in ordered) == sorted(lengths) and tape(work) == (ordered, digest)
+    load = Load(ordered)
+    async with (
+        TestServer(app, host="127.0.0.1") as server,
+        aiohttp.ClientSession(base_url=str(server.make_url("/")), connector=aiohttp.TCPConnector(limit=160)) as client,
+    ):
+        async with asyncio.timeout(45):
+            report = await measure(
+                client,
+                lambda: None,
+                work,
+                load,
+                digest,
+                [{"dummy": -1.0}] * 32,
+                fingerprint="synthetic",
+                cadence=0.01,
+                min_lead=0.02,
+            )
+        try:
+            await request(client, [1], 1, 123)
+        except aiohttp.ClientResponseError as e:
+            assert e.status == 400
+        else:
+            raise AssertionError("Expected HTTP failure")
+    assert endpoint.maximum == 128 and load.sent == load.done == len(endpoint.ordinals) and not load.active
+    assert all(n == ordered[i % 128][1] for i, n in endpoint.ordinals.items())
+    summary = report["summary"]
+    assert summary["complete_run"]["generated"] == sum(endpoint.ordinals.values()) == load.output
+    assert summary["drain_tokens"] > 0 and summary["drain_seconds"] > 0
+    full = summary["drain_tokens"]
+    for arm in report["phases"]:
+        sustained = arm["sustained"]
+        assert len(arm["blocks"]) == 4 and sustained["generated"] >= OUTPUT
+        assert sustained["generated"] == sum(x["generated"] for x in arm["blocks"])
+        assert sustained["generated"] == sum(x["generated"] for x in arm["per_engine"])
+        assert arm["gauges"]["response_length_bins"][-1]["mean"] > 0
+        assert all(x["issued"] - x["completed"] == arm["concurrency"] for x in arm["timeline"])
+        full += arm["warm"]["generated"] + sustained["generated"]
+    assert full == load.output
+    assert "dummy" not in json.dumps(report, allow_nan=False)
+    print(
+        "Loopback serving passed 85 -> 128, one drain, four blocks each and exact accounting for",
+        load.done,
+        "HTTP requests",
+    )
+
+
+if __name__ == "__main__":
+    checks()
+    asyncio.run(integration())

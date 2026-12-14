@@ -129,3 +129,98 @@ For position $i$, `through` divides its accepted count by all draft rounds.
 at the first position. A zero denominator yields a null conditional rate.
 These are prefix survival and conditional acceptance probabilities. They
 distinguish poor initial predictions from unproductive later proposals.
+
+## Run one optional inference diagnostic
+
+Use the same panel, TP1 baseline probes, model and draft as above.
+Both diagnostics run on one compiled TP1 DP16 EP16 server with Triton
+experts, DSpark, and the original tokenizer. Each command uses 16 GPUs
+for at most 40 minutes of worker execution, with no retries.
+Set `DIAGNOSTIC` to `tree` or `capacity`, using a fresh `RUN` each time.
+The [coordinator](diagnostic_submit.py) and [driver](diagnostic_worker.py)
+accept the private locations at invocation. Do not publish those values or
+the Iris workspace. Neither diagnostic runs a learner or records expert routes.
+
+```bash
+iris --config lib/iris/config/marin.yaml job run --no-wait --enable-extra-resources \
+  --target-cluster "$CLUSTER" --reserve 4:GB200x4 --priority batch \
+  --container-profile CONTAINER_PROFILE_PRIVILEGED --cpu 4 --memory 16GB --disk 64GB \
+  --extra cpu --tracking-category rl \
+  --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
+  --description "Mochi DSpark $DIAGNOSTIC on 16 GB200s" \
+  --max-retries 0 --timeout 7000 --job-name "mochi-decode-$DIAGNOSTIC-$RUN" \
+  -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$(git rev-parse HEAD)" \
+  -- python -m logbooks.140-mochi-levanter.diagnostic_submit \
+  "$RUN" "$OUTPUT" "$SHA256" "$MODEL" "$DRAFT" "$DIAGNOSTIC"
+```
+
+### Estimate the value of a second draft choice
+
+`tree` observes a four-proposal chain. It does not implement tree decoding.
+The [worker](tree_worker.py) samples verifier rows with probability 1/64,
+using its own RNG. The [observer](tree_observe.py) keeps only full decode
+rows with room for five emissions and valid draft IDs. It reads target
+logits after temperature scaling and draft logits before scaling. It requires
+the draft cache to cover the target vocabulary. The result is
+`tree-tp1ds4-<run>.json`. Wait for all 16 rank reports before interpreting it.
+
+For each reached depth, compare observed conditional acceptance with
+the overlap of target and draft distributions, the sum of their pointwise
+minima. Measure target mass in draft support and repeat the overlap estimate
+at draft temperature multipliers 0.6, 0.8, 1, 1.2 and 1.5. The target stays
+at 0.7. The prefixes came from the original chain. Multiplying the alternate
+overlaps cannot predict a run under a new temperature.
+
+The [reducer](tree_reduce.py) estimates three separate replacements of the
+fourth proposal by a second choice at depth one, two or three. At the first
+rejection the target residual is the normalized positive part of target
+minus draft. The second proposal excludes the rejected ID. The overlap of
+these two distributions gives expected recovery at that depth, following
+[TreeSpark §3.3](https://arxiv.org/html/2609.22098v1#S3.SS3). Subtract one
+when all four original proposals succeeded. Also compare two root choices
+with a two-token chain, and a two-token chain with sibling leaves at both
+depths against the original four-token chain. All contrasts use the same
+four-proposal observations. They estimate tokens per round on visited
+states and leave tree verification cost and later prefix changes unmeasured.
+The 95% intervals resample 16 prompt groups 4,000 times. Use the
+uninstrumented comparison for timing.
+
+### Measure steady output with partial responses
+
+`capacity` runs two proposals, first at 85 clients and then 128 on the
+same server. Each idle client requests the next item in a repeated
+permutation of the 128 prompt and length pairs, shuffled once with
+seed 20261214. The [driver](capacity_worker.py) starts a measurement
+only after at least 120 seconds, 128 new requests and 684,645 emitted tokens
+at that concurrency. It then measures the next 684,645 tokens through
+the first qualifying two-second scrape. Report the actual token count,
+including scrape overshoot. Following the second window, stop new
+requests and let in-flight work finish. The result is
+`capacity-tp1ds2-<run>.json`.
+
+The [metric calculation](capacity_metrics.py) divides the generation counter
+delta across 16 engines by elapsed monotonic time between scrape midpoints.
+[vLLM counts emitted IDs](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/metrics/stats.py#L464-L475)
+before [suppressing partial HTTP outputs](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/engine/output_processor.py#L667-L716).
+This charges replacement prefills and waiting inside the window. It excludes
+cold startup, warm-up, both settling periods and the final drain. The
+complete workload count must match all HTTP completions. The driver
+stops on a failed request or after 1,024 load requests.
+
+Compare running and queued counts, peak KV use, preemptions and active
+response-length bins (<2,048, 2,048–8,191, 8,192–16,383 and 16,384).
+Inspect requests carried across the transition and throughput across
+the four successive blocks per window. Long responses span blocks.
+One fixed order cannot separate drift from the effect of concurrency.
+
+### Check locally
+
+Use the CPU environment with Torch and loopback access. Set `REJECTION`
+to the local copy of the [pinned rejection sampler](https://github.com/marin-community/vllm/blob/36cef9c0caf3/vllm/v1/worker/gpu/spec_decode/rejection_sampler.py).
+The validator verifies its digest before exercising the chunking routine.
+Neither check submits a job or reads the archived panel.
+
+```bash
+python -m logbooks.140-mochi-levanter.validate_tree "$REJECTION"
+python -m logbooks.140-mochi-levanter.validate_capacity
+```
