@@ -1,0 +1,306 @@
+diff --git a/build_shapes.py b/build_shapes.py
+new file mode 100644
+index 0000000..bbfe630
+--- /dev/null
++++ b/build_shapes.py
+@@ -0,0 +1,56 @@
++from collections import Counter
++from math import prod
++
++import jax
++from experiments.grug.moe_hero_ep.model import Transformer
++from experiments.post_training.mochi_levanter.initialization import MOCHI_MODEL
++from experiments.post_training.mochi_levanter.publication import publication_plan
++from experiments.post_training.mochi_levanter.transfer import _expert_entries, _dense_slices
++from levanter.grug.sharding import compact_grug_mesh
++from skyrl_train.weight_sync.expert_block.schedule import build_schedule, ReceiverRank, TrainerRank
++
++mesh = compact_grug_mesh(expert_axis_size=4, context_axis_size=16, replica_axis_size=1)
++with jax.set_mesh(mesh):
++    model = jax.eval_shape(lambda: Transformer.init(MOCHI_MODEL, key=jax.random.key(0)))
++    stages = publication_plan(model, mesh)
++trainers = [TrainerRank(i,0,0,i) for i in range(64)]
++receivers = [ReceiverRank(i,i//16,i%16) for i in range(128)]
++experts,dense = {},{}
++for trainer in trainers:
++    i = trainer.rank
++    experts[i],dense[i] = [],[]
++    for stage in stages:
++        rows = stage.local_rows(i, mesh.size)
++        if stage.expert:
++            experts[i].extend(_expert_entries(stage,rows))
++        else:
++            dense[i].extend(_dense_slices(stage,rows))
++dims = {stage.name:prod(stage.shape) for stage in stages if not stage.expert}
++plan = build_schedule(trainers, receivers, experts, dense, receiver_ep=16, num_experts=384,
++    receiver_layers_by_pp=[range(48)], dense_holders={key:[0] for key in dims}, dense_numel=dims)
++active = Counter(e.root for e in plan.experts)
++assert active == {i:576 for i in range(64)}
++for rank in range(64):
++    assert [e.entry for e in plan.experts if e.root==rank]==experts[rank]
++    assert list(dict.fromkeys(d.source for d in plan.dense if d.root==rank))==dense[rank]
++for e in plan.experts:
++    assert e.root==e.entry.expert//6
++    assert e.destinations==tuple(64+16*r+e.entry.expert//24 for r in range(8))
++for d in plan.dense:
++    assert d.landings==tuple(64+16*r+d.root//4 for r in range(8))
++    assert d.local_groups==tuple(f'local-{r}-0' for r in range(8))
++assert dict(plan.receiver_experts)=={i:48*24*2 for i in range(64,192)}
++assert dict(plan.receiver_bytes)=={i:1_480_112_209_920//16 for i in range(64,192)}
++assert len(plan.groups)==72
++print('64 EP4 CP16 senders, 128 receivers, groups',len(plan.groups),'experts',len(plan.experts),'dense slices',len(plan.dense),'bytes',sum(dict(plan.receiver_bytes).values()))
++import json
++from pathlib import Path
++from itertools import groupby
++
++entries = [(e.entry.nbytes, 'bfloat16', False) for e in plan.experts if 64 in e.destinations]
++entries += [(d.source.nbytes, d.source.wire_dtype, d.source.hf_name.endswith(".mlp.router.weight")) for d in plan.dense]
++groups = [(*k, len(list(g))) for k, g in groupby(entries)]
++assert sum(n for n, _, _ in entries) == 92507013120
++assert sum(1 for _, _, router in entries if router) == 48
++print(len(entries),len(groups),Counter(entries).most_common(8))
++Path("transfers.json").write_text(json.dumps(groups))
+diff --git a/compare_bytes.py b/compare_bytes.py
+new file mode 100644
+index 0000000..a2fbef6
+--- /dev/null
++++ b/compare_bytes.py
+@@ -0,0 +1,134 @@
++"""Synthetic one-host replay with the integration receiver's byte counts and transfer order."""
++import hashlib
++import json
++import os
++import time
++from datetime import timedelta
++from pathlib import Path
++from statistics import median
++
++import torch
++import torch.distributed as dist
++
++from variants import chunk32, fused
++
++TOTAL = 92_507_013_120
++MIB = 1 << 20
++
++
++def baseline(wire, installed, mismatch):
++    step = 16 * MIB
++    for start in range(0, wire.numel(), step):
++        count = min(step, wire.numel() - start)
++        mismatch.add_(wire.narrow(0, start, count).ne(installed.narrow(0, start, count)).sum())
++
++
++def transfer_only(wire, installed, mismatch):
++    pass
++
++
++def shapes():
++    data = Path('transfers.json').read_bytes()
++    assert hashlib.sha256(data).hexdigest() == "47da22f4a59a27427989ce5f1eb2942580dd89ca7d7b707c1cc7d7a5f27b273b"
++    rows = [(n, getattr(torch, dtype), router) for n, dtype, router, count in json.loads(data) for _ in range(count)]
++    assert len(rows) == 3734 and sum(n for n, _, _ in rows) == TOTAL
++    assert sum(int(r) for _, _, r in rows) == 48
++    return rows
++
++
++def verify(device, functions):
++    for n in (1, 2, 3, 4, 5, 127, 1023, 1024, 1025, 4095, 4096, 4097, 16*MIB+11, 64*MIB):
++        a = torch.full((n + 1,), 127, dtype=torch.uint8, device=device)[1:]
++        b = torch.full_like(a, 127)
++        for fn in functions:
++            m = torch.tensor(2**32+9, dtype=torch.int64, device=device)
++            fn(a,b,m)
++            assert m.item()==2**32+9
++            b[::3] = 128
++            fn(a,b,m)
++            b.fill_(254)
++            fn(a,b,m)
++            assert m.item()==2**32+9+(n+2)//3+n
++            b.fill_(127)
++
++
++def buffers(rows, device):
++    slots = []
++    for n, dtype, router in rows:
++        count = n // dtype.itemsize
++        assert count * dtype.itemsize == n
++        slots.append(torch.zeros(count, device=device, dtype=torch.float32 if router else dtype))
++    return slots, torch.zeros(max(n for n, _, _ in rows), dtype=torch.uint8, device=device)
++
++
++def measure(mode, fn, rows, slots, scratch, rank, corrupt=False):
++    device = scratch.device
++    count = torch.zeros((), device=device, dtype=torch.int64)
++    if corrupt:
++        for slot in slots:
++            slot[-1] = -1.
++    if dist.is_initialized():
++        dist.barrier()
++    if device.type=='cuda':
++        torch.cuda.synchronize()
++        torch.cuda.reset_peak_memory_stats()
++        used = torch.cuda.memory_allocated()
++    start = time.perf_counter()
++    for (n,dtype,_), slot in zip(rows,slots,strict=True):
++        wire = scratch.narrow(0,0,n).view(dtype)
++        if mode=='broadcast':
++            dist.broadcast(slot.to(dtype) if rank==0 else wire,src=0)
++            if rank==0:
++                continue
++        fn(wire.view(-1).view(torch.uint8),slot.to(dtype).view(-1).view(torch.uint8),count)
++    if device.type=='cuda':
++        torch.cuda.synchronize()
++    elapsed = time.perf_counter()-start
++    extra = torch.cuda.max_memory_allocated()-used if device.type=='cuda' else 0
++    expected = (2*len(rows)) if corrupt else 0
++    assert count.item()==expected,(count.item(),expected)
++    if corrupt:
++        for slot in slots:
++            slot[-1] = 0.
++    return elapsed,extra
++
++
++def run():
++    rank=int(os.environ['LOCAL_RANK'])
++    device=torch.device("cuda",rank)
++    torch.cuda.set_device(device)
++    dist.init_process_group('nccl',device_id=device,timeout=timedelta(seconds=180))
++    assert dist.get_world_size()==4 and torch.cuda.get_device_capability(device)[0]==10
++    if rank==0:
++        print("DEVICE",torch.cuda.get_device_name(device),torch.__version__,torch.cuda.nccl.version(),flush=True)
++    checks=[baseline,chunk32,fused]
++    verify(device,checks)
++    rows=shapes()
++    slots,scratch=buffers(rows,device)
++    for fn in checks:
++        measure('local',fn,rows,slots,scratch,rank,True)
++    if not rank:
++        print('BYTE_FAULTS_VERIFIED',TOTAL,len(rows),flush=True)
++    for mode in ('local','broadcast'):
++        arms=checks if mode=='local' else [transfer_only,*checks]
++        for fn in arms:
++            measure(mode,fn,rows,slots,scratch,rank)
++        trials=[]
++        for iteration in range(8 if mode=='broadcast' else 6):
++            offset=iteration%len(arms)
++            for fn in arms[offset:]+arms[:offset]:
++                result=measure(mode,fn,rows,slots,scratch,rank)
++                gathered=[None]*4
++                dist.all_gather_object(gathered,result)
++                trials.append((fn.__name__,max(t for t,_ in gathered),max(v for _,v in gathered)))
++        if rank==0:
++            for fn in arms:
++                subset=[(t,v) for name,t,v in trials if name==fn.__name__]
++                print('VERIFY_BENCH',json.dumps(dict(mode=mode,arm=fn.__name__,
++                    median=median(t for t,_ in subset),peak_extra=max(v for _,v in subset),
++                    seconds=[t for t,_ in subset])),flush=True)
++    dist.destroy_process_group()
++
++
++if __name__=='__main__':
++    run()
+diff --git a/compare_submit.py b/compare_submit.py
+new file mode 100644
+index 0000000..7a23bcc
+--- /dev/null
++++ b/compare_submit.py
+@@ -0,0 +1,32 @@
++from iris.client.client import iris_ctx
++from iris.cluster.setup_scripts import default_setup_script
++from iris.cluster.types import Entrypoint, EnvironmentSpec, ResourceSpec, gpu_device
++from iris.rpc import job_pb2
++from rigging.timing import Duration
++from vendor.skyrl.cloud.iris.runtime_environment import IRIS_TASK_IMAGE
++
++setup = """set -euo pipefail
++cd "$IRIS_WORKDIR"
++bash vendor/skyrl/cloud/iris/bootstrap_runtime.sh "$PWD/vendor/skyrl" "$PWD/.decode-env" "$PWD/.decode-env/runtime" megatron production"""
++cmd = """set -euo pipefail
++source vendor/skyrl/cloud/iris/load_runtime_environment.sh
++load_runtime_environment "$PWD/.decode-env/runtime"
++export VIRTUAL_ENV="$PWD/.decode-env"
++exec python -m torch.distributed.run --standalone --nproc-per-node=4 --max-restarts=0 compare_bytes.py"""
++job = iris_ctx().client.submit(
++    name="compare",
++    task_image=IRIS_TASK_IMAGE,
++    container_profile=job_pb2.CONTAINER_PROFILE_PRIVILEGED,
++    entrypoint=Entrypoint.from_command("bash", "-ec", cmd),
++    resources=ResourceSpec(cpu=72, memory="360GB", disk="350GB", device=gpu_device("GB200",4)),
++    environment=EnvironmentSpec(
++        setup_scripts=[default_setup_script(extras=["cpu"]),setup],
++        env_vars={"OMP_NUM_THREADS":"2", "PYTHONUNBUFFERED":"1"},
++    ),
++    replicas=1,
++    priority_band=job_pb2.PRIORITY_BAND_BATCH,
++    max_retries_failure=0, max_retries_preemption=0, max_task_failures=0,
++    scheduling_timeout=Duration.from_seconds(150), timeout=Duration.from_seconds(780),
++)
++print("GPU_JOB",job.job_id,flush=True)
++job.wait(timeout=970,raise_on_failure=True)
+diff --git a/variants.py b/variants.py
+new file mode 100644
+index 0000000..0a89ba9
+--- /dev/null
++++ b/variants.py
+@@ -0,0 +1,60 @@
++"""Receiver replay benchmark. Inputs are flat uint8 views of wire-format bytes."""
++
++import torch
++
++try:
++    import triton
++    import triton.language as tl
++except ModuleNotFoundError as exc:
++    if exc.name != "triton":
++        raise
++    triton = None
++
++_CHUNK_BYTES = 16 << 20
++_BLOCK_BYTES = 4096
++
++
++def _size(wire: torch.Tensor, installed: torch.Tensor, counter: torch.Tensor) -> int:
++    if wire.dtype != torch.uint8 or installed.dtype != torch.uint8 or counter.dtype != torch.int64:
++        raise TypeError("Expected two uint8 tensors and an int64 counter")
++    if wire.ndim != 1 or installed.shape != wire.shape or counter.numel() != 1:
++        raise ValueError("Expected equally sized byte vectors and one counter")
++    if not wire.is_contiguous() or not installed.is_contiguous():
++        raise ValueError("Byte vectors must be contiguous")
++    if wire.device != installed.device or wire.device != counter.device:
++        raise ValueError("All tensors must be on the same device")
++    return wire.numel()
++
++
++def chunk32(wire_bytes: torch.Tensor, installed_bytes: torch.Tensor, mismatched: torch.Tensor) -> None:
++    """Accumulate byte mismatches with at most 2**24 contributors per int32 sum."""
++    size = _size(wire_bytes, installed_bytes, mismatched)
++    for start in range(0, size, _CHUNK_BYTES):
++        stop = start + _CHUNK_BYTES
++        mismatched.add_(wire_bytes[start:stop].ne(installed_bytes[start:stop]).sum(dtype=torch.int32))
++
++
++if triton is not None:
++
++    @triton.jit
++    def _count_bytes(wire, installed, counter, size, BLOCK: tl.constexpr):
++        # Widen before multiplying. Some wire tensors cross the signed 32-bit boundary.
++        start = tl.program_id(0).to(tl.int64) * BLOCK
++        lane = tl.arange(0, BLOCK)
++        valid = lane < tl.minimum(size - start, BLOCK).to(tl.int32)
++        a = tl.load(wire + start + lane, mask=valid, other=0)
++        b = tl.load(installed + start + lane, mask=valid, other=0)
++        count = tl.sum((a != b).to(tl.int32), axis=0)
++        # No contended updates on clean replay. Only the counter needs atomicity.
++        tl.atomic_add(counter, count.to(tl.int64), mask=count != 0, sem="relaxed")
++
++
++def fused(wire_bytes: torch.Tensor, installed_bytes: torch.Tensor, mismatched: torch.Tensor) -> None:
++    """Launch one CUDA grid on the current stream and add exact byte differences."""
++    size = _size(wire_bytes, installed_bytes, mismatched)
++    if not wire_bytes.is_cuda or triton is None:
++        raise RuntimeError("fused requires CUDA tensors and Triton")
++    if size:
++        grid = (triton.cdiv(size, _BLOCK_BYTES),)
++        with torch.cuda.device(wire_bytes.device):
++            _count_bytes[grid](wire_bytes, installed_bytes, mismatched, size, BLOCK=_BLOCK_BYTES, num_warps=4)

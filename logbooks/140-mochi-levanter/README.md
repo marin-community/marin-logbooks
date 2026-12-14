@@ -584,3 +584,71 @@ Report both the mean rank footprint and the mean across draws of the
 busiest rank. Compare 128 clients on EP16 with 64 per engine for two
 EP8 engines sharing the same total slots. The latter reuses the
 single-engine estimate. No two-engine scheduling is simulated.
+
+## Replay receiver byte checks on one host
+
+This isolated diagnostic compares the exact 16 MiB chunked byte
+reduction, an int32 chunk reduction into an int64 total, and a fused
+Triton counter. Four GB200s reuse one receiver's transfer order from the
+**64+128** plan. Rank zero sends synthetic tensors in broadcast trials.
+The other three ranks compare each incoming tensor with a local copy.
+The local trials compare on all four GPUs without communication.
+
+The [source overlay](verify-bytes.patch) restores the four original files
+in a clean archive of [the integration
+revision](https://github.com/marin-community/marin/commit/8f189baff881ecf6d9644a0920237564ed6d964a).
+Set `KIT` to the absolute directory containing this README and work
+from a Marin clone containing that revision. Use a CPU environment with
+the integration dependencies and PyTorch (2.14.0 in the shape check).
+The generated `transfers.json` goes into the workspace bundle only.
+The [CLI overlay](cp4/submitter.patch) sets zero preemption retries
+outside that bundle. The following steps are local.
+
+```bash
+set -euo pipefail
+BASE=8f189baff881ecf6d9644a0920237564ed6d964a
+STAGE=$(mktemp -d)
+mkdir "$STAGE"/{source,submitter}
+git archive "$BASE" | tar -x -C "$STAGE/source"
+cd "$STAGE/source"
+git apply "$KIT/verify-bytes.patch"
+cp -R lib/iris/src/iris "$STAGE/submitter/"
+(cd "$STAGE/submitter" && patch -p1 < "$KIT/cp4/submitter.patch")
+export PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="$PWD:$PWD/vendor/skyrl:$PWD/vendor/skyrl/skyrl-train:$(echo "$PWD"/lib/*/src | tr ' ' ':')"
+JAX_PLATFORMS=cpu JAX_NUM_CPU_DEVICES=64 python -B build_shapes.py
+echo "47da22f4a59a27427989ce5f1eb2942580dd89ca7d7b707c1cc7d7a5f27b273b  transfers.json" | shasum -a 256 -c -
+OMP_NUM_THREADS=1 python -B - <<'PY'
+import torch
+import compare_bytes as bench
+assert len(bench.shapes()) == 3734
+bench.verify(torch.device("cpu"), [bench.baseline, bench.chunk32])
+PY
+```
+
+Only this next block allocates GPUs. Use a fresh `JOB` in a compatible
+regional deployment. The coordinator timeout is 1,140 seconds. The child
+has a 150-second scheduling limit and 780-second execution limit.
+Do not disable Python assertions. Both jobs must succeed.
+
+```bash
+: "${JOB:?set a fresh name}"
+PYTHONPATH="$STAGE/submitter:$PYTHONPATH" iris --config lib/iris/config/cw-us-east-08a.yaml \
+  job run --no-wait --enable-extra-resources --reserve 1:GB200x4 --priority batch \
+  --container-profile CONTAINER_PROFILE_PRIVILEGED --cpu 4 --memory 16GB --disk 64GB \
+  --extra cpu --tracking-category rl \
+  --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
+  --description "Mochi exact receiver verification over synthetic one-host broadcasts, no model" \
+  --max-retries 0 --timeout 1140 --job-name "$JOB" -e GIT_COMMIT "$BASE" -- python -m compare_submit
+```
+
+Require `BYTE_FAULTS_VERIFIED 92507013120 3734` and seven `VERIFY_BENCH`
+rows. The corruption check changes the last value in each local tensor.
+The harness also exercises unaligned views and counters starting above
+2³². It warms each arm once and rotates order for six local and eight
+broadcast rounds. Each sample is the slowest synchronized rank time.
+Peak incremental allocator bytes use the maximum across ranks and trials.
+The broadcast-only reference includes wire casts and loop overhead.
+Its time cannot simply be subtracted to recover verifier cost because
+communication and comparison may overlap. This test omits real weights,
+the trainer, cross-host traffic, replica checks and pause/resume.
