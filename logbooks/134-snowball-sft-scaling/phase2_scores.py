@@ -3,6 +3,7 @@
 
 """Seal the paired September SWE scores and estimate pass@1 and pass@8."""
 
+import argparse
 import hashlib
 import json
 import math
@@ -149,7 +150,7 @@ def seal(root: StoragePath, arm: str, pins: dict[str, str]) -> dict | None:
     return result
 
 
-def main() -> None:
+def main(sft_version: str) -> None:
     configure_coreweave_s3()
     root = StoragePath(ROOT)
     records = json.loads((LANE / "task-pins.json").read_text())[BENCHMARK]["tasks"]
@@ -167,7 +168,8 @@ def main() -> None:
             if payload is not None:
                 sealed[arm] = payload
                 continue
-            job = f"/{context.job_id.user}/sftscale134-phase2-eval-{arm}-v1"
+            version = sft_version if arm == "sft" else "v1"
+            job = f"/{context.job_id.user}/sftscale134-phase2-eval-{arm}-{version}"
             if job not in set(map(str, context.client.active_job_names_for_prefix(job))):
                 payload = seal(root, arm, pins)
                 if payload is None:
@@ -195,4 +197,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sft-version", choices=("v1", "v2"), default="v1")
+    main(parser.parse_args().sft_version)
