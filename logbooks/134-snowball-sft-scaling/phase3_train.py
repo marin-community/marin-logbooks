@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Run the matched Phase 3 starting dose when the Phase 2 allocation is free."""
+"""Run matched Phase 3 doses from the verified October initializer."""
 
 import argparse
 import json
@@ -23,6 +23,18 @@ from experiments.post_training.sft_scaling import INPUTS, PACK, train_and_record
 
 LOGGER = logging.getLogger(__name__)
 FIRST_DOSE = 1000
+DOSES = {
+    "pooled": {"1000": 1000, "3162": 3162, "10000": 10000, "31623": 31623, "max": 91630},
+    "deepswe": {"1000": 1000, "3162": 3162, "max": 6177},
+}
+CONTINUATION = (
+    ("pooled", "3162"),
+    ("deepswe", "3162"),
+    ("pooled", "10000"),
+    ("deepswe", "max"),
+    ("pooled", "31623"),
+    ("pooled", "max"),
+)
 
 
 def wait_for_capacity_and_inputs() -> None:
@@ -41,7 +53,7 @@ def wait_for_capacity_and_inputs() -> None:
             context.client.job(name).wait(timeout=math.inf, raise_on_failure=False)
 
 
-def arm_config(arm: str, traces: int, cache: str, destination: StoragePath) -> GrugRunConfig:
+def arm_config(arm: str, traces: int, cache: str, destination: StoragePath, *, nodes: int) -> GrugRunConfig:
     """Apply the fixed Exp1 recipe to an already-tokenized Phase 3 arm."""
     config = training_config(traces, cache)
     component = DatasetComponent(
@@ -67,35 +79,61 @@ def arm_config(arm: str, traces: int, cache: str, destination: StoragePath) -> G
     )
     return replace(
         config,
-        trainer=replace(config.trainer, trainer=trainer),
+        resources=replace(config.resources, replicas=nodes),
+        trainer=replace(
+            config.trainer,
+            trainer=trainer,
+            gradient_accumulation_steps=config.trainer.gradient_accumulation_steps * config.resources.replicas // nodes,
+        ),
         data=replace(config.data, components={arm: component}, train_weights={arm: 1.0}),
         native_timing_root=str(destination / "timing"),
     )
 
 
-def train_arm(arm: str, source_revision: str) -> None:
+def train_arm(arm: str, size: str, source_revision: str, *, nodes: int) -> None:
+    traces = DOSES[arm][size]
     root = StoragePath(ROOT)
-    subset = root / f"subsets/{arm}/n{FIRST_DOSE}"
+    subset = root / f"subsets/{arm}/n{size}"
     receipt = json.loads((subset / "receipt.json").read_text())
-    if (receipt["source_revision"], receipt["arm"], receipt["selected_traces"]) != (REVISION, arm, FIRST_DOSE):
+    if (receipt["source_revision"], receipt["arm"], receipt["selected_traces"]) != (REVISION, arm, traces):
         raise ValueError(f"Invalid Phase 3 subset identity: {subset}")
     proof = json.loads((StoragePath(INPUTS) / "native/verification.json").read_text())
     if not proof["exact_parity"] or len(proof["tensors"]) != 502:
         raise ValueError("Phase 3 requires the verified 10-05 initializer")
-    run_root = root / f"runs/{arm}/n{FIRST_DOSE}"
+    run_root = root / f"runs/{arm}/n{size}"
     (run_root / "training-source.json").write_text(
         json.dumps({"source_revision": source_revision, "subset_receipt": str(subset / "receipt.json")}, indent=2)
     )
-    config = arm_config(arm, FIRST_DOSE, receipt["cache"], run_root)
-    train_and_record(config, output=str(run_root), cache=receipt["cache"], traces=FIRST_DOSE)
+    config = arm_config(arm, traces, receipt["cache"], run_root, nodes=nodes)
+    train_and_record(config, output=str(run_root), cache=receipt["cache"], traces=traces)
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-revision", required=True)
+    parser.add_argument("--dose", nargs=2, metavar=("ARM", "SIZE"))
     args = parser.parse_args()
     configure_coreweave_s3()
-    wait_for_capacity_and_inputs()
-    for variant in ARMS:
-        train_arm(variant, args.source_revision)
+    if args.dose is None:
+        wait_for_capacity_and_inputs()
+        for variant in ARMS:
+            train_arm(variant, str(FIRST_DOSE), args.source_revision, nodes=16)
+    else:
+        arm, size = args.dose
+        if (arm, size) not in CONTINUATION:
+            parser.error(f"Unknown continuation dose: {arm}/{size}")
+        context = iris_ctx()
+        assert context.job_id is not None and context.client is not None
+        cache_job = JobName.from_wire(f"/{context.job_id.user}/sftscale134-phase3-prepare-{arm}-n{size}-v1")
+        LOGGER.info("Waiting for Phase 3 cache %s", cache_job)
+        context.client.job(cache_job).wait(timeout=math.inf, raise_on_failure=True)
+        position = CONTINUATION.index((arm, size))
+        if position:
+            previous_arm, previous_size = CONTINUATION[position - 1]
+            previous = JobName.from_wire(
+                f"/{context.job_id.user}/sftscale134-phase3-train-{previous_arm}-n{previous_size}-v1"
+            )
+            LOGGER.info("Waiting for the previous Phase 3 interactive allocation: %s", previous)
+            context.client.job(previous).wait(timeout=math.inf, raise_on_failure=True)
+        train_arm(arm, size, args.source_revision, nodes=8)
