@@ -1,0 +1,31 @@
+--- a/logbooks/140-mochi-levanter/capacity_worker.py
++++ b/logbooks/140-mochi-levanter/capacity_worker.py
+@@ -248,7 +248,7 @@
+         print("ADMISSION_BUDGET", round(schedule.stop_admissions - time.monotonic()), flush=True)
+         async with (
+             aiohttp.ClientSession(
+-                base_url=ENDPOINT, connector=aiohttp.TCPConnector(limit=160), timeout=aiohttp.ClientTimeout(total=850)
++                base_url=ENDPOINT, connector=aiohttp.TCPConnector(limit=224), timeout=aiohttp.ClientTimeout(total=850)
+             ) as client,
+             asyncio.timeout_at(schedule.finish_measurement),
+         ):
+--- a/logbooks/140-mochi-levanter/capacity_plan.py
++++ b/logbooks/140-mochi-levanter/capacity_plan.py
+@@ -8,5 +8,5 @@
+ ARMS = ("tp1", "tp1ds2")
+-WINDOWS = {"85": (85,), "128": (128,), "both": (85, 128)}
++WINDOWS = {"85": (85,), "128": (128,), "192": (192,), "both": (85, 128)}
+ PARENT_CAP = 1660
+ # Deadline starts at Python parent entry. Reserve time for parent setup and post-worker cleanup.
+ MEASUREMENT_BUDGET = PARENT_CAP - 170
+--- a/logbooks/140-mochi-levanter/validate_capacity.py
++++ b/logbooks/140-mochi-levanter/validate_capacity.py
+@@ -250,7 +250,7 @@
+     load = Load(ordered, model)
+     async with (
+         TestServer(app, host="127.0.0.1") as server,
+-        aiohttp.ClientSession(base_url=str(server.make_url("/")), connector=aiohttp.TCPConnector(limit=160)) as client,
++        aiohttp.ClientSession(base_url=str(server.make_url("/")), connector=aiohttp.TCPConnector(limit=224)) as client,
+     ):
+         async with asyncio.timeout(45):
+             report = await measure(
