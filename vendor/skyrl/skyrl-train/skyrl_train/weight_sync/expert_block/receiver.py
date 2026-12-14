@@ -10,10 +10,12 @@ backend that was tested.
 """
 
 from dataclasses import asdict
+import hashlib
 
 import torch
 
 from skyrl_train.weight_sync.expert_block.groups import Rendezvous, destroy_groups
+from skyrl_train.weight_sync.expert_block.nccl_runtime import nccl_runtime
 from skyrl_train.weight_sync.expert_block.schedule import Schedule, from_wire
 from skyrl_train.weight_sync.expert_block.source_views import LAYER_PREFIX, ROUTED_EXPERTS, dtype_name
 from skyrl_train.weight_sync.expert_block.stream import Stream, bind, storage_identity
@@ -68,6 +70,10 @@ class ExpertBlockReceiver:
         self.expert_maps: dict[str, tuple[int, ...]] = {}
         self.groups = {}
         self.stream: Stream | None = None
+
+    def loaded_nccl(self) -> dict:
+        """Check the runtime in the GPU worker that owns the model."""
+        return {"device": self.gpu_uuid, **nccl_runtime()}
 
     def inventory(self) -> dict:
         """Check that this transport can write into the model, and report what this worker holds."""
@@ -157,6 +163,41 @@ class ExpertBlockReceiver:
         if self.stream is None:
             raise RuntimeError("Expert-block receiver is not initialised")
         return asdict(replay(self.stream, update_info["version"]))
+
+    def initial_weight_identity(self) -> dict:
+        """Fingerprint the installed tensors by logical rank before the first generation."""
+        if self.stream is None or storage_identity(dict(self.model.named_parameters())) != self.identity:
+            raise RuntimeError("Expected an initialized receiver with stable parameter storage")
+        wire_bytes = installed_bytes = 0
+        for _, landing in self.stream.transfers():
+            wire_bytes += landing.nbytes
+            installed_bytes += landing.installed.numel() * landing.installed.element_size()
+        tensors = {}
+        for name, value in sorted(self.parameters.items()):
+            digest = hashlib.sha256()
+            row_bytes = value[0].numel() * value.element_size() if value.ndim and value.shape[0] else 1
+            rows = max(1, (64 * 1024**2) // row_bytes)
+            parts = value.detach().split(rows) if value.ndim else (value.detach(),)
+            for part in parts:
+                data = part.cpu().contiguous().reshape(-1).view(torch.uint8).numpy()
+                digest.update(data)
+                del data
+            tensors[name] = {
+                "dtype": str(value.dtype),
+                "shape": list(value.shape),
+                "bytes": value.numel() * value.element_size(),
+                "sha256": digest.hexdigest(),
+            }
+        if installed_bytes != sum(t["bytes"] for t in tensors.values()):
+            raise RuntimeError("Initial weight fingerprint coverage differs from the installed tensors")
+        return {
+            "wire_bytes": wire_bytes,
+            "ep": self.ep_rank,
+            "pp": self.pp_rank,
+            "participant": self.participant,
+            "experts": self.expert_maps,
+            "tensors": tensors,
+        }
 
     def shutdown(self) -> None:
         destroy_groups(self.groups)

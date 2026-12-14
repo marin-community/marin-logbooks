@@ -1269,6 +1269,21 @@ class RayPPOTrainer:
         )
         await self._start_draft_trainer()
         await self._sync_policy_for_rollouts(reason="initial")
+        if self.global_step == 0 and self._expert_block_sync is not None:
+            with Timer("initial_weight_identity", self.all_startup_timings):
+                rows = await self._expert_block_sync._receivers("initial_weight_identity")
+                expected = dict(self._expert_block_sync.schedule.receiver_bytes)
+                counts = {row["participant"]: row["wire_bytes"] for row in rows}
+                if len(rows) != len(expected) or counts != expected:
+                    raise RuntimeError("Initial weight fingerprint coverage differs from the verified sync")
+                receipt = {"attempt": self.cfg.runtime.attempt_id, "version": self.global_step, "workers": rows}
+                destination = join_resource_path(
+                    self.cfg.trainer.export_path, f"initial-weight-identity-{self.cfg.runtime.attempt_id}.json"
+                )
+                await asyncio.to_thread(io.write_bytes_atomic, destination, json.dumps(receipt, sort_keys=True).encode())
+                installed = sum(t["bytes"] for row in rows for t in row["tensors"].values())
+                logger.info("Initial weight identity recorded for {} workers, {} wire bytes and {} installed bytes", len(rows), sum(counts.values()), installed)
+
 
         if self._ftpo_stopped:
             await self._handle_resume_at_max_steps()
@@ -1393,11 +1408,19 @@ class RayPPOTrainer:
                 for phase, seconds in (await self._expert_block_sync.prepare()).items():
                     self.all_startup_timings[f"expert_block_sync/{phase}"] = seconds
 
+    def _policy_parallelism(self) -> dict[str, int | None]:
+        megatron = self.cfg.trainer.policy.get("megatron_config", {})
+        return {
+            "policy_tp": megatron.get("tensor_model_parallel_size"),
+            "policy_pp": megatron.get("pipeline_model_parallel_size"),
+            "policy_cp": megatron.get("context_parallel_size"),
+            "policy_ep": megatron.get("expert_model_parallel_size"),
+        }
+
     def _record_run_configuration(self) -> None:
         if not self._training_metrics_enabled:
             return
         placement = self.cfg.trainer.placement
-        megatron = self.cfg.trainer.policy.get("megatron_config", {})
         buffer = self.context.config
         # The field names are the ones the async dashboard reads.
         record_event(
@@ -1406,10 +1429,7 @@ class RayPPOTrainer:
                 "strategy": self.cfg.trainer.strategy,
                 "policy_nodes": placement.policy_num_nodes,
                 "policy_gpus_per_node": placement.policy_num_gpus_per_node,
-                "policy_tp": megatron.get("tensor_model_parallel_size"),
-                "policy_pp": megatron.get("pipeline_model_parallel_size"),
-                "policy_cp": megatron.get("context_parallel_size"),
-                "policy_ep": megatron.get("expert_model_parallel_size"),
+                **self._policy_parallelism(),
                 # The dashboard's name for the most groups generating at once.
                 "generation_workers": buffer.max_concurrent_rollouts,
                 "mini_batch_size": buffer.batch_size,
@@ -2141,6 +2161,7 @@ class RayPPOTrainer:
             trajectory_batch,
             pad_token_id=self.tokenizer.pad_token_id,
             algorithm=self.cfg.trainer.algorithm,
+            score_top_k=self.cfg.generator.sampling_params.logprobs if self.cfg.trainer.strategy == "levanter" else None,
         )
         if self._training_metrics_enabled:
             self.all_metrics.update(
@@ -3040,14 +3061,7 @@ class RayPPOTrainer:
 
         # 3. Load policy checkpoint
         logger.info(f"Loading policy checkpoint from {policy_ckpt_dir}")
-        _ = ray.get(
-            self.policy_model.async_run_ray_method(
-                "pass_through",
-                "load_checkpoint",
-                ckpt_dir=policy_ckpt_dir,
-                load_training_state=True,
-            )
-        )
+        self._restore_policy_checkpoint(policy_ckpt_dir, global_step)
         logger.info("Successfully loaded policy checkpoint")
 
         logger.info(f"Successfully loaded complete checkpoint state from global_step_{global_step}")
@@ -3057,6 +3071,13 @@ class RayPPOTrainer:
             logger.info("Resetting the trainer step to 0 at the explicit stage boundary")
             global_step = 0
         return global_step, str(checkpoint_path)
+
+    def _restore_policy_checkpoint(self, policy_ckpt_dir: str, global_step: int) -> None:
+        ray.get(
+            self.policy_model.async_run_ray_method(
+                "pass_through", "load_checkpoint", ckpt_dir=policy_ckpt_dir, load_training_state=True
+            )
+        )
 
     def handle_hf_export(self) -> None:
         """Persist a request for out-of-band policy checkpoint conversion."""
