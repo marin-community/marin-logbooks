@@ -64,6 +64,15 @@ def scheduling_preset(
     )
     # Goedel uses a Linux image to grade proofs, even when every task has one model turn.
     config = preset.recipe.config if mixed else preset.recipe.config.merge(IMAGE_SANDBOX_DEPLOYMENT)
+    if not mixed:
+        # A wave of short updates can push SkyRL's adaptive deadline below one long proof.
+        config = config.merge(
+            RecipePatch(
+                trainer=sections.Trainer(
+                    algorithm=sections.Algorithm(group_admission=sections.GroupAdmission(stall_timeout=1800))
+                )
+            )
+        )
     config = config.merge(patch)
     return replace(
         preset,
