@@ -1813,8 +1813,42 @@ The Mochi run's exact cohort has yet to be established. A full
 Terminal-Bench 2.1 launch would include the exploit-development assignment.
 [Pinned Phase 3 source tree](https://github.com/rdolmedo/aai-open/tree/31f8d8475fda8559be711f5179efbbb3e3b3acb6)
 
+### 2026-12-14 03:35 UTC — Resume durable BFCL writes and restore the qualified training topology
+
+The 03:32–03:33 UTC seal inspections verified 32, 33, 40, 43 and 39
+new valid BFCL verdicts at the five positive doses, respectively.
+Total scored coverage rose to 555/1,116, 556/1,116, 565/1,116, 572/1,116
+and 567/1,116. Daytona EVAL reported 540/2,500 vCPUs at 03:31:44 UTC.
+If the subsequent controls progress at the measured baseline rates, the
+current seal estimate is 04:30–05:30 UTC.
+
+Both Phase 3 n1000 HF export roots succeeded. The base and pooled IMO
+candidate workers started, and the DeepSWE root waits for its verified
+export. The registered HealthBench roots accepted 03:32:48–55 UTC
+at `4e8281199b4f4b4128d4464a08cd0aebfca3c713`. For HealthBench,
+the official 5,000-item file passed its published SHA-256 check.
+The author's public student-evaluation algorithm selected 1,000
+items by theme and turn count with seed 20261204. The three roots
+wait for their corresponding IMO allocations to release, then use
+the same FP8 judge and the author's rubric rendering and parsing.
+The published Mochi results lack a cohort manifest, so the student
+subset is a documented comparison difference.
+[Official HealthBench cohort](https://huggingface.co/datasets/openai/healthbench/blob/main/2025-05-07-06-14-12_oss_eval.jsonl) · [Pinned author subset selection](https://github.com/rdolmedo/aai-open/blob/31f8d8475fda8559be711f5179efbbb3e3b3acb6/m5/healthbench/eval/subset.py) · [Iris adapter](phase3_health.py)
+
+Pooled n3162 v2 passed the executable comparison and reached checkpoint
+restore. Global rank 28 then reported a 40.35 GiB allocation failure in
+`jit_train_step` at 03:30:53 UTC. The group aborted on the JAX shutdown
+barrier at 03:32:55 UTC. The v3 continuation restores the qualified
+128-H100 first-dose shape, including the original accumulation count of
+eight. The registered v3 roots serially wait for their predecessor, and
+wait for the lane's interactive Phase 2 evals and Phase 3 exports to
+release GPU capacity. A fresh CPU dispatch starts each dose with the
+standard job credential, independently of how long its root waited.
+Source `816a0f31d7c86b850dcfe67bde8a740957cbba08`.
+
 ## Final decision
 
 The Phase 1 fit awaits the five positive seals. Phase 2 and both first-dose
-Phase 3 training endpoints are verified. Phase 2 evaluation and scoring, the
-Phase 3 IMO runs, and the sequential Phase 3 training retries are queued.
+Phase 3 training endpoints are verified. Phase 2 evaluation and scoring,
+the Phase 3 IMO and HealthBench runs, and the sequential Phase 3 training
+retries on the qualified topology are queued.
