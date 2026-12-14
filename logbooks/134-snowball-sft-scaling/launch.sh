@@ -87,6 +87,11 @@ case "$stage" in
       --description 'Verify the three completed permanent Phase 2 and 3 checkpoints' \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/checkpoint_audit.py"
     ;;
+  analyze-v3)
+    uv run iris "${common[@]}" --job-name sftscale134-analyze-v3 --tracking-category evaluation \
+      --description 'Fit Snowball model points from the recovered immutable score seals' \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu -- python "$lane/collect.py" --wait-for-seals --watcher sftscale134-seal-watch-v3
+    ;;
   phase2-stage-base)
     uv run iris "${common[@]}" --job-name sftscale134-phase2-stage-base-v1 --tracking-category data-processing \
       --description 'Stage the pinned September Snowball base directly into Reno S3' \

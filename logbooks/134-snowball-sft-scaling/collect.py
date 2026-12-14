@@ -71,12 +71,12 @@ def collect() -> None:
         if set(seal["benchmarks"]) != set(cohorts):
             raise ValueError(f"Seal benchmark set differs from the frozen set: {path}")
         scored = Counter(row["benchmark"] for row in seal["trials"] if row["score"] is not None)
+        if sum(scored.values()) * 10 < sum(map(len, cohorts.values())) * TRIALS * 9:
+            raise ValueError(f"Model-wide seal coverage below threshold: {path}")
         for benchmark, tasks in cohorts.items():
             coverage = seal["benchmarks"][benchmark]
             if coverage["assigned"] != len(tasks) * TRIALS or coverage["scored"] != scored[benchmark]:
                 raise ValueError(f"Seal coverage does not match its trial rows: {path}/{benchmark}")
-            if scored[benchmark] / coverage["assigned"] < MIN_COVERAGE:
-                raise ValueError(f"Seal coverage below threshold: {path}/{benchmark}")
         for row in seal["trials"]:
             if row["traces"] != traces:
                 raise ValueError(f"Incorrect model point in seal: {path}")

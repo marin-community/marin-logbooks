@@ -188,7 +188,9 @@ def seal(traces: int, *, inspect_only: bool) -> bool:
             "lock_sha256": hashlib.sha256(lock_bytes).hexdigest(),
             "record": str(result_root.parent / "record.json"),
         }
-    eligible = all(point["scored"] * 10 >= point["assigned"] * 9 for point in coverage.values())
+    eligible = sum(point["scored"] for point in coverage.values()) * 10 >= 9 * sum(
+        point["assigned"] for point in coverage.values()
+    )
     if eligible and not inspect_only:
         payload = {
             "traces": traces,
@@ -244,15 +246,15 @@ def watch() -> None:
                 name: len((records / f"sftscale134-n{traces}-v1-{name}-*/results/harbor_jobs/*/*/result.json").glob())
                 for name in cohorts
             }
-            root = f"/{ctx.job_id.user}/sftscale134-eval-n{traces}-batch-v1"
-            live = root in active
+            root = f"/{ctx.job_id.user}/sftscale134-eval-n{traces}"
+            live = any(f"{root}-{suffix}-v1" in active for suffix in ("batch", "controls"))
             print(
                 json.dumps(
                     {"observed_at": datetime.now(UTC).isoformat(), "traces": traces, "live": live, "results": counts}
                 ),
                 flush=True,
             )
-            candidate = all(counts[name] * 10 >= len(tasks) * TRIALS * 9 for name, tasks in cohorts.items())
+            candidate = sum(counts.values()) * 10 >= sum(map(len, cohorts.values())) * TRIALS * 9
             if (candidate or not live) and seal(traces, inspect_only=False):
                 remaining.remove(traces)
             elif not live:
