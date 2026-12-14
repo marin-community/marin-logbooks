@@ -82,8 +82,8 @@ def choice(data, prefix):
     return row
 
 
-def routes(row, start, count):
-    n = len(row["prompt_token_ids"]) + len(row["token_ids"]) - 1
+def routes(row, start, count, *, skipped=0):
+    n = len(row["prompt_token_ids"]) + len(row["token_ids"]) - 1 - skipped
     data = decode_routed_experts(row["routed_experts"], n)[start : start + count]
     if data.shape != (count, 48, 8) or not np.issubdtype(data.dtype, np.integer):
         raise ValueError("Missing predictor routes for the 48-layer top-8 target")
@@ -125,7 +125,7 @@ def replay_gaps(data, prefix, seq, temperature):
     n = len(seq.tokens)
     if len(row["token_ids"]) != 1 or len(row["prompt_logprobs"]) != p + n:
         raise ValueError("Missing teacher-forced prompt positions")
-    ref_routes = routes(row, p - 1, n + 1)
+    ref_routes = routes(row, 0, n + 1, skipped=p - 1)
     result = []
     for i, (t, scores) in enumerate(zip(seq.tokens, seq.scores, strict=True)):
         table = row["prompt_logprobs"][p + i]
@@ -281,16 +281,22 @@ def regime(draw):
     return "unit_temperature" if draw.temperature == 1.0 else ("eval" if draw.min_tokens else "train")
 
 
+def calibration_by_regime(seqs):
+    """Retain the aggregate sampling screen even if the subsequent teacher pass fails."""
+    result = {}
+    for name in ("train", "eval", "unit_temperature"):
+        selected = [d for d in plan() if regime(d) == name]
+        result[name] = calibration([seqs[d.ordinal] for d in selected], selected)
+    return result
+
+
 def analyze(trajectories, gaps, events):
     draws = plan()
     tables = {}
     distributions = {}
     for arm, seqs in trajectories.items():
         groups = {}
-        distributions[arm] = {}
-        for name in ("train", "eval", "unit_temperature"):
-            selected = [d for d in draws if regime(d) == name]
-            distributions[arm][name] = calibration([seqs[d.ordinal] for d in selected], selected)
+        distributions[arm] = calibration_by_regime(seqs)
         for d, seq, rows in zip(draws, seqs, gaps[arm], strict=True):
             classes = annotate(events[d.ordinal], len(seq.tokens)) if arm == "tp1ds4" else [[] for _ in seq.tokens]
             for i, (point, tags) in enumerate(zip(rows, classes, strict=True)):

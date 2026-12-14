@@ -3,6 +3,7 @@
 
 """Local deterministic positive controls and injected failures. No network or V2 imports."""
 
+import asyncio
 import base64
 import io
 import json
@@ -13,9 +14,13 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
+import aiohttp
 import numpy as np
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 
+from . import decode_worker
 from .decode_worker import command, reconcile, request, status_only
 from .val_checks import (
     GATES,
@@ -62,11 +67,18 @@ def test_teacher_positions_scores_and_routes(temperature):
         "token_logprobs": [row[t] for row, t in zip(proc, ids, strict=True)],
         "top_logprobs": [{f"token_id:{k}": v for k, v in enumerate(row)} for row in proc],
     }
-    replay = response(prefix + ids, [7], route)
+    replay = response(prefix + ids, [7], route[len(prefix) - 1 :])
     replay["choices"][0]["prompt_logprobs"] = [None] * len(prefix) + [
         {str(k): {"logprob": v} for k, v in enumerate(row)} for row in base
     ]
     seq = parse_generation(emitted, prefix)
+    teacher = request(plan()[0], prefix, "teacher", seq)
+    assert teacher["routed_experts_prompt_start"] == len(prefix) - 1
+    assert teacher["prompt"] == prefix + ids and teacher["max_tokens"] == 1
+    with pytest.raises(ValueError, match="token rows"):
+        wrong = response(prefix + ids, [7], route)
+        wrong["choices"][0]["prompt_logprobs"] = replay["choices"][0]["prompt_logprobs"]
+        replay_gaps(wrong, prefix, seq, temperature)
     gaps = replay_gaps(replay, prefix, seq, temperature)
     assert max(g.odds for g in gaps) < 1e-12 and all(g.overlap == 1 and g.following == 0 for g in gaps)
     if temperature == 1:
@@ -197,3 +209,59 @@ def test_server_output_boundary(tmp_path, capsys):
     assert b"PRIVATE_OUTPUT" in result.stdout and b"PRIVATE_ERROR" in result.stdout
     status_only(result.stdout.splitlines())
     assert capsys.readouterr().out == "VLLM_ERROR ValueError\n"
+
+
+def test_teacher_transport_and_order(monkeypatch, capsys):
+    contexts = [[1] * (2049 if i == 0 else i + 1) for i in range(16)]
+    draws = plan()
+    sequences = [
+        Trajectory(
+            [0] * (1 + d.ordinal % 3),
+            [{i: -math.log(8) for i in range(8)}] * (1 + d.ordinal % 3),
+            np.broadcast_to(np.arange(8), (1 + d.ordinal % 3, 48, 8)),
+        )
+        for d in draws
+    ]
+    received = []
+    dropped = False
+
+    async def serve(req):
+        nonlocal dropped
+        body = await req.json()
+        index = body["seed"] - draws[0].seed
+        received.append(index)
+        assert body["routed_experts_prompt_start"] == len(contexts[draws[index].group]) - 1
+        if dropped:
+            req.transport.close()
+            return web.Response()
+        n = len(sequences[index].tokens)
+        routes = np.broadcast_to(np.arange(8), (n + 1, 48, 8))
+        payload = response(body["prompt"], [3], routes)
+        table = {str(i): {"logprob": -math.log(8)} for i in range(8)}
+        payload["choices"][0]["prompt_logprobs"] = [None] * (len(body["prompt"]) - n) + [table] * n
+        return web.json_response(payload)
+
+    async def health(_req):
+        return web.Response()
+
+    async def run():
+        nonlocal dropped
+        app = web.Application()
+        app.router.add_post("/v1/completions", serve)
+        app.router.add_get("/health", health)
+        async with (
+            TestServer(app, host="127.0.0.1") as server,
+            aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=4, force_close=True)) as client,
+        ):
+            monkeypatch.setattr(decode_worker, "ENDPOINT", str(server.make_url("/")).rstrip("/"))
+            gaps = await decode_worker.collect(client, contexts, "tp1ds4", sequences)
+            assert [len(row) for row in gaps] == [len(s.tokens) for s in sequences]
+            assert sorted(received) == list(range(128))
+            assert received[0] // 8 == 1 and received[1] // 8 == 0
+            dropped = True
+            with pytest.raises(RuntimeError, match="Teacher request failed"):
+                await decode_worker.collect(client, contexts, "tp1ds4", sequences)
+            assert len(received) == 129
+
+    asyncio.run(run())
+    assert "TEACHER_HEALTH 200" in capsys.readouterr().out

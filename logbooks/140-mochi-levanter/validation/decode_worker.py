@@ -35,7 +35,7 @@ from experiments.post_training.mochi_assets import (
 )
 
 from .decode_plan import ARMS
-from .val_checks import LIMIT, STOP, K, analyze, parse_generation, plan, prompts, replay_gaps
+from .val_checks import LIMIT, STOP, K, analyze, calibration_by_regime, parse_generation, plan, prompts, replay_gaps
 
 FINGERPRINT = "475d21280e6f1f48a68587b4d5d1d92c92a83f38913303fd2871418b2c90f7e4"
 ENDPOINT = "http://127.0.0.1:8011"
@@ -165,7 +165,13 @@ def request(draw, prefix, ident, reference=None):
         seed=draw.seed,
     )
     if reference is not None:
-        body.update(prompt=prefix + reference.tokens, max_tokens=1, temperature=1.0, prompt_logprobs=K)
+        body.update(
+            prompt=prefix + reference.tokens,
+            max_tokens=1,
+            temperature=1.0,
+            prompt_logprobs=K,
+            routed_experts_prompt_start=len(prefix) - 1,
+        )
     else:
         body.update(
             temperature=draw.temperature, min_tokens=draw.min_tokens, logprobs=K, stop_token_ids=STOP, max_tokens=LIMIT
@@ -185,7 +191,7 @@ async def complete(client, body):
 
 async def collect(client, contexts, arm, reference=None):
     # A teacher pass returns full prompt routing and logprobs. Bound memory on both sides.
-    limit = asyncio.Semaphore(16 if reference is not None else 96)
+    limit = asyncio.Semaphore(4 if reference is not None else 96)
 
     async def one(draw):
         async with limit:
@@ -199,11 +205,41 @@ async def collect(client, contexts, arm, reference=None):
                 else replay_gaps(response, prefix, seq, draw.temperature)
             )
 
-    return await asyncio.gather(*(one(d) for d in plan()))
+    draws = plan()
+    if reference is None:
+        return await asyncio.gather(*(one(d) for d in draws))
+
+    # Include both probes in the final comparison, keeping the original ordinal order.
+    async def replay(draw):
+        try:
+            value = await one(draw)
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            print("TEACHER_TRANSPORT", arm, draw.ordinal, type(exc).__name__, flush=True)
+            try:
+                async with client.get(ENDPOINT + "/health", timeout=aiohttp.ClientTimeout(total=5)) as health:
+                    print("TEACHER_HEALTH", health.status, flush=True)
+            except (aiohttp.ClientError, TimeoutError) as health_error:
+                print("TEACHER_HEALTH", type(health_error).__name__, flush=True)
+            raise RuntimeError("Teacher request failed") from None
+        return draw.ordinal, value
+
+    ordered = sorted(draws, key=lambda draw: len(contexts[draw.group]) + len(reference[draw.ordinal].tokens))
+    results = {}
+    for draw in (ordered[0], ordered[-1]):
+        ordinal, value = await replay(draw)
+        results[ordinal] = value
+        print("TEACHER_PROBE", arm, ordinal, len(value), flush=True)
+    pending = [d for d in draws if d.ordinal not in results]
+    for start in range(0, len(pending), 16):
+        results.update(await asyncio.gather(*(replay(d) for d in pending[start : start + 16])))
+        print("TEACHER_PROGRESS", arm, len(results), flush=True)
+    return [results[d.ordinal] for d in draws]
 
 
 async def measure(arm, contexts, trajectories, gaps, alive):
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=900)) as client:
+    async with aiohttp.ClientSession(
+        connector=aiohttp.TCPConnector(force_close=True), timeout=aiohttp.ClientTimeout(total=900)
+    ) as client:
         async with asyncio.timeout(1250):
             while True:
                 alive()
@@ -218,10 +254,15 @@ async def measure(arm, contexts, trajectories, gaps, alive):
         before = await counters(client)
         trajectories[arm] = await collect(client, contexts, arm)
         print("GENERATED", arm, sum(len(t.tokens) for t in trajectories[arm]), flush=True)
+        print("SAMPLING", arm, json.dumps(calibration_by_regime(trajectories[arm])), flush=True)
         if arm == "tp1":
-            for name, seqs in trajectories.items():
-                gaps[name] = await collect(client, contexts, name, seqs)
-                print("REPLAYED", name, len(gaps[name]), flush=True)
+            # A fresh transport keeps the generation pool out of the score replay.
+            async with aiohttp.ClientSession(
+                connector=aiohttp.TCPConnector(limit=4, force_close=True), timeout=aiohttp.ClientTimeout(total=180)
+            ) as teacher:
+                for name, seqs in trajectories.items():
+                    gaps[name] = await collect(teacher, contexts, name, seqs)
+                    print("REPLAYED", name, len(gaps[name]), flush=True)
         await asyncio.sleep(10)
         delta = await counters(client) - before
         if delta["vllm:num_preemptions_total"]:
@@ -258,6 +299,7 @@ def status_only(stream):
         if error := re.search(
             rb"\b(RuntimeError|ValueError|TypeError|AssertionError|ImportError|OSError|OutOfMemoryError|"
             rb"KeyError|AttributeError|ModuleNotFoundError|FileNotFoundError|PermissionError|ValidationError|"
+            rb"AcceleratorError|EngineDeadError|IndexError|ConnectionResetError|ZeroDivisionError|"
             rb"NotImplementedError|SyntaxError|TimeoutError):",
             line,
         ):

@@ -2223,3 +2223,32 @@ Try the [published piecewise configuration](README.md#repeat-the-precision-compa
 once per arm. Use the mixed arm first. Compare only matching graph
 configurations. The earlier control cannot measure the gain from FP8
 under piecewise graphs.
+
+## December 14 · Route and score validation stopped at the first teacher pass
+
+[Validation 03](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-validation-1214-03)
+completed both generations on the archived [03 source](https://github.com/marin-community/marin-logbooks/blob/6b4d32314cb96c140e8c499c3c0307e8f7fe09fd/logbooks/140-mochi-levanter/validation/decode_worker.py)
+with private inputs staged at submission. DS4 emitted 15,120 tokens
+and the plain control emitted 15,136. The scheduler receipts reconciled
+all 128 DS4 draws. Of 8,338 rounds with four proposals, 4,121 accepted
+the first, 1,860 the second, 593 the third and 187 the fourth. These
+are cumulative counts over all rounds on the short validation panel.
+
+The plain HTTP server disconnected two seconds into replay at
+17:01:35 UTC. The worker wrote no aggregate score, routing or
+calibration report. The disconnect does not identify the failing
+component. In attempt 04 retain the panel, seeds, sampler, routing
+and numerical gates. Isolate the teacher connection, verify the two
+extreme lengths first and cap teacher concurrency at four. Preserve
+the sampling aggregates immediately after generation. Test the
+disconnect and exact ordering over loopback before using the GPUs.
+
+## December 14 · Piecewise graph profiling also hit CUDA 226
+
+[Attempt 16](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-precision-pw-tp1fp8-1214-16)
+used the [published graph settings](https://github.com/marin-community/marin-logbooks/blob/cfbb909047a14db5ae44b334857e68ded120a5bb/logbooks/140-mochi-levanter/README.md#repeat-the-precision-comparison-with-piecewise-cuda-graphs)
+after all 16 ranks verified precision. It failed in
+`profile_cudagraph_memory` again. A cuBLASLt warning reported
+M=6144, N=168 and K=3072. CUDA error 226 followed. Changing graph
+mode and capture sizes did not resolve the failure. Skip control
+17. No mixed FP8 throughput or score comparison is available.

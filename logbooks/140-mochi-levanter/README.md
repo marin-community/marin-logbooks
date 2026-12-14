@@ -433,7 +433,7 @@ python -m logbooks.140-mochi-levanter.decode_submit "$RUN" "$OUTPUT" "$SHA256" "
 Use the original panel fingerprint. The [coordinator](validation/decode_submit.py)
 checks both model identities before submitting the worker. Confirm read
 access to the draft manifest from the chosen controller. The parent timeout
-is 1,680 seconds. The child sets its own 2,800-second limit.
+is 7,000 seconds including placement. The child sets its own 2,800-second limit.
 
 ```bash
 iris --config "$CONFIG" job run --no-wait --reserve 4:GB200x4 --priority batch \
@@ -441,7 +441,7 @@ iris --config "$CONFIG" job run --no-wait --reserve 4:GB200x4 --priority batch \
   --extra cpu --tracking-category rl \
   --tracking-gh-issue https://github.com/marin-community/marin/issues/13311 \
   --description "Mochi frozen DSpark and plain score and route validation" \
-  --max-retries 0 --timeout 1680 --job-name "$JOB" \
+  --max-retries 0 --timeout 7000 --job-name "$JOB" \
   -e MARIN_PREFIX "$MARIN_PREFIX" -e GIT_COMMIT "$(git rev-parse HEAD)" \
   -- bash -c 'export PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:${PYTHONPATH:-}"
   exec python -m logbooks.140-mochi-levanter.validation.decode_submit "$@"' \
@@ -451,7 +451,11 @@ iris --config "$CONFIG" job run --no-wait --reserve 4:GB200x4 --priority batch \
 The [worker](validation/decode_worker.py) runs DSpark with four proposals
 and then plain TP1 on the same 16 GPUs. It uses eight seeds per prompt
 across 16 short contexts with at most 128 generated tokens per draw.
-Plain V2 replays observed completions by teacher forcing. The
+Plain V2 replays observed completions by teacher forcing. The teacher
+first checks the shortest and longest combined sequences, then replays
+the rest with four concurrent requests over fresh connections. It requests
+routes from the last prompt position, including all action predictors and
+one following position. The sampler screen is logged before replay. The
 [scheduler](validation/val_scheduler.py) records widths before and after
 stop handling for alignment checks. Inspect `validate-<run>.json` against
 the predeclared [score, route and calibration checks](validation/val_checks.py).
