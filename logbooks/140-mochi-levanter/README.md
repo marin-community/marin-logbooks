@@ -271,12 +271,12 @@ Use local copies of the private single-window receipts. The
 [reader](capacity_report.py) checks the original panel and order
 fingerprints, 16 ranks, concurrency at each scrape, interval counters,
 four blocks, partial responses, gauges and final drain. Supply the
-128- and 85-client receipts for the near-equal total client comparison.
+128-, 85- and 192-client receipts for both total client comparisons.
 A single window can also be checked independently.
 
 ```bash
 python -B -m logbooks.140-mochi-levanter.capacity_report \
-  "$DATA/capacity-tp1-01.json" "$DATA/capacity-tp1-02.json"
+  "$DATA/capacity-tp1-01.json" "$DATA/capacity-tp1-02.json" "$DATA/capacity-tp1-04.json"
 ```
 
 For each fleet size, hold updates 2–20 of the 64+128 control fixed.
@@ -284,7 +284,10 @@ Allow the generator to work throughout the time outside synchronization.
 The wall-time floor is the larger of control time outside evaluation and
 waiting, or synchronization plus generation of all trained loss tokens
 at the selected useful fraction. This projects idealized duty at 100%,
-90% and 80% useful output. Multi-engine scaling is assumed.
+90% and 80% useful output. The second projection increases synchronization
+time by 25% in both the generation pause and the floor excluding wait.
+The reported margin is the difference in seconds per update between the
+50% duty budget and projected elapsed time. Multi-engine scaling is assumed.
 
 ### Stage the 192-client sensitivity
 
@@ -304,8 +307,8 @@ python -B -m logbooks.140-mochi-levanter.validate_capacity
 
 Use the same [split submission](#measure-steady-output-with-partial-responses)
 with `WINDOW=192`, `--arm tp1`, a fresh job name and a fresh run ID
-(planned suffix `04`). If the run succeeds, pass its receipt and
-the 128-client receipt to the reader above. Eight engines at 192
+(the original used suffix `04`). Check the result alongside the
+128-client receipt using the reader above. Eight engines at 192
 and twelve at 128 both require 1,536 simultaneous requests. Twelve
 engines at 192 would require 2,304. Both counts exceed the current
 1,024-slot limit.

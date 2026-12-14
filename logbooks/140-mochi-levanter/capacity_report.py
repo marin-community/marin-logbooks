@@ -19,16 +19,24 @@ NO_WAIT = 2139.788610726595 - 1685.2012548134662
 ORDER = "a705fa9b55761be862787cd5782e1d6a7a31b4eced32385d30548e9f46dc3ae6"
 
 
-def projection(engines, rate):
+def projection(engines, rate, sync_scale):
     """Assume generation fully overlaps all work except the measured sync pause."""
-    required = TRAINED / engines / (2 * UPDATE - SYNC)
+    sync = SYNC * sync_scale
+    no_wait = NO_WAIT - SYNC + sync
+    required = TRAINED / engines / (2 * UPDATE - sync)
     estimates = []
     for useful in (1.0, 0.9, 0.8):
-        wall = max(NO_WAIT, SYNC + TRAINED / (engines * rate * useful))
+        generation = TRAINED / (engines * rate * useful)
+        wall = max(no_wait, sync + generation)
         estimates.append(
-            dict(useful=useful, duty=UPDATE / wall, trained_per_gpu_hour=3600 * TRAINED / wall / (64 + engines * 16))
+            dict(
+                useful=useful,
+                duty=UPDATE / wall,
+                margin_per_update=(2 * UPDATE - wall) / 19,
+                trained_per_gpu_hour=3600 * TRAINED / wall / (64 + engines * 16),
+            )
         )
-    return dict(required=required, useful_fraction_required=required / rate, scenarios=estimates)
+    return dict(sync_seconds=sync, required=required, useful_fraction_required=required / rate, scenarios=estimates)
 
 
 def check_interval(stats, start, end):
@@ -169,7 +177,9 @@ def examine(report):
         max_kv=s["max_kv"][0],
         active_at_cap=p["gauges"]["response_length_bins"][-1]["mean"],
         greedy_check=report["check"],
-        fleets={e: projection(e, rate) for e in (8, 12)},
+        active_cap_fraction=p["gauges"]["response_length_bins"][-1]["mean"] / n,
+        fleets={e: projection(e, rate, 1.0) for e in (8, 12)},
+        slower_sync={e: projection(e, rate, 1.25) for e in (8, 12)},
     )
 
 
