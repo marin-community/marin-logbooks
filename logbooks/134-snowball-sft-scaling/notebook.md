@@ -2301,3 +2301,40 @@ zero-trace baseline, first-dose step, and positive-dose slope. The
 coverage threshold is 90% across assigned trials. Preserve timeout and
 context-length verifier verdicts when present and otherwise score them
 zero. Infrastructure and unclassified errors remain missing.
+
+### 2026-12-14 11:49 UTC — Verify serving and recover the Phase 3 IMO runner
+
+Live vLLM probes on all five Phase 1 exports and all five previously
+completed Phase 3 exports produced `token_ids=[128009]`,
+`finish_reason=stop` and `stop_reason=128009` without per-request stop
+overrides. The probe receipts live under `evals-eos-v1/probes/` in Phase 1
+and `phase3-v1/evals-eos-v1/imo/<cohort>/probe.json` in Phase 3. Phase 1
+Harbor requests are receiving HTTP 200. At its first inspection the
+watcher reported 87/2,500 Daytona EVAL vCPU. The Phase 2 trained export's
+live probe is queued with the eval. Pooled n31623 training was at step
+31/159 at 11:46 UTC and held the 128 interactive H100s. Iris estimated
+roughly five hours to training completion from the reported step rate.
+
+The earlier Phase 3 base IMO launch got both services ready, then failed
+at the author's response-budget serializer because its template and
+student tokenizer paths referred to the author's local filesystem.
+`d9c84d47c0` binds the same template from the pinned public checkout and
+uses the staged October Snowball tokenizer. It preserves the already
+pinned Super tokenizer, the clipping policy, and the actual serving
+template. A local check exercised completion and truncation using both
+published tokenizers. The same check now runs in-region before GPU
+allocation. [Author template](https://github.com/rdolmedo/aai-open/blob/31f8d8475fda8559be711f5179efbbb3e3b3acb6/sft_snowball/snowball_chat_template.jinja) · [Author budget module](https://github.com/rdolmedo/aai-open/blob/31f8d8475fda8559be711f5179efbbb3e3b3acb6/tb_agents/response_budget.py)
+
+The lane cancelled the eight trained IMO `-eos-v1` roots and retained
+their EOS probe receipts. Registration `5cd0216ee4daf17d3a90902f60b59f1b`
+preceded acceptance of all eight trained IMO `-eos-v2` roots and
+`phase3-eval-base-imo-v4` at 11:46:50–11:47:10 UTC. They use the same
+Phase 3 commands and BATCH envelope, with `base` as the only script
+argument for base IMO. The HealthBench roots use an independent
+generation and grading path. The base HealthBench job was serving
+successfully during this check. Corrected benchmark scores are pending.
+
+The combined exporter and evaluation regression run passed all 114
+tests in `tests/sft/test_snowball_export_eos.py`,
+`tests/evaluation/test_harbor_runner.py` and
+`experiments/evaluation/test_launch.py`.
