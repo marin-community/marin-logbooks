@@ -1008,3 +1008,24 @@ agreement. The reported change is a ratio of single-window rates.
 The twelve-engine sensitivity uses the original warm learner timing
 with the entire evaluation interval and its rollout drain excluded.
 The `duty` outputs are fractions. Multiply by 100 to obtain percentages.
+
+## Identify completed groups that could never train
+
+Use the [group analysis](drain_groups.py) in the same CPU environment and
+with the same original run roots as the [counter analysis](#reconcile-generation-and-evaluation-drain).
+Keep both attempts and the regional Finelog data accessible. Check the
+`telemetry_v1.marinskyrl` schema before querying. Run from the archive root.
+
+```bash
+python -B -m logbooks.140-mochi-levanter.drain_groups control --root "$CONTROL_ROOT"
+python -B -m logbooks.140-mochi-levanter.drain_groups sc8 --root "$SC8_ROOT"
+```
+
+For each update, subtract the minimum group age from the update number
+to find its latest consumed lease. Each successful training call leased
+after the maximum of those values returned responses that never entered
+an update in that attempt. The reader checks the original event digests,
+including the known gap in control batch 18. Counts describe the calls
+that were recorded. A group active across a sync can contain tokens from
+both sides of that sync. Its full response length cannot measure the
+tokens generated during drain.
