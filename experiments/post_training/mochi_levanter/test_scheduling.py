@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from skyrlrecipe import RLEntrypoint
 
+from experiments.post_training.mochi_levanter import rollout_selection
 from experiments.post_training.mochi_levanter.replay_online import OnlineBatch, ReplayRow
 from experiments.post_training.mochi_levanter.rollout_selection import scratch_prefix
 from experiments.post_training.mochi_levanter.scheduling import MIXED, SINGLE, scheduling_preset
@@ -27,6 +28,8 @@ def test_rolling_settings(racks, mixed, age, top_k):
     size = {3: 32, 10: 128}[racks]
     assert plan.train_batch_size == plan.policy_mini_batch_size == size
     assert plan.n_samples_per_prompt == 8 and p.seed == 20261020
+    if mixed:
+        assert p.tasks == "big-mochi@2026.12.14.14583276"
     assert p.batch_mix is not None
     quotas = p.batch_mix.groups(size, set(SINGLE) | ({"calibforge"} if mixed else set()))
     assert quotas == {k: v * (size // 32) for k, v in (MIXED if mixed else SINGLE).items()}
@@ -91,3 +94,14 @@ def test_disposable_prefix_needs_bucket_root_and_suffix(monkeypatch):
     valid = "s3://marin-us-east-08a/tmp/ttl=7d/example"
     monkeypatch.setenv("MARIN_PREFIX", valid)
     assert scratch_prefix() == valid
+
+
+def test_mixed_selection_reads_the_full_lock(monkeypatch):
+    monkeypatch.delenv("MARIN_PREFIX", raising=False)
+    monkeypatch.setattr(rollout_selection, "content_sha256", lambda path: rollout_selection.MIXED[2])
+    source = rollout_selection.selection(mixed=True)
+    assert source.version == rollout_selection.MIXED[1]
+    assert source.path() == f"s3://marin-us-east-02a/marin/{rollout_selection.MIXED[0]}/{rollout_selection.MIXED[1]}"
+    monkeypatch.setattr(rollout_selection, "content_sha256", lambda path: "different")
+    with pytest.raises(ValueError, match="six-family lock"):
+        rollout_selection.selection(mixed=True)

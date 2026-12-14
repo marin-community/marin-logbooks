@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Prepare the five single-turn families and optionally CalibForge. Preserve row order and the locked task digests."""
+"""Prepare the five single-turn families. Use the six-family v2 holdout lock directly for mixed runs."""
 
 import argparse
 import json
@@ -26,11 +26,13 @@ SINGLE = (
     "2026.12.14.91404",
     "8c514dfc3a38ae9954a7efe032b51fb67f5ee97bc1b9812d8f93f6ca81ad3013",
 )
+# Full lock from #13199 at 2109709caad. The only change to the filtered mixed pool was 88 Polaris exclusions.
 MIXED = (
-    "datasets/mochi-rl/big-mochi-mixed-no-goedel",
-    "2026.12.14.91405",
-    "5673b417c88f7df82ce7bb18025d4d6f9131dac462f000314717dc64744b6c2c",
+    "rl-data/task-selection/big-mochi",
+    "2026.12.14.14583276",
+    "e03ad869de7e93ffafb362b1da037c10371144b8d1292d467e3e9b9cfbf80fdc",
 )
+MIXED_REF = f"big-mochi@{MIXED[1]}"
 PARENT = "big-mochi@2026.12.14.7614012"
 
 
@@ -43,24 +45,35 @@ def scratch_prefix() -> str:
 
 
 def selection(*, mixed: bool) -> ArtifactStep:
-    name, version, _ = MIXED if mixed else SINGLE
+    if mixed:
+        source = selection_artifact(MIXED_REF)
+        # This branch retains the earlier parent lock so it can reproduce the single-turn results.
+        if source.name != MIXED[0] or content_sha256(StoragePath(source.path())) != MIXED[2]:
+            raise ValueError("Mixed input does not match the six-family lock")
+        return source
+    name, version, _ = SINGLE
     root = StoragePath(scratch_prefix()) / name / version
     return ArtifactStep.adopt(name, version, str(root), read_only=True)
 
 
 def prepare(*, mixed: bool) -> None:
-    name, version, expected_digest = MIXED if mixed else SINGLE
+    if mixed:
+        data = selection(mixed=True)
+        counts = selection_summary(data)["training_family_counts"]
+        assert "goedel" not in counts and counts["calibforge"] == 1283 and sum(counts.values()) == 68_652
+        print("Validated", sum(counts.values()), "tasks.", MIXED[2])
+        return
+    name, version, expected_digest = SINGLE
     assert _BIG_MOCHI.tasks == PARENT
     source = selection_artifact(PARENT)
     root = StoragePath(source.path())
     summary = selection_summary(source)  # check the lock
     expected = dict(summary["training_family_counts"])
     assert expected.pop("goedel") == 940
-    if not mixed:
-        assert expected.pop("calibforge") == 1283
-    assert sum(expected.values()) == (68_740 if mixed else 67_457)
+    assert expected.pop("calibforge") == 1283
+    assert sum(expected.values()) == 67_457
     families = pa.array(list(expected))
-    target = StoragePath(selection(mixed=mixed).path())
+    target = StoragePath(selection(mixed=False).path())
     if not (target / SELECTION_SUMMARY_FILENAME).exists():
         for filename in ("train.parquet", SELECTION_MANIFEST_FILENAME):
             counts = Counter()
@@ -86,7 +99,7 @@ def prepare(*, mixed: bool) -> None:
             task_files=["train.parquet"],
             active_files=["train.parquet"],
             family_quotas={},
-            sampling="All training rows except Goedel" if mixed else "All training rows except CalibForge and Goedel",
+            sampling="All training rows except CalibForge and Goedel",
         )
         (target / SELECTION_SUMMARY_FILENAME).write_text(
             json.dumps(

@@ -32,7 +32,7 @@ def check(launches: list[Path], key: str):
         local = src["local_path"] + "/train.parquet"
         assert other["skyrl"]["data"]["train_data"] == [local]
         assert other["skyrl"]["runtime"]["input_artifacts"][local] == [src["uri"] + "/train.parquet", src["identity"]]
-    name, version, digest = MIXED if "mixed-no-goedel" in src["uri"] else SINGLE
+    name, version, digest = SINGLE if "single-no-goedel" in src["uri"] else MIXED
     assert src["uri"].endswith("/" + name + "/" + version)
     directory = StoragePath(src["uri"])
     with (directory / "task_manifest.parquet").open("rb") as stream:

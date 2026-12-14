@@ -16,7 +16,7 @@ from skyrlrecipe import RecipePatch, sections
 
 from experiments.post_training.mochi_levanter.launch import Mode, Workload, execution
 from experiments.post_training.mochi_levanter.qualification import Backend, Rollouts, matched_preset
-from experiments.post_training.mochi_levanter.rollout_selection import scratch_prefix, selection
+from experiments.post_training.mochi_levanter.rollout_selection import MIXED_REF, scratch_prefix, selection
 from experiments.post_training.mochi_rl import _AGENTIC_LIMITS, _BIG_MOCHI
 from experiments.post_training.rl_agentic_recipe import IMAGE_SANDBOX_DEPLOYMENT, agentic_preset
 from experiments.post_training.rl_compose import run_spec
@@ -79,7 +79,7 @@ def scheduling_preset(
     return replace(
         preset,
         recipe=replace(preset.recipe, layout=layout, config=config),
-        tasks=_BIG_MOCHI.tasks,
+        tasks=MIXED_REF if mixed else _BIG_MOCHI.tasks,
         tasks_input="optional",
         batch_mix=BatchMix({k: Fraction(v, 32) for k, v in (MIXED if mixed else SINGLE).items()}),
         checkpoint_evaluation=(),

@@ -663,3 +663,22 @@ Stopped the local first-call reader after noticing that a batched key lookup can
 ```bash
 python -m logbooks.142-mochi-refill.tool_replay "$MIXED_RUN" 4
 ```
+
+### 2026-12-14 21:14 UTC — Check the first calls and move mixed runs to the new full lock
+
+[First responses at step 0](evidence/age/plain-calls.json) use the [auditor at 2c25c0a](https://github.com/marin-community/marin-logbooks/commit/2c25c0a1d0343cfd09be7d6c7cb9506487409b9e). All 100 first prompts, request options and sampling settings matched. Only 12 first answers matched token for token. Age 16 started higher on ten tasks, lower on three and tied on 87. Keep the start levels visible when comparing score gains. The policies were still identical at this point.
+
+[The v2 exclusions](https://github.com/marin-community/marin/issues/13111#issuecomment-7710398699) contain 2,920 unique task IDs. [Join](holdouts.py) each to the locked manifest and independently to the task in each consumed group in the FineStore attempt table. Require all eight response positions and the correct family. The three earlier pools each contained 88 flagged Polaris IDs. [None reached the learner](evidence/holdouts-plain.json) in the three refill runs or the two completed plain age runs, across 3,584 prompt groups. This check covers exact IDs on this list. It cannot rule out other overlap.
+
+The [new full lock](https://github.com/marin-community/marin/blob/2109709caadfd7b10b847328b7111721f1e2cac0/experiments/post_training/task_sets/big-mochi.lock.json) contains exactly the 68,740 mixed preview rows less those 88 Polaris tasks. I checked all 68,652 remaining IDs, families and task digests against the preview and the actual training records. Both this release and the [2,000-task pilot](https://github.com/marin-community/marin/blob/2109709caadfd7b10b847328b7111721f1e2cac0/experiments/post_training/task_sets/big-mochi-pilot.lock.json) have zero v2 hits. Read `big-mochi@2026.12.14.14583276` directly for both mixed scales. Fail planning if its manifest changes. Keep the five single-turn inputs fixed through the current comparison.
+
+| Family | Full tasks | Pilot tasks | Here per 32 | Here per 128 | #13199 per 32 |
+|---|---:|---:|---:|---:|---:|
+| CalibForge | 1,283 | 375 | 7 | 28 | 6 |
+| Calendar | 5,582 | 313 | 5 | 20 | 5 |
+| IFEval | 9,937 | 313 | 5 | 20 | 5 |
+| Polaris | 48,057 | 500 | 7 | 28 | 8 |
+| Reasoning Gym | 1,838 | 312 | 5 | 20 | 5 |
+| STEM MCQA | 1,955 | 187 | 3 | 12 | 3 |
+
+Use proportional rounding here. [The pilot gates](https://github.com/marin-community/marin/issues/12798#issuecomment-7710766457) require their own layout, lock, restart and matched Mini-lite receipts. This ladder measures scheduling on the full pool. It uses Eval Lite, ordinary decoding, a 224-slot machine limit, checkpoint callbacks at 12 and 24, and no HF export. Dry plans at age 16 and centering off passed on both layouts. My first cache check compared the remote URI to the local staged path. Checking each separately confirmed the immutable remote source, local Parquet input and bucket-root expiring cache. GPU timeouts are 36,000 and 43,200 seconds respectively. Allow for startup, both drains, evaluation, checkpoint work and teardown when deciding if ten racks fit.
