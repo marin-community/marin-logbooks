@@ -1685,3 +1685,62 @@ The online learner rate depends on the length mix. The 145,000 input
 tokens/s target uses a separate full-context replay. Report relative
 speed changes without assuming a slowdown tolerance. Check held-out
 quality independently. No observed four-rack duty result is available.
+
+## 2026-12-14 12:53 UTC · Speculative round sensitivity
+
+The [calculator](https://github.com/marin-community/marin-logbooks/blob/fe736297d03f336eeaf48c41357e929f905124e2/logbooks/140-mochi-levanter/speculator_budget.py)
+and [reproduction](https://github.com/marin-community/marin-logbooks/blob/fe736297d03f336eeaf48c41357e929f905124e2/logbooks/140-mochi-levanter/README.md#estimate-speculative-decoding-budgets)
+combine four fixed-work receipts and the three plain TP1 capacity
+windows. All 27 combinations of cost, concurrency and useful fraction
+matched the original calculation, as did the width-four and width-eight
+comparisons. The 192-client receipt was the one audited at 12:28 UTC,
+SHA-256 `4d0d98fbeff768be950561790861f563662062f1cb5db50b19f66f0ad290ca8e`.
+
+DS2 recorded 374,567 request-rounds, 216,532 first acceptances and
+93,489 second acceptances. Conditional rates were 57.81% and 43.18%.
+The resulting mean was 1.82768 tokens per request-round using one
+target token plus accepted drafts. The actual output exceeded that
+accounting by 57 tokens across 128 requests. The fixed-panel proxy
+for cost per DS2 request-round was 1.34582 plain token times, from
+1,755.82 plain tokens/s divided by 1,304.65 DS2 request-rounds/s.
+A batched decode iteration can serve many request-rounds.
+
+Keep 19 control updates, 95.007 seconds of synchronization, twelve
+replicas, 50% update duty and 90% useful output fixed. Each replica
+would need 5,439 generated tokens/s or 2,976 DS2 request-rounds/s
+at the observed yield.
+
+| Clients per replica | Plain tokens/s | Required ratio to plain | Maximum cost at observed yield | Required yield at proxy cost | Equal lift to both conditional rates |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 85 | 3,218 | 1.6903 | 1.0813 | 2.2748 | +20.21 pp |
+| 128 | 4,335 | 1.2547 | 1.4567 | 1.6886 | 0 pp |
+| 192 | 5,478 | 0.9929 | 1.8407 | 1.3363 | 0 pp |
+
+At 85 clients the required lift ranges from 9.53 points at relative
+cost 1.20 to 30.57 points at 1.50. At 128 clients the higher cost
+would require a 2.67-point lift. Even at the proxy cost, reducing the
+useful fraction to 80% requires 3.52 points at 128 clients. In the
+fixed-work comparison, widths four and eight yielded 1.9894 and 1.9706.
+To tie the DS2 output rate at their respective observed round rates,
+they would need 2.2077 and 3.1533.
+
+**The proxy cost is hypothetical under steady load.** Fixed panels
+include prefill, length imbalance and drain. Plain capacity uses a
+different capture grid and excludes lead-in and drain. The 192-client
+length mix was changing. No continuous DS2 measurement enters this
+calculation. Twelve engines with 85 clients each fit near the current 1,024
+slots, while 128 and 192 per engine require 1,536 and 2,304 slots.
+A zero modeled lift establishes neither sufficient online capacity nor
+quality.
+
+### Separate live publication protocol
+
+The [publication overlay and regional recipe](https://github.com/marin-community/marin-logbooks/blob/fe736297d03f336eeaf48c41357e929f905124e2/logbooks/140-mochi-levanter/README.md#compare-verified-publication-on-live-weights)
+archive the source submitted for
+[the 16+16 diagnostic](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-verify-live-1214-01)
+with version `2026.12.14.1` on integration `8f189baff8`.
+[The patch](https://github.com/marin-community/marin-logbooks/blob/fe736297d03f336eeaf48c41357e929f905124e2/logbooks/140-mochi-levanter/verify-live-01.patch)
+has SHA-256 `a15aa930a3cd406990abda61d36ae5a901d6a44ec84189e6ee7400eb5dbeee8c`.
+It was archived after submission. All seven patched files matched
+the submitted files byte for byte and the CPU plan matched the intended
+layout. This entry preserves the protocol only.
