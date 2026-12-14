@@ -1311,3 +1311,67 @@ All 40 aggregate rows passed grid, monotonicity, rank and byte checks.
 The CPU implementation matched 96 independent layerwise unions with
 repeated and boundary starts. The samples reflect reuse within just two
 prompts and cannot establish production routing diversity.
+
+## 2026-12-14 11:08 UTC · TP2 profile and fine TP1 graph sizes
+
+The [TP2 02 profile](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-profile-tp2-1214-02)
+coordinator and GPU child succeeded. The
+[rank checker](https://github.com/marin-community/marin-logbooks/blob/2703418d168b2173ef64252410764b7b0abcf33a/logbooks/140-mochi-levanter/profile_report.py)
+verified the same panel, four hosts, 16 EP ranks and all DP schedulers.
+Both arms replayed full graphs on 96 of 96 interior forwards and
+correlated sampler activity on 16 ranks. Both had ten CPU and 20
+projected GPU forward markers per rank.
+
+**TP2 shortened the median unprofiled worker interval by 5.16%** on the
+short decode profile. This statistic takes the median over the 16 rank
+medians from 39 intervals each. The 624 observations include simultaneous
+rank work and do not represent 624 independent steps. Both single-engine
+arms used 16 GB200s and 128 concurrent 320-token responses after warm-up.
+
+| Measurement | TP1 DP16 EP16 | TP2 DP8 EP16 |
+| --- | ---: | ---: |
+| Unprofiled worker interval (ms) | 28.536 | 27.065 |
+| Range of rank medians (ms) | 28.524–28.557 | 27.044–27.077 |
+| Median scheduler interval (ms) | 28.536 | 27.068 |
+| Median scheduling time (ms) | 0.357 | 0.656 |
+| Median scheduler update time (ms) | 0.043 | 0.063 |
+| Local requests (all ten calls per rank) | 7–9 | 15–17 |
+| Full graph dispatch size | 16 | 24 |
+| Median traced wall per step (ms) | 32.074 | 43.053 |
+| Median traced active union per step (ms) | 28.203 | 26.215 |
+
+TP2 ranks 0–3 averaged 211–219 ms of idle gaps per traced step. TP1
+also had four affected ranks. This makes the traced wall comparison
+unreliable. The active union counts time covered by one or more recorded
+device activities in each interior window. Disjoint category medians
+include 8.947 vs 8.571 ms in expert compute and 3.980 vs 3.287 ms in
+gather, scatter or all-to-all candidates (TP1 vs TP2). TP2 also had
+1.108 ms in the candidate TP reduction category.
+
+| Substring of kernel name | TP1 ms per step | TP2 ms per step |
+| --- | ---: | ---: |
+| `nvjet` | 6.617 | 4.271 |
+| `fused_moe_kernel` | 8.977 | 8.571 |
+| `ReduceScatter` | 2.943 | 1.955 |
+| `AllGather` | 1.082 | 0.957 |
+| `oneshotAllreduce` | 0.000 | 1.250 |
+
+These are **partial, inclusive** medians. For each rank, sum matching
+activity in its 24 retained kernel entries and divide by six interior
+steps. A missing entry contributes zero. Durations can overlap, and
+the retained lists omit less frequent names. These figures cannot be
+summed or used to attribute the interval change. TP2 also changes local
+batch size, graph padding and communication. This diagnostic excludes
+long-generation drain, learner updates and weight synchronization.
+The earlier whole-panel measurement remains the comparison for fixed
+work.
+
+The [TP1 03 profile](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-profile-tp1-1214-03)
+was submitted at 11:05:44 UTC. The
+[one-line overlay and invocation](https://github.com/marin-community/marin-logbooks/blob/2703418d168b2173ef64252410764b7b0abcf33a/logbooks/140-mochi-levanter/README.md#profile-the-fine-tp1-capture-grid)
+change only the capture grid to sizes 1–16 and 24–256 in steps of eight.
+The original fine-grid manifest SHA-256 is
+`141d7cdbc1a7ea121217248e6a47d7b52661b61e37ee007ca01b89450e618b57`.
+CPU profiler checks passed and the public TP1 server arguments matched
+the frozen submission after normalizing launcher and module paths.
+GPU timing for the fine grid is pending at this entry.
