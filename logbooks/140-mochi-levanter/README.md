@@ -829,3 +829,28 @@ rows back and forth. Pause timing covers pause, install, replay verification
 and resume. The swap and subsequent greedy and sampled probes are outside
 that timer. This run exercises publication without optimizer steps,
 rollout scheduling or background training traffic.
+
+### Audit completed publication receipts
+
+Use the [publication checker](audit_install.py) on a private local copy
+of the attempt's `publication.json`. The default SHA-256 pins the original
+receipt for attempt `a7ca0092b072`, version `2026.12.14.1`. For a separate
+repeat pass `--sha256` with its independently recorded digest.
+
+```bash
+python -B "$KIT/audit_install.py" "$RECEIPT"
+```
+
+Keep Python assertions enabled. The checker validates the export, device
+and byte schedule, version ordering, timing boundaries and all 24 sets
+of canary results. It excludes versions 0–5 from the warm medians.
+Versions 6–23 form six consecutive three-version blocks. Each block
+has one measurement per arm and all six orders appear once. A win is
+a shorter time in the same block. The reported relative reduction
+compares the two marginal medians. The median of the six paired
+differences can differ.
+
+The replay protocol rejects mismatches at runtime. The checker cannot
+reconstruct parameter values from the receipt. Verify successful job
+termination separately because the harness writes before communicator
+shutdown. Preserve the receipt privately before retention expires.
