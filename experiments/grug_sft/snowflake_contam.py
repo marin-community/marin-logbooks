@@ -53,8 +53,9 @@ class PlatformInputs:
     """Where one platform reads the SFT stage's inputs.
 
     The TPU path reads Will's GCS us-central2 originals. The GPU path runs on Reno H100s and reads CoreWeave copies:
-    the lce-262k end checkpoints (copied from GCS), the CoreWeave mirror of the same full-ab SFT stores, and a Harrier
-    replay mixture standing in for Will's length-split skew8 replay, which exists only in GCS.
+    the lce-262k end checkpoints (copied from GCS), the CoreWeave mirror of the same full-ab SFT stores, and the
+    length-split replay subset Snowball's SFT drew from (one short and eight long copies per Harrier cell), standing in
+    for Will's length-split skew8 replay, which exists only in GCS.
     """
 
     source_prefix: str
@@ -76,7 +77,7 @@ PLATFORM_INPUTS = {
         source_prefix="s3://marin-us-east-08a/marin/snowflake-contam/lce-262k/d{width}",
         leak_prefix="s3://marin-us-east-08a/marin/experiments/hinted-scaling-laws/contam/leak-olympiadbench-v1",
         stores_manifest=str(Path(__file__).with_name("snowflake_sft_stores_cw.json")),
-        replay_file="replay_harrier_cw.json",
+        replay_file="replay_snowball_catalog.json",
         tokenizer="s3://marin-us-east-02a/marin/grug_sft/tokenizer/2026.09.18",
     ),
 }

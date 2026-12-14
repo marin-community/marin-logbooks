@@ -1,0 +1,1355 @@
+{
+ "c00q1": {
+  "weight": 0.004197512020148058,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c00q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c00q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c00q2": {
+  "weight": 0.018926963290849422,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c00q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c00q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c00q3": {
+  "weight": 0.0011447760054949247,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c00q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c00q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c00q4": {
+  "weight": 0.0022132336106235216,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c00q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c00q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c01q0": {
+  "weight": 0.004579104021979699,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c01q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c01q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c01q1": {
+  "weight": 0.004350148820880715,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c01q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c01q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c01q2": {
+  "weight": 0.006334427230405251,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c01q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c01q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c01q3": {
+  "weight": 0.01045562085018698,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c01q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c01q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c01q4": {
+  "weight": 0.011447760054949248,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c01q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c01q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c02q1": {
+  "weight": 0.0003052736014653133,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c02q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c02q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c02q2": {
+  "weight": 0.001602686407692895,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c02q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c02q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c02q3": {
+  "weight": 0.001984278409524536,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c02q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c02q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c02q4": {
+  "weight": 0.002060596809890865,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c02q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c02q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c03q0": {
+  "weight": 0.0006868656032969549,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c03q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c03q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c03q1": {
+  "weight": 0.004884377623445013,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c03q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c03q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c03q2": {
+  "weight": 0.004350148820880715,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c03q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c03q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c03q3": {
+  "weight": 0.011142486453483934,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c03q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c03q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c03q4": {
+  "weight": 0.0031290544150194615,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c03q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c03q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c04q1": {
+  "weight": 0.004197512020148058,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c04q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c04q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c04q2": {
+  "weight": 0.0024421888117225066,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c04q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c04q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c04q3": {
+  "weight": 0.0031290544150194615,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c04q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c04q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c04q4": {
+  "weight": 0.0006868656032969549,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c04q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c05q0": {
+  "weight": 7.631840036632833e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c05q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c05q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c05q1": {
+  "weight": 0.0003815920018316416,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c05q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c05q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c05q2": {
+  "weight": 0.005723880027474624,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c05q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c05q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c05q3": {
+  "weight": 0.004731740822712356,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c05q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c05q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c05q4": {
+  "weight": 0.017019003281691217,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c05q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c05q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c06q1": {
+  "weight": 0.00022895520109898496,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c06q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c06q2": {
+  "weight": 0.0030527360146531328,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c06q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c06q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c06q3": {
+  "weight": 0.009768755246890026,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c06q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c06q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c06q4": {
+  "weight": 0.003358009616118446,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c06q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c06q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c07q0": {
+  "weight": 0.00045791040219796993,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c07q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c07q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c07q1": {
+  "weight": 0.0011447760054949247,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c07q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c07q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c07q2": {
+  "weight": 0.002900099213920476,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c07q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c07q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c07q3": {
+  "weight": 0.007708158436999161,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c07q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c07q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c07q4": {
+  "weight": 0.0010684576051285966,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c07q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c07q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c08q0": {
+  "weight": 7.631840036632833e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c08q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c08q1": {
+  "weight": 7.631840036632833e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c08q1-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c08q1-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c08q2": {
+  "weight": 0.002823780813554148,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c08q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c08q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c08q3": {
+  "weight": 0.005265969625276655,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c08q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c08q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c08q4": {
+  "weight": 0.00022895520109898496,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c08q4-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c08q4-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c09q0": {
+  "weight": 0.00015263680073265666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c09q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c09q1": {
+  "weight": 0.0011447760054949247,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c09q1-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c09q1-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c09q2": {
+  "weight": 0.0011447760054949247,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c09q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c09q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c09q3": {
+  "weight": 0.0065633824315042355,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c09q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c09q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c09q4": {
+  "weight": 0.00015263680073265666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c09q4-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c09q4-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c10q0": {
+  "weight": 0.00022895520109898496,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c10q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c10q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c10q1": {
+  "weight": 0.003358009616118446,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c10q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c10q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c10q2": {
+  "weight": 0.007326566435167519,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c10q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c10q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c10q3": {
+  "weight": 0.0015263680073265664,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c10q3-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c10q3-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c10q4": {
+  "weight": 0.00015263680073265666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c10q4-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c10q4-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c11q1": {
+  "weight": 0.0011447760054949247,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c11q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c11q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c11q2": {
+  "weight": 0.010379302449820653,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c11q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c11q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c11q3": {
+  "weight": 0.001450049606960238,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c11q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c11q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c11q4": {
+  "weight": 0.0003052736014653133,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c11q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c11q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c12q0": {
+  "weight": 0.0003815920018316416,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c12q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c12q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c12q1": {
+  "weight": 0.010608257650919637,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c12q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c12q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c12q2": {
+  "weight": 0.001984278409524536,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c12q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c12q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c12q3": {
+  "weight": 0.012897809661909487,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c12q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c12q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c12q4": {
+  "weight": 0.0005342288025642983,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c12q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c12q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c13q0": {
+  "weight": 7.631840036632833e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c13q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c13q1": {
+  "weight": 0.005418606426009311,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c13q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c13q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c13q2": {
+  "weight": 0.003739601617950088,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c13q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c13q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c13q3": {
+  "weight": 0.041211936197817295,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c13q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c13q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c13q4": {
+  "weight": 0.00999771044798901,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c13q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c13q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c14q0": {
+  "weight": 0.00320537281538579,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c14q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c14q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c14q1": {
+  "weight": 0.014805769671067694,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c14q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c14q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c14q2": {
+  "weight": 0.003586964817217431,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c14q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c14q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c14q3": {
+  "weight": 0.021979699305502556,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c14q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c14q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c14q4": {
+  "weight": 0.0010684576051285966,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c14q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c14q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c15q0": {
+  "weight": 0.00015263680073265666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c15q0-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c15q0-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c15q1": {
+  "weight": 0.0038159200183164165,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c15q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c15q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c15q2": {
+  "weight": 0.006639700831870564,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c15q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c15q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c15q3": {
+  "weight": 0.0017553232084255514,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c15q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c15q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c15q4": {
+  "weight": 0.004044875219415401,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c15q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c15q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c16q0": {
+  "weight": 0.00015263680073265666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c16q0-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c16q0-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c16q1": {
+  "weight": 0.0012210944058612533,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c16q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c16q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c16q2": {
+  "weight": 0.005113332824543998,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c16q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c16q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c16q3": {
+  "weight": 0.015416316873998323,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c16q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c16q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c16q4": {
+  "weight": 0.0012210944058612533,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c16q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c16q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c17q0": {
+  "weight": 0.002060596809890865,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c17q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c17q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c17q1": {
+  "weight": 0.004579104021979699,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c17q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c17q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c17q2": {
+  "weight": 0.014882088071434024,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c17q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c17q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c17q3": {
+  "weight": 0.0065633824315042355,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c17q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c17q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c17q4": {
+  "weight": 0.0013737312065939097,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c17q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c17q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c18q0": {
+  "weight": 0.00022895520109898496,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c18q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c18q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c18q1": {
+  "weight": 0.0013737312065939097,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c18q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c18q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c18q2": {
+  "weight": 0.00641074563077158,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c18q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c18q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c18q3": {
+  "weight": 0.003739601617950088,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c18q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c18q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c18q4": {
+  "weight": 0.0003815920018316416,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c18q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c18q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c19q0": {
+  "weight": 0.00015263680073265666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c19q0-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c19q0-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c19q1": {
+  "weight": 0.0012210944058612533,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c19q1-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c19q1-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c19q2": {
+  "weight": 0.002060596809890865,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c19q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c19q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c19q3": {
+  "weight": 0.0019079600091582083,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c19q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c19q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c19q4": {
+  "weight": 0.0003052736014653133,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c19q4-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c19q4-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c20q0": {
+  "weight": 0.00022895520109898496,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c20q0-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c20q0-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c20q1": {
+  "weight": 0.0025948256124551632,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c20q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c20q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c20q2": {
+  "weight": 0.002365870411356178,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c20q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c20q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c20q3": {
+  "weight": 0.002823780813554148,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c20q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c20q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c20q4": {
+  "weight": 0.0015263680073265664,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c20q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c20q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c21q0": {
+  "weight": 0.0005342288025642983,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c21q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c21q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c21q1": {
+  "weight": 0.0009158208043959399,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c21q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c21q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c21q2": {
+  "weight": 0.015263680073265666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c21q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c21q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c21q3": {
+  "weight": 0.0036632832175837594,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c21q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c21q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c21q4": {
+  "weight": 0.0021369152102571932,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c21q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c21q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c22q1": {
+  "weight": 0.00015263680073265666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c22q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c22q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c22q2": {
+  "weight": 0.0008395024040296115,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c22q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c22q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c22q3": {
+  "weight": 0.0009158208043959399,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c22q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c22q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c22q4": {
+  "weight": 0.0006868656032969549,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c22q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c22q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c23q0": {
+  "weight": 0.0007631840036632832,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c23q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c23q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c23q1": {
+  "weight": 0.008089750438830801,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c23q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c23q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c23q2": {
+  "weight": 0.00999771044798901,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c23q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c23q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c23q3": {
+  "weight": 0.0038922384186827444,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c23q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c23q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c23q4": {
+  "weight": 0.001679004808059223,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c23q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c23q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c24q0": {
+  "weight": 0.0030527360146531328,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c24q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c24q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c24q1": {
+  "weight": 0.001984278409524536,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c24q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c24q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c24q2": {
+  "weight": 0.008013432038464474,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c24q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c24q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c24q3": {
+  "weight": 0.0036632832175837594,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c24q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c24q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c24q4": {
+  "weight": 0.004579104021979699,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c24q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c24q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c25q0": {
+  "weight": 0.0058765168282072806,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c25q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c25q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c25q1": {
+  "weight": 0.008852934442494086,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c25q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c25q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c25q2": {
+  "weight": 0.014882088071434024,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c25q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c25q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c25q3": {
+  "weight": 0.009768755246890026,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c25q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c25q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c25q4": {
+  "weight": 0.004197512020148058,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c25q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c25q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c26q0": {
+  "weight": 0.0012210944058612533,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c26q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c26q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c26q1": {
+  "weight": 0.005342288025642983,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c26q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c26q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c26q2": {
+  "weight": 0.00641074563077158,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c26q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c26q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c26q3": {
+  "weight": 0.004044875219415401,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c26q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c26q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c26q4": {
+  "weight": 0.0061054720293062656,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c26q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c26q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c27q1": {
+  "weight": 0.00022895520109898496,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c27q1-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c27q1-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c27q2": {
+  "weight": 0.0008395024040296115,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c27q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c27q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c27q3": {
+  "weight": 0.0005342288025642983,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c27q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c27q4": {
+  "weight": 0.0005342288025642983,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c27q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c28q0": {
+  "weight": 0.0003815920018316416,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c28q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c28q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c28q1": {
+  "weight": 0.010760894451652292,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c28q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c28q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c28q2": {
+  "weight": 0.013889948866671754,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c28q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c28q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c28q3": {
+  "weight": 0.027016713729680224,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c28q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c28q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c28q4": {
+  "weight": 0.054186064260093106,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c28q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c28q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c29q0": {
+  "weight": 0.0021369152102571932,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c29q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c29q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c29q1": {
+  "weight": 0.0021369152102571932,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c29q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c29q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c29q2": {
+  "weight": 0.014653132870335038,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c29q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c29q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c29q3": {
+  "weight": 0.01182935205678089,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c29q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c29q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c29q4": {
+  "weight": 0.002060596809890865,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c29q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c29q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c30q1": {
+  "weight": 0.0006105472029306266,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c30q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c30q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c30q2": {
+  "weight": 0.004502785621613371,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c30q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c30q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c30q3": {
+  "weight": 0.014271540868503397,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c30q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c30q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c30q4": {
+  "weight": 0.04899641303518278,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c30q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c30q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c31q0": {
+  "weight": 7.631840036632833e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c31q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c31q1": {
+  "weight": 0.0011447760054949247,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c31q1-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c31q1-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c31q2": {
+  "weight": 0.002518507212088835,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c31q2-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c31q2-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c31q3": {
+  "weight": 0.0019079600091582083,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c31q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c31q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c31q4": {
+  "weight": 0.002060596809890865,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c31q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c31q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c32q0": {
+  "weight": 0.0029764176142868044,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c32q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c32q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c32q1": {
+  "weight": 0.011905670457147218,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c32q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c32q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c32q2": {
+  "weight": 0.02014805769671068,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c32q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c32q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c32q3": {
+  "weight": 0.027474624131878195,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c32q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c32q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c32q4": {
+  "weight": 0.020300694497443334,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c32q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c32q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c33q0": {
+  "weight": 0.00015263680073265666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c33q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c33q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c33q1": {
+  "weight": 0.001602686407692895,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c33q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c33q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c33q2": {
+  "weight": 0.0011447760054949247,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c33q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c33q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c33q3": {
+  "weight": 0.004655422422346027,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c33q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c33q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c33q4": {
+  "weight": 0.0029764176142868044,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c33q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c33q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c34q0": {
+  "weight": 7.631840036632833e-05,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c34q0-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c34q0-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c34q1": {
+  "weight": 0.002900099213920476,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c34q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c34q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c34q2": {
+  "weight": 0.0005342288025642983,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c34q2-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c34q2-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c34q3": {
+  "weight": 0.0022895520109898495,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c34q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c34q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c34q4": {
+  "weight": 0.0003052736014653133,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c34q4-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c34q4-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c35q0": {
+  "weight": 0.00022895520109898496,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c35q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c35q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c35q1": {
+  "weight": 0.006334427230405251,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c35q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c35q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c35q2": {
+  "weight": 0.004350148820880715,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c35q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c35q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c35q3": {
+  "weight": 0.0015263680073265664,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c35q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c35q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c35q4": {
+  "weight": 0.0026711440128214916,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c35q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c35q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c36q0": {
+  "weight": 0.0003815920018316416,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c36q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c36q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c36q1": {
+  "weight": 0.0018316416087918797,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c36q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c36q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c36q2": {
+  "weight": 0.0013737312065939097,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c36q2-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c36q2-train/2026.10.24.2/gt_64k": 8
+  }
+ },
+ "c36q3": {
+  "weight": 0.002518507212088835,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c36q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c36q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c36q4": {
+  "weight": 0.0003052736014653133,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c36q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c36q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c37q0": {
+  "weight": 0.0007631840036632832,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c37q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c37q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c37q1": {
+  "weight": 0.0008395024040296115,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c37q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c37q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c37q2": {
+  "weight": 0.008471342440662444,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c37q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c37q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c37q3": {
+  "weight": 0.022437609707700527,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c37q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c37q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c37q4": {
+  "weight": 0.0038159200183164165,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c37q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c37q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c38q0": {
+  "weight": 0.0012210944058612533,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c38q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c38q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c38q1": {
+  "weight": 0.005113332824543998,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c38q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c38q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c38q2": {
+  "weight": 0.019308555292681065,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c38q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c38q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c38q3": {
+  "weight": 0.004044875219415401,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c38q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c38q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c38q4": {
+  "weight": 0.006944974433335877,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c38q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c38q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c39q0": {
+  "weight": 0.00015263680073265666,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c39q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c39q0-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c39q1": {
+  "weight": 0.0008395024040296115,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c39q1-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c39q1-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c39q2": {
+  "weight": 0.007784476837365489,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c39q2-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c39q2-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c39q3": {
+  "weight": 0.0072502480348011905,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c39q3-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c39q3-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "c39q4": {
+  "weight": 0.0017553232084255514,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c39q4-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c39q4-train/2026.10.24.1/lte_64k": 1
+  }
+ },
+ "catalog-pooled": {
+  "weight": 0.0003052736014653133,
+  "copies": {
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c00q0-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c00q0-train/2026.10.24.2/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c02q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c02q0-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c04q0-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c04q0-train/2026.10.24.2/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c06q0-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c11q0-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c11q0-train/2026.10.24.2/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c27q0-train/2026.10.24.1/lte_64k": 1,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c30q0-train/2026.10.24.1/gt_64k": 8,
+   "s3://marin-us-east-02a/marin/grug-sft/sft-pipe-repro/replay/c30q0-train/2026.10.24.1/lte_64k": 1
+  }
+ }
+}
