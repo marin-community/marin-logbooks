@@ -40,9 +40,7 @@ def turn_metrics(step: dict, previous_time: str | None) -> dict:
     tool_calls = step.get("tool_calls") or []
     command_calls = [call for call in tool_calls if call["function_name"] == "bash_command"]
     calls = [call["arguments"] for call in command_calls]
-    observations = [
-        str(result.get("content") or "") for result in (step.get("observation") or {}).get("results", [])
-    ]
+    observations = [str(result.get("content") or "") for result in (step.get("observation") or {}).get("results", [])]
     has_error = any(text.startswith(PARSER_ERROR) for text in observations)
     has_warning = any(text.startswith(PARSER_WARNING) for text in observations)
     task_complete = any(call["function_name"] == "mark_task_complete" for call in tool_calls)
@@ -72,7 +70,9 @@ def turn_metrics(step: dict, previous_time: str | None) -> dict:
 
 
 def audit_trial(row: dict, result: dict) -> dict:
-    path = StoragePath(row["source"]).parent
+    archive = StoragePath(row["source"]).parent
+    trial_uri = result.get("trial_uri", "")
+    path = StoragePath(trial_uri) if trial_uri.startswith(f"{archive}/") else archive
     config = result["config"]
     agent = result["agent_info"]
     execution = result.get("agent_execution") or {}
@@ -98,13 +98,18 @@ def audit_trial(row: dict, result: dict) -> dict:
         "harbor_agent_version": agent["version"],
         "agent_timeout_override": config["agent"].get("override_timeout_sec"),
         "timeout_multiplier": config.get("timeout_multiplier"),
+        "agent_timeout_multiplier": config.get("agent_timeout_multiplier"),
+        "attempt_timeout_seconds": config.get("trial_attempt_timeout_sec"),
         "error_timeout_seconds": float(timeout_match[1]) if timeout_match else None,
         "agent_execution_seconds": elapsed(execution.get("started_at"), execution.get("finished_at")),
         "seconds_after_last_recorded_step": elapsed(previous_time, execution.get("finished_at")),
         "api_request_seconds": [ms / 1000 for ms in metadata.get("api_request_times_msec", [])],
+        "episodes_from_agent": metadata.get("n_episodes"),
+        "agent_total_output_tokens": (result.get("agent_result") or {}).get("n_output_tokens"),
         "summarizations": metadata.get("summarization_count"),
         "stop_reason": metadata.get("stop_reason"),
         "trajectory_saved": trajectory_text is not None,
+        "selected_attempt_nested": path != archive,
         "turns": turns,
         "episode_logging_enabled": config["agent"].get("kwargs", {}).get("enable_episode_logging", False),
         "log_output_length_messages": trial_log.count("Output length exceeded:") if trial_log else None,
@@ -124,14 +129,23 @@ def summarize(records: list[dict]) -> dict:
     accepted = Counter(str(turn["accepted_json"]) for turn in turns)
     timed = [trial["agent_execution_seconds"] for trial in records if trial["agent_execution_seconds"] is not None]
     api = [sum(trial["api_request_seconds"]) for trial in records if trial["api_request_seconds"]]
-    command_seconds = [sum(sum(t["requested_command_seconds"]) for t in trial["turns"]) for trial in records]
+    command_seconds = [
+        sum(sum(t["requested_command_seconds"]) for t in trial["turns"])
+        for trial in records
+        if trial["trajectory_saved"]
+    ]
+    episodes = [trial["episodes_from_agent"] for trial in records if trial["episodes_from_agent"] is not None]
     tokens = [turn["output_tokens"] for turn in turns if turn["output_tokens"] is not None]
     return {
         "trials": len(records),
         "timeouts": sum(trial["exception"] == TIMEOUT for trial in records),
         "trajectory_saved": sum(trial["trajectory_saved"] for trial in records),
+        "selected_attempt_nested": sum(trial["selected_attempt_nested"] for trial in records),
         "turns": len(turns),
-        "median_turns_per_trial": median([len(trial["turns"]) for trial in records]),
+        "median_episodes_from_agent": median(episodes) if episodes else None,
+        "median_turns_per_trial": (
+            median([len(trial["turns"]) for trial in records if trial["trajectory_saved"]]) if command_seconds else None
+        ),
         "median_output_tokens": median(tokens) if tokens else None,
         "max_output_tokens": max(tokens) if tokens else None,
         "accepted_json": accepted,
@@ -143,7 +157,7 @@ def summarize(records: list[dict]) -> dict:
         "median_agent_seconds": median(timed) if timed else None,
         "trials_with_api_timing": len(api),
         "median_recorded_api_seconds": median(api) if api else None,
-        "median_requested_command_seconds": median(command_seconds),
+        "median_requested_command_seconds": median(command_seconds) if command_seconds else None,
         "blank_command_seconds_total": sum(sum(turn["requested_blank_command_seconds"]) for turn in turns),
         "log_output_length_messages": sum(trial["log_output_length_messages"] or 0 for trial in records),
         "log_prefix_warning_messages": sum(trial["log_prefix_warning_messages"] or 0 for trial in records),
@@ -159,8 +173,7 @@ def main() -> None:
             seal = json.loads((ROOT / f"evals/seals-v1/n{traces}.json").read_text())
             for benchmark in BENCHMARKS:
                 rows = [
-                    row for row in seal["trials"]
-                    if row["benchmark"] == benchmark and (traces == 0 or row["score"] == 0)
+                    row for row in seal["trials"] if row["benchmark"] == benchmark and (traces == 0 or row["score"] == 0)
                 ]
                 rows.sort(key=lambda row: hashlib.sha256(f"{SALT}:{row['name']}".encode()).digest())
                 if traces == 0:
@@ -169,7 +182,8 @@ def main() -> None:
                     candidates = []
                     for start in range(0, len(rows), 12):
                         candidates.extend(
-                            (row, result) for row, result in pool.map(read_result, rows[start:start + 12])
+                            (row, result)
+                            for row, result in pool.map(read_result, rows[start : start + 12])
                             if (result.get("exception_info") or {}).get("exception_type") == TIMEOUT
                         )
                         if len(candidates) >= 10:
@@ -180,7 +194,7 @@ def main() -> None:
                 audited = list(pool.map(lambda pair: audit_trial(*pair), candidates))
                 groups[f"n{traces}/{benchmark}"] = summarize(audited)
                 records.extend(audited)
-    audit = ROOT / "format-audit-v1"
+    audit = ROOT / "format-audit-v2"
     (audit / "trajectories-metrics.json").write_text(json.dumps(records, indent=2) + "\n")
     (audit / "summary.json").write_text(json.dumps(groups, indent=2) + "\n")
     print(json.dumps(groups, indent=2), flush=True)
