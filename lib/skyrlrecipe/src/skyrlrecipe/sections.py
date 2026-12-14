@@ -456,6 +456,11 @@ class RolloutBuffer(Section):
     max_in_flight: PositiveInt | None = field(None)
     """Cap on prompt groups generating at once. Iris defaults to 1.5 training batches, rounded up. Elsewhere null
     bounds generation only by staleness."""
+    dispatch_batches: PositiveInt | None = field(None)
+    "Maximum outstanding batches, including the current one. null uses max_staleness_steps + 1."
+    refill: Literal["group", "completion", "prefetch"] = field("group")
+    """Group replaces a committed group. Completion replaces one prompt's worth of finished responses across groups.
+    Prefetch queues twice as many prompt groups and gates each response before running it."""
     object_store_root: str | None = field(None)
     """Directory, usually an S3 prefix, that holds each trainable group as its own object; a checkpoint then records
     URIs instead of copying groups. Nothing deletes the objects, so use an expiring prefix. null keeps payloads

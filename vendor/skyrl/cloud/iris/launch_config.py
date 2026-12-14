@@ -33,6 +33,7 @@ from skyrl_train.config.rollout_validation import (
     FAMILY_COLUMN,
     GROUPS_PER_FAMILY_KEY,
     EntrypointOperation,
+    dispatch_window,
     validate_family_pools,
     validate_groups_per_family,
 )
@@ -326,7 +327,8 @@ def load_launch_config(path: Path) -> DictConfig:
         buffer = config.skyrl.trainer.rollout_buffer
         if groups_per_family := buffer.get("groups_per_family"):
             inputs = OmegaConf.to_container(config.inputs, resolve=True)
-            _validate_launch_family_pools(inputs, dict(groups_per_family), buffer.max_staleness_steps)
+            window = dispatch_window(buffer.max_staleness_steps, buffer.get("dispatch_batches"))
+            _validate_launch_family_pools(inputs, dict(groups_per_family), window - 1)
     profiles = resolve_evaluation_profiles(config.skyrl)
     record_evaluation_profiles(config.skyrl, profiles)
     if config.run.mode == RunMode.TRAIN:

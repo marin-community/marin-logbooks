@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 import collections
 import dataclasses
+import json
+import os
+import time
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -28,6 +31,7 @@ from skyrl_train.config.rollout_validation import (
     GROUPS_PER_FAMILY_KEY,
     SPARE_PROMPTS_PER_POOL,
     BatchPolicy,
+    Refill,
     minimum_family_pool_sizes,
     validate_family_pools,
     validate_groups_per_family,
@@ -41,6 +45,7 @@ from skyrl_train.dynamic_sampling import (
     resolve_dynamic_sampling_criteria,
 )
 from skyrl_train.grader_reporting import write_grader_report
+from skyrl_train.io import io
 from skyrl_train.group_admission import GroupAdmissionPolicy, GroupAdvantageInvariant
 from skyrl_train.inference_engines.utils import get_sampling_params_for_backend
 from skyrl_train.rollouts.buffer import (
@@ -110,7 +115,11 @@ def prompt_order_from_config(config: DictConfig, dataset: PromptGroupDataset) ->
 def start_rollout_buffer(config: RolloutBufferConfig) -> ActorHandle:
     """Start the rollout buffer actor on this node, beside the trainer that reads every payload through it."""
     node = NodeAffinitySchedulingStrategy(node_id=ray.get_runtime_context().get_node_id(), soft=False)
-    return ray.remote(RolloutBuffer).options(num_cpus=0, scheduling_strategy=node).remote(config)
+    # All queued prefetch responses can wait at once. Leave room for commits, releases and publication.
+    limit = 1000
+    if config.refill is Refill.PREFETCH:
+        limit += config.max_untrained_groups * config.samples_per_prompt
+    return ray.remote(RolloutBuffer).options(num_cpus=0, scheduling_strategy=node, max_concurrency=limit).remote(config)
 
 
 @dataclass(frozen=True)
@@ -191,6 +200,9 @@ class TrainingContext:
             dynamic_sampling=selection.sampling_type,
             max_candidate_groups=max_sample_batches * batch_size if max_sample_batches > 0 else None,
             groups_per_family=groups_per_family,
+            dispatch_batches=config.trainer.rollout_buffer.get("dispatch_batches"),
+            refill=Refill(config.trainer.rollout_buffer.get("refill", "group")),
+            samples_per_prompt=config.generator.n_samples_per_prompt,
         )
         families: dict[str, str] = {}
         if groups_per_family:
@@ -199,7 +211,7 @@ class TrainingContext:
             column = dataset.dataframe.with_format(None)[FAMILY_COLUMN]
             families = {dataset.uid(index): family for index, family in enumerate(column)}
             validate_family_pools(
-                groups_per_family, collections.Counter(families.values()), buffer_config.max_staleness_steps
+                groups_per_family, collections.Counter(families.values()), buffer_config.window - 1
             )
         plan = compile_distillation_plan_from_config(config)
         admission = GroupAdmissionPolicy(
@@ -226,7 +238,7 @@ class TrainingContext:
                 max_stale_retries=config.trainer.rollout_buffer.max_stale_retries,
                 max_unusable_groups=config.trainer.rollout_buffer.max_unusable_groups,
                 families=families,
-                family_minimums=minimum_family_pool_sizes(groups_per_family, buffer_config.max_staleness_steps),
+                family_minimums=minimum_family_pool_sizes(groups_per_family, buffer_config.window - 1),
             ),
             buffer_config,
             start_rollout_buffer(buffer_config),
@@ -260,6 +272,7 @@ class TrainingContext:
         try:
             await asyncio.gather(*tasks, return_exceptions=True)
             await self._write_grader_report()
+            await self.write_trace("closed")
         finally:
             ray.kill(self._buffer)
 
@@ -279,11 +292,22 @@ class TrainingContext:
                 {"training": summary["subsets"], "training_tasks": summary["tasks"]},
             )
 
+    async def write_trace(self, label: str, rows=None) -> None:
+        root = os.environ.get("MOCHI_SCHEDULING_TRACE")
+        if root:
+            snapshot = await self._buffer.take_trace.remote()
+            snapshot.update(rows=rows, live=len(self._in_flight), exhausted=self.loader._retries_exhausted)
+            path = f"{root}/{label}.json"
+            await asyncio.to_thread(io.write_bytes_atomic, path, json.dumps(snapshot, default=float).encode())
+
     async def pause_and_drain(self) -> None:
         """Stop dispatching new generation and finish already submitted groups."""
         self._submission_allowed.clear()
+        start = time.time()
         if self._running:
             await self.wait(asyncio.gather(*self._running))
+        if self._policy_step:
+            await self.write_trace(f"drain-{self._policy_step}", dict(start=start, end=time.time()))
 
     def resume(self) -> None:
         self._submission_allowed.set()

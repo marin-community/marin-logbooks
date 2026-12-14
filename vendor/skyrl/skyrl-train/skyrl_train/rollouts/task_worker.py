@@ -69,6 +69,7 @@ from skyrl_train.inference_engines.base import ChatContinuation, InferenceEngine
 from skyrl_train.inference_engines.inference_engine_client import InferenceEngineClient
 from skyrl_train.inference_engines.utils import get_sampling_params_for_backend
 from skyrl_train.rollouts.archive import CompletedRollout, RolloutArchive
+from skyrl_train.config.rollout_validation import Refill
 from skyrl_train.rollouts.buffer import RolloutTask, RolloutWriter, write_trajectory_batch
 from skyrl_train.rollouts.group_grading import GROUP_GRADERS, GroupGrader, grade_groups
 from skyrl_train.rollouts.workers import WorkerShard, detached_config
@@ -398,6 +399,7 @@ class _CompletedGroup:
     sampling: dict[str, Any]
     group_id: str | None
     rollouts: dict[int, CompletedRollout] = field(default_factory=dict)
+    timing: dict[int, tuple[float, float, int]] = field(default_factory=dict)
 
     def finished(self) -> tuple[CompletedRollout, ...]:
         return tuple(self.rollouts[index] for index in sorted(self.rollouts))
@@ -517,7 +519,10 @@ class TaskRolloutWorker:
             harnesses[lowered.harness] = shell_harness(lowered.harness)
         return harnesses
 
-    async def _generate(self, request: TaskRequestBatch, group: _CompletedGroup) -> list[TrainingRollout]:
+    async def _generate(
+        self, request: TaskRequestBatch, group: _CompletedGroup, refill: Refill = Refill.GROUP,
+        writer: RolloutWriter | None = None,
+    ) -> list[TrainingRollout]:
         lowered_tasks = [
             row.spec.model_copy(update={"judge_connection": self.judge_connection}) for row in request.rows
         ]
@@ -642,9 +647,21 @@ class TaskRolloutWorker:
                 retries += 1
                 attempt_id = f"{session_id}:retry-{retries}"
 
+        async def response(index, item):
+            if refill is Refill.PREFETCH:
+                assert writer is not None
+                await writer.buffer.start_response.remote(group.group_id, index)
+            start = time.time()
+            result = await run(index, item)
+            group.timing[index] = (start, time.time(), int(result.metrics.get("rollout_retries", 0)))
+            if refill is not Refill.GROUP:
+                assert writer is not None
+                await writer.buffer.finish_response.remote(group.group_id, index)
+            return result
+
         with rollout_phase("collect"):
             async with asyncio.TaskGroup() as tasks_in_flight:
-                pending = [tasks_in_flight.create_task(run(index, item)) for index, item in enumerate(lowered_tasks)]
+                pending = [tasks_in_flight.create_task(response(index, item)) for index, item in enumerate(lowered_tasks)]
             if evidence:
                 assert self.task_health_export is not None
                 await asyncio.to_thread(write_attempt_receipts, self.task_health_export, evidence)
@@ -723,10 +740,15 @@ class TaskRolloutWorker:
                 group.sampling,
             )
 
-    async def _run_request(self, request: TaskRequestBatch, *, group_id: str | None = None) -> TrajectoryBatch:
+    async def _run_request(
+        self, request: TaskRequestBatch, *, group_id: str | None = None, refill: Refill = Refill.GROUP,
+        writer: RolloutWriter | None = None,
+    ) -> TrajectoryBatch:
         async with self._record_group(request, group_id) as (group, request):
-            outputs = await self._generate(request, group)
+            outputs = await self._generate(request, group, refill, writer)
             batch = await self.training_batch(request, outputs)
+        if writer is not None:
+            batch["schedule_times"] = tuple(group.timing[i] for i in range(len(group.timing)))
         if self.archive is not None:
             batch["rollout_ids"] = group.rollout_ids(batch)
         return batch
@@ -781,7 +803,9 @@ class TaskRolloutWorker:
 
     async def run_task(self, task: RolloutTask, writer: RolloutWriter) -> int:
         with self._active_request():
-            batch = await self._run_request(task.request, group_id=task.lease.lease_id)
+            batch = await self._run_request(
+                task.request, group_id=task.lease.lease_id, refill=task.lease.refill, writer=writer
+            )
             return await write_trajectory_batch(task, writer, batch)
 
 

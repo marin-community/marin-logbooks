@@ -242,6 +242,11 @@ trainer:
     # Cap on prompt groups generating at once. Iris defaults to 1.5 training batches, rounded up.
     # Elsewhere null bounds generation only by staleness.
     max_in_flight: null
+    # Maximum outstanding batches, including the current one. null uses max_staleness_steps + 1.
+    dispatch_batches: null
+    # Group replaces a committed group. Completion replaces one prompt's worth of finished responses across
+    # groups. Prefetch queues twice as many prompt groups and gates each response before running it.
+    refill: group
     # Directory, usually an S3 prefix, that holds each trainable group as its own object; a checkpoint then
     # records URIs instead of copying groups. Nothing deletes the objects, so use an expiring prefix. null keeps
     # payloads only in Ray's object store.

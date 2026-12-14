@@ -8,7 +8,7 @@ from skyrl_train.config.ftpo import FTPOBoundary
 from skyrl_train.config.objective_spec import KLEstimator, LossReduction
 from skyrl_train.config.query_bias import GrugQueryBiasUpdateMode
 from skyrl_train.config.reasoning_span_penalty import ReasoningSpanPenaltyTarget
-from skyrl_train.config.rollout_validation import BatchPolicy
+from skyrl_train.config.rollout_validation import BatchPolicy, Refill
 from skyrl_train.config.trajectory_selection import TrajectorySelectorKind
 from skyrl_train.config.weight_sync_pause import WeightSyncPauseMode
 from skyrl_train.curriculum import SamplingKind, WeightingKind
@@ -134,6 +134,8 @@ TYPES = MappingProxyType(
         "trajectory_runner.max_concurrent_training_machine_tasks": "PositiveInt | None",
         "trainer.callbacks": "tuple[Callback, ...] | None",
         "trainer.rollout_buffer.max_in_flight": "PositiveInt | None",
+        "trainer.rollout_buffer.dispatch_batches": "PositiveInt | None",
+        "trainer.rollout_buffer.refill": _literal(Refill),
         "trainer.rollout_buffer.object_store_root": "str | None",
         "trainer.policy.megatron_config.expert_tensor_parallel_size": "PositiveInt | None",
         "trainer.mismatch_probe.seed": "NonNegativeInt | None",

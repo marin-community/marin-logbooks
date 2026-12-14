@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 
+from skyrl_train.config.rollout_validation import Refill
 from skyrl_train.dynamic_sampling import GroupSelectionResult
 from skyrl_train.group_admission import AdmissionRejection
 from skyrl_train.rollouts.buffer import (
@@ -168,3 +169,102 @@ async def test_rolling_zero_staleness_refills_only_the_rejected_family():
         assert not done
         await buffer.publish(2)
         assert (await waiting).policy_step == 2
+
+
+def scheduling_buffer(rule: Refill, *, age: int = 8, window: int = 4) -> RolloutBuffer:
+    return RolloutBuffer(
+        RolloutBufferConfig(
+            2, 2, age, BatchPolicy.ROLLING, None, None, {"a": 1, "b": 1},
+            dispatch_batches=window, refill=rule, samples_per_prompt=8,
+        )
+    )
+
+
+@pytest.mark.asyncio
+async def test_completion_replaces_eight_finishes_before_either_commit():
+    buffer = scheduling_buffer(Refill.COMPLETION)
+    async with asyncio.timeout(BUFFER_TEST_TIMEOUT):
+        await buffer.publish(1)
+        a, b = await buffer.acquire_lease(), await buffer.acquire_lease()
+        acquire = asyncio.create_task(buffer.acquire_lease())
+        for i in range(7):
+            await buffer.finish_response(a.lease_id, i)
+        await asyncio.sleep(0)
+        assert not acquire.done()
+        with pytest.raises(ValueError, match="unexpected response completion"):
+            await buffer.finish_response(a.lease_id, 6)
+        with pytest.raises(ValueError, match="unfinished"):
+            await commit(buffer, a)
+        await buffer.finish_response(b.lease_id, 0)
+        c = await acquire
+        assert c.batch_id == 2 and c.family == a.family
+        for i in range(8):
+            await buffer.finish_response(c.lease_id, i)
+        await commit(buffer, c)
+        pending = await buffer.admit(1)
+        assert pending.selection is None
+        assert [r.uid for r in pending.admitted] == [c.lease_id]
+        await buffer.finish_response(a.lease_id, 7)
+        await commit(buffer, a)
+        for i in range(1, 8):
+            await buffer.finish_response(b.lease_id, i)
+        await commit(buffer, b)
+        assert (await buffer.admit(1)).selection is not None
+        assert set(buffer.payload_refs(1, (0, 1))) == {b.lease_id, c.lease_id}
+
+
+@pytest.mark.asyncio
+async def test_prefetch_doubles_queue_without_raising_active_response_limit():
+    buffer = scheduling_buffer(Refill.PREFETCH)
+    async with asyncio.timeout(BUFFER_TEST_TIMEOUT):
+        await buffer.publish(1)
+        a, b, c, d = [await buffer.acquire_lease() for _ in range(4)]
+        assert (a.batch_id, b.batch_id, c.batch_id, d.batch_id) == (1, 1, 2, 2)
+        acquire = asyncio.create_task(buffer.acquire_lease())
+        for lease in (a, b):
+            for i in range(8):
+                await buffer.start_response(lease.lease_id, i)
+        waiting = asyncio.create_task(buffer.start_response(c.lease_id, 0))
+        await asyncio.sleep(0)
+        assert not waiting.done() and not acquire.done()
+        await buffer.finish_response(a.lease_id, 0)
+        await waiting
+        assert not acquire.done()
+        with pytest.raises(ValueError, match="duplicate"):
+            await buffer.start_response(c.lease_id, 0)
+        for i in range(1, 8):
+            await buffer.finish_response(a.lease_id, i)
+        await commit(buffer, a)
+        assert (await acquire).batch_id == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("age", [8, 16, 32])
+async def test_window_independent_of_expiry_and_restore(age):
+    buffer = scheduling_buffer(Refill.GROUP, age=age)
+    async with asyncio.timeout(BUFFER_TEST_TIMEOUT):
+        await buffer.publish(1)
+        for target in range(1, 5):
+            for family in ("a", "b"):
+                lease = await buffer.acquire_lease()
+                assert (lease.family, lease.batch_id) == (family, target)
+                await commit(buffer, lease)
+        assert buffer.config.max_untrained_groups == 8
+        assert (await buffer.admit(1)).selection is not None
+        snapshot = buffer.snapshot()
+        assert len(snapshot.ready) == 6
+        next_lease = asyncio.create_task(buffer.acquire_lease())
+        await asyncio.sleep(0)
+        assert not next_lease.done()
+        await buffer.publish(2)
+        assert (await next_lease).batch_id == 5
+        restored = scheduling_buffer(Refill.GROUP, age=age)
+        await restored.restore(snapshot)
+        await restored.publish(2)
+        assert (await restored.acquire_lease()).batch_id == 5
+        assert (await restored.admit(1)).selection is not None
+
+
+def test_window_cannot_exceed_lifetime():
+    with pytest.raises(ValueError, match="dispatch_batches"):
+        scheduling_buffer(Refill.GROUP, window=10)

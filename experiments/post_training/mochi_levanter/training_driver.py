@@ -6,6 +6,8 @@
 import asyncio
 import hashlib
 import json
+import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote
@@ -30,6 +32,7 @@ from experiments.post_training.mochi_levanter.replay_online import (
     OnlineBatch,
     skyrl_replay,
 )
+from experiments.post_training.mochi_levanter.scheduling_metrics import response_statistics
 from experiments.post_training.mochi_levanter.training_group import LevanterPolicyGroup
 from experiments.post_training.mochi_levanter.validation import validate_learner
 
@@ -128,6 +131,8 @@ class MochiTrainer(RayPPOTrainer):
         }
 
     def convert_to_training_input(self, trajectory_batch, uids, *, rollout_staleness=None, facts=None):
+        if os.environ.get("MOCHI_SCHEDULING_TRACE"):
+            self._trace_uids = tuple(uids)
         spans = trajectory_batch.get("response_turn_spans")
         if spans is not None:
             turns = np.array([len(row) for row in spans])
@@ -198,6 +203,8 @@ class MochiTrainer(RayPPOTrainer):
         with Timer("train_critic_and_policy", self.all_timings), critical_phase("train_step", self.global_step):
             status, actions = await asyncio.to_thread(self.policy_model.train_batch, batch, self.global_step)
         self._acknowledge_update(status, batch, rollout)
+        if os.environ.get("MOCHI_SCHEDULING_TRACE"):
+            self._trace_rows = await asyncio.to_thread(response_statistics, batch, actions, self._trace_uids)
         self.all_metrics.update(rollout.metrics)
         with Timer("policy_metrics", self.all_timings):
             diagnostics = await asyncio.to_thread(
@@ -218,6 +225,20 @@ class MochiTrainer(RayPPOTrainer):
         )
         self.all_metrics.update({f"policy/{key}": value for key, value in status.items()})
         return status
+
+    async def _finish_train_step(self, epoch, step_wall, status, summary):
+        result = await super()._finish_train_step(epoch, step_wall, status, summary)
+        if os.environ.get("MOCHI_SCHEDULING_TRACE"):
+            await self.context.write_trace(f"train-{self.global_step}", self._trace_rows)
+        return result
+
+    def _log_metrics_stdout(self, payload, step, kind="train"):
+        root = os.environ.get("MOCHI_SCHEDULING_TRACE")
+        if root:
+            numeric = {k: float(v) for k, v in payload.items() if isinstance(v, (int, float, np.number))}
+            metrics = dict(at=time.time(), metrics=numeric)
+            io.write_bytes_atomic(f"{root}/metrics-{kind}-{step}.json", json.dumps(metrics).encode())
+        super()._log_metrics_stdout(payload, step, kind)
 
     def _stage_policy_checkpoint(self, policy_save_dir: str) -> None:
         marker = join_resource_path(self.cfg.trainer.ckpt_path, LATEST_CHECKPOINT_FILE)

@@ -20,6 +20,21 @@ class BatchPolicy(StrEnum):
     ROLLING = "rolling"
 
 
+class Refill(StrEnum):
+    GROUP = "group"
+    COMPLETION = "completion"
+    PREFETCH = "prefetch"
+
+
+def dispatch_window(max_staleness_steps: int, dispatch_batches: int | None) -> int:
+    """Number of batches that may have work outstanding, including the current batch."""
+    if dispatch_batches is None:
+        return max_staleness_steps + 1
+    if type(dispatch_batches) is not int or not 1 <= dispatch_batches <= max_staleness_steps + 1:
+        raise ValueError("dispatch_batches must be between 1 and max_staleness_steps + 1")
+    return dispatch_batches
+
+
 class EntrypointOperation(StrEnum):
     TRAIN = "train"
     GENERATE = "generate"

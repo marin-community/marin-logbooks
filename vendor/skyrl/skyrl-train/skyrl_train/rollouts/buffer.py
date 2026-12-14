@@ -18,7 +18,9 @@ from dataclasses import dataclass, field, replace
 from itertools import repeat
 from typing import Protocol
 
-from skyrl_train.config.rollout_validation import FAMILY_COLUMN, GROUPS_PER_FAMILY_KEY, BatchPolicy
+from ray.actor import ActorHandle
+
+from skyrl_train.config.rollout_validation import FAMILY_COLUMN, GROUPS_PER_FAMILY_KEY, BatchPolicy, Refill, dispatch_window
 from skyrl_train.dynamic_sampling import DynamicSamplingType, GroupSelectionPolicy, GroupSelectionResult
 from skyrl_train.group_admission import (
     AdmissionRejection,
@@ -67,6 +69,9 @@ class RolloutBufferConfig:
     dynamic_sampling: DynamicSamplingType | None
     max_candidate_groups: int | None
     groups_per_family: dict[str, int] = field(default_factory=dict)
+    dispatch_batches: int | None = None
+    refill: Refill = Refill.GROUP
+    samples_per_prompt: int = 1
 
     def __post_init__(self) -> None:
         if self.batch_size < 1:
@@ -76,10 +81,20 @@ class RolloutBufferConfig:
         if self.max_staleness_steps < 0:
             raise ValueError(f"max_staleness_steps must be non-negative, got {self.max_staleness_steps}")
 
+        dispatch_window(self.max_staleness_steps, self.dispatch_batches)
+        if self.samples_per_prompt < 1:
+            raise ValueError("samples_per_prompt must be positive")
+        if self.refill is not Refill.GROUP and self.max_in_flight is None:
+            raise ValueError("response refill requires max_in_flight")
+
+    @property
+    def window(self) -> int:
+        return dispatch_window(self.max_staleness_steps, self.dispatch_batches)
+
     @property
     def max_untrained_groups(self) -> int:
-        """Groups leased, committed, or batched that the next ``max_staleness_steps + 1`` steps can train on."""
-        return (self.max_staleness_steps + 1) * self.batch_size
+        """Groups leased, committed or taken in the outstanding window."""
+        return self.window * self.batch_size
 
     @property
     def max_concurrent_rollouts(self) -> int:
@@ -100,6 +115,7 @@ class RolloutLease:
     policy_step: int
     batch_id: int
     family: str | None = None
+    refill: Refill = Refill.GROUP
 
 
 @dataclass(frozen=True)
@@ -277,6 +293,7 @@ class RolloutVerdict:
     grader_stats: GraderStats | None = None
     masked_reasons: tuple[tuple[str, int], ...] = ()
     trajectory_summaries: tuple[TrajectorySummary, ...] = ()
+    timing: tuple = ()
 
     @property
     def trainable(self) -> bool:
@@ -300,6 +317,7 @@ class RolloutContentPolicy:
                 uid=group.uid, group=group, decision=decision, invariant=self.admission.invariant
             )
         batch = group.trajectory_batch
+        times = batch.pop("schedule_times", ())
         work = GeneratedWork.from_batch(batch["response_ids"], batch.get("is_last_step"))
         summaries = (
             summarize_trajectories(batch, uid=group.uid, source=prompt_data_source(group.prompt))
@@ -328,6 +346,7 @@ class RolloutContentPolicy:
                 grader_stats=grader_stats,
                 masked_reasons=masked_reasons,
                 trajectory_summaries=summaries,
+                timing=times,
             )
         facts = RowFacts.from_batch(batch)
         return RolloutVerdict(
@@ -340,10 +359,14 @@ class RolloutContentPolicy:
             grader_stats,
             masked_reasons,
             summaries,
+            times,
         )
 
 
 class RolloutWriter(Protocol):
+    @property
+    def buffer(self) -> ActorHandle: ...
+
     async def write_rollout(self, lease: RolloutLease, group: RolloutGroup) -> None: ...
 
 
@@ -569,6 +592,64 @@ class RollingBatchPolicy:
         return batch_id
 
 
+class ResponseSlots:
+    """The active response budget, independent of the number of outstanding groups.
+
+    Each completion lease reserves a whole prompt before dispatch. Prefetch leases instead reserve
+    one slot per response on the worker's first attempt. Keep the slot across retries. Only the last
+    attempt can release it. Closing a group still requires all its responses and a single commit.
+    """
+
+    def __init__(self, config: RolloutBufferConfig):
+        self.refill = config.refill
+        self.size = config.samples_per_prompt
+        self.groups = config.max_concurrent_rollouts
+        self.available = self.groups * self.size
+        self._permits = asyncio.BoundedSemaphore(self.available)
+        self._pending: dict[str, set[int]] = {}
+        self._running: set[tuple[str, int]] = set()
+
+    def can_lease(self, count: int) -> bool:
+        if self.refill is Refill.COMPLETION:
+            return self.available >= self.size
+        return count < self.groups * (2 if self.refill is Refill.PREFETCH else 1)
+
+    def reserve(self, lease_id: str) -> None:
+        if self.refill is Refill.COMPLETION:
+            self.available -= self.size
+        if self.refill is not Refill.GROUP:
+            self._pending[lease_id] = set(range(self.size))
+
+    async def start(self, lease_id: str, index: int) -> None:
+        if self.refill is not Refill.PREFETCH or index not in self._pending.get(lease_id, ()):
+            raise ValueError("unexpected response start")
+        key = (lease_id, index)
+        if key in self._running:
+            raise ValueError("duplicate response start")
+        self._running.add(key)
+        try:
+            await self._permits.acquire()
+        except BaseException:
+            self._running.remove(key)
+            raise
+
+    def finish(self, lease_id: str, index: int) -> None:
+        if index not in self._pending.get(lease_id, ()):
+            raise ValueError("unexpected response completion")
+        if self.refill is Refill.PREFETCH:
+            self._running.remove((lease_id, index))
+            self._permits.release()
+        else:
+            self.available += 1
+        self._pending[lease_id].remove(index)
+
+    def commit(self, lease_id: str) -> None:
+        if self.refill is not Refill.GROUP:
+            if self._pending[lease_id]:
+                raise ValueError("cannot commit a group with unfinished responses")
+            del self._pending[lease_id]
+
+
 class RolloutBuffer:
     """Lease accounting, committed groups, and batch selection for one training run.
 
@@ -593,6 +674,8 @@ class RolloutBuffer:
         self._family_order = collections.deque(self._policies)
         self._admitted_counts = {family: collections.Counter[int]() for family in self._policies}
         self._leases: dict[str, RolloutLease] = {}
+        self._slots = ResponseSlots(config)
+        self._trace = []
         # Committed groups not yet assigned to a batch; only groups restored before the first publish wait here.
         self._ready: list[ReadyRollout] = []
         self._admitted: collections.defaultdict[int, list[ReadyRollout]] = collections.defaultdict(list)
@@ -605,10 +688,21 @@ class RolloutBuffer:
         self._stats: collections.defaultdict[int, _SelectionStats] = collections.defaultdict(_SelectionStats)
         self._changed = asyncio.Condition()
 
+    def _event(self, event: str, *args) -> None:
+        if self.config.dispatch_batches is not None:
+            self._trace.append((event, time.time(), self._policy_step, *args))
+
+    def take_trace(self) -> dict:
+        events, self._trace = self._trace, []
+        ready = [r.lease_id for batch, groups in self._admitted.items() for r in groups
+                 if not self._batch_taken or batch != self._policy_step]
+        return dict(at=time.time(), events=events, active=list(self._leases), ready=ready,
+                    waiting_retries=len(self._retries))
+
     def _lease_slot(self) -> tuple[int, str | None] | None:
         if self._policy_step == 0:
             return None
-        if self.config.max_in_flight is not None and len(self._leases) >= self.config.max_in_flight:
+        if not self._slots.can_lease(len(self._leases)):
             return None
         # Publish and commit drain ready groups under the same lock before leasing can resume.
         occupancy = {family: counts.copy() for family, counts in self._admitted_counts.items()}
@@ -619,7 +713,9 @@ class RolloutBuffer:
         slot = None
         for family in self._family_order:
             batch_id = self._policies[family].lease_batch(self._policy_step, occupancy[family])
-            if batch_id is not None and (slot is None or batch_id < slot[0]):
+            if batch_id is None or batch_id >= self._policy_step + self.config.window:
+                continue
+            if slot is None or batch_id < slot[0]:
                 slot = batch_id, family
         if slot is not None:
             self._family_order.rotate(-self._family_order.index(slot[1]) - 1)
@@ -631,9 +727,21 @@ class RolloutBuffer:
             while (slot := self._lease_slot()) is None:
                 await self._changed.wait()
             batch_id, family = slot
-            lease = RolloutLease(uuid.uuid4().hex, self._policy_step, batch_id, family)
+            lease = RolloutLease(uuid.uuid4().hex, self._policy_step, batch_id, family, self.config.refill)
+            self._slots.reserve(lease.lease_id)
             self._leases[lease.lease_id] = lease
+            self._event("lease", lease.lease_id, family, batch_id)
             return lease
+
+    async def start_response(self, lease_id: str, index: int) -> None:
+        # Wait without holding the publication lock. Finishing must be able to release permits.
+        await self._slots.start(lease_id, index)
+
+    async def finish_response(self, lease_id: str, index: int) -> None:
+        async with self._changed:
+            self._slots.finish(lease_id, index)
+            if self.config.refill is Refill.COMPLETION and self._slots.available == self._slots.size:
+                self._changed.notify_all()
 
     async def commit(self, lease_id: str, prompt: dict, verdict: RolloutVerdict, payload: PayloadReference) -> None:
         """Record a written group and release its lease."""
@@ -641,7 +749,16 @@ class RolloutBuffer:
             lease = self._leases[lease_id]
             if lease.family is not None and prompt.get(FAMILY_COLUMN) != lease.family:
                 raise ValueError("Committed prompt family does not match its rollout lease")
+            self._slots.commit(lease_id)
             del self._leases[lease_id]
+            facts = verdict.row_facts
+            self._event(
+                "commit", lease_id, verdict.uid, verdict.work.generated_token_count, verdict.timing,
+                None if facts is None else dict(loss=facts.loss_tokens.tolist(), response=facts.response_len.tolist(),
+                                              graded=[bool(g) for g in facts.graded],
+                                              stamped=[int(n) for n in facts.stamped_loss_tokens],
+                                              reward=list(facts.rewards.outcome)),
+            )
             self._generated.append((lease.policy_step, verdict.work))
             if verdict.grader_stats is not None:
                 self._grader_stats.merge(verdict.grader_stats)
@@ -665,6 +782,7 @@ class RolloutBuffer:
             for counts in self._admitted_counts.values():
                 counts.pop(self._policy_step, None)
             self._policy_step = policy_step
+            self._event("published")
             self._unreported = list(self._admitted[policy_step])
             self._batch_taken = False
             self._select()
@@ -810,6 +928,7 @@ class RolloutBuffer:
         primary_rejection: AdmissionRejection | None = None,
     ) -> None:
         dwell = None if rollout.committed_at is None else time.monotonic() - rollout.committed_at
+        self._event("dispose", rollout.lease_id, disposition, batch_id)
         self._dispositions.append(
             GroupDisposition(
                 uid=rollout.verdict.uid,
@@ -871,6 +990,7 @@ class RolloutBuffer:
                 if family is not None and rollout.batch_id != batch_id:
                     # Checkpoints validate family counts against the assigned batch.
                     rollout = replace(rollout, batch_id=batch_id)
+                self._event("accept", rollout.lease_id, batch_id)
                 batch.append(rollout)
                 admitted[batch_id] += 1
                 if batch_id == self._policy_step:
