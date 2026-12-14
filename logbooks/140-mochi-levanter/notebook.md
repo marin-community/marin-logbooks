@@ -524,3 +524,191 @@ or additional idle time raise the generation rate needed. The three-minute
 window includes no accounting of loss masks, policy age or admission.
 Measure sustained serving separately at 85 and 128 clients using two
 proposals, then validate actual learner duty in the training loop.
+
+## 2026-12-14 09:51 UTC · Faster two-step run, lower final score
+
+Keep speculative decoding opt-in for online training. Four DSpark
+proposals accompanied 21.15% higher trained tokens/s over two steps
+outside evaluation. The final equal-family score was **16.04 points
+lower** than in the earlier plain run. We cannot attribute the score
+difference to the sampler or to training from this pair.
+
+Both runs succeeded with 48 learner and 16 inference GB200s. Compare
+`mochi-integration-smoke-1214-01` on
+[d8cb19a874](https://github.com/marin-community/marin/commit/d8cb19a8741535ec953e8b79384579971f360dba)
+with `mochi-integration-dspark-1214-01` on
+[be5c52f7a2](https://github.com/marin-community/marin/commit/be5c52f7a299214b5258ec5cdf2a2f6ecf7071b1).
+The resolved recipes differ only in speculative decoding after excluding
+names, IDs and storage locations. Both use seed 20261020 and synchronous
+batches of 256 sequences. The second uses the frozen two-layer draft
+and four proposals. The [source revisions differ](https://github.com/marin-community/marin/compare/d8cb19a874...be5c52f7a2)
+in optimizer configuration handling, replay, checkpointing and publication,
+among other changes. These were separate online trajectories.
+
+### Paired Eval Lite comparison
+
+Each cell covers the same 100 tasks, matched by ID, digest and family.
+One verified answer per task gave binary scores. Family rows show passes.
+Average each family's pass rate with weight 1/5. Relative gain is the
+change with DSpark minus the change with plain decoding.
+
+| Family | Tasks | Plain 0 → 2 | DSpark 0 → 2 | Relative gain (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| Agents | 11 | 5 → 7 | 6 → 2 | −54.55 |
+| Competitive coding | 18 | 16 → 16 | 16 → 15 | −5.56 |
+| General | 17 | 12 → 13 | 13 → 13 | −5.88 |
+| Scientific reasoning | 35 | 34 → 35 | 34 → 34 | −2.86 |
+| Structural | 19 | 17 → 16 | 15 → 11 | −15.79 |
+| All tasks | 100 | 84 → 87 | 84 → 75 | −12.00 |
+| Equal-family score | | 78.31% → 82.64% | 79.20% → 66.60% | −16.93 |
+
+At step 0, DSpark scored higher on five tasks, lower on five and tied
+on 90. At step 2 the counts were 4, 16 and 80. Gains were higher on
+5 tasks, lower on 14 and tied on 81. Agents and structural tasks together
+accounted for −14.07 points of the equal-family relative gain.
+
+| Difference in percentage points | Estimate | Paired 95% task interval |
+| --- | ---: | ---: |
+| Initial, DSpark minus plain | +0.89 | −8.27 to +10.03 |
+| Final, DSpark minus plain | −16.04 | −26.34 to −5.27 |
+| Plain gain | +4.33 | −4.25 to +13.19 |
+| DSpark gain | −12.59 | −22.22 to −2.85 |
+| Relative gain, equal families | −16.93 | −32.46 to −1.28 |
+| Relative gain, equal tasks | −12.00 | −23.00 to −1.00 |
+
+Use 10,000 paired bootstrap draws within families, retaining each family's
+size and all four scores together per sampled task. Sort families by name
+and tasks by SHA-256 of Python's default JSON encoding of
+`[task_id, task_digest, family]`. Draw one index array of shape
+`(10000, family_size)` per family with NumPy's `default_rng(20261214)`.
+Use percentiles 2.5 and 97.5 of the resulting contrasts. The intervals
+describe task resampling conditional on these answers. They omit seed,
+run, decoding and training variance. There is one run per arm and one
+answer per task per endpoint. Family findings are exploratory.
+
+### Finish reasons and scoring
+
+Join the evaluation summaries to the matching rollout attempts by rollout
+ID or task within the evaluation step. Each had one matching finish,
+zero retries and no reported answer error. The first three columns of
+results show passes over answers by recorded finish reason. Lengths are
+the evaluation response token counts.
+
+| Arm / step | stop | tool_calls | length | Mean | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Plain 0 | 79/87 | 5/9 | 0/4 | 2,173 | 916 | 8,837 |
+| Plain 2 | 80/86 | 7/11 | 0/3 | 2,377 | 1,178.5 | 11,426 |
+| DSpark 0 | 78/85 | 6/10 | 0/5 | 2,327 | 1,218.5 | 9,608 |
+| DSpark 2 | 73/83 | 2/9 | 0/8 | 3,064 | 1,078.5 | 16,384 |
+
+Every length stop reached 16,384 tokens and scored zero. The only
+`submission_failure` among 400 records was an initial DSpark coding
+answer that reached this limit. The task scored zero in all four cells.
+Removing it gives a relative gain of −16.99 points. All 200 final answers
+were graded. No final submission failure explains the difference.
+
+Of 16 paired losses at step 2, five ended at the length cap with DSpark.
+Five pairs ended in `stop` on both sides, four in `tool_calls` on both
+sides and two changed from `tool_calls` to `stop`. No agent task hit
+the cap. Four of 19 final DSpark structural responses capped versus two
+with plain decoding. Excluding every task that capped in any cell leaves
+89 tasks and a relative gain of −11.98 points. This post-hoc restriction
+selects on model behavior and only describes the retained tasks.
+
+### Training and timing checks
+
+Both runs applied one update per step, reported 100% route replay coverage and
+recorded zero sentinel routes, dropped assignments, stale tokens or
+rejected groups. The maximum policy age was zero. Policy and Adam learning
+rates were 0.00001 and about 0.00000230769 throughout. All loss tokens
+had finite staleness-zero mismatch statistics. No correction weight was
+masked. The table reports the rollout versus learner mismatch metrics
+and the fraction of truncated importance weights in parts per million.
+
+| Arm / step | Gradient norm | K3 KL | Mean absolute log ratio | ESS fraction | Mean weight | Truncated ppm |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Plain 1 | 0.13359 | 0.000748 | 0.01286 | 0.99851 | 0.999992 | 13.55 |
+| Plain 2 | 0.08884 | 0.000673 | 0.01165 | 0.99865 | 1.000026 | 7.99 |
+| DSpark 1 | 0.13363 | 0.000739 | 0.01271 | 0.99852 | 1.000033 | 11.14 |
+| DSpark 2 | 0.06367 | 0.000702 | 0.01202 | 0.99859 | 1.000044 | 5.43 |
+
+For each run separately, sum `timing/step` over steps 1 and 2, subtract
+`timing/step_wall/evaluation` and divide the total trained loss tokens by
+that duration. This includes both compilations. It excludes startup, initial
+evaluation, gaps outside the two steps and shutdown. No common wall-clock
+origin is assumed. Durations are seconds.
+
+| Arm | Step sum | Evaluation | Remaining | Trained tokens | Tokens/s | Buffer wait | Compile | Update | Full sync |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Plain | 1,507.73 | 386.97 | 1,120.76 | 3,169,735 | 2,828 | 999.45 | 60.66 | 47.99 | 6.85 |
+| DSpark 4 | 1,217.06 | 290.56 | 926.50 | 3,174,562 | 3,426 | 782.16 | 83.92 | 48.34 | 6.36 |
+
+Wait time was 217.29 seconds shorter and compilation 23.26 seconds longer
+with DSpark. Of 512 consumed training sequences per arm, 149 plain and
+145 DSpark sequences stopped for length. The speed comparison covers
+these two cold steps. It cannot establish steady-state speed or equivalent
+policy updates. A replay hit confirms availability. It leaves open whether every
+accepted or corrected token used the intended expert IDs and log
+probabilities. Before adoption, compare both decoders on identical frozen
+policy states with repeated seeds. Separate that from replicated training
+on a common source revision evaluated with a common decoder.
+
+## 2026-12-14 09:53 UTC · Small modeled benefit from a second draft choice
+
+Defer a tree verifier for this workload. The best single sibling on the
+observed four-token chain raised expected yield by 2.70% per round.
+At two proposals, two root choices lost to a two-token chain. Neither
+estimate predicts end-to-end throughput.
+
+Both `mochi-decode-tree-1214-01` and `decode-tree-tp1ds4-01` succeeded.
+Use the [observer and reducer](https://github.com/marin-community/marin-logbooks/blob/5135409680248db048ceef9665a9cf43576b1517/logbooks/140-mochi-levanter/README.md#estimate-the-value-of-a-second-draft-choice)
+and the original tree source digest from 09:25. The 684,645-token panel
+produced 349,078 draft calls. The worker sampled with a random offset per batch and a
+stride of 64 local verifier rows. The analysis kept 5,540 eligible rounds
+across 16 prompt groups and 16 ranks. It skipped 53 outside-panel samples,
+two prefills or partial rows and six rows near the response limit. Local
+decoding concurrency ranged from one to ten, with 74.8% of eligible rounds
+at four or fewer requests. All 32 greedy probes matched the reference
+choice. Use the separate uninstrumented sweep for speed.
+
+The sampled rounds emitted 1.967 tokens on average including the target
+token. Counts accepting zero through four proposals were 2,245, 1,941,
+835, 329 and 190. At the first rejection, estimate the expected recovery
+from the overlap of the normalized target residual and the draft after
+excluding the rejected token. Subtract the accepted chain positions
+forgone by each alternative. The paired intervals resample whole prompt
+groups 4,000 times.
+
+| Alternative | Reference chain | Extra tokens per round | 95% group interval |
+| --- | ---: | ---: | ---: |
+| Replace position 4 with a sibling at depth 1 | 4 | +0.0531 | +0.0302 to +0.0687 |
+| Sibling at depth 2 instead | 4 | +0.0221 | +0.0050 to +0.0315 |
+| Sibling at depth 3 instead | 4 | −0.0056 | −0.0176 to +0.0016 |
+| Two root choices | 2 | −0.1570 | −0.2092 to −0.1167 |
+| Two-token chain plus siblings at both depths | 4 | +0.0158 | −0.0280 to +0.0446 |
+
+The best point estimate breaks even at 1.027 times the original
+four-proposal round cost, holding everything else fixed. These estimates
+reuse prefixes reached by the original chain. The worker did not execute
+alternative branches or measure extra verification, state management
+or communication costs.
+
+### Draft temperature sensitivity
+
+Keep the target temperature at 0.7. Compare observed conditional acceptance
+with the overlap of target and draft probabilities on each reached prefix.
+The multiplier scales draft temperature only. Support is the target
+probability mass where the draft logits are finite. Figures are percentages.
+
+| Depth | Reached | Observed | Support | ×0.6 | ×0.8 | ×1.0 | ×1.2 | ×1.5 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 5,540 | 59.48 | 96.41 | 60.34 | 60.03 | 59.28 | 57.92 | 54.12 |
+| 2 | 3,295 | 41.09 | 97.22 | 42.65 | 42.35 | 41.61 | 40.25 | 36.55 |
+| 3 | 1,354 | 38.33 | 97.14 | 40.64 | 40.23 | 39.34 | 37.77 | 33.67 |
+| 4 | 519 | 36.61 | 97.04 | 36.15 | 35.30 | 34.10 | 32.44 | 28.56 |
+
+The ×0.6 multiplier had the highest estimated overlap of those tested.
+At the root the change was +1.06 percentage points (paired group interval
++0.79 to +1.42). This is a hypothesis about proposal quality on existing
+prefixes. A real test would have to sample and verify with exactly the
+same modified draft probabilities. No temperature changed in this run.
