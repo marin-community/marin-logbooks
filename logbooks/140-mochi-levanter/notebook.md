@@ -1826,3 +1826,96 @@ checks and targeted HTTP loopback up to 16,384 output tokens and rejected
 11 malformed payloads. This is a protocol record only. The test covers
 response structure, excluding numerical equivalence, Ray transport,
 training and eligibility for online use.
+
+## 2026-12-14 13:22 UTC · Generation accounting and evaluation drain
+
+**Including rollout drain changes the observed warm duty materially.**
+The [control](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-parity-levanter-3rack-pipelined-20-1213-01)
+and [top-8 score centering](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-parity-levanter-3rack-sc8-20-1213-01)
+runs each used 64 learner and 128 inference GB200s. The
+[counter analysis](https://github.com/marin-community/marin-logbooks/blob/d644eb7c2dfa6dd6a949b7e15f2e00b37a558177/logbooks/140-mochi-levanter/generation_balance.py)
+and [reproduction](https://github.com/marin-community/marin-logbooks/blob/d644eb7c2dfa6dd6a949b7e15f2e00b37a558177/logbooks/140-mochi-levanter/README.md#reconcile-generation-and-evaluation-drain)
+read the same attempts as the [earlier timing comparison](https://github.com/marin-community/marin-logbooks/blob/d644eb7c2dfa6dd6a949b7e15f2e00b37a558177/logbooks/140-mochi-levanter/notebook.md#2026-12-14-0904-utc--score-centering-after-20-updates).
+Fresh FineStore and regional Finelog reads matched the saved extracts
+on both arms. Twelve altered inputs per arm were rejected, including
+resets, missing steps and inconsistent execution IDs.
+
+### Warm learner time over updates 2–20
+
+Use summed `policy/update_seconds` over each wall denominator. The first
+row retains our historical convention of removing all in-step evaluation.
+The second restores only `timing/eval_drain` at 10 and 20. The final row
+uses full `timing/step`, which already includes the drain. Startup,
+initial evaluation, update one, inter-step gaps and teardown remain out.
+Rates use 25,971,596 and 26,232,949 warm trained tokens, respectively.
+
+| Included time | Control seconds | Duty | Trained tokens/s | Top-8 seconds | Duty | Trained tokens/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exclude evaluation | 2,139.79 | 12.55% | 12,137 | 2,254.24 | 11.90% | 11,637 |
+| Restore drain only | 2,892.81 | 9.28% | 8,978 | 3,079.09 | 8.71% | 8,520 |
+| All in-step time | 3,607.57 | 7.44% | 7,199 | 3,793.80 | 7.07% | 6,915 |
+
+Update time totaled 268.555 and 268.197 seconds. The two drains took
+375.41 and 377.61 seconds for control, 419.14 and 405.72 for top-8,
+or 51.30% and 53.58% of recorded evaluation time. These are accounting
+choices on the same executions. They do not measure the counterfactual
+cost of changing evaluation frequency.
+
+### Full-attempt output including update one
+
+Finelog `telemetry_v1.marinskyrl` on `cw-us-east-08a` had one execution
+and 128 distinct vLLM reporter IDs per attempt for each of three
+cumulative counters. There were no observed resets. For each series,
+add its first observed value to subsequent increments. Summing the
+snapshots themselves would count tokens many times. The last observed
+value can miss later emissions.
+
+| Count | Control | Top-8 |
+| --- | ---: | ---: |
+| Initial generation count | 110 | 4,169 |
+| Subsequent increase | 32,722,161 | 32,840,630 |
+| Observed generation | 32,722,271 | 32,844,799 |
+| Evaluation response tokens at 0, 10, 20 | 749,500 | 735,858 |
+| Observed generation less evaluation | 31,972,771 | 32,108,941 |
+| Trained loss tokens at 1–20 | 27,890,137 | 28,084,321 |
+| Unmatched difference | 4,082,634 | 4,024,620 |
+| Trained share after evaluation subtraction | 87.23% | 87.47% |
+
+All 20 updates per run had 256 one-turn tasks with matching rollout
+and trained counts. Each evaluation had 100 known stops and no unknown
+stops. Completed-request counters separately reported 32,689,645 and
+32,795,832 tokens over 6,202 and 6,201 completions. Those totals differ
+from emission counters. We cannot assign the unmatched balance to
+specific requests, retries, policy ages or other causes.
+
+### After the final training sync
+
+Use the finish of the step-20 `weight_sync` phase in the same execution,
+after the training phase. Start 15 seconds later and stop 15 seconds
+before that finish time plus the measured final drain duration. This
+is a conservative interior interval based on the sync timestamp,
+not a directly timestamped drain boundary. Sum each reporter's last
+minus first generation snapshot *inside* this interval. Do not credit
+its first value again.
+
+| Arm | Sync finish (Unix ms) | Interval [start, end) in Unix ms | Increasing reporters | Additional observed tokens |
+| --- | ---: | --- | ---: | ---: |
+| Control | 1797230248426 | [1797230263426, 1797230611040) | 104 / 128 | 1,911,729 |
+| Top-8 | 1797237695638 | [1797237710638, 1797238086354) | 103 / 128 | 1,812,290 |
+
+Samples arrive at different times across reporters and may lag production.
+Output actually generated after update 20 cannot train another update
+in these attempts. The observed changes are already inside the attempt
+totals. They are neither an additional charge nor an exact waste estimate.
+
+The [frozen full-batch policy](https://github.com/marin-community/marin-logbooks/blob/7ff14c68266c911ce0313e35825d8a807ded965c/vendor/skyrl/skyrl-train/skyrl_train/rollouts/buffer.py#L525-L529)
+permits leases from the current step through three steps ahead, including
+batch IDs 20–23 at step 20, subject to available capacity. The
+[trainer stops publishing after 20](https://github.com/marin-community/marin-logbooks/blob/7ff14c68266c911ce0313e35825d8a807ded965c/vendor/skyrl/skyrl-train/skyrl_train/trainer.py#L1378-L1380).
+Its [evaluation session](https://github.com/marin-community/marin-logbooks/blob/7ff14c68266c911ce0313e35825d8a807ded965c/vendor/skyrl/skyrl-train/skyrl_train/trainer.py#L1676-L1686)
+[pauses dispatch and waits for submitted groups](https://github.com/marin-community/marin-logbooks/blob/7ff14c68266c911ce0313e35825d8a807ded965c/vendor/skyrl/skyrl-train/skyrl_train/rollouts/context.py#L301-L305)
+before evaluating. This is a possible explanation for outstanding work.
+The aggregates cannot establish which batches were leased or the effect
+of a scheduling change. These three files matched both
+[measured source manifests](https://github.com/marin-community/marin-logbooks/blob/d644eb7c2dfa6dd6a949b7e15f2e00b37a558177/logbooks/140-mochi-levanter/notebook.md#source-identities)
+byte for byte. The 20-update balances do not predict a longer run.
