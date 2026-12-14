@@ -1,0 +1,99 @@
+{
+  "attempt": "a751a2c95edb",
+  "commit": "1fd4a03b05324ec89129549fbf014b2e",
+  "counts": [
+    [
+      "goedel",
+      "submission_failure",
+      "length",
+      "",
+      "",
+      "",
+      "",
+      65
+    ],
+    [
+      "goedel",
+      "submission_failure",
+      "stop",
+      "",
+      "",
+      "",
+      "",
+      1
+    ],
+    [
+      "goedel",
+      "unavailable",
+      "error",
+      "infrastructure",
+      "TaskMachineError",
+      "MachineStartupRefused",
+      "grade",
+      78
+    ],
+    [
+      "if_calendar",
+      "graded",
+      "stop",
+      "",
+      "",
+      "",
+      "",
+      120
+    ],
+    [
+      "ifeval",
+      "graded",
+      "stop",
+      "",
+      "",
+      "",
+      "",
+      120
+    ],
+    [
+      "polaris",
+      "graded",
+      "stop",
+      "",
+      "",
+      "",
+      "",
+      168
+    ],
+    [
+      "reasoning_gym",
+      "graded",
+      "stop",
+      "",
+      "",
+      "",
+      "",
+      120
+    ],
+    [
+      "stem_mcqa_rima",
+      "graded",
+      "stop",
+      "",
+      "",
+      "",
+      "",
+      96
+    ]
+  ],
+  "fields": [
+    "family",
+    "status",
+    "stop",
+    "category",
+    "exception",
+    "cause",
+    "operation",
+    "responses"
+  ],
+  "responses": 768,
+  "retries_of_consumed": {},
+  "through_update": 3
+}

@@ -63,6 +63,7 @@ class Lease:
     positions: int = 0
     timing: list | None = None
     facts: dict | None = None
+    outcomes: list | None = None
     accepted: int | None = None
     disposition: str | None = None
     left: float | None = None
@@ -104,7 +105,10 @@ def audit_events(snapshots: list, quotas: dict, window: int, limit: int):
             group = leases[key]
             if kind == "commit":
                 assert group.commit is None
-                group.uid, group.positions, group.timing, group.facts = args
+                group.uid, group.positions, group.timing, *details, group.facts = args
+                if details:
+                    (group.outcomes,) = details
+                    assert len(group.outcomes) == SAMPLES and all(len(r) == 4 for r in group.outcomes)
                 group.commit = time
                 # A stale UID returns to the front of its own family's queue. Cross-check against the
                 # trainer's exhausted-retry count. Count only retries that eventually committed.
@@ -156,11 +160,24 @@ def response_records(snapshot, groups, step):
             lease_age=step - lease.version,
             length=row["length"],
             reward=facts["reward"][index],
-            graded=facts["graded"][index],
+            attempted=facts["graded"][index],
+            outcome=lease.outcomes[index] if lease.outcomes else None,
             stamps=facts["stamped"][index],
             bins=bins,
         )
     assert seen == {uid: SAMPLES for uid in groups}
+
+
+def outcomes(rows):
+    """The training grader counts some failed attempts as non-skipped. Check actual verdicts separately."""
+    present = [r for r in rows if r is not None]
+    return {
+        "known": len(present),
+        **{
+            key: Counter(r[i] or "none" for r in present)
+            for i, key in enumerate(("grade", "verifier", "stop", "exception"))
+        },
+    }
 
 
 def training_summary(rows):
@@ -180,7 +197,8 @@ def training_summary(rows):
     lengths = [r["length"] for r in rows]
     return dict(
         responses=len(rows),
-        graded=sum(r["graded"] for r in rows),
+        non_skipped=sum(r["attempted"] for r in rows),
+        outcomes=outcomes(r["outcome"] for r in rows),
         reward_sum=sum(r["reward"] for r in rows),
         response_positions=sum(lengths),
         masked_positions=sum(lengths) - n,
@@ -216,7 +234,8 @@ def group_summary(groups):
             response_seconds=sum(end - start for g in part for start, end, _ in g.timing or ()),
             known_loss_groups=len(valid),
             eligible_loss_tokens=sum(sum(g.facts["loss"]) for g in valid),
-            ungraded=sum(not x for g in valid for x in g.facts["graded"]),
+            skipped=sum(not x for g in valid for x in g.facts["graded"]),
+            outcomes=outcomes(r for g in part for r in g.outcomes or ()),
             nonuniform_rewards=sum(len(set(g.facts["reward"])) > 1 for g in valid),
             committed_retries=sum(g.retry for g in part),
             internal_retries=sum(r for g in part for _, _, r in g.timing or ()),
@@ -323,6 +342,8 @@ def update(step, metrics, rows, receivers, group_map, published):
         verify=stats["timing/verify_seconds"],
         install=stats["timing/expert_block_sync/install_seconds"],
         compile=stats.get("policy/compile_seconds"),
+        grade_counts={k.split("/")[-1]: int(v) for k, v in stats.items() if k.startswith("generate/outcome/")},
+        outcomes=outcomes(r["outcome"] for r in rows),
         gradient=stats["policy/raw_grad_norm"],
         loss=stats["policy/loss"],
         reward=stats.get("reward/avg_raw_reward"),
@@ -330,6 +351,7 @@ def update(step, metrics, rows, receivers, group_map, published):
         family_wait=lag,
         exhausted=stats.get("async/stale_retries_exhausted", 0),
         memory={k: v for k, v in stats.items() if k.startswith("policy/") and "peak" in k},
+        scored_fraction=stats.get("reward/verifier_score_coverage"),
         running=stats.get("vllm/median_running_reqs"),
         waiting=stats.get("vllm/median_waiting_reqs"),
     )

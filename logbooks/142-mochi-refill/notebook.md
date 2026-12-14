@@ -142,3 +142,20 @@ for mix in six seven; do
   python "$L/replay.py" "$TRACE" --mix "$mix" --extend-goedel --seeds 3 > "$TRACE/ext-$mix.jsonl"
 done
 ```
+
+### 2026-12-14 16:01 UTC — Goedel needs an image grader even without tools
+
+**Exclude the two running screens from the decision.** The single-turn recipe left out the image sandbox. The Goedel grader tried Docker, which is unavailable on these workers. This changes rewards, masking and completion times. Both [group](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-group-1214b) and [completion](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-completion-1214b) logged the same failure.
+
+In [updates 1–3 of group refill](evidence/no-image.json), all 78 Goedel responses that needed a grader machine failed to start it. The other 66 were submission failures, 65 at the length limit. The five other families had 624 graded answers out of 624. The learner still took three steps and verified each publication. On update 1 the six Goedel prompts supplied 688,128 of 847,738 loss tokens and **zero** tokens with nonzero advantage. The learner waited 1,012 seconds for that batch. Every other family had enough work after 140 seconds.
+
+SkyRL's `graded_row_indices` excludes skipped rows but includes `unavailable`. To reproduce the counts, [join the outcomes](outcomes.py) with the group leases that actually trained. Use the restricted launch receipt and scheduling trace directory from attempt `a751a2c95edb`. The [trace](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/buffer.py) now includes the grade status, verifier status, stop reason and exception category for every committed response. The [reader](measure.py) reports unknown outcomes for earlier traces. The recording adds no verifier calls.
+
+[63e8d19](https://github.com/marin-community/marin-logbooks/tree/63e8d19ae716829b78342a319085b9154bed498f) enables the same image deployment as Big Mochi. For a new group screen I rendered a launch with the same settings and version `2026.12.14.91415`. I ran [one empty submission](check_lean.py) against the first pinned Goedel task in the SkyRL CPU environment, with the RL Daytona credential mounted. The verifier requested 2 CPUs, 4 GiB of memory and 10 GiB of disk. It returned `graded` and reward 0 in 18.94 seconds, including setup and cleanup. This checks one machine. Check grading under load again in each arm. Keep all three comparisons matched, including the eight-batch dispatch window and the seven-day output prefix.
+
+```bash
+python "$L/outcomes.py" "$LAUNCH" "$TRACE" 3 --commit 1fd4a03b05324ec89129549fbf014b2e
+python "$L/check_lean.py" "$NEW_RENDERED_LAUNCH"
+```
+
+Cumulative usage through 16:00 UTC was 296.6 allocated GB200-hours including learner replay and failed starts. The two incomplete screens account for 278.7. Allow roughly another 500–700 GB200-hours beyond the original forecast for the two retries.

@@ -754,6 +754,8 @@ class RolloutBuffer:
             facts = verdict.row_facts
             self._event(
                 "commit", lease_id, verdict.uid, verdict.work.generated_token_count, verdict.timing,
+                [(r.grade_status, r.verifier_status, r.stop_reason, r.exception_type)
+                 for r in verdict.trajectory_summaries],
                 None if facts is None else dict(loss=facts.loss_tokens.tolist(), response=facts.response_len.tolist(),
                                               graded=[bool(g) for g in facts.graded],
                                               stamped=[int(n) for n in facts.stamped_loss_tokens],

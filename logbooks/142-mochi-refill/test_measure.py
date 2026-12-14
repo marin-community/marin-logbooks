@@ -16,7 +16,7 @@ def test_age_and_loss_are_weighted_by_tokens():
         ("published", 0, 1),
         ("lease", 0, 1, "a", "f", 1),
         ("lease", 0, 1, "b", "f", 2),
-        ("commit", 2, 1, "a", "x", 24, times, facts),
+        ("commit", 2, 1, "a", "x", 24, times, [("graded", "verified", "stop", None)] * 8, facts),
         ("accept", 2, 1, "a", 2),
         ("published", 3, 2),
         ("dispose", 4, 2, "a", "consumed", 2),
@@ -28,6 +28,7 @@ def test_age_and_loss_are_weighted_by_tokens():
     report = stratify(leases, rows)
     assert report["all"]["groups"]["statuses"]["active"]["groups"] == 1
     assert report["f"]["groups"]["commit_to_use_s"]["p50"] == 2
+    assert report["f"]["trained"]["outcomes"]["grade"] == {"graded": 8}
     assert report["all"]["trained"]["loss_tokens"] == 24
     assert report["all"]["trained"]["clip_fraction"] == 1 / 3
     assert report["f/1-1024"]["trained"]["by_age"][1]["n"] == 16
