@@ -226,3 +226,35 @@ but the result falls short of the 20% threshold. Keep TP1 as the default.
 Finish the four-proposal DSpark comparisons before considering other
 proposal counts or expert-parallel layouts. The remaining decision depends
 on sustained trained tokens per GPU-hour and learning.
+
+## 2026-12-14 08:10 UTC · Learner duty and interim score centering
+
+The 64+128 pipelined control spent 268.55 seconds on synchronized
+learner updates in 2,139.79 seconds of warm step time excluding evaluation.
+That is **12.55% update duty**. Sum `policy/update_seconds` across steps 2–20.
+Each value uses the slowest rank after the update barrier. The broader
+`timing/train_critic_and_policy` includes packing, dispatch and compilation
+and totals 306.86 seconds (14.34%). Neither timer measures GPU utilization.
+
+Including 1,467.78 seconds for evaluation and an estimated 19.16 seconds
+between steps gives 7.40% update duty. Estimate gaps from successive
+rollout-wait start times minus the earlier step duration. Exclude startup,
+the initial evaluation, update 1, its following gap and teardown. Four
+waits account for about 1,595 of 1,685 seconds spent admitting rollouts.
+Profile these tails before attributing the delay to weight publication,
+which took 95.01 seconds across the 19 updates.
+
+The next target is **50% update duty on 64 learner and 192 inference GB200s**
+without a material regression in learner speed. This is a proposed four-rack
+test. All duty measurements here used 128 inference GPUs. For scale, at
+the control's observed update and other costs, 50% duty would allow about
+63 seconds of waiting across 19 steps including gaps and excluding evaluation.
+
+The interim top-8 run used seed 20261020 and the same pipeline settings.
+Through steps 2–9, top-8 trained 10,495,599 loss tokens in 1,021.07 seconds
+(10,279/s, 11.27% update duty). The control trained 10,812,505 in 996.83
+seconds (10,847/s, 11.46%). Top-8 requested eight candidate log probabilities
+and recorded zero rejections for missing candidates. Its initial equal-family
+score was 71.25%, 2.43 points below the control with 14 changed grades.
+The snapshot predates a common post-update evaluation. Defer conclusions
+about learning.
