@@ -71,8 +71,6 @@ STEPS = 240
 PIVOT_COMPONENT = "pivot/teacher-trajectories"
 # 7,154 documents, 121,396,524 tokens with the 2026.09.18 SFT tokenizer; they pack into about 488 sequences.
 PIVOT_URL = "s3://marin-us-east-02a/experiments/pivot-sft/2026-12-04/pivot.jsonl"
-# Mixture weights are normalized and truncated to whole counts per block, with the remainder given to the
-# largest component. This offset keeps every other component's product just above its whole count.
 
 
 class Arm(StrEnum):
