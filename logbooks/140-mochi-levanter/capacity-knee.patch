@@ -1,0 +1,568 @@
+diff --git a/logbooks/140-mochi-levanter/capacity_plan.py b/logbooks/140-mochi-levanter/capacity_plan.py
+index 0905810..f550cf0 100644
+--- a/logbooks/140-mochi-levanter/capacity_plan.py
++++ b/logbooks/140-mochi-levanter/capacity_plan.py
+@@ -7,13 +7,18 @@ from dataclasses import dataclass
+
+ ARMS = ("tp1", "tp1ds2")
+ WINDOWS = {"85": (85,), "128": (128,), "192": (192,), "both": (85, 128)}
++KNEE_WINDOWS = {"192-knee": (192,), "256": (256,), "384": (384,), "512": (512,)}
++WINDOWS.update(KNEE_WINDOWS)
+ PARENT_CAP = 1660
++KNEE_PARENT_CAP = 3000
+ # Deadline starts at Python parent entry. Reserve time for parent setup and post-worker cleanup.
+-MEASUREMENT_BUDGET = PARENT_CAP - 170
+-DRAIN_RESERVE = 420
+ SETTLE_RESERVE = 35
+
+
++def measurement_budget(window):
++    return (KNEE_PARENT_CAP if window in KNEE_WINDOWS else PARENT_CAP) - 170
++
++
+ @dataclass(frozen=True)
+ class Schedule:
+     """All timestamps here use the worker's monotonic clock."""
+@@ -23,10 +28,10 @@ class Schedule:
+     finish_measurement: float
+
+     @classmethod
+-    def from_remaining(cls, now, remaining):
+-        end = now + min(MEASUREMENT_BUDGET, remaining)
++    def from_remaining(cls, now, remaining, window=None):
++        end = now + min(measurement_budget(window), remaining)
+         drain = end - SETTLE_RESERVE
+-        stop = drain - DRAIN_RESERVE
++        stop = drain - (950 if window in KNEE_WINDOWS else 420)
+         if stop <= now:
+             raise TimeoutError("Insufficient time for a complete measurement and drain")
+         return cls(stop, drain, end)
+diff --git a/logbooks/140-mochi-levanter/capacity_report.py b/logbooks/140-mochi-levanter/capacity_report.py
+index 7944d67..2347c61 100644
+--- a/logbooks/140-mochi-levanter/capacity_report.py
++++ b/logbooks/140-mochi-levanter/capacity_report.py
+@@ -9,6 +9,7 @@ import math
+ from itertools import pairwise
+ from pathlib import Path
+
++from .capacity_plan import KNEE_WINDOWS
+ from .length_budget import PANEL
+
+ # Archive control, warm updates 2 through 20, excluding evaluation.
+@@ -62,8 +63,11 @@ def check_interval(stats, start, end):
+ def examine(report):
+     """Check one engine's fixed-tape run from lead-in through drain."""
+     arm = report["arm"]
+-    n = int(report["window"])
+-    if n not in (85, 128, 192) or arm not in ("tp1", "tp1ds2"):
++    knee = report["window"] in KNEE_WINDOWS
++    if knee and report.get("status") != "complete":
++        raise ValueError("Incomplete two-window receipt")
++    n = KNEE_WINDOWS[report["window"]][0] if knee else int(report["window"])
++    if (not knee and n not in (85, 128, 192)) or arm not in ("tp1", "tp1ds2"):
+         raise ValueError("Expected a single capacity window")
+     if (report["panel"], report["order_sha256"], report["order_seed"], report["http_seed"]) != (
+         PANEL,
+@@ -140,6 +144,29 @@ def examine(report):
+     ):
+         raise ValueError("Lead-in or full-run timing disagreement")
+
++    if knee:
++        early = report["early"]
++        first = early["timeline"]
++        if (
++            report["checked_actions"] != complete["generated"]
++            or report["verified_requests"] != complete["starts"]
++            or report["capture"] != "processed_logprobs_0_full_routes"
++            or early["concurrency"] != n
++            or early["warm"]["generated"] < 684645
++            or early["warm"]["seconds"] < 120
++            or early["sustained"]["generated"] < 684645
++            or early["warm"]["seconds"] + early["sustained"]["seconds"] > warm["seconds"]
++            or first[-1]["generated"] > timeline[0]["generated"]
++            or any(t["carry_in"] for t in timeline)
++            or any(t["issued"] - t["completed"] != n or sum(t["active_bins"]) != n for t in first)
++        ):
++            raise ValueError("Incomplete capture, early window or cohort turnover")
++        check_interval(early["sustained"], first[0], first[-1])
++        if len(early["blocks"]) != 4:
++            raise ValueError("Incomplete early blocks")
++        for (a, b), block in zip(pairwise(early["boundaries"]), early["blocks"], strict=True):
++            check_interval(block, first[a], first[b])
++
+     def average(read):
+         return (
+             sum((b["elapsed"] - a["elapsed"]) * (read(a) + read(b)) / 2 for a, b in pairwise(timeline))
+@@ -161,6 +188,16 @@ def examine(report):
+         raise ValueError("Partial responses do not reconcile")
+     return dict(
+         clients=n,
++        **(
++            dict(
++                early_rate=early["sustained"]["output_per_second"],
++                early_cap_fraction=early["gauges"]["response_length_bins"][-1]["mean"] / n,
++                early_pending=[first[0]["carry_in"], first[-1]["carry_in"]],
++                late_cap_edges=[timeline[0]["active_bins"][-1] / n, timeline[-1]["active_bins"][-1] / n],
++            )
++            if knee
++            else {}
++        ),
+         rate=rate,
+         per_client=rate / n,
+         warm_seconds=warm["seconds"],
+@@ -187,7 +224,9 @@ def compare(receipts):
+     """Project matched and nearly matched total client counts at eight and twelve replicas."""
+     if len({r["arm"] for r in receipts}) != 1:
+         raise ValueError("Use one decoder arm")
+-    windows = {int(r["window"]): examine(r) for r in receipts}
++    if len({r["window"] in KNEE_WINDOWS for r in receipts}) > 1:
++        raise ValueError("Compare the same observation window")
++    windows = {row["clients"]: row for row in map(examine, receipts)}
+     if len(windows) != len(receipts):
+         raise ValueError("Duplicate client window")
+     ratios = {}
+diff --git a/logbooks/140-mochi-levanter/capacity_worker.py b/logbooks/140-mochi-levanter/capacity_worker.py
+index 3adc6a1..8cbc7c6 100644
+--- a/logbooks/140-mochi-levanter/capacity_worker.py
++++ b/logbooks/140-mochi-levanter/capacity_worker.py
+@@ -28,7 +28,7 @@ from .capacity_metrics import (
+     parse,
+     summarize_arm,
+ )
+-from .capacity_plan import ARMS, WINDOWS, Schedule
++from .capacity_plan import ARMS, KNEE_WINDOWS, WINDOWS, Schedule
+ from .decode_worker import ENDPOINT, compare, save
+
+ ORDER_SEED = 20261214
+@@ -36,6 +36,7 @@ HTTP_SEED = 3000
+ CADENCE = 2.0
+ MIN_LEAD = 120
+ MAX_ADMISSIONS = 1024
++KNEE_MAX_ADMISSIONS = 4096
+ LENGTH_BOUNDS = (2048, 8192, 16384)
+
+
+@@ -99,6 +100,7 @@ async def request(client, prompt, length, seed, probe=False):
+ class Load:
+     work: list
+     arm: str
++    admission_limit: int = MAX_ADMISSIONS
+     sent: int = 0
+     done: int = 0
+     output: int = 0
+@@ -114,7 +116,7 @@ class Load:
+
+     async def slot(self, client):
+         while not self.draining:
+-            if self.sent >= MAX_ADMISSIONS:
++            if self.sent >= self.admission_limit:
+                 raise RuntimeError("Admission budget exhausted")
+             i = self.sent
+             self.sent += 1
+@@ -188,16 +190,37 @@ async def warmup(client, work, load, alive, reference):
+     return audit, baseline
+
+
+-async def plateau(client, load, start, concurrency, alive, cadence, min_lead):
++def session_options(window):
++    """Leave connections for counter scrapes even when all client slots are occupied."""
++    return dict(
++        connector=aiohttp.TCPConnector(limit=max(224, max(WINDOWS[window]) + 32)),
++        timeout=aiohttp.ClientTimeout(total=1800 if window in KNEE_WINDOWS else 850),
++    )
++
++
++async def plateau(client, load, start, concurrency, alive, cadence, min_lead, *, cohort=0, resume=None, gap=None):
+     samples = []
+     edges = []
+-    previous = start
++    previous = start if resume is None else resume
+     while True:
+         await asyncio.sleep(max(0.0, previous.ts + cadence - time.monotonic()))
+         alive()
+-        current = await load.snapshot(client, start.http_sent)
++        current = await load.snapshot(client, start.http_sent + cohort)
+         check_step(previous, current)
+         previous = current
++        if gap is not None and current.carry_in:
++            gap.append(
++                dict(
++                    elapsed=current.ts - start.ts,
++                    generated=current.total("generated") - start.total("generated"),
++                    initial_pending=current.carry_in,
++                    active_bins=current.active_bins,
++                    running=current.total("running"),
++                    waiting=current.total("waiting"),
++                    kv_peak=max(current.values["kv"]),
++                )
++            )
++            continue
+         if not samples:
+             # Each phase sees at least one full shuffled cycle of new admissions before measurement.
+             if (
+@@ -220,9 +243,28 @@ async def plateau(client, load, start, concurrency, alive, cadence, min_lead):
+
+
+ async def measure(
+-    client, alive, work, load, digest, reference, fingerprint, *, window, schedule, cadence=CADENCE, min_lead=MIN_LEAD
++    client,
++    alive,
++    work,
++    load,
++    digest,
++    reference,
++    fingerprint,
++    *,
++    window,
++    schedule,
++    checkpoint=None,
++    cadence=CADENCE,
++    min_lead=MIN_LEAD,
+ ):
+     order = WINDOWS[window]
++    knee = window in KNEE_WINDOWS
++    if knee:
++        if checkpoint is None:
++            raise ValueError("Two-window measurements require an early result destination")
++        load.admission_limit = KNEE_MAX_ADMISSIONS
++    early = {}
++    gap = []
+     phases = []
+     previous = 0
+     async with asyncio.timeout_at(schedule.finish_drain), asyncio.TaskGroup() as tasks:
+@@ -232,7 +274,37 @@ async def measure(
+             for concurrency in order:
+                 for _ in range(concurrency - previous):
+                     tasks.create_task(load.slot(client))
+-                samples, edges = await plateau(client, load, start, concurrency, alive, cadence, min_lead)
++                cohort = concurrency if knee else 0
++                samples, edges = await plateau(client, load, start, concurrency, alive, cadence, min_lead, cohort=cohort)
++                if knee:
++                    early = summarize_arm(concurrency, baseline, start, samples, edges)
++                    await asyncio.to_thread(
++                        checkpoint,
++                        dict(
++                            status="incomplete_pending_drain",
++                            arm=load.arm,
++                            window=window,
++                            panel=fingerprint,
++                            order_sha256=digest,
++                            check=audit,
++                            early=early,
++                        ),
++                    )
++                    print("SAVED_EARLY", early["sustained"], flush=True)
++                    # Wait for identities, not a count of completions. Short requests can
++                    # turn over repeatedly before any original cap-length request finishes.
++                    samples, edges = await plateau(
++                        client,
++                        load,
++                        start,
++                        concurrency,
++                        alive,
++                        cadence,
++                        min_lead,
++                        cohort=cohort,
++                        resume=samples[-1],
++                        gap=gap,
++                    )
+                 phases.append((concurrency, start, samples, edges))
+                 start = samples[-1]
+                 previous = concurrency
+@@ -256,6 +328,7 @@ async def measure(
+         panel_length_bins=[sum(bisect.bisect_right(LENGTH_BOUNDS, n) == i for _, n in load.work) for i in range(4)],
+         summary=summary,
+         phases=reports,
++        **(dict(status="complete", early=early, turnover=gap) if knee else {}),
+     )
+
+
+@@ -268,17 +341,28 @@ async def run(run_id, arm, window, deadline, alive, output, fingerprint):
+     ref = json.loads(StoragePath(output + "/baseline.json").read_bytes())
+     assert ref["panel"] == fingerprint
+     name = f"capacity-{arm}-{run_id}"
++
++    def checkpoint(payload):
++        save(output, name + "-early", payload)
++
+     try:
+-        schedule = Schedule.from_remaining(time.monotonic(), deadline - time.time())
++        schedule = Schedule.from_remaining(time.monotonic(), deadline - time.time(), window)
+         print("ADMISSION_BUDGET", round(schedule.stop_admissions - time.monotonic()), flush=True)
+         async with (
+-            aiohttp.ClientSession(
+-                base_url=ENDPOINT, connector=aiohttp.TCPConnector(limit=224), timeout=aiohttp.ClientTimeout(total=850)
+-            ) as client,
++            aiohttp.ClientSession(base_url=ENDPOINT, **session_options(window)) as client,
+             asyncio.timeout_at(schedule.finish_measurement),
+         ):
+             report = await measure(
+-                client, alive, work, load, digest, ref["probes"], fingerprint, window=window, schedule=schedule
++                client,
++                alive,
++                work,
++                load,
++                digest,
++                ref["probes"],
++                fingerprint,
++                window=window,
++                schedule=schedule,
++                checkpoint=checkpoint,
+             )
+     except Exception as exc:
+         save(
+diff --git a/logbooks/140-mochi-levanter/diagnostic_submit.py b/logbooks/140-mochi-levanter/diagnostic_submit.py
+index 6dca3c1..465c35c 100644
+--- a/logbooks/140-mochi-levanter/diagnostic_submit.py
++++ b/logbooks/140-mochi-levanter/diagnostic_submit.py
+@@ -20,7 +20,7 @@ from vendor.skyrl.cloud.iris.runtime_environment import IRIS_TASK_IMAGE
+ from vendor.skyrl.marinskyrl.model_manifest import MODEL_MANIFEST_FILENAME, ModelManifest
+
+ from .capacity_plan import ARMS as CAPACITY_ARMS
+-from .capacity_plan import MEASUREMENT_BUDGET, WINDOWS
++from .capacity_plan import WINDOWS, measurement_budget
+ from .decode_plan import ARMS
+ from .decode_worker import save
+ from .tree_reduce import summarize
+@@ -43,7 +43,8 @@ def submit(args):
+     panel = StoragePath(f"{args.output}/{prefix}-panel.json")
+     hosts = [StoragePath(f"{args.output}/{prefix}-host-{i}.json") for i in range(ARMS[arm].hosts)]
+     failed = StoragePath(f"{args.output}/{prefix}-failed.json")
+-    for key in (path, panel, *hosts, failed):
++    early = StoragePath(f"{args.output}/{prefix}-early.json")
++    for key in (path, panel, *hosts, failed, early):
+         if key.exists():
+             raise FileExistsError(prefix)
+     assert StoragePath(args.output + "/baseline.json").exists()
+@@ -64,6 +65,7 @@ bash "$skyrl/cloud/iris/bootstrap_runtime.sh" "$skyrl" "$PWD/.decode-env" "$PWD/
+             "PYTHONUNBUFFERED": "1",
+         },
+     )
++    budget = measurement_budget(args.window)
+     job = iris_ctx().client.submit(
+         name=prefix,
+         task_image=IRIS_TASK_IMAGE,
+@@ -92,10 +94,10 @@ bash "$skyrl/cloud/iris/bootstrap_runtime.sh" "$skyrl" "$PWD/.decode-env" "$PWD/
+         max_retries_preemption=0,
+         max_task_failures=0,
+         scheduling_timeout=Duration.from_seconds(3600 if tree else 300),
+-        timeout=Duration.from_seconds(2400 if tree else 1575),
++        timeout=Duration.from_seconds(2400 if tree else budget + 85),
+     )
+     print("GPU_JOB", job.job_id, flush=True)
+-    job.wait(timeout=6200 if tree else 1585, raise_on_failure=True)
++    job.wait(timeout=6200 if tree else budget + 95, raise_on_failure=True)
+     report = json.loads((panel if args.diagnostic == "tree" else path).read_bytes())
+     assert report["panel"] == args.fingerprint and report["arm"] == arm
+     if args.diagnostic == "tree":
+@@ -121,7 +123,7 @@ bash "$skyrl/cloud/iris/bootstrap_runtime.sh" "$skyrl" "$PWD/.decode-env" "$PWD/
+
+
+ if __name__ == "__main__":
+-    deadline = time.time() + MEASUREMENT_BUDGET
++    started = time.time()
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument("run", help="Unique run suffix")
+     parser.add_argument("output", help="Storage directory containing panel.json")
+@@ -142,7 +144,7 @@ if __name__ == "__main__":
+             parser.error("Only capacity accepts --arm and --window")
+         args.arm = "tp1ds4"
+         args.window = "tree"
+-    args.deadline = deadline
++    args.deadline = started + measurement_budget(args.window)
+     if ARMS[args.arm].proposals and not args.draft:
+         parser.error("This diagnostic requires a draft")
+     if not ARMS[args.arm].proposals and args.draft:
+diff --git a/logbooks/140-mochi-levanter/diagnostic_worker.py b/logbooks/140-mochi-levanter/diagnostic_worker.py
+index 8ea05a0..b26e21a 100644
+--- a/logbooks/140-mochi-levanter/diagnostic_worker.py
++++ b/logbooks/140-mochi-levanter/diagnostic_worker.py
+@@ -136,7 +136,7 @@ def serve(arm, run, output, fingerprint, model, draft, window, deadline):
+     if not tree:
+         if window not in WINDOWS:
+             raise ValueError("Unexpected capacity window")
+-        Schedule.from_remaining(time.monotonic(), float(deadline) - time.time())
++        Schedule.from_remaining(time.monotonic(), float(deadline) - time.time(), window)
+     tp = int(arm[2])
+     with (
+         tempfile.TemporaryDirectory() as tmp,
+diff --git a/logbooks/140-mochi-levanter/validate_knee.py b/logbooks/140-mochi-levanter/validate_knee.py
+new file mode 100644
+index 0000000..7655ada
+--- /dev/null
++++ b/logbooks/140-mochi-levanter/validate_knee.py
+@@ -0,0 +1,174 @@
++# Copyright The Marin Authors
++# SPDX-License-Identifier: Apache-2.0
++
++"""CPU-only loopback checks for the full-capture two-window load test."""
++
++import asyncio
++from collections import Counter
++
++import aiohttp
++from aiohttp import web
++from aiohttp.test_utils import TestServer
++
++from .capacity_metrics import summarize_arm
++from .capacity_plan import KNEE_WINDOWS, Schedule
++from .capacity_report import examine
++from .capacity_worker import Load, measure, plateau, session_options
++from .validate_actions import choice, endpoint
++from .validate_capacity import FakeEndpoint
++
++
++async def client_pressure():
++    """A scrape must complete before any of the 512 held responses can release its connection."""
++    cycle = [([25], i % 4 + 1) for i in range(128)]
++    load = Load(cycle, "tp1")
++    all_started = asyncio.Event()
++    release = asyncio.Event()
++    arrivals = {}
++
++    async def hold(req):
++        params = await req.json()
++        arrivals[params["seed"]] = params["max_tokens"]
++        if len(arrivals) == 512:
++            all_started.set()
++        await release.wait()
++        return await endpoint(req)
++
++    app = web.Application()
++    app.router.add_post("/v1/completions", hold)
++    app.router.add_get("/metrics", FakeEndpoint("tp1").metrics)
++    async with (
++        TestServer(app, host="127.0.0.1") as server,
++        aiohttp.ClientSession(base_url=str(server.make_url("/")), **session_options("512")) as client,
++        asyncio.timeout(40),
++        asyncio.TaskGroup() as tasks,
++    ):
++        for _ in range(512):
++            tasks.create_task(load.slot(client))
++        await all_started.wait()
++        snap = await load.snapshot(client, counters_only=True)
++        assert snap.http_sent == 512 and snap.http_done == 0
++        load.draining = True
++        release.set()
++    assert Counter(arrivals.values()) == {1: 128, 2: 128, 3: 128, 4: 128}
++    assert load.done == 512 and load.output == 1280 and not load.active
++
++
++async def delayed_turnover(n):
++    """Counters advance while one original long request outlives a full wave of replacements."""
++    fixture = FakeEndpoint("tp1")
++    fixture.ordinals[0] = 1
++    load = Load([([25], 1)] * 128, "tp1")
++    index = -1
++
++    async def metrics(req):
++        nonlocal index
++        index += 1
++        if index:
++            load.done = n + index
++            load.sent = n + load.done
++            load.active = dict.fromkeys(range(load.done, load.sent), 2)
++            if index <= 7:
++                del load.active[load.done]
++                load.active[0] = 3
++            for c in fixture.counts:
++                c.update(generated=43000 if index == 1 else 11000)
++        return await fixture.metrics(req)
++
++    app = web.Application()
++    app.router.add_get("/metrics", metrics)
++    async with (
++        TestServer(app, host="127.0.0.1") as server,
++        aiohttp.ClientSession(base_url=str(server.make_url("/"))) as client,
++        asyncio.timeout(15),
++    ):
++        baseline = await load.snapshot(client)
++        params = (client, load, baseline, n, lambda: None, 0, 0)
++        early, early_edges = await plateau(*params, cohort=n)
++        gap = []
++        late, late_edges = await plateau(*params, cohort=n, resume=early[-1], gap=gap)
++        assert [s["initial_pending"] for s in gap] == [1, 1]
++        assert early[-1].http_done > n and early[-1].carry_in == 1
++        assert late[0].carry_in == 0 and late[0].http_done == n + 8
++        for samples, edges in [(early, early_edges), (late, late_edges)]:
++            report = summarize_arm(n, baseline, baseline, samples, edges)
++            assert report["sustained"]["generated"] == 704000 and len(report["blocks"]) == 4
++
++
++async def interrupted_after_checkpoint():
++    """An incomplete receipt survives failure after early samples and cannot pass the final audit."""
++    fixture = FakeEndpoint("tp1")
++    release = asyncio.Event()
++    captured = []
++    work = [dict(prompt=[99], lengths=[1] * 8) for _ in range(16)]
++    load = Load([([99], 1)] * 128, "tp1")
++
++    async def reply(req):
++        body = await req.json()
++        n = body["max_tokens"]
++        rank = body["seed"] % 16
++        if body["seed"] >= 3000:
++            fixture.ordinals[body["seed"]] = n
++            await release.wait()
++        else:
++            fixture.counts[rank].update(generated=n, prefill=1)
++        return web.json_response(dict(usage=dict(completion_tokens=n, prompt_tokens=1), choices=[choice([99], n)]))
++
++    async def counters(req):
++        if fixture.ordinals:
++            for c in fixture.counts:
++                c.update(generated=11000)
++        return await fixture.metrics(req)
++
++    def fail_after_save():
++        if captured:
++            raise TimeoutError("Interrupted after checkpoint")
++
++    app = web.Application()
++    app.router.add_get("/health", fixture.health)
++    app.router.add_get("/metrics", counters)
++    app.router.add_post("/v1/completions", reply)
++    async with (
++        TestServer(app, host="127.0.0.1") as server,
++        aiohttp.ClientSession(base_url=str(server.make_url("/")), **session_options("256")) as client,
++        asyncio.timeout(30),
++    ):
++        try:
++            await measure(
++                client,
++                fail_after_save,
++                work,
++                load,
++                "test",
++                [{"token_id:23": -1.5}] * 32,
++                "synthetic-panel",
++                window="256",
++                schedule=Schedule.from_remaining(asyncio.get_running_loop().time(), 1050, "256"),
++                checkpoint=captured.append,
++                cadence=0.01,
++                min_lead=0,
++            )
++        except* TimeoutError as exc:
++            assert any(str(error) == "Interrupted after checkpoint" for error in exc.exceptions)
++        finally:
++            release.set()
++    (partial,) = captured
++    assert partial["status"] == "incomplete_pending_drain"
++    assert partial["early"]["sustained"]["generated"] >= 684645
++    try:
++        examine(partial)
++    except ValueError:
++        return
++    raise AssertionError("Early receipt accepted as a complete trial")
++
++
++async def main():
++    for (n,) in KNEE_WINDOWS.values():
++        await delayed_turnover(n)
++    await client_pressure()
++    await interrupted_after_checkpoint()
++    print("Validated delayed cohort turnover, four-block windows, 512 live slots plus a scrape and partial receipts")
++
++
++if __name__ == "__main__":
++    asyncio.run(main())

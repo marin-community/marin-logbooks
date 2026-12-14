@@ -2139,3 +2139,29 @@ The [matched comparison](README.md#compare-bf16-and-block-fp8-for-generation)
 uses a fresh BF16 control on the same build. Treat throughput as
 exploratory until we can verify log probabilities under load, publish
 updated weights with fresh scales and compare learning.
+
+## December 14 · What occupied the unclassified decode kernels?
+
+The TP1 02 profiler attributed 10.79 ms of median step wall time to
+unclassified kernels. Regrouping [the retained names](kernel_names.py)
+on 16 ranks yielded the following arithmetic means in milliseconds per
+step. Each rank contributes six interior forwards. These sums can
+overlap. They cannot be subtracted from the earlier median wall time.
+
+| Profile | All retained unclassified | nvjet | Activation and multiply | Flip and index | Copy | Short convolution |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TP1 02 | 10.215 | 6.585 | 0.771 | 0.915 | 0.739 | 0.386 |
+| TP1 03 | 10.469 | 6.964 | 0.577 | 0.909 | 0.805 | 0.379 |
+| TP2 02 | 7.789 | 4.293 | 0.638 | 0.898 | 0.717 | 0.401 |
+
+The [SM100 nvjet name](https://mlc.ai/modern-gpu-programming-for-mlsys/appendix/benchmarking_gpu_kernels.html)
+suggests matrix multiplication. The saved names alone cannot identify
+the caller. Keep these separate from known fused expert kernels. The
+remaining retained entries include selection, sorting and RMSNorm.
+
+The [capacity sweep](README.md#compare-capacity-after-the-initial-requests-finish)
+compares early throughput with a second window after turnover of every
+initial request. This checks for bias from changing lengths before
+scaling the client count. The [cohort test](README.md#screen-same-prompt-placement-with-archived-expert-routes)
+is a separate offline estimate of expert reuse and load imbalance.
+Neither changes SkyRL dispatch.

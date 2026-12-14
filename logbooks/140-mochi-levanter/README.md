@@ -1067,3 +1067,139 @@ Any invalid action, score or route still fails the run. Compare the
 four output-counter blocks after warmup, report full drain separately
 and check occupancy drift. This exercise has no weight updates and
 provides no evidence of online policy quality.
+
+## Compare capacity after the initial requests finish
+
+Apply [capacity-knee.patch](capacity-knee.patch) **after** the three patches in
+[the capture procedure](#measure-http-capacity-with-full-routes-and-sampled-scores).
+Start a separate archive without the precision overlay. Keep the same input panel, tokenizer, checkpoint, capture grid and scoring.
+Run the CPU checks in the prepared archive.
+
+```bash
+echo "fcc1fbb595ab2a0e15cda9bc07549eed4c02fd0c7ef656e0453ffb2ffc8da13b  $book/capacity-knee.patch" | shasum -a 256 -c -
+git apply --check "$book/capacity-knee.patch"
+git apply "$book/capacity-knee.patch"
+python -B -m logbooks.140-mochi-levanter.validate_actions
+python -B -m logbooks.140-mochi-levanter.validate_knee
+```
+
+Use a separate 16-GB200 batch job for each client count. In the launch above,
+set a fresh job name, description and two-digit run ID. Set `--timeout 3000`
+and select one of `--window 192-knee`, `--window 256` or `--window 384`.
+Try `--window 512` only if the late window at 384 improves throughput over
+256 and leaves room for more work without preemption, queuing or KV pressure.
+Keep `--arm tp1`, the empty draft argument and zero retries. The original
+`--window 192` still takes a single measurement with a 1,660-second parent cap.
+
+The new modes stop admissions by 1,845 seconds from coordinator entry. They
+allow another 950 seconds for draining and 35 seconds to reconcile counters.
+That leaves 170 seconds in the parent cap. Workers can finish sooner. Each
+load request has a 1,800-second timeout. The client allows 32 spare connections
+for scrapes and up to 4,096 total admissions. All slots draw from one global
+stream in the same seeded order. Each complete 128-request cycle contains
+62, 34, 4 and 28 requests in the original length bins. At 256, 384 and 512
+clients the initial wave spans exactly two, three and four cycles. A request
+that finishes takes the next position in the stream. The vLLM limit stays at
+128 sequences **per DP rank**, with 16 ranks in the replica.
+
+Both windows use generated counter deltas across 16 ranks divided by elapsed
+time at scrape midpoints. Each includes replacement prefill time, four blocks
+and at least 684,645 generated tokens. The first begins after 120 seconds,
+one panel of generated tokens and at least 128 starts. The second begins
+after the first window ends and every original request has completed.
+The lead-in, gap and drain are excluded from each rate. The late window's
+`warm` totals include the early window and intervening gap. Check the
+16,384-token active share, running and waiting counts, KV peak and block
+rates for drift. Completion of the initial wave alone cannot prove stability.
+
+The `-early.json` checkpoint is permanently marked `incomplete_pending_drain`.
+Keep it for diagnosis if a later stage fails. Use the final `status=complete`
+receipt only after both coordinator and worker succeed. The reader checks
+route and score coverage against the complete drain and reports the late
+rate as `rate` and first rate as `early_rate`. Compare only two-window
+receipts together. For example, given local copies of three final receipts,
+
+```bash
+python -B -m logbooks.140-mochi-levanter.capacity_report "$N192" "$N256" "$N384"
+```
+
+## Screen same-prompt placement with archived expert routes
+
+Use [expert_cohorts.py](expert_cohorts.py) alongside [expert_occupancy.py](expert_occupancy.py).
+The decision is whether to collect a larger production trace before trying
+prompt-aware placement. This screen uses two independent engine replicas
+with eight simultaneous responses each. Reordering clients within one
+shared EP group would leave the union of touched experts unchanged.
+
+Run the synthetic checks from this directory with Python 3.12, NumPy and
+pytest. The capture command needs the exact authorized in-region .401 NPZ
+as a local path, or a URI with Marin's Rigging package available. It emits
+only aggregate measurements and the pinned digest, seed and sample sizes.
+
+```bash
+python -B -m pytest -q -p no:cacheprovider test_expert_cohorts.py
+python -B expert_cohorts.py --capture "$CAPTURE"
+```
+
+**Prompt identity.** The [writer](../../experiments/post_training/mochi_levanter/replay_capture.py)
+repeats each prompt eight times consecutively. The [SkyRL client](../../vendor/skyrl/skyrl-train/skyrl_train/inference_engines/inference_engine_client.py)
+restores results at the original request index, and the [reader](../../experiments/post_training/mochi_levanter/replay_long.py)
+repeats the document order. Only use that convention on the pinned digest.
+The script checks two distinct prompts, eight responses per prompt,
+one policy stamp and complete, distinct top-eight routes. It never clusters
+by observed expert overlap. [Prediction position zero](../../vendor/skyrl/skyrl-train/skyrl_train/inference_engines/vllm/route_capture.py)
+comes from the last prompt token and is excluded.
+
+**Paired design.** For each start use all 16 distinct responses at exactly
+the same depth. Each engine receives eight responses in every partition.
+
+- `same` keeps responses 0–7 together and 8–15 together.
+- `shuffled` uses 32 uniformly random 8+8 splits. A split can recur.
+- `balanced` uses 32 random splits with four responses per prompt per engine.
+
+Keep the partitions fixed across depths, widths and EP layouts. Seed
+20261214 selects 64 starts without replacement per half-open interval
+[1,65), [65,513), [513,4097) and [4097,16382). The pooled [1,16382)
+row weights intervals by the number of eligible starts. Both width one
+and width three fit those starts. Within each width all arms consume the
+same 16 × width × 48 × 8 assignments. Width three uses consecutive
+accepted positions as a proxy for two speculative proposals. It omits
+rejected branches. Compare placements within each width and EP size.
+
+**Read the 20 COHORT rows.** Experts are assigned contiguously across
+8 or 16 ranks per engine. Each activated engine-layer-expert triple costs
+54 MiB once for the three BF16 matrices. Compute maxima per partition and
+depth before averaging. `same_vs_shuffled_pct` reports 100 × (same mean /
+shuffled mean − 1). Negative values favor grouping for each cost.
+
+- `distinct_bytes` sums both engine footprints, counting replicated weights
+  separately. `mean_engine_worst_rank_bytes` averages the two engine maxima.
+  `worst_rank_bytes` takes the larger maximum.
+- `sum_layer_worst_rank_bytes` sums the largest rank footprint at each
+  layer across both engines. The busiest rank may change by layer.
+  Independent engines need not synchronize between layers.
+- `rank_assignments_max_over_mean` measures assignment skew across all ranks
+  after summing layers. `mean_layer_assignments_max_over_mean` measures it
+  per layer first. Both count repeated assignments.
+
+Look for lower worst-rank and layer costs beyond the earliest positions
+without worse assignment skew. A promising result warrants a larger trace
+with many independent prompts, realistic concurrency, arrival skew,
+staggered depths and actual expert ownership. Two prompts cannot support
+a production forecast. Repeated permutations and depths are dependent.
+The estimates omit queueing, prefix-cache effects, HBM traffic and kernel
+latency. There is no D-Spark acceptance or end-to-end timing measurement.
+
+## Identify retained kernel names
+
+Using the same arguments as the rank-wise profile checker, run
+
+```bash
+python -B -m logbooks.140-mochi-levanter.kernel_names "$ARM" "$SHA256" \
+  "$DATA"/profile-"$ARM"-"$RUN"-[0-3].json
+```
+
+This groups the original unclassified entries among the top 24 names per rank.
+It reports summed kernel durations per interior step in milliseconds. Names
+outside the retained lists contribute zero. Overlapping kernels contribute
+separately, so the totals differ from the original wall-time partition.
