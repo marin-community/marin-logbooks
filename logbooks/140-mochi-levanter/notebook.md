@@ -1986,3 +1986,63 @@ pin both private receipts. Run 05 SHA-256 was
 The original checker and the archived reader agreed on both rates.
 Independent calculations reproduced all six duty projections. The
 reader rejected eight corruptions and a mismatched digest.
+
+## 2026-12-14 13:46 UTC · Time available for rollout waits and drains
+
+The [comparison reader](https://github.com/marin-community/marin-logbooks/blob/72eba5b299affebea8372cb6dcc837f499f4ce78/logbooks/140-mochi-levanter/audit_duty.py)
+now measures the time spent finishing training rollouts before evaluation
+at steps 10 and 20. This matters for the 50% learner duty goal. Even with
+zero buffer wait, the control would spend just **22.24%** of warm wall
+time updating if both drains and all other measured costs stayed fixed.
+
+### Historical 64+128 attempts
+
+The [audit](https://github.com/marin-community/marin-logbooks/blob/72eba5b299affebea8372cb6dcc837f499f4ce78/logbooks/140-mochi-levanter/README.md#audit-an-online-64192-run-against-the-64128-control)
+used the archive CPU environment, the original FineStore attempts
+and the Finelog wait starts for both [20-step runs](https://github.com/marin-community/marin-logbooks/blob/c953c556460b9773238bcb4a15641f5bb2ea5106/logbooks/140-mochi-levanter/notebook.md#2026-12-14-1322-utc--generation-accounting-and-evaluation-drain).
+Both arms used `analyze` with 128 inference GPUs.
+All previously extracted values matched the stored rows.
+Both drain timers came
+from the expected attempt. Recomputing each denominator from the
+individual steps reproduced the rates below.
+
+| Warm steps 2–20 | Control | Top-8 |
+| --- | ---: | ---: |
+| Update seconds | 268.55 | 268.20 |
+| Duty excluding evaluation | 12.55% | 11.90% |
+| Duty restoring rollout drain | 9.28% | 8.71% |
+| Duty restoring drain and estimated inter-step gaps | 9.22% | 8.66% |
+| Trained tokens per GPU-hour restoring drain, excluding gaps | 168,337 | 159,744 |
+| Observed buffer wait in seconds | 1,685.20 | 1,811.89 |
+| Observed rollout drain in seconds | 753.02 | 824.85 |
+| Maximum combined wait and drain seconds for 50% at fixed other costs | 82.52 | 94.04 |
+
+For that last row, subtract wall time excluding evaluation and buffer
+wait from twice the update time. In the control, the remaining
+82.52 seconds allow an average of 41.26 seconds per drain if there
+is no buffer wait. This calculation holds sync, compilation, training
+and other costs fixed. It excludes inter-step gaps. Removing waits
+would also change which trajectories are in flight at evaluation.
+A scheduler speedup requires an online run.
+
+### What to measure on four racks
+
+The [12-engine projection](https://github.com/marin-community/marin-logbooks/blob/3dc706e9e148bdc88faa38b170c7e2d579118186/logbooks/140-mochi-levanter/check_routes.py)
+at 90% useful output leaves only 0.679 seconds per update, or 12.90
+seconds over the 19 updates, for additional uncovered time. This is
+the margin after paying for generation and sync. The 82.52 seconds
+above include buffer wait. Do not add the two allowances. Count time
+spent generating useful tokens only once. Compare both duty windows
+and learner input rate on the real run before attributing a gain to
+continuous dispatch. The projection assumes a full request window and
+linear scaling. Neither has been demonstrated in online training.
+
+### Reader validation
+
+The control SHA-256 now includes both drain timers and is
+`ab9cc11eb78cc8962b644bce23acccbace398289a5c320cef532774daeffa3ad`.
+Changing either timer in isolation changed the digest. The reader
+rejected 52 malformed inputs including foreign, missing, misplaced
+and oversized drains. A synthetic change from 192 to 256 total GPUs
+at fixed timing reduced trained tokens per GPU-hour by 25% under
+both conventions and left learner duty unchanged.
