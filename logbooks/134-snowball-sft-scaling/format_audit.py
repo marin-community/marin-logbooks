@@ -66,6 +66,7 @@ def turn_metrics(step: dict, previous_time: str | None) -> dict:
         "requested_blank_command_seconds": [
             call["duration"] for call in calls if not call.get("keystrokes", "").strip()
         ],
+        "command_wall_seconds": (step.get("extra") or {}).get("command_wall_seconds"),
     }
 
 
@@ -88,6 +89,30 @@ def audit_trial(row: dict, result: dict) -> dict:
         if step["source"] == "agent" and not step.get("is_copied_context") and step.get("metrics"):
             turns.append(turn_metrics(step, previous_time))
         previous_time = step.get("timestamp") or previous_time
+    provider_calls = []
+    if config["agent"].get("kwargs", {}).get("enable_episode_logging", False):
+        for debug_path in sorted((path / "agent" / "episode-*" / "debug.json").glob(), key=str):
+            debug = json.loads(debug_path.read_text())
+            response = debug.get("response") or {}
+            choices = response.get("choices") or []
+            if not choices:
+                continue
+            choice = choices[0]
+            message = choice.get("message") or {}
+            content = (message.get("content") or "").lstrip()
+            prior = [entry for entry in (debug.get("request") or {}).get("messages", []) if entry["role"] == "assistant"]
+            provider_calls.append(
+                {
+                    "episode": debug_path.parent.name,
+                    "finish_reason": choice.get("finish_reason"),
+                    "output_tokens": (response.get("usage") or {}).get("completion_tokens"),
+                    "literal_start": content.startswith("<think>"),
+                    "literal_closed": content.startswith("<think>") and "</think>" in content,
+                    "literal_start_in_history": any(
+                        str(entry.get("content") or "").lstrip().startswith("<think>") for entry in prior
+                    ),
+                }
+            )
     return {
         "traces": row["traces"],
         "benchmark": row["benchmark"],
@@ -111,6 +136,7 @@ def audit_trial(row: dict, result: dict) -> dict:
         "trajectory_saved": trajectory_text is not None,
         "selected_attempt_nested": path != archive,
         "turns": turns,
+        "provider_calls": provider_calls,
         "episode_logging_enabled": config["agent"].get("kwargs", {}).get("enable_episode_logging", False),
         "log_output_length_messages": trial_log.count("Output length exceeded:") if trial_log else None,
         "log_prefix_warning_messages": trial_log.count(PREFIX_WARNING) if trial_log else None,
@@ -126,6 +152,7 @@ def read_result(row: dict) -> tuple[dict, dict]:
 
 def summarize(records: list[dict]) -> dict:
     turns = [turn for trial in records for turn in trial["turns"]]
+    provider_calls = [call for trial in records for call in trial["provider_calls"]]
     accepted = Counter(str(turn["accepted_json"]) for turn in turns)
     timed = [trial["agent_execution_seconds"] for trial in records if trial["agent_execution_seconds"] is not None]
     api = [sum(trial["api_request_seconds"]) for trial in records if trial["api_request_seconds"]]
@@ -139,6 +166,7 @@ def summarize(records: list[dict]) -> dict:
     return {
         "trials": len(records),
         "timeouts": sum(trial["exception"] == TIMEOUT for trial in records),
+        "verifier_passes": sum(trial["score"] == 1 for trial in records),
         "trajectory_saved": sum(trial["trajectory_saved"] for trial in records),
         "selected_attempt_nested": sum(trial["selected_attempt_nested"] for trial in records),
         "turns": len(turns),
@@ -153,12 +181,17 @@ def summarize(records: list[dict]) -> dict:
         "literal_open_in_stored_message": sum(turn["literal_open_in_stored_message"] for turn in turns),
         "literal_close_in_stored_message": sum(turn["literal_close_in_stored_message"] for turn in turns),
         "structured_reasoning_turns": sum(turn["structured_reasoning_present"] for turn in turns),
+        "provider_finish_reasons": Counter(str(call["finish_reason"]) for call in provider_calls),
+        "provider_literal_starts": sum(call["literal_start"] for call in provider_calls),
+        "provider_literal_closed": sum(call["literal_closed"] for call in provider_calls),
+        "provider_calls_with_literal_history": sum(call["literal_start_in_history"] for call in provider_calls),
         "trials_with_task_complete": sum(any(turn["task_complete"] for turn in trial["turns"]) for trial in records),
         "median_agent_seconds": median(timed) if timed else None,
         "trials_with_api_timing": len(api),
         "median_recorded_api_seconds": median(api) if api else None,
         "median_requested_command_seconds": median(command_seconds) if command_seconds else None,
         "blank_command_seconds_total": sum(sum(turn["requested_blank_command_seconds"]) for turn in turns),
+        "recorded_command_wall_seconds": sum(turn["command_wall_seconds"] or 0 for turn in turns),
         "log_output_length_messages": sum(trial["log_output_length_messages"] or 0 for trial in records),
         "log_prefix_warning_messages": sum(trial["log_prefix_warning_messages"] or 0 for trial in records),
     }

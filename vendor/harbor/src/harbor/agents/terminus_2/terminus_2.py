@@ -2368,9 +2368,11 @@ so ask everything you need to know."""
                 )
                 continue
 
+            command_started = time.monotonic()
             terminal_output = await self._execute_interaction(
                 interaction, self._session
             )
+            command_wall_seconds = time.monotonic() - command_started
 
             # Capture the pending completion state before potentially modifying it
             was_pending_completion = self._pending_completion
@@ -2431,6 +2433,11 @@ so ask everything you need to know."""
                     reasoning_content=llm_response.reasoning_content,
                     tool_calls=tool_calls,
                     observation=Observation(results=observation_results),
+                    extra=(
+                        {"command_wall_seconds": command_wall_seconds}
+                        if self._enable_episode_logging
+                        else None
+                    ),
                     metrics=Metrics(
                         prompt_tokens=chat.total_input_tokens - tokens_before_input,
                         completion_tokens=chat.total_output_tokens
