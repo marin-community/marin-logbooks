@@ -1,0 +1,14 @@
+{
+  "canonical_metadata_sha256": "e53a16bc4ed9a85c9bb636e5580cb659838ea964e8afd0df407f358422b81f36",
+  "headers": {
+    "entries": {
+      "opt_state": 56,
+      "params": 36,
+      "pending_qb_betas": 1,
+      "step": 1
+    },
+    "scalar_step": 400407
+  },
+  "manifest_sha256": "091fb2328c4fc20aa39033071b609b5283718fda48ad8e339015fcd39015df8f",
+  "metadata_sha256": "38f24ab85841942ccf9e9bdc15cf346ce17b54156785d318846bd102984fa99d"
+}

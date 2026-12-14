@@ -288,3 +288,16 @@ uv run --no-sync python -m logbooks.142-mochi-refill.overlap --steps 16 --arm gr
 uv run --no-sync python -m pytest -q -n 0 experiments/post_training/mochi_levanter/test_scheduling.py
 (cd vendor/skyrl && PYTHONPATH="$PWD/skyrl-train:$PWD/skyrl-gym:$PWD:$PWD/../.." uv run --frozen --extra cpu --extra telemetry --group dev python -m pytest -q -o addopts='' ../../logbooks/142-mochi-refill/check_startup.py)
 ```
+
+### 2026-12-14 18:08 UTC — Check the native reader against the pinned input
+
+The [header reader](https://github.com/marin-community/marin-logbooks/blob/37c30ca1c7ad9bb7471320283de3082b9da964db/logbooks/142-mochi-refill/checkpoint.py) uses the same storage driver as the learner. On the native SFT input, [all 94 headers](evidence/sft-reader.json) matched the manifest. The reader opened 36 parameter entries, 56 optimizer entries, one pending-beta entry and one scalar step. It read only the scalar value (400407). The export request hashes canonical JSON. The file hash is different. Compare the manifest's chunks with TensorStore's **write** grid. The read grid can be smaller. The focused analysis suite passed 19 tests.
+
+This checks that the loader can open the existing store and verify the shapes, types and chunk grid. It cannot detect corrupt tensor blocks without reading them. For the scheduled mixed saves, check the marker before and after reading, the writer's attempt, model, mesh, provenance, rollout state and headers. [The earlier 64-rank recovery](https://github.com/marin-community/marin-logbooks/blob/377917dd982e8a18a5ba207ea5b5458802497ccf/logbooks/140-mochi-levanter/notebook.md#L41-L84) and the four-device test above give separate evidence of digest agreement. The earlier replay used context parallelism 4 and expert parallelism 16. This online layout uses 16 and 4. The two revisions share identical recovery, checkpoint and serialization code, but differ in learner code. No extra save or export.
+
+```bash
+# Run from repository root. SFT is the native source from the step-400407 export request.
+JAX_PLATFORMS=cpu uv run --no-sync python -m logbooks.142-mochi-refill.checkpoint --sft "$SFT"
+# Use the module form with the native launch file for the scheduled step 12 or 24.
+JAX_PLATFORMS=cpu uv run --no-sync python -m logbooks.142-mochi-refill.checkpoint "$MIXED/resolved-launch.yaml" 12
+```
