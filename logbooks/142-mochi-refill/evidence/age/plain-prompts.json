@@ -1,0 +1,252 @@
+{
+  "plain8_vs_plain16": {
+    "plain16": {
+      "attempt": "a821656ec376",
+      "exclusive": {
+        "by_family": {
+          "if_calendar": {
+            "failures": 12,
+            "graded": 365269,
+            "graded_nonzero": 276128,
+            "graded_responses": 100,
+            "groups": 14,
+            "loss": 561877
+          },
+          "ifeval": {
+            "failures": 8,
+            "graded": 498937,
+            "graded_nonzero": 418942,
+            "graded_responses": 144,
+            "groups": 19,
+            "loss": 630009
+          },
+          "polaris": {
+            "failures": 79,
+            "graded": 497642,
+            "graded_nonzero": 384207,
+            "graded_responses": 65,
+            "groups": 18,
+            "loss": 1791978
+          },
+          "reasoning_gym": {
+            "failures": 69,
+            "graded": 282542,
+            "graded_nonzero": 257097,
+            "graded_responses": 43,
+            "groups": 14,
+            "loss": 1408433
+          },
+          "stem_mcqa_rima": {
+            "failures": 52,
+            "graded": 450517,
+            "graded_nonzero": 330882,
+            "graded_responses": 100,
+            "groups": 19,
+            "loss": 1302485
+          }
+        },
+        "counts": {
+          "failures": 220,
+          "graded": 2094907,
+          "graded_nonzero": 1667256,
+          "graded_responses": 452,
+          "groups": 84,
+          "loss": 5694782
+        },
+        "per_second": {
+          "failures": 0.10327044119924747,
+          "graded": 983.3725916426905,
+          "graded_nonzero": 782.6284668731479,
+          "graded_responses": 0.2121738155548175,
+          "groups": 0.039430532094258126,
+          "loss": 2673.1938621524223
+        }
+      },
+      "seconds": 2130.328847685829,
+      "shared": {
+        "by_family": {
+          "if_calendar": {
+            "failures": 56,
+            "graded": 3835781,
+            "graded_nonzero": 3278228,
+            "graded_responses": 1320,
+            "groups": 172,
+            "loss": 4726842
+          },
+          "ifeval": {
+            "failures": 42,
+            "graded": 2650451,
+            "graded_nonzero": 1742873,
+            "graded_responses": 1294,
+            "groups": 167,
+            "loss": 3289921
+          },
+          "polaris": {
+            "failures": 616,
+            "graded": 7967517,
+            "graded_nonzero": 3664897,
+            "graded_responses": 1472,
+            "groups": 261,
+            "loss": 18060061
+          },
+          "reasoning_gym": {
+            "failures": 228,
+            "graded": 3674053,
+            "graded_nonzero": 2364349,
+            "graded_responses": 1148,
+            "groups": 172,
+            "loss": 7409605
+          },
+          "stem_mcqa_rima": {
+            "failures": 29,
+            "graded": 1592627,
+            "graded_nonzero": 943695,
+            "graded_responses": 1059,
+            "groups": 136,
+            "loss": 2067763
+          }
+        },
+        "counts": {
+          "failures": 971,
+          "graded": 19720429,
+          "graded_nonzero": 11994042,
+          "graded_responses": 6293,
+          "groups": 908,
+          "loss": 35554192
+        },
+        "per_second": {
+          "failures": 0.4557981745657695,
+          "graded": 9256.988197583794,
+          "graded_nonzero": 5630.136405010475,
+          "graded_responses": 2.954004029394838,
+          "groups": 0.42622527549507594,
+          "loss": 16689.53224692161
+        }
+      }
+    },
+    "plain8": {
+      "attempt": "a82ad006f18d",
+      "exclusive": {
+        "by_family": {
+          "if_calendar": {
+            "failures": 1,
+            "graded": 298096,
+            "graded_nonzero": 81973,
+            "graded_responses": 111,
+            "groups": 14,
+            "loss": 314480
+          },
+          "ifeval": {
+            "failures": 1,
+            "graded": 263463,
+            "graded_nonzero": 177979,
+            "graded_responses": 151,
+            "groups": 19,
+            "loss": 279847
+          },
+          "polaris": {
+            "failures": 40,
+            "graded": 547817,
+            "graded_nonzero": 315335,
+            "graded_responses": 104,
+            "groups": 18,
+            "loss": 1203177
+          },
+          "reasoning_gym": {
+            "failures": 25,
+            "graded": 400899,
+            "graded_nonzero": 333894,
+            "graded_responses": 87,
+            "groups": 14,
+            "loss": 810499
+          },
+          "stem_mcqa_rima": {
+            "failures": 0,
+            "graded": 196388,
+            "graded_nonzero": 87328,
+            "graded_responses": 152,
+            "groups": 19,
+            "loss": 196388
+          }
+        },
+        "counts": {
+          "failures": 67,
+          "graded": 1706663,
+          "graded_nonzero": 996509,
+          "graded_responses": 605,
+          "groups": 84,
+          "loss": 2804391
+        },
+        "per_second": {
+          "failures": 0.02798972209335755,
+          "graded": 712.9704936868042,
+          "graded_nonzero": 416.2986563213379,
+          "graded_responses": 0.25274301293255697,
+          "groups": 0.03509159187823931,
+          "loss": 1171.5541004643742
+        }
+      },
+      "seconds": 2393.735806898214,
+      "shared": {
+        "by_family": {
+          "if_calendar": {
+            "failures": 43,
+            "graded": 3314212,
+            "graded_nonzero": 2596489,
+            "graded_responses": 1333,
+            "groups": 172,
+            "loss": 4005045
+          },
+          "ifeval": {
+            "failures": 30,
+            "graded": 2790578,
+            "graded_nonzero": 1611137,
+            "graded_responses": 1306,
+            "groups": 167,
+            "loss": 3210452
+          },
+          "polaris": {
+            "failures": 537,
+            "graded": 8256409,
+            "graded_nonzero": 3974895,
+            "graded_responses": 1551,
+            "groups": 261,
+            "loss": 17054617
+          },
+          "reasoning_gym": {
+            "failures": 213,
+            "graded": 3582869,
+            "graded_nonzero": 2168919,
+            "graded_responses": 1163,
+            "groups": 172,
+            "loss": 7061294
+          },
+          "stem_mcqa_rima": {
+            "failures": 26,
+            "graded": 1520618,
+            "graded_nonzero": 1000693,
+            "graded_responses": 1062,
+            "groups": 136,
+            "loss": 1946602
+          }
+        },
+        "counts": {
+          "failures": 849,
+          "graded": 19464686,
+          "graded_nonzero": 11352133,
+          "graded_responses": 6415,
+          "groups": 908,
+          "loss": 33278010
+        },
+        "per_second": {
+          "failures": 0.3546757321979188,
+          "graded": 8131.509727977125,
+          "graded_nonzero": 4742.4335498034825,
+          "graded_responses": 2.679911451177443,
+          "groups": 0.3793233979219202,
+          "loss": 13902.123159999604
+        }
+      }
+    }
+  }
+}

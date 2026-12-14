@@ -712,3 +712,22 @@ The rolling buffer selects different rows from the same source order. [Match by 
 python -m logbooks.142-mochi-refill.matched_prompts --steps 32 \
   --arm plain8 "$LOW" --arm plain16 "$HIGH" --arm center8 "$CENTER_LOW"
 ```
+
+### 2026-12-14 22:12 UTC — The higher speed extends to the same prompts
+
+[The two plain arms](evidence/age/plain-prompts.json) shared 908 of 992 warm prompts each. The [auditor](https://github.com/marin-community/marin-logbooks/commit/f8f908453aca34848c22e25b1676fbb2ccc6e849) drops the first update in each arm before matching, so a prompt used in the first batch of one arm and later in the other counts as exclusive in the warm comparison.
+
+| Warm measure on shared prompts | Age 8 | Age 16 | Change |
+|---|---:|---:|---:|
+| Loss tokens/s | 13,902 | 16,690 | +20.1% |
+| Normally graded tokens/s | 8,132 | 9,257 | +13.8% |
+| Normally graded tokens/s with nonzero advantage | 4,742 | 5,630 | +18.7% |
+| Normally graded responses/s | 2.68 | 2.95 | +10.2% |
+
+On that third measure the shared prompts account for 888 of the 1,254 extra tokens/s. The other 366 come from prompts selected by only one arm. All five families contributed positively among shared prompts. Polaris, the largest source of wait, improved just 3.6% on this narrower clock. Prompt overlap is high enough to check the direction of the result. The answers, policy ages and order of consumption still differ.
+
+[Plot](decision_plot.py) the warm rates beside the paired changes in Eval Lite. Count a loss token in the left panel only when its recorded advantage is nonzero. Keep failed model submissions visible. The initial score gap belongs alongside final levels and gains.
+
+```bash
+python "$L/decision_plot.py" "$PANEL" "$OUTCOMES" "$FIGURE"
+```
