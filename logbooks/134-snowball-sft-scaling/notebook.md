@@ -2188,3 +2188,20 @@ and model EOS IDs. Both the October and September base generation configs
 specify `[128001, 128009]`. The resume fix for future evals is to restore the
 base EOS IDs through serving or versioned export metadata, then retain the
 matched comparison for any reasoning-format changes. [Phase 1 export EOS inventory](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fformat-pilot-v3%2Fexport-eos-inventory.json)
+
+### 2026-12-14 11:15 UTC — Live stop and parser validation on SWE and TB2
+
+All eight trials opened their safe pinned sandboxes and began inference.
+With the base EOS IDs restored, the first regional snapshot retained 98
+provider responses across both benchmarks and arms. All 98 reported stop
+reason 128009 and zero reached the output limit. This snapshot reads the
+last saved wire response for each of the first 32 episodes per trial. It
+does not estimate full trial pass rates.
+
+Replay used the exact Terminus-2 parser on each captured response before
+and after prefix normalization. Of 98 retained responses, 53 had a single
+closed leading reasoning block followed by a complete JSON object. On all
+53, normalization removed the pre-JSON warning and preserved parsed commands,
+completion flags and parse success/error status. The fix therefore removes
+the format warning on its supported response form. The largest quality
+effect still needs the final benchmark verdicts. [Live parser and stop metrics](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fformat-pilot-v3%2Flive-parser-replay-summary.json)
