@@ -22,6 +22,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
 import httpx
+from eos_probe import check_eos_metadata, verify_eos
 from iris.client.client import iris_ctx
 from iris.cluster.types import JobName
 from iris.rpc.proto_display import priority_band_value
@@ -34,6 +35,7 @@ from marin.inference.iris import RemoteInferenceSession, remote_inference
 from marin.inference.types import OpenAIEndpoint
 from phase3_inputs import ROOT
 from phase3_stage_judge import JUDGE_REPO, JUDGE_REVISION, JUDGE_ROOT
+from phase3_train import DOSES
 from rigging.filesystem.conditional_object import conditional_object
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
@@ -91,7 +93,9 @@ def model_id(arm: str, size: str) -> str:
 
 def wait_for_inputs(arm: str, size: str) -> None:
     wait_for_root("phase3-stage-judge-v1")
-    if arm != "base":
+    if arm != "base" and size in ("31623", "max"):
+        wait_for_root(f"phase3-eos-export-{model_id(arm, size)}-v1")
+    elif arm != "base":
         export_suffix = "v1" if size == "1000" else "cpu-v1"
         wait_for_root(f"phase3-export-{model_id(arm, size)}-{export_suffix}")
 
@@ -147,6 +151,30 @@ def serving(model: ModelConfig, gpus: str) -> AbstractContextManager[RemoteInfer
             priority=priority_band_value("batch"),
         )
     )
+
+
+@contextmanager
+def serving_candidate(arm: str, size: str, probe: StoragePath | None) -> Iterator[OpenAIEndpoint]:
+    model = candidate(arm, size)
+    check_eos_metadata(model)
+    with serving(model, "H100x8") as solver:
+        if probe is not None:
+            verify_eos(model, probe, solver)
+        yield _local_endpoint_session(solver).model.endpoint
+
+
+def phase3_eval_args(description: str) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("arm", choices=("base", *DOSES))
+    parser.add_argument("--size", default="1000")
+    parser.add_argument("--eos-repaired", action="store_true")
+    args = parser.parse_args()
+    if args.arm == "base":
+        if args.eos_repaired or args.size != "1000":
+            parser.error("Use the existing Phase 3 base run")
+    elif args.size not in DOSES[args.arm]:
+        parser.error(f"Unknown dose: {args.arm}/{args.size}")
+    return args
 
 
 class CandidateClient:
@@ -303,25 +331,24 @@ async def evaluate(root: StoragePath, solver: OpenAIEndpoint, grader: OpenAIEndp
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("arm", choices=("base", "pooled", "deepswe"))
-    parser.add_argument("--size", default="1000", choices=("1000", "3162", "10000"))
-    args = parser.parse_args()
+    args = phase3_eval_args(__doc__)
     configure_coreweave_s3()
     wait_for_inputs(args.arm, args.size)
     cohort = args.arm if args.size == "1000" else model_id(args.arm, args.size)
-    root = StoragePath(ROOT) / f"evals-v1/imo/{cohort}"
+    records = "evals-eos-v1" if args.eos_repaired else "evals-v1"
+    root = StoragePath(ROOT) / f"{records}/imo/{cohort}"
+    probe = root / "probe.json" if args.eos_repaired else None
     with TemporaryDirectory(prefix="sftscale134-imo-") as temp, author_checkout(Path(temp)):
         directory = Path(temp)
         tokenizer = directory / "super-tokenizer.json"
         tokenizer.write_bytes(
             source_bytes(f"https://huggingface.co/{SUPER_REPO}/resolve/{SUPER_REVISION}/tokenizer.json")
         )
-        with serving(candidate(args.arm, args.size), "H100x8") as solver, serving(judge(), "H100x1") as grader:
+        with serving_candidate(args.arm, args.size, probe) as solver, serving(judge(), "H100x1") as grader:
             asyncio.run(
                 evaluate(
                     root,
-                    _local_endpoint_session(solver).model.endpoint,
+                    solver,
                     _local_endpoint_session(grader).model.endpoint,
                     tokenizer,
                 )

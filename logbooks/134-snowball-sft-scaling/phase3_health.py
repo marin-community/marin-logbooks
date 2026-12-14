@@ -3,7 +3,6 @@
 
 """Run the author's HealthBench rubric flow on the published stratified student subset."""
 
-import argparse
 import asyncio
 import hashlib
 import importlib
@@ -19,11 +18,12 @@ from marin.inference.types import OpenAIEndpoint
 from phase3_imo import (
     AUTHOR,
     author_checkout,
-    candidate,
     chat,
     judge,
     model_id,
+    phase3_eval_args,
     serving,
+    serving_candidate,
     source_bytes,
     wait_for_inputs,
     wait_for_root,
@@ -126,24 +126,20 @@ async def evaluate(root: StoragePath, solver: OpenAIEndpoint, grader: OpenAIEndp
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("arm", choices=("base", "pooled", "deepswe"))
-    parser.add_argument("--size", default="1000", choices=("1000", "3162", "10000"))
-    args = parser.parse_args()
+    args = phase3_eval_args(__doc__)
     configure_coreweave_s3()
     wait_for_inputs(args.arm, args.size)
     identity = model_id(args.arm, args.size)
-    wait_for_root(f"phase3-eval-{identity}-imo-v3", require_success=False)
+    imo_version = "eos-v1" if args.eos_repaired else "v3"
+    wait_for_root(f"phase3-eval-{identity}-imo-{imo_version}", require_success=False)
     cohort = args.arm if args.size == "1000" else identity
-    root = StoragePath(ROOT) / f"evals-v1/healthbench/{cohort}"
+    records = "evals-eos-v1" if args.eos_repaired else "evals-v1"
+    root = StoragePath(ROOT) / f"{records}/healthbench/{cohort}"
+    probe = root / "probe.json" if args.eos_repaired else None
     with TemporaryDirectory(prefix="sftscale134-healthbench-") as temp, author_checkout(Path(temp)) as checkout:
         sys.path.insert(0, str(checkout / "m5/healthbench/eval"))
-        with serving(candidate(args.arm, args.size), "H100x8") as solver, serving(judge(), "H100x1") as grader:
-            asyncio.run(
-                evaluate(
-                    root, _local_endpoint_session(solver).model.endpoint, _local_endpoint_session(grader).model.endpoint
-                )
-            )
+        with serving_candidate(args.arm, args.size, probe) as solver, serving(judge(), "H100x1") as grader:
+            asyncio.run(evaluate(root, solver, _local_endpoint_session(grader).model.endpoint))
 
 
 if __name__ == "__main__":

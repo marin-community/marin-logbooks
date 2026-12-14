@@ -18,7 +18,7 @@ import numpy as np
 from iris.client.client import iris_ctx
 from marin.evaluation.harbor.driver_config import harbor_runtime_descriptor
 from marin.evaluation.harbor.runner import HarborExecutor, validate_harbor_resume_root
-from phase2_evaluate import LANE, launch_spec
+from phase2_evaluate import LANE, ORIGINAL_EVALS, REPAIRED_EVALS, launch_spec
 from phase2_inputs import ROOT
 from rigging.filesystem.conditional_object import conditional_object
 from rigging.filesystem.s3_compat import configure_coreweave_s3
@@ -35,6 +35,7 @@ BOOTSTRAPS = 10_000
 BOOTSTRAP_SEED = 134
 BENCHMARK = "swe100"
 HEADLINE = {"pass@1": [0.193, 0.628], "pass@8": [0.484, 0.790]}
+BASE_RUNTIME = "harbor @ vendor/harbor#tree=973e88f51c"
 
 
 def pass_at_k(scored: int, successes: int, k: int) -> float:
@@ -78,16 +79,20 @@ def summarize(task_ids: list[str], scores: dict[str, dict[str, list[int]]]) -> d
     return estimates
 
 
-def seal(root: StoragePath, arm: str, pins: dict[str, str]) -> dict | None:
-    destination = root / f"evals-v1/seals/{arm}.json"
+def seal(root: StoragePath, arm: str, pins: dict[str, str], *, eos_repaired: bool = False) -> dict | None:
+    repaired_sft = eos_repaired and arm == "sft"
+    destination = root / (REPAIRED_EVALS if repaired_sft else ORIGINAL_EVALS) / f"seals/{arm}.json"
     pointer = conditional_object(str(destination))
     if existing := pointer.read():
         payload = json.loads(existing.data)
-        if payload["arm"] != arm or payload["runtime"] != harbor_runtime_descriptor():
+        expected_runtime = BASE_RUNTIME if eos_repaired and arm == "base" else harbor_runtime_descriptor()
+        if payload["arm"] != arm or payload["runtime"] != expected_runtime:
             raise ValueError(f"Unexpected Phase 2 seal identity: {destination}")
         return payload
+    if eos_repaired and arm == "base":
+        raise FileNotFoundError(f"The immutable Phase 2 base seal is missing: {destination}")
 
-    (evaluation,) = prepare_evaluation_batch(launch_spec(root, arm)).evaluations
+    (evaluation,) = prepare_evaluation_batch(launch_spec(root, arm, eos_repaired=repaired_sft)).evaluations
     executor = cast(HarborExecutor, evaluation.executor)
     result_root = StoragePath(evaluation.identity.output_dir)
     locks = (result_root / "harbor_jobs/*/lock.json").glob()
@@ -159,19 +164,20 @@ def main(sft_version: str) -> None:
         raise ValueError("Phase 2 requires 100 distinct pinned SWE-bench Verified tasks")
     context = iris_ctx()
     assert context.job_id is not None and context.client is not None
+    eos_repaired = sft_version == "v3"
     sealed = {}
     while len(sealed) < len(ARMS):
         for arm in ARMS:
             if arm in sealed:
                 continue
-            payload = seal(root, arm, pins)
+            payload = seal(root, arm, pins, eos_repaired=eos_repaired)
             if payload is not None:
                 sealed[arm] = payload
                 continue
             version = sft_version if arm == "sft" else "v1"
             job = f"/{context.job_id.user}/sftscale134-phase2-eval-{arm}-{version}"
             if job not in set(map(str, context.client.active_job_names_for_prefix(job))):
-                payload = seal(root, arm, pins)
+                payload = seal(root, arm, pins, eos_repaired=eos_repaired)
                 if payload is None:
                     raise RuntimeError(f"Phase 2 evaluation {job} ended below the sealing threshold")
                 sealed[arm] = payload
@@ -192,11 +198,11 @@ def main(sft_version: str) -> None:
         "metrics": summarize(sorted(pins), arm_scores),
     }
     output = json.dumps(summary, indent=2, allow_nan=False)
-    (root / "evals-v1/summary.json").write_text(output)
+    (root / (REPAIRED_EVALS if eos_repaired else ORIGINAL_EVALS) / "summary.json").write_text(output)
     print(output)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sft-version", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--sft-version", choices=("v1", "v2", "v3"), default="v1")
     main(parser.parse_args().sft_version)

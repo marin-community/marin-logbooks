@@ -697,7 +697,12 @@ def _execute_curated(
     return executor(session, output_dir, env_vars, backend_state=backend_state, judge=judge)
 
 
-def evaluation_group_step(batch: EvaluationBatch, runtime: CampaignRuntime) -> StepSpec:
+def evaluation_group_step(
+    batch: EvaluationBatch,
+    runtime: CampaignRuntime,
+    *,
+    candidate_preflight: Callable[[RemoteInferenceSession], None] | None = None,
+) -> StepSpec:
     """Bind complete corpus dependencies before the evaluation receives resolved roots."""
     dependencies_by_name = {}
     for evaluation in batch.evaluations:
@@ -712,17 +717,26 @@ def evaluation_group_step(batch: EvaluationBatch, runtime: CampaignRuntime) -> S
     return StepSpec(
         name=f"eval-group/{batch.model.name}",
         output_path_prefix=prefix_join(batch.records_prefix, f"groups/{batch.group_id}"),
-        fn=partial(run_evaluation_steps, batch, partial(build_evaluation_steps, batch)),
+        fn=partial(
+            run_evaluation_steps,
+            batch,
+            partial(build_evaluation_steps, batch),
+            candidate_preflight=candidate_preflight,
+        ),
         deps=dependencies,
         hash_attrs={"run_ids": tuple(evaluation.identity.run_id for evaluation in batch.evaluations)},
     )
 
 
-def run_evaluation_group(batch: EvaluationBatch) -> None:
+def run_evaluation_group(
+    batch: EvaluationBatch,
+    *,
+    candidate_preflight: Callable[[RemoteInferenceSession], None] | None = None,
+) -> None:
     """Materialize artifact dependencies, then execute against their pinned corpus roots."""
     configure_coreweave_s3()
     runtime = CampaignRuntime()
-    step = evaluation_group_step(batch, runtime)
+    step = evaluation_group_step(batch, runtime, candidate_preflight=candidate_preflight)
     with ExitStack() as stack:
         if step.deps:
             context = stack.enter_context(

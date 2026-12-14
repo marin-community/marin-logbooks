@@ -622,6 +622,8 @@ def run_evaluation_steps(
     batch: EvaluationBatch,
     build_steps: Callable[[EvaluationStep], tuple[StepSpec, ...]],
     _output_path: str,
+    *,
+    candidate_preflight: Callable[[RemoteInferenceSession], None] | None = None,
 ) -> None:
     """Run pending evaluation steps against shared candidate and optional judge sessions."""
     configure_coreweave_s3()
@@ -657,7 +659,10 @@ def run_evaluation_steps(
                 return
             try:
                 prepared = _prepare_all(_inference_configs(batch, runtime_env))
-                session_holder.append(_open_sessions(open_stack, prepared))
+                session, judge = _open_sessions(open_stack, prepared)
+                if candidate_preflight is not None:
+                    candidate_preflight(session)
+                session_holder.append((session, judge))
             except _RoleStartupError as failure:
                 startup_failure.append(failure)
             except BaseException as error:

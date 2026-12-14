@@ -20,6 +20,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=("sft", "score"))
     parser.add_argument("--wait-for-training", action="store_true")
+    parser.add_argument("--eos-repaired", action="store_true")
     args = parser.parse_args()
     context = iris_ctx()
     assert context.job_id is not None and context.client is not None
@@ -37,6 +38,8 @@ def main() -> None:
     script = LANE / ("phase2_evaluate.py" if args.stage == "sft" else "phase2_scores.py")
     sys.path.insert(0, str(LANE))
     sys.argv = [str(script), "sft"] if args.stage == "sft" else [str(script)]
+    if args.eos_repaired:
+        sys.argv.extend(["--eos-repaired"] if args.stage == "sft" else ["--sft-version", "v3"])
     runpy.run_path(str(script), run_name="__main__")
 
 

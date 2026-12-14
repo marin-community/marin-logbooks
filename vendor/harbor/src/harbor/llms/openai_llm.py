@@ -57,25 +57,6 @@ _DEFAULT_OPENAI_CONNECT_TIMEOUT_SEC = 20.0
 _OPENAI_CONNECT_TIMEOUT_ENV = "HARBOR_OPENAI_CONNECT_TIMEOUT_SEC"
 
 
-def _split_literal_think_prefix(content: str) -> tuple[str, str | None]:
-    """Normalize one leading, closed reasoning block before a JSON response."""
-    prefix = "<think>"
-    leading = content.lstrip()
-    if not leading.startswith(prefix):
-        return content, None
-    thinking, closing, answer = leading[len(prefix) :].partition("</think>")
-    answer = answer.lstrip()
-    if not closing or prefix in thinking or not answer.startswith("{"):
-        return content, None
-    try:
-        payload = json.loads(answer)
-    except ValueError:
-        return content, None
-    if not isinstance(payload, dict):
-        return content, None
-    return answer, thinking.strip()
-
-
 def _openai_connect_timeout_sec(env: Mapping[str, str] | None = None) -> float:
     """Return the positive, finite OpenAI transport connect timeout."""
     raw = (os.environ if env is None else env).get(_OPENAI_CONNECT_TIMEOUT_ENV)
@@ -838,7 +819,6 @@ class OpenAILLM(BaseLLM):
         logging_path: Path | UPath | None = None,
         **kwargs,
     ) -> LLMResponse:
-        normalize_literal_think = kwargs.pop("normalize_literal_think", False)
         prompt_token_ids = kwargs.pop("prompt_token_ids", None)
         if prompt_token_ids is not None:
             return await self._call_token_completion(
@@ -1046,10 +1026,6 @@ class OpenAILLM(BaseLLM):
         content = message.get("content") or ""
         reasoning_content = message.get("reasoning_content") or message.get("reasoning")
         tool_calls = message.get("tool_calls") or None
-        if normalize_literal_think and choice.get("finish_reason") == "stop" and not tool_calls:
-            content, literal_reasoning = _split_literal_think_prefix(content)
-            if literal_reasoning:
-                reasoning_content = "\n".join(part for part in (reasoning_content, literal_reasoning) if part)
 
         llm_response = LLMResponse(
             content=content,

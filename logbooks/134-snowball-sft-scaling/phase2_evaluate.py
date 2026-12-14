@@ -7,9 +7,11 @@ import argparse
 import hashlib
 import json
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import draccus
+from eos_probe import check_eos_metadata, stage_export, verify_eos
 from fray.types import JobTags
 from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.hardware import Platform
@@ -28,6 +30,8 @@ from experiments.post_training.sft_scaling import export_model
 LANE = Path(__file__).parent
 POLICY = LANE / "harbor-phase2/mini-swe.yaml"
 EXPORT = "exports/snowball-0921-sft-v1/hf"
+ORIGINAL_EVALS = "evals-v1"
+REPAIRED_EVALS = "evals-eos-v1"
 MAX_OUTPUT = 16_384
 TEMPLATE_SHA256 = "b3f20bc21498407f2815dd1a6c26150192926ccf04f6324ca40a1209bff7d1de"
 
@@ -68,21 +72,24 @@ def model_config(root: StoragePath, arm: str) -> ModelConfig:
     )
 
 
-def launch_spec(root: StoragePath, arm: str) -> LaunchSpec:
+def launch_spec(root: StoragePath, arm: str, *, eos_repaired: bool = False) -> LaunchSpec:
+    model = model_config(root, arm)
+    if eos_repaired:
+        model = stage_export(model)
     return LaunchSpec(
-        model=model_config(root, arm),
+        model=model,
         evals=(HarborDefinition(name="swe100-mini-swe", config_path=POLICY),),
         platform=Platform.GPU,
         accelerator="H100x8",
         limit=None,
-        records_prefix=str(root / "evals-v1"),
+        records_prefix=str(root / (REPAIRED_EVALS if eos_repaired else ORIGINAL_EVALS)),
         submission_cluster="cw-rno2a",
         federated_cluster="cw-rno2a",
         priority_band=priority_band_value("interactive"),
         max_concurrent=1,
         instances=1,
         seed=SEED,
-        run_id=f"sftscale134-phase2-{arm}-v1",
+        run_id=f"sftscale134-phase2-{arm}-{'eos-v1' if eos_repaired else 'v1'}",
         description="September Snowball SWE-bench Verified, MiniSweAgent, eight attempts per task",
         tags=JobTags(category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"),
     )
@@ -91,9 +98,16 @@ def launch_spec(root: StoragePath, arm: str) -> LaunchSpec:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=["export", "base", "sft"])
+    parser.add_argument("--eos-repaired", action="store_true")
     args = parser.parse_args()
+    if args.eos_repaired and args.stage != "sft":
+        parser.error("The EOS repair is specific to the SFT export")
     configure_coreweave_s3()
+    root = StoragePath(ROOT)
     if args.stage == "export":
-        export(StoragePath(ROOT))
+        export(root)
     else:
-        run_evaluation_group(prepare_evaluation_batch(launch_spec(StoragePath(ROOT), args.stage)))
+        spec = launch_spec(root, args.stage, eos_repaired=args.eos_repaired)
+        check_eos_metadata(spec.model)
+        probe = partial(verify_eos, spec.model, root / REPAIRED_EVALS / "probe.json") if args.eos_repaired else None
+        run_evaluation_group(prepare_evaluation_batch(spec), candidate_preflight=probe)
