@@ -32,6 +32,9 @@ def test_rolling_settings(racks, mixed, age, top_k):
     assert (quotas["calibforge"] == 6 * size // 32) if mixed else (quotas == SINGLE)
     assert p.evaluations[0].at_start and p.evaluations[0].every == 16
     c = p.recipe.config
+    sessions = c.environment.task_sessions
+    assert sessions["factory_order"][:2] == ("shellsim", "daytona")
+    assert sessions["daytona"]["api_key_env"] == "DAYTONA_RL_API_KEY"
     b = c.trainer.rollout_buffer
     assert (b.refill, b.dispatch_batches, b.max_in_flight, b.batch_policy, b.max_staleness_steps) == (
         "completion",

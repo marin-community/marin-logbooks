@@ -18,7 +18,7 @@ from experiments.post_training.mochi_levanter.launch import Mode, Workload, exec
 from experiments.post_training.mochi_levanter.qualification import Backend, Rollouts, matched_preset
 from experiments.post_training.mochi_levanter.rollout_selection import scratch_prefix, single_turn
 from experiments.post_training.mochi_rl import _AGENTIC_LIMITS, _BIG_MOCHI, _BIG_MOCHI_BATCH_MIX
-from experiments.post_training.rl_agentic_recipe import agentic_preset
+from experiments.post_training.rl_agentic_recipe import IMAGE_SANDBOX_DEPLOYMENT, agentic_preset
 from experiments.post_training.rl_compose import run_spec
 from experiments.post_training.rl_presets import BatchMix, Preset, Training
 
@@ -62,7 +62,9 @@ def scheduling_preset(
             max_concurrent_training_machine_tasks=machine_slots if mixed else None
         ),
     )
-    config = preset.recipe.config.merge(patch)
+    # Goedel uses a Linux image to grade proofs, even when every task has one model turn.
+    config = preset.recipe.config if mixed else preset.recipe.config.merge(IMAGE_SANDBOX_DEPLOYMENT)
+    config = config.merge(patch)
     return replace(
         preset,
         recipe=replace(preset.recipe, layout=layout, config=config),
@@ -138,7 +140,13 @@ def main(
         machine_slots=machine_slots,
     )
     base = execution(Mode.TRAIN, Workload.AGENTIC_ROLLING if mixed else Workload.SINGLE_TURN)
-    base = replace(base, priority=tier, coordinator_timeout_hours=hours + 1, job_timeout_seconds=hours * 3600)
+    base = replace(
+        base,
+        priority=tier,
+        coordinator_timeout_hours=hours + 1,
+        job_timeout_seconds=hours * 3600,
+        required_env_vars=("DAYTONA_RL_API_KEY",),
+    )
     step = skyrl_step(spec, base, export_hf=False)
     prefix = scratch_prefix()
     output = step.path()
