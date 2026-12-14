@@ -116,6 +116,8 @@ def read(root: str, gpu_hours: float) -> Panel:
             in (
                 "startup/eval_before_train",
                 "timing/eval",
+                "timing/step_wall/evaluation",
+                "timing/step_wall/checkpoint_work",
                 "timing/eval_drain",
                 "timing/save_checkpoints",
                 "timing/checkpoint_upload_blocking",

@@ -219,3 +219,11 @@ Before the first evaluated run I found that step zero would write the evaluation
 uv run --no-sync python -m logbooks.142-mochi-refill.overlap --steps 7 --arm group "$GROUP_B" --arm completion "$COMPLETION_B"
 uv run --no-sync python -m pytest -q -n 0 logbooks/142-mochi-refill
 ```
+
+### 2026-12-14 16:57 UTC — Identify the planned checkpoints
+
+Both rendered mixed runs use explicit checkpoint callbacks every 12 of 24 updates. The legacy interval is zero. The single-turn runs have no save callbacks. [The read-only audit](checkpoint.py) checks for a committed marker at both ends of the read, the writer's model and optimizer manifest, trainer and rollout state objects and the exact learner mesh. It reads the writer's digest from metadata. A new restore is needed to recompute that digest. Check step 12 while the run is live because terminal retention can remove it after step 24. Both mixed plans passed the callback check. The local analysis suite passed 12 tests.
+
+```bash
+uv run --no-sync python logbooks/142-mochi-refill/checkpoint.py "$MIXED/resolved-launch.yaml" 12
+```
