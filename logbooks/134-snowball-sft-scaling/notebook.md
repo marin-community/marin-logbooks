@@ -2623,3 +2623,48 @@ stratified score was 0.00%. The existing DeepSWE max IMO run had
 548 durable trial records of 2,076 scheduled at 17:09 UTC. The
 corresponding HealthBench CPU coordinator is active and waiting
 for that IMO run to finish.
+
+### 2026-12-14 19:08 UTC — Phase 2 seals invalidated by gateway errors
+
+Both `phase2-eval-sft-v3` and `phase2-score-v3` succeeded in Iris.
+Gateway failures invalidate the Phase 2 comparison. The September
+base seal counted 794/800 attempts as scored, and the EOS-corrected
+SFT seal counted 755/800. The SFT seal was written at
+18:16:16 UTC, before the evaluation finished. The scorer used
+10,000 paired task bootstrap resamples with seed 134 on the fixed
+100-task SWE-bench Verified subset.
+
+| Metric | Paired tasks | September base (95% CI) | September SFT (95% CI) | SFT gain (95% CI) | Reported OT-Next base → SFT |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| pass@1 | 100 | 0.00% [0.00%, 0.00%] | 0.00% [0.00%, 0.00%] | 0.00 pp [0.00, 0.00] | 19.3% → 62.8% |
+| pass@8 | 56 | 0.00% [0.00%, 0.00%] | 0.00% [0.00%, 0.00%] | 0.00 pp [0.00, 0.00] | 48.4% → 79.0% |
+
+Every scored verdict in both seals was zero. The paired intervals
+collapse to zero because all observed paired values are zero. The
+pass@8 estimate uses the 56 tasks with eight scored attempts in
+each arm. Treating every missing attempt as a possible pass gives
+assigned-cohort ranges of 0–0.75% base and 0–5.625% SFT at pass@1,
+and 0–6% base and 0–42% SFT at pass@8. These bounds reflect only
+missing attempts and assume the scored zeros are valid.
+
+A regional scan of the sealed agent-exit records found Bad
+Gateway/HTTP 502 markers in 784 of 791 base exits and 748 of 749
+SFT exits. The scorer's agent-error classification counted these
+as zeros. The terminal SFT archive contains 800 raw records,
+including 788 nonzero agent exits with verifier zero, eight agent
+timeouts with verifier zero, and four setup or runtime failures
+without a verdict. Gateway failures make the OT-Next reproduction
+and model-quality comparison inconclusive.
+Validate ordinary MiniSweAgent inference and verification on both
+arms before using a repeat evaluation for comparison.
+
+The scorer output SHA-256 is
+`0b207db11383275352bad0f4fa21d7dc3652e5499062ce3e77bd848fa38acec6`.
+[Sealed score artifact](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase2-v1%2Fevals-eos-v1%2Fsummary.json)
+and [OT-Next reference](https://github.com/marin-community/marin-logbooks/issues/133).
+
+The Phase 2 serving worker released its allocation. Pooled n31623
+v4 dispatched its original training gang at 19:00:52 UTC, restored
+temporary step 130 at 19:02:09 UTC and reached 133/159 at 19:08:58
+UTC. The pooled max CPU coordinator still waits for its successful
+predecessor.
