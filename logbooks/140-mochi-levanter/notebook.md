@@ -1158,3 +1158,105 @@ context. It establishes neither room for speculative decoding nor
 steady-state concurrency. Both the EP size and memory fraction changed.
 Each arm ran once. Two concurrent EP8 replicas, real stopping, route
 capture, publication and end-to-end training remain unmeasured here.
+
+## 2026-12-14 11:00 UTC · TP1 profile, archived suffix lookup and split serving windows
+
+### TP1 cadence and trace gaps
+
+The [revised TP1 profile](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-profile-tp1-1214-02)
+from 10:44:08 UTC supplied four host receipts covering 16 EP ranks
+and 16 DP schedulers. The [rank checker](https://github.com/marin-community/marin-logbooks/blob/15bfbf164815daa79a70e711ec4821c3c2d54d73/logbooks/140-mochi-levanter/profile_report.py)
+verified the panel and ten CPU forward annotations per worker. Each
+also had 20 GPU projections. That reproduces the original count of
+30 without recovering the earlier trace. All 96 interior forwards
+used full CUDA graph replay. Each local batch of 7–9 active requests
+dispatched at size 16. Every rank had sampler correlations.
+
+The median of the worker medians over **624 unprofiled intervals was
+28.536 ms**. Rank medians ranged from 28.524 to 28.557 ms. The scheduler
+interval median across ranks was 28.536 ms, with medians of 0.357 ms
+for scheduling and 0.043 ms for updates. Those host times can overlap
+other work.
+
+Profiled wall time averaged over six steps per rank ranged from 28.315
+to 254.871 ms with a rank median of 32.074 ms. Ranks 5, 7, 9 and 10
+each had 225.566–225.735 ms per step with no classified device activity
+in the traced window. They dominate any pooled idle fraction. The trace
+windows start independently. The gaps could reflect instrumentation
+or scheduling and do not establish sustained GPU idleness.
+
+| Traced category | Median over ranks of ms per interior step |
+| --- | ---: |
+| Unclassified kernel activity | 10.790 |
+| Expert compute | 8.947 |
+| Gather, scatter or all-to-all candidates | 3.980 |
+| No recorded activity | 3.803 |
+| Other matmuls | 1.843 |
+| Mixed overlap | 1.653 |
+| Attention | 0.760 |
+| Routing | 0.380 |
+| Sampler | 0.036 |
+| Copy or set | 0.025 |
+
+Categories use kernel names and launch correlations. Separate medians
+do not sum to a representative step. These traces cannot isolate a
+critical path, prove collective bandwidth limits or predict throughput
+at another concurrency. The TP2 comparison submitted at 10:54:48 UTC
+requires its own receipts.
+
+### CPU suffix lookup
+
+The [regional CPU job](https://iris-cw-us-east-08a.oa.dev/#/job/%2Fdlwh%2Fmochi-decode-lookup-1214-01)
+submitted at 10:52:46 UTC succeeded. Its
+[reproduction and oracle](https://github.com/marin-community/marin-logbooks/blob/15bfbf164815daa79a70e711ec4821c3c2d54d73/logbooks/140-mochi-levanter/README.md#screen-deterministic-suffix-lookup-on-cpu)
+use 4 vCPUs, 16 GB memory, 48 GB disk, a 1,200-second limit and zero
+retries. Local validation passed 3,072 comparisons to a direct search
+and a full-size synthetic panel. The checker reconciled all 36 returned
+aggregates, including 28 responses at the cap and 100 below. The original
+staged simulator SHA-256 is
+`2da31de412dc54932022aa98c52c97ebaf0d3eb58e7941dff9f304f674cd7fd9`.
+
+Each cell divides 684,645 archived response tokens by target rounds,
+including initial tokens, misses and terminal truncation. Search the
+current prefix for the longest repeated suffix of length two to four
+with a known continuation. K is the maximum number of proposed tokens.
+
+| Tie rule | K = 1 | 2 | 3 | 4 |
+| --- | ---: | ---: | ---: | ---: |
+| Earliest | 1.3088 | 1.4414 | 1.5109 | 1.5515 |
+| Latest | 1.3311 | 1.4776 | 1.5535 | 1.5996 |
+| Latest with last-token fill | 1.3311 | 1.4776 | 1.5536 | 1.5996 |
+
+The upstream-style three-slot simulation took 440,679 rounds,
+including 184,613 searches without a match. Only 22 of 553,684 fill
+slots were accepted. Capped responses yielded 1.5284 tokens per round,
+others 1.6074. In the independent DS2 02 fixed-work run, the proxy of
+one target token plus accepted tokens per draft was
+1 + 310,021 / 374,567 = 1.8277. This proxy differs from the exact
+generated count by 57 tokens across the panel. The three-slot lookup
+would need an average round cost below about **85.0% of DS2** to win
+at comparable batching. Even four slots would need below 87.5%.
+
+The CPU study replays realized training responses. Their prompts and
+lengths match the decode panel, but the panel digest does not cover
+the response content. Matching a deterministic draft to the realized
+target path estimates copy opportunity. The study measures neither GPU timing nor policy quality.
+
+### Split serving plan
+
+The [split driver](https://github.com/marin-community/marin-logbooks/blob/15bfbf164815daa79a70e711ec4821c3c2d54d73/logbooks/140-mochi-levanter/README.md#measure-steady-output-with-partial-responses)
+supports separate plain TP1 windows at 128 and 85 clients, in that
+order with a new allocation and full drain for each. Plain TP1 needs
+no draft. Prefer separate windows under the 1,660-second parent cap.
+The deadline reserves 420 seconds for drain and 35 for counters, leaving
+1,035 seconds from Python coordinator start for scheduling, setup,
+warm-up and admissions. This includes at least 120 seconds, 128 new
+requests and 684,645 emitted tokens before each measured window.
+
+The staging manifest SHA-256 is
+`2acedc175532401c5b548f86c9daf7efd3bf4ff9b19ebb3d8d3ec24efb237702`.
+Both server argument lists matched staging. All six CPU loopback modes
+passed across plain TP1 and DS2 with 85, 128 or the combined ramp.
+Tests checked uninitialized gauges, complete counters, load coverage
+on all 16 ranks, four blocks per window and exact reconciliation after
+drain. This entry reports no sustained GPU measurement.
