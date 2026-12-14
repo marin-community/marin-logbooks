@@ -4,7 +4,7 @@
 """Score frozen-prefix teacher forcing against cached decoding and check the sampling distribution."""
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from statistics import mean
 
 import numpy as np
@@ -46,12 +46,21 @@ class Trajectory:
 
 
 @dataclass(frozen=True)
+class FirstToken:
+    anchor: int
+    temperature: float
+    scores: dict[int, float]
+    route: np.ndarray
+
+
+@dataclass(frozen=True)
 class Gap:
     odds: float
     direct: float | None
     overlap: float
     previous: float | None
     following: float
+    first: FirstToken | None = field(default=None, repr=False, compare=False)
 
 
 def plan():
@@ -146,6 +155,7 @@ def replay_gaps(data, prefix, seq, temperature):
                 overlap(a, ref_routes[i]),
                 overlap(a, ref_routes[i - 1]) if i else None,
                 overlap(a, ref_routes[i + 1]),
+                FirstToken(anchor, temperature, target, ref_routes[0].copy()) if i == 0 else None,
             )
         )
     return result

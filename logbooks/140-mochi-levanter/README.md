@@ -462,6 +462,17 @@ the predeclared [score, route and calibration checks](validation/val_checks.py).
 A successful worker can still fail the coordinator checks. This diagnostic
 cannot test weight publication, learning or long-context throughput.
 
+The first-token screen failed on both arms in run 04, before the first
+draft proposal. Inspect `prefill_diagnostic` in fresh reports for the same
+prompt across seeds and engines. The [comparison](validation/prefill.py)
+uses existing responses and keeps the original gates. It holds the sampled
+token and teacher alternative fixed, compares log odds in raw logit units
+and counts missing pairs. Compare the gap between generation and teacher
+with variation across repeated generation and repeated teacher calls.
+A large gap with tight repeats motivates isolating prefill shape and batch
+size. The repeats overlap and missing pairs may bias the comparison.
+The conditional probability change covers only the selected pair.
+
 ### Offline checks
 
 Run from the research branch root with the CPU test environment and Torch.
@@ -470,7 +481,7 @@ These commands need no panel, model or Iris job.
 ```bash
 python -m logbooks.140-mochi-levanter.validate_profile
 PYTHONPATH="$PWD/vendor/skyrl/skyrl-train:${PYTHONPATH:-}" \
-  python -m pytest -q -n 0 logbooks/140-mochi-levanter/validation/validate_cpu.py
+  python -m pytest -q -n 0 logbooks/140-mochi-levanter/validation/{validate_cpu,prefill_cpu}.py
 ```
 
 ## Estimate group occupancy and draft overlap offline

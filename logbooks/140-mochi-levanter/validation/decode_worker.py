@@ -35,6 +35,7 @@ from experiments.post_training.mochi_assets import (
 )
 
 from .decode_plan import ARMS
+from .prefill import prefill_diagnostic
 from .val_checks import LIMIT, STOP, K, analyze, calibration_by_regime, parse_generation, plan, prompts, replay_gaps
 
 FINGERPRINT = "475d21280e6f1f48a68587b4d5d1d92c92a83f38913303fd2871418b2c90f7e4"
@@ -370,6 +371,7 @@ def serve(run, output, model, draft):
                     print("DS4 receipts verified", len(events), flush=True)
         if launch.is_leader:
             report = analyze(trajectories, gaps, events)
+            report["prefill_diagnostic"] = prefill_diagnostic(trajectories, gaps)
             report.update(panel=FINGERPRINT, counters=metrics, prompt_lengths=[len(p) for p in contexts])
             save(output, prefix, report)
             print("VALIDATION", report["findings"], flush=True)
