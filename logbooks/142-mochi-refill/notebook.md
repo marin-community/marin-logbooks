@@ -357,3 +357,20 @@ uv run --no-sync python "$L/refill_plot.py" "$D/throughput.png" "$D/group.json" 
 ```
 
 Proceed to the matched 32-update pair. Both plans use completion, constant dispatch of eight batches, 1,024 active slots, 256 outstanding groups, no centering and Eval Lite before training, at 16 and at 32. Neither has checkpoints or exports scheduled. Dry plans validate the seven-day output, trace, prepared cache and checkpoint roots. Their only differences after removing IDs and paths are expiry and the approved priority split. Forecast another 768–1,344 GB200-hours.
+
+### 2026-12-14 18:45 UTC — Start the age comparison
+
+Launch [9b19fcf](https://github.com/marin-community/marin-logbooks/tree/9b19fcf5fa75b3548647ca741e51ababc69be141) on Iris `marin`, `cw-us-east-08a`. Both CPU coordinators and their 48-host GB200 children use the listed priority. The [age 8](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-age8-1214a) and [age 16](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-age16-1214a) coordinators started 11 seconds apart. The children have disjoint sets of three full racks. At 18:42 the queue had no pending workload. The US tool account had room for 1,228 additional sandboxes of two CPUs, 4 GiB memory and 10 GiB disk. We counted at most 18 simultaneous training graders in a completed screen.
+
+```bash
+python -m experiments.post_training.mochi_levanter.scheduling --racks 3 --hours 6 --tier production --refill completion --age 8 --top-k 0 --updates 32 --version 2026.12.14.91421 --run
+python -m experiments.post_training.mochi_levanter.scheduling --racks 3 --hours 6 --tier interactive --refill completion --age 16 --top-k 0 --updates 32 --version 2026.12.14.91422 --run
+```
+
+Use the [panel analysis](panel.py) on the two terminal records in increasing age order. Match tasks and protocols and compute changes at the smaller cumulative token count, interpolating only between recorded panels. Report raw endpoints, change per 1,000 allocated GB200-hours, matched coverage, missing-score bounds and paired task intervals as well. The unit for resampling is one task within its family, shared across arms and times. If the age-16 run trains loss tokens older than eight, repeat both limits with top-8 centering. For a possible test of 32, count expired groups with different outcomes and eligible loss tokens at 16 separately from unconsumed work at teardown.
+
+### 2026-12-14 18:50 UTC — Verify matched inputs before evaluation
+
+The two recorded launches use the same training and evaluation inputs. Their SkyRL settings differ only in expiry and per-run paths. Attempt IDs are `a2a3b879395e` (age 8) and `aae530ad48be` (age 16). The [comparison recipe](panel.py) hash after removing the treatment fields and output paths is `d9d24d44f4f30a2fa8fb08cfc3ae25fbd1c7dcf5872ee009c297c217385af64f`. The prepared training cache hit in both. All disposable destinations remain on the bucket-root lifecycle rules. Age 8 took another 127 seconds to get its last Ray node after 47 of 48 were ready. Charge it to startup.
+
+Read the held-out input directly. The 100 unique task IDs and raw specifications hash to `79284b287938c9e916677c33c5c0c93249a5227bbec85f57c6408a5eb14ff347` using the [recorded task set encoding](../../experiments/post_training/rl_measurements.py#L148-L156). There are 35 scientific reasoning, 19 structural, 18 competitive coding, 17 general and 11 agent tasks. Give each family 20%. Both requests have one answer per task, temperature 0.7 and top-p 1. Check the actual answer coverage at each evaluation.
