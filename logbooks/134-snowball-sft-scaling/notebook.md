@@ -2557,3 +2557,32 @@ cancelled attempts. Phase 1 runs from detached source
 without deadlines. A replacement zero-GPU seal watcher is scoped to the
 four running Phase 1 doses and retains the 90% rule for each model.
 The full five-dose fit still depends on a qualified n1000 point.
+
+### 2026-12-14 13:25 UTC — Run n1000 through completion
+
+The user instructed us to continue the n1000 evaluation through
+completion, regardless of length finishes or speed, and include its
+score in the fit. Registration `d4e3401c0c96dd171ebc2b37c698c7d5`
+preceded the submission of `sftscale134-eval-n1000-batch-eos-v2` in
+Reno at BATCH priority with no deadline. The frozen source
+`66f67e2d47329e2d89ff1ed47f0a1455caa44732` uses the same corrected
+export, vLLM startup probe, and Harbor archive as the interrupted
+attempt. The resumed command was
+`python logbooks/134-snowball-sft-scaling/evaluate.py --traces 1000 --eos-repaired`.
+
+The zero-GPU `sftscale134-seal-watch-eos-v3` tracks all five
+`-batch-eos-v2` jobs using the existing 90% seal rule. It found zero
+prior n1000 trial results on the first archive inspection.
+`sftscale134-analyze-eos-v2` waits for those five seals, then reads
+them with the original first-pass n0 seal and writes the fit to
+`s3://marin-rno2a/marin/experiments/sftscale134/analysis-eos-v1`.
+
+The archived first-pass n0 timeout counts are 24/300 on SWE,
+104/267 on full-cohort Terminal Bench, 0/369 on BFCL, and 12/180 on
+AIME. The numerator counts all trials with an agent-timeout
+exception, including trials scored by a verifier. The denominator
+counts finished trials. The interrupted corrected n1000 attempt
+recorded SWE length finishes in 311/591 requests versus 54/38,301
+for the original n0 run. It had zero finished verdicts when stopped.
+Use fresh request counts and finished verdicts from the live
+n1000 run to measure the new rates.
