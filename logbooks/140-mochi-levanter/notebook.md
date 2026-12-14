@@ -712,3 +712,30 @@ At the root the change was +1.06 percentage points (paired group interval
 +0.79 to +1.42). This is a hypothesis about proposal quality on existing
 prefixes. A real test would have to sample and verify with exactly the
 same modified draft probabilities. No temperature changed in this run.
+
+## 2026-12-14 09:58 UTC · Freeze the CP4 MoE transport comparison
+
+The [paired patches and reproduction procedure](https://github.com/marin-community/marin-logbooks/tree/7c2f329a93feed74035ce51f954749cc9e17fe7f/logbooks/140-mochi-levanter/cp4)
+compare pooled receiver waves at 1.125 with shared overflow at 1.625
+and four rows per local token. Use the patched control as the reference.
+Both arms use the same 32,768-token
+halo, deferred dQ, deterministic SM100 attention and full-context capture.
+Each of six updates uses 16 full documents on 64 GB200s, CP4 and EP16,
+with score centering disabled.
+
+The control was submitted before these sources were published. The
+[manifest](https://github.com/marin-community/marin-logbooks/blob/7c2f329a93feed74035ce51f954749cc9e17fe7f/logbooks/140-mochi-levanter/cp4/sources.json)
+binds both patched trees to the local freeze. Reconstructing from the
+pinned commit and patches matched all three source hashes. Both CPU
+plans matched the originals except for the substitute capture location.
+The offline checker reproduced the historical dQ fixture's 148,220 and
+151,187 input tokens/s and rejected 14 modified fixtures. Those rates
+are arithmetic checks only. The historical comparison used a single
+allocation, pooled transport in both arms and a different training horizon.
+
+Compare steps 2–5 with a 145,000 nonpadding input tokens/s target,
+check peak memory, stepwise loss and gradient norm deltas, and inspect
+the speed difference after omitting each warm pair. Prefer the shared
+implementation if correctness, memory and speed hold up. The two jobs
+use separate allocations, so a small difference could reflect placement
+or launch order. No measurements from this pair are included here.
