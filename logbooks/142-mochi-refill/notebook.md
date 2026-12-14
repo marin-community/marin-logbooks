@@ -643,3 +643,13 @@ python "$L/replay.py" "$TRACE" --mix mixed --seeds 3 --updates 24 --machine-slot
 ```
 
 Keep the exact historical durations. Leases stand in for worker calls. Ignore worker dispatch and archive overhead. The six replay tests passed. The live recipe already uses 32 workers.
+
+### 2026-12-14 20:58 UTC — Budget using per-worker queues and check initial prompts
+
+[Per-worker scenario](evidence/workers.csv), [source](https://github.com/marin-community/marin-logbooks/commit/acc7a1c9bb10ed7e933f3d23343ec7aad22ce11b). Repeating the shared pool calculation returned byte-identical output. With 32 workers and seven slots each, limit 16 took 6.62 simulated hours including drains on 1 + 2, up from 4.36. At 1 + 9 the estimate rose from 11.65 to 14.83, beyond the planned job bound. The two pauses at that scale lasted 4.12 and 4.20 hours. At limit 8 the corresponding end times were 7.01 and 16.02 hours. These figures stress-test the entire historical interval from first group call to response finish, mean 1,191 s. It can already include queueing and sync pauses. Measure inner task execution before projecting actual costs. The result strengthens the need for a small mixed run before allocating ten racks.
+
+The initial evaluation gap warrants an [additional input check](first_turn.py). Compare the actual tokens in the first prompt of conversation zero, the recorded request options, sampling settings, first answer tokens and relative worker reward. Later turns can change because the policy's first response changed. Use the run-record commit of each archived outcome audit. Print counts and a digest of the full prompt set. Keep all raw inputs and model outputs in the archive.
+
+```bash
+python -m logbooks.142-mochi-refill.first_turn --arm plain8 "$LOW/resolved.yaml" "$COMMIT8" --arm plain16 "$HIGH/resolved.yaml" "$COMMIT16"
+```
