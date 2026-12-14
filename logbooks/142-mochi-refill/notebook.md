@@ -106,3 +106,25 @@ done
 
 
 The three CPU trainer checks each completed three updates and resumed to six with exact quotas for two families. The tests used the tiny cat-count policy, four responses per prompt, a two-batch window and limit 1. The three-rack [group refill screen](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-group-1214a) has started. Forecast for three 16-update screens is 576–1,008 GB200-hours. The screens omit evaluation. Beginning with the age comparison, use the 100 held-out tasks before training, halfway through and at the end.
+
+### 2026-12-14 15:25 UTC — Two startup failures
+
+The first group run failed before training. The filter removed all rows in the first Parquet row group, leaving a zero-row group. The training loader used that size as its batch size. [47ea203](https://github.com/marin-community/marin-logbooks/tree/47ea203350a19f325db3be10b2882e8492aeb836) omits the empty row groups. The real loader failed on the old file and read all 68,397 rows on the new one. The retained task order and manifest hash matched. The failed start cost 9.46 GB200-hours. [Retry](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-group-1214b) uses selection `2026.12.14.91403`.
+
+Separately, the first selection, learner replay and failed group run had an extra directory before `tmp/`. That missed the bucket's expiration rule. The retry writes run output and scheduling traces under a run-specific directory in the bucket-root seven-day prefix. SkyRL's attempt scratch uses its three-day prefix. In the group retry, SkyRL also wrote a prepared-task cache in its usual 14-day prefix.
+
+[The first completion launch](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-completion-1214a) at [f88ac3a](https://github.com/marin-community/marin-logbooks/tree/f88ac3aac24f807eebda1d57c8b5b63d803a7216) tried to change the cache directory through a reserved environment variable. The CPU coordinator rejected it before GPU allocation. [ac9987a](https://github.com/marin-community/marin-logbooks/tree/ac9987abbedfad984aaba15e323963fd868c8581) specifies the cache directory as a launch artifact in the seven-day prefix. I checked the rendered paths and ran SkyRL's launch and task-environment validators for completion and prefetch. [Completion retry](https://iris.oa.dev/#/job/%2Fromain%2Fda9-mochi-completion-1214b) uses that revision.
+
+For the two retries, set `MARIN_PREFIX` to a fresh directory under the regional bucket's root `tmp/ttl=7d/`. On CPU, prepare the selection once at 47ea203. Both revisions read the fixed selection version `2026.12.14.91403` under that prefix. Run each training command in a separate Iris coordinator on `marin` targeting `cw-us-east-08a` with 48 four-GB200 hosts reserved, interactive priority, no retries, a privileged container, and the CPU and dedup extras. Use fresh versions for a rerun. The launch uses plain compiled vLLM and Levanter, seed 20261020, 32 prompts per update, eight responses per prompt, age limit 8 and centering off.
+
+```bash
+python -m experiments.post_training.mochi_levanter.rollout_selection
+
+# 47ea203
+python -m experiments.post_training.mochi_levanter.scheduling \
+  --screen --refill group --updates 16 --tier interactive --hours 3 --version 2026.12.14.91411 --run
+
+# ac9987a
+python -m experiments.post_training.mochi_levanter.scheduling \
+  --screen --refill completion --updates 16 --tier interactive --hours 3 --version 2026.12.14.91414 --run
+```
