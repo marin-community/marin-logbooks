@@ -2338,3 +2338,36 @@ The combined exporter and evaluation regression run passed all 114
 tests in `tests/sft/test_snowball_export_eos.py`,
 `tests/evaluation/test_harbor_runner.py` and
 `experiments/evaluation/test_launch.py`.
+
+### 2026-12-14 12:05 UTC — Stage HealthBench before inference startup
+
+All five ready trained HealthBench runs reached inference after passing
+the live EOT probe. They then hit the same DNS failure in the coordinator
+when the official Azure dataset URL was opened after GPU startup. The base
+HealthBench run had already fetched that input successfully. The three
+trained HealthBench jobs still waiting for exports were stopped before
+allocation.
+
+With `08bc6d5bf4`, a single zero-GPU job downloads the official release
+to Reno S3 through an explicit allowlist and checks the original SHA-256.
+`/benfeuer/sftscale134-phase3-stage-healthbench-v1` succeeded at 12:04:29 UTC
+and wrote the checksum-addressed release. The eight replacements are
+`/benfeuer/sftscale134-phase3-eval-{arm}-n{size}-health-eos-v2`.
+Registration `f961b340f4f49f2111af734a065cc416` preceded all nine
+submissions. Commands use the prior BATCH settings. The staging command
+is `python logbooks/134-snowball-sft-scaling/phase3_health.py stage-source`,
+with egress to `openaipublic.blob.core.windows.net:443` and
+`s3.us-east-1.amazonaws.com:443`. The eight evals keep their original
+arguments. They wait for the matched IMO retry and verify the regional
+source checksum and the same seeded stratification before allocating the
+candidate and judge.
+[Checksum-pinned regional input](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase3-v1%2Feval-inputs%2Fhealthbench%2Fe99dd3c6372c10d6fcc5e385c5fae69d0dd40392dae56836ef9493ae324ecd2f.jsonl)
+
+The corrected IMO base and pooled n1000 passed the regional author-budget
+preflight and have candidate and judge workers. The base returned HTTP 200
+from the first batch of token-count requests. The 12:04 Phase 1 watcher
+reported Daytona EVAL 181/2,500 vCPU. The snapshot showed 0, 22, 25, 15,
+and 0 saved SWE trials by ascending dose, with three TB2 trials on n94334.
+Individual seal reads may include results that landed after the initial
+directory count. The first saved trials passed runtime and cohort lock
+validation. All five Phase 1 roots remain active.
