@@ -325,3 +325,56 @@ collects current changes. Independent contributions include
 [distributed shutdown](https://github.com/marin-community/marin/pull/13316),
 [the dashboard](https://github.com/marin-community/marin/pull/13399) and
 [SkyRL observability](https://github.com/marin-community/marin/pull/13405).
+
+## 2026-12-14 09:04 UTC · Score centering after 20 updates
+
+Both [control](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-parity-levanter-3rack-pipelined-20-1213-01)
+and [top-8 score centering](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-parity-levanter-3rack-sc8-20-1213-01)
+completed 20 online updates with 64 learner and 128 inference GB200s.
+Both used seed 20261020, 32 groups of eight per update, up to 128 groups
+in flight and a maximum policy age of three. The sampler requested zero
+or eight candidate log probabilities. Online outputs and lengths differed.
+
+Eval Lite matched 100 distinct tasks by ID, digest and family with one
+verified answer each. Each family contributes equally to the mean.
+
+| Arm | Step 0 | Step 10 | Step 20 | Gain at step 20 |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 73.68% | 73.85% | 79.20% | +5.52 pp |
+| Top-8 | 71.25% | 81.54% | 82.90% | +11.65 pp |
+
+Top-8 started 2.43 points lower and finished 3.70 points higher. Grades
+differed on 14 tasks at step 0 and 10 at step 20. The difference in gains
+was +6.13 percentage points. The paired 95% bootstrap interval, resampling
+tasks within families, spans −4.22 to +17.67 points. This remains inconclusive.
+One run per arm and one draw per task leave training and decoding variance
+unmeasured.
+
+For updates 2–20 use the same timers as the 08:10 entry. The denominator
+sums in-step wall time excluding evaluation and includes later compilation.
+Full sync covers pause, verified transfer and resume. Times are seconds.
+
+| Arm | Loss tokens | Wall | Tokens/s | Learner update | Update duty | Admission wait | Full sync p50 / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 25,971,596 | 2,139.79 | 12,137 | 268.55 | 12.55% | 1,685.20 | 5.14 / 5.57 |
+| Top-8 | 26,232,949 | 2,254.24 | 11,637 | 268.20 | 11.90% | 1,811.89 | 4.43 / 5.09 |
+
+Including evaluation and estimated gaps gives 7.40% and 7.04% update
+duty respectively. Both arms waited over a minute at steps 5, 9, 14 and
+18. Neither rejected stale groups. Every included step applied one update,
+with full replay coverage and zero dropped expert assignments. The top-8
+arm recorded zero missing-candidate rejections. It requires behavior
+scores to construct the centering term. These checks support execution
+of that branch but do not quantify the term’s magnitude.
+
+## 2026-12-14 09:04 UTC · Two-update integration smoke
+
+The [48+16 GB200 smoke](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-integration-smoke-1214-01)
+succeeded on [d8cb19a874](https://github.com/marin-community/marin/commit/d8cb19a8741535ec953e8b79384579971f360dba).
+Each step applied one update with full route coverage, zero dropped
+assignments and maximum rollout age zero. The two steps trained 1,918,844
+and 1,250,891 loss tokens. Full sync took 3.93 and 2.91 seconds. Both
+steps compiled for about 30 seconds. The 100-task equal-family score
+moved from 78.31% to 82.64%. This short smoke checks execution only.
+Checkpointing was disabled. The [later integration revision](https://github.com/marin-community/marin/commit/be5c52f7a299214b5258ec5cdf2a2f6ecf7071b1)
+needs separate verification.
