@@ -2878,3 +2878,10 @@ that controller. The v3 bootstrap unsets the controller address for the
 evaluation process while retaining the Iris task ID. The local vLLM server,
 compilation cache, CUDA graphs and experiment policy are unchanged. Startup,
 EOS and scoring receipts now use a run-specific prefix.
+
+At 17:08 UTC the v3 root (47ad4c318bef87a5e1659daa87c66c12c2652edb)
+passed the live end-of-turn test with token 128009. Harbor wrote the lock
+for 800 attempts on 100 unique task digests and started its initial 32
+trials. At 17:12 UTC the candidate had completed 963 generation requests,
+including the preflight. The base score is still pending and the SFT gate
+remains closed.
