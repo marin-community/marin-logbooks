@@ -167,7 +167,7 @@ def seal(root: StoragePath, arm: str, pins: dict[str, str]) -> dict | None:
     return result
 
 
-def main() -> None:
+def main(eval_version: str = "v4") -> None:
     configure_coreweave_s3()
     root = StoragePath(ROOT)
     records = json.loads((LANE / "task-pins.json").read_text())[BENCHMARK]["tasks"]
@@ -185,7 +185,7 @@ def main() -> None:
             if payload is not None:
                 sealed[arm] = payload
                 continue
-            job = f"/{context.job_id.user}/sftscale134-phase2-eval-{arm}-v4"
+            job = f"/{context.job_id.user}/sftscale134-phase2-eval-{arm}-{eval_version}"
             if job not in set(map(str, context.client.active_job_names_for_prefix(job))):
                 payload = seal(root, arm, pins)
                 if payload is None:
@@ -214,5 +214,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
-    main()
+    parser.add_argument("--eval-version", default="v4")
+    args = parser.parse_args()
+    main(eval_version=args.eval_version)
