@@ -78,7 +78,13 @@ def summarize(task_ids: list[str], scores: dict[str, dict[str, list[int]]]) -> d
     return estimates
 
 
-def seal(root: StoragePath, arm: str, pins: dict[str, str]) -> dict | None:
+def seal(
+    root: StoragePath,
+    arm: str,
+    pins: dict[str, str],
+    *,
+    result_root_override: str | None = None,
+) -> dict | None:
     assigned = len(pins) * TRIALS
     destination = root / V4_EVALS / f"seals/{arm}.json"
     pointer = conditional_object(str(destination))
@@ -95,12 +101,13 @@ def seal(root: StoragePath, arm: str, pins: dict[str, str]) -> dict | None:
 
     (evaluation,) = prepare_evaluation_batch(launch_spec(root, arm, version="v4")).evaluations
     executor = cast(HarborExecutor, evaluation.executor)
-    result_root = StoragePath(evaluation.identity.output_dir)
+    result_root = StoragePath(result_root_override or evaluation.identity.output_dir)
     locks = (result_root / "harbor_jobs/*/lock.json").glob()
     if not locks:
         return None
     (lock,) = locks
-    validate_harbor_resume_root(str(result_root), executor.resume_identity)
+    if result_root_override is None:
+        validate_harbor_resume_root(str(result_root), executor.resume_identity)
     lock_bytes = lock.read_bytes()
     task_counts = Counter(
         (trial["task"]["name"], trial["task"]["digest"].removeprefix("sha256:"))
@@ -112,6 +119,7 @@ def seal(root: StoragePath, arm: str, pins: dict[str, str]) -> dict | None:
     model_limit_zeros: Counter[str] = Counter()
     absent: Counter[str] = Counter()
     observed: Counter[str] = Counter()
+    unknown_details: list[dict] = []
     rows = []
     with ThreadPoolExecutor(max_workers=8) as pool:
         for path, raw, digest in pool.map(read_trial, (lock.parent / "*/result.json").glob()):
@@ -135,6 +143,10 @@ def seal(root: StoragePath, arm: str, pins: dict[str, str]) -> dict | None:
                 model_limit_zeros[error] += 1
             if score is None:
                 absent[error or "NoVerifierResult"] += 1
+                if error and error not in executor.config.error_taxonomy.infrastructure:
+                    unknown_details.append(
+                        {"trial": raw["trial_name"], "error": error, "exception_info": raw.get("exception_info")}
+                    )
             rows.append({"task_id": task, "score": score, "error": error, "source": str(path), "sha256": digest})
     scored = sum(row["score"] is not None for row in rows)
     print(
@@ -145,6 +157,7 @@ def seal(root: StoragePath, arm: str, pins: dict[str, str]) -> dict | None:
                 "scored": scored,
                 "agent_limit_zeros": model_limit_zeros,
                 "infra_absent": absent,
+                "unknown_error_details": unknown_details,
             }
         ),
         flush=True,
@@ -167,7 +180,7 @@ def seal(root: StoragePath, arm: str, pins: dict[str, str]) -> dict | None:
     return result
 
 
-def main(eval_version: str = "v4") -> None:
+def main(eval_version: str = "v4", result_roots: dict[str, str | None] | None = None) -> None:
     configure_coreweave_s3()
     root = StoragePath(ROOT)
     records = json.loads((LANE / "task-pins.json").read_text())[BENCHMARK]["tasks"]
@@ -176,18 +189,19 @@ def main(eval_version: str = "v4") -> None:
         raise ValueError("Phase 2 requires 100 distinct pinned SWE-bench Verified tasks")
     context = iris_ctx()
     assert context.job_id is not None and context.client is not None
+    overrides = result_roots or {}
     sealed = {}
     while len(sealed) < len(ARMS):
         for arm in ARMS:
             if arm in sealed:
                 continue
-            payload = seal(root, arm, pins)
+            payload = seal(root, arm, pins, result_root_override=overrides.get(arm))
             if payload is not None:
                 sealed[arm] = payload
                 continue
             job = f"/{context.job_id.user}/sftscale134-phase2-eval-{arm}-{eval_version}"
             if job not in set(map(str, context.client.active_job_names_for_prefix(job))):
-                payload = seal(root, arm, pins)
+                payload = seal(root, arm, pins, result_root_override=overrides.get(arm))
                 if payload is None:
                     raise RuntimeError(f"Phase 2 evaluation {job} ended below the sealing threshold")
                 sealed[arm] = payload
@@ -215,5 +229,10 @@ def main(eval_version: str = "v4") -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--eval-version", default="v4")
+    parser.add_argument("--result-root-base", default=None)
+    parser.add_argument("--result-root-sft", default=None)
     args = parser.parse_args()
-    main(eval_version=args.eval_version)
+    main(
+        eval_version=args.eval_version,
+        result_roots={"base": args.result_root_base, "sft": args.result_root_sft},
+    )

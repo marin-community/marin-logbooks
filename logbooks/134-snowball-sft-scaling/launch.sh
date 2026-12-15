@@ -151,7 +151,7 @@ case "$stage" in
       --egress-allow codeload.github.com \
       --egress-allow '*.githubusercontent.com' \
       --egress-allow huggingface.co --egress-allow '*.hf.co' \
-      --cpu 8 --memory 32GB --disk 64GB --extra cpu \
+      --cpu 8 --memory 64GB --disk 96GB --extra cpu \
       -- python "$lane/phase3_agentic.py" prepare
     ;;
   phase3-agentic-run)
