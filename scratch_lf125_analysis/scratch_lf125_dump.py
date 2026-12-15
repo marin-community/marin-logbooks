@@ -23,6 +23,8 @@ for p in fs.ls(f"{ROOT}/ladder-forecast-125/loss-eval-snowflake"):
     name = p.rsplit("/", 1)[1]
     if m := re.match(r"base-d(\d+)-cap1\.csv$", name):
         emit(family="snowflake", kind="base", width=int(m.group(1)), sets=losses("s3://" + p))
-    elif m := re.match(r"s(\d+)-d(\d+)-u(\d+)-s(\d)(-v3)?\.csv$", name):
-        emit(family="snowflake", kind="run", recipe=f"s{m.group(1)}", width=int(m.group(2)), updates=int(m.group(3)), seed=int(m.group(4)), gen="v3" if m.group(5) else "exact", sets=losses("s3://" + p))
+    elif m := re.match(r"s(\d+)-d(\d+)-(u|ex)(\d+)-s(\d)(-v3|-v4)?\.csv$", name):
+        # ex = the large run's own pilot (same updates, update size and learning rate) on this rung.
+        gen = "ex" if m.group(3) == "ex" else {"-v3": "v3", "-v4": "v4"}.get(m.group(6), "exact")
+        emit(family="snowflake", kind="run", recipe=f"s{m.group(1)}", width=int(m.group(2)), updates=int(m.group(4)), seed=int(m.group(5)), gen=gen, sets=losses("s3://" + p))
 print("DONE", flush=True)
