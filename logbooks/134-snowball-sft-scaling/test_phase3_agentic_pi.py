@@ -17,7 +17,9 @@ if str(LANE) not in sys.path:
 from phase3_agentic import (  # noqa: E402
     BENCHMARKS,
     PAPERBENCH_SNAPSHOT_CMD,
+    _extract_sample_rewards,
     _paperbench_snapshot_callback,
+    _write_seal_once,
     build_run_config,
 )
 from phase3_agentic_pi import (  # noqa: E402
@@ -26,6 +28,7 @@ from phase3_agentic_pi import (  # noqa: E402
     FinishNoticePolicy,
     StickyFinishBudget,
 )
+from rigging.filesystem.storage_path import StoragePath  # noqa: E402
 from rolloutengine.models import ModelTurn, Prompt, TokenUsage  # noqa: E402
 from shellbox.machine import Command, ExitReason, Result  # noqa: E402
 
@@ -185,3 +188,41 @@ def test_paperbench_snapshot_callback_uses_machine_run(tmp_path: Path):
     assert seen_commands[0].timeout == 300.0
     saved = tmp_path / "submissions" / "task-0__paper-alpha__r-42.tar.gz"
     assert saved.read_bytes() == b"fake-tar-bytes"
+
+    # Verify StoragePath glob + sorting used by _grade_paperbench_async.
+    sub_root = StoragePath(str(tmp_path)) / "submissions"
+    found = sorted((sub_root / "*.tar.gz").glob(), key=str)
+    assert [p.name for p in found] == ["task-0__paper-alpha__r-42.tar.gz"]
+    (StoragePath(str(tmp_path)) / "summary.json").write_text("{}\n")
+    assert (tmp_path / "summary.json").read_text() == "{}\n"
+
+
+def test_extract_sample_rewards_parses_finestore_samples_schema():
+    rows = [
+        {
+            "doc_id": "swe-sci-001",
+            "trial_id": "abc123/0/1",
+            "grading": {"method": "taskcompendium:script", "metric": "reward", "score": 1.0},
+        },
+        {
+            "doc_id": "swe-sci-001",
+            "trial_id": "abc123/1/0",
+            "grading": {"method": "taskcompendium:script", "metric": "reward", "score": 0.0},
+        },
+        {
+            "doc_id": "swe-sci-002",
+            "trial_id": "def456/0/0",
+            "grading": {"method": "taskcompendium:script", "metric": "reward", "score": None},
+        },
+    ]
+    by_attempt, by_trial = _extract_sample_rewards(rows)
+    assert by_attempt == {("swe-sci-001", 0, 1): 1.0, ("swe-sci-001", 1, 0): 0.0}
+    assert by_trial == {("swe-sci-001", 0): 1.0, ("swe-sci-001", 1): 0.0}
+
+
+def test_write_seal_once_uses_conditional_object_write(tmp_path: Path):
+    seal_path = StoragePath(str(tmp_path)) / "seal.json"
+    summary = {"benchmark": "tb21", "mean_pass_at_1": 0.125, "sealed": True}
+    assert _write_seal_once(seal_path, summary) is True
+    assert _write_seal_once(seal_path, {"benchmark": "tb21", "mean_pass_at_1": 0.999}) is False
+    assert '"mean_pass_at_1": 0.125' in (tmp_path / "seal.json").read_text()
