@@ -764,6 +764,34 @@ def run_benchmark(bench: str, arm: str, size: str, *, wait_prepare: str | None) 
         score_and_seal(bench, arm, size)
 
 
+def _extract_sample_rewards(
+    rows: list[dict[str, Any]],
+) -> tuple[dict[tuple[str, int, int], float], dict[tuple[str, int], float]]:
+    """Index FineStore ``samples`` rows by ``(task_id, trial, retry)`` and ``(task_id, trial)``."""
+    by_attempt: dict[tuple[str, int, int], float] = {}
+    by_trial: dict[tuple[str, int], float] = {}
+    for row in rows:
+        doc_id = row.get("doc_id") or row.get("task_id")
+        raw_trial = row.get("trial_id")
+        grading = row.get("grading") or {}
+        score = grading.get("score") if isinstance(grading, dict) else None
+        if score is None and isinstance(grading, dict):
+            metrics = grading.get("metrics")
+            if isinstance(metrics, dict):
+                score = metrics.get("reward")
+        if not isinstance(doc_id, str) or not isinstance(score, (int, float)):
+            continue
+        if isinstance(raw_trial, int):
+            by_trial[(doc_id, raw_trial)] = float(score)
+        elif isinstance(raw_trial, str):
+            parts = raw_trial.split("/")
+            if len(parts) >= 3 and parts[1].isdigit() and parts[2].isdigit():
+                trial_i, retry_i = int(parts[1]), int(parts[2])
+                by_attempt[(doc_id, trial_i, retry_i)] = float(score)
+                by_trial[(doc_id, trial_i)] = float(score)
+    return by_attempt, by_trial
+
+
 def score_and_seal(bench: str, arm: str, size: str) -> dict[str, Any]:
     """Read FineStore attempts & samples for ``bench`` and write summary.json + #10197 seal.json."""
     configure_coreweave_s3()
@@ -779,26 +807,21 @@ def score_and_seal(bench: str, arm: str, size: str) -> dict[str, Any]:
         if prev is None or att.retry > prev.retry or (att.retry == prev.retry and att.phase is AttemptPhase.FINISHED):
             latest[key] = att
 
-    rewards_by_key: dict[tuple[str, int], float] = {}
-    for row in reader.iter_rows(ARCHIVE_SAMPLES_TABLE):
-        task_id = row.get("task_id")
-        trial_id = row.get("trial_id")
-        grading = row.get("grading") or {}
-        metrics = grading.get("metrics") if isinstance(grading, dict) else {}
-        reward = metrics.get("reward") if isinstance(metrics, dict) else None
-        if isinstance(task_id, str) and isinstance(trial_id, int) and isinstance(reward, (int, float)):
-            rewards_by_key[(task_id, trial_id)] = float(reward)
+    rewards_by_attempt, rewards_by_trial = _extract_sample_rewards(list(reader.iter_rows(ARCHIVE_SAMPLES_TABLE)))
 
     valid_scores: dict[str, list[float]] = defaultdict(list)
     n_valid = 0
     n_infra = 0
     n_pending = 0
     for (task_id, trial), att in latest.items():
+        reward = rewards_by_attempt.get((task_id, trial, att.retry))
+        if reward is None:
+            reward = rewards_by_trial.get((task_id, trial))
         if att.phase is not AttemptPhase.FINISHED:
             n_pending += 1
-        elif att.outcome is Outcome.GRADED and (task_id, trial) in rewards_by_key:
+        elif att.outcome is Outcome.GRADED and reward is not None:
             n_valid += 1
-            valid_scores[task_id].append(rewards_by_key[(task_id, trial)])
+            valid_scores[task_id].append(reward)
         else:
             n_infra += 1
 
@@ -857,6 +880,13 @@ async def _grade_paperbench_async(
             from huggingface_hub import hf_hub_download  # noqa: PLC0415
 
             pb_official.RAW = pb_root
+            orig_constants = pb_official.constants
+            orig_questions = pb_official.task_category_questions
+            pb_official.constants = lambda raw=str(pb_root): orig_constants(raw)
+            pb_official.task_category_questions = lambda raw=str(pb_root): orig_questions(raw)
+            missing_pieces = pb_official.check(str(pb_root))
+            if missing_pieces:
+                raise RuntimeError(f"PaperBench official.py template mismatch: {missing_pieces}")
             tok_file = hf_hub_download(
                 repo_id="Qwen/Qwen3.8-27B-FP8",
                 filename="tokenizer.json",

@@ -17,6 +17,7 @@ if str(LANE) not in sys.path:
 from phase3_agentic import (  # noqa: E402
     BENCHMARKS,
     PAPERBENCH_SNAPSHOT_CMD,
+    _extract_sample_rewards,
     _paperbench_snapshot_callback,
     build_run_config,
 )
@@ -193,3 +194,26 @@ def test_paperbench_snapshot_callback_uses_machine_run(tmp_path: Path):
     assert [p.name for p in found] == ["task-0__paper-alpha__r-42.tar.gz"]
     (StoragePath(str(tmp_path)) / "summary.json").write_text("{}\n")
     assert (tmp_path / "summary.json").read_text() == "{}\n"
+
+
+def test_extract_sample_rewards_parses_finestore_samples_schema():
+    rows = [
+        {
+            "doc_id": "swe-sci-001",
+            "trial_id": "abc123/0/1",
+            "grading": {"method": "taskcompendium:script", "metric": "reward", "score": 1.0},
+        },
+        {
+            "doc_id": "swe-sci-001",
+            "trial_id": "abc123/1/0",
+            "grading": {"method": "taskcompendium:script", "metric": "reward", "score": 0.0},
+        },
+        {
+            "doc_id": "swe-sci-002",
+            "trial_id": "def456/0/0",
+            "grading": {"method": "taskcompendium:script", "metric": "reward", "score": None},
+        },
+    ]
+    by_attempt, by_trial = _extract_sample_rewards(rows)
+    assert by_attempt == {("swe-sci-001", 0, 1): 1.0, ("swe-sci-001", 1, 0): 0.0}
+    assert by_trial == {("swe-sci-001", 0): 1.0, ("swe-sci-001", 1): 0.0}
