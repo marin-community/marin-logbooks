@@ -7,6 +7,9 @@ import collections, json, math, sys
 import numpy as np
 
 src = sys.argv[1]
+# The design to report: sb = the pilot's rows in 4-sequence updates at the rate over sqrt(8); xu = the pilot's rows in its own 32-sequence update.
+MAIN = sys.argv[2] if len(sys.argv) > 2 else "sb"
+NAME = {"sb": "pilot rows, 4-sequence updates", "xu": "pilot rows, the pilot's own 32-sequence update"}[MAIN]
 rows = [json.loads(l[4:]) for l in open(src) if l.startswith("ROW")]
 T = {(k.split(":")[0], int(k.split(":")[1])): v for k, v in json.load(open("sb_targets.json")).items()}
 SB_BASE = dict(sft=0.9248, macro=0.6231, ident=3.8906)
@@ -19,7 +22,7 @@ SB_BASE_SETS = {"agenttrove": 0.4315, "identity-data": 3.8906, "interactive agen
 base = {r["width"]: r["sets"] for r in rows if r["kind"] == "base" and r["family"] == "snowflake"}
 runs = collections.defaultdict(dict)
 for r in rows:
-    if r["family"] == "snowflake" and r["kind"] == "run" and r["updates"] == 1200:
+    if r["family"] == "snowflake" and r["kind"] == "run" and (r["updates"], r["gen"]) in ((1200, "ex"), (1200, "sb"), (150, "xu")):
         runs[(r["gen"], r["recipe"].upper(), r["seed"])][r["width"]] = r["sets"]
 
 
@@ -74,10 +77,13 @@ def build(gen, rid, seed):
 
 
 SEEDS = sorted(T, key=lambda k: (int(k[0][1:]), k[1]))
-SB = {k: build("sb", *k) for k in SEEDS}
+SB = {k: build(MAIN, *k) for k in SEEDS}
+OTHER = {k: build("sb" if MAIN == "xu" else "xu", *k) for k in SEEDS}
 EX = {k[0]: build("ex", k[0], 0) for k in SEEDS}
 have = [k for k in SEEDS if SB[k]]
-print(f"pilot-row runs: {sum(len(runs[('sb', *k)]) for k in SEEDS)} of 69 scored; recipe-seeds with >=2 rungs: {len(have)} of {len(SEEDS)}; with 3 rungs: {sum(SB[k]['n'] == 3 for k in have)}")
+print(f"{NAME}: {sum(len(runs[(MAIN, *k)]) for k in SEEDS)} runs scored; recipe-seeds with >=2 rungs: {len(have)} of {len(SEEDS)}; with 3 rungs: {sum(SB[k]['n'] == 3 for k in have)}")
+if len(have) < 3:
+    sys.exit("too few recipe-seeds with two rungs to fit")
 meas = {k: dict(sft=T[k]["sft"] / SB_BASE["sft"], macro=T[k]["macro9"] / SB_BASE["macro"], ident=T[k]["ident"] / SB_BASE["ident"]) for k in SEEDS}
 
 # recipe level: average the seeds of a recipe (forecast and measured alike)
@@ -101,10 +107,10 @@ print("flagged on the ladder (a rung ends above its starting loss):", flagged)
 S = {}
 for name, title in (("sft", "all SFT sets (identity-data included)"), ("macro", "without identity-data (9 sources)"), ("ident", "identity-data alone")):
     print(f"== {title}: forecast at 2560, no calibration, unflagged recipes")
-    S[f"sb_{name}"] = stats("pilot rows (same block, seed, order) vs same-seed pilot", [R[r][f"fc_{name}"] for r in ok], [R[r][f"meas_{name}"] for r in ok])
+    S[f"sb_{name}"] = stats(NAME + " vs same-seed pilot", [R[r][f"fc_{name}"] for r in ok], [R[r][f"meas_{name}"] for r in ok])
     exok = [r for r in ok if R[r][f"ex_{name}"] is not None]
     S[f"ex_{name}"] = stats("apportioned rows (earlier same-rows design) vs recipe mean", [R[r][f"ex_{name}"] for r in exok], [R[r][f"meas_all_{name}"] for r in exok])
-    S[f"top_{name}"] = stats("pilot rows, largest rung alone (no extrapolation)", [R[r][f"top_{name}"] for r in ok], [R[r][f"meas_{name}"] for r in ok])
+    S[f"top_{name}"] = stats("same design, largest rung alone (no extrapolation)", [R[r][f"top_{name}"] for r in ok], [R[r][f"meas_{name}"] for r in ok])
     null = [np.mean([R[q][f"meas_{name}"] for q in ok if q != r]) for r in ok]
     S[f"null_{name}"] = float(np.mean([abs(a - R[r][f"meas_{name}"]) for a, r in zip(null, ok)]))
     print(f"  guessing the average of the other recipes: MAE {S[f'null_{name}']:.3f}")
@@ -135,6 +141,17 @@ print("== seed pairs (same recipe, two pilot seeds): forecast vs measured, all s
 for rid in ("S1", "S9"):
     for k in [k for k in have if k[0] == rid]:
         print(f"  {rid} seed {k[1]}: {SB[k]['fc_sft']:.3f} vs {meas[k]['sft']:.3f} ({SB[k]['fc_sft'] - meas[k]['sft']:+.3f}) | {SB[k]['fc_ident']:.3f} vs {meas[k]['ident']:.3f} | 9-source {SB[k]['fc_macro']:.3f} vs {meas[k]['macro']:.3f}")
+both = [k for k in have if OTHER[k] and OTHER[k]["n"] == SB[k]["n"] and not SB[k]["flag"]]
+if both:
+    oname = "4-sequence updates" if MAIN == "xu" else "32-sequence update"
+    print(f"== the two pilot-row designs on the {len(both)} unflagged recipe-seeds that have both (same rungs): this design | {oname}")
+    for name, title in (("sft", "all SFT sets"), ("macro", "without identity-data"), ("ident", "identity-data alone")):
+        stats(f"{title}: this design", [SB[k][f"fc_{name}"] for k in both], [meas[k][name] for k in both])
+        stats(f"{title}: {oname}", [OTHER[k][f"fc_{name}"] for k in both], [meas[k][name] for k in both])
+    print("   per rung, ratio in this design minus the other (all sets | 9-source | identity):")
+    for k in both:
+        o = OTHER[k]; s_ = SB[k]
+        print("   %-4s s%d" % k, " ".join("d%d %+.3f|%+.3f|%+.3f" % (w, s_["sft"][i] - o["sft"][i], s_["macro"][i] - o["macro"][i], s_["ident"][i] - o["ident"][i]) for i, w in enumerate(s_["ws"])))
 # per set, for recipe-seeds whose pilot has a per-set score file
 P = collections.defaultdict(lambda: dict(sb=[], ex=[], meas=[]))
 for k in have:
@@ -164,4 +181,4 @@ for k in have:
     print("  %-4s s%d %-27s %s -> %.3f vs %.3f (%+.3f)%s | %.3f vs %.3f (%+.3f) | id %s -> %.3f vs %.3f | ex %.3f" % (
         k[0], k[1], grp(int(k[0][1:])), [round(x, 3) for x in s["sft"]], s["fc_sft"], meas[k]["sft"], s["fc_sft"] - meas[k]["sft"], " FLAG" if s["flag"] else "",
         s["fc_macro"], meas[k]["macro"], s["fc_macro"] - meas[k]["macro"], [round(x, 3) for x in s["ident"]], s["fc_ident"], meas[k]["ident"], exf))
-json.dump(dict(SB={f"{k[0]}:{k[1]}": v for k, v in SB.items() if v}, R=R, S=S, PS=PS, meas={f"{k[0]}:{k[1]}": v for k, v in meas.items()}, flagged=flagged), open("debug_sb.json", "w"))
+json.dump(dict(SB={f"{k[0]}:{k[1]}": v for k, v in SB.items() if v}, R=R, S=S, PS=PS, meas={f"{k[0]}:{k[1]}": v for k, v in meas.items()}, flagged=flagged), open(f"debug_{MAIN}.json", "w"))
