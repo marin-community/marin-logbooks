@@ -76,7 +76,7 @@ from rolloutengine.completion import CompletionModel
 from rolloutengine.harness.core import Harness, HarnessContext
 from rolloutengine.models import RolloutLimits
 from shellbox.deployment import ShellboxConfig
-from shellbox.image import InlineFile, TaskResource
+from shellbox.image import DockerBuildContext, InlineFile, TaskResource
 from shellbox.machine import Backend, CommandSemantics, NetworkPolicy
 from taskcompendium.evaluation.spec import (
     AgentEpisode,
@@ -88,6 +88,7 @@ from taskcompendium.evaluation.spec import (
 from taskcompendium.grading_result import Outcome
 from taskcompendium.importers.harbor.package import AGENT_CAPABILITIES, LOG_DIRECTORIES, JobSettings
 from taskcompendium.models import (
+    AgentMachine,
     AnswerType,
     ConversationInput,
     EnvironmentRequirements,
@@ -101,8 +102,8 @@ from taskcompendium.models import (
     TextMessage,
 )
 from taskcompendium.pipeline.evaluation import publish_evaluation_corpus
-from taskcompendium.pipeline.inputs import ConversionContext
-from taskcompendium.pipeline.models import IntendedUse, RawRow
+from taskcompendium.pipeline.inputs import ConversionContext, SourceFiles, SourceFormat
+from taskcompendium.pipeline.models import IntendedUse, RawRow, SourceRecipe
 from zephyr.context import ZephyrContext
 
 from experiments.evaluation.benchmarks import swebench_science
@@ -118,7 +119,12 @@ from experiments.evaluation.benchmarks.harbor import (
 )
 from experiments.evaluation.benchmarks.swebench_pro import SWEBENCH_PRO, SWEBENCH_PRO_JOB
 from experiments.post_training.task_curation.campaign import CampaignRuntime
-from experiments.post_training.task_curation.pipeline import CurationRecipe, DownloadRequest, download_source
+from experiments.post_training.task_curation.pipeline import (
+    CurationRecipe,
+    DownloadRequest,
+    download_source,
+    source_recipe,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -268,7 +274,7 @@ def _extract_frontier_evals(target: Path) -> Path:
     return roots[0]
 
 
-def _prepare_paperbench_corpus(output_path: str) -> None:
+def _prepare_paperbench_corpus(output_path: str, *, smoke_limit: int | None = None) -> None:
     """Build and publish the 20-paper PaperBench Code-Dev corpus into ``output_path``."""
     with TemporaryDirectory(prefix="paperbench-prep-") as tmp_str:
         tmp = Path(tmp_str)
@@ -280,6 +286,8 @@ def _prepare_paperbench_corpus(output_path: str) -> None:
             papers = [p.strip() for p in (pb_root / "experiments/splits/all.txt").read_text().splitlines() if p.strip()]
             if len(papers) != 20:
                 raise ValueError(f"Expected 20 PaperBench all-split papers, got {len(papers)}")
+            if smoke_limit is not None:
+                papers = papers[:smoke_limit]
 
             staged = tmp / "staged"
             staged.mkdir()
@@ -307,7 +315,7 @@ def _prepare_paperbench_corpus(output_path: str) -> None:
                 files_b64: dict[str, str] = row.data["files"]
                 resources = tuple(
                     TaskResource(
-                        path=f"/home/paper/{rel}",
+                        path=f"paper/{rel}",
                         source=InlineFile(content_base64=b64),
                         mode="0644",
                     )
@@ -322,14 +330,26 @@ def _prepare_paperbench_corpus(output_path: str) -> None:
                     network=NetworkPolicy.DENY,
                 )
                 return TaskSpec(
-                    id=f"pbtest-{pid}",
+                    id=row.id,
                     source=row.source,
                     context=ConversationInput(events=(TextMessage(role="user", content=row.data["instruction"]),)),
                     environment_requirements=EnvironmentRequirements(
                         capabilities=AGENT_CAPABILITIES,
                         command_semantics=CommandSemantics.LINUX_PROCESS,
                         docker_image=None,
-                        docker_build=PAPERBENCH_DOCKERFILE_PREFIX + "WORKDIR /home\n",
+                        docker_build=DockerBuildContext(
+                            files=(
+                                TaskResource(
+                                    path="Dockerfile",
+                                    source=InlineFile(
+                                        content_base64=base64.b64encode(
+                                            (PAPERBENCH_DOCKERFILE_PREFIX + "WORKDIR /home\n").encode("utf-8")
+                                        ).decode("ascii")
+                                    ),
+                                    mode="0644",
+                                ),
+                            )
+                        ),
                         working_directory="/home",
                         setup_commands=(LOG_DIRECTORIES,),
                         environment_variables={},
@@ -344,10 +364,10 @@ def _prepare_paperbench_corpus(output_path: str) -> None:
                         reward=FileReward(
                             files=(RewardFile(path="/logs/verifier/reward.json", format=RewardFileFormat.JSON),)
                         ),
-                        placement="agent",
+                        placement=AgentMachine(),
                     ),
                     resources=ResourceGroups(
-                        agent=resources,
+                        worker=resources,
                         verifier=(
                             TaskResource(
                                 path="test.sh",
@@ -374,15 +394,20 @@ def _prepare_paperbench_corpus(output_path: str) -> None:
                     attempt_timeout=14_400,
                 ),
             )
-            from taskcompendium.pipeline.models import FileFormat, SourceRecipe  # noqa: PLC0415
-
             recipe = SourceRecipe(
                 name="paperbench-code-dev-all",
                 version=PAPERBENCH_VERSION,
-                intended_use=IntendedUse.EVAL,
-                files=("papers.jsonl",),
-                file_format=FileFormat.JSONL,
+                source=SourceFiles(
+                    dataset="openai/frontier-evals",
+                    revision=FRONTIER_EVALS_COMMIT,
+                    patterns=("papers.jsonl",),
+                    format=SourceFormat.JSONL,
+                ),
                 convert=convert_paper,
+                rubric=None,
+                controls=None,
+                intended_use=IntendedUse.EVAL,
+                resource_budget_bytes=128 * 1024 * 1024,
             )
             protocol = harbor_protocol(
                 "paperbench-code-dev",
@@ -401,10 +426,17 @@ def _prepare_paperbench_corpus(output_path: str) -> None:
                     output_path,
                     protocol_name="phase3-pi-132k",
                 )
-            logger.info("Published PaperBench corpus (%d tasks) -> %s", manifest.total_rows, output_path)
+            logger.info("Published PaperBench corpus (%d tasks) -> %s", manifest.rows, output_path)
 
 
-def _prepare_harbor_corpus(bench: str, output_path: str) -> None:
+def _trim_staged_archives(staged: Path, limit: int) -> None:
+    """Keep only the first ``limit`` staged task archives for local smoke validation."""
+    archives = sorted(staged.rglob("*.tar.gz"))
+    for extra in archives[limit:]:
+        extra.unlink()
+
+
+def _prepare_harbor_corpus(bench: str, output_path: str, *, smoke_limit: int | None = None) -> None:
     """Download, lower, and publish TB2.1, SWE-bench Pro V2, or SWE-bench Science to ``output_path``."""
     spec = BENCHMARKS[bench]
     if bench == "tb21":
@@ -459,9 +491,11 @@ def _prepare_harbor_corpus(bench: str, output_path: str) -> None:
         with TemporaryDirectory(prefix=f"prep-{bench}-") as tmp_str:
             staged = Path(tmp_str) / "staged"
             download_source(DownloadRequest(recipe.source, str(staged)), campaign=CampaignRuntime())
+            if smoke_limit is not None:
+                _trim_staged_archives(staged, smoke_limit)
             with ZephyrContext(name=f"prep-{bench}") as zctx:
                 manifest = publish_evaluation_corpus(
-                    recipe.source_recipe(),
+                    source_recipe(recipe, {}, None),
                     protocol,
                     partial(harbor_item, agent=episode),
                     zctx,
@@ -469,7 +503,7 @@ def _prepare_harbor_corpus(bench: str, output_path: str) -> None:
                     output_path,
                     protocol_name="phase3-pi-132k",
                 )
-            logger.info("Published %s corpus (%d tasks) -> %s", bench, manifest.total_rows, output_path)
+            logger.info("Published %s corpus (%d tasks) -> %s", bench, manifest.rows, output_path)
         return
     else:
         raise ValueError(f"Unknown harbor benchmark: {bench}")
@@ -478,9 +512,11 @@ def _prepare_harbor_corpus(bench: str, output_path: str) -> None:
     with TemporaryDirectory(prefix=f"prep-{bench}-") as tmp_str:
         staged = Path(tmp_str) / "staged"
         download_source(DownloadRequest(cfg.recipe.source, str(staged)), campaign=CampaignRuntime())
+        if smoke_limit is not None:
+            _trim_staged_archives(staged, smoke_limit)
         with ZephyrContext(name=f"prep-{bench}") as zctx:
             manifest = publish_evaluation_corpus(
-                cfg.recipe.source_recipe(),
+                source_recipe(cfg.recipe, {}, None),
                 cfg.protocol,
                 cfg.item_builder,
                 zctx,
@@ -488,22 +524,29 @@ def _prepare_harbor_corpus(bench: str, output_path: str) -> None:
                 output_path,
                 protocol_name=cfg.protocol_name,
             )
-        logger.info("Published %s corpus (%d tasks) -> %s", bench, manifest.total_rows, output_path)
+        logger.info("Published %s corpus (%d tasks) -> %s", bench, manifest.rows, output_path)
 
 
-def prepare_corpora(benches: list[str], *, force: bool = False) -> None:
-    configure_coreweave_s3()
+def prepare_corpora(
+    benches: list[str],
+    *,
+    force: bool = False,
+    output_root: str | None = None,
+    smoke_limit: int | None = None,
+) -> None:
+    if output_root is None or output_root.startswith("s3://"):
+        configure_coreweave_s3()
     for bench in benches:
-        out = corpus_path(bench)
+        out = f"{output_root.rstrip('/')}/{bench}" if output_root else corpus_path(bench)
         manifest_path = StoragePath(out) / "manifest.json"
         if manifest_path.exists() and not force:
             logger.info("Corpus %s already published at %s; skipping", bench, out)
             continue
         logger.info("Preparing corpus %s -> %s", bench, out)
         if bench == "paperbench":
-            _prepare_paperbench_corpus(out)
+            _prepare_paperbench_corpus(out, smoke_limit=smoke_limit)
         else:
-            _prepare_harbor_corpus(bench, out)
+            _prepare_harbor_corpus(bench, out, smoke_limit=smoke_limit)
 
 
 def _paperbench_snapshot_callback(output_root: str):
@@ -523,7 +566,8 @@ def _paperbench_snapshot_callback(output_root: str):
                 return
             if not local_tar.exists() or local_tar.stat().st_size == 0:
                 return
-            dest = sub_root / f"{context.task.id}__{context.rollout_id}.tar.gz"
+            pid = context.task.labels.get("paper_id", context.task.id)
+            dest = sub_root / f"{context.task.id}__{pid}__{context.rollout_id}.tar.gz"
             dest.write_bytes(local_tar.read_bytes())
             logger.info("Saved PaperBench submission snapshot -> %s (%d bytes)", dest, local_tar.stat().st_size)
 
@@ -783,9 +827,19 @@ async def _grade_paperbench_async(
                     ):
                         latest[key] = att
 
+                # Resolve paper_id per task_id from the published PaperBench corpus.
+                from taskcompendium.evaluation.corpus import EvaluationCorpus  # noqa: PLC0415
+
+                task_to_paper: dict[str, str] = {}
+                corpus = EvaluationCorpus(corpus_path("paperbench"))
+                for case in corpus.cases():
+                    pid = case.task.labels.get("paper_id")
+                    if pid:
+                        task_to_paper[case.task.id] = pid
+
                 # Resolve LFS paper.md in place for every paper directory before CodeDevJudge reads it.
                 for tid in sorted({tid for tid, _ in latest}):
-                    pid = tid.removeprefix("pbtest-")
+                    pid = task_to_paper.get(tid, tid.removeprefix("pbtest-"))
                     pdir = pb_root / "data/papers" / pid
                     pmd = pdir / "paper.md"
                     if pmd.exists():
@@ -814,7 +868,7 @@ async def _grade_paperbench_async(
                         scores_by_paper[task_id].append(float(rec["score"]))
                         n_valid += 1
                         return
-                    pid = task_id.removeprefix("pbtest-")
+                    pid = task_to_paper.get(task_id, task_id.removeprefix("pbtest-"))
                     pdir = pb_root / "data/papers" / pid
 
                     tars = subs_by_task.get(task_id, [])
@@ -925,6 +979,8 @@ def main() -> None:
     prep = sub.add_parser("prepare", help="Prepare immutable Phase 3 Agentic Four corpora on S3")
     prep.add_argument("--benchmarks", nargs="+", choices=sorted(BENCHMARKS), default=list(BENCHMARKS))
     prep.add_argument("--force", action="store_true")
+    prep.add_argument("--output-root", default=None, help="Override output root (local smoke testing only)")
+    prep.add_argument("--smoke-limit", type=int, default=None, help="Limit tasks per benchmark (local smoke only)")
 
     run_p = sub.add_parser("run", help="Run one agentic benchmark on one Phase 3 model")
     run_p.add_argument("--benchmark", required=True, choices=sorted(BENCHMARKS))
@@ -944,7 +1000,7 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.cmd == "prepare":
-        prepare_corpora(args.benchmarks, force=args.force)
+        prepare_corpora(args.benchmarks, force=args.force, output_root=args.output_root, smoke_limit=args.smoke_limit)
     elif args.cmd == "run":
         run_benchmark(args.benchmark, args.arm, args.size, wait_prepare=args.wait_prepare)
     elif args.cmd == "grade-paperbench":
