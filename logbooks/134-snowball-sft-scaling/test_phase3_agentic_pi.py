@@ -1,0 +1,130 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Unit tests for the Phase 3 Agentic Four Pi finish-notice budget and benchmark registry."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+LANE = Path(__file__).parent
+if str(LANE) not in sys.path:
+    sys.path.insert(0, str(LANE))
+
+from phase3_agentic import BENCHMARKS  # noqa: E402
+from phase3_agentic_pi import (  # noqa: E402
+    CAP_MARK,
+    RESPONSE_CAP_MARK,
+    FinishNoticePolicy,
+    StickyFinishBudget,
+)
+from rolloutengine.models import ModelTurn, Prompt, TokenUsage  # noqa: E402
+
+
+def _prompt(user_text: str, max_tokens: int = 16_384) -> Prompt:
+    return Prompt(
+        messages=({"role": "user", "content": user_text},),
+        options={"max_tokens": max_tokens},
+    )
+
+
+def test_sticky_context_warn_final_and_synthetic_stop():
+    policy = FinishNoticePolicy(
+        context_window=131_072,
+        max_output_tokens=16_384,
+        context_warn_remaining=24_000,
+        context_reserve=17_000,
+    )
+    budget = StickyFinishBudget(policy=policy, model="test-model")
+
+    # 1) Well within context: no notice, full 16,384 output cap.
+    out, stop = budget.prepare(_prompt("solve it"), prompt_tokens=50_000)
+    assert stop is None and out is not None
+    assert "[Harness notice]" not in out.messages[0]["content"]
+    assert out.options["max_tokens"] == 16_384
+
+    # 2) Entering warn zone (21,000 remaining): warn notice attached and clamped to 21,000 - 17,000 = 4,000.
+    p_warn = Prompt(
+        messages=(
+            {"role": "user", "content": "solve it"},
+            {"role": "assistant", "content": "working"},
+            {"role": "tool", "content": "tool out"},
+        ),
+        options={"max_tokens": 16_384},
+    )
+    out, stop = budget.prepare(p_warn, prompt_tokens=110_072)
+    assert stop is None and out is not None
+    assert "Start wrapping up" in out.messages[2]["content"]
+    assert out.options["max_tokens"] == 4_000
+
+    # 3) Next turn enters reserve zone (12,000 remaining): previous notice stays sticky on idx 2,
+    #    and final notice attaches to new tool message idx 4.
+    p_final = Prompt(
+        messages=(
+            *p_warn.messages,
+            {"role": "assistant", "content": "almost done"},
+            {"role": "tool", "content": "final check"},
+        ),
+        options={"max_tokens": 16_384},
+    )
+    out, stop = budget.prepare(p_final, prompt_tokens=119_072)
+    assert stop is None and out is not None
+    assert "Start wrapping up" in out.messages[2]["content"]
+    assert "this is your final turn" in out.messages[4]["content"]
+    assert out.options["max_tokens"] == 12_000 - 64
+
+    # 4) Turn after final turn returns synthetic stop marker without calling the model.
+    out, stop = budget.prepare(p_final, prompt_tokens=120_000)
+    assert out is None and stop == CAP_MARK
+
+
+def test_response_budget_binds_before_context_window():
+    policy = FinishNoticePolicy(
+        context_window=131_072,
+        max_output_tokens=16_384,
+        context_warn_remaining=24_000,
+        context_reserve=17_000,
+        response_warn_tokens=111_905,
+        response_allowance_tokens=17_000,
+        response_final_reserve=4_000,
+    )
+    budget = StickyFinishBudget(policy=policy, model="test-model")
+    budget.record_turn(
+        ModelTurn(
+            message={"role": "assistant", "content": "x"},
+            stop_reason="stop",
+            prompt_token_ids=(),
+            response_token_ids=(),
+            logprobs=(),
+            usage=TokenUsage(prompt_tokens=10_000, completion_tokens=112_000),
+        )
+    )
+    out, stop = budget.prepare(_prompt("continue"), prompt_tokens=30_000)
+    assert stop is None and out is not None
+    assert "response budget remain" in out.messages[0]["content"]
+    assert out.options["max_tokens"] <= 16_905 - 4_000
+
+    budget.record_turn(
+        ModelTurn(
+            message={"role": "assistant", "content": "y"},
+            stop_reason="stop",
+            prompt_token_ids=(),
+            response_token_ids=(),
+            logprobs=(),
+            usage=TokenUsage(prompt_tokens=30_000, completion_tokens=17_000),
+        )
+    )
+    out, stop = budget.prepare(_prompt("done?"), prompt_tokens=35_000)
+    assert out is None and stop == RESPONSE_CAP_MARK
+
+
+def test_full_task_sets_registered():
+    assert BENCHMARKS["tb21"].expected_tasks == 89
+    assert BENCHMARKS["tb21"].trials == 5
+    assert BENCHMARKS["swebench-pro"].expected_tasks == 642
+    assert BENCHMARKS["swebench-pro"].trials == 1
+    assert BENCHMARKS["swebench-science"].expected_tasks == 118
+    assert BENCHMARKS["swebench-science"].trials == 4
+    assert BENCHMARKS["paperbench"].expected_tasks == 20
+    assert BENCHMARKS["paperbench"].trials == 3

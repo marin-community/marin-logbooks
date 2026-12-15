@@ -142,6 +142,55 @@ case "$stage" in
       -e MARIN_PREFIX "$prefix/phase3-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
       -- python "$lane/phase3_prepare.py" "$arm" "$size"
     ;;
+  phase3-agentic-prepare)
+    uv run iris "${common[@]}" --priority batch --job-name sftscale134-phase3-agentic-prepare-v1 \
+      --tracking-category data-processing \
+      --description 'Prepare immutable Phase 3 Agentic Four corpora (TB2.1, SWE-bench Pro V2, SWE-bench Science, PaperBench)' \
+      --cpu 8 --memory 32GB --disk 64GB --extra cpu \
+      -- python "$lane/phase3_agentic.py" prepare
+    ;;
+  phase3-agentic-run)
+    bench=${2:?benchmark: tb21|swebench-pro|swebench-science|paperbench}
+    arm=${3:?arm: base|pooled|deepswe}
+    size=${4:-1000}
+    ver=${5:-v1}
+    mid=$arm
+    [[ "$arm" != base ]] && mid="$arm-n$size"
+    uv run iris "${common[@]}" --priority batch --job-name "sftscale134-phase3-agentic-$bench-$mid-$ver" \
+      --tracking-category evaluation \
+      --description "Phase 3 $mid: $bench (full set, Pi 132k + finish notice, declarative Daytona EVAL)" \
+      --secret DAYTONA_EVAL_API_KEY secret:DAYTONA_API_KEY \
+      --secret DAYTONA_API_KEY secret:DAYTONA_API_KEY \
+      --egress-allow app.daytona.io --egress-allow '*.app.daytona.io' \
+      --egress-allow s3.us-east-1.amazonaws.com:443 \
+      --cpu 8 --memory 32GB --disk 32GB --extra cpu --extra daytona \
+      -- python "$lane/phase3_agentic.py" run --benchmark "$bench" --arm "$arm" --size "$size"
+    ;;
+  phase3-agentic-grade-paperbench)
+    arm=${2:?arm: base|pooled|deepswe}
+    size=${3:-1000}
+    ver=${4:-v1}
+    wait_run=${5:-}
+    mid=$arm
+    [[ "$arm" != base ]] && mid="$arm-n$size"
+    extra_args=()
+    [[ -n "$wait_run" ]] && extra_args+=(--wait-run "$wait_run")
+    uv run iris "${common[@]}" --priority batch --job-name "sftscale134-phase3-agentic-paperbench-grade-$mid-$ver" \
+      --tracking-category evaluation \
+      --description "Phase 3 $mid: PaperBench Code-Dev Qwen 3.8 27B SimpleJudge grading" \
+      --cpu 8 --memory 32GB --disk 32GB --extra cpu \
+      -- python "$lane/phase3_agentic.py" grade-paperbench --arm "$arm" --size "$size" "${extra_args[@]}"
+    ;;
+  phase3-agentic-score)
+    bench=${2:?benchmark: tb21|swebench-pro|swebench-science|paperbench}
+    arm=${3:?arm: base|pooled|deepswe}
+    size=${4:-1000}
+    uv run iris "${common[@]}" --priority batch --job-name "sftscale134-phase3-agentic-score-$bench-$arm-n$size-v1" \
+      --tracking-category evaluation \
+      --description "Phase 3 $arm n$size: seal $bench under #10197 rules" \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
+      -- python "$lane/phase3_agentic.py" score --benchmark "$bench" --arm "$arm" --size "$size"
+    ;;
   daytona-declarative)
     uv run iris "${common[@]}" --job-name sftscale134-metadata-daytona-declarative-v1 --tracking-category development \
       --description 'Verify frozen task pins and one declarative Daytona sandbox without model serving' \
