@@ -26,6 +26,7 @@ from phase3_agentic_pi import (  # noqa: E402
     FinishNoticePolicy,
     StickyFinishBudget,
 )
+from rigging.filesystem.storage_path import StoragePath  # noqa: E402
 from rolloutengine.models import ModelTurn, Prompt, TokenUsage  # noqa: E402
 from shellbox.machine import Command, ExitReason, Result  # noqa: E402
 
@@ -185,3 +186,10 @@ def test_paperbench_snapshot_callback_uses_machine_run(tmp_path: Path):
     assert seen_commands[0].timeout == 300.0
     saved = tmp_path / "submissions" / "task-0__paper-alpha__r-42.tar.gz"
     assert saved.read_bytes() == b"fake-tar-bytes"
+
+    # Verify StoragePath glob + sorting used by _grade_paperbench_async.
+    sub_root = StoragePath(str(tmp_path)) / "submissions"
+    found = sorted((sub_root / "*.tar.gz").glob(), key=str)
+    assert [p.name for p in found] == ["task-0__paper-alpha__r-42.tar.gz"]
+    (StoragePath(str(tmp_path)) / "summary.json").write_text("{}\n")
+    assert (tmp_path / "summary.json").read_text() == "{}\n"

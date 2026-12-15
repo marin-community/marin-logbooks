@@ -822,9 +822,9 @@ def score_and_seal(bench: str, arm: str, size: str) -> dict[str, Any]:
         "sealed": valid_rate >= SEAL_THRESHOLD,
         "timestamp_utc": datetime.now(UTC).isoformat(),
     }
-    StoragePath(output_root, "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (StoragePath(output_root) / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     if valid_rate >= SEAL_THRESHOLD:
-        seal_file = StoragePath(output_root, "seal.json")
+        seal_file = StoragePath(output_root) / "seal.json"
         if not seal_file.exists():
             conditional_object(seal_file).put(json.dumps(summary, indent=2).encode() + b"\n")
             logger.info("SEALED %s/%s: %.4f (%d/%d valid)", bench, model_id(arm, size), mean_score, n_valid, assigned)
@@ -932,10 +932,9 @@ async def _grade_paperbench_async(
 
                 # Index available submission tarballs by task_id.
                 subs_by_task: dict[str, list[StoragePath]] = defaultdict(list)
-                if sub_root.exists():
-                    for path in sorted(sub_root.glob("*.tar.gz")):
-                        tname = path.name.split("__", 1)[0]
-                        subs_by_task[tname].append(path)
+                for path in sorted((sub_root / "*.tar.gz").glob(), key=str):
+                    tname = path.name.split("__", 1)[0]
+                    subs_by_task[tname].append(path)
 
                 sem = asyncio.Semaphore(4)
                 leaf_sem = asyncio.Semaphore(32)
@@ -1032,9 +1031,9 @@ async def _grade_paperbench_async(
         "sealed": valid_rate >= SEAL_THRESHOLD,
         "timestamp_utc": datetime.now(UTC).isoformat(),
     }
-    StoragePath(output_root, "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (StoragePath(output_root) / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     if valid_rate >= SEAL_THRESHOLD:
-        seal_file = StoragePath(output_root, "seal.json")
+        seal_file = StoragePath(output_root) / "seal.json"
         if not seal_file.exists():
             conditional_object(seal_file).put(json.dumps(summary, indent=2).encode() + b"\n")
     return summary

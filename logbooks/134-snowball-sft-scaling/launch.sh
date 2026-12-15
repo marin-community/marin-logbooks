@@ -199,9 +199,12 @@ case "$stage" in
     bench=${2:?benchmark: tb21|swebench-pro|swebench-science|paperbench}
     arm=${3:?arm: base|pooled|deepswe}
     size=${4:-1000}
-    uv run iris "${common[@]}" --priority batch --job-name "sftscale134-phase3-agentic-score-$bench-$arm-n$size-v1" \
+    ver=${5:-v1}
+    mid=$arm
+    [[ "$arm" != base ]] && mid="$arm-n$size"
+    uv run iris "${common[@]}" --priority batch --job-name "sftscale134-phase3-agentic-score-$bench-$mid-$ver" \
       --tracking-category evaluation \
-      --description "Phase 3 $arm n$size: seal $bench under #10197 rules" \
+      --description "Phase 3 $mid: seal $bench under #10197 rules" \
       --cpu 4 --memory 8GB --disk 16GB --extra cpu \
       -- python "$lane/phase3_agentic.py" score --benchmark "$bench" --arm "$arm" --size "$size"
     ;;
