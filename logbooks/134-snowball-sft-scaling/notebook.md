@@ -2841,3 +2841,22 @@ User decision (2026-12-15): run the full agentic four — **Terminal-Bench 2.1**
   - `pooled-n10000` (`phase3-eval-pooled-n10000-imo-eos-v5`, `15:19:35 UTC`): **IMO-AnswerBench `68.23%` (`1596/1596`)**, **IMO-ProofBench `45.95%` (`480/480`)**.
   - `pooled-n31623` (`phase3-eval-pooled-n31623-imo-eos-v4`, `15:01:43 UTC`): **IMO-AnswerBench `76.75%` (`1596/1596`)**, **IMO-ProofBench `57.35%` (`480/480`)**.
   - Monotonic scaling on pooled SFT (`68.23% / 45.95%` → `76.75% / 57.35%`), strongly ahead of `deepswe-nmax` (`50.85% / 20.01%`).
+
+### Phase 2b
+
+The October base is the first gate for the SFT reproduction. The Phase 2
+sealed results put base pass@1 at 10.49%. Even scoring all ungraded attempts
+as successes raises it to only 14.13%. Reads of ten native traces confirmed a
+131,072-token context and 3,000-second agent timeout. The 1,800-second limit
+applied to the environment build. Four base and fourteen SFT timeout trials
+passed final-state verification.
+
+The [side-by-side specification](phase2b_spec.md) fixes what can be recovered
+from the October post and fork. Base v1 uses the September release at
+fe666478454e79fe6027a0bab0388d9abd68f51a and the repo's pinned SWE-100 task
+pack at 0c553bd6d05d451907afb8db31dba84759ccc993. The single-call and
+observation-format reconstruction uses MiniSweAgent 2.1.0 and scores all
+800 assigned attempts. The full October task list, serving flags and exact
+agent settings remain unresolved. The launcher is
+`bash logbooks/134-snowball-sft-scaling/launch.sh phase2b-base`, Reno BATCH
+with one H100x8 slice, INTERNET egress and no deadline.

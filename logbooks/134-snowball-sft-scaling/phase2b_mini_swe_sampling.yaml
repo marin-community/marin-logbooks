@@ -1,0 +1,15 @@
+model:
+  model_kwargs:
+    temperature: 1.0
+    top_p: 1.0
+    parallel_tool_calls: false
+  observation_template: |
+    {% if output.output | length < 10000 -%}
+    {{ output.output }}
+    {%- else -%}
+    {{ output.output[:5000] }}
+    [{{ output.output | length - 10000 }} characters elided]
+    {{ output.output[-5000:] }}
+    {%- endif %}
+
+    (exit_code={{ output.returncode }})
