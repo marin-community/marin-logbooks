@@ -145,8 +145,10 @@ def main() -> None:
     wait_for_inputs(args.arm, args.size)
     identity = model_id(args.arm, args.size)
     imo_version = "eos-v2" if args.eos_repaired else "v3"
-    if args.eos_repaired and (
-        (args.arm == "pooled" and args.size in ("31623", "max"))
+    if args.eos_repaired and args.arm == "pooled" and args.size == "31623":
+        imo_version = "eos-v4"
+    elif args.eos_repaired and (
+        (args.arm == "pooled" and args.size == "max")
         or (args.arm == "deepswe" and args.size == "max")
     ):
         imo_version = "eos-v3"
