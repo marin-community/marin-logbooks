@@ -33,7 +33,7 @@ ATTEMPTS = 8
 TASK_COUNT = 100
 S3_ENDPOINT = "https://cwobject.com"
 ROOT = PHASE2_ROOT.removesuffix("/phase2-v1") + "/phase2b-v1"
-RUN_ID = "sftscale134-phase2b-base-v1"
+RUN_ID = "sftscale134-phase2b-base-v2"
 POLICY = LANE / "phase2b_mini_swe.yaml"
 
 
@@ -100,6 +100,7 @@ def main() -> None:
     base_spec = phase2_spec(StoragePath(PHASE2_ROOT), "base")
     model = stage_export(base_spec.model)
     eos_ids = check_eos_metadata(model)
+    (root / "base-started.json").write_text(json.dumps({"run_id": RUN_ID, "model": model.identity}) + "\n")
     spec = replace(
         base_spec,
         model=model,

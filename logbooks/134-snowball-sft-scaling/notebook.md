@@ -2860,3 +2860,11 @@ observation-format reconstruction uses MiniSweAgent 2.1.0 and scores all
 agent settings remain unresolved. The launcher is
 `bash logbooks/134-snowball-sft-scaling/launch.sh phase2b-base`, Reno BATCH
 with one H100x8 slice, INTERNET egress and no deadline.
+
+The v1 root used 41aa04653af11351f04867b3e7ddd67ad1fa870b and failed in the
+stage-workdir init container before Python started. Iris normally fetches the
+workspace bundle from its internal controller, which the required Internet
+egress policy cannot reach. The v2 launcher asks Iris to run without a
+workspace bundle. The task checks out the exact published revision through
+public GitHub and starts the same evaluator. The benchmark inputs and
+resource allocation are unchanged.

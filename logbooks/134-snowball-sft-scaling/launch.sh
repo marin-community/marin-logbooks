@@ -123,12 +123,7 @@ case "$stage" in
       -- python "$lane/phase2_evaluate.py" "$arm" --paired-v4
     ;;
   phase2b-base)
-    uv run iris "${common[@]}" --priority batch --job-name sftscale134-phase2b-base-v1 --tracking-category evaluation \
-      --description 'Re-evaluate unchanged September Snowball with the October single-command SWE protocol' \
-      --secret DAYTONA_API_KEY secret:DAYTONA_API_KEY \
-      --egress-policy EGRESS_POLICY_INTERNET --gpu H100x8 --cpu 32 --memory 256GB --disk 240GB --extra cpu \
-      -e MARIN_PREFIX "$prefix/phase2b-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
-      -- python "$lane/phase2b_evaluate.py"
+    uv run --no-sync python "$lane/phase2b_submit.py"
     ;;
   phase2-score)
     uv run iris "${common[@]}" --priority batch --job-name sftscale134-phase2-score-v4 --tracking-category evaluation \

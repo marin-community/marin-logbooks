@@ -1,0 +1,67 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Submit the Internet-only evaluation without an Iris workspace bundle."""
+
+import subprocess
+
+from iris.cli.connect import connect_controller
+from iris.client.client import IrisClient
+from iris.cluster.constraints import CLUSTER_CONSTRAINT_KEY, Constraint, ConstraintOp
+from iris.cluster.types import Entrypoint, EnvironmentSpec, ResourceSpec, gpu_device
+from iris.rpc import job_pb2
+from iris.rpc.proto_display import priority_band_value
+from phase2b_evaluate import ROOT, RUN_ID
+from rigging.secrets import SecretBehavior, get_secret, require_secret
+
+BOOTSTRAP = """
+export GIT_TERMINAL_PROMPT=0
+git init --quiet
+git fetch --quiet --depth=1 --no-tags https://github.com/marin-community/marin-logbooks.git "$MARIN_GIT_SHA"
+git checkout --quiet --detach FETCH_HEAD
+test "$(git rev-parse HEAD)" = "$MARIN_GIT_SHA"
+uv sync --frozen --all-packages --no-dev --extra cpu
+exec uv run --no-sync python -u logbooks/134-snowball-sft-scaling/phase2b_evaluate.py
+"""
+
+
+def main() -> None:
+    revision = subprocess.check_output(("git", "rev-parse", "HEAD"), text=True).strip()
+    daytona = get_secret("DAYTONA_EVAL_API_KEY") or require_secret("DAYTONA_API_KEY")
+    hf_token = get_secret("HF_READ_TOKEN")
+    secrets = {"DAYTONA_API_KEY": daytona}
+    if hf_token:
+        secrets["HF_TOKEN"] = hf_token
+
+    # The pod can fetch the public source revision. A bundled workspace would
+    # make the init container contact the private Iris controller.
+    with connect_controller(cluster_name="marin") as endpoint:
+        client = IrisClient.remote(endpoint.url, credentials=endpoint.credentials)
+        job = client.submit(
+            entrypoint=Entrypoint.from_command("bash", "-euc", BOOTSTRAP),
+            name=RUN_ID,
+            resources=ResourceSpec(cpu=32, memory="256GB", disk="240GB", device=gpu_device("H100", 8)),
+            environment=EnvironmentSpec(
+                secrets=secrets,
+                secret_behavior=SecretBehavior.ISOLATE,
+                setup_scripts=[],
+                env_vars={
+                    "MARIN_GIT_SHA": revision,
+                    "MARIN_PREFIX": ROOT,
+                    "MARIN_TEMP_PREFIX": "s3://marin-rno2a/tmp",
+                    "PYTHONPATH": ".",
+                },
+            ),
+            constraints=[Constraint.create(key=CLUSTER_CONSTRAINT_KEY, op=ConstraintOp.EQ, value="cw-rno2a")],
+            priority_band=priority_band_value("batch"),
+            egress_policy=job_pb2.EGRESS_POLICY_INTERNET,
+            tags=job_pb2.JobTags(
+                category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"
+            ),
+            description="Re-evaluate unchanged September Snowball with the October single-command SWE protocol",
+        )
+        print(f"{job.job_id} {revision}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
