@@ -46,8 +46,11 @@ def sha256_file(path: Path) -> str:
 def pack_s3_prefix(prefix: StoragePath, archive_path: Path, workers: int = 16) -> dict:
     """Download all files under an S3 prefix and pack them into a deterministic tar.gz."""
     prefix_str = str(prefix).rstrip("/") + "/"
-    all_paths = sorted(prefix.rglob("*"), key=str)
-    files = [p for p in all_paths if not str(p).endswith("/") and str(p).startswith(prefix_str)]
+    files = sorted(
+        (dirpath / name for dirpath, _, filenames in prefix.walk() for name in filenames),
+        key=str,
+    )
+    files = [p for p in files if str(p).startswith(prefix_str)]
 
     def fetch(p: StoragePath) -> tuple[str, bytes]:
         rel = str(p)[len(prefix_str) :]
