@@ -1,7 +1,10 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Score held-out documents' next-token loss for a Mix25 ladder checkpoint at the 65,536-token training context.
+"""Score held-out documents' next-token loss for a Mix25 ladder checkpoint at its training context.
+
+The default is the 65,536-token context; ``--sft-context 262k`` scores a Mochiko rung at 262,144 tokens, with that
+phase's model settings.
 
 Restores the checkpoint's authoritative weights with its pending router bias applied (``restore_weights``, as the
 vLLM export does), packs the documents first-fit-decreasing into 65,536-token rows with segment ids (attention never
@@ -34,19 +37,28 @@ from marin.execution.lazy import materialized_config
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
-from experiments.grug.moe_hero_ep.launch_h100_ladder_sft import build_h100_ladder_sft_run
+from experiments.grug.moe_hero_ep.launch_h100_ladder_sft import LCE_262K, SFT_PHASES, build_h100_ladder_sft_run
 from experiments.grug.moe_hero_ep.launch_hero_sft import SFT_TOKENIZER
 from experiments.grug.moe_hero_ep.model import Transformer
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
 from experiments.grug.moe_hero_ep.train import _BATCH_AXES, _to_dropless_local
 from experiments.grug.moe_hero_ep.weights import restore_weights
-from scratch_mix25_lrsweep.build_eval_set import CHECKPOINTS, CONTEXT, PREFIX
+from scratch_mix25_lrsweep.build_eval_set import CHECKPOINTS, PREFIX
 
 logger = logging.getLogger(__name__)
 
 PAD_SEGMENT = -1
 # Hopper's local dropless MoE kernel; the trainer's default ``sonic_cute`` is the Blackwell path.
 DROPLESS_IMPLEMENTATION = "sonic"
+# Node count and context axis each rung trained with at 262K.
+LAYOUTS_262K = {"d512": (1, 4), "d768": (2, 8), "d1024": (2, 8), "d1536": (4, 4)}
+# Each rung's 262K checkpoint (marin#13190), which ends the phase a 262K SFT starts from.
+CHECKPOINTS_262K = {
+    "d512": "s3://marin-us-east-02a/marin/grug/mochiko-d512-ctx262k/2026.12.11/checkpoints/step-5300",
+    "d768": "s3://marin-us-east-02a/marin/grug/mochiko-d768-ctx262k/2026.12.11/checkpoints/step-15398",
+    "d1024": "s3://marin-us-east-02a/marin/grug/mochiko-d1024-ctx262k/2026.12.11/checkpoints/step-41195",
+    "d1536": "s3://marin-us-east-02a/marin/grug/mochiko-d1536-ctx262k/2026.12.11/checkpoints/step-122385",
+}
 # The SFT stores render one newline after each role header.
 ASSISTANT_HEADER_TEXT = "<|start_header_id|>assistant<|end_header_id|>\n"
 END_OF_TURN_TEXT = "<|eot_id|>"
@@ -94,16 +106,28 @@ def main() -> None:
     # Diagnostic: one document per row instead of packing, on the first N documents.
     parser.add_argument("--one-doc-per-row", action="store_true")
     parser.add_argument("--max-docs", type=int, default=None)
+    parser.add_argument("--sft-context", choices=sorted(SFT_PHASES), default="65k")
     args = parser.parse_args()
     configure_coreweave_s3()
 
+    phase = SFT_PHASES[args.sft_context]
+    phase_checkpoints = CHECKPOINTS_262K if phase == LCE_262K else CHECKPOINTS
+    # Only the model settings are read; the layout is one the phase's 16-sequence update divides.
+    nodes, context_axis_size = LAYOUTS_262K[args.size] if phase == LCE_262K else (None, 1)
     handle = build_h100_ladder_sft_run(
-        run_id=f"score-{args.size}", size=args.size, initialize_from=CHECKPOINTS[args.size], version="score-dev"
+        run_id=f"score-{args.size}",
+        size=args.size,
+        initialize_from=phase_checkpoints[args.size],
+        version="score-dev",
+        nodes=nodes,
+        context_axis_size=context_axis_size,
+        phase=phase,
     )
     run_config = materialized_config(handle, PREFIX)
     model_config = run_config.model
     mp = run_config.trainer.trainer.mp
-    assert model_config.max_seq_len == CONTEXT
+    context = phase.seq_len
+    assert model_config.max_seq_len == context
 
     tokenizer = load_tokenizer(SFT_TOKENIZER)
     header = tuple(tokenizer.encode(ASSISTANT_HEADER_TEXT, add_special_tokens=False))
@@ -112,19 +136,23 @@ def main() -> None:
 
     with fsspec.open(args.docs, "r") as handle_:
         docs = [json.loads(line) for line in handle_ if line.strip()][: args.max_docs]
-    ids = [list(doc["input_ids"]) for doc in docs]
+    # Documents carry token ids or the text the SFT tokenizer encodes.
+    ids = [
+        list(doc["input_ids"]) if "input_ids" in doc else tokenizer.encode(doc["text"], add_special_tokens=False)
+        for doc in docs
+    ]
     ids = [x if x[:1] == [bos] else [bos, *x] for x in ids]
 
     mesh = compact_grug_mesh(expert_axis_size=1, replica_axis_size=1, context_axis_size=args.context_axis_size)
     batch_rows = int(np.prod([mesh.shape[a] for a in _BATCH_AXES if a in mesh.shape]))
-    rows = [[i] for i in range(len(ids))] if args.one_doc_per_row else pack([len(x) for x in ids], CONTEXT)
+    rows = [[i] for i in range(len(ids))] if args.one_doc_per_row else pack([len(x) for x in ids], context)
     rows += [[] for _ in range(-len(rows) % batch_rows)]
     logger.info(
         "%d documents, %d tokens, %d rows of %d, %d rows per batch",
         len(ids),
         sum(map(len, ids)),
         len(rows),
-        CONTEXT,
+        context,
         batch_rows,
     )
 
@@ -150,8 +178,8 @@ def main() -> None:
 
         for start in range(0, len(rows), batch_rows):
             began = time.time()
-            tokens = np.zeros((batch_rows, CONTEXT), dtype=np.int32)
-            segments = np.full((batch_rows, CONTEXT), PAD_SEGMENT, dtype=np.int32)
+            tokens = np.zeros((batch_rows, context), dtype=np.int32)
+            segments = np.full((batch_rows, context), PAD_SEGMENT, dtype=np.int32)
             spans: list[tuple[int, int, int, int]] = []  # (row, offset, doc, length)
             for r, row in enumerate(rows[start : start + batch_rows]):
                 offset = 0

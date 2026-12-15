@@ -8,7 +8,7 @@ def submit(p):
             "--tracking-category", "sft", "--tracking-gh-issue", "https://github.com/marin-community/marin-logbooks/issues/125"]
     if kind == "mochiko":
         cwd = "/home/exedev/src/lf125-m25knobs"
-        desc = f"Mochiko ladder SFT for the ladder-forecast study, matched to Mochi's budget share and update size: recipe {p['rec']}, {p['size']}, {p['steps']} updates of {p['batch']} sequences, data seed {p['seed']}"
+        desc = p.get("desc") or f"Mochiko ladder SFT for the ladder-forecast study, matched to Mochi's budget share and update size: recipe {p['rec']}, {p['size']}, {p['steps']} updates of {p['batch']} sequences, data seed {p['seed']}"
     else:
         cwd = "/home/exedev/src/lf125-sf"; base += ["-e", "XLA_PYTHON_CLIENT_MEM_FRACTION", "0.95"]
         desc = p.get("desc") or f"Snowflake ladder SFT for the ladder-forecast study, constant learning rate at Snowball's budget share: {p['size']}, {p['steps']} updates, seed {p['seed']}, recipe {p['rec']}"
