@@ -27,4 +27,11 @@ for p in fs.ls(f"{ROOT}/ladder-forecast-125/loss-eval-snowflake"):
         # ex = the large run's row count, update size and learning rate on this rung; sb = ex reading the large run's own rows.
         gen = m.group(3) if m.group(3) in ("ex", "sb") else {"-v3": "v3", "-v4": "v4"}.get(m.group(6), "exact")
         emit(family="snowflake", kind="run", recipe=f"s{m.group(1)}", width=int(m.group(2)), updates=int(m.group(4)), seed=int(m.group(5)), gen=gen, sets=losses("s3://" + p))
+# Mochiko rungs trained and scored at 262K: base checkpoints, and runs reading a Mochi pilot's rows (mp).
+for p in fs.ls(f"{ROOT}/ladder-forecast-125/loss-eval-mochiko262"):
+    name = p.rsplit("/", 1)[1]
+    if m := re.match(r"base-d(\d+)\.csv$", name):
+        emit(family="mochiko262", kind="base", width=int(m.group(1)), sets=losses("s3://" + p))
+    elif m := re.match(r"(m\d+)-d(\d+)-mp(\d+)-s(\d)\.csv$", name):
+        emit(family="mochiko262", kind="run", recipe=m.group(1), width=int(m.group(2)), updates=int(m.group(3)), seed=int(m.group(4)), gen="mp", sets=losses("s3://" + p))
 print("DONE", flush=True)

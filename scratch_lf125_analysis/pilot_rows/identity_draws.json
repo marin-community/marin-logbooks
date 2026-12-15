@@ -1,0 +1,274 @@
+[
+ {
+  "rid": "S1",
+  "seed": 0,
+  "group": "Muon-H banks, 1x",
+  "n": 3,
+  "updates": [
+   10,
+   13,
+   110
+  ],
+  "ident": 0.481,
+  "ident_abs": 1.8695
+ },
+ {
+  "rid": "S1",
+  "seed": 2,
+  "group": "Muon-H banks, 1x",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.519,
+  "ident_abs": 2.0201218128204346
+ },
+ {
+  "rid": "S2",
+  "seed": 0,
+  "group": "Muon-H banks, 1x",
+  "n": 3,
+  "updates": [
+   72,
+   119,
+   145
+  ],
+  "ident": 0.471,
+  "ident_abs": 1.8309
+ },
+ {
+  "rid": "S3",
+  "seed": 0,
+  "group": "Muon-H banks, 1x",
+  "n": 1,
+  "updates": [
+   33
+  ],
+  "ident": 0.552,
+  "ident_abs": 2.1491
+ },
+ {
+  "rid": "S4",
+  "seed": 0,
+  "group": "Muon-H banks, 1x",
+  "n": 1,
+  "updates": [
+   38
+  ],
+  "ident": 0.549,
+  "ident_abs": 2.1344
+ },
+ {
+  "rid": "S5",
+  "seed": 0,
+  "group": "Muon-H banks, 1x",
+  "n": 0,
+  "updates": [],
+  "ident": 0.608,
+  "ident_abs": 2.3662
+ },
+ {
+  "rid": "S9",
+  "seed": 0,
+  "group": "Adam banks",
+  "n": 3,
+  "updates": [
+   10,
+   13,
+   110
+  ],
+  "ident": 0.307,
+  "ident_abs": 1.193314552307129
+ },
+ {
+  "rid": "S9",
+  "seed": 2,
+  "group": "Adam banks",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.269,
+  "ident_abs": 1.0483660697937012
+ },
+ {
+  "rid": "S10",
+  "seed": 0,
+  "group": "Adam banks",
+  "n": 1,
+  "updates": [
+   33
+  ],
+  "ident": 0.326,
+  "ident_abs": 1.2696205377578735
+ },
+ {
+  "rid": "S11",
+  "seed": 0,
+  "group": "Adam banks",
+  "n": 0,
+  "updates": [],
+  "ident": 0.594,
+  "ident_abs": 2.3099923133850098
+ },
+ {
+  "rid": "S14",
+  "seed": 2,
+  "group": "Adam banks at 0.3x-10x",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.353,
+  "ident_abs": 1.3723
+ },
+ {
+  "rid": "S15",
+  "seed": 2,
+  "group": "Adam banks at 0.3x-10x",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.317,
+  "ident_abs": 1.2333
+ },
+ {
+  "rid": "S16",
+  "seed": 2,
+  "group": "Adam banks at 0.3x-10x",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.359,
+  "ident_abs": 1.397
+ },
+ {
+  "rid": "S17",
+  "seed": 2,
+  "group": "Muon-H banks at 10x-300x",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.357,
+  "ident_abs": 1.3891080617904663
+ },
+ {
+  "rid": "S18",
+  "seed": 2,
+  "group": "Muon-H banks at 10x-300x",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.33,
+  "ident_abs": 1.2838610410690308
+ },
+ {
+  "rid": "S19",
+  "seed": 2,
+  "group": "Muon-H banks at 10x-300x",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.345,
+  "ident_abs": 1.3427220582962036
+ },
+ {
+  "rid": "S20",
+  "seed": 2,
+  "group": "Muon-H all weights, 3x-100x",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.427,
+  "ident_abs": 1.6607027053833008
+ },
+ {
+  "rid": "S21",
+  "seed": 2,
+  "group": "Muon-H all weights, 3x-100x",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.342,
+  "ident_abs": 1.330344796180725
+ },
+ {
+  "rid": "S22",
+  "seed": 2,
+  "group": "Muon-H all weights, 3x-100x",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.345,
+  "ident_abs": 1.3434847593307495
+ },
+ {
+  "rid": "S23",
+  "seed": 2,
+  "group": "Muon-H all weights, 3x-100x",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.308,
+  "ident_abs": 1.1963680982589722
+ },
+ {
+  "rid": "S24",
+  "seed": 0,
+  "group": "Other",
+  "n": 3,
+  "updates": [
+   10,
+   13,
+   110
+  ],
+  "ident": 0.259,
+  "ident_abs": 1.0093
+ },
+ {
+  "rid": "S25",
+  "seed": 2,
+  "group": "Other",
+  "n": 2,
+  "updates": [
+   54,
+   147
+  ],
+  "ident": 0.353,
+  "ident_abs": 1.3723682165145874
+ },
+ {
+  "rid": "S27",
+  "seed": 0,
+  "group": "Muon-H banks, 1x",
+  "n": 3,
+  "updates": [
+   10,
+   13,
+   110
+  ],
+  "ident": 0.684,
+  "ident_abs": 2.6612
+ }
+]
