@@ -1,0 +1,2058 @@
+{
+ "same_count": {
+  "recipes": [
+   {
+    "recipe": "S1",
+    "name": "Muon-H banks (control)",
+    "replay_share": "20%",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": true,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8918,
+     0.8479,
+     0.8183
+    ],
+    "forecast_all_sets": 0.7303,
+    "measured_all_sets": 0.6935,
+    "forecast_without_identity": 0.8195,
+    "measured_without_identity": 0.849,
+    "short_pilot_all_sets": 0.9541,
+    "short_pilot_without_identity": 0.9353,
+    "short_pilot_corrected_rate_all_sets": 0.815
+   },
+   {
+    "recipe": "S2",
+    "name": "Muon-H banks",
+    "replay_share": "5%",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": true,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8868,
+     0.8403,
+     0.8127
+    ],
+    "forecast_all_sets": 0.7231,
+    "measured_all_sets": 0.6789,
+    "forecast_without_identity": 0.8142,
+    "measured_without_identity": 0.8432,
+    "short_pilot_all_sets": 0.9455,
+    "short_pilot_without_identity": 0.9287,
+    "short_pilot_corrected_rate_all_sets": 0.7979
+   },
+   {
+    "recipe": "S3",
+    "name": "Muon-H banks",
+    "replay_share": "10%",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": true,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8872,
+     0.8407,
+     0.8023
+    ],
+    "forecast_all_sets": 0.7043,
+    "measured_all_sets": 0.7103,
+    "forecast_without_identity": 0.816,
+    "measured_without_identity": 0.8459,
+    "short_pilot_all_sets": 0.9414,
+    "short_pilot_without_identity": 0.9346,
+    "short_pilot_corrected_rate_all_sets": 0.7819
+   },
+   {
+    "recipe": "S4",
+    "name": "Muon-H banks",
+    "replay_share": "40%",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": true,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8928,
+     0.8447,
+     0.8097
+    ],
+    "forecast_all_sets": 0.7122,
+    "measured_all_sets": 0.7168,
+    "forecast_without_identity": 0.829,
+    "measured_without_identity": 0.856,
+    "short_pilot_all_sets": 0.9554,
+    "short_pilot_without_identity": 0.9363,
+    "short_pilot_corrected_rate_all_sets": 0.8118
+   },
+   {
+    "recipe": "S5",
+    "name": "Muon-H banks",
+    "replay_share": "60%",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": true,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.9091,
+     0.8635,
+     0.8455
+    ],
+    "forecast_all_sets": 0.7645,
+    "measured_all_sets": 0.7459,
+    "forecast_without_identity": 0.8392,
+    "measured_without_identity": 0.8642,
+    "short_pilot_all_sets": 0.9768,
+    "short_pilot_without_identity": 0.9468,
+    "short_pilot_corrected_rate_all_sets": 0.8443
+   },
+   {
+    "recipe": "S9",
+    "name": "Adam banks",
+    "replay_share": "20%",
+    "group": "Adam banks",
+    "family": "Adam banks",
+    "base_rate": true,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7944,
+     0.7449,
+     0.718
+    ],
+    "forecast_all_sets": 0.6264,
+    "measured_all_sets": 0.5351,
+    "forecast_without_identity": 0.7176,
+    "measured_without_identity": 0.7305,
+    "short_pilot_all_sets": 0.6979,
+    "short_pilot_without_identity": 0.7969,
+    "short_pilot_corrected_rate_all_sets": 0.7132
+   },
+   {
+    "recipe": "S10",
+    "name": "Adam banks",
+    "replay_share": "10%",
+    "group": "Adam banks",
+    "family": "Adam banks",
+    "base_rate": true,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.766,
+     0.7028,
+     0.6659
+    ],
+    "forecast_all_sets": 0.5521,
+    "measured_all_sets": 0.5438,
+    "forecast_without_identity": 0.7096,
+    "measured_without_identity": 0.7196,
+    "short_pilot_all_sets": 0.6505,
+    "short_pilot_without_identity": 0.7608,
+    "short_pilot_corrected_rate_all_sets": 0.5936
+   },
+   {
+    "recipe": "S11",
+    "name": "Adam banks",
+    "replay_share": "0%",
+    "group": "Adam banks",
+    "family": "Adam banks",
+    "base_rate": true,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7635,
+     0.7032,
+     0.6631
+    ],
+    "forecast_all_sets": 0.5505,
+    "measured_all_sets": 0.6389,
+    "forecast_without_identity": 0.7001,
+    "measured_without_identity": 0.7,
+    "short_pilot_all_sets": 0.6843,
+    "short_pilot_without_identity": 0.7664,
+    "short_pilot_corrected_rate_all_sets": 0.5805
+   },
+   {
+    "recipe": "S14",
+    "name": "Adam banks at 0.3x",
+    "replay_share": "20%",
+    "group": "Adam banks at 0.3x-10x",
+    "family": "Adam banks",
+    "base_rate": false,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8379,
+     0.7889,
+     0.7647
+    ],
+    "forecast_all_sets": 0.6752,
+    "measured_all_sets": 0.5773,
+    "forecast_without_identity": 0.7507,
+    "measured_without_identity": 0.7593,
+    "short_pilot_all_sets": 0.7343,
+    "short_pilot_without_identity": 0.8266,
+    "short_pilot_corrected_rate_all_sets": 0.7019
+   },
+   {
+    "recipe": "S15",
+    "name": "Adam banks at 3x",
+    "replay_share": "20%",
+    "group": "Adam banks at 0.3x-10x",
+    "family": "Adam banks",
+    "base_rate": false,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7487,
+     0.7003,
+     0.6732
+    ],
+    "forecast_all_sets": 0.5835,
+    "measured_all_sets": 0.5481,
+    "forecast_without_identity": 0.6953,
+    "measured_without_identity": 0.7342,
+    "short_pilot_all_sets": 0.7432,
+    "short_pilot_without_identity": 0.8012,
+    "short_pilot_corrected_rate_all_sets": 0.7246
+   },
+   {
+    "recipe": "S16",
+    "name": "Adam banks at 10x",
+    "replay_share": "20%",
+    "group": "Adam banks at 0.3x-10x",
+    "family": "Adam banks",
+    "base_rate": false,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7078,
+     0.6684,
+     0.6483
+    ],
+    "forecast_all_sets": 0.5755,
+    "measured_all_sets": 0.6249,
+    "forecast_without_identity": 0.7097,
+    "measured_without_identity": 0.8373,
+    "short_pilot_all_sets": 0.7761,
+    "short_pilot_without_identity": 0.8336,
+    "short_pilot_corrected_rate_all_sets": 0.728
+   },
+   {
+    "recipe": "S17",
+    "name": "Muon-H banks at 10x",
+    "replay_share": "20%",
+    "group": "Muon-H banks at 10x-300x",
+    "family": "Muon-H banks",
+    "base_rate": false,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8092,
+     0.7602,
+     0.7216
+    ],
+    "forecast_all_sets": 0.6216,
+    "measured_all_sets": 0.5741,
+    "forecast_without_identity": 0.7349,
+    "measured_without_identity": 0.7501,
+    "short_pilot_all_sets": 0.8009,
+    "short_pilot_without_identity": 0.85,
+    "short_pilot_corrected_rate_all_sets": 0.7011
+   },
+   {
+    "recipe": "S18",
+    "name": "Muon-H banks at 100x",
+    "replay_share": "20%",
+    "group": "Muon-H banks at 10x-300x",
+    "family": "Muon-H banks",
+    "base_rate": false,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.6879,
+     0.6519,
+     0.6136
+    ],
+    "forecast_all_sets": 0.5313,
+    "measured_all_sets": 0.5341,
+    "forecast_without_identity": 0.6657,
+    "measured_without_identity": 0.7,
+    "short_pilot_all_sets": 0.6809,
+    "short_pilot_without_identity": 0.7728,
+    "short_pilot_corrected_rate_all_sets": 0.7249
+   },
+   {
+    "recipe": "S19",
+    "name": "Muon-H banks at 300x",
+    "replay_share": "20%",
+    "group": "Muon-H banks at 10x-300x",
+    "family": "Muon-H banks",
+    "base_rate": false,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.6662,
+     0.643,
+     0.618
+    ],
+    "forecast_all_sets": 0.5622,
+    "measured_all_sets": 0.5838,
+    "forecast_without_identity": 0.7172,
+    "measured_without_identity": 0.7764,
+    "short_pilot_all_sets": 0.7344,
+    "short_pilot_without_identity": 0.8267,
+    "short_pilot_corrected_rate_all_sets": 0.845
+   },
+   {
+    "recipe": "S20",
+    "name": "Muon-H on all weights at 3x",
+    "replay_share": "20%",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8401,
+     0.8,
+     0.7655
+    ],
+    "forecast_all_sets": 0.679,
+    "measured_all_sets": 0.6292,
+    "forecast_without_identity": 0.7715,
+    "measured_without_identity": 0.7968,
+    "short_pilot_all_sets": 0.8297,
+    "short_pilot_without_identity": 0.8759,
+    "short_pilot_corrected_rate_all_sets": 0.7238
+   },
+   {
+    "recipe": "S21",
+    "name": "Muon-H on all weights at 10x",
+    "replay_share": "20%",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7819,
+     0.7514,
+     0.7037
+    ],
+    "forecast_all_sets": 0.6195,
+    "measured_all_sets": 0.5622,
+    "forecast_without_identity": 0.7404,
+    "measured_without_identity": 0.741,
+    "short_pilot_all_sets": 0.7168,
+    "short_pilot_without_identity": 0.8093,
+    "short_pilot_corrected_rate_all_sets": 0.6774
+   },
+   {
+    "recipe": "S22",
+    "name": "Muon-H on all weights at 30x",
+    "replay_share": "20%",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7707,
+     0.7038,
+     0.652
+    ],
+    "forecast_all_sets": 0.5247,
+    "measured_all_sets": 0.5449,
+    "forecast_without_identity": 0.6516,
+    "measured_without_identity": 0.7095,
+    "short_pilot_all_sets": 0.6718,
+    "short_pilot_without_identity": 0.7827,
+    "short_pilot_corrected_rate_all_sets": 0.7168
+   },
+   {
+    "recipe": "S23",
+    "name": "Muon-H on all weights at 100x",
+    "replay_share": "20%",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": true,
+    "rung_ratio_all_sets": [
+     0.8748,
+     1.3875,
+     0.6859
+    ],
+    "forecast_all_sets": 0.6865,
+    "measured_all_sets": 0.5503,
+    "forecast_without_identity": 0.9116,
+    "measured_without_identity": 0.7439,
+    "short_pilot_all_sets": 0.7236,
+    "short_pilot_without_identity": 0.818,
+    "short_pilot_corrected_rate_all_sets": 0.8502
+   },
+   {
+    "recipe": "S24",
+    "name": "Adam on all weights",
+    "replay_share": "20%",
+    "group": "Other",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7878,
+     0.7479,
+     0.7056
+    ],
+    "forecast_all_sets": 0.614,
+    "measured_all_sets": 0.5308,
+    "forecast_without_identity": 0.7136,
+    "measured_without_identity": 0.7434,
+    "short_pilot_all_sets": 0.6899,
+    "short_pilot_without_identity": 0.7941,
+    "short_pilot_corrected_rate_all_sets": 0.7234
+   },
+   {
+    "recipe": "S25",
+    "name": "RMSProp-style banks",
+    "replay_share": "20%",
+    "group": "Other",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7976,
+     0.7483,
+     0.72
+    ],
+    "forecast_all_sets": 0.6276,
+    "measured_all_sets": 0.5795,
+    "forecast_without_identity": 0.7202,
+    "measured_without_identity": null,
+    "short_pilot_all_sets": 0.7062,
+    "short_pilot_without_identity": 0.7971,
+    "short_pilot_corrected_rate_all_sets": 0.7082
+   },
+   {
+    "recipe": "S27",
+    "name": "Muon-H banks, BF16 weights",
+    "replay_share": "20%",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": false,
+    "set_aside": true,
+    "rung_ratio_all_sets": [
+     1.059,
+     1.0335,
+     1.071
+    ],
+    "forecast_all_sets": 1.0692,
+    "measured_all_sets": 0.8259,
+    "forecast_without_identity": 0.9934,
+    "measured_without_identity": 0.9257,
+    "short_pilot_all_sets": 1.0902,
+    "short_pilot_without_identity": 1.012,
+    "short_pilot_corrected_rate_all_sets": 1.0564
+   }
+  ],
+  "summary": {
+   "all19": {
+    "n": 19,
+    "bias": 0.0224,
+    "mae": 0.0427,
+    "rho": 0.6772,
+    "null": 0.0638
+   },
+   "mac18": {
+    "n": 18,
+    "bias": -0.0312,
+    "mae": 0.0312,
+    "rho": 0.8762,
+    "null": 0.0548
+   },
+   "short3_19": {
+    "n": 19,
+    "bias": 0.1757,
+    "mae": 0.1757,
+    "rho": 0.814,
+    "null": 0.0638
+   },
+   "short3_mac18": {
+    "n": 18,
+    "bias": 0.0679,
+    "mae": 0.0683,
+    "rho": 0.9587,
+    "null": 0.0548
+   },
+   "inl_sft": {
+    "n": 19,
+    "bias": 0.0022,
+    "mae": 0.0078,
+    "rho": 0.9684,
+    "null": 0.0626
+   },
+   "inl_mac": {
+    "n": 19,
+    "bias": -0.0095,
+    "mae": 0.0107,
+    "rho": 0.9754,
+    "null": 0.0468
+   },
+   "comp": {
+    "n": 11,
+    "bias": 0.0386,
+    "mae": 0.0467,
+    "rho": 0.4,
+    "null": 0.0196
+   }
+  }
+ },
+ "exact_row": {
+  "runs_scored": 69,
+  "runs_planned": 69,
+  "recipe_seeds": [
+   {
+    "recipe": "S1",
+    "pilot_seed": 0,
+    "name": "Muon-H banks (control)",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8904,
+     0.844,
+     0.8121
+    ],
+    "rung_ratio_identity": [
+     0.8254,
+     0.7551,
+     0.686
+    ],
+    "forecast_all_sets": 0.7193,
+    "measured_all_sets": 0.6872,
+    "forecast_without_identity": 0.8214,
+    "measured_without_identity": 0.8504,
+    "forecast_identity": 0.5426,
+    "measured_identity": 0.4805,
+    "same_count_forecast_all_sets": 0.7303,
+    "same_count_forecast_identity": 0.5872
+   },
+   {
+    "recipe": "S1",
+    "pilot_seed": 2,
+    "name": "Muon-H banks (control)",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8899,
+     0.8453,
+     0.8099
+    ],
+    "rung_ratio_identity": [
+     0.8257,
+     0.7578,
+     0.686
+    ],
+    "forecast_all_sets": 0.7164,
+    "measured_all_sets": 0.7002,
+    "forecast_without_identity": 0.8177,
+    "measured_without_identity": 0.8476,
+    "forecast_identity": 0.5434,
+    "measured_identity": 0.5192,
+    "same_count_forecast_all_sets": 0.7303,
+    "same_count_forecast_identity": 0.5872
+   },
+   {
+    "recipe": "S2",
+    "pilot_seed": 0,
+    "name": "Muon-H banks",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8829,
+     0.833,
+     0.7951
+    ],
+    "rung_ratio_identity": [
+     0.8097,
+     0.7305,
+     0.6489
+    ],
+    "forecast_all_sets": 0.6934,
+    "measured_all_sets": 0.6791,
+    "forecast_without_identity": 0.8081,
+    "measured_without_identity": 0.8432,
+    "forecast_identity": 0.4912,
+    "measured_identity": 0.4706,
+    "same_count_forecast_all_sets": 0.7231,
+    "same_count_forecast_identity": 0.5784
+   },
+   {
+    "recipe": "S3",
+    "pilot_seed": 0,
+    "name": "Muon-H banks",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8897,
+     0.8463,
+     0.818
+    ],
+    "rung_ratio_identity": [
+     0.834,
+     0.7705,
+     0.7249
+    ],
+    "forecast_all_sets": 0.7317,
+    "measured_all_sets": 0.7104,
+    "forecast_without_identity": 0.8169,
+    "measured_without_identity": 0.8459,
+    "forecast_identity": 0.6032,
+    "measured_identity": 0.5524,
+    "same_count_forecast_all_sets": 0.7043,
+    "same_count_forecast_identity": 0.5075
+   },
+   {
+    "recipe": "S4",
+    "pilot_seed": 0,
+    "name": "Muon-H banks",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8973,
+     0.8521,
+     0.828
+    ],
+    "rung_ratio_identity": [
+     0.8339,
+     0.7669,
+     0.7235
+    ],
+    "forecast_all_sets": 0.7427,
+    "measured_all_sets": 0.7169,
+    "forecast_without_identity": 0.8286,
+    "measured_without_identity": 0.856,
+    "forecast_identity": 0.5996,
+    "measured_identity": 0.5486,
+    "same_count_forecast_all_sets": 0.7122,
+    "same_count_forecast_identity": 0.5006
+   },
+   {
+    "recipe": "S5",
+    "pilot_seed": 0,
+    "name": "Muon-H banks",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.9113,
+     0.8668,
+     0.8495
+    ],
+    "rung_ratio_identity": [
+     0.8679,
+     0.799,
+     0.7719
+    ],
+    "forecast_all_sets": 0.7705,
+    "measured_all_sets": 0.7461,
+    "forecast_without_identity": 0.841,
+    "measured_without_identity": 0.8642,
+    "forecast_identity": 0.6561,
+    "measured_identity": 0.6082,
+    "same_count_forecast_all_sets": 0.7645,
+    "same_count_forecast_identity": 0.6379
+   },
+   {
+    "recipe": "S9",
+    "pilot_seed": 0,
+    "name": "Adam banks",
+    "group": "Adam banks",
+    "family": "Adam banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7817,
+     0.7211,
+     0.6894
+    ],
+    "rung_ratio_identity": [
+     0.6319,
+     0.5384,
+     0.4966
+    ],
+    "forecast_all_sets": 0.5817,
+    "measured_all_sets": 0.5423,
+    "forecast_without_identity": 0.7193,
+    "measured_without_identity": 0.7309,
+    "forecast_identity": 0.3575,
+    "measured_identity": 0.3067,
+    "same_count_forecast_all_sets": 0.6264,
+    "same_count_forecast_identity": 0.4997
+   },
+   {
+    "recipe": "S9",
+    "pilot_seed": 2,
+    "name": "Adam banks",
+    "group": "Adam banks",
+    "family": "Adam banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7797,
+     0.7237,
+     0.6901
+    ],
+    "rung_ratio_identity": [
+     0.63,
+     0.5585,
+     0.5071
+    ],
+    "forecast_all_sets": 0.5863,
+    "measured_all_sets": 0.5276,
+    "forecast_without_identity": 0.7137,
+    "measured_without_identity": 0.7297,
+    "forecast_identity": 0.382,
+    "measured_identity": 0.2695,
+    "same_count_forecast_all_sets": 0.6264,
+    "same_count_forecast_identity": 0.4997
+   },
+   {
+    "recipe": "S10",
+    "pilot_seed": 0,
+    "name": "Adam banks",
+    "group": "Adam banks",
+    "family": "Adam banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7911,
+     0.7455,
+     0.7181
+    ],
+    "rung_ratio_identity": [
+     0.7064,
+     0.6604,
+     0.6222
+    ],
+    "forecast_all_sets": 0.6309,
+    "measured_all_sets": 0.5441,
+    "forecast_without_identity": 0.7094,
+    "measured_without_identity": 0.7196,
+    "forecast_identity": 0.528,
+    "measured_identity": 0.3263,
+    "same_count_forecast_all_sets": 0.5521,
+    "same_count_forecast_identity": 0.2877
+   },
+   {
+    "recipe": "S11",
+    "pilot_seed": 0,
+    "name": "Adam banks",
+    "group": "Adam banks",
+    "family": "Adam banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7929,
+     0.7561,
+     0.7374
+    ],
+    "rung_ratio_identity": [
+     0.7375,
+     0.7225,
+     0.7202
+    ],
+    "forecast_all_sets": 0.6681,
+    "measured_all_sets": 0.6393,
+    "forecast_without_identity": 0.6956,
+    "measured_without_identity": 0.7,
+    "forecast_identity": 0.6955,
+    "measured_identity": 0.5937,
+    "same_count_forecast_all_sets": 0.5505,
+    "same_count_forecast_identity": 0.3013
+   },
+   {
+    "recipe": "S14",
+    "pilot_seed": 2,
+    "name": "Adam banks at 0.3x",
+    "group": "Adam banks at 0.3x-10x",
+    "family": "Adam banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8307,
+     0.7792,
+     0.7498
+    ],
+    "rung_ratio_identity": [
+     0.7226,
+     0.6649,
+     0.625
+    ],
+    "forecast_all_sets": 0.6533,
+    "measured_all_sets": 0.5774,
+    "forecast_without_identity": 0.7493,
+    "measured_without_identity": 0.7593,
+    "forecast_identity": 0.5165,
+    "measured_identity": 0.3527,
+    "same_count_forecast_all_sets": 0.6752,
+    "same_count_forecast_identity": 0.5874
+   },
+   {
+    "recipe": "S15",
+    "pilot_seed": 2,
+    "name": "Adam banks at 3x",
+    "group": "Adam banks at 0.3x-10x",
+    "family": "Adam banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7258,
+     0.6679,
+     0.632
+    ],
+    "rung_ratio_identity": [
+     0.5168,
+     0.4242,
+     0.3759
+    ],
+    "forecast_all_sets": 0.5257,
+    "measured_all_sets": 0.5482,
+    "forecast_without_identity": 0.6876,
+    "measured_without_identity": 0.7342,
+    "forecast_identity": 0.2453,
+    "measured_identity": 0.317,
+    "same_count_forecast_all_sets": 0.5835,
+    "same_count_forecast_identity": 0.4048
+   },
+   {
+    "recipe": "S16",
+    "pilot_seed": 2,
+    "name": "Adam banks at 10x",
+    "group": "Adam banks at 0.3x-10x",
+    "family": "Adam banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.673,
+     0.6496,
+     0.6306
+    ],
+    "rung_ratio_identity": [
+     0.3902,
+     0.417,
+     0.3895
+    ],
+    "forecast_all_sets": 0.5794,
+    "measured_all_sets": 0.625,
+    "forecast_without_identity": 0.704,
+    "measured_without_identity": 0.8373,
+    "forecast_identity": 0.4027,
+    "measured_identity": 0.3591,
+    "same_count_forecast_all_sets": 0.5755,
+    "same_count_forecast_identity": 0.349
+   },
+   {
+    "recipe": "S17",
+    "pilot_seed": 2,
+    "name": "Muon-H banks at 10x",
+    "group": "Muon-H banks at 10x-300x",
+    "family": "Muon-H banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7988,
+     0.7514,
+     0.7063
+    ],
+    "rung_ratio_identity": [
+     0.7002,
+     0.6436,
+     0.5355
+    ],
+    "forecast_all_sets": 0.6037,
+    "measured_all_sets": 0.5741,
+    "forecast_without_identity": 0.7332,
+    "measured_without_identity": 0.7502,
+    "forecast_identity": 0.3906,
+    "measured_identity": 0.357,
+    "same_count_forecast_all_sets": 0.6216,
+    "same_count_forecast_identity": 0.4412
+   },
+   {
+    "recipe": "S18",
+    "pilot_seed": 2,
+    "name": "Muon-H banks at 100x",
+    "group": "Muon-H banks at 10x-300x",
+    "family": "Muon-H banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.6554,
+     0.6187,
+     0.5858
+    ],
+    "rung_ratio_identity": [
+     0.3857,
+     0.3674,
+     0.2958
+    ],
+    "forecast_all_sets": 0.5072,
+    "measured_all_sets": 0.5338,
+    "forecast_without_identity": 0.6724,
+    "measured_without_identity": 0.7,
+    "forecast_identity": 0.2205,
+    "measured_identity": 0.33,
+    "same_count_forecast_all_sets": 0.5313,
+    "same_count_forecast_identity": 0.3034
+   },
+   {
+    "recipe": "S19",
+    "pilot_seed": 2,
+    "name": "Muon-H banks at 300x",
+    "group": "Muon-H banks at 10x-300x",
+    "family": "Muon-H banks",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.6361,
+     0.6142,
+     0.6072
+    ],
+    "rung_ratio_identity": [
+     0.3356,
+     0.3366,
+     0.3251
+    ],
+    "forecast_all_sets": 0.5685,
+    "measured_all_sets": 0.5843,
+    "forecast_without_identity": 0.7237,
+    "measured_without_identity": 0.7766,
+    "forecast_identity": 0.3153,
+    "measured_identity": 0.3451,
+    "same_count_forecast_all_sets": 0.5622,
+    "same_count_forecast_identity": 0.2924
+   },
+   {
+    "recipe": "S20",
+    "pilot_seed": 2,
+    "name": "Muon-H on all weights at 3x",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.8346,
+     0.7935,
+     0.7514
+    ],
+    "rung_ratio_identity": [
+     0.7352,
+     0.6935,
+     0.603
+    ],
+    "forecast_all_sets": 0.6579,
+    "measured_all_sets": 0.6296,
+    "forecast_without_identity": 0.7715,
+    "measured_without_identity": 0.7969,
+    "forecast_identity": 0.4784,
+    "measured_identity": 0.4269,
+    "same_count_forecast_all_sets": 0.679,
+    "same_count_forecast_identity": 0.5487
+   },
+   {
+    "recipe": "S21",
+    "pilot_seed": 2,
+    "name": "Muon-H on all weights at 10x",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7689,
+     0.7377,
+     0.6801
+    ],
+    "rung_ratio_identity": [
+     0.635,
+     0.6054,
+     0.4677
+    ],
+    "forecast_all_sets": 0.5878,
+    "measured_all_sets": 0.5625,
+    "forecast_without_identity": 0.7366,
+    "measured_without_identity": 0.7411,
+    "forecast_identity": 0.3349,
+    "measured_identity": 0.3419,
+    "same_count_forecast_all_sets": 0.6195,
+    "same_count_forecast_identity": 0.4252
+   },
+   {
+    "recipe": "S22",
+    "pilot_seed": 2,
+    "name": "Muon-H on all weights at 30x",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7171,
+     0.6911,
+     0.6232
+    ],
+    "rung_ratio_identity": [
+     0.493,
+     0.4583,
+     0.3546
+    ],
+    "forecast_all_sets": 0.5303,
+    "measured_all_sets": 0.5454,
+    "forecast_without_identity": 0.6951,
+    "measured_without_identity": 0.7096,
+    "forecast_identity": 0.2445,
+    "measured_identity": 0.3453,
+    "same_count_forecast_all_sets": 0.5247,
+    "same_count_forecast_identity": 0.3132
+   },
+   {
+    "recipe": "S23",
+    "pilot_seed": 2,
+    "name": "Muon-H on all weights at 100x",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.9686,
+     0.6541,
+     0.6901
+    ],
+    "rung_ratio_identity": [
+     0.5683,
+     0.3452,
+     0.408
+    ],
+    "forecast_all_sets": 0.3974,
+    "measured_all_sets": 0.5502,
+    "forecast_without_identity": 0.5155,
+    "measured_without_identity": 0.7439,
+    "forecast_identity": 0.2238,
+    "measured_identity": 0.3075,
+    "same_count_forecast_all_sets": 0.6865,
+    "same_count_forecast_identity": 0.2847
+   },
+   {
+    "recipe": "S24",
+    "pilot_seed": 0,
+    "name": "Adam on all weights",
+    "group": "Other",
+    "family": "Whole-model change",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7647,
+     0.7164,
+     0.6664
+    ],
+    "rung_ratio_identity": [
+     0.5982,
+     0.5028,
+     0.4296
+    ],
+    "forecast_all_sets": 0.56,
+    "measured_all_sets": 0.5309,
+    "forecast_without_identity": 0.7264,
+    "measured_without_identity": 0.7434,
+    "forecast_identity": 0.2803,
+    "measured_identity": 0.2594,
+    "same_count_forecast_all_sets": 0.614,
+    "same_count_forecast_identity": 0.4667
+   },
+   {
+    "recipe": "S25",
+    "pilot_seed": 2,
+    "name": "RMSProp-style banks",
+    "group": "Other",
+    "family": "Whole-model change",
+    "rungs_scored": 3,
+    "set_aside": false,
+    "rung_ratio_all_sets": [
+     0.7836,
+     0.7294,
+     0.6961
+    ],
+    "rung_ratio_identity": [
+     0.6429,
+     0.572,
+     0.5244
+    ],
+    "forecast_all_sets": 0.5945,
+    "measured_all_sets": 0.5798,
+    "forecast_without_identity": 0.7167,
+    "measured_without_identity": 0.7629,
+    "forecast_identity": 0.4011,
+    "measured_identity": 0.3527,
+    "same_count_forecast_all_sets": 0.6276,
+    "same_count_forecast_identity": 0.4981
+   },
+   {
+    "recipe": "S27",
+    "pilot_seed": 0,
+    "name": "Muon-H banks, BF16 weights",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "rungs_scored": 3,
+    "set_aside": true,
+    "rung_ratio_all_sets": [
+     1.0588,
+     1.0334,
+     1.0708
+    ],
+    "rung_ratio_identity": [
+     1.235,
+     1.1826,
+     1.238
+    ],
+    "forecast_all_sets": 1.0692,
+    "measured_all_sets": 0.8261,
+    "forecast_without_identity": 0.9936,
+    "measured_without_identity": 0.9257,
+    "forecast_identity": 1.2127,
+    "measured_identity": 0.684,
+    "same_count_forecast_all_sets": 1.0692,
+    "same_count_forecast_identity": 1.2137
+   }
+  ],
+  "recipes": [
+   {
+    "recipe": "S1",
+    "name": "Muon-H banks (control)",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": true,
+    "set_aside": false,
+    "forecast_all_sets": 0.7178,
+    "measured_all_sets": 0.6937,
+    "forecast_without_identity": 0.8196,
+    "measured_without_identity": 0.849,
+    "forecast_identity": 0.543,
+    "measured_identity": 0.4999,
+    "same_count_forecast_all_sets": 0.7303,
+    "same_count_forecast_without_identity": 0.8195,
+    "same_count_forecast_identity": 0.5872
+   },
+   {
+    "recipe": "S2",
+    "name": "Muon-H banks",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": true,
+    "set_aside": false,
+    "forecast_all_sets": 0.6934,
+    "measured_all_sets": 0.6791,
+    "forecast_without_identity": 0.8081,
+    "measured_without_identity": 0.8432,
+    "forecast_identity": 0.4912,
+    "measured_identity": 0.4706,
+    "same_count_forecast_all_sets": 0.7231,
+    "same_count_forecast_without_identity": 0.8142,
+    "same_count_forecast_identity": 0.5784
+   },
+   {
+    "recipe": "S3",
+    "name": "Muon-H banks",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": true,
+    "set_aside": false,
+    "forecast_all_sets": 0.7317,
+    "measured_all_sets": 0.7104,
+    "forecast_without_identity": 0.8169,
+    "measured_without_identity": 0.8459,
+    "forecast_identity": 0.6032,
+    "measured_identity": 0.5524,
+    "same_count_forecast_all_sets": 0.7043,
+    "same_count_forecast_without_identity": 0.816,
+    "same_count_forecast_identity": 0.5075
+   },
+   {
+    "recipe": "S4",
+    "name": "Muon-H banks",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": true,
+    "set_aside": false,
+    "forecast_all_sets": 0.7427,
+    "measured_all_sets": 0.7169,
+    "forecast_without_identity": 0.8286,
+    "measured_without_identity": 0.856,
+    "forecast_identity": 0.5996,
+    "measured_identity": 0.5486,
+    "same_count_forecast_all_sets": 0.7122,
+    "same_count_forecast_without_identity": 0.829,
+    "same_count_forecast_identity": 0.5006
+   },
+   {
+    "recipe": "S5",
+    "name": "Muon-H banks",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": true,
+    "set_aside": false,
+    "forecast_all_sets": 0.7705,
+    "measured_all_sets": 0.7461,
+    "forecast_without_identity": 0.841,
+    "measured_without_identity": 0.8642,
+    "forecast_identity": 0.6561,
+    "measured_identity": 0.6082,
+    "same_count_forecast_all_sets": 0.7645,
+    "same_count_forecast_without_identity": 0.8392,
+    "same_count_forecast_identity": 0.6379
+   },
+   {
+    "recipe": "S9",
+    "name": "Adam banks",
+    "group": "Adam banks",
+    "family": "Adam banks",
+    "base_rate": true,
+    "set_aside": false,
+    "forecast_all_sets": 0.584,
+    "measured_all_sets": 0.535,
+    "forecast_without_identity": 0.7165,
+    "measured_without_identity": 0.7303,
+    "forecast_identity": 0.3697,
+    "measured_identity": 0.2881,
+    "same_count_forecast_all_sets": 0.6264,
+    "same_count_forecast_without_identity": 0.7176,
+    "same_count_forecast_identity": 0.4997
+   },
+   {
+    "recipe": "S10",
+    "name": "Adam banks",
+    "group": "Adam banks",
+    "family": "Adam banks",
+    "base_rate": true,
+    "set_aside": false,
+    "forecast_all_sets": 0.6309,
+    "measured_all_sets": 0.5441,
+    "forecast_without_identity": 0.7094,
+    "measured_without_identity": 0.7196,
+    "forecast_identity": 0.528,
+    "measured_identity": 0.3263,
+    "same_count_forecast_all_sets": 0.5521,
+    "same_count_forecast_without_identity": 0.7096,
+    "same_count_forecast_identity": 0.2877
+   },
+   {
+    "recipe": "S11",
+    "name": "Adam banks",
+    "group": "Adam banks",
+    "family": "Adam banks",
+    "base_rate": true,
+    "set_aside": false,
+    "forecast_all_sets": 0.6681,
+    "measured_all_sets": 0.6393,
+    "forecast_without_identity": 0.6956,
+    "measured_without_identity": 0.7,
+    "forecast_identity": 0.6955,
+    "measured_identity": 0.5937,
+    "same_count_forecast_all_sets": 0.5505,
+    "same_count_forecast_without_identity": 0.7001,
+    "same_count_forecast_identity": 0.3013
+   },
+   {
+    "recipe": "S14",
+    "name": "Adam banks at 0.3x",
+    "group": "Adam banks at 0.3x-10x",
+    "family": "Adam banks",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.6533,
+    "measured_all_sets": 0.5774,
+    "forecast_without_identity": 0.7493,
+    "measured_without_identity": 0.7593,
+    "forecast_identity": 0.5165,
+    "measured_identity": 0.3527,
+    "same_count_forecast_all_sets": 0.6752,
+    "same_count_forecast_without_identity": 0.7507,
+    "same_count_forecast_identity": 0.5874
+   },
+   {
+    "recipe": "S15",
+    "name": "Adam banks at 3x",
+    "group": "Adam banks at 0.3x-10x",
+    "family": "Adam banks",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.5257,
+    "measured_all_sets": 0.5482,
+    "forecast_without_identity": 0.6876,
+    "measured_without_identity": 0.7342,
+    "forecast_identity": 0.2453,
+    "measured_identity": 0.317,
+    "same_count_forecast_all_sets": 0.5835,
+    "same_count_forecast_without_identity": 0.6953,
+    "same_count_forecast_identity": 0.4048
+   },
+   {
+    "recipe": "S16",
+    "name": "Adam banks at 10x",
+    "group": "Adam banks at 0.3x-10x",
+    "family": "Adam banks",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.5794,
+    "measured_all_sets": 0.625,
+    "forecast_without_identity": 0.704,
+    "measured_without_identity": 0.8373,
+    "forecast_identity": 0.4027,
+    "measured_identity": 0.3591,
+    "same_count_forecast_all_sets": 0.5755,
+    "same_count_forecast_without_identity": 0.7097,
+    "same_count_forecast_identity": 0.349
+   },
+   {
+    "recipe": "S17",
+    "name": "Muon-H banks at 10x",
+    "group": "Muon-H banks at 10x-300x",
+    "family": "Muon-H banks",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.6037,
+    "measured_all_sets": 0.5741,
+    "forecast_without_identity": 0.7332,
+    "measured_without_identity": 0.7502,
+    "forecast_identity": 0.3906,
+    "measured_identity": 0.357,
+    "same_count_forecast_all_sets": 0.6216,
+    "same_count_forecast_without_identity": 0.7349,
+    "same_count_forecast_identity": 0.4412
+   },
+   {
+    "recipe": "S18",
+    "name": "Muon-H banks at 100x",
+    "group": "Muon-H banks at 10x-300x",
+    "family": "Muon-H banks",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.5072,
+    "measured_all_sets": 0.5338,
+    "forecast_without_identity": 0.6724,
+    "measured_without_identity": 0.7,
+    "forecast_identity": 0.2205,
+    "measured_identity": 0.33,
+    "same_count_forecast_all_sets": 0.5313,
+    "same_count_forecast_without_identity": 0.6657,
+    "same_count_forecast_identity": 0.3034
+   },
+   {
+    "recipe": "S19",
+    "name": "Muon-H banks at 300x",
+    "group": "Muon-H banks at 10x-300x",
+    "family": "Muon-H banks",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.5685,
+    "measured_all_sets": 0.5843,
+    "forecast_without_identity": 0.7237,
+    "measured_without_identity": 0.7766,
+    "forecast_identity": 0.3153,
+    "measured_identity": 0.3451,
+    "same_count_forecast_all_sets": 0.5622,
+    "same_count_forecast_without_identity": 0.7172,
+    "same_count_forecast_identity": 0.2924
+   },
+   {
+    "recipe": "S20",
+    "name": "Muon-H on all weights at 3x",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.6579,
+    "measured_all_sets": 0.6296,
+    "forecast_without_identity": 0.7715,
+    "measured_without_identity": 0.7969,
+    "forecast_identity": 0.4784,
+    "measured_identity": 0.4269,
+    "same_count_forecast_all_sets": 0.679,
+    "same_count_forecast_without_identity": 0.7715,
+    "same_count_forecast_identity": 0.5487
+   },
+   {
+    "recipe": "S21",
+    "name": "Muon-H on all weights at 10x",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.5878,
+    "measured_all_sets": 0.5625,
+    "forecast_without_identity": 0.7366,
+    "measured_without_identity": 0.7411,
+    "forecast_identity": 0.3349,
+    "measured_identity": 0.3419,
+    "same_count_forecast_all_sets": 0.6195,
+    "same_count_forecast_without_identity": 0.7404,
+    "same_count_forecast_identity": 0.4252
+   },
+   {
+    "recipe": "S22",
+    "name": "Muon-H on all weights at 30x",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.5303,
+    "measured_all_sets": 0.5454,
+    "forecast_without_identity": 0.6951,
+    "measured_without_identity": 0.7096,
+    "forecast_identity": 0.2445,
+    "measured_identity": 0.3453,
+    "same_count_forecast_all_sets": 0.5247,
+    "same_count_forecast_without_identity": 0.6516,
+    "same_count_forecast_identity": 0.3132
+   },
+   {
+    "recipe": "S23",
+    "name": "Muon-H on all weights at 100x",
+    "group": "Muon-H all weights, 3x-100x",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.3974,
+    "measured_all_sets": 0.5502,
+    "forecast_without_identity": 0.5155,
+    "measured_without_identity": 0.7439,
+    "forecast_identity": 0.2238,
+    "measured_identity": 0.3075,
+    "same_count_forecast_all_sets": 0.6865,
+    "same_count_forecast_without_identity": 0.9116,
+    "same_count_forecast_identity": 0.2847
+   },
+   {
+    "recipe": "S24",
+    "name": "Adam on all weights",
+    "group": "Other",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.56,
+    "measured_all_sets": 0.5309,
+    "forecast_without_identity": 0.7264,
+    "measured_without_identity": 0.7434,
+    "forecast_identity": 0.2803,
+    "measured_identity": 0.2594,
+    "same_count_forecast_all_sets": 0.614,
+    "same_count_forecast_without_identity": 0.7136,
+    "same_count_forecast_identity": 0.4667
+   },
+   {
+    "recipe": "S25",
+    "name": "RMSProp-style banks",
+    "group": "Other",
+    "family": "Whole-model change",
+    "base_rate": false,
+    "set_aside": false,
+    "forecast_all_sets": 0.5945,
+    "measured_all_sets": 0.5798,
+    "forecast_without_identity": 0.7167,
+    "measured_without_identity": 0.7629,
+    "forecast_identity": 0.4011,
+    "measured_identity": 0.3527,
+    "same_count_forecast_all_sets": 0.6276,
+    "same_count_forecast_without_identity": 0.7202,
+    "same_count_forecast_identity": 0.4981
+   },
+   {
+    "recipe": "S27",
+    "name": "Muon-H banks, BF16 weights",
+    "group": "Muon-H banks, 1x",
+    "family": "Muon-H banks",
+    "base_rate": false,
+    "set_aside": true,
+    "forecast_all_sets": 1.0692,
+    "measured_all_sets": 0.8261,
+    "forecast_without_identity": 0.9936,
+    "measured_without_identity": 0.9257,
+    "forecast_identity": 1.2127,
+    "measured_identity": 0.684,
+    "same_count_forecast_all_sets": 1.0692,
+    "same_count_forecast_without_identity": 0.9934,
+    "same_count_forecast_identity": 1.2137
+   }
+  ],
+  "summary_by_set_aside": {
+   "s27_aside": {
+    "exact_row_all_sets": {
+     "n": 20,
+     "bias": 0.0099,
+     "mae": 0.0378,
+     "rho": 0.8211,
+     "null": 0.0629
+    },
+    "same_count_all_sets": {
+     "n": 20,
+     "bias": 0.0279,
+     "mae": 0.0473,
+     "rho": 0.6511,
+     "null": 0.0629
+    },
+    "exact_row_without_identity": {
+     "n": 20,
+     "bias": -0.0398,
+     "mae": 0.0398,
+     "rho": 0.8,
+     "null": 0.0509
+    },
+    "same_count_without_identity": {
+     "n": 20,
+     "bias": -0.0218,
+     "mae": 0.0386,
+     "rho": 0.7699,
+     "null": 0.0509
+    },
+    "exact_row_identity": {
+     "n": 20,
+     "bias": 0.0279,
+     "mae": 0.0681,
+     "rho": 0.806,
+     "null": 0.0954
+    },
+    "same_count_identity": {
+     "n": 20,
+     "bias": 0.0416,
+     "mae": 0.0985,
+     "rho": 0.4992,
+     "null": 0.0954
+    }
+   },
+   "s23_s27_aside": {
+    "exact_row_all_sets": {
+     "n": 19,
+     "bias": 0.0185,
+     "mae": 0.0317,
+     "rho": 0.8404,
+     "null": 0.0638
+    },
+    "same_count_all_sets": {
+     "n": 19,
+     "bias": 0.0222,
+     "mae": 0.0427,
+     "rho": 0.6772,
+     "null": 0.0638
+    },
+    "exact_row_without_identity": {
+     "n": 19,
+     "bias": -0.0299,
+     "mae": 0.0299,
+     "rho": 0.8456,
+     "null": 0.0524
+    },
+    "same_count_without_identity": {
+     "n": 19,
+     "bias": -0.0318,
+     "mae": 0.0318,
+     "rho": 0.8596,
+     "null": 0.0524
+    },
+    "exact_row_identity": {
+     "n": 19,
+     "bias": 0.0338,
+     "mae": 0.0673,
+     "rho": 0.7982,
+     "null": 0.097
+    },
+    "same_count_identity": {
+     "n": 19,
+     "bias": 0.045,
+     "mae": 0.1024,
+     "rho": 0.4544,
+     "null": 0.097
+    }
+   }
+  },
+  "summary": {
+   "sb_sft": {
+    "n": 20,
+    "bias": 0.01,
+    "mae": 0.0378,
+    "rho": 0.8211
+   },
+   "ex_sft": {
+    "n": 20,
+    "bias": 0.0279,
+    "mae": 0.0473,
+    "rho": 0.6511
+   },
+   "sb_macro": {
+    "n": 20,
+    "bias": -0.0398,
+    "mae": 0.0398,
+    "rho": 0.8045
+   },
+   "ex_macro": {
+    "n": 20,
+    "bias": -0.0218,
+    "mae": 0.0386,
+    "rho": 0.7729
+   },
+   "sb_ident": {
+    "n": 20,
+    "bias": 0.0279,
+    "mae": 0.0681,
+    "rho": 0.806
+   },
+   "ex_ident": {
+    "n": 20,
+    "bias": 0.0416,
+    "mae": 0.0985,
+    "rho": 0.4992
+   },
+   "inl_sft": {
+    "n": 22,
+    "bias": -0.0047,
+    "mae": 0.0185,
+    "rho": 0.9345
+   }
+  }
+ },
+ "mochi_short_pilots": [
+  {
+   "recipe": "M1",
+   "name": "Full 10.05 SFT at the Mochi rule",
+   "family": "Larger share of the SFT budget",
+   "seeds_per_rung": 3,
+   "rung_ratio_all_sets": {
+    "512": 0.825,
+    "768": 0.742,
+    "1024": 0.675,
+    "1536": 0.648
+   },
+   "forecast_all_sets": 0.463,
+   "forecast_seed_sd": 0.007,
+   "measured_all_sets": 0.506,
+   "forecast_without_identity": null,
+   "measured_without_identity": null
+  },
+  {
+   "recipe": "M2",
+   "name": "Adam banks, 20% replay",
+   "family": "Adam banks",
+   "seeds_per_rung": 3,
+   "rung_ratio_all_sets": {
+    "512": 1.007,
+    "768": 0.905,
+    "1024": 0.897,
+    "1536": 0.803
+   },
+   "forecast_all_sets": 0.618,
+   "forecast_seed_sd": 0.045,
+   "measured_all_sets": 0.575,
+   "forecast_without_identity": 0.796,
+   "measured_without_identity": 0.667
+  },
+  {
+   "recipe": "M3",
+   "name": "Adam banks, 10% replay",
+   "family": "Adam banks",
+   "seeds_per_rung": 3,
+   "rung_ratio_all_sets": {
+    "512": 1.004,
+    "768": 0.903,
+    "1024": 0.893,
+    "1536": 0.786
+   },
+   "forecast_all_sets": 0.594,
+   "forecast_seed_sd": 0.039,
+   "measured_all_sets": 0.561,
+   "forecast_without_identity": 0.793,
+   "measured_without_identity": 0.658
+  },
+  {
+   "recipe": "M4",
+   "name": "Adam banks, 5% replay",
+   "family": "Adam banks",
+   "seeds_per_rung": 3,
+   "rung_ratio_all_sets": {
+    "512": 1.003,
+    "768": 0.903,
+    "1024": 0.893,
+    "1536": 0.781
+   },
+   "forecast_all_sets": 0.588,
+   "forecast_seed_sd": 0.035,
+   "measured_all_sets": 0.565,
+   "forecast_without_identity": 0.79,
+   "measured_without_identity": 0.654
+  },
+  {
+   "recipe": "M5",
+   "name": "Muon-H banks at 1x (control)",
+   "family": "Muon-H banks",
+   "seeds_per_rung": 3,
+   "rung_ratio_all_sets": {
+    "512": 1.055,
+    "768": 1.011,
+    "1024": 1.018,
+    "1536": 0.885
+   },
+   "forecast_all_sets": 0.742,
+   "forecast_seed_sd": 0.011,
+   "measured_all_sets": 0.627,
+   "forecast_without_identity": 0.876,
+   "measured_without_identity": 0.749
+  },
+  {
+   "recipe": "M6",
+   "name": "Muon-H banks at 10x",
+   "family": "Muon-H banks",
+   "seeds_per_rung": 3,
+   "rung_ratio_all_sets": {
+    "512": 1.035,
+    "768": 0.949,
+    "1024": 0.907,
+    "1536": 0.805
+   },
+   "forecast_all_sets": 0.596,
+   "forecast_seed_sd": 0.041,
+   "measured_all_sets": 0.568,
+   "forecast_without_identity": null,
+   "measured_without_identity": null
+  },
+  {
+   "recipe": "M7",
+   "name": "Muon-H banks at 100x",
+   "family": "Muon-H banks",
+   "seeds_per_rung": 3,
+   "rung_ratio_all_sets": {
+    "512": 0.935,
+    "768": 0.875,
+    "1024": 0.862,
+    "1536": 0.794
+   },
+   "forecast_all_sets": 0.657,
+   "forecast_seed_sd": 0.039,
+   "measured_all_sets": 0.59,
+   "forecast_without_identity": 0.772,
+   "measured_without_identity": 0.66
+  },
+  {
+   "recipe": "M8",
+   "name": "Adam banks plus long-context rows",
+   "family": "Adam banks",
+   "seeds_per_rung": 3,
+   "rung_ratio_all_sets": {
+    "512": 1.007,
+    "768": 0.905,
+    "1024": 0.897,
+    "1536": 0.801
+   },
+   "forecast_all_sets": 0.616,
+   "forecast_seed_sd": 0.043,
+   "measured_all_sets": 0.582,
+   "forecast_without_identity": 0.797,
+   "measured_without_identity": 0.666
+  },
+  {
+   "recipe": "M9",
+   "name": "12-08 cleaned mix, Muon-H banks at 10x",
+   "family": "Larger share of the SFT budget",
+   "seeds_per_rung": 3,
+   "rung_ratio_all_sets": {
+    "512": 0.89,
+    "768": 0.806,
+    "1024": 0.721,
+    "1536": 0.7
+   },
+   "forecast_all_sets": 0.497,
+   "forecast_seed_sd": 0.02,
+   "measured_all_sets": 0.536,
+   "forecast_without_identity": null,
+   "measured_without_identity": null
+  }
+ ],
+ "snowball_identity_rows": [
+  {
+   "recipe": "S1",
+   "pilot_seed": 0,
+   "group": "Muon-H banks, 1x",
+   "identity_rows_drawn": 3,
+   "at_updates": [
+    10,
+    13,
+    110
+   ],
+   "identity_loss_ratio": 0.481
+  },
+  {
+   "recipe": "S1",
+   "pilot_seed": 2,
+   "group": "Muon-H banks, 1x",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.519
+  },
+  {
+   "recipe": "S2",
+   "pilot_seed": 0,
+   "group": "Muon-H banks, 1x",
+   "identity_rows_drawn": 3,
+   "at_updates": [
+    72,
+    119,
+    145
+   ],
+   "identity_loss_ratio": 0.471
+  },
+  {
+   "recipe": "S3",
+   "pilot_seed": 0,
+   "group": "Muon-H banks, 1x",
+   "identity_rows_drawn": 1,
+   "at_updates": [
+    33
+   ],
+   "identity_loss_ratio": 0.552
+  },
+  {
+   "recipe": "S4",
+   "pilot_seed": 0,
+   "group": "Muon-H banks, 1x",
+   "identity_rows_drawn": 1,
+   "at_updates": [
+    38
+   ],
+   "identity_loss_ratio": 0.549
+  },
+  {
+   "recipe": "S5",
+   "pilot_seed": 0,
+   "group": "Muon-H banks, 1x",
+   "identity_rows_drawn": 0,
+   "at_updates": [],
+   "identity_loss_ratio": 0.608
+  },
+  {
+   "recipe": "S9",
+   "pilot_seed": 0,
+   "group": "Adam banks",
+   "identity_rows_drawn": 3,
+   "at_updates": [
+    10,
+    13,
+    110
+   ],
+   "identity_loss_ratio": 0.307
+  },
+  {
+   "recipe": "S9",
+   "pilot_seed": 2,
+   "group": "Adam banks",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.269
+  },
+  {
+   "recipe": "S10",
+   "pilot_seed": 0,
+   "group": "Adam banks",
+   "identity_rows_drawn": 1,
+   "at_updates": [
+    33
+   ],
+   "identity_loss_ratio": 0.326
+  },
+  {
+   "recipe": "S11",
+   "pilot_seed": 0,
+   "group": "Adam banks",
+   "identity_rows_drawn": 0,
+   "at_updates": [],
+   "identity_loss_ratio": 0.594
+  },
+  {
+   "recipe": "S14",
+   "pilot_seed": 2,
+   "group": "Adam banks at 0.3x-10x",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.353
+  },
+  {
+   "recipe": "S15",
+   "pilot_seed": 2,
+   "group": "Adam banks at 0.3x-10x",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.317
+  },
+  {
+   "recipe": "S16",
+   "pilot_seed": 2,
+   "group": "Adam banks at 0.3x-10x",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.359
+  },
+  {
+   "recipe": "S17",
+   "pilot_seed": 2,
+   "group": "Muon-H banks at 10x-300x",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.357
+  },
+  {
+   "recipe": "S18",
+   "pilot_seed": 2,
+   "group": "Muon-H banks at 10x-300x",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.33
+  },
+  {
+   "recipe": "S19",
+   "pilot_seed": 2,
+   "group": "Muon-H banks at 10x-300x",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.345
+  },
+  {
+   "recipe": "S20",
+   "pilot_seed": 2,
+   "group": "Muon-H all weights, 3x-100x",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.427
+  },
+  {
+   "recipe": "S21",
+   "pilot_seed": 2,
+   "group": "Muon-H all weights, 3x-100x",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.342
+  },
+  {
+   "recipe": "S22",
+   "pilot_seed": 2,
+   "group": "Muon-H all weights, 3x-100x",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.345
+  },
+  {
+   "recipe": "S23",
+   "pilot_seed": 2,
+   "group": "Muon-H all weights, 3x-100x",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.308
+  },
+  {
+   "recipe": "S24",
+   "pilot_seed": 0,
+   "group": "Other",
+   "identity_rows_drawn": 3,
+   "at_updates": [
+    10,
+    13,
+    110
+   ],
+   "identity_loss_ratio": 0.259
+  },
+  {
+   "recipe": "S25",
+   "pilot_seed": 2,
+   "group": "Other",
+   "identity_rows_drawn": 2,
+   "at_updates": [
+    54,
+    147
+   ],
+   "identity_loss_ratio": 0.353
+  },
+  {
+   "recipe": "S27",
+   "pilot_seed": 0,
+   "group": "Muon-H banks, 1x",
+   "identity_rows_drawn": 3,
+   "at_updates": [
+    10,
+    13,
+    110
+   ],
+   "identity_loss_ratio": 0.684
+  }
+ ],
+ "row_count_ablation": [
+  {
+   "recipe": "S1",
+   "name": "Muon-H control",
+   "short": 0.954,
+   "short_corrected": 0.815,
+   "same_count": 0.73,
+   "measured": 0.694
+  },
+  {
+   "recipe": "S9",
+   "name": "Adam banks",
+   "short": 0.698,
+   "short_corrected": 0.713,
+   "same_count": 0.626,
+   "measured": 0.535
+  },
+  {
+   "recipe": "S18",
+   "name": "Muon-H banks at 100x",
+   "short": 0.681,
+   "short_corrected": 0.725,
+   "same_count": 0.531,
+   "measured": 0.534
+  },
+  {
+   "recipe": "S22",
+   "name": "Muon-H on all weights at 30x",
+   "short": 0.672,
+   "short_corrected": 0.717,
+   "same_count": 0.525,
+   "measured": 0.545
+  }
+ ]
+}

@@ -1,0 +1,340 @@
+---
+title: "Forecasting large-checkpoint SFT recipe results from small-width ladders"
+source_repository: "marin-community/marin"
+task_issue: "https://github.com/marin-community/marin-logbooks/issues/125"
+related_issues:
+  - "https://github.com/marin-community/marin-logbooks/issues/119"
+  - "https://github.com/marin-community/marin-logbooks/issues/121"
+  - "https://github.com/marin-community/marin-logbooks/issues/122"
+  - "https://github.com/marin-community/marin/issues/11783"
+  - "https://github.com/marin-community/marin/issues/11858"
+  - "https://github.com/marin-community/marin/issues/12610"
+  - "https://github.com/marin-community/marin/issues/12677"
+  - "https://github.com/marin-community/marin/pull/13190"
+research_branch: "codex/125-ladder-forecast"
+marin_base_revision: "c17ed49ac41bd59bb93efa9a3df14692aca735ed"
+archive_template_revision: "312264e00464b8bb28f3cea5e3f48b36b4e46f83"
+status: active
+---
+
+# Forecasting large-checkpoint SFT recipe results from small-width ladders
+
+Status on 2026-12-15: the Snowball forecast works with nothing fitted on Snowball. With each rung reading its Snowball pilot's own rows, the mean absolute error is 0.038 on 20 of 21 recipes, against 0.063 for guessing the average. The Mochi forecast ranks recipes (rank correlation 0.97 on nine) but misses the level (0.047 against 0.026 for guessing the average), and the pilot design that fixed Snowball's level is training on two Mochi recipes. The entries below are in time order. The [same-count entry](#2026-12-15-0700-utc---same-count-pilots-forecast-snowball-with-nothing-fitted-on-it) and the [exact-row entry](#2026-12-15-2330-utc---exact-row-pilots) hold the main results.
+
+Terms used throughout:
+
+- **Recipe.** One choice of supervised fine-tuning (SFT) settings: the optimizer of the expert banks (the per-expert weights of the mixture-of-experts layers), the learning rates, and the share of pre-training data replayed beside the SFT data. [#125](https://github.com/marin-community/marin-logbooks/issues/125) numbers Snowball's recipes S1 to S35 and Mochi's M1 to M9.
+- **Pilot.** A short SFT run from the pre-trained checkpoint with a fresh optimizer state. A Snowball pilot is 150 updates of 32 training sequences of 262,144 tokens. A training sequence is called a row here, so a Snowball pilot reads 4,800 rows. A Mochi pilot is 1,000 updates of 32 rows.
+- **Loss ratio.** Held-out SFT loss after the run divided by the same loss before it. The held-out documents are 8 sequences set aside from each of 10 sources plus a pooled set from the smaller sources, 11 sets in all. Lower is better.
+- **Ladder and rung.** A ladder is a set of small models pre-trained the way the large model was, and each model is a rung. Snowflake (hidden widths 512, 768 and 1024) is the ladder for Marin 67B-A2B "Snowball" (hidden width 2560). Mochiko (512, 768, 1024 and 1536) is the ladder for Marin "Mochi" 535B-A23B (hidden width 6144).
+- **Forecast.** A power law of the loss ratio in hidden width, fitted over the rungs and read at the large model's width.
+- **Without identity-data.** The mean loss ratio over the 9 source sets other than `identity-data`, a set of conversations about the model's own identity. It holds 9.4% of the held-out tokens and 23% to 40% of the held-out loss.
+
+## Question and decision criteria
+
+- Goal and why it matters: decide how far a ladder forecast can replace a large-scale SFT arm when screening recipes. One Snowball pilot costs about 160 H100-hours and a Mochi pilot far more. A ladder forecast of a Snowball recipe costs 6 to 32 H100-hours.
+- Baseline and alternatives: the baseline is a guess that needs no ladder, predicting each recipe as the average of the other measured recipes. Its mean absolute error is 0.064 on Snowball's 19 recipes and 0.026 on Mochi's nine. The alternatives are pilot designs for the rungs: short pilots sized as a share of each rung's SFT budget, same-count pilots (the large pilot's row count), exact-row pilots (the large pilot's own rows) and identical-update pilots (the large pilot's rows and update size).
+- Evidence needed to choose: per-recipe forecast against the measured loss ratio, summarized as mean error, mean absolute error against the guess, and rank correlation. A design also has to pass the ladder's own check, which forecasts the widest rung from the rungs below it.
+- Constraints and unresolved questions: no calibration on large runs. A line fitted on the large model's results made the first forecasts match, and a new architecture has no such results, so on 2026-12-14 calibration was ruled out as a method and treated as a defect to debug. Snowflake runs have one seed per rung since 2026-12-15. Only pilots are forecast; the six 500-update Snowball recipes and the full Mochi SFT have no matched ladder runs.
+
+## Baseline
+
+- Date: 2026-12-14.
+- Published source revision: Mochiko launcher at [`15e55bdda9`](https://github.com/marin-community/marin-logbooks/commit/15e55bdda9) on `dml/125-ladder-forecast-m25data`; Snowflake launcher at [`59bc10009f`](https://github.com/marin-community/marin-logbooks/commit/59bc10009f50f1c0376ea196db19a69343d68d28) on `dml/125-ladder-forecast-sf-constant-lr`. These are the branch heads when the runs were submitted. Each job's Iris bundle is the exact snapshot.
+- Configuration, command, and external inputs: short pilots. Each rung runs the same share of its own SFT budget that the large run takes of the large model's, at the large run's update size and schedule. Mochiko: `python -m experiments.grug.moe_hero_ep.launch_h100_ladder_sft --size d<W> --steps <N> --data-seed <seed> --lr-multiplier <M> --adam-muon-ratio 0.2308 --optimizer-state fresh --sequences-per-update 16 ...`, N = 10 / 29 / 76 / 227 for the 1,000-update pilots. Snowflake: `python -m experiments.grug_sft.snowflake_pivot --arm control --width <W> --steps <N> --seed <seed> --recipe cold --learning-rate <rate> ...`, N = 13 / 38 / 93 for the 150-update pilots. Version `2026.12.14.1`, three seeds. Replay comes from the catalog the large runs used, `experiments/post_training/snowball_sft_data/`.
+- Environment and hardware when relevant: 8×H100 nodes on CoreWeave `cw-rno2a` and `cw-us-east-02a`, submitted through Iris cluster `marin`.
+- Result and evidence: the forecast orders recipes and misses the level. Snowball: 0.18 too high on all SFT sets (19 recipes of 150 updates). Mochi: mean absolute error 0.047 on nine recipes with rank correlation 0.97. A line fitted on the large runs, leaving one recipe out, lowers the error to 0.029 (Snowball, 27 recipes) and 0.005 (Mochi, 9 recipes). Fit script: [`v3_fit.py`](../../scratch_lf125_analysis/v3_fit.py).
+- Limitations: the calibrated numbers need the large runs they forecast. The later entries remove the need for the line on Snowball.
+
+## Entries
+
+### 2026-12-12 07:00 UTC - First ladder runs
+
+**The first runs did not match the large runs' budget, update size or schedule, and their forecasts were not usable.** This entry was written on 2026-12-15 from the launch files, the commits and the scores. It records what the runs were and why they were replaced.
+
+- **Mochiko.** Recipes M2 to M9 ran at 32% of each rung's SFT budget. Mochi's pilots are 2.6% of its budget (M9: 7.9%). The runs also used the full-SFT update size. Rank correlation with Mochi was 0.30 and every forecast read low, by 0.12 on average. M8's long-context rows were 0.81% of draws where Mochi used 3.24%.
+- **Snowflake.** The runs decayed the learning rate to 0.1x over each run, where Snowball held its peak. They also ran 2.3x Snowball's budget share and drew replay with no extra weight on long documents. The uncalibrated mean absolute error was 0.090.
+- **Mixture fixes.** Levanter split each replay component's weight across length buckets and rounded the pieces down, so one d512 check drew 7% replay against 20% planned. Exact per-bucket counts ([`1a2a63afba`](https://github.com/marin-community/marin-logbooks/commit/1a2a63afba)) changed losses by 0.004 or less. Long d1536 runs crashed on a mixture block larger than 2^16 sequences until the run was split into equal blocks ([`702a7bca85`](https://github.com/marin-community/marin-logbooks/commit/702a7bca85)).
+- **A loss-floor fit** with a budget correction brought these Mochiko runs to a mean error of 0.029. It did not carry over to the matched runs below (0.081 against 0.047 for the plain ratio fit), because the sign of the fit's bias changes with budget. It was dropped.
+
+#### Record
+
+- Question or hypothesis and reason for trying it: can a ladder rerun of each scored large-scale recipe forecast the large model's loss ratio?
+- Published source revision: Mochiko launcher [`702ebd32b1`](https://github.com/marin-community/marin-logbooks/commit/702ebd32b1990ceae530497be1149ecc1552855e) (`codex/125-ladder-forecast-m25knobs`); Snowflake launcher [`55367f5732`](https://github.com/marin-community/marin-logbooks/commit/55367f573248ebe966e4a5d6edd3edaf036a736e) (`codex/125-ladder-forecast-sfknobs`).
+- Command or material configuration: [analysis/m25_recipes.sh](analysis/m25_recipes.sh), [analysis/m25_run.sh](analysis/m25_run.sh) and [analysis/m25_pilot.sh](analysis/m25_pilot.sh).
+- External inputs and artifact references: the tokenized Harrier store `s3://marin-us-east-02a/marin/datakit/store_4d2e363d` supplied replay. It no longer exists in that bucket (found 2026-12-14 04:30 UTC). A copy survives at `s3://marin-us-east-08a/marin/datakit/store/harrier-all-sources-k40-q5-fuzzy-dedup-exempt16/2026.08.18`.
+- Environment and hardware when relevant: 8×H100 nodes on `cw-rno2a`.
+- Result, including failure or restart: superseded by the matched short pilots on 2026-12-14.
+- Evidence: [figures/m1_pilot.png](figures/m1_pilot.png) for the M1 budget scan; the fit comparison is [`methods.py`](../../scratch_lf125_analysis/methods.py) and [`floor_fit.py`](../../scratch_lf125_analysis/floor_fit.py).
+
+### 2026-12-14 23:30 UTC - Matched short pilots and the calibrated forecast
+
+**Matching budget share, update size and schedule fixed Mochi's ordering (rank correlation 0.30 to 0.97) and left both levels off.** These runs are the baseline above. The figure shows Mochi, with nothing fitted on it.
+
+![Mochiko short-pilot forecast against Mochi measured, on all SFT sets and without identity-data](figures/mochi_short_pilot_forecast.png)
+
+| Recipe | Change | Rung ratios, all sets (d512 / d768 / d1024 / d1536) | Forecast | Measured | Error | Forecast, no identity-data | Measured | Error |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| M1 | Full 10.05 SFT at the Mochi rule | 0.825 / 0.742 / 0.675 / 0.648 | 0.463 | 0.506 | -0.043 | — | — | — |
+| M2 | Adam banks, 20% replay | 1.007 / 0.905 / 0.897 / 0.803 | 0.618 | 0.575 | +0.043 | 0.796 | 0.667 | +0.129 |
+| M3 | Adam banks, 10% replay | 1.004 / 0.903 / 0.893 / 0.786 | 0.594 | 0.561 | +0.033 | 0.793 | 0.658 | +0.135 |
+| M4 | Adam banks, 5% replay | 1.003 / 0.903 / 0.893 / 0.781 | 0.588 | 0.565 | +0.023 | 0.790 | 0.654 | +0.136 |
+| M5 | Muon-H banks at 1x (control) | 1.055 / 1.011 / 1.018 / 0.885 | 0.742 | 0.627 | +0.115 | 0.876 | 0.749 | +0.127 |
+| M6 | Muon-H banks at 10x | 1.035 / 0.949 / 0.907 / 0.805 | 0.596 | 0.568 | +0.028 | — | — | — |
+| M7 | Muon-H banks at 100x | 0.935 / 0.875 / 0.862 / 0.794 | 0.657 | 0.590 | +0.067 | 0.772 | 0.660 | +0.112 |
+| M8 | Adam banks plus long-context rows | 1.007 / 0.905 / 0.897 / 0.801 | 0.616 | 0.582 | +0.034 | 0.797 | 0.666 | +0.131 |
+| M9 | 12-08 cleaned mix, Muon-H banks at 10x | 0.890 / 0.806 / 0.721 / 0.700 | 0.497 | 0.536 | -0.039 | — | — | — |
+
+- **Mochi, all SFT sets.** Mean error +0.029, mean absolute error 0.047, rank correlation 0.97. Guessing the average gives 0.026, so the level is worse than a guess. The seven pilots at 2.6% of the budget (M2 to M8) read 0.05 too high. M9 (7.9% of the budget) and M1 (the full budget) read 0.04 too low.
+- **Mochi, without identity-data.** Six recipes have per-set Mochi scores. Their forecasts are 0.13 too high, and a line fitted between forecast and measured has slope 0.97, so the error is close to a constant offset.
+- **Snowball.** The forecast is 0.18 too high on all SFT sets, with rank correlation 0.81 on the 19 recipes of 150 updates. The matched reruns moved Snowball's uncalibrated error from 0.090 to 0.113.
+- **Calibration.** A line fitted on the measured large runs, leaving one recipe out, gives 0.005 for Mochi (guess 0.026) and 0.029 for Snowball (guess 0.071 on 27 recipes). Inside a cluster of close recipes it barely beats the guess: 0.005 against 0.008 on five Mochi recipes.
+- **Rungs.** For Mochi all four rungs are needed for ranking: rank correlation 0.97 with four rungs and 0.82 with d1536 alone.
+
+#### What this does not show
+
+- **The level without large runs.** The calibration line needs the measurements it forecasts. A model with no large runs cannot have one.
+- **Full-length SFT.** 35 of the 36 large runs are pilots of 0.4% to 8% of the SFT budget.
+- **Snowflake d1024 for Adam-type recipes.** Those runs need 87 to 126 GiB per GPU and do not fit an H100 node. The 16 Muon-H-bank recipes fit on one H100 node with the global gradient clip off ([`ff105a6da1`](https://github.com/marin-community/marin-logbooks/commit/ff105a6da19203bb9a16ec80ea12d6f42b65d95f)).
+
+#### Record
+
+- Question or hypothesis and reason for trying it: the first runs differed from the large runs in budget share, update size and schedule. Do matched runs forecast the large model?
+- Published source revision: as in the baseline.
+- Command or material configuration: as in the baseline. 108 Mochiko runs (M1 to M9, four rungs, three seeds) and 162 Snowflake runs (27 recipes, d512 and d768, three seeds), version `2026.12.14.1`; 48 Snowflake d1024 runs (16 recipes, three seeds), version `2026.12.14.2`.
+- External inputs and artifact references: per-run held-out scores under `s3://marin-us-east-02a/marin/experiments/ladder-forecast-125/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fladder-forecast-125%2F)), read by [`scratch_lf125_dump.py`](../../scratch_lf125_analysis/scratch_lf125_dump.py). Snowball's per-set scores are in marin#11783, marin#11858, marin#12610 and marin#12677. Mochi's per-set scores are the `sftval-mochi-*` runs in W&B project `marin_moe_sft`.
+- Environment and hardware when relevant: 8×H100 nodes on `cw-rno2a` (production priority) and `cw-us-east-02a` (interactive priority).
+- Result, including failure or restart: all runs trained and were scored. The deleted Harrier store stopped every ladder run on 2026-12-14 until replay moved to the Snowball catalog ([`15e55bdda9`](https://github.com/marin-community/marin-logbooks/commit/15e55bdda9), [`4e8d220f9f`](https://github.com/marin-community/marin-logbooks/commit/4e8d220f9f0d988e6c59bcc783391da542b9f480)).
+- Evidence: [`v3_fit.py`](../../scratch_lf125_analysis/v3_fit.py), [`review_checks.py`](../../scratch_lf125_analysis/review_checks.py), [`debug_identity_mochi.py`](../../scratch_lf125_analysis/debug_identity_mochi.py); the Mochi figure is drawn by [analysis/notebook_figures.py](analysis/notebook_figures.py) from [analysis/forecast_tables.json](analysis/forecast_tables.json).
+- Decision and next action: calibration was ruled out as a method on 2026-12-14. The next entry looks for what the line was absorbing.
+
+### 2026-12-15 02:30 UTC - What the calibration line was absorbing
+
+**The line hid four mismatches between the rungs' pilots and Snowball's. The width fit was not one of them.**
+
+| Mismatch | Short pilots | Snowball | Effect on the forecast |
+|---|---|---|---|
+| Target width | fit read at 4096 | hidden width 2560 | reading at 2560 raises the mean error from +0.12 to +0.17 |
+| identity-data | no identity-data rows drawn | 0 to 3 rows drawn, loss on that set roughly halves | leaving the set out cuts the mean error to +0.06 |
+| Learning rate | √8 rule applied twice | 2e-5 on a 32-row update | every rung ran at 1/2.83 of the intended rate |
+| Row count | 52 to 372 rows from 6 to 46 sources | 4,800 rows from about 120 sources | the rungs never train on most held-out sources |
+
+- **Width.** `SNOWBALL_HIDDEN_DIM` is 2560. Every Snowball forecast before this entry was read at 4096. The fitted ratio falls as width grows, so the corrected forecast is higher.
+- **identity-data.** At Snowball, about two-thirds of the control recipe's drop in SFT loss comes from this one set: its loss falls from 3.89 to 1.95, and the other ten sets go from 0.62 to 0.51. On the rungs the loss on this set rose under the control recipe (4.03 to 4.94 at d512).
+- **The ladder's own check.** Without identity-data, each ladder forecasts its own widest rung from the rungs below. A line fitted between forecast and measured has slope 1.04 on Mochiko (0.60 with identity-data) and 1.13 on Snowflake. What remains at the large model is close to a constant offset: +0.06 for Snowball and +0.13 for Mochi.
+- **Learning rate.** The short pilots ran at 0.4x each rung's planned rate. The planned rate already carried √(4/256), and Snowball's 0.4 was its own correction for a 32-row update. Moved left by 2.83, the ladder's curve of loss ratio against Muon-H learning-rate multiplier (S1, S20 to S23) lies within 0.02 of Snowball's up to a multiplier of 10.
+- **Corrected-rate rerun.** 81 Snowflake short pilots at the corrected rate, one seed. Without identity-data the mean error over 25 recipes goes from +0.057 to +0.052. The nine Muon-H 1x recipes go from +0.077 to +0.017 (S6 to S8 within 0.002). With Muon-H banks at 300x and Muon-H on all weights at 100x (S19, S23), d512 and d768 end above their starting loss, and the rank correlation falls from 0.96 to 0.68. The rungs differ from Snowball in update size and in width, and this rerun does not separate the two.
+- **Per held-out set.** On seven of ten source sets the corrected-rate forecast has mean error −0.013 and mean absolute error 0.036. identity-data, interactive agent and finance read 0.15 too high on average. The short pilots draw 0, 0 and at most 12 rows from those three sources, and a Snowball pilot draws up to 3, 20 and 150. The three sets were picked after seeing the misses.
+- **Mochi.** The Mochiko short pilots trained and scored at a 65,536-token context where Mochi uses 262,144. Mochi's starting loss on the SFT sets is 17% to 48% above the value the rungs' starting losses extrapolate to at width 6144.
+
+#### Record
+
+- Question or hypothesis and reason for trying it: a forecast that needs a slope and offset fitted on the large model has a defect. What is it?
+- Published source revision: analysis at [`857696c4ea`](https://github.com/marin-community/marin-logbooks/commit/857696c4ea) and [`7dd58c9b43`](https://github.com/marin-community/marin-logbooks/commit/7dd58c9b43); Snowflake launcher at [`f03b89a008`](https://github.com/marin-community/marin-logbooks/commit/f03b89a0086f2103df059cbc9f013aa210f55f73).
+- Command or material configuration: corrected-rate reruns `python -m experiments.grug_sft.snowflake_pivot --arm control --width <W> --steps <13|38|93> --seed 0 --recipe cold --learning-rate <2.83x the earlier rate> ...`, run ids `lf125-s<N>-d<W>-u<steps>-s0-v4`, version `2026.12.15.2`. Adam-type d1024 runs add `--gpu-node GB200 --gpu-nodes 1 --context-axis-size 1 --expert-axis-size 4`.
+- External inputs and artifact references: scores in `s3://marin-us-east-02a/marin/experiments/ladder-forecast-125/loss-eval-snowflake/`.
+- Environment and hardware when relevant: 8×H100 nodes on `cw-us-east-02a` (interactive priority); 11 Adam-type d1024 runs on one GB200 node each on `cw-us-east-08a` (interactive priority).
+- Result, including failure or restart: 81 runs trained and were scored.
+- Evidence: [`debug_bias.py`](../../scratch_lf125_analysis/debug_bias.py), [`debug_identity.py`](../../scratch_lf125_analysis/debug_identity.py), [`debug_abs.py`](../../scratch_lf125_analysis/debug_abs.py), [`debug_v4.py`](../../scratch_lf125_analysis/debug_v4.py).
+- Decision and next action: give each rung a pilot with Snowball's row count.
+
+### 2026-12-15 07:00 UTC - Same-count pilots forecast Snowball with nothing fitted on it
+
+**With each rung trained on 4,800 rows at Snowball's learning rate scaled for a smaller update, the forecast's mean absolute error is 0.043 on 19 of 21 recipes, against 0.064 for guessing the average. Nothing is fitted on Snowball.**
+
+![Same-count ladder forecast against Snowball measured, all SFT sets and without identity-data](figures/same_count_forecast.png)
+
+#### Setup
+
+A same-count pilot gives each rung Snowball's row count: 4,800 rows split across sources by their share of the mix. A 32-row update does not fit on an 8-GPU H100 node at these widths (98, 129 and 182 GiB per GPU at d512, d768 and d1024). Each rung instead takes 1,200 updates of 4 rows at Snowball's 2e-5 divided by √8, the square-root scaling rule for adaptive optimizers ([Malladi et al., 2022](https://arxiv.org/abs/2205.10287)). The rule was not tested on its own. The fit is read at width 2560.
+
+The runs cover the 21 Snowball recipes of 150 updates among S1 to S27, which share a checkpoint and data sources. Four recipes ran first (S1, S9, S18, S22):
+
+![Forecasts for four recipes from short pilots and the same-count pilot against Snowball measured](figures/row_count_ablation.png)
+
+On those four, the mean error on all SFT sets falls from +0.17 for either short pilot to +0.026. For S9 (Adam banks), interactive agent goes from 0.26 too high to 0.05 too low once the rungs draw 20 of its rows, and finance from 0.26 to 0.14 too high.
+
+#### Results
+
+| Forecast of Snowball, no calibration | Recipes | Mean error | Mean abs. error | Rank correlation |
+|---|---:|---:|---:|---:|
+| Same-count pilot, all SFT sets | 19 | +0.022 | 0.043 | 0.68 |
+| Same-count pilot, without identity-data | 18 | −0.031 | 0.031 | 0.88 |
+| Short pilot, all SFT sets | 19 | +0.176 | 0.176 | 0.81 |
+| Short pilot, without identity-data | 18 | +0.068 | 0.068 | 0.96 |
+| Guessing the average of the other recipes, all SFT sets | 19 | | 0.064 | |
+| Guessing the average, without identity-data | 18 | | 0.055 | |
+
+- **The ladder's own checks.** The ladder forecasts its widest rung from the two below with a mean absolute error of 0.008. It sets two recipes aside because a rung ends above its starting loss. S23 (Muon-H on all weights at 100x) ends 39% above at d768. S27 (BF16 weights) ends above on every rung, with ratios of 1.03 to 1.07. Their forecasts are off by 0.14 and 0.24.
+- **Without identity-data no forecast reads high.** 17 of 18 read low, by up to 0.128 (S16, Adam banks at 10x), and S11 matches.
+- **identity-data.** On that set alone the mean absolute error is 0.10. S9, S14 and S24 read 0.21 to 0.24 too high there. Their Snowball pilots drew 2 or 3 identity-data rows and the same-count split gives the rungs none. S11's pilot drew none and its forecast reads 0.29 too low on that set.
+- **Close recipes.** Among the 11 recipes Snowball measured below 0.60, the mean absolute error is 0.047 and guessing their average gives 0.020.
+- **Ranking and cost.** Short pilots rank recipes better (0.81 against 0.68 on all sets, 0.96 against 0.88 without identity-data) and cost 5.7 H100-hours per recipe. A same-count forecast costs 32 (49, 71 and 119 minutes on 8 H100 GPUs for the three rungs).
+
+| Recipe | Change from the control | Replay | Rung ratios, all sets (d512 / d768 / d1024) | Forecast | Measured | Error | Forecast, no identity-data | Measured | Error |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|
+| S1 | Muon-H banks (control) | 20% | 0.892 / 0.848 / 0.818 | 0.730 | 0.694 | +0.037 | 0.820 | 0.849 | -0.029 |
+| S2 | Muon-H banks | 5% | 0.887 / 0.840 / 0.813 | 0.723 | 0.679 | +0.044 | 0.814 | 0.843 | -0.029 |
+| S3 | Muon-H banks | 10% | 0.887 / 0.841 / 0.802 | 0.704 | 0.710 | -0.006 | 0.816 | 0.846 | -0.030 |
+| S4 | Muon-H banks | 40% | 0.893 / 0.845 / 0.810 | 0.712 | 0.717 | -0.005 | 0.829 | 0.856 | -0.027 |
+| S5 | Muon-H banks | 60% | 0.909 / 0.864 / 0.846 | 0.764 | 0.746 | +0.019 | 0.839 | 0.864 | -0.025 |
+| S9 | Adam banks | 20% | 0.794 / 0.745 / 0.718 | 0.626 | 0.535 | +0.091 | 0.718 | 0.731 | -0.013 |
+| S10 | Adam banks | 10% | 0.766 / 0.703 / 0.666 | 0.552 | 0.544 | +0.008 | 0.710 | 0.720 | -0.010 |
+| S11 | Adam banks | 0% | 0.763 / 0.703 / 0.663 | 0.550 | 0.639 | -0.088 | 0.700 | 0.700 | +0.000 |
+| S14 | Adam banks at 0.3x | 20% | 0.838 / 0.789 / 0.765 | 0.675 | 0.577 | +0.098 | 0.751 | 0.759 | -0.009 |
+| S15 | Adam banks at 3x | 20% | 0.749 / 0.700 / 0.673 | 0.584 | 0.548 | +0.035 | 0.695 | 0.734 | -0.039 |
+| S16 | Adam banks at 10x | 20% | 0.708 / 0.668 / 0.648 | 0.576 | 0.625 | -0.049 | 0.710 | 0.837 | -0.128 |
+| S17 | Muon-H banks at 10x | 20% | 0.809 / 0.760 / 0.722 | 0.622 | 0.574 | +0.047 | 0.735 | 0.750 | -0.015 |
+| S18 | Muon-H banks at 100x | 20% | 0.688 / 0.652 / 0.614 | 0.531 | 0.534 | -0.003 | 0.666 | 0.700 | -0.034 |
+| S19 | Muon-H banks at 300x | 20% | 0.666 / 0.643 / 0.618 | 0.562 | 0.584 | -0.022 | 0.717 | 0.776 | -0.059 |
+| S20 | Muon-H on all weights at 3x | 20% | 0.840 / 0.800 / 0.765 | 0.679 | 0.629 | +0.050 | 0.771 | 0.797 | -0.025 |
+| S21 | Muon-H on all weights at 10x | 20% | 0.782 / 0.751 / 0.704 | 0.620 | 0.562 | +0.057 | 0.740 | 0.741 | -0.001 |
+| S22 | Muon-H on all weights at 30x | 20% | 0.771 / 0.704 / 0.652 | 0.525 | 0.545 | -0.020 | 0.652 | 0.710 | -0.058 |
+| S23 (set aside) | Muon-H on all weights at 100x | 20% | 0.875 / 1.387 / 0.686 | 0.686 | 0.550 | +0.136 | 0.912 | 0.744 | +0.168 |
+| S24 | Adam on all weights | 20% | 0.788 / 0.748 / 0.706 | 0.614 | 0.531 | +0.083 | 0.714 | 0.743 | -0.030 |
+| S25 | RMSProp-style banks | 20% | 0.798 / 0.748 / 0.720 | 0.628 | 0.580 | +0.048 | 0.720 | — | — |
+| S27 (set aside) | Muon-H banks, BF16 weights | 20% | 1.059 / 1.034 / 1.071 | 1.069 | 0.826 | +0.243 | 0.993 | 0.926 | +0.068 |
+
+The measured value for S1 and S9 is the mean of their two Snowball pilots. S25 has no per-set Snowball score.
+
+#### What this does not show
+
+- **One seed per rung.** The seed-to-seed spread of a same-count forecast has not been measured. For the short pilots it was 0.013.
+- **The √8 rule is assumed.** The forecasts without identity-data read 0.03 low, which an effective rate slightly too high would produce.
+- **identity-data rows.** The split by source share gives that source no rows. Snowball's shuffled draw gave it between none and three.
+- **Close recipes.** The 11 recipes below 0.60 span 0.53 to 0.58 at Snowball, and the forecast does not order them.
+- **Longer runs.** The six 500-update recipes (16,000 rows, about 105 H100-hours each on the ladder) and S28 to S35 were not run.
+
+#### Record
+
+- Question or hypothesis and reason for trying it: the short pilots draw 52 to 372 rows from 6 to 46 sources. Does a rung trained on Snowball's row count forecast Snowball without a fitted line?
+- Published source revision: Snowflake launcher at [`f03b89a008`](https://github.com/marin-community/marin-logbooks/commit/f03b89a0086f2103df059cbc9f013aa210f55f73) on `dml/125-ladder-forecast-sf-constant-lr`; analysis at [`06b8c49fb6`](https://github.com/marin-community/marin-logbooks/commit/06b8c49fb6).
+- Command or material configuration: `python -m experiments.grug_sft.snowflake_pivot --arm control --width <W> --steps 1200 --seed 0 --wandb-project ladder-forecast-125 --version 2026.12.15.2 --recipe cold --learning-rate 7.07e-6 --tag=-lf125-s<N>-ex1200 --bank-optimizer <muonh|adam|rmsprop> --replay-fraction <share> --run`, plus `--bank-lr-multiplier`, `--muonh-lr-multiplier`, `--optimizer-family adam` or `--param-dtype bfloat16` for the recipe. Run ids `lf125-s<N>-d<W>-ex1200-s0`; 63 runs.
+- External inputs and artifact references: checkpoints under `s3://marin-us-east-02a/marin/users/dml/snowflake-lr-sweep/d<W>/`; scores `s3://marin-us-east-02a/marin/experiments/ladder-forecast-125/loss-eval-snowflake/s<N>-d<W>-ex1200-s0.csv`; held-out documents `s3://marin-us-east-02a/marin/experiments/ladder-forecast-125/heldout/docs_snowball_heldout_262k.jsonl`.
+- Environment and hardware when relevant: one 8×H100 node per run on `cw-rno2a` (production priority) and `cw-us-east-02a` (interactive priority); the width-1024 rung of the 8 Adam-type recipes on one GB200 node each on `cw-us-east-08a` (interactive priority).
+- Result, including failure or restart: 63 runs trained and were scored. The first attempt, Snowball's exact 150 updates of 32 rows on 8 nodes, ran out of memory at every width.
+- Evidence: [`debug_ex_all.py`](../../scratch_lf125_analysis/debug_ex_all.py); per-recipe numbers in [analysis/forecast_tables.json](analysis/forecast_tables.json) (`same_count`); figures drawn by [analysis/notebook_figures.py](analysis/notebook_figures.py).
+- Decision and next action: a rung needs the large pilot's row count to forecast the level. Two follow-ups test the remaining gaps: the rows drawn (next entry) and the √8 rule (the entry after).
+
+### 2026-12-15 23:30 UTC - Exact-row pilots
+
+**Reading each Snowball pilot's own rows lowers the forecast's mean absolute error from 0.047 to 0.038 on 20 of 21 recipes and raises its rank correlation from 0.65 to 0.82. The gain comes from identity-data. The other nine sets do not move.**
+
+Snowball's loss on identity-data follows the number of identity-data rows its pilot happened to draw:
+
+![Snowball identity-data loss ratio against identity-data rows drawn](figures/snowball_identity_rows.png)
+
+A pilot that drew no identity-data row ends near 0.60 on that set, whichever optimizer trains the banks. With Muon-H banks the ratio is 0.55 after one row, 0.52 after two and 0.47 to 0.48 after three. With Adam banks one row is enough to halve it, to 0.33.
+
+#### Setup
+
+Snowball's data loader lays out 64,000 rows at a time. Each source gets a fixed number of those slots, and the slots are shuffled with the run's seed. A pilot reads the first 4,800. The launcher option `--data-draw snowball-pilot` gives a rung its Snowball pilot's data configuration: the same catalog in the same source order (377 sources), the same per-share slot counts, block size and seed. Everything else matches the same-count pilots: 1,200 updates of 4 rows at 2e-5 divided by √8.
+
+The draw was checked against the pilots' own code, recovered from the Iris bundle of a pilot job. For five (replay share, seed) cases the order of all 4,800 rows matches and every sampled row is identical token for token. The 295 training identity-data rows share nothing with the 8 held-out ones. One difference remains: the ladder trainer masks the loss on each document's last token and the pilots' trainer does not.
+
+The pilot seeds are not all 0. Seed 0: S1, S2 to S5, S9, S10, S11, S24, S27. Seed 2: second pilots of S1 and S9, S14 to S23, S25. So the batch is 23 Snowball pilots on three rungs, 69 runs. Each forecast is compared with the pilot of the same seed, and S1 and S9 average their two pilots.
+
+#### Results
+
+![Exact-row ladder forecast against Snowball measured, all SFT sets and without identity-data](figures/exact_row_forecast.png)
+
+| Forecast of Snowball, no calibration | Recipes | Mean error | Mean abs. error | Rank correlation | Guessing the average |
+|---|---:|---:|---:|---:|---:|
+| Exact-row pilot, all SFT sets | 20 | +0.010 | 0.038 | 0.82 | 0.063 |
+| Same-count pilot, all SFT sets | 20 | +0.028 | 0.047 | 0.65 | 0.063 |
+| Exact-row pilot, without identity-data | 20 | −0.040 | 0.040 | 0.80 | 0.051 |
+| Same-count pilot, without identity-data | 20 | −0.022 | 0.039 | 0.77 | 0.051 |
+| Exact-row pilot, identity-data alone | 20 | +0.028 | 0.068 | 0.81 | 0.095 |
+| Same-count pilot, identity-data alone | 20 | +0.042 | 0.098 | 0.50 | 0.095 |
+
+Both designs are scored on the same 20 recipes here: every recipe but S27, the one recipe where an exact-row rung ends above its starting loss. The same-count entry above reports 19 recipes because that design also set S23 aside.
+
+- **identity-data carries the gain.** On that set the mean absolute error falls from 0.098 to 0.068 and the rank correlation rises from 0.50 to 0.81. Per run, the identity-data ratio moved by a median of 0.06 against the same-count run and by up to 0.27. The mean ratio over the nine other sets moved by a median of 0.001 (63 runs, within 0.005 on 58).
+
+![identity-data forecast error per Snowball pilot, same-count against exact-row](figures/exact_row_identity.png)
+
+- **The rungs still learn identity-data less than Snowball.** 16 of 22 identity-data forecasts read high. The Adam-bank recipes are the largest: S10's forecast for that set is 0.53 and Snowball measured 0.33 after drawing one row; S14 is 0.52 against 0.35.
+- **S23 is the largest miss and the ladder's own check catches it.** With these rows no S23 rung ends above its starting loss, so the starting-loss rule keeps it. Its rungs end at 0.97, 0.65 and 0.69, and the forecast is 0.15 too low on all sets and 0.23 too low without identity-data. The in-ladder check (d1024 forecast from d512 and d768) misses S23 by 0.195. The next largest misses are 0.050 (S22) and 0.036 (S21), and the mean over the other 21 pilots is 0.010. A rule that sets aside a recipe whose in-ladder miss exceeds 0.1 removes S23 and no other recipe. We chose that threshold after seeing S23.
+- **With S23 also set aside** (19 recipes): all SFT sets +0.019 mean error, 0.032 mean absolute error, rank correlation 0.84 (same-count on those 19: +0.022, 0.043, 0.68; guess 0.064). Without identity-data: −0.030, 0.030, 0.85 (same-count: −0.032, 0.032, 0.86; guess 0.052).
+- **Close recipes.** Among the 12 recipes Snowball measured below 0.60 the mean absolute error is 0.045 and guessing their average gives 0.018.
+- **Seed pairs.** S1 with seeds 0 and 2: +0.032 and +0.016. S9: +0.039 and +0.059.
+
+| Recipe, pilot seed | Identity-data rows drawn | Rung ratios, all sets (d512 / d768 / d1024) | Forecast | Measured | Error | Forecast, no identity-data | Measured | Error | identity-data forecast | Measured | Error |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| S1, seed 0 | 3 | 0.890 / 0.844 / 0.812 | 0.719 | 0.687 | +0.032 | 0.821 | 0.850 | -0.029 | 0.543 | 0.480 | +0.062 |
+| S1, seed 2 | 2 | 0.890 / 0.845 / 0.810 | 0.716 | 0.700 | +0.016 | 0.818 | 0.848 | -0.030 | 0.543 | 0.519 | +0.024 |
+| S2, seed 0 | 3 | 0.883 / 0.833 / 0.795 | 0.693 | 0.679 | +0.014 | 0.808 | 0.843 | -0.035 | 0.491 | 0.471 | +0.021 |
+| S3, seed 0 | 1 | 0.890 / 0.846 / 0.818 | 0.732 | 0.710 | +0.021 | 0.817 | 0.846 | -0.029 | 0.603 | 0.552 | +0.051 |
+| S4, seed 0 | 1 | 0.897 / 0.852 / 0.828 | 0.743 | 0.717 | +0.026 | 0.829 | 0.856 | -0.027 | 0.600 | 0.549 | +0.051 |
+| S5, seed 0 | 0 | 0.911 / 0.867 / 0.850 | 0.770 | 0.746 | +0.024 | 0.841 | 0.864 | -0.023 | 0.656 | 0.608 | +0.048 |
+| S9, seed 0 | 3 | 0.782 / 0.721 / 0.689 | 0.582 | 0.542 | +0.039 | 0.719 | 0.731 | -0.012 | 0.357 | 0.307 | +0.051 |
+| S9, seed 2 | 2 | 0.780 / 0.724 / 0.690 | 0.586 | 0.528 | +0.059 | 0.714 | 0.730 | -0.016 | 0.382 | 0.270 | +0.112 |
+| S10, seed 0 | 1 | 0.791 / 0.746 / 0.718 | 0.631 | 0.544 | +0.087 | 0.709 | 0.720 | -0.010 | 0.528 | 0.326 | +0.202 |
+| S11, seed 0 | 0 | 0.793 / 0.756 / 0.737 | 0.668 | 0.639 | +0.029 | 0.696 | 0.700 | -0.004 | 0.696 | 0.594 | +0.102 |
+| S14, seed 2 | 2 | 0.831 / 0.779 / 0.750 | 0.653 | 0.577 | +0.076 | 0.749 | 0.759 | -0.010 | 0.516 | 0.353 | +0.164 |
+| S15, seed 2 | 2 | 0.726 / 0.668 / 0.632 | 0.526 | 0.548 | -0.023 | 0.688 | 0.734 | -0.047 | 0.245 | 0.317 | -0.072 |
+| S16, seed 2 | 2 | 0.673 / 0.650 / 0.631 | 0.579 | 0.625 | -0.046 | 0.704 | 0.837 | -0.133 | 0.403 | 0.359 | +0.044 |
+| S17, seed 2 | 2 | 0.799 / 0.751 / 0.706 | 0.604 | 0.574 | +0.030 | 0.733 | 0.750 | -0.017 | 0.391 | 0.357 | +0.034 |
+| S18, seed 2 | 2 | 0.655 / 0.619 / 0.586 | 0.507 | 0.534 | -0.027 | 0.672 | 0.700 | -0.028 | 0.221 | 0.330 | -0.110 |
+| S19, seed 2 | 2 | 0.636 / 0.614 / 0.607 | 0.569 | 0.584 | -0.016 | 0.724 | 0.777 | -0.053 | 0.315 | 0.345 | -0.030 |
+| S20, seed 2 | 2 | 0.835 / 0.793 / 0.751 | 0.658 | 0.630 | +0.028 | 0.771 | 0.797 | -0.025 | 0.478 | 0.427 | +0.051 |
+| S21, seed 2 | 2 | 0.769 / 0.738 / 0.680 | 0.588 | 0.562 | +0.025 | 0.737 | 0.741 | -0.004 | 0.335 | 0.342 | -0.007 |
+| S22, seed 2 | 2 | 0.717 / 0.691 / 0.623 | 0.530 | 0.545 | -0.015 | 0.695 | 0.710 | -0.014 | 0.244 | 0.345 | -0.101 |
+| S23, seed 2 | 2 | 0.969 / 0.654 / 0.690 | 0.397 | 0.550 | -0.153 | 0.515 | 0.744 | -0.228 | 0.224 | 0.307 | -0.084 |
+| S24, seed 0 | 3 | 0.765 / 0.716 / 0.666 | 0.560 | 0.531 | +0.029 | 0.726 | 0.743 | -0.017 | 0.280 | 0.259 | +0.021 |
+| S25, seed 2 | 2 | 0.784 / 0.729 / 0.696 | 0.595 | 0.580 | +0.015 | 0.717 | 0.763 | -0.046 | 0.401 | 0.353 | +0.048 |
+| S27, seed 0 (set aside) | 3 | 1.059 / 1.033 / 1.071 | 1.069 | 0.826 | +0.243 | 0.994 | 0.926 | +0.068 | 1.213 | 0.684 | +0.529 |
+
+S25's per-set Snowball score was found among the per-seed score files, so the rows without identity-data now count it.
+
+#### What this does not show
+
+- **The update.** These runs still take 1,200 updates of 4 rows with the √8 rule. The next entry tests Snowball's own update.
+- **A set-aside rule fixed in advance for S23.** The in-ladder threshold of 0.1 is post hoc. The 20-recipe rows of the table use only the starting-loss rule.
+- **One seed per rung,** and close recipes are still not ordered.
+
+#### Record
+
+- Question or hypothesis and reason for trying it: the same-count split gives identity-data no rows, and that set carries the largest misses. Does reading the pilot's own rows remove them?
+- Published source revision: Snowflake launcher at [`e778059e91`](https://github.com/marin-community/marin-logbooks/commit/e778059e91fa186dcaa05f7c83a142869cf121e3); analysis at [`81cfbe4971`](https://github.com/marin-community/marin-logbooks/commit/81cfbe49718134a76ab48477735d9735c0e2dfdb).
+- Command or material configuration: the same-count command with `--data-draw snowball-pilot --seed <pilot seed> --version 2026.12.15.3`; run ids `lf125-s<N>-d<W>-sb1200-s<seed>`. Plan: [`sf_sb1200_runs.json`](../../scratch_lf125_analysis/pilot_rows/sf_sb1200_runs.json).
+- External inputs and artifact references: per-seed Snowball score files copied to `s3://marin-us-east-02a/marin/experiments/ladder-forecast-125/snowball-heldout-scores/` (the originals sit under a 30-day prefix); ladder scores `.../loss-eval-snowflake/s<N>-d<W>-sb1200-s<seed>.csv`. Row check jobs `/dml/lf125-rowcheck-ladder` and `/dml/lf125-rowcheck-pilot`, script [`check_pilot_rows.py`](../../scratch_lf125_analysis/check_pilot_rows.py).
+- Environment and hardware when relevant: as for the same-count pilots.
+- Result, including failure or restart: all 69 runs trained and were scored by 2026-12-15 23:20 UTC.
+- Evidence: [`pilot_rows/debug_sb.py`](../../scratch_lf125_analysis/pilot_rows/debug_sb.py); per-recipe numbers in [analysis/forecast_tables.json](analysis/forecast_tables.json) (`exact_row`); figures drawn by [analysis/notebook_figures.py](analysis/notebook_figures.py).
+- Decision and next action: use exact-row pilots for the level. A rung should read the rows the large run will read, which is known in advance from the large run's data configuration and seed. Keep the in-ladder miss as a candidate second set-aside rule and test it on recipes it was not chosen on.
+
+### 2026-12-15 23:30 UTC - In flight: identical-update pilots and Mochiko at 262K
+
+**Two batches are training. Neither has a forecast yet.**
+
+- **Identical-update pilots (Snowball).** Snowball builds its 32-row update by accumulating gradients over four groups of 8 rows. The Snowflake trainer now accumulates eight groups of 4, so a rung takes Snowball's 32-row update at Snowball's 2e-5 for 150 updates, with no √8 rule. It reads the pilot's own rows. The hypothesis: 8 times more, smaller updates at a reduced rate change how much a rung learns from one to three rows of a rare source, whether BF16 updates round away (S27), and where high multipliers go unstable (S16, S23). 33 runs: S1, S5, S9, S10, S11, S16, S17, S22, S23, S24 and S27 on three rungs. d512 and d768 fit one H100 node. d1024 needs 100 GiB per GPU and runs on GB200.
+- **Mochiko exact-row pilots (Mochi).** The four Mochiko rungs have checkpoints at 262,144-token context (marin#13190). Mochi's pilots M2 to M8 trained on the same data catalog as Snowball's with every mapping's keys sorted, block 64,000 and seed 0: 1,000 updates of 32 rows, 32,000 rows, 8 of them identity-data. Each rung reads those rows in the same order as 2,000 updates of 16 rows at Mochi's absolute learning rate divided by √2. A check against Mochi's own loader code found the same order over all 32,000 rows and identical tokens in all 67 rows compared. Two recipes are training on four rungs, M5 (Muon-H banks) and M2 (Adam banks), at about 300 H100-hours per recipe. Mochi measured 0.627 and 0.575 on all SFT sets, and 0.749 and 0.667 without identity-data.
+
+The Mochiko rungs' starting losses at 262K on the held-out sets, with Mochi's own held-out evaluation of the same 11 sets for comparison:
+
+| Model | All SFT sets | identity-data | Mean of the 9 other sources |
+|---|---:|---:|---:|
+| Mochiko d512 | 1.638 | 4.13 | 1.433 |
+| Mochiko d768 | 1.415 | 3.98 | 1.196 |
+| Mochiko d1024 | 1.180 | 3.46 | 0.982 |
+| Mochiko d1536 | 0.920 | 2.31 | 0.807 |
+| Mochi | 0.595 | 1.73 | 0.499 |
+
+#### Record
+
+- Question or hypothesis and reason for trying it: does the remaining Snowball error come from the update (size, count and the √8 rule)? Does the pilot design that fixed Snowball's level fix Mochi's?
+- Published source revision: Snowflake trainer at [`8ce8b91a53`](https://github.com/marin-community/marin-logbooks/commit/8ce8b91a5385b05497db4bd2c55dbaaf1a68ee91), with a test that accumulated gradients equal the whole-batch gradients (`experiments/grug_sft/test_gradient_accumulation.py`); Mochiko launcher at [`3eb1f3aac9`](https://github.com/marin-community/marin-logbooks/commit/3eb1f3aac94c4e1d65d0a24e98d948b34768d999) and scorer at [`e913e79f87`](https://github.com/marin-community/marin-logbooks/commit/e913e79f87).
+- Command or material configuration: identical-update `python -m experiments.grug_sft.snowflake_pivot --arm control --width <W> --steps 150 --seed <pilot seed> --version 2026.12.15.5 --learning-rate 2e-5 --data-draw snowball-pilot --sequences-per-update 32 --gradient-accumulation-steps 8 --recipe cold ...`, run ids `lf125-s<N>-d<W>-xu150-s<seed>`. Mochiko `python -m experiments.grug.moe_hero_ep.launch_h100_ladder_sft --size d<W> --initialize-from-checkpoint <262K checkpoint> --steps 2000 --version 2026.12.15.4 --lr-multiplier <0.0377|0.06272|0.09736|0.16322> --adam-muon-ratio 0.23077 --optimizer-state fresh --warmup 10 --replay-fraction 0.2047 --sequences-per-update 16 --sft-context 262k --data-draw mochi-pilot ...`, run ids `lf125-<m5|m2>-d<W>-mp2000-s0`. Plans: [`sf_xu150_runs.json`](../../scratch_lf125_analysis/pilot_rows/sf_xu150_runs.json), [`mk262_runs.json`](../../scratch_lf125_analysis/pilot_rows/mk262_runs.json).
+- External inputs and artifact references: Mochiko 262K checkpoints `s3://marin-us-east-02a/marin/grug/mochiko-d<W>-ctx262k/2026.12.11/checkpoints/`; Mochi pilot configuration read from the M6 job's logged hyperparameters; scores under `.../ladder-forecast-125/loss-eval-mochiko262/`. Row check jobs `/dml/lf125-rowcheck-mochiko` and `/dml/lf125-rowcheck-mochipilot2`.
+- Environment and hardware when relevant: `cw-rno2a` (production priority) and `cw-us-east-02a` (interactive priority) on 8×H100 nodes, 1 to 4 nodes per Mochiko run; Snowflake d1024 identical-update runs on GB200 nodes on `cw-us-east-08a` (interactive priority).
+- Result, including failure or restart: pending. 22 of 33 identical-update runs are scored (d512 and d768); the d1024 runs are training.
+- Decision and next action: if the identical update changes forecasts materially, the other 12 recipe-seeds need it too (about 250 GPU-hours). The other five Mochi pilots (M3, M4, M6, M7, M8) cost about 1,500 GPU-hours. Both extensions wait for these results.
+
+## Final decision
+
+- Selected approach and evidence: pending. So far: exact-row pilots for the level of a Snowball forecast (0.038 on 20 recipes), and short pilots as the cheaper ranking screen (5.7 against 32 H100-hours per recipe).
+- Rejected alternatives and why: calibration on large runs (needs the runs it forecasts); a loss-floor fit (its bias changes sign with budget); fitting the gain or the absolute loss (same ordering as the ratio fit, no better level).
+- Marin contribution PRs: none yet.
+- Reproduction instructions: the commands in each entry's record, from the linked revisions.
+- Remaining uncertainty: seed spread, the √8 rule, close recipes, and the Mochi level.
