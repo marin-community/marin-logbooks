@@ -36,7 +36,9 @@ from enum import StrEnum
 from pathlib import Path
 
 import click
+import draccus
 import jmp
+import yaml
 from fray.cluster import ResourceConfig
 from levanter.callbacks.profiler import ProfilerConfig
 from levanter.callbacks.progress_watchdog import ProgressWatchdogConfig
@@ -77,11 +79,13 @@ from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import (
     LCE_PHASES,
     MAX_RETRIES_FAILURE,
     MAX_TASK_FAILURES,
+    MOCHI_SCHEDULE_STEPS,
     PROCESS_STALL_TIMEOUT,
     RESUME_SAVE_INTERVAL,
     STARTUP_TIMEOUT,
     STEP_TIMEOUT,
     WATCH_INTERVAL,
+    LcePhase,
     _h100_ladder_model,
     _h100_ladder_rung,
     lce_continuation,
@@ -127,6 +131,11 @@ SFT_REPLAY_FRACTION = 0.2035
 # Mochi's SFT rate, 3.2905e-5 for Muon and Adam, was 1% of its peak Muon rate.
 SFT_LR_RATIO = 0.01
 SFT_SEQ_LEN = LCE_PHASES[-1].seq_len
+# Mochi's 262K extension ran 3,240 steps past its schedule, with the global layers' queries log-scaled from
+# 65,536 keys. A rung's 262K checkpoint (marin#13190) ends that phase, and SFT from it trains at 262K as Mochi's did.
+LCE_262K = LcePhase(seq_len=262_144, qk_mult=1.66, schedule_share=3_240 / MOCHI_SCHEDULE_STEPS)
+LCE_262K_LOG_SCALING = {"log_scaling_n_floor": 65_536, "log_scaling_alpha": 0.1, "log_scaling_power": 2.0}
+SFT_PHASES = {"65k": LCE_PHASES[-1], "262k": LCE_262K}
 LEAK_COMPONENT = "contamination/leak"
 SFT_STORES_MANIFESTS = {"2026.09.29": SFT_STORES_MANIFEST, "2026.12.08": SFT_STORES_MANIFEST_2026_12_08}
 FINAL_TURN_COMPONENT = "sft/final_turn"
@@ -139,6 +148,21 @@ MRCR_ACC_V4E_MANIFEST = Path(__file__).with_name("mrcr_acc_v4e_65k_cw.json")
 # Mochi's MRCR/ACC run (mochi-sft-684-mrcr-acc, marin#12772) weighted its two v4e components at 1.625% and
 # 1.619% of the mixture's draws, beside 20.47% replay.
 MOCHI_V4E_SHARE = 0.01625 + 0.01619
+
+
+# Mochi's from-base pilots (marin#11783) trained on Snowball's 10.05 SFT catalog in 64,000-slot mixture blocks.
+# Per replay share, each catalog source's slots in a block.
+PILOT_SLOTS_PATH = Path(__file__).with_name("snowball_pilot_slots.json")
+PILOT_BLOCK_SIZE = 64_000
+
+
+class DataDraw(StrEnum):
+    """How a run picks its rows."""
+
+    APPORTIONED = "apportioned"
+    """Whole per-component counts over the SFT stores and replay, in blocks that divide the run."""
+    MOCHI_PILOT = "mochi-pilot"
+    """The catalog, weights and block of Mochi's from-base pilots, read from slot 0."""
 
 
 class OptimizerState(StrEnum):
@@ -213,10 +237,10 @@ class FinalTurnRows:
         if not 0 < self.share < 1:
             raise ValueError(f"share must be in (0, 1), got {self.share}")
 
-    def component(self) -> DatasetComponent:
+    def component(self, seq_len: int) -> DatasetComponent:
         record = json.loads(self.manifest.read_text())
-        if record["max_length"] != SFT_SEQ_LEN:
-            raise ValueError(f"{self.manifest.name} is packed at {record['max_length']}, expected {SFT_SEQ_LEN}")
+        if record["max_length"] != seq_len:
+            raise ValueError(f"{self.manifest.name} is packed at {record['max_length']}, expected {seq_len}")
         # One cache row is one training sequence, with its own loss weights.
         return DatasetComponent(
             cache_dir=prefix_join(record["path"], CACHE_DIR),
@@ -224,6 +248,40 @@ class FinalTurnRows:
             pack=None,
             flat_cache=True,
         )
+
+
+def _with_sorted_children(component: dict) -> dict:
+    if "children" not in component:
+        return component
+    return {**component, "children": dict(sorted(component["children"].items()))}
+
+
+def mochi_pilot_data_config(replay_fraction: float, start_step: int) -> LmDataConfig:
+    """The data config of a Mochi from-base pilot at this replay share.
+
+    A run with the pilots' seed then reads a pilot's rows in the pilot's order. The pilots submitted the catalog
+    with every mapping's keys sorted, which orders the sources and each concatenated source's parts; that order
+    fixes the slot order of the mixture block, each source's shuffle key and the rows of a concatenated source.
+    """
+    slots_by_share = json.loads(PILOT_SLOTS_PATH.read_text())
+    share = f"{replay_fraction:g}"
+    if share not in slots_by_share:
+        raise ValueError(f"No pilot ran at replay share {share}; pilots ran at {sorted(slots_by_share)}")
+    slots = slots_by_share[share]
+    data = yaml.safe_load((REPLAY_CATALOG_DIR / "sft-data.yaml").read_text())["data"]
+    catalog = json.loads((REPLAY_CATALOG_DIR / "sft-components.json").read_text())
+    if set(slots) != set(catalog) or sum(slots.values()) != PILOT_BLOCK_SIZE:
+        raise ValueError(f"Pilot slots for replay share {share} do not match the catalog's sources and block")
+    if data["tokenizer"] != SFT_TOKENIZER or data["mixture_block_size"] != PILOT_BLOCK_SIZE:
+        raise ValueError("The pilot catalog's tokenizer or mixture block differs from this run's")
+    components = {name: _with_sorted_children(catalog[name]) for name in sorted(catalog)}
+    data["components"] = components
+    data["train_weights"] = {name: slots[name] / PILOT_BLOCK_SIZE for name in components}
+    data["mixture_start_step"] = start_step
+    config = draccus.decode(LmDataConfig, data)
+    if list(config.components) != list(components):
+        raise ValueError("Decoding the pilot catalog changed its source order")
+    return config
 
 
 @dataclasses.dataclass(frozen=True)
@@ -252,15 +310,17 @@ class LadderSftPlan:
         return self.run_sequences // blocks
 
 
-def ladder_sft_plan(schedule_steps: int, start_step: int) -> LadderSftPlan:
-    """The SFT that follows a rung's 65K phase: Mochi's SFT share of the rung's pretraining tokens."""
+def ladder_sft_plan(schedule_steps: int, start_step: int, phase: LcePhase = LCE_PHASES[-1]) -> LadderSftPlan:
+    """The SFT that follows a rung's ``phase``: Mochi's SFT share of the rung's pretraining tokens."""
     tokens_per_step = GLOBAL_BATCH_SIZE * SEQ_LEN
     lce_end = lce_continuation(schedule_steps, len(LCE_PHASES)).stop_step
+    if phase == LCE_262K:
+        lce_end += max(1, round(LCE_262K.schedule_share * schedule_steps))
     if start_step != lce_end:
-        raise ValueError(f"SFT starts from the 65K phase's final step {lce_end}, got {start_step}")
+        raise ValueError(f"SFT starts from the {phase.seq_len}-token phase's final step {lce_end}, got {start_step}")
     pretraining_tokens = lce_end * tokens_per_step
     steps = max(1, round(SFT_TOKEN_SHARE * pretraining_tokens / tokens_per_step))
-    return LadderSftPlan(schedule_steps, start_step, steps, tokens_per_step // SFT_SEQ_LEN)
+    return LadderSftPlan(schedule_steps, start_step, steps, tokens_per_step // phase.seq_len)
 
 
 def replay_sequence_counts(replay_sequences: int, replay_weights: Mapping[str, float]) -> dict[str, int]:
@@ -301,8 +361,10 @@ def build_h100_ladder_sft_run(
     stores_manifest: Path = SFT_STORES_MANIFEST,
     final_turn_rows: FinalTurnRows | None = None,
     wandb_project: str = SFT_WANDB_PROJECT,
+    phase: LcePhase = LCE_PHASES[-1],
+    data_draw: DataDraw = DataDraw.APPORTIONED,
 ) -> ArtifactStep[HeroThroughputResult]:
-    """SFT ``size`` from ``initialize_from``, its 65K phase's final checkpoint.
+    """SFT ``size`` at ``phase``'s context from ``initialize_from``, that phase's final checkpoint.
 
     ``nodes`` overrides the rung's 8-GPU node count; the global batch is unchanged. ``context_axis_size``
     splits each sequence over that many GPUs of a node, leaving the rest of the node to the expert axis.
@@ -321,7 +383,7 @@ def build_h100_ladder_sft_run(
     batch_shards = rung.global_device_count // context_axis_size
     base_model = _h100_ladder_model(rung)
     schedule_steps = max(1, round(TOKENS_PER_ACTIVE_PARAM * _active_params(base_model) / (GLOBAL_BATCH_SIZE * SEQ_LEN)))
-    plan = ladder_sft_plan(schedule_steps, checkpoint_step(initialize_from))
+    plan = ladder_sft_plan(schedule_steps, checkpoint_step(initialize_from), phase)
     if steps is not None:
         # A shortened SFT keeps the recipe and schedule shape (marin#12857 data ablations).
         plan = dataclasses.replace(plan, steps=steps)
@@ -331,13 +393,13 @@ def build_h100_ladder_sft_run(
         plan = dataclasses.replace(plan, batch_size=sequences_per_update)
     if plan.batch_size % batch_shards:
         raise ValueError(f"batch {plan.batch_size} must divide {batch_shards} batch shards")
-    phase = LCE_PHASES[-1]
     model = dataclasses.replace(
         base_model,
         max_seq_len=phase.seq_len,
         qk_mult=phase.qk_mult,
         capacity_factor=SFT_CAPACITY_FACTOR,
         pooled_transport_capacity_factor=SFT_CAPACITY_FACTOR,
+        **(LCE_262K_LOG_SCALING if phase == LCE_262K else {}),
     )
     validate_model_split(model, context_axis_size=context_axis_size, expert_axis_size=expert_axis_size)
     pretrain_optimizer = MoeHeuristic().build_optimizer_config(
@@ -355,6 +417,11 @@ def build_h100_ladder_sft_run(
     if adam_muon_ratio <= 0:
         raise ValueError(f"adam_muon_ratio must be positive, got {adam_muon_ratio}")
     fresh = optimizer_state == OptimizerState.FRESH
+    if data_draw == DataDraw.MOCHI_PILOT:
+        if not fresh or phase != LCE_262K or data_seed is not None:
+            raise ValueError("The Mochi pilot draw needs a fresh optimizer state, the 262K context and the run's seed")
+        if contamination is not None or final_turn_rows is not None:
+            raise ValueError("The Mochi pilot draw reads the pilots' rows only")
     if warmup < 0 or warmup > plan.steps:
         raise ValueError(f"warmup must be within the {plan.steps} updates, got {warmup}")
     if warmup and not fresh:
@@ -415,7 +482,7 @@ def build_h100_ladder_sft_run(
         run_id,
         plan.steps,
         plan.batch_size,
-        SFT_SEQ_LEN,
+        phase.seq_len,
         plan.start_step,
         optimizer_state.value,
         sft_lr,
@@ -471,63 +538,73 @@ def build_h100_ladder_sft_run(
                 keep_last_temporary_checkpoints=1,
             ),
         )
-        replay_components, replay_weights = replay_catalog()
-        number_corruption = None
-        leak = contamination is not None and contamination.leak_url is not None
-        if contamination is not None and contamination.number_corruption is not None:
-            number_corruption = NumberCorruptionConfig(
-                probability=contamination.number_corruption, components=(SFT_POOLED_COMPONENT,)
+
+        def apportioned_data() -> LmDataConfig:
+            replay_components, replay_weights = replay_catalog()
+            number_corruption = None
+            leak = contamination is not None and contamination.leak_url is not None
+            if contamination is not None and contamination.number_corruption is not None:
+                number_corruption = NumberCorruptionConfig(
+                    probability=contamination.number_corruption, components=(SFT_POOLED_COMPONENT,)
+                )
+            components: dict[str, DatasetComponentBase] = {
+                SFT_POOLED_COMPONENT: ConcatDatasetComponent(
+                    children={n: _store_component(s) for n, s in sorted(stores.items())}
+                )
+            }
+            counts: dict[str, int] = {}
+            block_sequences = plan.block_sequences
+            if leak and block_sequences != plan.run_sequences:
+                raise ValueError(f"a leak needs the run in one mixture block, got {plan.run_sequences} sequences")
+            if leak:
+                assert contamination.leak_url is not None and contamination.leak_tokens is not None
+                counts[LEAK_COMPONENT] = max(1, round(contamination.leak_tokens / phase.seq_len))
+                components[LEAK_COMPONENT] = DatasetComponent(
+                    source=UrlDatasetSourceConfig(train_urls=[contamination.leak_url]),
+                    cache_dir=f"{contamination.leak_url.rsplit('/', 1)[0]}/cache/{run_id}",
+                    format=TextLmDatasetFormat(),
+                    pack=phase.seq_len,
+                )
+                logger.info(
+                    "Leak component: %d sequences (%d tokens)", counts[LEAK_COMPONENT], contamination.leak_tokens
+                )
+            # The leak displaces SFT and replay sequences in proportion.
+            recipe_sequences = block_sequences - sum(counts.values())
+            replay_counts = replay_sequence_counts(round(replay_fraction * recipe_sequences), replay_weights)
+            for name_, count in replay_counts.items():
+                components[REPLAY_COMPONENT_PREFIX + name_] = replay_components[name_]
+                counts[REPLAY_COMPONENT_PREFIX + name_] = count
+            if final_turn_rows is not None:
+                # These sequences come out of the SFT stores' share; replay keeps its count.
+                components[FINAL_TURN_COMPONENT] = final_turn_rows.component(phase.seq_len)
+                counts[FINAL_TURN_COMPONENT] = max(1, round(final_turn_rows.share * recipe_sequences))
+                logger.info(
+                    "Final-turn rows %s: %d of %d sequences per mixture block",
+                    final_turn_rows.manifest.name,
+                    counts[FINAL_TURN_COMPONENT],
+                    block_sequences,
+                )
+            counts[SFT_POOLED_COMPONENT] = block_sequences - sum(counts.values())
+            return LmDataConfig(
+                tokenizer=SFT_TOKENIZER,
+                cache_dir=None,
+                components=components,
+                train_weights={name_: count / block_sequences for name_, count in counts.items()},
+                # Only the leak component has a source; every other component has a prebuilt cache.
+                auto_build_caches=leak,
+                number_corruption=number_corruption,
+                shuffle=True,
+                block_cross_document_attention=True,
+                # The run is a whole number of blocks, so each block draws exactly ``counts``.
+                mixture_block_size=block_sequences,
+                stop_strategy=StopStrategy.RESTART_STRATEGY,
+                mixture_start_step=first_step,
             )
-        components: dict[str, DatasetComponentBase] = {
-            SFT_POOLED_COMPONENT: ConcatDatasetComponent(
-                children={n: _store_component(s) for n, s in sorted(stores.items())}
-            )
-        }
-        counts: dict[str, int] = {}
-        block_sequences = plan.block_sequences
-        if leak and block_sequences != plan.run_sequences:
-            raise ValueError(f"a leak needs the run in one mixture block, got {plan.run_sequences} sequences")
-        if leak:
-            assert contamination.leak_url is not None and contamination.leak_tokens is not None
-            counts[LEAK_COMPONENT] = max(1, round(contamination.leak_tokens / SFT_SEQ_LEN))
-            components[LEAK_COMPONENT] = DatasetComponent(
-                source=UrlDatasetSourceConfig(train_urls=[contamination.leak_url]),
-                cache_dir=f"{contamination.leak_url.rsplit('/', 1)[0]}/cache/{run_id}",
-                format=TextLmDatasetFormat(),
-                pack=SFT_SEQ_LEN,
-            )
-            logger.info("Leak component: %d sequences (%d tokens)", counts[LEAK_COMPONENT], contamination.leak_tokens)
-        # The leak displaces SFT and replay sequences in proportion.
-        recipe_sequences = block_sequences - sum(counts.values())
-        replay_counts = replay_sequence_counts(round(replay_fraction * recipe_sequences), replay_weights)
-        for name_, count in replay_counts.items():
-            components[REPLAY_COMPONENT_PREFIX + name_] = replay_components[name_]
-            counts[REPLAY_COMPONENT_PREFIX + name_] = count
-        if final_turn_rows is not None:
-            # These sequences come out of the SFT stores' share; replay keeps its count.
-            components[FINAL_TURN_COMPONENT] = final_turn_rows.component()
-            counts[FINAL_TURN_COMPONENT] = max(1, round(final_turn_rows.share * recipe_sequences))
-            logger.info(
-                "Final-turn rows %s: %d of %d sequences per mixture block",
-                final_turn_rows.manifest.name,
-                counts[FINAL_TURN_COMPONENT],
-                block_sequences,
-            )
-        counts[SFT_POOLED_COMPONENT] = block_sequences - sum(counts.values())
-        data = LmDataConfig(
-            tokenizer=SFT_TOKENIZER,
-            cache_dir=None,
-            components=components,
-            train_weights={name_: count / block_sequences for name_, count in counts.items()},
-            # Only the leak component has a source; every other component has a prebuilt cache.
-            auto_build_caches=leak,
-            number_corruption=number_corruption,
-            shuffle=True,
-            block_cross_document_attention=True,
-            # The run is a whole number of blocks, so each block draws exactly ``counts``.
-            mixture_block_size=block_sequences,
-            stop_strategy=StopStrategy.RESTART_STRATEGY,
-            mixture_start_step=first_step,
+
+        data = (
+            mochi_pilot_data_config(replay_fraction, first_step)
+            if data_draw == DataDraw.MOCHI_PILOT
+            else apportioned_data()
         )
         return GrugRunConfig(
             model=model,
@@ -658,6 +735,20 @@ def build_h100_ladder_sft_run(
     f"had {MOCHI_V4E_SHARE:.5f}.",
 )
 @click.option("--wandb-project", default=SFT_WANDB_PROJECT, show_default=True, help="W&B project for the run.")
+@click.option(
+    "--sft-context",
+    type=click.Choice(list(SFT_PHASES)),
+    default="65k",
+    show_default=True,
+    help="Context the SFT trains at; --initialize-from-checkpoint is that phase's final step.",
+)
+@click.option(
+    "--data-draw",
+    type=click.Choice([draw.value for draw in DataDraw]),
+    default=DataDraw.APPORTIONED.value,
+    show_default=True,
+    help="mochi-pilot reads a Mochi from-base pilot's rows: its catalog, weights and block, from slot 0.",
+)
 @build_options
 def main(
     run_id: str,
@@ -683,6 +774,8 @@ def main(
     final_turn_manifest: Path | None,
     final_turn_share: float | None,
     wandb_project: str,
+    sft_context: str,
+    data_draw: str,
 ) -> ArtifactStep[HeroThroughputResult]:
     if (final_turn_manifest is None) != (final_turn_share is None):
         raise click.UsageError("--final-turn-manifest and --final-turn-share go together")
@@ -713,6 +806,8 @@ def main(
         stores_manifest=SFT_STORES_MANIFESTS[stores_manifest],
         final_turn_rows=final_turn_rows,
         wandb_project=wandb_project,
+        phase=SFT_PHASES[sft_context],
+        data_draw=DataDraw(data_draw),
     )
 
 

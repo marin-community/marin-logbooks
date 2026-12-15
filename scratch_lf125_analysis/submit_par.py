@@ -11,7 +11,7 @@ def submit(p):
         desc = f"Mochiko ladder SFT for the ladder-forecast study, matched to Mochi's budget share and update size: recipe {p['rec']}, {p['size']}, {p['steps']} updates of {p['batch']} sequences, data seed {p['seed']}"
     else:
         cwd = "/home/exedev/src/lf125-sf"; base += ["-e", "XLA_PYTHON_CLIENT_MEM_FRACTION", "0.95"]
-        desc = f"Snowflake ladder SFT for the ladder-forecast study, constant learning rate at Snowball's budget share: {p['size']}, {p['steps']} updates, seed {p['seed']}, recipe {p['rec']}"
+        desc = p.get("desc") or f"Snowflake ladder SFT for the ladder-forecast study, constant learning rate at Snowball's budget share: {p['size']}, {p['steps']} updates, seed {p['seed']}, recipe {p['rec']}"
     r = subprocess.run(base + ["--description", desc, "--job-name", p["run"], "--"] + p["argv"], capture_output=True, text=True, cwd=cwd, timeout=900)
     return f"{p['run']} {r.returncode} {[l for l in (r.stdout + r.stderr).splitlines() if not l.startswith('I2026')][-1:]}"
 with ThreadPoolExecutor(4) as pool:
