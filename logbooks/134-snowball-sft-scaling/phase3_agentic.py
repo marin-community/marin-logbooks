@@ -78,7 +78,7 @@ from rolloutengine.harness.core import Harness, HarnessContext
 from rolloutengine.models import RolloutLimits
 from shellbox.deployment import ShellboxConfig
 from shellbox.image import DockerBuildContext, InlineFile, TaskResource
-from shellbox.machine import Backend, CommandSemantics, NetworkPolicy
+from shellbox.machine import Backend, Command, CommandSemantics, NetworkPolicy
 from shellbox.requirements import MachineRuntimeSpec
 from taskcompendium.evaluation.spec import (
     AgentEpisode,
@@ -587,7 +587,7 @@ def _paperbench_snapshot_callback(output_root: str):
     async def capture(context: HarnessContext) -> None:
         if context.machine is None:
             return
-        await context.machine.exec(["bash", "-lc", PAPERBENCH_SNAPSHOT_CMD], timeout=300)
+        await context.machine.run(Command(argv=("bash", "-lc", PAPERBENCH_SNAPSHOT_CMD), timeout=300.0))
         with TemporaryDirectory(prefix="pb-snap-") as tmp_str:
             local_tar = Path(tmp_str) / "submission_dir.tar.gz"
             try:

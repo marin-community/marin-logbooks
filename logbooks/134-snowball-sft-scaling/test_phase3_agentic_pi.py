@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,7 +14,12 @@ LANE = Path(__file__).parent
 if str(LANE) not in sys.path:
     sys.path.insert(0, str(LANE))
 
-from phase3_agentic import BENCHMARKS, build_run_config  # noqa: E402
+from phase3_agentic import (  # noqa: E402
+    BENCHMARKS,
+    PAPERBENCH_SNAPSHOT_CMD,
+    _paperbench_snapshot_callback,
+    build_run_config,
+)
 from phase3_agentic_pi import (  # noqa: E402
     CAP_MARK,
     RESPONSE_CAP_MARK,
@@ -21,6 +27,7 @@ from phase3_agentic_pi import (  # noqa: E402
     StickyFinishBudget,
 )
 from rolloutengine.models import ModelTurn, Prompt, TokenUsage  # noqa: E402
+from shellbox.machine import Command, ExitReason, Result  # noqa: E402
 
 
 def _prompt(user_text: str, max_tokens: int = 16_384) -> Prompt:
@@ -144,3 +151,37 @@ def test_build_run_config_validates_daytona_declarative():
         assert cfg.deployment.options[cfg.deployment.order[0]]["image_build"] == "declarative"
         assert cfg.task_machine is not None
         assert cfg.model.context_window == 131_072
+
+
+def test_paperbench_snapshot_callback_uses_machine_run(tmp_path: Path):
+    seen_commands: list[Command] = []
+
+    class FakeMachine:
+        async def run(self, command: Command) -> Result:
+            seen_commands.append(command)
+            return Result(
+                exit_code=0,
+                stdout=b"",
+                stderr=b"",
+                stdout_truncated=False,
+                stderr_truncated=False,
+                reason=ExitReason.EXITED,
+            )
+
+        async def download_file(self, source: str, target: Path) -> None:
+            assert source == "/logs/verifier/submission_dir.tar.gz"
+            target.write_bytes(b"fake-tar-bytes")
+
+    ctx = SimpleNamespace(
+        machine=FakeMachine(),
+        task=SimpleNamespace(id="task-0", labels={"paper_id": "paper-alpha"}),
+        rollout_id="r-42",
+    )
+    callback = _paperbench_snapshot_callback(str(tmp_path))
+    asyncio.run(callback(ctx))
+
+    assert len(seen_commands) == 1
+    assert seen_commands[0].argv == ("bash", "-lc", PAPERBENCH_SNAPSHOT_CMD)
+    assert seen_commands[0].timeout == 300.0
+    saved = tmp_path / "submissions" / "task-0__paper-alpha__r-42.tar.gz"
+    assert saved.read_bytes() == b"fake-tar-bytes"
