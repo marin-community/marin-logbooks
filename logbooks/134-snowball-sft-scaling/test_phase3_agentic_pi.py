@@ -19,6 +19,7 @@ from phase3_agentic import (  # noqa: E402
     PAPERBENCH_SNAPSHOT_CMD,
     _extract_sample_rewards,
     _paperbench_snapshot_callback,
+    _write_seal_once,
     build_run_config,
 )
 from phase3_agentic_pi import (  # noqa: E402
@@ -217,3 +218,11 @@ def test_extract_sample_rewards_parses_finestore_samples_schema():
     by_attempt, by_trial = _extract_sample_rewards(rows)
     assert by_attempt == {("swe-sci-001", 0, 1): 1.0, ("swe-sci-001", 1, 0): 0.0}
     assert by_trial == {("swe-sci-001", 0): 1.0, ("swe-sci-001", 1): 0.0}
+
+
+def test_write_seal_once_uses_conditional_object_write(tmp_path: Path):
+    seal_path = StoragePath(str(tmp_path)) / "seal.json"
+    summary = {"benchmark": "tb21", "mean_pass_at_1": 0.125, "sealed": True}
+    assert _write_seal_once(seal_path, summary) is True
+    assert _write_seal_once(seal_path, {"benchmark": "tb21", "mean_pass_at_1": 0.999}) is False
+    assert '"mean_pass_at_1": 0.125' in (tmp_path / "seal.json").read_text()

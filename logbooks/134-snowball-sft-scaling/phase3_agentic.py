@@ -68,7 +68,7 @@ from phase3_imo import (
     wait_for_root,
 )
 from phase3_inputs import ROOT
-from rigging.filesystem.conditional_object import conditional_object
+from rigging.filesystem.conditional_object import ConditionalWriteError, conditional_object
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 from rolloutengine.agents.pi.agent import PI_HARNESS, PiOptions, PiThinking, PiThinkingFormat
@@ -792,6 +792,16 @@ def _extract_sample_rewards(
     return by_attempt, by_trial
 
 
+def _write_seal_once(seal_file: StoragePath, summary: dict[str, Any]) -> bool:
+    """Atomically write ``seal.json`` once via conditional-create semantics."""
+    payload = json.dumps(summary, indent=2).encode() + b"\n"
+    try:
+        conditional_object(str(seal_file)).write(payload, expected_version=None)
+    except ConditionalWriteError:
+        return False
+    return True
+
+
 def score_and_seal(bench: str, arm: str, size: str) -> dict[str, Any]:
     """Read FineStore attempts & samples for ``bench`` and write summary.json + #10197 seal.json."""
     configure_coreweave_s3()
@@ -848,8 +858,7 @@ def score_and_seal(bench: str, arm: str, size: str) -> dict[str, Any]:
     (StoragePath(output_root) / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     if valid_rate >= SEAL_THRESHOLD:
         seal_file = StoragePath(output_root) / "seal.json"
-        if not seal_file.exists():
-            conditional_object(seal_file).put(json.dumps(summary, indent=2).encode() + b"\n")
+        if _write_seal_once(seal_file, summary):
             logger.info("SEALED %s/%s: %.4f (%d/%d valid)", bench, model_id(arm, size), mean_score, n_valid, assigned)
     else:
         logger.warning(
@@ -1064,8 +1073,7 @@ async def _grade_paperbench_async(
     (StoragePath(output_root) / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     if valid_rate >= SEAL_THRESHOLD:
         seal_file = StoragePath(output_root) / "seal.json"
-        if not seal_file.exists():
-            conditional_object(seal_file).put(json.dumps(summary, indent=2).encode() + b"\n")
+        _write_seal_once(seal_file, summary)
     return summary
 
 
