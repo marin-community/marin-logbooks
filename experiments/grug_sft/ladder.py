@@ -487,6 +487,7 @@ def stage_step(
     optimizer: GrugMoeMuonHConfig | None = None,
     sft_weights_only_init: bool = False,
     param_dtype: ParamDtype = ParamDtype.FLOAT32,
+    gradient_accumulation_steps: int = 1,
 ) -> ArtifactStep[LevanterCheckpoint]:
     stage_name = plan.stage if arm is None else f"{plan.stage}-{arm}"
     run_id = f"{rung.namespace.replace('/', '-')}-d{rung.width}-{stage_name}-{version}"
@@ -558,6 +559,7 @@ def stage_step(
                     reinitialize_token_ids=tuple(token for token, _ in ANCHORS),
                     reinitialize_token_anchors=EXPECTED_ANCHOR_IDS,
                     sft_weights_only_init=sft_weights_only_init,
+                    gradient_accumulation_steps=gradient_accumulation_steps,
                 ),
             )
         return lce_train.GrugRunConfig(

@@ -38,9 +38,15 @@ from levanter.data.mixture import MixtureDataset, rescale_mixture_schedule_for_b
 from levanter.data.text.datasets import LmDataConfig
 from levanter.data.text.examples import GrugLmExample, grug_lm_example_from_named
 from levanter.eval import TaggedEvaluator, cb_tagged_evaluate
+from levanter.grug.grug_moe import (
+    MOE_DROPPED_ASSIGNMENTS_METRIC,
+    MOE_SKIPPED_PADDING_ASSIGNMENTS_METRIC,
+    MOE_VALID_ASSIGNMENTS_METRIC,
+)
 from levanter.grug.sharding import compact_grug_mesh
 from levanter.models.lm_model import LmExample
 from levanter.optim.config import AdamConfig, OptimizerConfig
+from levanter.pipeline import reshape_array_into_microbatches
 from levanter.schedule import BatchSchedule
 from levanter.trainer import TrainerConfig
 from levanter.utils.jax_utils import leaf_key_paths, parameter_count
@@ -91,6 +97,12 @@ class GrugTrainerConfig:
     special_token_lr_ids: tuple[int, ...] = ()
     special_token_lr_multiplier: float = 1.0
     """Scale final optimizer updates for these input-embedding and LM-head token rows."""
+
+    gradient_accumulation_steps: int = 1
+    """Split each update's batch into this many microbatches and apply their summed gradient once.
+
+    The update is the gradient of the whole batch's loss, so a batch too large for the devices trains as it
+    would in one pass."""
 
     sft_weights_only_init: bool = False
     """SFT/RL init semantics (marin #650). When True and the run has no checkpoint of
@@ -457,6 +469,82 @@ def router_biases(model: Transformer) -> tuple[jax.Array, ...]:
     return tuple(block.mlp.router_bias for block in model.blocks)
 
 
+_SUMMED_MICROBATCH_METRICS = frozenset(
+    {
+        "train/cross_entropy_loss",
+        "train/router/routing_counts_per_layer",
+        MOE_DROPPED_ASSIGNMENTS_METRIC,
+        MOE_SKIPPED_PADDING_ASSIGNMENTS_METRIC,
+        MOE_VALID_ASSIGNMENTS_METRIC,
+    }
+)
+
+
+def _loss_and_grads(
+    params, batch, mp: jmp.Policy, z_loss: float | None, *, microbatch_of: tuple[jax.Array, int] | None = None
+):
+    """Loss, router metrics and gradients for ``batch``.
+
+    ``microbatch_of`` is (the whole batch's scored tokens, the number of microbatches) when ``batch`` is one
+    microbatch: its loss is then its share of the whole batch's loss, so the shares' gradients sum to the gradient
+    of the whole batch.
+    """
+
+    def loss_fn(model):
+        model = eqx.tree_at(router_biases, model, replace_fn=jax.lax.stop_gradient)
+        loss, metrics = mp.cast_to_compute(model).next_token_loss(
+            batch.tokens,
+            batch.loss_weight,
+            mask=batch.attn_mask,
+            reduction="mean" if microbatch_of is None else "sum",
+            logsumexp_weight=z_loss,
+            return_router_metrics=True,
+        )
+        if microbatch_of is None:
+            return loss, metrics
+        scored_tokens, microbatches = microbatch_of
+        # The token loss averages over the whole batch's scored tokens; the router loss is already a mean.
+        token_loss = metrics["train/cross_entropy_loss"] / scored_tokens
+        loss = token_loss + metrics["train/router/aux_loss_weighted"] / microbatches
+        return loss, {**metrics, "train/cross_entropy_loss": token_loss}
+
+    return jax.value_and_grad(loss_fn, has_aux=True)(params)
+
+
+def _accumulated_loss_and_grads(params, batch, mp: jmp.Policy, z_loss: float | None, steps: int):
+    """The whole batch's loss and gradient, computed one microbatch at a time."""
+    if steps == 1:
+        return _loss_and_grads(params, batch, mp, z_loss)
+    batch_size = batch.tokens.shape[0]
+    if batch_size % steps:
+        raise ValueError(f"Batch size {batch_size} must divide into {steps} microbatches")
+    batched, shared = eqx.partition(
+        batch, lambda value: eqx.is_array(value) and value.ndim > 0 and value.shape[0] == batch_size
+    )
+    microbatches = jax.tree.map(lambda value: reshape_array_into_microbatches(value, steps), batched)
+    scored_tokens = jnp.maximum(jnp.sum(batch.loss_weight, dtype=jnp.float32), 1.0)
+    accumulated = jax.tree.map(lambda value: jnp.zeros_like(value, dtype=jnp.float32), params)
+
+    def accumulate(grads, microbatch):
+        microbatch = eqx.combine(microbatch, shared)
+        (loss, metrics), new_grads = _loss_and_grads(
+            params, microbatch, mp, z_loss, microbatch_of=(scored_tokens, steps)
+        )
+        grads = jax.tree.map(lambda total, value: total + value.astype(jnp.float32), grads, new_grads)
+        return grads, (loss, metrics)
+
+    accumulated, (losses, metrics_by_microbatch) = jax.lax.scan(accumulate, accumulated, microbatches)
+    grads = jax.tree.map(lambda value, param: value.astype(param.dtype), accumulated, params)
+    # Token losses are shares of the batch mean, and counts of assignments add up; other metrics are averaged.
+    metrics = {}
+    for name, value in metrics_by_microbatch.items():
+        if name in _SUMMED_MICROBATCH_METRICS:
+            metrics[name] = jnp.sum(value, axis=0)
+        else:
+            metrics[name] = jax.tree.map(lambda leaf: jnp.mean(leaf, axis=0).astype(leaf.dtype), value)
+    return (jnp.sum(losses), metrics), grads
+
+
 def _make_train_step(
     optimizer: optax.GradientTransformation,
     mp: jmp.Policy,
@@ -466,6 +554,7 @@ def _make_train_step(
     watch_config: WatchConfig | None = None,
     special_token_lr_ids: tuple[int, ...] = (),
     special_token_lr_multiplier: float = 1.0,
+    accumulation_steps: int = 1,
 ):
     one = jnp.array(1, dtype=jnp.int32)
     z_loss = z_loss_weight if z_loss_weight > 0 else None
@@ -487,23 +576,7 @@ def _make_train_step(
         else:
             qb_ema_params = None
 
-        def loss_fn(params):
-            params = eqx.tree_at(
-                router_biases,
-                params,
-                replace_fn=jax.lax.stop_gradient,
-            )
-            compute_params = mp.cast_to_compute(params)
-            return compute_params.next_token_loss(
-                batch.tokens,
-                batch.loss_weight,
-                mask=batch.attn_mask,
-                reduction="mean",
-                logsumexp_weight=z_loss,
-                return_router_metrics=True,
-            )
-
-        (loss, summarized_metrics), grads = jax.value_and_grad(loss_fn, has_aux=True)(qb_params)
+        (loss, summarized_metrics), grads = _accumulated_loss_and_grads(qb_params, batch, mp, z_loss, accumulation_steps)
         metrics = {"train/loss": loss, **summarized_metrics}
         updates, opt_state = optimizer.update(grads, state.opt_state, qb_params)
         if special_token_lr_ids:
@@ -674,6 +747,7 @@ def _run_grug_local(config: GrugRunConfig) -> None:
             watch_config=watch_config if watch_config.is_enabled else None,
             special_token_lr_ids=config.trainer.special_token_lr_ids,
             special_token_lr_multiplier=config.trainer.special_token_lr_multiplier,
+            accumulation_steps=config.trainer.gradient_accumulation_steps,
         )
 
         @jax.jit

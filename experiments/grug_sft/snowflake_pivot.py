@@ -306,6 +306,7 @@ def arm_step(
     width: int = WIDTH,
     steps: int = STEPS,
     sequences_per_update: int | None = None,
+    gradient_accumulation_steps: int = 1,
     pivot_url: str = PIVOT_URL,
     tag: str = "",
     recipe: Recipe = Recipe.LCE_WARM,
@@ -326,6 +327,10 @@ def arm_step(
         # A large run's own update size, where the rung's default is 4 sequences.
         plan = dataclasses.replace(plan, batch=sequences_per_update)
         tag = f"{tag}-b{sequences_per_update}"
+    if gradient_accumulation_steps != 1:
+        if plan.batch % gradient_accumulation_steps:
+            raise ValueError(f"{plan.batch} sequences do not split into {gradient_accumulation_steps} microbatches")
+        tag = f"{tag}-ga{gradient_accumulation_steps}"
     if recipe in (Recipe.COLD, Recipe.COLD_BANK_ADAM):
         if cold is None or learning_rate is not None:
             raise ValueError("The cold recipes take their learning rate from the cold start")
@@ -406,6 +411,7 @@ def arm_step(
         optimizer=optimizer,
         sft_weights_only_init=cold is not None,
         param_dtype=param_dtype,
+        gradient_accumulation_steps=gradient_accumulation_steps,
     )
 
 
@@ -464,6 +470,12 @@ def main() -> None:
     # Half of steps x 4 sequences must not exceed the pivot file's packed sequences.
     parser.add_argument("--steps", type=int, default=STEPS)
     parser.add_argument("--sequences-per-update", type=int, default=None, help="Default: the rung's 4 sequences.")
+    parser.add_argument(
+        "--gradient-accumulation-steps",
+        type=int,
+        default=1,
+        help="Microbatches each update's sequences are split into; their summed gradient makes one update.",
+    )
     parser.add_argument("--pivot-url", default=PIVOT_URL)
     parser.add_argument(
         "--data-draw",
@@ -523,6 +535,7 @@ def main() -> None:
         width=args.width,
         steps=args.steps,
         sequences_per_update=args.sequences_per_update,
+        gradient_accumulation_steps=args.gradient_accumulation_steps,
         pivot_url=args.pivot_url,
         tag=args.tag,
         recipe=args.recipe,
