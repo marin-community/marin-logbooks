@@ -37,6 +37,7 @@ import httpx
 from evalrecords.rollout_attempts import ATTEMPTS_TABLE, Attempt, AttemptPhase, attempt_from_row
 from finestore.eval import ARCHIVE_SAMPLES_TABLE
 from finestore.reader import ReadView
+from fray.local_backend import LocalClient
 from levanter.compat.hf_checkpoints import load_tokenizer
 from marin.evaluation.runner import _local_endpoint_session
 from marin.evaluation.task_worker import (
@@ -416,7 +417,7 @@ def _prepare_paperbench_corpus(output_path: str, *, smoke_limit: int | None = No
                 requires_judge=False,
                 trials=BENCHMARKS["paperbench"].trials,
             )
-            with ZephyrContext(name="paperbench-corpus") as zctx:
+            with ZephyrContext(name="paperbench-corpus", client=LocalClient(), max_workers=8) as zctx:
                 manifest = publish_evaluation_corpus(
                     recipe,
                     protocol,
@@ -493,7 +494,7 @@ def _prepare_harbor_corpus(bench: str, output_path: str, *, smoke_limit: int | N
             download_source(DownloadRequest(recipe.source, str(staged)), campaign=CampaignRuntime())
             if smoke_limit is not None:
                 _trim_staged_archives(staged, smoke_limit)
-            with ZephyrContext(name=f"prep-{bench}") as zctx:
+            with ZephyrContext(name=f"prep-{bench}", client=LocalClient(), max_workers=8) as zctx:
                 manifest = publish_evaluation_corpus(
                     source_recipe(recipe, {}, None),
                     protocol,
@@ -514,7 +515,7 @@ def _prepare_harbor_corpus(bench: str, output_path: str, *, smoke_limit: int | N
         download_source(DownloadRequest(cfg.recipe.source, str(staged)), campaign=CampaignRuntime())
         if smoke_limit is not None:
             _trim_staged_archives(staged, smoke_limit)
-        with ZephyrContext(name=f"prep-{bench}") as zctx:
+        with ZephyrContext(name=f"prep-{bench}", client=LocalClient(), max_workers=8) as zctx:
             manifest = publish_evaluation_corpus(
                 source_recipe(cfg.recipe, {}, None),
                 cfg.protocol,
