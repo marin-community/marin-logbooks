@@ -142,4 +142,5 @@ def test_build_run_config_validates_daytona_declarative():
     for bench in BENCHMARKS:
         cfg = build_run_config(bench, dummy_model)
         assert cfg.deployment.options[cfg.deployment.order[0]]["image_build"] == "declarative"
+        assert cfg.task_machine is not None
         assert cfg.model.context_window == 131_072

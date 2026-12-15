@@ -80,6 +80,7 @@ from rolloutengine.models import RolloutLimits
 from shellbox.deployment import ShellboxConfig
 from shellbox.image import DockerBuildContext, InlineFile, TaskResource
 from shellbox.machine import Backend, CommandSemantics, NetworkPolicy
+from shellbox.requirements import MachineRuntimeSpec
 from taskcompendium.evaluation.spec import (
     AgentEpisode,
     EpisodeAgent,
@@ -649,6 +650,15 @@ def build_run_config(bench: str, model_cfg: Any) -> EvaluationRunConfig:
                 cleanup_timeout=180,
             ),
             deployment=deployment,
+            task_machine=MachineRuntimeSpec(
+                network=NetworkPolicy.DENY,
+                cpus=None,
+                memory_mb=None,
+                storage_mb=None,
+                gpus=0,
+                startup_timeout=600,
+                cleanup_timeout=180,
+            ),
             pi_thinking_format=PiThinkingFormat.CHAT_TEMPLATE,
         )
     )
