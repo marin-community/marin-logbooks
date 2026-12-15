@@ -2893,3 +2893,10 @@ base evaluation to INTERACTIVE. The replacement root is
 the same v3 evaluator revision, 47ad4c318bef87a5e1659daa87c66c12c2652edb.
 That revision keeps the v3 Harbor lock, resume identity, trial archive and
 score receipt path. Iris scheduling priority is the only spec change.
+
+The first v4 submission executed the intended source but inherited the
+launcher's newer Git tree in its Iris provenance. Harbor treats that
+tree as evaluation identity and created a second archive. The corrected
+submission stamps the pinned worker tree explicitly. The second archive
+is retained as an interrupted attempt. The corrected v4 resumes the
+original archive with the same evaluator configuration.

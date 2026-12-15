@@ -4,7 +4,7 @@
 """Submit the Internet-only evaluation without an Iris workspace bundle."""
 
 import argparse
-import subprocess
+from dataclasses import replace
 
 from iris.cli.connect import connect_controller
 from iris.client.client import IrisClient
@@ -13,6 +13,7 @@ from iris.cluster.types import Entrypoint, EnvironmentSpec, ResourceSpec, gpu_de
 from iris.rpc import job_pb2
 from iris.rpc.proto_display import priority_band_value
 from phase2b_evaluate import ROOT, RUN_ID
+from rigging.provenance import LAUNCH_PROVENANCE_ENV, git_output, launch_provenance
 from rigging.secrets import SecretBehavior, get_secret, require_secret
 
 BOOTSTRAP = """
@@ -34,9 +35,14 @@ def main() -> None:
     parser.add_argument("--priority", choices=("batch", "interactive"), default="batch")
     parser.add_argument("--revision", default="HEAD")
     args = parser.parse_args()
-    revision = subprocess.check_output(
-        ("git", "rev-parse", "--verify", f"{args.revision}^{{commit}}"), text=True
-    ).strip()
+    revision = git_output(["rev-parse", "--verify", f"{args.revision}^{{commit}}"], None)
+    # Harbor fingerprints the worker's evaluator through the launch provenance.
+    provenance = replace(
+        launch_provenance(),
+        tree_hash=git_output(["rev-parse", "--short", f"{revision}^{{tree}}"], None),
+        base_commit=git_output(["rev-parse", "--short", revision], None),
+        dirty=False,
+    )
     daytona = get_secret("DAYTONA_EVAL_API_KEY") or require_secret("DAYTONA_API_KEY")
     hf_token = get_secret("HF_READ_TOKEN")
     secrets = {"DAYTONA_API_KEY": daytona}
@@ -57,6 +63,7 @@ def main() -> None:
                 setup_scripts=[],
                 env_vars={
                     "MARIN_GIT_SHA": revision,
+                    LAUNCH_PROVENANCE_ENV: provenance.to_json(),
                     "MARIN_PREFIX": ROOT,
                     "MARIN_TEMP_PREFIX": "s3://marin-rno2a/tmp",
                     "PYTHONPATH": ".",
