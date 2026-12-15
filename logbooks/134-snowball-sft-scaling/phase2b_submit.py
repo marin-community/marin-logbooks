@@ -21,6 +21,8 @@ git fetch --quiet --depth=1 --no-tags https://github.com/marin-community/marin-l
 git checkout --quiet --detach FETCH_HEAD
 test "$(git rev-parse HEAD)" = "$MARIN_GIT_SHA"
 uv sync --frozen --all-packages --no-dev --extra cpu
+# This worker cannot reach controller-backed telemetry under Internet egress.
+unset IRIS_CONTROLLER_ADDRESS
 exec uv run --no-sync python -u logbooks/134-snowball-sft-scaling/phase2b_evaluate.py
 """
 

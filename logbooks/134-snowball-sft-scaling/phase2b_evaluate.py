@@ -33,7 +33,7 @@ ATTEMPTS = 8
 TASK_COUNT = 100
 S3_ENDPOINT = "https://cwobject.com"
 ROOT = PHASE2_ROOT.removesuffix("/phase2-v1") + "/phase2b-v1"
-RUN_ID = "sftscale134-phase2b-base-v2"
+RUN_ID = "sftscale134-phase2b-base-v3"
 POLICY = LANE / "phase2b_mini_swe.yaml"
 
 
@@ -97,10 +97,11 @@ def main() -> None:
     configure_coreweave_s3()
     priority = priority_band_value("batch")
     root = StoragePath(ROOT)
+    receipts = root / RUN_ID
     base_spec = phase2_spec(StoragePath(PHASE2_ROOT), "base")
     model = stage_export(base_spec.model)
     eos_ids = check_eos_metadata(model)
-    (root / "base-started.json").write_text(json.dumps({"run_id": RUN_ID, "model": model.identity}) + "\n")
+    (receipts / "startup.json").write_text(json.dumps({"run_id": RUN_ID, "model": model.identity}) + "\n")
     spec = replace(
         base_spec,
         model=model,
@@ -140,7 +141,7 @@ def main() -> None:
         (choice,) = response.json()["choices"]
         if (choice["finish_reason"], choice.get("stop_reason")) != ("stop", END_OF_TURN):
             raise ValueError("The unchanged September base did not stop at its expected EOS token")
-        (root / "base-eos.json").write_text(json.dumps({"eos_ids": eos_ids, "stop_reason": END_OF_TURN}) + "\n")
+        (receipts / "eos.json").write_text(json.dumps({"eos_ids": eos_ids, "stop_reason": END_OF_TURN}) + "\n")
         session = RemoteInferenceSession(
             model=local.model,
             jobs=(),
@@ -153,7 +154,7 @@ def main() -> None:
         executor(session, evaluation.identity.output_dir, driver_env, backend_state=session.backend_state)
 
     summary = score_results(executor, evaluation.identity.output_dir)
-    (root / "base-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (receipts / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps({key: value for key, value in summary.items() if key != "trials"}), flush=True)
 
 
