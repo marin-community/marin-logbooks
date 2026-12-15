@@ -62,6 +62,10 @@ On OlympiadBench that failed. Solutions have no boxed answer to cut before, and 
 | Masking, before | 39 | 129 | 263 |
 | Masking, after | 0 | 0 | 1 |
 
+![Hints that show the answer, before and after the fix](figures/answer_leakage_before_after.png)
+
+*Figure 1. Hints whose text still contains the final answer, of 421 problems, at three hint levels ([`plot_leakage.py`](scripts/plot_leakage.py)).*
+
 The remaining hint per method is problem 3077, where the answer `102018` survives only as the prefix of the decimal `102018.096`. The redaction never masks part of a longer number.
 
 **Prompts changed by the fix** (13,818 prompts):
