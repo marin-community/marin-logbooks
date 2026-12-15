@@ -2885,3 +2885,11 @@ for 800 attempts on 100 unique task digests and started its initial 32
 trials. At 17:12 UTC the candidate had completed 963 generation requests,
 including the preflight. The base score is still pending and the SFT gate
 remains closed.
+
+After seven BATCH preemptions, the December 15 priority decision moved the
+base evaluation to INTERACTIVE. The replacement root is
+`/benfeuer/sftscale134-phase2b-base-v4`, submitted with
+`bash logbooks/134-snowball-sft-scaling/launch.sh phase2b-base-v4`. It runs
+the same v3 evaluator revision, 47ad4c318bef87a5e1659daa87c66c12c2652edb.
+That revision keeps the v3 Harbor lock, resume identity, trial archive and
+score receipt path. Iris scheduling priority is the only spec change.

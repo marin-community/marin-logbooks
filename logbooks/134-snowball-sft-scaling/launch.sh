@@ -125,6 +125,11 @@ case "$stage" in
   phase2b-base)
     uv run --no-sync python "$lane/phase2b_submit.py"
     ;;
+  phase2b-base-v4)
+    uv run --no-sync python "$lane/phase2b_submit.py" \
+      --job-name sftscale134-phase2b-base-v4 --priority interactive \
+      --revision 47ad4c318bef87a5e1659daa87c66c12c2652edb
+    ;;
   phase2-score)
     uv run iris "${common[@]}" --priority batch --job-name sftscale134-phase2-score-v4 --tracking-category evaluation \
       --description 'Seal matched September Harbor SWE results and bootstrap pass@1 and pass@8' \
