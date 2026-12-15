@@ -2900,3 +2900,11 @@ tree as evaluation identity and created a second archive. The corrected
 submission stamps the pinned worker tree explicitly. The second archive
 is retained as an interrupted attempt. The corrected v4 resumes the
 original archive with the same evaluator configuration.
+
+At 23:29:59 UTC the original Harbor archive advanced under the corrected
+v4 root. The Harbor job ID and original start time matched. All 184
+previously graded trial IDs retained their original rewards. The lock
+preserved all 800 assignments across 100 task digests. Its only
+differences were the replacement worker endpoint and retry-list ordering.
+The resumed progress record showed 217 terminal outcomes and 32 active
+trials. The base comparison remains pending.
