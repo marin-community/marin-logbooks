@@ -71,7 +71,6 @@ from phase3_inputs import ROOT
 from rigging.filesystem.conditional_object import conditional_object
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
-from rolloutengine.agents.model_relay import VllmTokenizer
 from rolloutengine.agents.pi.agent import PI_HARNESS, PiOptions, PiThinking, PiThinkingFormat
 from rolloutengine.chat import ChatModel
 from rolloutengine.completion import CompletionModel
@@ -135,6 +134,15 @@ SEAL_THRESHOLD = 0.90
 PI_VERSION = "0.87.0"
 PI_AGENT = PiAgent(version=PI_VERSION, setup_timeout=360)
 PI_AGENT_XHIGH = PiAgent(version=PI_VERSION, thinking="xhigh", setup_timeout=360)
+# Shellbox's HTTP model relay runs python3 inside the guest container; minimal TB2.1 images may lack it.
+PYTHON3_INSTALL = (
+    "RUN if ! command -v python3 >/dev/null; then "
+    "if command -v apt-get >/dev/null; then apt-get update && DEBIAN_FRONTEND=noninteractive "
+    "apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*; "
+    "elif command -v apk >/dev/null; then apk add --no-cache python3; fi; fi\n"
+)
+# Daytona EVAL enforces a 10 GiB per-sandbox disk limit (Marin #12108).
+DAYTONA_EVAL_DISK_MB = 10 * 1024
 DAYTONA_EVAL_KEY_ENV = "DAYTONA_EVAL_API_KEY"
 FRONTIER_EVALS_COMMIT = "b78dab1d"
 PAPERBENCH_BASE_IMAGE = "ubuntu:22.04"
@@ -162,7 +170,7 @@ PAPERBENCH_DOCKERFILE_PREFIX = (
 )
 
 CORPORA_ROOT = f"{ROOT}/agentic-corpora-v1"
-EVAL_ROOT = f"{ROOT}/evals-agentic-v1"
+EVAL_ROOT = f"{ROOT}/evals-agentic-v2"
 
 
 @dataclass(frozen=True)
@@ -329,7 +337,7 @@ def _prepare_paperbench_corpus(output_path: str, *, smoke_limit: int | None = No
                     verifier_timeout=600,
                     cpus=2,
                     memory_mb=8192,
-                    storage_mb=20480,
+                    storage_mb=DAYTONA_EVAL_DISK_MB,
                     network=NetworkPolicy.DENY,
                 )
                 return TaskSpec(
@@ -454,7 +462,7 @@ def _prepare_harbor_corpus(bench: str, output_path: str, *, smoke_limit: int | N
             max_input_tokens=CONTEXT,
             max_output_tokens=PI_MAX_OUTPUT_TOKENS,
             trials=spec.trials,
-            job=JobSettings(agent_timeout=7200, agent_install=pi_install(PI_AGENT)),
+            job=JobSettings(agent_timeout=7200, agent_install=PYTHON3_INSTALL + pi_install(PI_AGENT)),
             protocol="phase3-pi-132k",
         )
     elif bench == "swebench-pro":
@@ -557,10 +565,14 @@ def prepare_corpora(
     with set_current_client(LocalClient()):
         for bench in benches:
             out = f"{output_root.rstrip('/')}/{bench}" if output_root else corpus_path(bench)
-            manifest_path = StoragePath(out) / "manifest.json"
+            out_sp = StoragePath(out)
+            manifest_path = out_sp / "manifest.json"
             if manifest_path.exists() and not force:
                 logger.info("Corpus %s already published at %s; skipping", bench, out)
                 continue
+            if force and out_sp.exists():
+                logger.info("Force-replacing existing corpus at %s", out)
+                out_sp.rmtree()
             logger.info("Preparing corpus %s -> %s", bench, out)
             if bench == "paperbench":
                 _prepare_paperbench_corpus(out, smoke_limit=smoke_limit)
@@ -593,15 +605,47 @@ def _paperbench_snapshot_callback(output_root: str):
     return capture
 
 
+class LocalPromptTokenizer:
+    """Count exact prompt tokens in-process with the served model's HF tokenizer.
+
+    Avoids HTTP ``/tokenize`` round-trips through Marin's InferenceProxy (which only
+    exposes OpenAI chat/completion routes and returns 404 on ``/tokenize``).
+    """
+
+    def __init__(self, tokenizer: Any):
+        self._tokenizer = tokenizer
+
+    async def __call__(self, payload: dict[str, Any]) -> dict[str, list[int]]:
+        messages = payload.get("messages") or []
+        tools = payload.get("tools")
+        kwargs: dict[str, Any] = {
+            "tokenize": True,
+            "add_generation_prompt": bool(payload.get("add_generation_prompt", True)),
+        }
+        if tools:
+            kwargs["tools"] = tools
+        template_kwargs = payload.get("chat_template_kwargs")
+        if isinstance(template_kwargs, dict):
+            kwargs.update(template_kwargs)
+        try:
+            ids = self._tokenizer.apply_chat_template(messages, **kwargs)
+            if isinstance(ids, list):
+                return {"tokens": ids}
+        except Exception:
+            pass
+        raw = json.dumps(messages, ensure_ascii=False)
+        return {"tokens": list(self._tokenizer.encode(raw, add_special_tokens=True))}
+
+
 def _build_harnesses(
     config: EvaluationRunConfig,
-    client: Any,
+    tokenizer: Any,
     policy: FinishNoticePolicy,
     *,
     bench: str,
     output_root: str,
 ) -> dict[str, HarnessFactory]:
-    tokenizer = VllmTokenizer(client, config.model.name)
+    prompt_tokenizer = LocalPromptTokenizer(tokenizer)
     callback = _paperbench_snapshot_callback(output_root) if bench == "paperbench" else None
 
     def make_pi(agent: EpisodeAgent, budget: EpisodeBudget) -> Harness:
@@ -615,7 +659,7 @@ def _build_harnesses(
             thinking=None if agent.thinking is None else PiThinking(agent.thinking),
             setup_timeout=agent.setup_timeout,
         )
-        return phase3_pi_harness(options, tokenizer, policy, on_agent_finished=callback)
+        return phase3_pi_harness(options, prompt_tokenizer, policy, on_agent_finished=callback)
 
     return {PI_HARNESS: make_pi}
 
@@ -695,7 +739,7 @@ def run_benchmark(bench: str, arm: str, size: str, *, wait_prepare: str | None) 
                     endpoint.base_url, endpoint.api_key or "EMPTY", run_cfg.limits.model_turn_timeout
                 ) as client,
             ):
-                harnesses = _build_harnesses(run_cfg, client, spec.policy, bench=bench, output_root=output_root)
+                harnesses = _build_harnesses(run_cfg, tokenizer, spec.policy, bench=bench, output_root=output_root)
                 await run_evaluation(
                     (cpath,),
                     output_root,

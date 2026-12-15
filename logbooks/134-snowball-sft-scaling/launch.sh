@@ -144,6 +144,7 @@ case "$stage" in
     ;;
   phase3-agentic-prepare)
     ver=${2:-v2}
+    shift 2 || true
     uv run iris "${common[@]}" --priority batch --job-name "sftscale134-phase3-agentic-prepare-$ver" \
       --tracking-category data-processing \
       --description 'Prepare immutable Phase 3 Agentic Four corpora (TB2.1, SWE-bench Pro V2, SWE-bench Science, PaperBench)' \
@@ -152,7 +153,7 @@ case "$stage" in
       --egress-allow '*.githubusercontent.com' \
       --egress-allow huggingface.co --egress-allow '*.hf.co' \
       --cpu 8 --memory 64GB --disk 96GB --extra cpu \
-      -- python "$lane/phase3_agentic.py" prepare
+      -- python "$lane/phase3_agentic.py" prepare "$@"
     ;;
   phase3-agentic-run)
     bench=${2:?benchmark: tb21|swebench-pro|swebench-science|paperbench}
