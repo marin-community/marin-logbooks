@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import io
 import json
-import os
 import tarfile
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -16,6 +15,7 @@ from pathlib import Path
 from huggingface_hub import HfApi
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
+from rigging.secrets import require_secret
 
 EXPERIMENT = StoragePath("s3://marin-rno2a/marin/experiments/sftscale134")
 PHASE1_REPO = "open-athena/sftscale134-phase1-eval-traces"
@@ -327,10 +327,7 @@ def main() -> None:
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
     configure_coreweave_s3()
-    token = os.environ.get("HF_TOKEN")
-    if not token:
-        raise RuntimeError("HF_TOKEN is required (bind via --secret HF_TOKEN secret:HF_WRITE_TOKEN)")
-    api = HfApi(token=token)
+    api = HfApi(token=require_secret("HF_TOKEN"))
     dispatch = {"phase1": archive_phase1, "phase2": archive_phase2, "phase3": archive_phase3}
     for phase in args.phases:
         dispatch[phase](api, overwrite=args.overwrite)
