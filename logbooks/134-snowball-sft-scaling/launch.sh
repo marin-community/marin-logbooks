@@ -50,6 +50,16 @@ case "$stage" in
       --cpu 4 --memory 8GB --disk 16GB --extra cpu \
       -- python "$lane/evaluate.py" --traces "$traces"
     ;;
+  tb2-full-eos)
+    uv run iris "${common[@]}" --priority batch --job-name "sftscale134-tb2-full-eos-n$traces-v1" --tracking-category evaluation \
+      --description "Snowball #134 full 89-task TB2 (3 trials/task), EOS-repaired n$traces" \
+      --secret DAYTONA_EVAL_API_KEY secret:DAYTONA_API_KEY \
+      --secret DAYTONA_API_KEY secret:DAYTONA_API_KEY \
+      --egress-allow app.daytona.io --egress-allow '*.app.daytona.io' \
+      --egress-allow s3.us-east-1.amazonaws.com:443 \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
+      -- python "$lane/tb2_full_evaluate.py" --traces "$traces"
+    ;;
   analyze)
     uv run iris "${common[@]}" --job-name sftscale134-analyze-v1 --tracking-category evaluation \
       --description 'Validate all runtime task locks and fit the Snowball SFT scaling curves' \
