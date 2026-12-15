@@ -12,6 +12,9 @@ Both arms rerun the Snowflake SFT stage from the released lce-262k checkpoint fo
 The baseline mix is apportioned over 480 sequences with whole per-component counts. ``pivot50`` draws
 those counts and ``control`` draws twice them, so the baseline composition is identical in both arms.
 480 pivot sequences are 98% of the pivot file's packed sequences, read once.
+
+``--data-draw snowball-pilot`` instead gives a cold ``control`` run the data config of a Snowball one-hour pilot,
+so the run reads the pilot's rows in the pilot's order (marin-logbooks#125).
 """
 
 import argparse
@@ -19,8 +22,11 @@ import dataclasses
 import json
 import logging
 from enum import StrEnum
+from pathlib import Path
 
+import draccus
 import numpy as np
+import yaml
 from levanter.compat.hf_checkpoints import load_tokenizer
 from levanter.data.text.datasets import DatasetComponent, DatasetComponentBase, LmDataConfig, UrlDatasetSourceConfig
 from levanter.data.text.formats import TextLmDatasetFormat
@@ -47,15 +53,17 @@ from experiments.grug_sft.snowflake_contam import (
     GPU_ATTENTION,
     PLATFORM_INPUTS,
     SOURCE_VERSION,
+    GpuNode,
     Platform,
     PlatformInputs,
-    GpuNode,
     platform_resources,
 )
 from experiments.grug_sft.special_token_full_ab_grouped import MIX_PATH
 from experiments.grug_sft.special_token_lr import (
     ANCHORS,
+    CONTEXT,
     EXPECTED_ANCHOR_IDS,
+    MIXTURE_BLOCK_SIZE,
     PRETRAIN_COMPONENT_PREFIX,
     _sft_components,
     _store_info,
@@ -74,9 +82,24 @@ PIVOT_COMPONENT = "pivot/teacher-trajectories"
 PIVOT_URL = "s3://marin-us-east-02a/experiments/pivot-sft/2026-12-04/pivot.jsonl"
 
 
+# The data config of the Snowball one-hour pilots (marin#11783): the 10.05 SFT catalog and, per replay share,
+# each source's slots in the pilots' 64,000-slot mixture block.
+PILOT_CATALOG = Path(__file__).parents[1] / "post_training" / "snowball_sft_data"
+PILOT_SLOTS_PATH = Path(__file__).with_name("snowball_pilot_slots.json")
+
+
 class Arm(StrEnum):
     CONTROL = "control"
     PIVOT50 = "pivot50"
+
+
+class DataDraw(StrEnum):
+    """How a run picks its rows."""
+
+    APPORTIONED = "apportioned"
+    """Whole per-source counts over the run's own rows, in a block the size of the run."""
+    SNOWBALL_PILOT = "snowball-pilot"
+    """The Snowball pilots' catalog, weights and block, read from slot 0 with the run's seed."""
 
 
 class Recipe(StrEnum):
@@ -206,6 +229,40 @@ def exact_weights(counts: dict[str, int]) -> dict[str, float]:
     return weights
 
 
+def snowball_pilot_data_config(replay_fraction: float, tokenizer: str) -> LmDataConfig:
+    """The data config of a Snowball one-hour pilot at this replay share.
+
+    A run with a pilot's seed then reads the pilot's rows in the pilot's order. The catalog's source order fixes
+    both the slot order of the mixture block and each source's shuffle key, and the validation carve-outs fix which
+    rows of a source are left for training.
+    """
+    slots_by_share = json.loads(PILOT_SLOTS_PATH.read_text())
+    share = f"{replay_fraction:g}"
+    if share not in slots_by_share:
+        raise ValueError(f"No Snowball pilot ran at replay share {share}; pilots ran at {sorted(slots_by_share)}")
+    slots = slots_by_share[share]
+    data = yaml.safe_load((PILOT_CATALOG / "sft-data.yaml").read_text())["data"]
+    components = json.loads((PILOT_CATALOG / "sft-components.json").read_text())
+    if list(slots) != list(components) or sum(slots.values()) != MIXTURE_BLOCK_SIZE:
+        raise ValueError(f"Pilot slots for replay share {share} do not match the catalog's sources and block")
+    if data["tokenizer"] != tokenizer or data["mixture_block_size"] != MIXTURE_BLOCK_SIZE:
+        raise ValueError("The pilot catalog's tokenizer or mixture block differs from this run's")
+    data["components"] = components
+    data["train_weights"] = {name: count / MIXTURE_BLOCK_SIZE for name, count in slots.items()}
+    config = draccus.decode(LmDataConfig, data)
+    if list(config.components) != list(components):
+        raise ValueError("Decoding the pilot catalog changed its source order")
+    replay_slots = sum(count for name, count in slots.items() if name.startswith(PRETRAIN_COMPONENT_PREFIX))
+    logger.info(
+        "Snowball pilot draw: replay share %s, %d of %d slots are replay, %d sources",
+        share,
+        replay_slots,
+        MIXTURE_BLOCK_SIZE,
+        sum(count > 0 for count in slots.values()),
+    )
+    return config
+
+
 def data_config(
     arm: Arm, inputs: PlatformInputs, plan: StagePlan, run_id: str, pivot_url: str, sft_fraction: float
 ) -> LmDataConfig:
@@ -257,6 +314,7 @@ def arm_step(
     muon_peak_fraction: float | None = None,
     adam_muon_ratio: float | None = None,
     wandb_project: str = WANDB_PROJECT,
+    data_draw: DataDraw = DataDraw.APPORTIONED,
 ) -> ArtifactStep:
     inputs = PLATFORM_INPUTS[platform]
     rung = dataclasses.replace(OVERTRAINED_RUNGS[width], namespace=NAMESPACE)
@@ -305,6 +363,20 @@ def arm_step(
         tag = f"-{recipe.value}{tag}-mf{muon_peak_fraction:g}-ar{adam_muon_ratio:.3g}"
     elif muon_peak_fraction is not None or adam_muon_ratio is not None:
         raise ValueError("--muon-peak-fraction and --adam-muon-ratio apply only to the mochi-aligned recipes")
+    if data_draw == DataDraw.SNOWBALL_PILOT:
+        if arm != Arm.CONTROL or cold is None or plan.context != CONTEXT:
+            raise ValueError("The Snowball pilot draw is for a cold control run at the pilots' context length")
+        replay_fraction = cold.replay_fraction
+        tag = f"{tag}-{data_draw.value}"
+
+        def sft_data_config(stage_plan: StagePlan, run_id: str) -> LmDataConfig:
+            return snowball_pilot_data_config(replay_fraction, inputs.tokenizer)
+
+    else:
+
+        def sft_data_config(stage_plan: StagePlan, run_id: str) -> LmDataConfig:
+            return data_config(arm, inputs, stage_plan, run_id, pivot_url, sft_fraction)
+
     source = ArtifactStep.adopt(
         f"users/held/snowball-overtrained/d{width}/lce-262k",
         SOURCE_VERSION,
@@ -317,7 +389,9 @@ def arm_step(
         source,
         source_step=lce.end_step,
         version=version,
-        resources=platform_resources(platform, tpu_type="v4-32", preemptible=False, gpu_nodes=gpu_nodes, gpu_node=gpu_node),
+        resources=platform_resources(
+            platform, tpu_type="v4-32", preemptible=False, gpu_nodes=gpu_nodes, gpu_node=gpu_node
+        ),
         context_axis_size=context_axis_size,
         model_axis_size=1,
         stores_manifest=inputs.stores_manifest,
@@ -327,7 +401,7 @@ def arm_step(
         replay_file=inputs.replay_file,
         attention_implementation=GPU_ATTENTION if platform == Platform.GPU else None,
         expert_axis_size=expert_axis_size,
-        sft_data_config=lambda stage_plan, run_id: data_config(arm, inputs, stage_plan, run_id, pivot_url, sft_fraction),
+        sft_data_config=sft_data_config,
         seed=seed,
         optimizer=optimizer,
         sft_weights_only_init=cold is not None,
@@ -391,6 +465,13 @@ def main() -> None:
     parser.add_argument("--steps", type=int, default=STEPS)
     parser.add_argument("--sequences-per-update", type=int, default=None, help="Default: the rung's 4 sequences.")
     parser.add_argument("--pivot-url", default=PIVOT_URL)
+    parser.add_argument(
+        "--data-draw",
+        type=DataDraw,
+        choices=list(DataDraw),
+        default=DataDraw.APPORTIONED,
+        help="snowball-pilot reads a Snowball pilot's rows: its catalog, weights and block, with this run's seed.",
+    )
     parser.add_argument("--tag", default="", help="Suffix for the arm name, to keep variants' outputs apart.")
     parser.add_argument("--recipe", type=Recipe, choices=list(Recipe), default=Recipe.LCE_WARM)
     # Sets every optimizer group's peak LR and adds "-lr{value}" to the arm name; default is the rung's stage LR.
@@ -450,6 +531,7 @@ def main() -> None:
         muon_peak_fraction=args.muon_peak_fraction,
         adam_muon_ratio=args.adam_muon_ratio,
         wandb_project=args.wandb_project,
+        data_draw=args.data_draw,
     )
     handle.lower()
     logger.info("Validated %s: %s", handle.name, handle.fingerprint())
