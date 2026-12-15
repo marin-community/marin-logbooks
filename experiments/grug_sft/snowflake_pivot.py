@@ -49,6 +49,7 @@ from experiments.grug_sft.snowflake_contam import (
     SOURCE_VERSION,
     Platform,
     PlatformInputs,
+    GpuNode,
     platform_resources,
 )
 from experiments.grug_sft.special_token_full_ab_grouped import MIX_PATH
@@ -241,11 +242,13 @@ def arm_step(
     platform: Platform,
     version: str,
     gpu_nodes: int,
+    gpu_node: GpuNode,
     context_axis_size: int,
     expert_axis_size: int,
     seed: int,
     width: int = WIDTH,
     steps: int = STEPS,
+    sequences_per_update: int | None = None,
     pivot_url: str = PIVOT_URL,
     tag: str = "",
     recipe: Recipe = Recipe.LCE_WARM,
@@ -261,6 +264,10 @@ def arm_step(
     lce = next(plan for plan in plans if plan.stage == Stage.LCE_262K)
     sft = next(plan for plan in plans if plan.stage == Stage.SFT)
     plan = dataclasses.replace(sft, start_step=lce.end_step, steps=steps)
+    if sequences_per_update is not None:
+        # A large run's own update size, where the rung's default is 4 sequences.
+        plan = dataclasses.replace(plan, batch=sequences_per_update)
+        tag = f"{tag}-b{sequences_per_update}"
     if recipe in (Recipe.COLD, Recipe.COLD_BANK_ADAM):
         if cold is None or learning_rate is not None:
             raise ValueError("The cold recipes take their learning rate from the cold start")
@@ -310,7 +317,7 @@ def arm_step(
         source,
         source_step=lce.end_step,
         version=version,
-        resources=platform_resources(platform, tpu_type="v4-32", preemptible=False, gpu_nodes=gpu_nodes),
+        resources=platform_resources(platform, tpu_type="v4-32", preemptible=False, gpu_nodes=gpu_nodes, gpu_node=gpu_node),
         context_axis_size=context_axis_size,
         model_axis_size=1,
         stores_manifest=inputs.stores_manifest,
@@ -375,12 +382,14 @@ def main() -> None:
     parser.add_argument("--platform", type=Platform, choices=list(Platform), default=Platform.GPU)
     # The layout the d768 contamination arms ran on Reno: one 8-GPU node, context 2, expert 4.
     parser.add_argument("--gpu-nodes", type=int, default=1)
+    parser.add_argument("--gpu-node", type=GpuNode, choices=list(GpuNode), default=GpuNode.H100)
     parser.add_argument("--context-axis-size", type=int, default=2)
     parser.add_argument("--expert-axis-size", type=int, default=4)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--width", type=int, choices=OVERTRAINED_RUNGS, default=WIDTH)
     # Half of steps x 4 sequences must not exceed the pivot file's packed sequences.
     parser.add_argument("--steps", type=int, default=STEPS)
+    parser.add_argument("--sequences-per-update", type=int, default=None, help="Default: the rung's 4 sequences.")
     parser.add_argument("--pivot-url", default=PIVOT_URL)
     parser.add_argument("--tag", default="", help="Suffix for the arm name, to keep variants' outputs apart.")
     parser.add_argument("--recipe", type=Recipe, choices=list(Recipe), default=Recipe.LCE_WARM)
@@ -426,11 +435,13 @@ def main() -> None:
         platform=args.platform,
         version=args.version,
         gpu_nodes=args.gpu_nodes,
+        gpu_node=args.gpu_node,
         context_axis_size=args.context_axis_size,
         expert_axis_size=args.expert_axis_size,
         seed=args.seed,
         width=args.width,
         steps=args.steps,
+        sequences_per_update=args.sequences_per_update,
         pivot_url=args.pivot_url,
         tag=args.tag,
         recipe=args.recipe,

@@ -104,9 +104,22 @@ def contamination(arm: Arm, leak_prefix: str) -> SftContamination | None:
     return SftContamination(leak_url=f"{leak_prefix}/{leak}.jsonl", leak_tokens=LEAK_TOKENS[leak])
 
 
-def platform_resources(platform: Platform, *, tpu_type: str, preemptible: bool, gpu_nodes: int) -> ResourceConfig:
+class GpuNode(StrEnum):
+    """GPU node shape for the CoreWeave runs."""
+
+    # Eight 80 GB GPUs per node.
+    H100 = "H100"
+    # Four GPUs per node with roughly twice an H100's memory each.
+    GB200 = "GB200"
+
+
+def platform_resources(
+    platform: Platform, *, tpu_type: str, preemptible: bool, gpu_nodes: int, gpu_node: GpuNode = GpuNode.H100
+) -> ResourceConfig:
     if platform == Platform.TPU:
         return ResourceConfig.with_tpu(tpu_type, zone="us-central2-b", preemptible=preemptible)
+    if gpu_node == GpuNode.GB200:
+        return ResourceConfig.with_gpu("GB200", count=4, cpu=120, ram="890g", disk="1t", replicas=gpu_nodes)
     return ResourceConfig.with_gpu("H100", count=8, cpu=32, ram="600g", disk="900g", replicas=gpu_nodes)
 
 
