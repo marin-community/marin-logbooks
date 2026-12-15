@@ -1,0 +1,145 @@
+[
+ {
+  "share": 0.2047,
+  "seed": 0,
+  "identity_pooled": true,
+  "block_rows": 4800,
+  "components": 180,
+  "pooled_children": 148,
+  "pooled_rows_drawn": 76,
+  "identity_rows_in_store": 303,
+  "identity_rows_drawn": 1,
+  "identity_rows_at": [
+   [
+    2485,
+    621
+   ]
+  ],
+  "heldout_identity_rows_drawn": [],
+  "replay_rows": 980
+ },
+ {
+  "share": 0.05,
+  "seed": 0,
+  "identity_pooled": true,
+  "block_rows": 4800,
+  "components": 108,
+  "pooled_children": 145,
+  "pooled_rows_drawn": 84,
+  "identity_rows_in_store": 303,
+  "identity_rows_drawn": 2,
+  "identity_rows_at": [
+   [
+    188,
+    47
+   ],
+   [
+    904,
+    226
+   ]
+  ],
+  "heldout_identity_rows_drawn": [],
+  "replay_rows": 234
+ },
+ {
+  "share": 0.1,
+  "seed": 0,
+  "identity_pooled": true,
+  "block_rows": 4800,
+  "components": 142,
+  "pooled_children": 146,
+  "pooled_rows_drawn": 82,
+  "identity_rows_in_store": 303,
+  "identity_rows_drawn": 3,
+  "identity_rows_at": [
+   [
+    1972,
+    493
+   ],
+   [
+    2862,
+    715
+   ],
+   [
+    3261,
+    815
+   ]
+  ],
+  "heldout_identity_rows_drawn": [],
+  "replay_rows": 484
+ },
+ {
+  "share": 0.4,
+  "seed": 0,
+  "identity_pooled": true,
+  "block_rows": 4800,
+  "components": 210,
+  "pooled_children": 150,
+  "pooled_rows_drawn": 60,
+  "identity_rows_in_store": 303,
+  "identity_rows_drawn": 4,
+  "identity_rows_at": [
+   [
+    831,
+    207
+   ],
+   [
+    2158,
+    539
+   ],
+   [
+    3697,
+    924
+   ],
+   [
+    3849,
+    962
+   ]
+  ],
+  "heldout_identity_rows_drawn": [],
+  "replay_rows": 1918
+ },
+ {
+  "share": 0.6,
+  "seed": 0,
+  "identity_pooled": true,
+  "block_rows": 4800,
+  "components": 217,
+  "pooled_children": 151,
+  "pooled_rows_drawn": 42,
+  "identity_rows_in_store": 303,
+  "identity_rows_drawn": 0,
+  "identity_rows_at": [],
+  "heldout_identity_rows_drawn": [],
+  "replay_rows": 2876
+ },
+ {
+  "share": 0.0,
+  "seed": 0,
+  "identity_pooled": true,
+  "block_rows": 4800,
+  "components": 74,
+  "pooled_children": 143,
+  "pooled_rows_drawn": 84,
+  "identity_rows_in_store": 303,
+  "identity_rows_drawn": 3,
+  "identity_rows_at": [
+   [
+    296,
+    74
+   ],
+   [
+    600,
+    150
+   ],
+   [
+    3666,
+    916
+   ]
+  ],
+  "heldout_identity_rows_drawn": [
+   600
+  ],
+  "replay_rows": 0
+ }
+]

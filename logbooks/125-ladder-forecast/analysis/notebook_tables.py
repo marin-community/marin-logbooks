@@ -38,14 +38,16 @@ RECIPES = {
     "S27": ("Muon-H banks, BF16 weights", "20%"),
 }
 
-# Three colour families for the figures. The shape carries whether the recipe changes a learning-rate multiplier.
+# Three colour families for the figures: the banks under Muon-H, the banks under Adam, and every other optimizer
+# change (Muon-H on all weights at a multiplier, Adam on all weights, RMSProp-style banks). The shape carries whether
+# the recipe changes a learning-rate multiplier.
 FAMILY = {
     "Muon-H banks, 1x": "Muon-H banks",
     "Muon-H banks at 10x-300x": "Muon-H banks",
     "Adam banks": "Adam banks",
     "Adam banks at 0.3x-10x": "Adam banks",
-    "Muon-H all weights, 3x-100x": "Whole-model change",
-    "Other": "Whole-model change",
+    "Muon-H all weights, 3x-100x": "Other optimizer change",
+    "Other": "Other optimizer change",
 }
 BASE_RATE_GROUPS = {"Muon-H banks, 1x", "Adam banks"}
 

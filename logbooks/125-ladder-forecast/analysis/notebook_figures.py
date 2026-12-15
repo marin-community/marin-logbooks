@@ -19,7 +19,7 @@ TEXT_SECONDARY = "#666666"
 GRID = "#e6e6e6"
 REFERENCE = "#9a9a9a"
 MUTED = "#b5b5ad"
-FAMILY_COLOR = {"Muon-H banks": "#257de0", "Adam banks": "#f47230", "Whole-model change": "#00b894"}
+FAMILY_COLOR = {"Muon-H banks": "#257de0", "Adam banks": "#f47230", "Other optimizer change": "#00b894"}
 # A second channel beside colour: whether the recipe changes a learning-rate multiplier.
 BASE_RATE_MARKER = "o"
 CHANGED_RATE_MARKER = "^"
@@ -173,7 +173,7 @@ def same_count_figure(tables: dict, out: Path) -> None:
     fig.subplots_adjust(left=0.07, right=0.985, top=0.73, bottom=0.11, wspace=0.07)
     title(
         fig,
-        "Same-count pilots forecast Snowball within 0.04, with nothing fitted on Snowball",
+        "Same-count pilots: mean absolute error 0.04 against Snowball, with nothing fitted on Snowball",
         "Loss after SFT / loss before, 21 Snowball recipes of 150 updates. Above the line = forecast too high.\n"
         "Forecast: power law in width over d512, d768 and d1024, read at 2560. One seed per rung.",
     )
@@ -186,7 +186,7 @@ def same_count_figure(tables: dict, out: Path) -> None:
         {
             "S27": (9, 0, "left"),
             "S23": (-9, 3, "right"),
-            "S14": (0, -11, "center"),
+            "S14": (6, 13, "left"),
             "S9": (-9, 3, "right"),
             "S24": (-9, -3, "right"),
             "S11": (9, -3, "left"),
@@ -202,8 +202,6 @@ def same_count_figure(tables: dict, out: Path) -> None:
             "S27": (9, 0, "left"),
             "S23": (9, 3, "left"),
             "S16": (9, -3, "left"),
-            "S19": (3, -11, "center"),
-            "S22": (-9, -4, "right"),
         },
     )
     axes[0].set_ylabel("Ladder forecast at width 2560")
@@ -235,7 +233,7 @@ def exact_row_forecast_figure(tables: dict, out: Path) -> None:
     mae = summary["exact_row_all_sets"]["mae"]
     title(
         fig,
-        f"Exact-row pilots forecast Snowball within {mae:.2f}, with nothing fitted on Snowball",
+        f"Exact-row pilots: mean absolute error {mae:.2f} against Snowball, with nothing fitted on Snowball",
         "Loss after SFT / loss before, 21 Snowball recipes of 150 updates. Above the line = forecast too high.\n"
         "Each rung reads its Snowball pilot's own 4,800 rows. "
         "Forecast: power law in width over three rungs, read at 2560.",
@@ -279,20 +277,22 @@ def exact_row_forecast_figure(tables: dict, out: Path) -> None:
 
 
 def identity_rows_figure(tables: dict, out: Path) -> None:
-    # S27 stores its weights in BF16 and learns nothing on identity-data at Snowball's pilot rate; it is left out.
-    rows = [r for r in tables["snowball_identity_rows"] if r["recipe"] != "S27"]
+    rows = tables["snowball_identity_rows"]
+    replay = {r["recipe"]: r["replay_share"] for r in tables["same_count"]["recipes"]}
     groups = {
         "Muon-H banks, 1x": ("Muon-H banks at 1x (S1 to S5)", FAMILY_COLOR["Muon-H banks"], -0.14),
         "Adam banks": ("Adam banks (S9 to S11)", FAMILY_COLOR["Adam banks"], 0.14),
     }
-    fig, ax = plt.subplots(figsize=(8.2, 5.3))
-    fig.subplots_adjust(left=0.09, right=0.98, top=0.78, bottom=0.13)
+    fig, ax = plt.subplots(figsize=(8.6, 5.7))
+    fig.subplots_adjust(left=0.085, right=0.98, top=0.75, bottom=0.12)
     title(
         fig,
         "At Snowball, identity-data loss follows the rows a pilot happened to draw",
-        "identity-data loss after a 150-update pilot / before. One point per Snowball pilot; 22 pilots, S27 left out.",
+        "identity-data loss after a 150-update pilot / before. One point per Snowball pilot, 23 pilots.\n"
+        "Labels give the recipe and its replay share. Pilots with the same number of rows end close together.",
     )
-    other = [r for r in rows if r["group"] not in groups]
+    # S27 stores its weights in BF16; it is drawn with the other recipes and labelled.
+    other = [r for r in rows if r["group"] not in groups or r["recipe"] == "S27"]
     for index, r in enumerate(other):
         x = r["identity_rows_drawn"] + (index % 5 - 2) * 0.035
         ax.scatter(
@@ -305,33 +305,31 @@ def identity_rows_figure(tables: dict, out: Path) -> None:
             linewidth=1.2,
             zorder=2,
         )
+        if r["recipe"] == "S27":
+            ax.annotate(
+                "S27 (BF16 weights)",
+                (x, r["identity_loss_ratio"]),
+                xytext=(-9, 0),
+                textcoords="offset points",
+                fontsize=8.3,
+                color=TEXT_SECONDARY,
+                ha="right",
+                va="center",
+            )
     label_offsets = {
-        ("S1", 0): (-10, 11, "right"),
-        ("S1", 2): (0, 10, "center"),
-        ("S2", 0): (9, -8, "left"),
+        ("S1", 0): (-9, 6, "right"),
+        ("S1", 2): (-9, 0, "right"),
+        ("S2", 0): (0, -12, "center"),
         ("S3", 0): (-9, 6, "right"),
-        ("S4", 0): (9, -8, "left"),
-        ("S5", 0): (0, 10, "center"),
-        ("S9", 0): (0, 10, "center"),
-        ("S9", 2): (0, -12, "center"),
-        ("S10", 0): (-9, -8, "right"),
-        ("S11", 0): (10, 4, "left"),
+        ("S4", 0): (9, -6, "left"),
+        ("S5", 0): (-9, 0, "right"),
+        ("S9", 0): (0, 11, "center"),
+        ("S9", 2): (9, -4, "left"),
+        ("S10", 0): (9, 0, "left"),
+        ("S11", 0): (9, 0, "left"),
     }
     for group, (_, color, dx) in groups.items():
-        members = [r for r in rows if r["group"] == group]
-        means = {}
-        for r in members:
-            means.setdefault(r["identity_rows_drawn"], []).append(r["identity_loss_ratio"])
-        xs = sorted(means)
-        ax.plot(
-            [x + dx for x in xs],
-            [sum(means[x]) / len(means[x]) for x in xs],
-            color=color,
-            linewidth=2,
-            alpha=0.55,
-            zorder=2,
-            solid_capstyle="round",
-        )
+        members = [r for r in rows if r["group"] == group and r["recipe"] != "S27"]
         seen: dict[int, int] = {}
         for r in members:
             n = r["identity_rows_drawn"]
@@ -348,7 +346,8 @@ def identity_rows_figure(tables: dict, out: Path) -> None:
                 zorder=3,
             )
             two_seeds = sum(1 for m in members if m["recipe"] == r["recipe"]) > 1
-            text = f"{r['recipe']} seed {r['pilot_seed']}" if two_seeds else r["recipe"]
+            name = f"{r['recipe']} seed {r['pilot_seed']}" if two_seeds else r["recipe"]
+            text = f"{name} ({replay[r['recipe']]})"
             ox, oy, align = label_offsets[(r["recipe"], r["pilot_seed"])]
             ax.annotate(
                 text,
@@ -375,13 +374,13 @@ def identity_rows_figure(tables: dict, out: Path) -> None:
             markersize=7,
             markerfacecolor=MUTED,
             markeredgecolor=SURFACE,
-            label="Other recipes (S14 to S25)",
+            label="Other recipes (S14 to S27, all at 20% replay)",
         )
     )
     fig.legend(
         handles=handles,
         loc="upper left",
-        bbox_to_anchor=(0.005, 0.885),
+        bbox_to_anchor=(0.005, 0.855),
         ncol=3,
         frameon=False,
         fontsize=9,
@@ -389,7 +388,7 @@ def identity_rows_figure(tables: dict, out: Path) -> None:
         labelcolor=TEXT_SECONDARY,
     )
     ax.set_xlim(-0.5, 3.5)
-    ax.set_ylim(0.2, 0.65)
+    ax.set_ylim(0.2, 0.72)
     ax.set_xticks([0, 1, 2, 3], ["none", "1 row", "2 rows", "3 rows"])
     ax.set_xlabel("identity-data rows among the pilot's 4,800 training rows")
     ax.set_ylabel("identity-data loss, after / before")
@@ -405,7 +404,7 @@ def row_count_figure(tables: dict, out: Path) -> None:
     fig.subplots_adjust(left=0.31, right=0.975, top=0.66, bottom=0.165)
     title(
         fig,
-        "Training on as many rows as a Snowball pilot closes most of the gap",
+        "Same-count pilots: mean error +0.03 on four recipes, against +0.17 for short pilots",
         "All SFT sets, identity-data included. Ladder forecast at width 2560, nothing fitted on Snowball.",
         subtitle_y=0.885,
     )
@@ -594,7 +593,7 @@ def exact_row_figure(tables: dict, out: Path) -> None:
 MOCHI_FAMILY_COLOR = {
     "Muon-H banks": FAMILY_COLOR["Muon-H banks"],
     "Adam banks": FAMILY_COLOR["Adam banks"],
-    "Larger share of the SFT budget": FAMILY_COLOR["Whole-model change"],
+    "Larger share of the SFT budget": FAMILY_COLOR["Other optimizer change"],
 }
 
 
