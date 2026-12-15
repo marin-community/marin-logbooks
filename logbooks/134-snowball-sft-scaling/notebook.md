@@ -2860,3 +2860,21 @@ observation-format reconstruction uses MiniSweAgent 2.1.0 and scores all
 agent settings remain unresolved. The launcher is
 `bash logbooks/134-snowball-sft-scaling/launch.sh phase2b-base`, Reno BATCH
 with one H100x8 slice, INTERNET egress and no deadline.
+
+The v1 root used 41aa04653af11351f04867b3e7ddd67ad1fa870b and failed in the
+stage-workdir init container before Python started. Iris normally fetches the
+workspace bundle from its internal controller, which the required Internet
+egress policy cannot reach. The v2 launcher asks Iris to run without a
+workspace bundle. The task checks out the exact published revision through
+public GitHub and starts the same evaluator. The benchmark inputs and
+resource allocation are unchanged.
+
+The v2 root used 799011fe91f41df1467a211d58b2aac96e6b747e. It reached Python,
+read the pinned Reno base and started vLLM. The live local health and models
+requests succeeded, and the native subprocess logs showed weights loaded and
+CUDA graph capture completed. The evaluation thread was blocked resolving
+the Finelog endpoint through Iris. The Internet-only task has no route to
+that controller. The v3 bootstrap unsets the controller address for the
+evaluation process while retaining the Iris task ID. The local vLLM server,
+compilation cache, CUDA graphs and experiment policy are unchanged. Startup,
+EOS and scoring receipts now use a run-specific prefix.
