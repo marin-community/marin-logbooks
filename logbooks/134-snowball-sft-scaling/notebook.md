@@ -2805,3 +2805,12 @@ All archive prefixes below are relative to `s3://marin-rno2a/marin/experiments/s
 | Phase 3 `HealthBench` (`base`, `pooled`, `deepswe`) | `5a369512fc` / `e7ebb91196` | `rdolmedo/aai-open@31f8d8475fda8559be711f5179efbbb3e3b3acb6` · source SHA `e99dd3c6372c10d6fcc5e385c5fae69d0dd40392dae56836ef9493ae324ecd2f` | `python logbooks/134-snowball-sft-scaling/phase3_health.py base` · `python logbooks/134-snowball-sft-scaling/phase3_health.py {pooled,deepswe} --size <N\|max> --eos-repaired` | `phase3-v1/evals-v1/healthbench/base/` · `phase3-v1/evals-eos-v1/healthbench/{pooled,deepswe}[-n<N\|max>]/` |
 | Phase 3 Canonical CPU Export & Live EOS Probe (`pooled-n31623`, `pooled-nmax`) | `f021e9a4b5` (PR #13427 `966b1baaf3` exporter) + `5a369512fc` (launchers) | `experiments/grug/moe_hero_ep/ops/export_cpu.py` | `python logbooks/134-snowball-sft-scaling/phase3_pooled_export.py {31623,max}` · `python logbooks/134-snowball-sft-scaling/phase3_pooled_probe.py {31623,max}` | `phase3-v1/exports/pooled/n{31623,max}/` |
 | Regional score snapshot & table renderers | HEAD (this commit) | — | `score_snapshot_20261214_v1.py`, `render_score_snapshot.py`, `tb2_base_rescore.py`, `pooled_export_followup.py`, `n1000_completion_evidence.py` | `/Users/benfeuer/Documents/experiments/human/134-ablations/` |
+
+
+### Private Hugging Face evaluation trace archives (`archive_traces_hf.py`, `122ad57118`)
+
+- **Phase 1 (29 archives — `n0` base, EOS `n1000..n94334`, full 89-task TB2 `n1000..n94334`, `analysis-eos-v1/`):**
+  - `hf://datasets/open-athena/sftscale134-phase1-eval-traces@63b8d0a7a234e6c9a89e6d18f09183cc74d01ffd` (private)
+- **Phase 3 (8 sealed archives — HealthBench `base`, `pooled-n{1000,3162,10000}`, `deepswe-n{1000,3162,max}`, IMO `deepswe-nmax`):**
+  - `hf://datasets/open-athena/sftscale134-phase3-eval-traces@f00b03d4b537189a3e331e82618bba2116216d88` (private)
+- **Phase 2 (planned upon seal):** `hf://datasets/open-athena/sftscale134-phase2-eval-traces` (private)
