@@ -121,7 +121,12 @@ def seal(traces: int, *, inspect_only: bool, repaired_runtime: str | None = None
         assigned = TRIALS * len(cohorts[benchmark])
         if repaired_runtime:
             pattern = f"sftscale134-n{traces}-eos-v1-{benchmark}-*/results/harbor_jobs/*/lock.json"
-            locks = list((records / pattern).glob())
+            # Exclude aborted v3 mismatched-hash run dir so n1000 seals against the authoritative v2/v4 archive.
+            locks = [
+                lock
+                for lock in (records / pattern).glob()
+                if "sftscale134-n1000-eos-v1-swe100-3495a699c3065f0798a770b22cd284e0" not in str(lock)
+            ]
             if locks:
                 result_root = locks[0].parent.parent.parent
         else:
