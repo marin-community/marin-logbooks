@@ -619,6 +619,41 @@ def _build_harnesses(
     return {PI_HARNESS: make_pi}
 
 
+def build_run_config(bench: str, model_cfg: Any) -> EvaluationRunConfig:
+    """Construct the validated RolloutEngine + Daytona EVAL declarative run config."""
+    spec = BENCHMARKS[bench]
+    deployment = ShellboxConfig(
+        order=(Backend.DAYTONA,),
+        options={Backend.DAYTONA: {"api_key_env": DAYTONA_EVAL_KEY_ENV, "image_build": "declarative"}},
+    )
+    return execution_config(
+        EvaluationRunConfig(
+            model=ModelIdentity(
+                name=model_cfg.name,
+                revision=model_cfg.identity or model_cfg.location,
+                tokenizer=model_cfg.tokenizer,
+                tokenizer_revision=model_cfg.tokenizer_revision or "",
+                context_window=CONTEXT,
+                serving={"cluster": "cw-rno2a", "max_model_len": str(CONTEXT)},
+            ),
+            max_tokens=PI_MAX_OUTPUT_TOKENS,
+            concurrency=spec.concurrency,
+            limits=RolloutLimits(
+                max_turns=None,
+                max_total_tokens=None,
+                model_turn_timeout=MODEL_TURN_TIMEOUT,
+                tool_turn_timeout=None,
+                total_turn_timeout=None,
+                verifier_timeout=None,
+                attempt_timeout=TERMINAL_BENCH_ATTEMPT_TIMEOUT if bench == "tb21" else 14_400,
+                cleanup_timeout=180,
+            ),
+            deployment=deployment,
+            pi_thinking_format=PiThinkingFormat.CHAT_TEMPLATE,
+        )
+    )
+
+
 def run_benchmark(bench: str, arm: str, size: str, *, wait_prepare: str | None) -> None:
     configure_coreweave_s3()
     spec = BENCHMARKS[bench]
@@ -636,31 +671,7 @@ def run_benchmark(bench: str, arm: str, size: str, *, wait_prepare: str | None) 
         logger.info("Already sealed: %s", seal_path)
         return
 
-    deployment = ShellboxConfig(
-        order=(Backend.DAYTONA,),
-        daytona={"api_key_env": DAYTONA_EVAL_KEY_ENV, "image_build": "declarative"},
-    )
-    run_cfg = execution_config(
-        EvaluationRunConfig(
-            model=ModelIdentity(
-                name=model_cfg.name,
-                revision=model_cfg.identity or model_cfg.location,
-                tokenizer=model_cfg.tokenizer,
-                tokenizer_revision=model_cfg.tokenizer_revision or "",
-                context_window=CONTEXT,
-                serving={"cluster": "cw-rno2a", "max_model_len": str(CONTEXT)},
-            ),
-            max_tokens=PI_MAX_OUTPUT_TOKENS,
-            concurrency=spec.concurrency,
-            limits=RolloutLimits(
-                model_turn_timeout=MODEL_TURN_TIMEOUT,
-                attempt_timeout=TERMINAL_BENCH_ATTEMPT_TIMEOUT if bench == "tb21" else 14_400,
-                cleanup_timeout=180,
-            ),
-            deployment=deployment,
-            pi_thinking_format=PiThinkingFormat.CHAT_TEMPLATE,
-        )
-    )
+    run_cfg = build_run_config(bench, model_cfg)
     tokenizer = load_tokenizer(model_cfg.tokenizer, revision=model_cfg.tokenizer_revision, trust_remote_code=False)
     probe_path = StoragePath(output_root) / "eos-probe.json"
 

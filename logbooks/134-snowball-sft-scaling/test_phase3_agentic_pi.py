@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 LANE = Path(__file__).parent
 if str(LANE) not in sys.path:
     sys.path.insert(0, str(LANE))
 
-from phase3_agentic import BENCHMARKS  # noqa: E402
+from phase3_agentic import BENCHMARKS, build_run_config  # noqa: E402
 from phase3_agentic_pi import (  # noqa: E402
     CAP_MARK,
     RESPONSE_CAP_MARK,
@@ -128,3 +129,17 @@ def test_full_task_sets_registered():
     assert BENCHMARKS["swebench-science"].trials == 4
     assert BENCHMARKS["paperbench"].expected_tasks == 20
     assert BENCHMARKS["paperbench"].trials == 3
+
+
+def test_build_run_config_validates_daytona_declarative():
+    dummy_model = SimpleNamespace(
+        name="sftscale134-phase3-deepswe-nmax",
+        identity="test-export-id",
+        location="s3://marin-rno2a/test",
+        tokenizer="marin-community/marin-tokenizer-tools",
+        tokenizer_revision="3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09",
+    )
+    for bench in BENCHMARKS:
+        cfg = build_run_config(bench, dummy_model)
+        assert cfg.deployment.options[cfg.deployment.order[0]]["image_build"] == "declarative"
+        assert cfg.model.context_window == 131_072
