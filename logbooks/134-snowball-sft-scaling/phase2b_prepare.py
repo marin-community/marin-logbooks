@@ -170,18 +170,14 @@ def render_shard(item: tuple[int, str], *, root: StoragePath, selected: dict[str
 
 
 def choose_corpus(receipts: list[dict]) -> dict[str, tuple[str, int]]:
-    rows = sorted((row for receipt in receipts for row in receipt["rows"]), key=lambda row: source_rank(row[0]))
-    tasks = set(list(dict.fromkeys(task for _, task, _ in rows))[:TASKS])
     ranked = [
         (int.from_bytes(source_rank(trajectory_id)) / 2**256, trajectory_id, task, length)
-        for trajectory_id, task, length in rows
-        if task in tasks
+        for receipt in receipts
+        for trajectory_id, task, length in receipt["rows"]
     ]
-    if len(tasks) != TASKS or len(ranked) < ROWS:
-        raise ValueError(f"Only {len(tasks)} tasks and {len(ranked)} candidates fit the reconstructed corpus")
 
     def pick(length_weight: float) -> dict[str, tuple[str, int]]:
-        ordered = sorted(ranked, key=lambda row: row[0] - length_weight * row[3] / SOURCE_LENGTH_LIMIT)
+        ordered = sorted(ranked, key=lambda row: (row[0] - length_weight * row[3] / SOURCE_LENGTH_LIMIT, row[1]))
         representatives = {}
         for _, trajectory_id, task, length in ordered:
             representatives.setdefault(task, (trajectory_id, length))
@@ -194,9 +190,8 @@ def choose_corpus(receipts: list[dict]) -> dict[str, tuple[str, int]]:
                 break
         return selected
 
-    # Hold the hash-selected tasks fixed. Among their eligible rows, adjust the
-    # length weight toward the published token dose while retaining hash order as
-    # a tie breaker and a source of variation at every length.
+    # Adjust the hash ranking for both tasks and repeats to match the published
+    # token dose while retaining deterministic variation within each length.
     best = pick(0.0)
     difference = sum(length for _, length in best.values()) - TARGET_TOKENS
     low, high = (0.0, 16.0) if difference < 0 else (-16.0, 0.0)
@@ -212,6 +207,9 @@ def choose_corpus(receipts: list[dict]) -> dict[str, tuple[str, int]]:
             low = weight
         else:
             high = weight
+    tasks = {task for task, _ in best.values()}
+    if len(tasks) != TASKS or len(best) != ROWS:
+        raise ValueError(f"Only {len(tasks)} tasks and {len(best)} rows fit the reconstructed corpus")
     return best
 
 

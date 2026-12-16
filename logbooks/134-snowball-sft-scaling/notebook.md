@@ -3048,3 +3048,11 @@ It adjusts the hash ranking by trajectory length within those tasks to
 match the published token dose at 9,229 rows. The v2 selected documents
 and token cache use new paths, and completed v1 candidate-shard receipts
 are reused. The 760-update schedule and evaluation protocol are unchanged.
+
+The complete set of 44 candidate receipts put the hash-only draft at
+269.3M tokens. The fixed draft task list could reach 303.5M. The final v2
+selector applies the length weight to both task and repeat selection so
+it can reach 319M. It still enforces 7,005 tasks, 9,229 resolved rows and
+the same exclusions. The difference in selection is intentional because
+the October manifest is unavailable. The v1 preparation was stopped
+after all 44 reusable candidate receipts had committed.
