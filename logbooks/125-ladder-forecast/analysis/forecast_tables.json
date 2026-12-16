@@ -2937,6 +2937,782 @@
    }
   ]
  },
+ "verdict": {
+  "decision_metrics": {
+   "snowball exact-row, all SFT sets, 20 kept": {
+    "n": 20,
+    "mae": 0.037787441396055346,
+    "guess_mae": 0.06291580618111688,
+    "forecast_closer_on": 15,
+    "mae_gain": 0.02512836478506153,
+    "mae_gain_ci95": [
+     0.0028631316908209804,
+     0.04658242675709111
+    ],
+    "share_boot_gain_positive": 0.9865,
+    "rho": 0.8210526315789473,
+    "competitive": 12,
+    "auc_competitive": 0.9375,
+    "pick": "S23",
+    "pick_measured": 0.5502024968396422,
+    "best": "S24",
+    "best_measured": 0.5309256055363322,
+    "regret": 0.019276891303310006,
+    "pick_measured_rank": 7,
+    "top3_forecast": [
+     "S23",
+     "S18",
+     "S15"
+    ],
+    "top3_measured": [
+     "S24",
+     "S18",
+     "S9"
+    ],
+    "top5_overlap": 3,
+    "top5_kept_by_best_half": 4,
+    "worst_third_caught": 6,
+    "third": 6,
+    "below_cut_forecast_and_measured": 9,
+    "forecast_below_cut": 10
+   },
+   "snowball exact-row, all SFT sets, all 21": {
+    "n": 21,
+    "mae": 0.04756103885988806,
+    "guess_mae": 0.0723888759109506,
+    "forecast_closer_on": 14,
+    "mae_gain": 0.024827837051062535,
+    "mae_gain_ci95": [
+     0.004401903857254767,
+     0.04418813813631094
+    ],
+    "share_boot_gain_positive": 0.99115,
+    "rho": 0.8454545454545455,
+    "competitive": 12,
+    "auc_competitive": 0.9444444444444444,
+    "pick": "S23",
+    "pick_measured": 0.5502024968396422,
+    "best": "S24",
+    "best_measured": 0.5309256055363322,
+    "regret": 0.019276891303310006,
+    "pick_measured_rank": 7,
+    "top3_forecast": [
+     "S23",
+     "S18",
+     "S15"
+    ],
+    "top3_measured": [
+     "S24",
+     "S18",
+     "S9"
+    ],
+    "top5_overlap": 3,
+    "top5_kept_by_best_half": 4,
+    "worst_third_caught": 7,
+    "third": 7,
+    "below_cut_forecast_and_measured": 9,
+    "forecast_below_cut": 10
+   },
+   "snowball exact-row, without identity-data, 20 kept": {
+    "n": 20,
+    "mae": 0.03979465122159486,
+    "guess_mae": 0.05090920551357234,
+    "forecast_closer_on": 14,
+    "mae_gain": 0.011114554291977486,
+    "mae_gain_ci95": [
+     -0.018023251171109225,
+     0.03495696253074478
+    ],
+    "share_boot_gain_positive": 0.7984,
+    "rho": 0.8045112781954886,
+    "competitive": 9,
+    "auc_competitive": 0.9090909090909091,
+    "pick": "S23",
+    "pick_measured": 0.7439431815908499,
+    "best": "S18",
+    "best_measured": 0.7000350404133051,
+    "regret": 0.043908141177544824,
+    "pick_measured_rank": 9,
+    "top3_forecast": [
+     "S23",
+     "S18",
+     "S15"
+    ],
+    "top3_measured": [
+     "S18",
+     "S11",
+     "S22"
+    ],
+    "top5_overlap": 3,
+    "top5_kept_by_best_half": 5,
+    "worst_third_caught": 5,
+    "third": 6,
+    "below_cut_forecast_and_measured": 9,
+    "forecast_below_cut": 14
+   },
+   "snowball 32-row update, all SFT sets, 10 kept": {
+    "n": 10,
+    "mae": 0.03276699150206689,
+    "guess_mae": 0.06749129183060475,
+    "forecast_closer_on": 8,
+    "mae_gain": 0.03472430032853786,
+    "mae_gain_ci95": [
+     0.01343380408776875,
+     0.05631737568916987
+    ],
+    "share_boot_gain_positive": 0.9994,
+    "rho": 0.8787878787878788,
+    "competitive": 6,
+    "auc_competitive": 0.9583333333333334,
+    "pick": "S22",
+    "pick_measured": 0.5453645822086136,
+    "best": "S24",
+    "best_measured": 0.5309256055363322,
+    "regret": 0.014438976672281445,
+    "pick_measured_rank": 4,
+    "top3_forecast": [
+     "S22",
+     "S9",
+     "S24"
+    ],
+    "top3_measured": [
+     "S24",
+     "S9",
+     "S10"
+    ],
+    "top5_overlap": 5,
+    "top5_kept_by_best_half": 5,
+    "worst_third_caught": 3,
+    "third": 3,
+    "below_cut_forecast_and_measured": 5,
+    "forecast_below_cut": 6
+   },
+   "same 10 with 4-row updates": {
+    "n": 10,
+    "mae": 0.048540665498970355,
+    "guess_mae": 0.06901277660727728,
+    "forecast_closer_on": 6,
+    "mae_gain": 0.020472111108306927,
+    "mae_gain_ci95": [
+     -0.01827536551283195,
+     0.058778080509228836
+    ],
+    "share_boot_gain_positive": 0.8509,
+    "rho": 0.6484848484848483,
+    "competitive": 6,
+    "auc_competitive": 0.875,
+    "pick": "S23",
+    "pick_measured": 0.5502024968396422,
+    "best": "S24",
+    "best_measured": 0.5309256055363322,
+    "regret": 0.019276891303310006,
+    "pick_measured_rank": 5,
+    "top3_forecast": [
+     "S23",
+     "S22",
+     "S24"
+    ],
+    "top3_measured": [
+     "S24",
+     "S9",
+     "S10"
+    ],
+    "top5_overlap": 4,
+    "top5_kept_by_best_half": 4,
+    "worst_third_caught": 3,
+    "third": 3,
+    "below_cut_forecast_and_measured": 4,
+    "forecast_below_cut": 5
+   },
+   "families": [
+    {
+     "group": "Muon-H banks, 1x",
+     "measured": 0.709234429065744,
+     "forecast": 0.73123192073829,
+     "n": 5
+    },
+    {
+     "group": "Adam banks",
+     "measured": 0.5727802159430109,
+     "forecast": 0.6276791772748418,
+     "n": 3
+    },
+    {
+     "group": "Adam banks at 0.3x-10x",
+     "measured": 0.583549596309112,
+     "forecast": 0.5861541111616962,
+     "n": 3
+    },
+    {
+     "group": "Muon-H banks at 10x-300x",
+     "measured": 0.5640902243889739,
+     "forecast": 0.5598027088562535,
+     "n": 3
+    },
+    {
+     "group": "Muon-H all weights, 3x-100x",
+     "measured": 0.5719217610348879,
+     "forecast": 0.5433360738343406,
+     "n": 4
+    },
+    {
+     "group": "Other",
+     "measured": 0.5553855182390313,
+     "forecast": 0.577261985245398,
+     "n": 2
+    }
+   ],
+   "family_rho": 0.7142857142857143,
+   "snowball_rung_subsets": {
+    "all": {
+     "n": 22,
+     "bias": 0.012376036829576444,
+     "mae": 0.03768073239288319
+    },
+    "narrow2": {
+     "n": 22,
+     "bias": 0.01087717894594724,
+     "mae": 0.05236694845003085
+    },
+    "wide2": {
+     "n": 22,
+     "bias": 0.024911385989961742,
+     "mae": 0.04737469903490372
+    },
+    "widest_alone": {
+     "n": 22,
+     "bias": 0.11054741641685407,
+     "mae": 0.11054741641685407
+    }
+   },
+   "snowball_narrow_vs_wide_swing": {
+    "median": 0.024570172461653772,
+    "max": 0.614555978573327
+   }
+  },
+  "set_decomposition": {
+   "Mochi, six pilots": {
+    "recipes": [
+     "M2",
+     "M3",
+     "M4",
+     "M5",
+     "M7",
+     "M8"
+    ],
+    "weighted_ratio": {
+     "M2": 0.5760120735459408,
+     "M3": 0.562610497450899,
+     "M4": 0.564689907819874,
+     "M5": 0.6276795305629839,
+     "M7": 0.5898457264643888,
+     "M8": 0.5812967265174007
+    },
+    "variance_share": {
+     "pooled small sources": 0.008131624765104291,
+     "agenttrove": 0.007349772730742469,
+     "identity-data": 0.0025767480376322044,
+     "interactive agent": 0.5823153932584781,
+     "competitive coding": 0.02503307940266094,
+     "finance": 0.23237877918204822,
+     "Lean proofs": 0.02932480356110741,
+     "math": 0.02564591596151078,
+     "code (zh)": 0.011017413787474476,
+     "STEM (ja)": 0.04318076578399416,
+     "science": 0.03304570352924689
+    },
+    "range": {
+     "pooled small sources": 0.07218393981277837,
+     "agenttrove": 0.11447157861453572,
+     "identity-data": 0.0836903359400687,
+     "interactive agent": 0.3209547784008968,
+     "competitive coding": 0.020180022836086775,
+     "finance": 0.2803371194364818,
+     "Lean proofs": 0.0645531811489587,
+     "math": 0.024271164874419382,
+     "code (zh)": 0.02078423704304544,
+     "STEM (ja)": 0.025536667090230725,
+     "science": 0.02395731530151357
+    },
+    "sd": {
+     "pooled small sources": 0.026560056274470032,
+     "agenttrove": 0.0419833007871649,
+     "identity-data": 0.02891486061014442,
+     "interactive agent": 0.11256737369157832,
+     "competitive coding": 0.006843151213910762,
+     "finance": 0.09889750555478091,
+     "Lean proofs": 0.020081621964184768,
+     "math": 0.007755469952105436,
+     "code (zh)": 0.007790842266956766,
+     "STEM (ja)": 0.008941552920380558,
+     "science": 0.008215885182640518
+    },
+    "share": {
+     "pooled small sources": 0.04459086655552463,
+     "agenttrove": 0.027826643885975784,
+     "identity-data": 0.27248400379249593,
+     "interactive agent": 0.12588019035743708,
+     "competitive coding": 0.09067281347678516,
+     "finance": 0.055758944612479454,
+     "Lean proofs": 0.040542532901033546,
+     "math": 0.08776695800272726,
+     "code (zh)": 0.04807403248376811,
+     "STEM (ja)": 0.11746026309129985,
+     "science": 0.08894275084047336
+    },
+    "groups": {
+     "repeat": 0.8146941724405263,
+     "identity": 0.0025767480376322044,
+     "rest": 0.18272907952184142
+    }
+   },
+   "Snowball, pilots with per-set scores (ten source sets, equal tokens)": {
+    "recipes": [
+     "S1:2",
+     "S9:0",
+     "S9:2",
+     "S10:0",
+     "S11:0",
+     "S17:2",
+     "S18:2",
+     "S19:2",
+     "S20:2",
+     "S21:2",
+     "S22:2",
+     "S23:2",
+     "S25:2"
+    ],
+    "weighted_ratio": {
+     "S1:2": 0.7130943629830674,
+     "S9:0": 0.5571496809078348,
+     "S9:2": 0.5411602592944166,
+     "S10:0": 0.5585247258509694,
+     "S11:0": 0.6564886612195665,
+     "S17:2": 0.5891746225725129,
+     "S18:2": 0.5484584616893863,
+     "S19:2": 0.5998350381022883,
+     "S20:2": 0.6453058077090087,
+     "S21:2": 0.5775756328081278,
+     "S22:2": 0.5603802456265514,
+     "S23:2": 0.5651703478725602,
+     "S25:2": 0.5948859154632137
+    },
+    "variance_share": {
+     "agenttrove": 0.01969258808708502,
+     "identity-data": 0.6544608361122483,
+     "interactive agent": 0.10015134166682936,
+     "competitive coding": 0.005601922860192434,
+     "finance": 0.150539767996859,
+     "Lean proofs": 0.02771427766266057,
+     "math": 0.007687298513226268,
+     "code (zh)": -0.00028506410910362427,
+     "STEM (ja)": 0.019838330943161637,
+     "science": 0.014598700266841952
+    },
+    "range": {
+     "agenttrove": 0.15185502285476626,
+     "identity-data": 0.324275495705369,
+     "interactive agent": 0.2836105251481896,
+     "competitive coding": 0.08708920199887293,
+     "finance": 0.5527970677933806,
+     "Lean proofs": 0.200585802588102,
+     "math": 0.06553614072853042,
+     "code (zh)": 0.23090218094447013,
+     "STEM (ja)": 0.12359220089516254,
+     "science": 0.09336861861733525
+    },
+    "sd": {
+     "agenttrove": 0.0444465211405339,
+     "identity-data": 0.08751141578380517,
+     "interactive agent": 0.0752931453613937,
+     "competitive coding": 0.02728267782518406,
+     "finance": 0.16154236630445992,
+     "Lean proofs": 0.0508076222116722,
+     "math": 0.021443724360412277,
+     "code (zh)": 0.06447060478091796,
+     "STEM (ja)": 0.03576835592567921,
+     "science": 0.028332210704933816
+    },
+    "share": {
+     "agenttrove": 0.04542774724696271,
+     "identity-data": 0.40959720379845455,
+     "interactive agent": 0.10061482744825553,
+     "competitive coding": 0.07576906070368265,
+     "finance": 0.06734676689196303,
+     "Lean proofs": 0.03268902785673678,
+     "math": 0.0658518097403828,
+     "code (zh)": 0.03827932537426568,
+     "STEM (ja)": 0.08680226559703536,
+     "science": 0.07762196534226096
+    },
+    "groups": {
+     "repeat": 0.25069110966368835,
+     "identity": 0.6544608361122483,
+     "rest": 0.09484805422406425
+    }
+   },
+   "snowball_per_set_skill": {
+    "pilots": [
+     "S1:2",
+     "S9:0",
+     "S9:2",
+     "S10:0",
+     "S11:0",
+     "S17:2",
+     "S18:2",
+     "S19:2",
+     "S20:2",
+     "S21:2",
+     "S22:2",
+     "S23:2",
+     "S25:2"
+    ],
+    "sets": {
+     "agenttrove": {
+      "forecast_mae": 0.046081653679918594,
+      "guess_mae": 0.03933401127906,
+      "bias": -0.04137465728859023,
+      "range": 0.15185502285476626,
+      "rho": 0.5604395604395606
+     },
+     "identity-data": {
+      "forecast_mae": 0.07349030546359708,
+      "guess_mae": 0.07117580487219405,
+      "bias": 0.02259581926023644,
+      "range": 0.324275495705369,
+      "rho": 0.5659340659340659
+     },
+     "interactive agent": {
+      "forecast_mae": 0.04348387663242062,
+      "guess_mae": 0.06210020257670818,
+      "bias": -0.037004457287042644,
+      "range": 0.2836105251481896,
+      "rho": 0.8571428571428571
+     },
+     "competitive coding": {
+      "forecast_mae": 0.04729680260280068,
+      "guess_mae": 0.024271731748134504,
+      "bias": -0.04729680260280068,
+      "range": 0.08708920199887293,
+      "rho": 0.23076923076923078
+     },
+     "finance": {
+      "forecast_mae": 0.0748208461210237,
+      "guess_mae": 0.13517642702749202,
+      "bias": 0.03413117006394543,
+      "range": 0.5527970677933806,
+      "rho": 0.967032967032967
+     },
+     "Lean proofs": {
+      "forecast_mae": 0.08436348112192454,
+      "guess_mae": 0.03763278876678357,
+      "bias": -0.08436348112192454,
+      "range": 0.200585802588102,
+      "rho": 0.7637362637362637
+     },
+     "math": {
+      "forecast_mae": 0.049822150475792276,
+      "guess_mae": 0.020045192671358694,
+      "bias": -0.049822150475792276,
+      "range": 0.06553614072853042,
+      "rho": 0.34065934065934067
+     },
+     "code (zh)": {
+      "forecast_mae": 0.09943758250715214,
+      "guess_mae": 0.04968243373647186,
+      "bias": -0.09943758250715214,
+      "range": 0.23090218094447013,
+      "rho": 0.22527472527472525
+     },
+     "STEM (ja)": {
+      "forecast_mae": 0.05300463264626915,
+      "guess_mae": 0.030592440987917476,
+      "bias": -0.05300463264626915,
+      "range": 0.12359220089516254,
+      "rho": 0.41208791208791207
+     },
+     "science": {
+      "forecast_mae": 0.027181047677723686,
+      "guess_mae": 0.025480182924056287,
+      "bias": -0.021974478777080038,
+      "range": 0.09336861861733525,
+      "rho": 0.4450549450549451
+     }
+    },
+    "seven other sources": {
+     "forecast_mae": 0.051166549689233544,
+     "guess_mae": 0.028515407907222793,
+     "range": 0.10687012095599424,
+     "bias": -0.051166549689233544
+    },
+    "finance + interactive agent": {
+     "forecast_mae": 0.030038035265023074,
+     "guess_mae": 0.08847510657600156,
+     "range": 0.3915449812909303,
+     "bias": -0.00848154089214038
+    },
+    "identity-data": {
+     "forecast_mae": 0.07349030546359708,
+     "guess_mae": 0.07117580487219405,
+     "range": 0.324275495705369,
+     "bias": 0.02259581926023644
+    }
+   }
+  },
+  "overlap_net_of_padding": {
+   "pooled small sources": {
+    "raw": 0.2157,
+    "padding": 0.0231,
+    "net": 0.1972,
+    "other": 0.1081
+   },
+   "agenttrove": {
+    "raw": 0.2254,
+    "padding": 0.0553,
+    "net": 0.1801,
+    "other": 0.1131
+   },
+   "identity-data": {
+    "raw": 0.0341,
+    "padding": 0.011,
+    "net": 0.0234,
+    "other": 0.0
+   },
+   "interactive agent": {
+    "raw": 0.6328,
+    "padding": 0.0065,
+    "net": 0.6304,
+    "other": 0.006
+   },
+   "competitive coding": {
+    "raw": 0.1121,
+    "padding": 0.111,
+    "net": 0.0013,
+    "other": 0.1108
+   },
+   "finance": {
+    "raw": 0.5773,
+    "padding": 0.0274,
+    "net": 0.5654,
+    "other": 0.0272
+   },
+   "Lean proofs": {
+    "raw": 0.0312,
+    "padding": 0.0253,
+    "net": 0.006,
+    "other": 0.0257
+   },
+   "math": {
+    "raw": 0.0456,
+    "padding": 0.0388,
+    "net": 0.0071,
+    "other": 0.0385
+   },
+   "code (zh)": {
+    "raw": 0.0242,
+    "padding": 0.0241,
+    "net": 0.0001,
+    "other": 0.0238
+   },
+   "STEM (ja)": {
+    "raw": 0.0102,
+    "padding": 0.0102,
+    "net": 0.0,
+    "other": 0.0096
+   },
+   "science": {
+    "raw": 0.118,
+    "padding": 0.118,
+    "net": 0.0,
+    "other": 0.1178
+   }
+  },
+  "repeats": [
+   {
+    "set": "finance",
+    "train_rows_in_pilot": 997,
+    "train_rows_used": 120,
+    "heldout_rows": 8,
+    "share_of_windows_found_by_rows": {
+     "1": 0.1005,
+     "2": 0.1112,
+     "4": 0.1374,
+     "8": 0.1633,
+     "16": 0.2218,
+     "32": 0.3272,
+     "64": 0.4302,
+     "120": 0.5773
+    },
+    "share_of_tokens_repeated": 0.6556,
+    "runs": 2318,
+    "median_run_tokens": 135,
+    "longest_run_tokens": 30129,
+    "share_of_repeated_tokens_in_runs_of_at_least": {
+     "256": 0.8396,
+     "1024": 0.6956,
+     "4096": 0.6517,
+     "16384": 0.5169
+    },
+    "rows_holding_a_repeated_window": {
+     "median": 2.0,
+     "quartiles": [
+      1.0,
+      7.0
+     ],
+     "share_in_one_row": 0.3745,
+     "share_in_at_least_half_the_rows": 0.1475
+    },
+    "longest_run_opening": " about **10\u202f%** year\u2011over\u2011year.<|eot_id|> <|end_of_text|><|begin_of_text|><|start_header_id|>system<|end_header_id|>Reasoning: /think<|eot_id|><|start_header_id|>system<|end_header_id|>\n<|eot_id|>\n<|start_header_id|>user<|end_header_id|>\nYou are given a financial text extracted from 10-K or 10-Q files and a question written by domain experts. Your task is to answer the question based only on the p",
+    "padding_share_of_tokens": 0.0274,
+    "share_of_scored_tokens_repeated": 0.6459,
+    "share_of_windows_found_by_rows_net_of_padding": {
+     "1": 0.0751,
+     "2": 0.0861,
+     "4": 0.1131,
+     "8": 0.1397,
+     "16": 0.1998,
+     "32": 0.3082,
+     "64": 0.4141,
+     "120": 0.5654
+    }
+   },
+   {
+    "set": "interactive agent",
+    "train_rows_in_pilot": 141,
+    "train_rows_used": 120,
+    "heldout_rows": 8,
+    "share_of_windows_found_by_rows": {
+     "1": 0.0577,
+     "2": 0.1104,
+     "4": 0.1983,
+     "8": 0.2974,
+     "16": 0.4394,
+     "32": 0.547,
+     "64": 0.6198,
+     "120": 0.6328
+    },
+    "share_of_tokens_repeated": 0.6475,
+    "runs": 481,
+    "median_run_tokens": 2998,
+    "longest_run_tokens": 4700,
+    "share_of_repeated_tokens_in_runs_of_at_least": {
+     "256": 0.9975,
+     "1024": 0.9975,
+     "4096": 0.0603,
+     "16384": 0.0
+    },
+    "rows_holding_a_repeated_window": {
+     "median": 9.0,
+     "quartiles": [
+      5.0,
+      14.0
+     ],
+     "share_in_one_row": 0.019,
+     "share_in_at_least_half_the_rows": 0.0395
+    },
+    "longest_run_opening": " the user.<|end_think|>YOU ARE BEING TRANSFERRED TO A HUMAN AGENT. PLEASE WAIT.<|eot_id|> <|end_of_text|><|begin_of_text|><|start_header_id|>system<|end_header_id|>Reasoning: /think\n### Tools\n\nYou may call one or more functions to assist with the user query.\nYou are provided with function signatures within <tools> </tools> tags:\n\n<tools>\n{\"function\": {\"description\": \"Verify client identity using e",
+    "padding_share_of_tokens": 0.0065,
+    "share_of_scored_tokens_repeated": 0.6452,
+    "share_of_windows_found_by_rows_net_of_padding": {
+     "1": 0.0516,
+     "2": 0.1046,
+     "4": 0.1931,
+     "8": 0.2928,
+     "16": 0.4357,
+     "32": 0.544,
+     "64": 0.6173,
+     "120": 0.6304
+    }
+   },
+   {
+    "set": "math",
+    "train_rows_in_pilot": 5197,
+    "train_rows_used": 120,
+    "heldout_rows": 8,
+    "share_of_windows_found_by_rows": {
+     "1": 0.0451,
+     "2": 0.0452,
+     "4": 0.0454,
+     "8": 0.0454,
+     "16": 0.0454,
+     "32": 0.0455,
+     "64": 0.0455,
+     "120": 0.0456
+    },
+    "share_of_tokens_repeated": 0.0489,
+    "runs": 108,
+    "median_run_tokens": 221,
+    "longest_run_tokens": 17289,
+    "share_of_repeated_tokens_in_runs_of_at_least": {
+     "256": 0.7913,
+     "1024": 0.7913,
+     "4096": 0.7913,
+     "16384": 0.1687
+    },
+    "rows_holding_a_repeated_window": {
+     "median": 120.0,
+     "quartiles": [
+      120.0,
+      120.0
+     ],
+     "share_in_one_row": 0.002,
+     "share_in_at_least_half_the_rows": 0.988
+    },
+    "longest_run_opening": "}\\).<|eot_id|> <|end_of_text|>!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
+    "padding_share_of_tokens": 0.0388,
+    "share_of_scored_tokens_repeated": 0.0106,
+    "share_of_windows_found_by_rows_net_of_padding": {
+     "1": 0.0066,
+     "2": 0.0067,
+     "4": 0.0069,
+     "8": 0.0069,
+     "16": 0.0069,
+     "32": 0.007,
+     "64": 0.007,
+     "120": 0.0071
+    }
+   }
+  ],
+  "snowball_seed_pairs": {
+   "S1": [
+    0.687,
+    0.7
+   ],
+   "S9": [
+    0.542,
+    0.528
+   ]
+  },
+  "snowball_competitive": {
+   "n": 12,
+   "measured_min": 0.531,
+   "measured_max": 0.584,
+   "measured_mean": 0.555,
+   "others_n": 8,
+   "others_min": 0.625,
+   "others_max": 0.746,
+   "within_forecast_mae": 0.045,
+   "within_guess_mae": 0.018,
+   "within_rho": 0.4,
+   "mean_all_20": 0.605
+  },
+  "identical_update_without_identity": {
+   "mae": 0.02,
+   "guess_mae": 0.057,
+   "closer_on": 9,
+   "n": 10,
+   "gain_ci95": [
+    0.012,
+    0.063
+   ]
+  },
+  "costs": {
+   "snowball_pilot_h100_hours": 160,
+   "snowflake_ladder_h100_hours": 32,
+   "mochi_pilot_gb200_hours": 1022,
+   "mochiko_ladder_h100_hours": 300
+  }
+ },
  "snowball_identity_rows": [
   {
    "recipe": "S1",

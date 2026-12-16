@@ -7,8 +7,9 @@ Inputs are the outputs of the refit scripts under ``scratch_lf125_analysis/``:
 ``debug_ex_all.py`` (Snowflake same-count pilots), ``pilot_rows/debug_sb.py`` (Snowflake exact-row pilots),
 ``pilot_rows/gen_identity.py`` (identity-data rows each Snowball pilot drew), ``v3_fit.py`` (Mochiko short pilots),
 ``pilot_rows/debug_sb.py`` in its ``xu`` mode (identical-update pilots, tabulated per recipe),
-``pilot_rows/mk262_fit.py`` (Mochiko exact-row pilots) and ``pilot_rows/heldout_overlap.py`` (held-out text that
-repeats training rows).
+``pilot_rows/mk262_fit.py`` (Mochiko exact-row pilots), ``pilot_rows/heldout_overlap.py`` and
+``pilot_rows/heldout_repeats.py`` (held-out text that repeats training rows), and ``pilot_rows/decision_metrics.py``
+and ``pilot_rows/set_decomposition.py`` (the verdict's screening metrics and per-set decomposition).
 The output holds one record per recipe for each design, plus the summary statistics the notebook quotes, so the
 figures can be redrawn without the score files.
 """
@@ -340,6 +341,7 @@ def main() -> None:
     parser.add_argument("--identical-update", type=Path, required=True, help="xu_rows.json")
     parser.add_argument("--mochi-exact-row", type=Path, required=True, help="output of mk262_fit.py")
     parser.add_argument("--heldout-overlap", type=Path, required=True, help="heldout_overlap.json")
+    parser.add_argument("--verdict", type=Path, required=True, help="decision metrics and per-set decomposition")
     parser.add_argument("--exact-row-runs-scored", type=int, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -375,6 +377,7 @@ def main() -> None:
         "mochi_short_pilots": mochi_rows(mochi),
         "mochi_exact_row": mochi_exact_row(json.loads(args.mochi_exact_row.read_text())),
         "mochi_heldout_overlap": json.loads(args.heldout_overlap.read_text()),
+        "verdict": json.loads(args.verdict.read_text()),
         "snowball_identity_rows": [
             {
                 "recipe": d["rid"],

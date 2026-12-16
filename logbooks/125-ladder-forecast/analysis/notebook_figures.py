@@ -1026,19 +1026,15 @@ MOCHI_OVERLAP_LABELS = {
 
 def mochi_heldout_overlap_figure(tables: dict, out: Path) -> None:
     data = tables["mochi_exact_row"]
-    overlap = {
-        row["set"]: row["share_in_same_source_rows"]
-        for row in tables["mochi_heldout_overlap"]["heldout"]
-        if row["ngram"] == 64
-    }
+    overlap = {name: row["net"] for name, row in tables["verdict"]["overlap_net_of_padding"].items()}
     fig, axes = plt.subplots(1, 2, figsize=(10.4, 5.6), sharey=True)
     fig.subplots_adjust(left=0.08, right=0.985, top=0.78, bottom=0.12, wspace=0.07)
     title(
         fig,
         "Where held-out text repeats training rows, the Mochi forecast reads too high",
-        "One dot per held-out set. Across: share of the set's 64-token windows that also occur in 120 sampled"
-        " training rows\nof the same source, from the pilot's 32,000. Up: forecast minus Mochi measured, loss after"
-        " SFT / loss before.",
+        "One dot per held-out set. Across: share of the set's 64-token windows, padding removed, that also occur"
+        " in 120 sampled\ntraining rows of the same source, from the pilot's 32,000. Up: forecast minus Mochi"
+        " measured, loss after SFT / loss before.",
     )
     for ax, r in zip(axes, data["recipes"], strict=True):
         color = MOCHI_RECIPE_COLOR[r["recipe"]]
@@ -1072,6 +1068,128 @@ def mochi_heldout_overlap_figure(tables: dict, out: Path) -> None:
     plt.close(fig)
 
 
+SET_KIND_COLOR = {"repeat": FAMILY_COLOR["Adam banks"], "identity": FAMILY_COLOR["Muon-H banks"], "other": MUTED}
+SET_KIND_NAME = {
+    "repeat": "held-out text mostly repeats training rows",
+    "identity": "identity-data",
+    "other": "other sets",
+}
+REPEATING_SETS = ("finance", "interactive agent")
+
+
+def set_kind(name: str) -> str:
+    if name in REPEATING_SETS:
+        return "repeat"
+    return "identity" if name == "identity-data" else "other"
+
+
+def variance_by_set_figure(tables: dict, out: Path) -> None:
+    decomposition = tables["verdict"]["set_decomposition"]
+    panels = (
+        (
+            "Snowball: 13 pilots, ten source sets",
+            decomposition["Snowball, pilots with per-set scores (ten source sets, equal tokens)"],
+        ),
+        ("Mochi: six pilots, 11 sets", decomposition["Mochi, six pilots"]),
+    )
+    fig, axes = plt.subplots(1, 2, figsize=(10.4, 5.4))
+    fig.subplots_adjust(left=0.15, right=0.975, top=0.76, bottom=0.1, wspace=0.62)
+    title(
+        fig,
+        "Three held-out sets carry most of the difference between recipes",
+        "Share of the recipe-to-recipe variance in the loss ratio that each held-out set carries: the set's share of"
+        " the starting loss\ntimes the covariance of its loss ratio with the all-set ratio, over that ratio's"
+        " variance.",
+    )
+    handles = [
+        Line2D(
+            [],
+            [],
+            marker="s",
+            linestyle="",
+            markersize=8,
+            markerfacecolor=SET_KIND_COLOR[kind],
+            markeredgecolor=SURFACE,
+            label=name,
+        )
+        for kind, name in SET_KIND_NAME.items()
+    ]
+    fig.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.005, 0.87),
+        ncol=3,
+        frameon=False,
+        fontsize=9,
+        handletextpad=0.2,
+        labelcolor=TEXT_SECONDARY,
+    )
+    for ax, (panel_title, record) in zip(axes, panels, strict=True):
+        shares = sorted(record["variance_share"].items(), key=lambda item: item[1])
+        names = [name.replace("pooled small sources", "pooled set") for name, _ in shares]
+        values = [max(value, 0.0) for _, value in shares]
+        ax.barh(names, values, color=[SET_KIND_COLOR[set_kind(name)] for name, _ in shares], height=0.62)
+        for index, value in enumerate(values):
+            ax.text(value + 0.012, index, f"{value * 100:.0f}%", va="center", fontsize=8.8, color=TEXT)
+        ax.set_xlim(0, 0.78)
+        ax.set_xticks([0.0, 0.2, 0.4, 0.6])
+        ax.set_xticklabels(["0%", "20%", "40%", "60%"])
+        ax.set_title(panel_title, loc="left", fontsize=10.5, color=TEXT)
+        ax.grid(True, axis="x", color=GRID, linewidth=0.8)
+        ax.grid(False, axis="y")
+        ax.set_axisbelow(True)
+        ax.tick_params(length=0)
+        ax.spines["left"].set_visible(False)
+    fig.savefig(out, dpi=200)
+    plt.close(fig)
+
+
+REPEAT_SET_COLOR = {
+    "finance": FAMILY_COLOR["Adam banks"],
+    "interactive agent": FAMILY_COLOR["Muon-H banks"],
+    "math": FAMILY_COLOR["Other optimizer change"],
+}
+
+
+def heldout_repeat_growth_figure(tables: dict, out: Path) -> None:
+    fig, ax = plt.subplots(figsize=(7.6, 5.0))
+    fig.subplots_adjust(left=0.11, right=0.8, top=0.78, bottom=0.13)
+    title(
+        fig,
+        "Repeated held-out text: finance keeps growing, interactive agent stops at 63%",
+        "Share of a held-out set's 64-token windows, padding removed, found in the first k sampled training rows\n"
+        "of the same source. 120 rows sampled from the pilot's 32,000.",
+        subtitle_y=0.915,
+    )
+    for record in tables["verdict"]["repeats"]:
+        growth = record["share_of_windows_found_by_rows_net_of_padding"]
+        xs = [int(k) for k in growth]
+        ys = [growth[k] for k in growth]
+        color = REPEAT_SET_COLOR[record["set"]]
+        ax.plot(xs, ys, color=color, linewidth=2.0, marker="o", markersize=5.5, markeredgecolor=SURFACE)
+        ax.annotate(
+            f"{record['set']}\n{record['train_rows_in_pilot']:,} rows in the pilot",
+            (xs[-1], ys[-1]),
+            xytext=(9, 9 if record["set"] == "math" else 0),
+            textcoords="offset points",
+            fontsize=8.8,
+            color=TEXT_SECONDARY,
+            va="center",
+        )
+    ax.set_xscale("log")
+    ax.set_xticks([1, 2, 4, 8, 16, 32, 64, 120])
+    ax.set_xticklabels(["1", "2", "4", "8", "16", "32", "64", "120"])
+    ax.minorticks_off()
+    ax.set_ylim(0, 0.7)
+    ax.set_yticks([0.0, 0.2, 0.4, 0.6])
+    ax.set_yticklabels(["0%", "20%", "40%", "60%"])
+    ax.set_xlabel("training rows sampled (log scale)")
+    ax.set_ylabel("held-out windows found")
+    style_axes(ax)
+    fig.savefig(out, dpi=200)
+    plt.close(fig)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tables", type=Path, default=Path(__file__).with_name("forecast_tables.json"))
@@ -1089,6 +1207,8 @@ def main() -> None:
     mochi_exact_row_fit_figure(tables, args.out_dir / "mochi_exact_row_fit.png")
     mochi_exact_row_sets_figure(tables, args.out_dir / "mochi_exact_row_sets.png")
     mochi_heldout_overlap_figure(tables, args.out_dir / "mochi_heldout_overlap.png")
+    variance_by_set_figure(tables, args.out_dir / "verdict_variance_by_set.png")
+    heldout_repeat_growth_figure(tables, args.out_dir / "heldout_repeat_growth.png")
 
 
 if __name__ == "__main__":

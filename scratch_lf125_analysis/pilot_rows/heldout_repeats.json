@@ -1,0 +1,150 @@
+{
+ "job": "/dml/lf125-heldout-repeats",
+ "window": 64,
+ "sets": [
+  {
+   "set": "finance",
+   "train_rows_in_pilot": 997,
+   "train_rows_used": 120,
+   "heldout_rows": 8,
+   "share_of_windows_found_by_rows": {
+    "1": 0.1005,
+    "2": 0.1112,
+    "4": 0.1374,
+    "8": 0.1633,
+    "16": 0.2218,
+    "32": 0.3272,
+    "64": 0.4302,
+    "120": 0.5773
+   },
+   "share_of_tokens_repeated": 0.6556,
+   "runs": 2318,
+   "median_run_tokens": 135,
+   "longest_run_tokens": 30129,
+   "share_of_repeated_tokens_in_runs_of_at_least": {
+    "256": 0.8396,
+    "1024": 0.6956,
+    "4096": 0.6517,
+    "16384": 0.5169
+   },
+   "rows_holding_a_repeated_window": {
+    "median": 2.0,
+    "quartiles": [
+     1.0,
+     7.0
+    ],
+    "share_in_one_row": 0.3745,
+    "share_in_at_least_half_the_rows": 0.1475
+   },
+   "longest_run_opening": " about **10\u202f%** year\u2011over\u2011year.<|eot_id|> <|end_of_text|><|begin_of_text|><|start_header_id|>system<|end_header_id|>Reasoning: /think<|eot_id|><|start_header_id|>system<|end_header_id|>\n<|eot_id|>\n<|start_header_id|>user<|end_header_id|>\nYou are given a financial text extracted from 10-K or 10-Q files and a question written by domain experts. Your task is to answer the question based only on the p",
+   "padding_share_of_tokens": 0.0274,
+   "share_of_scored_tokens_repeated": 0.6459,
+   "share_of_windows_found_by_rows_net_of_padding": {
+    "1": 0.0751,
+    "2": 0.0861,
+    "4": 0.1131,
+    "8": 0.1397,
+    "16": 0.1998,
+    "32": 0.3082,
+    "64": 0.4141,
+    "120": 0.5654
+   }
+  },
+  {
+   "set": "interactive agent",
+   "train_rows_in_pilot": 141,
+   "train_rows_used": 120,
+   "heldout_rows": 8,
+   "share_of_windows_found_by_rows": {
+    "1": 0.0577,
+    "2": 0.1104,
+    "4": 0.1983,
+    "8": 0.2974,
+    "16": 0.4394,
+    "32": 0.547,
+    "64": 0.6198,
+    "120": 0.6328
+   },
+   "share_of_tokens_repeated": 0.6475,
+   "runs": 481,
+   "median_run_tokens": 2998,
+   "longest_run_tokens": 4700,
+   "share_of_repeated_tokens_in_runs_of_at_least": {
+    "256": 0.9975,
+    "1024": 0.9975,
+    "4096": 0.0603,
+    "16384": 0.0
+   },
+   "rows_holding_a_repeated_window": {
+    "median": 9.0,
+    "quartiles": [
+     5.0,
+     14.0
+    ],
+    "share_in_one_row": 0.019,
+    "share_in_at_least_half_the_rows": 0.0395
+   },
+   "longest_run_opening": " the user.<|end_think|>YOU ARE BEING TRANSFERRED TO A HUMAN AGENT. PLEASE WAIT.<|eot_id|> <|end_of_text|><|begin_of_text|><|start_header_id|>system<|end_header_id|>Reasoning: /think\n### Tools\n\nYou may call one or more functions to assist with the user query.\nYou are provided with function signatures within <tools> </tools> tags:\n\n<tools>\n{\"function\": {\"description\": \"Verify client identity using e",
+   "padding_share_of_tokens": 0.0065,
+   "share_of_scored_tokens_repeated": 0.6452,
+   "share_of_windows_found_by_rows_net_of_padding": {
+    "1": 0.0516,
+    "2": 0.1046,
+    "4": 0.1931,
+    "8": 0.2928,
+    "16": 0.4357,
+    "32": 0.544,
+    "64": 0.6173,
+    "120": 0.6304
+   }
+  },
+  {
+   "set": "math",
+   "train_rows_in_pilot": 5197,
+   "train_rows_used": 120,
+   "heldout_rows": 8,
+   "share_of_windows_found_by_rows": {
+    "1": 0.0451,
+    "2": 0.0452,
+    "4": 0.0454,
+    "8": 0.0454,
+    "16": 0.0454,
+    "32": 0.0455,
+    "64": 0.0455,
+    "120": 0.0456
+   },
+   "share_of_tokens_repeated": 0.0489,
+   "runs": 108,
+   "median_run_tokens": 221,
+   "longest_run_tokens": 17289,
+   "share_of_repeated_tokens_in_runs_of_at_least": {
+    "256": 0.7913,
+    "1024": 0.7913,
+    "4096": 0.7913,
+    "16384": 0.1687
+   },
+   "rows_holding_a_repeated_window": {
+    "median": 120.0,
+    "quartiles": [
+     120.0,
+     120.0
+    ],
+    "share_in_one_row": 0.002,
+    "share_in_at_least_half_the_rows": 0.988
+   },
+   "longest_run_opening": "}\\).<|eot_id|> <|end_of_text|>!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
+   "padding_share_of_tokens": 0.0388,
+   "share_of_scored_tokens_repeated": 0.0106,
+   "share_of_windows_found_by_rows_net_of_padding": {
+    "1": 0.0066,
+    "2": 0.0067,
+    "4": 0.0069,
+    "8": 0.0069,
+    "16": 0.0069,
+    "32": 0.007,
+    "64": 0.007,
+    "120": 0.0071
+   }
+  }
+ ]
+}
