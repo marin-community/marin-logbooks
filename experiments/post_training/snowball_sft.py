@@ -266,7 +266,7 @@ _PHASE1_N10000_REPRO_DATA = ArtifactStep.adopt(
 PHASE1_N10000_REPRO_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/phase1-n10000-repro",
-    version="2026.12.16.3",
+    version="2026.12.16.4",
     model=_SNOWBALL_1005_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PHASE1_N10000_REPRO_DATA, "data.json", SFT_MIX_TOKENIZER),

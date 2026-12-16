@@ -40,7 +40,7 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
     ;;
   phase1-n10000-repro)
     uv run --no-project iris --cluster=marin job run \
-      --job-name sftscale134-phase1-n10000-repro-v7 \
+      --job-name sftscale134-phase1-n10000-repro-v8 \
       --target-cluster cw-rno2a \
       --priority interactive \
       --timeout 0 \
