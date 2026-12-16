@@ -353,6 +353,11 @@ status: active
 - Combined figures for all 23 evaluations: `figures/exp7_mini23_sft.png` and
   `figures/exp7_mini23_rl.png` (`scripts/plot_mini23.py`). Unweighted mean of
   the 23 scores: 0.288 vs 0.243 at SFT, 0.311 vs 0.282 after RL (Adam vs MuonH).
+- Episodes ended by the agent timeout, of 98 (Adam vs MuonH): 20 vs 29 at SFT,
+  19 vs 24 after RL. Ended by the length limit: 1 vs 8 at SFT, 1 vs 3 after RL.
+  Every episode was still scored, so equal rewards are real ties; MuonH stalls
+  more often, mostly on ds-1000 and tb2, without that changing tasks solved
+  beyond the tb2 gap.
 - Decision and next action: the mini is complete for all four checkpoints.
   Across it, Adam on the expert weights is modestly ahead on the chat half and
   level on the agent half. A second seed remains undecided.

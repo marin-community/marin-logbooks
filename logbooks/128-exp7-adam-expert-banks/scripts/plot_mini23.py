@@ -43,8 +43,9 @@ for row, (rows, label) in enumerate([(chat, "Chat evaluations (17)"), (agent, "A
         se = math.sqrt(a * (1 - a) / k + m * (1 - m) / k)
         right.barh(i, d, color=ADAM if d > 0 else MUONH if d < 0 else "#999", height=.6)
         right.errorbar(d, i, xerr=1.96 * se, color="#333", lw=1, capsize=2)
-    left.scatter([r[3] for r in rows], y, color=MUONH, s=45, zorder=2, label="MuonH expert weights")
-    left.scatter([r[2] for r in rows], y, color=ADAM, s=45, zorder=2, label="Adam expert weights")
+    # MuonH is a larger open ring so it stays visible when the two scores are equal.
+    left.scatter([r[3] for r in rows], y, facecolors="none", edgecolors=MUONH, linewidths=2.2, s=130, zorder=3, label="MuonH expert weights")
+    left.scatter([r[2] for r in rows], y, color=ADAM, s=40, zorder=2, label="Adam expert weights")
     left.set_yticks(list(y))
     left.set_yticklabels([f"{r[0]}  (n={r[1]})" for r in rows])
     left.set_xlim(-.02, .8)
