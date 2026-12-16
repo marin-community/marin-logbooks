@@ -317,6 +317,43 @@ status: active
 - Decision and next action: the mini agrees in direction with EvalLite and
   with the SFT-checkpoint mini. A second seed is undecided.
 
+### 2026-12-16 — Mini agent evaluations on all four checkpoints
+
+- Question: do the mini's six agent evaluations separate the arms, at the SFT
+  checkpoints or after RL?
+- Change from previous attempt: the Daytona failures of 2026-12-12 and
+  2026-12-14 came from a key created in a personal Daytona organization
+  (10 GiB total memory, no snapshot permission). A key from the team's
+  evaluation organization starts sandboxes past 10 GiB and creates snapshots.
+  Marin `8e3776865b` (#13458) gates plaintext job secrets, so the launches
+  pass `--secret-ref secret/tasks/users/me/{daytona-eval,hf,openrouter}`.
+- Launches (cw-rno2a, production, `agent.yaml`, 2026-12-16 UTC): groups
+  `20261216-042104-…` (Adam after RL), `20261216-055701-…` (MuonH after RL),
+  `20261216-055712-…` (Adam SFT), `20261216-055723-…` (MuonH SFT); records
+  under `s3://marin-rno2a/evals/`.
+- Result, reward (every selected item scored; figure
+  `figures/exp7_mini_agent.png`):
+
+  | Evaluation | Items | Adam SFT | MuonH SFT | Adam RL | MuonH RL |
+  |---|---|---|---|---|---|
+  | ds-1000 | 40 | 0.250 | 0.250 | 0.425 | 0.425 |
+  | ot-tblite | 18 | 0.278 | 0.278 | 0.333 | 0.389 |
+  | swebench-multilingual | 8 | 0.500 | 0.500 | 0.375 | 0.375 |
+  | tb2 | 18 | 0.111 | 0.000 | 0.167 | 0.056 |
+  | swebench-pro-hard | 6 | 0.000 | 0.000 | 0.000 | 0.000 |
+  | swebench-science | 8 | 0.000 | 0.000 | 0.000 | 0.000 |
+  | Tasks solved, of 98 | | 21 | 19 | 29 | 28 |
+
+- Interpretation and limitations: the arms are indistinguishable on the agent
+  half. Four of six evaluations are identical at both stages; the differences
+  are two tb2 tasks for Adam at each stage and one ot-tblite task for MuonH
+  after RL. RL adds 8 or 9 solved tasks to each arm, mostly on ds-1000. With
+  6 to 40 items per evaluation these runs cannot resolve a gap smaller than
+  several tasks. Timeouts end 28–56% of tb2 and ot-tblite episodes.
+- Decision and next action: the mini is complete for all four checkpoints.
+  Across it, Adam on the expert weights is modestly ahead on the chat half and
+  level on the agent half. A second seed remains undecided.
+
 ## Final decision
 
 - Selected approach and evidence: pending. Held-out SFT loss favors MuonH; the
@@ -325,4 +362,4 @@ status: active
 - Marin contribution PRs: marin#12914 (draft).
 - Reproduction instructions: preset `exp7-adam-banks-262k-32node` from this
   branch; mini launch as in the 2026-12-12 entry.
-- Remaining uncertainty: agent evaluations; one seed per arm.
+- Remaining uncertainty: one seed per arm.
