@@ -43,6 +43,15 @@ def snowball_mesh(nodes: int) -> MeshConfig:
     )
 
 
+def snowball_local_expert_mesh(nodes: int) -> MeshConfig:
+    """Keep experts local (strictly dropless) with intra-node context=8 and cross-node data=nodes."""
+    return MeshConfig(
+        axes={"context": 8, "replica": 1, "model": 1, "expert": 1},
+        dcn_axes={"data": nodes},
+        compute_mapping={"batch": ["replica_dcn", "data", "expert"], "position": "context", "vocab": "model"},
+    )
+
+
 _BASE_MODEL = HFModel(
     model_ref=f"{HF_MODEL}@{HF_REVISION}",
     # Keep the lossy capacity these presets were smoke-tested at; dropless grows each expert shard's dispatch
@@ -187,7 +196,7 @@ PACKED_SNOWBALL_RESOURCES = replace(
 )
 _SNOWBALL_1005_MODEL = HFModel(
     model_ref="open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05@ac60d9401820953943f5a56e06f36e13c86b12d6",
-    model=SnowballConfig(moe_capacity_factor=None),
+    model=SnowballConfig(moe_implementation="sonic", moe_capacity_factor=None),
     tokenizer_path=SFT_MIX_TOKENIZER,
     eos_token_ids=(128001, 128009),
 )
@@ -227,11 +236,11 @@ _PACKED_XLA_FLAGS = (
 PACKED_SNOWBALL_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/packed-snowball-262k-16node",
-    version="2026.12.16.5",
+    version="2026.12.16.6",
     model=_SNOWBALL_1005_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PACKED_SNOWBALL_DATA, "data.json", SFT_MIX_TOKENIZER),
-    mesh=snowball_mesh(PACKED_SNOWBALL_NODES),
+    mesh=snowball_local_expert_mesh(PACKED_SNOWBALL_NODES),
     num_train_steps=655,
     z_loss_weight=1e-4,
     xla_flags=_PACKED_XLA_FLAGS,
@@ -256,11 +265,11 @@ _PHASE1_N10000_REPRO_DATA = ArtifactStep.adopt(
 PHASE1_N10000_REPRO_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/phase1-n10000-repro",
-    version="2026.12.16.2",
+    version="2026.12.16.3",
     model=_SNOWBALL_1005_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PHASE1_N10000_REPRO_DATA, "data.json", SFT_MIX_TOKENIZER),
-    mesh=snowball_mesh(PACKED_SNOWBALL_NODES),
+    mesh=snowball_local_expert_mesh(PACKED_SNOWBALL_NODES),
     num_train_steps=50,
     z_loss_weight=1e-4,
     xla_flags=_PACKED_XLA_FLAGS,
