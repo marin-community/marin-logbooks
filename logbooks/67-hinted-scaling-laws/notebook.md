@@ -713,6 +713,82 @@ With 1e22 in the fit, truncation's ceiling A is no longer pinned (0.24 → 1.00)
 
 - `python delphi-olympiadbench/fit_delphi_all_lower.py <dir> <out>`, with `<dir>` as for `fit_families.py` in the 2026-12-12 entry.
 
+### 2026-12-16 03:00 UTC - Forecasting Mochi base and Snowball base with masking, truncation and their ensemble
+
+Fitted on four Mix25 rungs, the hinted ensemble forecasts Mochi base at 0.425 unhinted OlympiadBench accuracy, with a 90% interval of 0.332–0.479; Mochi scored 0.378. Fitted on three Snowflake rungs, every hinted forecast for Snowball base is about 0.11, and Snowball scored 0.362. The unhinted sigmoid baseline lands on Snowball (0.359) but with an interval from 0.17 to 0.74, and on Mochi it is no closer than the masking law. One ladder supports the method and one does not, so hinted laws are not yet a reliable forecast of a large model's level.
+
+#### Background
+
+[Hinted scaling laws](https://arxiv.org/abs/2611.02270) score small models with part of a reference solution shown as a hint, fit accuracy jointly in hint strength H and training compute C, and read the H = 0 slice at a larger C as the forecast. The paper reports that the average of the masking and truncation forecasts, the hinted ensemble, beats a sigmoid fitted to unhinted scores. [marin#9541](https://github.com/marin-community/marin/issues/9541) asks whether that holds for our recipe families, where the targets are Mochi base and Snowball base.
+
+#### Approach
+
+Each ladder forecasts its own large model: Mix25 d512–d1536 for Mochi base, 3.2 decades of compute above the top rung, and Snowflake d512–d1024 for Snowball base, 2.1 decades above. Delphi 3e18–1e22 forecasts its held-out 1e23 rung as a third case, one decade out.
+
+Both hint methods follow the paper. Masking keeps the reference solution intact, as in the paper's GSM8K setup, where the final answer is visible in 248 of 256 full masking hints ([`gsm8k_answer_audit.py`](forecast/gsm8k_answer_audit.py)). Truncation redacts the answer. [`build_primary.py`](forecast/build_primary.py) assembles the scores from existing rollouts.
+
+[`forecast.py`](forecast/forecast.py) fits the joint law per hint method with `marin.scaling_laws.hinted_fit` and computes four H = 0 forecasts: the masking law, the truncation law, their mean, and the sigmoid baseline. Intervals are 90% bootstraps over the 655 problems, 200 resamples.
+
+#### Results
+
+| Mochi base (Mix25 ladder) | Forecast | 90% interval | Error |
+|---|---|---|---|
+| Observed | 0.378 | ± 0.028 | |
+| Hinted ensemble | 0.425 | 0.332–0.479 | +0.047 |
+| Masking law | 0.334 | 0.295–0.374 | −0.044 |
+| Truncation law | 0.516 | 0.346–0.609 | +0.138 |
+| Sigmoid baseline | 0.321 | 0.215–0.451 | −0.058 |
+
+| Snowball base (Snowflake ladder) | Forecast | 90% interval | Error |
+|---|---|---|---|
+| Observed | 0.362 | ± 0.028 | |
+| Hinted ensemble | 0.108 | 0.096–0.124 | −0.254 |
+| Masking law | 0.117 | 0.097–0.142 | −0.244 |
+| Truncation law | 0.099 | 0.088–0.110 | −0.263 |
+| Sigmoid baseline | 0.359 | 0.168–0.737 | −0.003 |
+
+| Delphi 1e23 (Delphi ladder) | Forecast | 90% interval | Error |
+|---|---|---|---|
+| Observed | 0.016 | ± 0.004 | |
+| Hinted ensemble | 0.030 | 0.027–0.032 | +0.014 |
+| Masking law | 0.052 | 0.047–0.057 | +0.036 |
+| Truncation law | 0.007 | 0.006–0.009 | −0.008 |
+| Sigmoid baseline | 0.015 | 0.011–0.020 | 0.000 |
+
+![Forecasts of Mochi base and Snowball base](figures/forecast_mochi_snowball.png)
+
+*Figure 1. Unhinted accuracy against training compute. Black dots are the fitted rungs, curves are each method's H = 0 forecast, diamonds with bars are the forecasts and 90% intervals at the large model, and the star is its observed score. Top: Mix25 and Mochi base. Bottom: Snowflake and Snowball base.*
+
+- **Mochi.** The ensemble's interval contains the observation. Masking and truncation miss in opposite directions, by −0.044 and +0.138, which is the cancellation the paper relies on. The masking law alone is as close as the ensemble.
+- **Snowball.** All three hinted forecasts sit near 0.11. The truncation law's ceiling fits to 0.099, the best truncation score among the rungs, so its forecast cannot rise above that. The sigmoid's point estimate is right, but its interval spans most of the unit range.
+- **Delphi.** Every rung is near the floor unhinted, so this case tests little. The sigmoid is exact and the ensemble is high by 0.014.
+
+![Delphi 1e23 forecast](figures/forecast_delphi_1e23.png)
+
+*Figure 2. Delphi, fitted on 3e18–1e22 and forecasting 1e23, same layout.*
+
+The hint curves behind the fits are in [`hint_curves_mix25.png`](figures/hint_curves_mix25.png), [`hint_curves_snowflake.png`](figures/hint_curves_snowflake.png) and [`hint_curves_delphi.png`](figures/hint_curves_delphi.png).
+
+#### Limitations
+
+- Two large models are two data points. The Mochi result alone does not show the ensemble works, and the Snowball result alone does not show it fails.
+- Ladders are short and far from their targets. Snowflake's three rungs span 0.9 decades of compute, and d768 and d1024 are 0.14 decades apart.
+- Each rung has one seed. Intervals cover problem sampling only.
+- Snowball's own hint curve does not resemble any Snowflake rung's: it scores 0.36 with no hint. A law fitted on the rungs has no cell near that level.
+- The 01:00 entry above called masking hints that contain the answer "leaked" and described these scores as superseded by #144. That framing was wrong. The paper's GSM8K masking also leaves the answer in, and this entry uses that protocol. [#144](https://github.com/marin-community/marin-logbooks/issues/144) measures how much masking accuracy depends on the answer being visible.
+
+#### Reproduction
+
+```bash
+python logbooks/67-hinted-scaling-laws/forecast/build_primary.py <first-run dir> <redacted-truncation dir> <score dir>
+python logbooks/67-hinted-scaling-laws/forecast/forecast.py logbooks/67-hinted-scaling-laws/delphi-olympiadbench <score dir> <out dir>
+python logbooks/67-hinted-scaling-laws/forecast/plot_forecast.py <out dir>/forecasts_h0.csv <out dir>/forecast_curves.json Mix25 Snowflake <png>
+python logbooks/67-hinted-scaling-laws/forecast/plot_hint_curves.py logbooks/67-hinted-scaling-laws/delphi-olympiadbench <score dir> <out dir>
+```
+
+- Rollouts: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/{delphi,mix25,snowflake}-olympiadbench/` for unhinted and masking, and `olympiadbench-v2/merged/` for truncation.
+- Forecast table: [`forecasts_h0.csv`](forecast/forecasts_h0.csv).
+
 ## Final decision
 
 - Selected approach and evidence:
