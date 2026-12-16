@@ -38,19 +38,6 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
       --no-wait \
       -- uv run python -m experiments.sft_new_mix.build_phase1_n10000_repro_manifest
     ;;
-  prepare-base)
-    uv run --no-project iris --cluster=marin job run \
-      --job-name sftscale134-packed-prepare-base-v1 \
-      --target-cluster cw-rno2a \
-      --priority batch \
-      --timeout 0 \
-      --secret-behavior isolate \
-      --enable-extra-resources \
-      --cpu 4 --memory 32GB --disk 32GB \
-      --no-wait \
-      -- env MARIN_PREFIX=s3://marin-rno2a/marin \
-         uv run python -m experiments.sft_new_mix.prepare_packed_snowball_base
-    ;;
   phase1-n10000-repro)
     uv run --no-project iris --cluster=marin job run \
       --job-name sftscale134-phase1-n10000-repro-v5 \
