@@ -1,13 +1,15 @@
-"""Plot the SFT-to-RL change on each of the 23 mini evaluations, separately for each model."""
+"""Plot the SFT-to-RL change on each of the 23 mini evaluations, with both models overlaid."""
 import sys
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 from mini_scores import AGENT, CHAT
 
 ADAM, MUONH = "#2a78d6", "#eb6834"
+OFFSET = .19
 
 
 def paired(table):
@@ -17,48 +19,44 @@ def paired(table):
     return sorted(rows, key=lambda r: (r[3] - r[2]) + (r[5] - r[4]))
 
 
-def arrows(ax, rows, lo, hi, color):
+def arrows(ax, rows, lo, hi, color, dy):
     for i, r in enumerate(rows):
-        s, e = r[lo], r[hi]
-        ax.scatter([s], [i], facecolors="white", edgecolors=color, linewidths=1.6, s=42, zorder=3)
+        s, e, y = r[lo], r[hi], i + dy
+        ax.scatter([s], [y], facecolors="white", edgecolors=color, linewidths=1.6, s=40, zorder=3)
         if abs(e - s) > 1e-9:
-            ax.annotate("", xy=(e, i), xytext=(s, i), arrowprops={"arrowstyle": "-|>", "color": color, "lw": 2, "shrinkA": 3, "shrinkB": 0})
+            ax.annotate("", xy=(e, y), xytext=(s, y), arrowprops={"arrowstyle": "-|>", "color": color, "lw": 2, "shrinkA": 3, "shrinkB": 0})
         else:
-            ax.scatter([e], [i], color=color, s=16, zorder=4)
+            ax.scatter([e], [y], color=color, s=14, zorder=4)
 
 
 blocks = [(paired(CHAT), "Chat evaluations (17)"), (paired(AGENT), "Agent evaluations (6)")]
-fig, ax = plt.subplots(2, 3, figsize=(15, 8.2), sharey="row", sharex="col",
-                       gridspec_kw={"width_ratios": [1, 1, 1], "height_ratios": [17, 6], "hspace": .16})
+fig, ax = plt.subplots(2, 2, figsize=(12.5, 9.2), sharey="row", sharex="col",
+                       gridspec_kw={"width_ratios": [1.35, 1], "height_ratios": [17, 6], "hspace": .13})
 for row, (rows, label) in enumerate(blocks):
+    left, right = ax[row]
     y = list(range(len(rows)))
-    arrows(ax[row][0], rows, 2, 3, ADAM)
-    arrows(ax[row][1], rows, 4, 5, MUONH)
-    ax[row][2].barh([i + .19 for i in y], [r[3] - r[2] for r in rows], height=.36, color=ADAM, label="Adam expert weights")
-    ax[row][2].barh([i - .19 for i in y], [r[5] - r[4] for r in rows], height=.36, color=MUONH, label="MuonH expert weights")
-    ax[row][2].axvline(0, color="#333", lw=.8)
-    ax[row][0].set_yticks(y)
-    ax[row][0].set_yticklabels([f"{r[0]}  (n={r[1]})" for r in rows])
-    ax[row][0].set_ylim(-.7, len(rows) - .3)
-    ax[row][0].set_ylabel(label, fontsize=10)
-    for a in ax[row]:
+    arrows(left, rows, 2, 3, ADAM, OFFSET)
+    arrows(left, rows, 4, 5, MUONH, -OFFSET)
+    right.barh([i + OFFSET for i in y], [r[3] - r[2] for r in rows], height=.36, color=ADAM)
+    right.barh([i - OFFSET for i in y], [r[5] - r[4] for r in rows], height=.36, color=MUONH)
+    right.axvline(0, color="#333", lw=.8)
+    left.set_yticks(y)
+    left.set_yticklabels([f"{r[0]}  (n={r[1]})" for r in rows])
+    left.set_ylim(-.7, len(rows) - .3)
+    left.set_xlim(-.03, .8)
+    left.set_ylabel(label, fontsize=10)
+    for a in (left, right):
         a.grid(axis="x", alpha=.25)
         a.spines[["top", "right"]].set_visible(False)
-    for a in ax[row][:2]:
-        a.set_xlim(-.03, .8)
-ax[0][0].set_title("Adam: SFT (open circle) → after RL (arrow head)", color=ADAM, fontsize=11)
-ax[0][1].set_title("MuonH: SFT (open circle) → after RL (arrow head)", color=MUONH, fontsize=11)
-ax[0][2].set_title("Change from RL (after RL − SFT)", fontsize=11)
-ax[0][2].legend(frameon=False, loc="lower right")
-ax[1][0].set_xlabel("score")
-ax[1][1].set_xlabel("score")
-ax[1][2].set_xlabel("change in score")
-fig.suptitle("Mini (marin-2026-11-30): change from 100 RL updates on each evaluation — Exp7 SFT step 1679 vs best RL checkpoint", fontsize=12, y=.985)
-fig.subplots_adjust(left=.225, right=.985, top=.92, bottom=.07, wspace=.07)
+        for i in y[:-1]:
+            a.axhline(i + .5, color="#eee", lw=.8, zorder=0)
+ax[0][0].set_title("Score: SFT (open circle) → after RL (arrow head)", fontsize=11)
+ax[0][1].set_title("Change from RL (after RL − SFT)", fontsize=11)
+handles = [Line2D([0], [0], color=ADAM, lw=2.5, marker="o", markerfacecolor="white", markeredgewidth=1.6, label="Adam expert weights"),
+           Line2D([0], [0], color=MUONH, lw=2.5, marker="o", markerfacecolor="white", markeredgewidth=1.6, label="MuonH expert weights")]
+ax[0][0].legend(handles=handles, frameon=False, loc="center right", bbox_to_anchor=(1, .185))
+ax[1][0].set_xlabel("score (chat) / fraction of tasks solved (agent)")
+ax[1][1].set_xlabel("change in score")
+fig.suptitle("Mini (marin-2026-11-30): Exp7 SFT step 1679 → best RL checkpoint, per evaluation", fontsize=12, y=.985)
+fig.subplots_adjust(left=.27, right=.985, top=.93, bottom=.06, wspace=.06)
 fig.savefig(sys.argv[1], dpi=140)
-for rows, label in blocks:
-    n = len(rows)
-    da = [r[3] - r[2] for r in rows]
-    dm = [r[5] - r[4] for r in rows]
-    cnt = lambda d: (sum(x > 1e-9 for x in d), sum(abs(x) <= 1e-9 for x in d), sum(x < -1e-9 for x in d))
-    print(label, "adam mean", round(sum(da) / n, 3), cnt(da), "muonh mean", round(sum(dm) / n, 3), cnt(dm))
