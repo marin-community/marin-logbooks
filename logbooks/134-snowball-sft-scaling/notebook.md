@@ -2939,4 +2939,14 @@ trials. The base comparison remains pending.
     - `deepswe`: `n1000` **0.00%** (`639/642`), `n3162` **1.09%** (`640/642`), `nmax` **5.14%** (`642/642` = `100%`)
 - **PaperBench Code-Dev (6/8 exported models SEALED at `60/60` = `100%` valid):** `base` **0.67%**, `pooled-n1000` **0.00%**, `pooled-n3162` **0.76%**, `deepswe-n1000` **0.00%**, `deepswe-n3162` **0.00%**, `deepswe-nmax` **0.18%**. `pooled-n10000-v4`, `pooled-n31623-v4`, and Wave 3 `pooled-nmax` (including `repair-pro-pooled-nmax-v2`) remain running (`0` preemptions).
 
+### 2026-12-16 09:36 UTC — ALL 9/9 models SEALED on SWE-bench Pro V2 (`pooled-nmax` 43.15%, 642/642), TB2.1 (`pooled-nmax` 14.08%), and SWE-bench Science (`pooled-nmax` 2.97%); PaperBench 8/9 SEALED (`pooled-n31623` 17.46%)
+
+- **Newly sealed:**
+  - `swebench-pro/pooled-nmax` (`repair-pro-pooled-nmax-v2`): **43.15%** (`642/642` = `100.00%` valid, **7.3× `base`** `5.94%`). Complete 9/9 `pooled` SWE-bench Pro V2 scaling: `0.16%` (`n1000`) → `3.12%` (`n3162`) → `17.47%` (`n10000`) → `30.37%` (`n31623`) → **`43.15%`** (`nmax`), adding `+12–14 pp` per half-decade with no saturation.
+  - `tb21/pooled-nmax` (`score-tb21-pooled-nmax-v1`): **14.08%** (`433/445` = `97.30%` valid, **3.4× `base`** `4.20%`) — all 9/9 models sealed.
+  - `swebench-science/pooled-nmax`: **2.97%** (`470/472` = `99.58%` valid) — all 9/9 models sealed (`pooled-n31623` peak `4.03%`).
+  - `paperbench/pooled-n10000`: **7.65%** (`60/60` = `100%` valid, **11.4× `base`**); `paperbench/pooled-n31623`: **17.46%** (`60/60` = `100%` valid, **26.1× `base`** `0.67%`) — all 8/8 previously exported models sealed.
+- **Only 4 roots remaining in Phase 3 (`cw-rno2a`, `BATCH`, `--timeout 0`, `0` preemptions):** `paperbench-grade-pooled-nmax-v1` (TTL `12:53 UTC`), `pooled-nmax-imo-eos-v4`, `pooled-nmax-health-v3`, and `deepswe-n1000-imo-eos-v6` (TTL `13:09 UTC`).
+
+
 
