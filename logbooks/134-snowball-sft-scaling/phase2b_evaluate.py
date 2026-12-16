@@ -22,6 +22,7 @@ from marin.inference.iris import RemoteInferenceSession, _prepared_local_inferen
 from phase2_evaluate import LANE
 from phase2_evaluate import launch_spec as phase2_spec
 from phase2_inputs import ROOT as PHASE2_ROOT
+from phase2b_timeout import TIMEOUT_RUN, run_diagnostic, score_diagnostic, timeout_plan
 from rigging.filesystem.s3_compat import configure_coreweave_s3, fsspec_s3_conf
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import get_secret
@@ -161,9 +162,9 @@ def main() -> None:
     root = StoragePath(ROOT)
     arm = os.environ.get("PHASE2B_ARM", "base")
     seed = int(os.environ.get("PHASE2B_SEED", "0"))
-    if arm not in ("base", "sft"):
+    if arm not in ("base", "sft", "timeout8x"):
         raise ValueError(f"Unknown Phase 2b arm: {arm!r}")
-    run_id = RUN_ID if arm == "base" else f"sftscale134-phase2b-sft-seed{seed}-v1"
+    run_id = {"base": RUN_ID, "sft": f"sftscale134-phase2b-sft-seed{seed}-v1", "timeout8x": TIMEOUT_RUN}[arm]
     receipts = root / run_id
     base_spec = phase2_spec(StoragePath(PHASE2_ROOT), "base")
     model = stage_export(base_spec.model)
@@ -191,6 +192,9 @@ def main() -> None:
     driver_env = {key: value for key in env_keys if (value := get_secret(key))}
     if not all(key in driver_env for key in executor.secret_env_keys):
         raise ValueError("Phase 2b requires its Daytona evaluation credential")
+    if arm == "timeout8x":
+        base, assignments = timeout_plan((root / RUN_ID / "summary.json").read_bytes(), BASE_SEAL_SHA256)
+        output = StoragePath(evaluation.identity.output_dir)
 
     config = inference_config_for_model(
         model, batch.accelerator, env_vars={}, api_model=batch.api_model, priority=priority, instances=1
@@ -225,8 +229,16 @@ def main() -> None:
             tensor_parallel_size=local.tensor_parallel_size or 1,
             backend_name=local.backend_name,
         )
-        executor(session, evaluation.identity.output_dir, driver_env, backend_state=session.backend_state)
+        if arm == "timeout8x":
+            run_diagnostic(executor, session, driver_env, output, assignments)
+        else:
+            executor(session, evaluation.identity.output_dir, driver_env, backend_state=session.backend_state)
 
+    if arm == "timeout8x":
+        summary = score_diagnostic(executor, output, base, assignments)
+        (receipts / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        print(json.dumps({key: value for key, value in summary.items() if key not in ("assignments", "trials")}))
+        return
     summary = score_results(executor, evaluation.identity.output_dir, run_id)
     (receipts / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     if arm == "sft":

@@ -130,6 +130,10 @@ case "$stage" in
       --job-name sftscale134-phase2b-base-v4 --priority interactive \
       --revision 47ad4c318bef87a5e1659daa87c66c12c2652edb
     ;;
+  phase2b-timeout8x)
+    uv run --no-sync python "$lane/phase2b_submit.py" --arm timeout8x \
+      --job-name sftscale134-phase2b-base-timeout8x-v1 --priority interactive --revision "${2:-HEAD}"
+    ;;
   phase2b-prepare)
     ver=${2:-v2}
     uv run iris "${common[@]}" --job-name "sftscale134-phase2b-prepare-$ver" \
