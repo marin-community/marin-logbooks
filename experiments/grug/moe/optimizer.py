@@ -255,6 +255,8 @@ class GrugMoeMuonHConfig(OptimizerConfig):
     use_syrk: bool = False
     expert_normalization: ExpertNormalization = ExpertNormalization.PER_EXPERT
     global_grad_norm: float | None = None
+    special_token_ids: tuple[int, ...] = ()
+    special_token_lr_multiplier: float = 1.0
 
     def __post_init__(self):
         if self.global_grad_norm is not None and self.max_grad_norm is not None:
@@ -263,6 +265,8 @@ class GrugMoeMuonHConfig(OptimizerConfig):
             raise ValueError(f"global_grad_norm must be positive, got {self.global_grad_norm}")
         if self.max_grad_norm is not None and self.max_grad_norm <= 0:
             raise ValueError(f"max_grad_norm must be positive, got {self.max_grad_norm}")
+        if self.special_token_lr_multiplier <= 0:
+            raise ValueError(f"special_token_lr_multiplier must be positive, got {self.special_token_lr_multiplier}")
 
     def build(self, num_train_steps):
         learning_rate_schedule = self.lr_scheduler(num_train_steps)
@@ -345,15 +349,44 @@ class GrugMoeMuonHConfig(OptimizerConfig):
             learning_rate=learning_rate_schedule,
             adam_lr=adam_lr_schedule,
         )
-        if self.global_grad_norm is None:
+        if self.global_grad_norm is not None:
+            clip = optax.clip_by_global_norm(self.global_grad_norm)
+            base_inner = inner
+
+            def clipped_update_fn(updates, state, params=None):
+                clipped, _ = clip.update(updates, optax.EmptyState())
+                return base_inner.update(clipped, state, params)
+
+            inner = optax.GradientTransformation(base_inner.init, clipped_update_fn)
+
+        if not self.special_token_ids or self.special_token_lr_multiplier == 1.0:
             return inner
-        clip = optax.clip_by_global_norm(self.global_grad_norm)
 
-        def update_fn(updates, state, params=None):
-            clipped, _ = clip.update(updates, optax.EmptyState())
-            return inner.update(clipped, state, params)
+        token_ids = tuple(int(tid) for tid in self.special_token_ids)
+        multiplier = float(self.special_token_lr_multiplier)
+        base = inner
 
-        return optax.GradientTransformation(inner.init, update_fn)
+        def special_token_update_fn(updates, state, params=None):
+            scaled_updates, new_state = base.update(updates, state, params)
+            paths = leaf_key_paths(scaled_updates)
+            idx = jnp.asarray(token_ids, dtype=jnp.int32)
+
+            def scale_leaf(leaf, path):
+                if leaf is None or not hasattr(leaf, "ndim") or leaf.ndim != 2:
+                    return leaf
+                path_str = ".".join(str(p) for p in path) if isinstance(path, (list, tuple)) else str(path)
+                path_lower = path_str.lower()
+                if "token_embed" in path_lower:
+                    scales = jnp.ones((leaf.shape[0],), dtype=leaf.dtype).at[idx].set(multiplier)
+                    return leaf * scales[:, None]
+                if "output_proj" in path_lower or "lm_head" in path_lower:
+                    scales = jnp.ones((leaf.shape[1],), dtype=leaf.dtype).at[idx].set(multiplier)
+                    return leaf * scales[None, :]
+                return leaf
+
+            return jax.tree.map(scale_leaf, scaled_updates, paths), new_state
+
+        return optax.GradientTransformation(base.init, special_token_update_fn)
 
     def create_mask(self, params):
         paths = leaf_key_paths(params)

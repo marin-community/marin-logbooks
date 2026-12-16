@@ -5,6 +5,7 @@
 
 import hashlib
 import json
+import math
 from dataclasses import replace
 from pathlib import Path
 
@@ -12,13 +13,13 @@ import yaml
 from fray.types import ResourceConfig
 from levanter.models.snowball import SnowballConfig
 from levanter.optim.config import AdamConfig
-from levanter.optim.muonh import MuonHConfig
 from levanter.utils.mesh import MeshConfig
 from marin.execution.artifact import Artifact
 from marin.execution.lazy import OUT, ArtifactStep, apply
 from rigging.filesystem.storage_path import StoragePath
 from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 
+from experiments.grug.moe.optimizer import GrugMoeMuonHConfig
 from experiments.post_training.sft_mixes import SERIALIZED_CHAT_FORMAT, SFT_MIX_TOKENIZER, V10_1, V10_1_SEQUENCES
 from experiments.sft.launcher import DatasetSpec, HFModel, PreparedData, SFTPreset, SFTSpec, main
 
@@ -196,7 +197,8 @@ _PACKED_SNOWBALL_DATA = ArtifactStep.adopt(
     kind=Artifact,
     read_only=True,
 )
-_EXP1_MUONH = MuonHConfig(
+_EXP1_SPECIAL_TOKEN_IDS = (128006, 128007, 128002, 128003, 128005, 128011, 128009)
+_EXP1_MUONH = GrugMoeMuonHConfig(
     learning_rate=5e-5,
     adam_lr=5e-5,
     momentum=0.95,
@@ -207,11 +209,14 @@ _EXP1_MUONH = MuonHConfig(
     epsilon=3.8339433005718795e-15,
     muon_epsilon=1e-8,
     weight_decay=0.0,
-    max_grad_norm=0.0,
+    max_grad_norm=None,
     coefficient_type="quintic",
+    use_syrk=False,
     lr_schedule="constant",
     warmup=0.0,
     min_lr_ratio=1.0,
+    special_token_ids=_EXP1_SPECIAL_TOKEN_IDS,
+    special_token_lr_multiplier=math.sqrt(32),
 )
 PACKED_SNOWBALL_SPEC = replace(
     MIXTURE_SPEC,
@@ -222,6 +227,7 @@ PACKED_SNOWBALL_SPEC = replace(
     prepared_data=PreparedData(_PACKED_SNOWBALL_DATA, "data.json", SFT_MIX_TOKENIZER),
     mesh=snowball_mesh(PACKED_SNOWBALL_NODES),
     num_train_steps=655,
+    z_loss_weight=1e-4,
 )
 PACKED_SNOWBALL_262K_16NODE = SFTPreset("packed-snowball-262k-16node", PACKED_SNOWBALL_SPEC, PACKED_SNOWBALL_RESOURCES)
 PACKED_SNOWBALL_262K_16NODE_SMOKE = SFTPreset(
@@ -233,6 +239,22 @@ PACKED_SNOWBALL_262K_16NODE_SMOKE = SFTPreset(
     ),
     PACKED_SNOWBALL_RESOURCES,
 )
+_PHASE1_N10000_REPRO_DATA = ArtifactStep.adopt(
+    "documents/snowball/phase1-n10000-repro-v1",
+    "2026.12.16.1",
+    "s3://marin-rno2a/marin/experiments/sftscale134/packed-snowball-v1/phase1-n10000-repro-manifest",
+    kind=Artifact,
+    read_only=True,
+)
+PHASE1_N10000_REPRO_SPEC = replace(
+    PACKED_SNOWBALL_SPEC,
+    name="checkpoints/snowball/phase1-n10000-repro",
+    version="2026.12.16.1",
+    prepared_data=PreparedData(_PHASE1_N10000_REPRO_DATA, "data.json", SFT_MIX_TOKENIZER),
+    num_train_steps=50,
+    wandb_project="snowball-sft-scaling",
+)
+PHASE1_N10000_REPRO = SFTPreset("phase1-n10000-repro", PHASE1_N10000_REPRO_SPEC, PACKED_SNOWBALL_RESOURCES)
 SNOWBALL_SFT = (
     OPENTHOUGHTS_32K_4NODE,
     MIXTURE_262K_32NODE,
@@ -240,6 +262,7 @@ SNOWBALL_SFT = (
     VLLM_PARITY_32K_4NODE,
     PACKED_SNOWBALL_262K_16NODE,
     PACKED_SNOWBALL_262K_16NODE_SMOKE,
+    PHASE1_N10000_REPRO,
 )
 
 
