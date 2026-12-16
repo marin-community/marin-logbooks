@@ -130,6 +130,14 @@ case "$stage" in
       --job-name sftscale134-phase2b-base-v4 --priority interactive \
       --revision 47ad4c318bef87a5e1659daa87c66c12c2652edb
     ;;
+  phase2b-prepare)
+    ver=${2:-v1}
+    uv run iris "${common[@]}" --job-name "sftscale134-phase2b-prepare-$ver" \
+      --tracking-category data-processing --description 'Render and tokenize the October SWE corpus in Reno' \
+      --cpu 32 --memory 96GB --disk 192GB --extra cpu \
+      -e MARIN_PREFIX "$prefix/phase2b-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
+      -- python "$lane/phase2b_prepare.py"
+    ;;
   phase2-score)
     uv run iris "${common[@]}" --priority batch --job-name sftscale134-phase2-score-v4 --tracking-category evaluation \
       --description 'Seal matched September Harbor SWE results and bootstrap pass@1 and pass@8' \
