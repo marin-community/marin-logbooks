@@ -3091,3 +3091,16 @@ marker plus zero loss for system, user and tool-observation tokens. The
 GPU child `grug-train-october-swe-seed-0` was submitted at 14:47:52 UTC
 and entered distributed startup with 128 JAX processes across 16 tasks.
 [Consumption receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase2b-v1%2Fruns%2Foctober-swe-seed-0%2Fconsumption.json)
+
+December 16, 16:47 UTC. The user confirmed that the pinned DCAgent2 random
+100 is canonical. The Marin, OpenThoughts-Agent and author-fork presets
+point to the same dataset. The October authors' exact run manifest remains
+unavailable. Iris accepted `sftscale134-phase2b-base-timeout8x-v1` at
+16:47:04 UTC from `e01c9d46e4ce47e592db7c9d741b1a5d4cfc6049` on one
+INTERACTIVE Reno H100x8. The sealed base identifies 102 `AgentTimeoutError`
+assignments across 62 tasks, nine with verifier passes. The diagnostic
+uses fresh draws on those task digests at Harbor multiplier 8.0. It
+publishes independently and uses the rerun outcomes to calculate
+counterfactual pass@1 and pass@8. The paired SFT analysis uses the sealed
+multiplier-1.0 base. Training had reached 417/760 updates at the last
+pre-submission check. [Diagnostic specification](phase2b_spec.md)
