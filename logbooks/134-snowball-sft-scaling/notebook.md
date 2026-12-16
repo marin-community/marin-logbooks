@@ -2961,6 +2961,28 @@ trials. The base comparison remains pending.
 - **5 of 6 Phase 3 benchmarks are now 9/9 SEALED:** HealthBench (`60.11%`), TB2.1 (`14.08%`), SWE-bench Science (`2.97%`, `n31623` peak `4.03%`), SWE-bench Pro V2 (`43.15%`, `642/642`), and PaperBench (`23.62%`, `60/60`).
 - **Only 1 root remaining in Phase 3:** `/benfeuer/sftscale134-phase3-eval-pooled-nmax-imo-v5` (`cw-rno2a`, `BATCH`, `--timeout 0`, STS TTL `2026-12-17 01:11 UTC`, `0` preemptions).
 
+### 2026-12-16 17:15 UTC — PHASE 3 100% COMPLETE & SEALED (ALL 9/9 MODELS × ALL 6 BENCHMARKS)
+
+- **Final Phase 3 root SEALED (`phase3-eval-pooled-nmax-imo-v5`, `17:12:50 UTC`, `0` preemptions):**
+  - **IMO-AnswerBench (`pooled-nmax`):** **`82.02%`** (`1596/1596` = `100%` valid, `+17.73 pp` over `base` `64.29%`)
+  - **IMO-ProofBench (`pooled-nmax`):** **`60.27%`** (`480/480` = `100%` valid, `+27.17 pp` over `base` `33.10%`)
+- **Complete Final Sealed Phase 3 Table (9/9 Models × 7 Metrics under `#10197`):**
+
+| Model | IMO-Answer (`399×4`) | IMO-Proof (`60×8`) | HealthBench (`1000`) | TB2.1 (`89×5`) | SWE-Sci (`118×4`) | SWE-Pro V2 (`642`) | PaperBench (`20×3`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` (Oct) | 64.29% (`1596/1596`) | 33.10% (`480/480`) | 35.52% (`1000/1000`) | 4.20% (`431/445`) | 0.00% (`470/472`) | 5.94% (`640/642`) | 0.67% (`60/60`) |
+| `pooled-n1000` | 32.75% (`1594/1596`) | 15.30% (`480/480`) | 24.58% (`1000/1000`) | 0.00% (`433/445`) | 0.00% (`471/472`) | 0.16% (`638/642`) | 0.00% (`60/60`) |
+| `pooled-n3162` | 46.74% (`1594/1596`) | 31.26% (`478/480`) | 51.46% (`1000/1000`) | 1.38% (`434/445`) | 0.00% (`469/472`) | 3.12% (`640/642`) | 0.76% (`60/60`) |
+| `pooled-n10000` | 68.23% (`1596/1596`) | 45.95% (`480/480`) | 55.26% (`999/1000`) | 7.13% (`434/445`) | 1.27% (`472/472`) | 17.47% (`641/642`) | 7.65% (`60/60`) |
+| `pooled-n31623` | 76.75% (`1596/1596`) | 57.35% (`480/480`) | 57.93% (`1000/1000`) | 12.41% (`435/445`) | **4.03%** (`470/472`) | 30.37% (`642/642`) | 17.46% (`60/60`) |
+| `pooled-nmax` (`91,630`) | **82.02%** (`1596/1596`) | **60.27%** (`480/480`) | **60.11%** (`999/1000`) | **14.08%** (`433/445`) | 2.97% (`470/472`) | **43.15%** (`642/642`) | **23.62%** (`60/60`) |
+| `deepswe-n1000` | 1.50% (`1596/1596`) | 0.54% (`480/480`) | 0.00% (`1000/1000`) | 0.00% (`434/445`) | 0.00% (`472/472`) | 0.00% (`639/642`) | 0.00% (`60/60`) |
+| `deepswe-n3162` | 46.55% (`1594/1596`) | 18.96% (`480/480`) | 26.53% (`972/1000`) | 0.00% (`433/445`) | 0.00% (`470/472`) | 1.09% (`640/642`) | 0.00% (`60/60`) |
+| `deepswe-nmax` (`6,177`) | 50.85% (`1593/1596`) | 20.01% (`479/480`) | 27.69% (`980/1000`) | 1.84% (`433/445`) | 0.00% (`472/472`) | 5.14% (`642/642`) | 0.18% (`60/60`) |
+
+- **Storage roots:** IMO & HealthBench `s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1/evals-eos-v1/`, Agentic Four `s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1/evals-agentic-v2/`. Next: archive all Phase 3 eval traces to private HF (`open-athena/sftscale134-phase3-eval-traces`).
+
+
 
 
 
