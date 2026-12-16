@@ -358,6 +358,11 @@ status: active
   Every episode was still scored, so equal rewards are real ties; MuonH stalls
   more often, mostly on ds-1000 and tb2, without that changing tasks solved
   beyond the tb2 gap.
+- Change from RL on each evaluation, per arm: `figures/exp7_mini_gain.png`
+  (`scripts/plot_mini_gain.py`, scores in `scripts/mini_scores.py`). Mean
+  change over the 17 chat evaluations is +0.022 for Adam and +0.040 for MuonH;
+  over the 6 agent evaluations, +0.027 and +0.036. MuonH gains more from RL
+  because it starts lower; Adam stays ahead after RL.
 - Decision and next action: the mini is complete for all four checkpoints.
   Across it, Adam on the expert weights is modestly ahead on the chat half and
   level on the agent half. A second seed remains undecided.
