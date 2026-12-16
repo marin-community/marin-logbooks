@@ -19,10 +19,14 @@ from zephyr.context import ZephyrContext
 from zephyr.dataset import Dataset
 
 from experiments.sft_new_mix.decontaminate_1005 import read_drop_rows
+from experiments.sft_new_mix.scan_packed_snowball import (
+    PHASE1_TOKENIZED_ROOT,
+    PHASE3_POOLED_NMAX,
+    resolve_phase1_n31623,
+)
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_SOURCE_MANIFEST = "s3://marin-rno2a/marin/experiments/sftscale134/packed-snowball-v1/phase3-source-manifest.json"
 DEFAULT_DROP_LIST = "s3://marin-rno2a/marin/experiments/sftscale134/packed-snowball-v1/contam-scan/drop_list.parquet"
 DEFAULT_OUTPUT_CACHE = (
     "s3://marin-rno2a/marin/experiments/sftscale134/packed-snowball-v1/datakit/decontaminated-store-v2/"
@@ -70,7 +74,8 @@ def copy_chat_shard(task: dict) -> dict:
 
 
 def decontaminate_phase3(
-    source_manifest_path: str,
+    phase3_source: str,
+    phase1_cache: str,
     drop_list_path: str,
     output_cache_root: str,
     output_manifest_path: str,
@@ -78,9 +83,7 @@ def decontaminate_phase3(
     local: bool = False,
 ) -> dict:
     """Copy phase3-pooled-nmax without matched rows, preserving input_ids + assistant_masks."""
-    source_manifest = json.loads(StoragePath(source_manifest_path).read_text())
-    p3_src = source_manifest["stores"][STORE_NAME]["cache_path"]
-    p3_src_train = prefix_join(p3_src, "train")
+    p3_src_train = prefix_join(phase3_source, "train")
     src_ledger = CacheLedger.load(p3_src_train)
 
     drops_by_store = read_drop_rows(drop_list_path)
@@ -123,13 +126,12 @@ def decontaminate_phase3(
     out_manifest = {
         "stores": {
             STORE_NAME: {
-                **source_manifest["stores"][STORE_NAME],
                 "cache_path": output_cache_root,
                 "rows": consolidated.total_num_rows,
                 "tokens": consolidated.field_counts["input_ids"],
                 "dropped_rows": total_dropped,
             },
-            "phase1-n31623": source_manifest["stores"]["phase1-n31623"],
+            "phase1-n31623": {"cache_path": phase1_cache},
         }
     }
     StoragePath(output_manifest_path).write_text(json.dumps(out_manifest, indent=2, sort_keys=True))
@@ -146,7 +148,8 @@ def decontaminate_phase3(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-manifest", default=DEFAULT_SOURCE_MANIFEST)
+    parser.add_argument("--phase3-source", default=PHASE3_POOLED_NMAX)
+    parser.add_argument("--phase1-root", default=PHASE1_TOKENIZED_ROOT)
     parser.add_argument("--drop-list", default=DEFAULT_DROP_LIST)
     parser.add_argument("--output-cache", default=DEFAULT_OUTPUT_CACHE)
     parser.add_argument("--output-manifest", default=DEFAULT_OUTPUT_MANIFEST)
@@ -155,8 +158,10 @@ def main() -> None:
 
     configure_logging()
     configure_coreweave_s3()
+    phase1_cache = resolve_phase1_n31623(args.phase1_root)
     decontaminate_phase3(
-        args.source_manifest,
+        args.phase3_source,
+        phase1_cache,
         args.drop_list,
         args.output_cache,
         args.output_manifest,
