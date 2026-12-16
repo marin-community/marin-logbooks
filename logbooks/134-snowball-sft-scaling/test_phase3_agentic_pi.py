@@ -14,12 +14,15 @@ LANE = Path(__file__).parent
 if str(LANE) not in sys.path:
     sys.path.insert(0, str(LANE))
 
+from evalrecords.rollout_attempts import Attempt, AttemptPhase  # noqa: E402
 from phase3_agentic import (  # noqa: E402
     BENCHMARKS,
     PAPERBENCH_SNAPSHOT_CMD,
     _extract_sample_rewards,
+    _merge_outcomes,
     _paperbench_snapshot_callback,
     _write_seal_once,
+    build_repair_pro_config,
     build_run_config,
 )
 from phase3_agentic_pi import (  # noqa: E402
@@ -31,6 +34,7 @@ from phase3_agentic_pi import (  # noqa: E402
 from rigging.filesystem.storage_path import StoragePath  # noqa: E402
 from rolloutengine.models import ModelTurn, Prompt, TokenUsage  # noqa: E402
 from shellbox.machine import Command, ExitReason, Result  # noqa: E402
+from taskcompendium.grading_result import Outcome  # noqa: E402
 
 
 def _prompt(user_text: str, max_tokens: int = 16_384) -> Prompt:
@@ -154,6 +158,10 @@ def test_build_run_config_validates_daytona_declarative():
         assert cfg.deployment.options[cfg.deployment.order[0]]["image_build"] == "declarative"
         assert cfg.task_machine is not None
         assert cfg.model.context_window == 131_072
+    rep_cfg = build_repair_pro_config(dummy_model, ("tasks/row1.tar.gz:0", "tasks/row2.tar.gz:0"))
+    assert rep_cfg.source_rows == ("tasks/row1.tar.gz:0", "tasks/row2.tar.gz:0")
+    assert rep_cfg.task_machine is not None
+    assert rep_cfg.task_machine.storage_mb == 10 * 1024
 
 
 def test_paperbench_snapshot_callback_uses_machine_run(tmp_path: Path):
@@ -226,3 +234,33 @@ def test_write_seal_once_uses_conditional_object_write(tmp_path: Path):
     assert _write_seal_once(seal_path, summary) is True
     assert _write_seal_once(seal_path, {"benchmark": "tb21", "mean_pass_at_1": 0.999}) is False
     assert '"mean_pass_at_1": 0.125' in (tmp_path / "seal.json").read_text()
+
+
+def test_merge_outcomes_preserves_valid_and_replaces_infra():
+    def _att(dataset: str, task_id: str, source_row: str, outcome: Outcome, retry: int = 0) -> Attempt:
+        return Attempt(
+            dataset=dataset,
+            task_id=task_id,
+            source_row=source_row,
+            trial=0,
+            retry=retry,
+            phase=AttemptPhase.FINISHED,
+            seed=0,
+            outcome=outcome,
+            error=None,
+            result_blob=None,
+            prompt_tokens=None,
+            completion_tokens=None,
+        )
+
+    valid_orig = _att("orig", "t1", "row1:0", Outcome.GRADED)
+    infra_orig = _att("orig", "t2", "row2:0", Outcome.INFRA_ERROR, retry=4)
+    repaired_row2 = _att("repaired", "t2-new", "row2:0", Outcome.GRADED)
+    repaired_row1 = _att("repaired", "t1-new", "row1:0", Outcome.GRADED)
+    merged, n_rep = _merge_outcomes(
+        {("row1:0", 0): (valid_orig, 1.0), ("row2:0", 0): (infra_orig, None)},
+        {("row1:0", 0): (repaired_row1, 0.0), ("row2:0", 0): (repaired_row2, 1.0)},
+    )
+    assert n_rep == 1
+    assert merged[("row1:0", 0)] == (valid_orig, 1.0)
+    assert merged[("row2:0", 0)] == (repaired_row2, 1.0)

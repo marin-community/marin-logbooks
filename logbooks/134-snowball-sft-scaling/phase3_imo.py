@@ -171,6 +171,7 @@ def phase3_eval_args(description: str) -> argparse.Namespace:
     parser.add_argument("--size", default="1000")
     parser.add_argument("--eos-repaired", action="store_true")
     args = parser.parse_args()
+    args.size = args.size.removeprefix("n")
     if args.arm == "base":
         if args.eos_repaired or args.size != "1000":
             parser.error("Use the existing Phase 3 base run")

@@ -150,6 +150,44 @@ case "$stage" in
       -e MARIN_PREFIX "$prefix/phase3-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
       -- python "$lane/phase3_prepare.py" "$arm" "$size"
     ;;
+  phase3-imo)
+    arm=${2:?arm: base|pooled|deepswe}
+    size=${3:-1000}
+    ver=${4:-eos-v4}
+    size=${size#n}
+    mid=$arm
+    extra_args=()
+    if [[ "$arm" != base ]]; then
+      mid="$arm-n$size"
+      extra_args=(--size "$size" --eos-repaired)
+    fi
+    uv run iris "${common[@]}" --priority batch --job-name "sftscale134-phase3-eval-$mid-imo-$ver" \
+      --tracking-category evaluation \
+      --description "Phase 3 $mid: IMO AnswerBench (399x4) + ProofBench (60x8)" \
+      --egress-allow codeload.github.com --egress-allow raw.githubusercontent.com \
+      --egress-allow huggingface.co --egress-allow '*.hf.co' \
+      --cpu 4 --memory 16GB --disk 32GB --extra cpu \
+      -- python "$lane/phase3_imo.py" "$arm" ${extra_args[@]+"${extra_args[@]}"}
+    ;;
+  phase3-health)
+    arm=${2:?arm: base|pooled|deepswe}
+    size=${3:-1000}
+    ver=${4:-v3}
+    size=${size#n}
+    mid=$arm
+    extra_args=()
+    if [[ "$arm" != base ]]; then
+      mid="$arm-n$size"
+      extra_args=(--size "$size" --eos-repaired)
+    fi
+    uv run iris "${common[@]}" --priority batch --job-name "sftscale134-phase3-eval-$mid-health-$ver" \
+      --tracking-category evaluation \
+      --description "Phase 3 $mid: HealthBench stratified 1000-item rubric eval" \
+      --egress-allow codeload.github.com --egress-allow '*.githubusercontent.com' \
+      --egress-allow huggingface.co --egress-allow '*.hf.co' \
+      --cpu 4 --memory 16GB --disk 32GB --extra cpu \
+      -- python "$lane/phase3_health.py" "$arm" ${extra_args[@]+"${extra_args[@]}"}
+    ;;
   phase3-agentic-prepare)
     ver=${2:-v2}
     shift 2 || true
@@ -198,7 +236,38 @@ case "$stage" in
       --egress-allow '*.githubusercontent.com' \
       --egress-allow huggingface.co --egress-allow '*.hf.co' \
       --cpu 8 --memory 32GB --disk 32GB --extra cpu \
-      -- python "$lane/phase3_agentic.py" grade-paperbench --arm "$arm" --size "$size" "${extra_args[@]}"
+      -- python "$lane/phase3_agentic.py" grade-paperbench --arm "$arm" --size "$size" ${extra_args[@]+"${extra_args[@]}"}
+    ;;
+  phase3-agentic-prepare-pro-repaired)
+    ver=${2:-v1}
+    uv run iris "${common[@]}" --priority batch --job-name "sftscale134-phase3-agentic-prepare-pro-repaired-$ver" \
+      --tracking-category data-processing \
+      --description 'Prepare repaired 642-task SWE-bench Pro V2 corpus (Alpine musl Node 22.23.5 + Debian glibc Pi 0.87.0)' \
+      --egress-allow codeload.github.com --egress-allow '*.githubusercontent.com' \
+      --egress-allow huggingface.co --egress-allow '*.hf.co' \
+      --cpu 8 --memory 64GB --disk 96GB --extra cpu \
+      -- python "$lane/phase3_agentic.py" prepare-pro-repaired
+    ;;
+  phase3-agentic-repair-pro)
+    arm=${2:?arm: base|pooled|deepswe}
+    size=${3:-1000}
+    ver=${4:-v1}
+    wait_prep=${5:-phase3-agentic-prepare-pro-repaired-v1}
+    wait_primary=${6:-}
+    mid=$arm
+    [[ "$arm" != base ]] && mid="$arm-n$size"
+    extra_args=()
+    [[ -n "$wait_primary" ]] && extra_args+=(--wait-primary "$wait_primary")
+    uv run iris "${common[@]}" --priority batch --job-name "sftscale134-phase3-agentic-repair-pro-$mid-$ver" \
+      --tracking-category evaluation \
+      --description "Phase 3 $mid: rerun 77 repaired Alpine SWE-bench Pro V2 tasks (declarative Daytona EVAL) and seal" \
+      --secret DAYTONA_EVAL_API_KEY secret:DAYTONA_API_KEY \
+      --secret DAYTONA_API_KEY secret:DAYTONA_API_KEY \
+      --egress-allow app.daytona.io --egress-allow '*.app.daytona.io' \
+      --egress-allow s3.us-east-1.amazonaws.com:443 \
+      --egress-allow huggingface.co --egress-allow '*.hf.co' \
+      --cpu 8 --memory 32GB --disk 32GB --extra cpu --extra daytona \
+      -- python "$lane/phase3_agentic.py" repair-pro --arm "$arm" --size "$size" --wait-prepare "$wait_prep" ${extra_args[@]+"${extra_args[@]}"}
     ;;
   phase3-agentic-score)
     bench=${2:?benchmark: tb21|swebench-pro|swebench-science|paperbench}

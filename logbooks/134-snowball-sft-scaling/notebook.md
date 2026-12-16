@@ -2909,6 +2909,49 @@ differences were the replacement worker endpoint and retry-list ordering.
 The resumed progress record showed 217 terminal outcomes and 32 active
 trials. The base comparison remains pending.
 
+### 2026-12-16 01:15 UTC — Phase 3 training 9/9 complete; `pooled-nmax` exported & live; 8/9 Agentic Four + IMO + HealthBench milestone
+
+- **Training & Export (9/9 complete):** `/benfeuer/sftscale134-phase3-train-pooled-nmax-v5` (`grug-train-sftscale134-phase3-pooled-n91630-v3`, permanent step `459`) succeeded. Canonical CPU export `/benfeuer/sftscale134-phase3-eos-export-pooled-nmax-v2` (pinned PR `#13427` `966b1baaf33c1ecd8c19e0949b9f318162c669d4`, 32 CPU / 512 GB) succeeded at `01:06:44 UTC` to `s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1/exports/pooled/nmax/hf` (`export_id` `6b06b258eccb29545dce329bc7839347f8b6a97a4b8aa6a66f814b60d92e6444`, `eos_token_id` `[128001, 128009]`). Live EOS `128009` stop (`finish_reason="stop"`, `stop_reason=128009`) verified on serving.
+- **Arg-parsing fix (`9cb9f9ccf4`):** Normalized `args.size = args.size.removeprefix("n")` in `phase3_imo.py`, updated `phase3_health.py` so `pooled`/`max` waits on `imo-eos-v4`, and added `phase3-imo` / `phase3-health` targets to `launch.sh` (`BATCH`, `--timeout 0`). Resubmitted `phase3-eval-pooled-nmax-imo-eos-v4`, `phase3-eval-pooled-nmax-health-v3`, and `phase3-eval-deepswe-n1000-imo-eos-v6` (resume after `v5` hit 12h CoreWeave S3 STS `InvalidAccessKeyId` at `00:55:31 UTC`).
+- **Sealed Phase 3 scores across the 8 already-exported models (`>=90%` valid under `#10197`; SWE-bench Pro V2 explicitly unsealed at `87.7–88.0%` due to 77–79 deterministic Daytona EVAL build failures):**
+
+| Model | IMO-Answer (`399×4`) | IMO-Proof (`60×8`) | HealthBench (`1000`) | TB2.1 (`89×5`) | SWE-bench Science (`118×4`) | SWE-bench Pro V2 (`642×1`, unsealed\*) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` | 64.29% (`1596/1596`) | 33.10% (`480/480`) | 35.52% (`1000/1000`) | 4.20% (`431/445`) | 0.00% (`470/472`) | 5.15% (`563/642`)\* |
+| `pooled-n1000` | 32.75% (`1594/1596`) | 15.30% (`480/480`) | 24.58% (`1000/1000`) | 0.00% (`433/445`) | 0.00% (`471/472`) | 0.00% (`563/642`)\* |
+| `pooled-n3162` | 46.74% (`1594/1596`) | 31.26% (`478/480`) | 51.46% (`1000/1000`) | 1.38% (`434/445`) | 0.00% (`469/472`) | 3.19% (`564/642`)\* |
+| `pooled-n10000` | 68.23% (`1596/1596`) | 45.95% (`480/480`) | 55.26% (`999/1000`) | 7.13% (`434/445`) | 1.27% (`472/472`) | 18.62% (`564/642`)\* |
+| `pooled-n31623` | 76.75% (`1596/1596`) | 57.35% (`480/480`) | 57.93% (`1000/1000`) | 12.41% (`435/445`) | 4.03% (`470/472`) | 30.80% (`565/642`)\* |
+| `deepswe-n1000` | running (`imo-eos-v6`) | running (`imo-eos-v6`) | 0.00% (`1000/1000`) | 0.00% (`434/445`) | 0.00% (`472/472`) | 0.00% (`563/642`)\* |
+| `deepswe-n3162` | 46.55% (`1594/1596`) | 18.96% (`480/480`) | 26.53% (`972/1000`) | 0.00% (`433/445`) | 0.00% (`470/472`) | 1.06% (`565/642`)\* |
+| `deepswe-nmax` | 50.85% (`1593/1596`) | 20.01% (`479/480`) | 27.69% (`980/1000`) | 1.84% (`433/445`) | 0.00% (`472/472`) | 5.13% (`565/642`)\* |
+
+- **PaperBench Code-Dev (`20×3`, Qwen 3.8 27B):** All 8/8 exported agent runs complete; `paperbench-grade-pooled-n1000-v5` is sealing its 60 cached grades (`v4` was launched pre-`ConditionalObject.write` fix), 7 other exported grade jobs (`v4`/`v11`) are running on fixed code (~`02:00 UTC` ETA), and Wave 3 `pooled-nmax` (`tb21`, `swebench-pro`, `swebench-science`, `paperbench`, `paperbench-grade`) is actively serving on `cw-rno2a` (`0` preemptions).
+
+### 2026-12-16 05:45 UTC — All 8/8 exported models SEALED on SWE-bench Pro V2 (all 642 tasks, `99.4–100.0%` valid) after Alpine repair; PaperBench 6/8 SEALED
+
+- **SWE-bench Pro V2 77-task Alpine repair (`80274ba283`, `04a352c60f`, `bdc3b26a68`):**
+  - Root cause: all 77 deterministic failures (`41` `protonmail/webclients`, `29` `gravitational/teleport`, `5` `future-architect/vuls`, `1` `flipt-io/flipt`, `1` `navidrome/navidrome`) were Alpine Linux (musl) images where `pi_install` ran `apt-get` + glibc Node tarball (and Alpine 3.17–3.18 `apk` only provides Node 16/18, whereas Pi `0.87.0` requires Node `>=22.19.0`).
+  - Fix: `UNIVERSAL_PI_INSTALL` installs SHA-256-pinned `node-v22.23.5-linux-x64-musl.tar.gz` into `/opt/pi` on Alpine (preserving each repo's own Node/Go/Python toolchain) and glibc `node-v22.23.5` on Debian/Ubuntu, built via Daytona declarative builds (no snapshots). `bootcheck-pro-77-v1` passed `74/77` with `0` Dockerfile/build errors (3 transient Daytona 502/300s burst timeouts); `prepare-pro-repaired-v2` published all 642 tasks to `agentic-corpora-v1/swebench-pro-repaired-v1`.
+  - Reruns (`repair-pro-*-v2`, `BATCH`, `--timeout 0`) ran only the 77 repaired tasks into `<model>/repair-77-v1` and merged with the existing 563–565 valid trials. **All 8/8 exported models are now SEALED under `#10197` at `99.4%–100.0%` valid:**
+    - `base`: **5.94%** (`640/642`)
+    - `pooled`: `n1000` **0.16%** (`638/642`), `n3162` **3.12%** (`640/642`), `n10000` **17.47%** (`641/642`), **`n31623` 30.37%** (`642/642` = `100%`, **5.1× `base`**)
+    - `deepswe`: `n1000` **0.00%** (`639/642`), `n3162` **1.09%** (`640/642`), `nmax` **5.14%** (`642/642` = `100%`)
+- **PaperBench Code-Dev (6/8 exported models SEALED at `60/60` = `100%` valid):** `base` **0.67%**, `pooled-n1000` **0.00%**, `pooled-n3162` **0.76%**, `deepswe-n1000` **0.00%**, `deepswe-n3162` **0.00%**, `deepswe-nmax` **0.18%**. `pooled-n10000-v4`, `pooled-n31623-v4`, and Wave 3 `pooled-nmax` (including `repair-pro-pooled-nmax-v2`) remain running (`0` preemptions).
+
+### 2026-12-16 09:36 UTC — ALL 9/9 models SEALED on SWE-bench Pro V2 (`pooled-nmax` 43.15%, 642/642), TB2.1 (`pooled-nmax` 14.08%), and SWE-bench Science (`pooled-nmax` 2.97%); PaperBench 8/9 SEALED (`pooled-n31623` 17.46%)
+
+- **Newly sealed:**
+  - `swebench-pro/pooled-nmax` (`repair-pro-pooled-nmax-v2`): **43.15%** (`642/642` = `100.00%` valid, **7.3× `base`** `5.94%`). Complete 9/9 `pooled` SWE-bench Pro V2 scaling: `0.16%` (`n1000`) → `3.12%` (`n3162`) → `17.47%` (`n10000`) → `30.37%` (`n31623`) → **`43.15%`** (`nmax`), adding `+12–14 pp` per half-decade with no saturation.
+  - `tb21/pooled-nmax` (`score-tb21-pooled-nmax-v1`): **14.08%** (`433/445` = `97.30%` valid, **3.4× `base`** `4.20%`) — all 9/9 models sealed.
+  - `swebench-science/pooled-nmax`: **2.97%** (`470/472` = `99.58%` valid) — all 9/9 models sealed (`pooled-n31623` peak `4.03%`).
+  - `paperbench/pooled-n10000`: **7.65%** (`60/60` = `100%` valid, **11.4× `base`**); `paperbench/pooled-n31623`: **17.46%** (`60/60` = `100%` valid, **26.1× `base`** `0.67%`) — all 8/8 previously exported models sealed.
+- **Only 4 roots remaining in Phase 3 (`cw-rno2a`, `BATCH`, `--timeout 0`, `0` preemptions):** `paperbench-grade-pooled-nmax-v1` (TTL `12:53 UTC`), `pooled-nmax-imo-eos-v4`, `pooled-nmax-health-v3`, and `deepswe-n1000-imo-eos-v6` (TTL `13:09 UTC`).
+
+
+
+### Phase 2b
+
 Progress correction at 10:05 UTC on December 16. Harbor includes errored
 trials in its completed counter. The resumed progress record at 23:29:59
 UTC accounted for 186 terminal trials, including 31 with errors. The
