@@ -21,7 +21,8 @@ from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 
 from experiments.grug.moe.optimizer import GrugMoeMuonHConfig
 from experiments.post_training.sft_mixes import SERIALIZED_CHAT_FORMAT, SFT_MIX_TOKENIZER, V10_1, V10_1_SEQUENCES
-from experiments.sft.launcher import DatasetSpec, HFModel, PreparedData, SFTPreset, SFTSpec, main
+from experiments.sft.launcher import DatasetSpec, HFModel, PreparedData, PreparedModel, SFTPreset, SFTSpec, main
+from experiments.sft.prepare_checkpoint import AnchorRowInit, HubCheckpoint, prepare_checkpoint_step
 
 HF_MODEL = "open-athena/snowball-67b-a2b-base-262k-qk175-skew8"
 HF_REVISION = "058ecaf27b9e4f37219df221a51e7d490d58ec3d"
@@ -176,7 +177,8 @@ VLLM_PARITY_SPEC = replace(
 VLLM_PARITY_32K_4NODE = SFTPreset("vllm-parity-32k-4node", VLLM_PARITY_SPEC, OPENTHOUGHTS_32K_4NODE.resources)
 
 # Packed Snowball (#134 capstone, CC BY-NC 4.0 non-commercial): 655 updates x 256 x 262,144 = 44.0B positions
-# initialized from the 10/05 Snowball SFT with Exp1 MuonH hyperparameters on 128 H100 (16 nodes) in cw-rno2a.
+# initialized from the long-context base (open-athena/snowball-67b-a2b-base-262k-qk175-skew8, step 157,000)
+# with AnchorRowInit on the 7 chat-token LM-head rows, Exp1 GrugMoeMuonHConfig on 128 H100 (16 nodes).
 PACKED_SNOWBALL_NODES = 16
 PACKED_SNOWBALL_RESOURCES = replace(
     snowball_resources(PACKED_SNOWBALL_NODES),
@@ -184,7 +186,29 @@ PACKED_SNOWBALL_RESOURCES = replace(
     ram="1500GB",
     disk="500GB",
 )
-_PACKED_SNOWBALL_MODEL = HFModel(
+PACKED_SNOWBALL_ANCHORS: dict[int, int] = {
+    128006: 3560,
+    128007: 1984,
+    128002: 1781,
+    128003: 4320,
+    128005: 5507,
+    128011: 842,
+    128009: 128001,
+}
+PACKED_SNOWBALL_BASE_PREPARED = prepare_checkpoint_step(
+    name="experiments/sftscale134/packed-snowball-v1/prepared-base-262k-qk175-skew8",
+    version="2026.12.16.1",
+    source=HubCheckpoint(HF_MODEL, HF_REVISION),
+    token_renames={},
+    row_init=AnchorRowInit(PACKED_SNOWBALL_ANCHORS),
+)
+_PACKED_SNOWBALL_MODEL = PreparedModel(
+    step=PACKED_SNOWBALL_BASE_PREPARED,
+    model=SnowballConfig(moe_capacity_factor=1.0),
+    tokenizer_path=SFT_MIX_TOKENIZER,
+    eos_token_ids=(128001, 128009),
+)
+_SNOWBALL_1005_MODEL = HFModel(
     model_ref="open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05@ac60d9401820953943f5a56e06f36e13c86b12d6",
     model=SnowballConfig(moe_capacity_factor=1.0),
     tokenizer_path=SFT_MIX_TOKENIZER,
@@ -218,21 +242,22 @@ _EXP1_MUONH = GrugMoeMuonHConfig(
     special_token_ids=_EXP1_SPECIAL_TOKEN_IDS,
     special_token_lr_multiplier=math.sqrt(32),
 )
+_PACKED_XLA_FLAGS = (
+    "--xla_gpu_shard_autotuning=false",
+    "--xla_gpu_enable_command_buffer=",
+    "--xla_gpu_executable_terminate_timeout=300",
+)
 PACKED_SNOWBALL_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/packed-snowball-262k-16node",
-    version="2026.12.16.2",
+    version="2026.12.16.3",
     model=_PACKED_SNOWBALL_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PACKED_SNOWBALL_DATA, "data.json", SFT_MIX_TOKENIZER),
     mesh=snowball_mesh(PACKED_SNOWBALL_NODES),
     num_train_steps=655,
     z_loss_weight=1e-4,
-    xla_flags=(
-        "--xla_gpu_shard_autotuning=false",
-        "--xla_gpu_enable_command_buffer=",
-        "--xla_gpu_executable_terminate_timeout=300",
-    ),
+    xla_flags=_PACKED_XLA_FLAGS,
 )
 PACKED_SNOWBALL_262K_16NODE = SFTPreset("packed-snowball-262k-16node", PACKED_SNOWBALL_SPEC, PACKED_SNOWBALL_RESOURCES)
 PACKED_SNOWBALL_262K_16NODE_SMOKE = SFTPreset(
@@ -252,11 +277,16 @@ _PHASE1_N10000_REPRO_DATA = ArtifactStep.adopt(
     read_only=True,
 )
 PHASE1_N10000_REPRO_SPEC = replace(
-    PACKED_SNOWBALL_SPEC,
+    MIXTURE_SPEC,
     name="checkpoints/snowball/phase1-n10000-repro",
     version="2026.12.16.1",
+    model=_SNOWBALL_1005_MODEL,
+    optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PHASE1_N10000_REPRO_DATA, "data.json", SFT_MIX_TOKENIZER),
+    mesh=snowball_mesh(PACKED_SNOWBALL_NODES),
     num_train_steps=50,
+    z_loss_weight=1e-4,
+    xla_flags=_PACKED_XLA_FLAGS,
     wandb_project="snowball-sft-scaling",
 )
 PHASE1_N10000_REPRO = SFTPreset("phase1-n10000-repro", PHASE1_N10000_REPRO_SPEC, PACKED_SNOWBALL_RESOURCES)
