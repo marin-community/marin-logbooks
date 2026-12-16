@@ -1086,11 +1086,8 @@ def set_kind(name: str) -> str:
 def variance_by_set_figure(tables: dict, out: Path) -> None:
     decomposition = tables["verdict"]["set_decomposition"]
     panels = (
-        (
-            "Snowball: 13 pilots, ten source sets",
-            decomposition["Snowball, pilots with per-set scores (ten source sets, equal tokens)"],
-        ),
-        ("Mochi: six pilots, 11 sets", decomposition["Mochi, six pilots"]),
+        ("Snowball: 13 pilots, 11 sets", decomposition["Snowball, 13 pilots with per-set scores, 11 sets"]),
+        ("Mochi: six pilots, 11 sets (nearly all of it is M5 against the rest)", decomposition["Mochi, six pilots"]),
     )
     fig, axes = plt.subplots(1, 2, figsize=(10.4, 5.4))
     fig.subplots_adjust(left=0.15, right=0.975, top=0.76, bottom=0.1, wspace=0.62)

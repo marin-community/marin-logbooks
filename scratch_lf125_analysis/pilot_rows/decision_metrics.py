@@ -1,4 +1,8 @@
-"""Decision metrics for the #125 verdict, from data already scored."""
+"""Decision metrics for the #125 verdict, from data already scored.
+
+Run from the directory that holds the refit outputs (debug_sb.json, debug_xu.json); writes
+final/decision_metrics.json there.
+"""
 import json, math, sys
 import numpy as np
 
@@ -84,4 +88,44 @@ print("== Snowball rung subsets (recipe-seeds, kept):", {k: (round(v["bias"], 3)
 swing = [abs(pl(v["ws"][:2], v["sft"][:2], 2560) - pl(v["ws"][1:], v["sft"][1:], 2560)) for v in SB.values() if not v["flag"] and len(v["ws"]) == 3]
 out["snowball_narrow_vs_wide_swing"] = dict(median=float(np.median(swing)), max=float(np.max(swing)))
 print("   narrow-two vs wide-two forecast swing: median %.3f max %.3f" % (np.median(swing), np.max(swing)))
+
+# ---- how much of the result is the control family (S1 to S5: Muon-H banks at 1x, five replay shares)
+FAMILY = ("S1", "S2", "S3", "S4", "S5")
+fc = np.array([R[k]["fc_sft"] for k in keep]); ms = np.array([R[k]["meas_sft"] for k in keep])
+gain = np.abs(loo_guess(ms) - ms) - np.abs(fc - ms)
+in_family = np.array([k in FAMILY for k in keep])
+others = [k for k in keep if k not in FAMILY]
+fo = np.array([R[k]["fc_sft"] for k in others]); mo = np.array([R[k]["meas_sft"] for k in others])
+xo = [k for k in xk if k not in FAMILY]
+xf = np.array([xu[k]["fc_sft"] for k in xo]); xm = np.array([xu[k]["meas_sft"] for k in xo])
+xf4 = np.array([R[k]["fc_sft"] for k in xo])
+cuts = {}
+for cut in (0.56, 0.58, 0.60):
+    good = ms < cut
+    cuts[str(cut)] = dict(pairs=int(good.sum() * (~good).sum()), ordered=float(auc(fc[good], fc[~good])))
+good_o = mo < 0.60
+no_s23 = [k for k in keep if k != "S23"]
+pick2 = min(no_s23, key=lambda k: R[k]["fc_sft"])
+comp_vals = sorted(ms[ms < 0.60])
+close = sum(abs(a - b) < 0.015 for i, a in enumerate(comp_vals) for b in comp_vals[i + 1:])
+swings = {k: abs(pl(v["ws"][:2], v["sft"][:2], 2560) - pl(v["ws"][1:], v["sft"][1:], 2560)) for k, v in SB.items() if not v["flag"] and len(v["ws"]) == 3}
+out["control_family"] = dict(
+    recipes=list(FAMILY), share_of_gain=float(gain[in_family].sum() / gain.sum()),
+    family_measured=[float(R[k]["meas_sft"]) for k in FAMILY], family_forecast=[float(R[k]["fc_sft"]) for k in FAMILY],
+    others_n=len(others), others_measured_range=[float(mo.min()), float(mo.max())],
+    others_forecast_mae=float(np.abs(fo - mo).mean()), others_guess_mae=float(np.abs(loo_guess(mo) - mo).mean()), others_rho=spearman(fo, mo),
+    others_pairs_ordered=float(auc(fo[good_o], fo[~good_o])), others_pairs=int(good_o.sum() * (~good_o).sum()),
+    identical_update_others_n=len(xo), identical_update_others_forecast_mae=float(np.abs(xf - xm).mean()),
+    identical_update_others_guess_mae=float(np.abs(loo_guess(xm) - xm).mean()), identical_update_others_rho=spearman(xf, xm),
+    same_others_4_row_forecast_mae=float(np.abs(xf4 - xm).mean()), same_others_4_row_rho=spearman(xf4, xm))
+out["cut_sensitivity"] = cuts
+out["top_pick"] = dict(pick="S23", pick_forecast=float(R["S23"]["fc_sft"]), pick_measured=float(R["S23"]["meas_sft"]),
+                       without_s23=pick2, without_s23_measured=float(R[pick2]["meas_sft"]),
+                       without_s23_measured_rank=sorted(keep, key=lambda k: R[k]["meas_sft"]).index(pick2) + 1)
+out["seed_gaps"] = dict(S1=float(abs(meas["S1:0"]["sft"] - meas["S1:2"]["sft"])), S9=float(abs(meas["S9:0"]["sft"] - meas["S9:2"]["sft"])),
+                        pairs_among_competitive=len(comp_vals) * (len(comp_vals) - 1) // 2, pairs_closer_than_0_015=int(close))
+out["rung_swing"] = dict(median=float(np.median(list(swings.values()))), largest={k: float(v) for k, v in sorted(swings.items(), key=lambda kv: -kv[1])[:3]},
+                         above_0_05=int(sum(v > 0.05 for v in swings.values())), n=len(swings))
+print("== control family:", json.dumps(out["control_family"])[:900])
+print("== cuts", cuts, "| top pick", out["top_pick"], "| seeds", out["seed_gaps"], "| swing", out["rung_swing"])
 json.dump(out, open("final/decision_metrics.json", "w"), indent=1)
