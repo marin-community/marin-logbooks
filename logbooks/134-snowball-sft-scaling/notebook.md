@@ -2997,3 +2997,20 @@ denominator. They comprised 14 `VerifierRuntimeError`, 11
 a success would only raise pass@1 to 15.875%. The reconstructed
 evaluation falls short of the October base target, so the SFT gate
 remains closed.
+
+Seven stratified native traces were checked against the seal by result
+hash. Across 975 assistant turns, no turn carried more than one tool
+call. All 975 saved observations carried an exit code. Three trajectories
+ended at the context limit with peak successful prompts of 129,604 to
+130,847 tokens. The sample contained 42 tool-call repair prompts. The
+executed single-call setting therefore took effect, while context
+exhaustion and tool-call repair remained visible. This sample was drawn
+across outcome strata and does not estimate their frequency.
+
+The October post's annotated training traces show a literal
+`(no output)` marker for silent commands. The Phase 2b sample contained
+86 observations with only the exit code and none with that marker.
+The published material still leaves the historical evaluation prompt,
+full task IDs, serving flags and SWE time limits unresolved. The archive
+isolates these remaining uncertainties without establishing which would
+account for the score gap. [October Appendix C](https://hrshtv.github.io/blog/plateau-dropping/#appendix-c-annotated-trajectories)
