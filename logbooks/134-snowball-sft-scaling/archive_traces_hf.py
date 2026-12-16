@@ -33,6 +33,18 @@ PHASE3_COHORTS = (
     ("deepswe-n3162", "evals-eos-v1"),
     ("deepswe-nmax", "evals-eos-v1"),
 )
+PHASE3_AGENTIC_BENCHMARKS = ("tb21", "swebench-pro", "swebench-science", "paperbench")
+PHASE3_AGENTIC_MODELS = (
+    "base",
+    "pooled-n1000",
+    "pooled-n3162",
+    "pooled-n10000",
+    "pooled-n31623",
+    "pooled-nmax",
+    "deepswe-n1000",
+    "deepswe-n3162",
+    "deepswe-nmax",
+)
 
 
 def sha256_file(path: Path) -> str:
@@ -232,9 +244,44 @@ def archive_phase3(api: HfApi, *, overwrite: bool = False) -> dict:
                 manifest["archives"][rel_dest] = meta
                 print(json.dumps({"uploaded": rel_dest, **meta}), flush=True)
 
+        for bench in PHASE3_AGENTIC_BENCHMARKS:
+            for model in PHASE3_AGENTIC_MODELS:
+                root = EXPERIMENT / f"phase3-v1/evals-agentic-v2/{bench}/{model}"
+                seal_path = root / "seal.json"
+                if not seal_path.exists():
+                    continue
+                seal_bytes = seal_path.read_bytes()
+                seal_dest = f"seals/{bench}/{model}.json"
+                upload_bytes(api, PHASE3_REPO, seal_dest, seal_bytes, f"Archive Phase 3 {bench}/{model} seal")
+                manifest["seals"][seal_dest] = {
+                    "source_s3": str(seal_path),
+                    "bytes": len(seal_bytes),
+                    "sha256": hashlib.sha256(seal_bytes).hexdigest(),
+                }
+                rel_dest = f"traces/{bench}/{model}.tar.gz"
+                if rel_dest in existing and not overwrite:
+                    print(f"Already archived {rel_dest}, skipping", flush=True)
+                    manifest["archives"][rel_dest] = {"source_s3": str(root), "status": "existing"}
+                    continue
+                local_tar = tmp_dir / f"{bench}-{model}.tar.gz"
+                print(f"Packing {root} -> {rel_dest}", flush=True)
+                meta = pack_s3_prefix(root, local_tar)
+                api.upload_file(
+                    path_or_fileobj=str(local_tar),
+                    path_in_repo=rel_dest,
+                    repo_id=PHASE3_REPO,
+                    repo_type="dataset",
+                    commit_message=f"Archive Phase 3 {bench}/{model} traces ({meta['file_count']} files)",
+                )
+                local_tar.unlink(missing_ok=True)
+                manifest["archives"][rel_dest] = meta
+                print(json.dumps({"uploaded": rel_dest, **meta}), flush=True)
+
     readme = (
         "# Snowball SFT Data-Scaling (#134) — Phase 3 Evaluation Traces\n\n"
-        "Private archive of sealed IMO-AnswerBench, IMO-ProofBench, and HealthBench evaluation traces for "
+        "Private archive of sealed IMO-AnswerBench, IMO-ProofBench, HealthBench, Terminal-Bench 2.1, "
+        "SWE-bench Science, SWE-bench Pro V2 (including 77-task Alpine repair), and PaperBench Code-Dev "
+        "evaluation traces for "
         "[marin-community/marin-logbooks#134](https://github.com/marin-community/marin-logbooks/issues/134).\n"
     )
     upload_bytes(api, PHASE3_REPO, "README.md", readme.encode(), "Update Phase 3 trace archive README")
