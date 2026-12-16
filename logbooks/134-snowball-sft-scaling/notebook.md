@@ -2980,7 +2980,8 @@ trials. The base comparison remains pending.
 | `deepswe-n3162` | 46.55% (`1594/1596`) | 18.96% (`480/480`) | 26.53% (`972/1000`) | 0.00% (`433/445`) | 0.00% (`470/472`) | 1.09% (`640/642`) | 0.00% (`60/60`) |
 | `deepswe-nmax` (`6,177`) | 50.85% (`1593/1596`) | 20.01% (`479/480`) | 27.69% (`980/1000`) | 1.84% (`433/445`) | 0.00% (`472/472`) | 5.14% (`642/642`) | 0.18% (`60/60`) |
 
-- **Storage roots:** IMO & HealthBench `s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1/evals-eos-v1/`, Agentic Four `s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1/evals-agentic-v2/`. Next: archive all Phase 3 eval traces to private HF (`open-athena/sftscale134-phase3-eval-traces`).
+- **Storage roots:** IMO & HealthBench `s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1/evals-eos-v1/`, Agentic Four `s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1/evals-agentic-v2/`.
+- **Private HF trace archive (`archive-traces-hf-phase3-v1`, `17:53:37 UTC`, `54/54` archives = 9 models × 6 benchmarks):** `https://huggingface.co/datasets/open-athena/sftscale134-phase3-eval-traces` @ revision `0aa6a1e7b370a8dda0dfca2855fa1dfd43ff0f67`.
 
 
 
