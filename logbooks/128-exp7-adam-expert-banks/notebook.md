@@ -350,6 +350,9 @@ status: active
   after RL. RL adds 8 or 9 solved tasks to each arm, mostly on ds-1000. With
   6 to 40 items per evaluation these runs cannot resolve a gap smaller than
   several tasks. Timeouts end 28–56% of tb2 and ot-tblite episodes.
+- Combined figures for all 23 evaluations: `figures/exp7_mini23_sft.png` and
+  `figures/exp7_mini23_rl.png` (`scripts/plot_mini23.py`). Unweighted mean of
+  the 23 scores: 0.288 vs 0.243 at SFT, 0.311 vs 0.282 after RL (Adam vs MuonH).
 - Decision and next action: the mini is complete for all four checkpoints.
   Across it, Adam on the expert weights is modestly ahead on the chat half and
   level on the agent half. A second seed remains undecided.
