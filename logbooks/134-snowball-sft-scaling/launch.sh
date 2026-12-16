@@ -138,6 +138,17 @@ case "$stage" in
       -e MARIN_PREFIX "$prefix/phase2b-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
       -- python "$lane/phase2b_prepare.py"
     ;;
+  phase2b-train)
+    ver=${2:-v1}
+    seed=${3:-0}
+    prepare_root=${4:-sftscale134-phase2b-prepare-v1}
+    source_revision=$(git rev-parse HEAD)
+    uv run iris "${common[@]}" --job-name "sftscale134-phase2b-train-seed$seed-$ver" \
+      --tracking-category sft --description 'Train the October SWE recipe on 128 Reno H100s' \
+      --cpu 4 --memory 12GB --disk 20GB --extra cpu \
+      -e MARIN_PREFIX "$prefix/phase2b-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp -e IRIS_PORT_JAX 32741 \
+      -- python "$lane/phase2b_train.py" --prepare-root "$prepare_root" --seed "$seed" --source-revision "$source_revision"
+    ;;
   phase2-score)
     uv run iris "${common[@]}" --priority batch --job-name sftscale134-phase2-score-v4 --tracking-category evaluation \
       --description 'Seal matched September Harbor SWE results and bootstrap pass@1 and pass@8' \
