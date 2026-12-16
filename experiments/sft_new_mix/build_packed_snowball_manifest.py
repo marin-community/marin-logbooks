@@ -28,7 +28,7 @@ from experiments.post_training.sft_mixes import SERIALIZED_CHAT_FORMAT, SFT_MIX_
 logger = logging.getLogger(__name__)
 
 PHASE3_DECONTAM_MANIFEST = (
-    "s3://marin-rno2a/marin/experiments/sftscale134/packed-snowball-v1/phase3-decontaminated-manifest.json"
+    "s3://marin-rno2a/marin/experiments/sftscale134/packed-snowball-v1/phase3-decontaminated-manifest-v2.json"
 )
 DECONTAM_1005_MANIFEST = "s3://marin-us-east-02a/marin/grug_sft/stores/1005-decontaminated-2026.12.08.json"
 V10_REPLAY_MANIFEST = "s3://marin-us-east-08a/marin/users/benfeuer/exp3-data-mix/2026.11.25-v10-1-balanced-toolconv/release-v10.1/data.json"
