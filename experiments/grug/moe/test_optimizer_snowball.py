@@ -81,8 +81,8 @@ def test_grug_moe_muonh_special_token_lr_multiplier_scales_only_selected_ids() -
         grads = jax.tree.map(lambda x: jnp.ones_like(x, dtype=jnp.float32) * 0.01, model)
         base_tx = base_cfg.build(50)
         scaled_tx = scaled_cfg.build(50)
-        base_updates, _ = base_tx.update(grads, base_tx.init(model), model)
-        scaled_updates, _ = scaled_tx.update(grads, scaled_tx.init(model), model)
+        base_updates, _ = base_tx.update(grads, base_tx.init(model), model, obj_fn=lambda _: jnp.array(0.0))
+        scaled_updates, _ = scaled_tx.update(grads, scaled_tx.init(model), model, obj_fn=lambda _: jnp.array(0.0))
 
     idx = np.array(special_ids)
     other = np.array([i for i in range(256) if i not in special_ids])

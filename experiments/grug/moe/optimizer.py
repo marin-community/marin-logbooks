@@ -353,11 +353,11 @@ class GrugMoeMuonHConfig(OptimizerConfig):
             clip = optax.clip_by_global_norm(self.global_grad_norm)
             base_inner = inner
 
-            def clipped_update_fn(updates, state, params=None):
+            def clipped_update_fn(updates, state, params=None, **extra_args):
                 clipped, _ = clip.update(updates, optax.EmptyState())
-                return base_inner.update(clipped, state, params)
+                return base_inner.update(clipped, state, params, **extra_args)
 
-            inner = optax.GradientTransformation(base_inner.init, clipped_update_fn)
+            inner = optax.GradientTransformationExtraArgs(base_inner.init, clipped_update_fn)
 
         if not self.special_token_ids or self.special_token_lr_multiplier == 1.0:
             return inner
@@ -366,8 +366,8 @@ class GrugMoeMuonHConfig(OptimizerConfig):
         multiplier = float(self.special_token_lr_multiplier)
         base = inner
 
-        def special_token_update_fn(updates, state, params=None):
-            scaled_updates, new_state = base.update(updates, state, params)
+        def special_token_update_fn(updates, state, params=None, **extra_args):
+            scaled_updates, new_state = base.update(updates, state, params, **extra_args)
             paths = leaf_key_paths(scaled_updates)
             idx = jnp.asarray(token_ids, dtype=jnp.int32)
 
@@ -386,7 +386,7 @@ class GrugMoeMuonHConfig(OptimizerConfig):
 
             return jax.tree.map(scale_leaf, scaled_updates, paths), new_state
 
-        return optax.GradientTransformation(base.init, special_token_update_fn)
+        return optax.GradientTransformationExtraArgs(base.init, special_token_update_fn)
 
     def create_mask(self, params):
         paths = leaf_key_paths(params)
