@@ -169,7 +169,44 @@ PAPERBENCH_DOCKERFILE_PREFIX = (
     "RUN mkdir -p /home/paper /home/submission /logs/verifier /logs/agent\n"
 )
 
+# Universal Pi 0.87.0 installer supporting both Alpine (musl) and Debian/Ubuntu (glibc)
+# without modifying any repository's preinstalled Node/Go/Python toolchain.
+UNIVERSAL_PI_INSTALL = """\
+RUN set -eu; \\
+    if [ -f /etc/alpine-release ] || command -v apk >/dev/null 2>&1; then \\
+        apk add --no-cache ca-certificates curl libstdc++ libgcc bash python3; \\
+        NODE_URL="https://unofficial-builds.nodejs.org/download/release/v22.23.5/node-v22.23.5-linux-x64-musl.tar.gz"; \\
+        NODE_SHA="5916fad10a05e47f2dcbd70f993a03967ffd51330f40415ec8afdd9928dc10be"; \\
+    else \\
+        if ! command -v curl >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then \\
+            if command -v apt-get >/dev/null 2>&1; then \\
+                apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+                    ca-certificates curl python3 && rm -rf /var/lib/apt/lists/*; \\
+            elif command -v dnf >/dev/null 2>&1; then \\
+                dnf install -y ca-certificates curl python3; \\
+            elif command -v yum >/dev/null 2>&1; then \\
+                yum install -y ca-certificates curl python3; \\
+            fi; \\
+        fi; \\
+        NODE_URL="https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.gz"; \\
+        NODE_SHA="c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1"; \\
+    fi; \\
+    curl -fsSL -o /tmp/node.tar.gz "$NODE_URL"; \\
+    echo "$NODE_SHA  /tmp/node.tar.gz" | sha256sum -c -; \\
+    mkdir -p /opt/pi; \\
+    tar -xzf /tmp/node.tar.gz -C /opt/pi --strip-components=1 --no-same-owner; \\
+    rm /tmp/node.tar.gz; \\
+    PATH=/opt/pi/bin:$PATH npm install -g --ignore-scripts @earendil-works/pi-coding-agent@0.87.0; \\
+    printf '#!/bin/sh\\nPATH=/opt/pi/bin:$PATH exec /opt/pi/bin/pi "$@"\\n' > /usr/local/bin/pi; \\
+    chmod 755 /usr/local/bin/pi; \\
+    test "$(pi --version | tail -n 1)" = "0.87.0"
+ENV PATH=$PATH:/opt/pi/bin
+"""
+
 CORPORA_ROOT = f"{ROOT}/agentic-corpora-v1"
+PRO_REPAIRED_CORPUS = f"{CORPORA_ROOT}/swebench-pro-repaired-v1"
+PRO_REPAIR_SUBDIR = "repair-77-v1"
+PRO_DIAG_PATH = f"{ROOT}/evals-agentic-v2/swebench-pro/diagnose-pro-v2.json"
 EVAL_ROOT = f"{ROOT}/evals-agentic-v2"
 
 
@@ -472,7 +509,7 @@ def _prepare_harbor_corpus(bench: str, output_path: str, *, smoke_limit: int | N
             max_input_tokens=CONTEXT,
             max_output_tokens=PI_MAX_OUTPUT_TOKENS,
             trials=spec.trials,
-            job=replace(SWEBENCH_PRO_JOB, agent_install=pi_install(PI_AGENT)),
+            job=replace(SWEBENCH_PRO_JOB, agent_install=UNIVERSAL_PI_INSTALL),
             protocol="phase3-pi-132k",
         )
     elif bench == "swebench-science":
@@ -802,36 +839,164 @@ def _write_seal_once(seal_file: StoragePath, summary: dict[str, Any]) -> bool:
     return True
 
 
-def score_and_seal(bench: str, arm: str, size: str) -> dict[str, Any]:
-    """Read FineStore attempts & samples for ``bench`` and write summary.json + #10197 seal.json."""
+def prepare_swebench_pro_repaired(*, force: bool = False) -> None:
+    """Build and publish the repaired 642-task SWE-bench Pro V2 corpus (Alpine+Debian Pi 0.87.0)."""
     configure_coreweave_s3()
-    spec = BENCHMARKS[bench]
-    output_root = run_output_path(bench, arm, size)
-    reader = ReadView(output_root)
+    manifest = StoragePath(PRO_REPAIRED_CORPUS) / "evaluation_manifest.json"
+    if manifest.exists() and not force:
+        logger.info("Repaired SWE-bench Pro corpus already published: %s", manifest)
+        return
+    _prepare_harbor_corpus("swebench-pro", PRO_REPAIRED_CORPUS)
 
+
+def repair_swebench_pro(arm: str, size: str, *, wait_prepare: str | None, wait_primary: str | None = None) -> None:
+    """Rerun only the 77 repaired Alpine SWE-bench Pro V2 tasks into <model>/repair-77-v1, then score & seal."""
+    configure_coreweave_s3()
+    if wait_prepare:
+        wait_for_root(wait_prepare)
+    if wait_primary:
+        wait_for_root(wait_primary, require_success=False)
+    wait_for_inputs(arm, size)
+
+    output_root = run_output_path("swebench-pro", arm, size)
+    seal_path = StoragePath(output_root) / "seal.json"
+    if seal_path.exists():
+        logger.info("Already sealed: %s", seal_path)
+        return
+
+    diag = json.loads(StoragePath(PRO_DIAG_PATH).read_text())
+    repair_rows = tuple(sorted(info["source_row"] for info in diag["detailed"].values()))
+    if len(repair_rows) != 77:
+        raise ValueError(f"Expected 77 repaired SWE-bench Pro source rows, found {len(repair_rows)}")
+
+    spec = BENCHMARKS["swebench-pro"]
+    model_cfg = candidate(arm, size)
+    base_cfg = build_run_config("swebench-pro", model_cfg)
+    run_cfg = replace(
+        base_cfg,
+        source_rows=repair_rows,
+        task_machine=MachineRuntimeSpec(
+            network=NetworkPolicy.DENY,
+            cpus=2,
+            memory_mb=4096,
+            storage_mb=DAYTONA_EVAL_DISK_MB,
+            gpus=0,
+            startup_timeout=600,
+            cleanup_timeout=180,
+        ),
+    )
+    tokenizer = load_tokenizer(model_cfg.tokenizer, revision=model_cfg.tokenizer_revision, trust_remote_code=False)
+    repair_output = f"{output_root}/{PRO_REPAIR_SUBDIR}"
+    probe_path = StoragePath(repair_output) / "eos-probe.json"
+
+    with serving_candidate(arm, size, probe_path) as endpoint:
+        logger.info(
+            "Serving %s at %s; repairing %d SWE-bench Pro tasks -> %s",
+            endpoint.model,
+            endpoint.base_url,
+            len(repair_rows),
+            repair_output,
+        )
+
+        async def _execute_once() -> None:
+            async with (
+                run_cfg.deployment.context(cleanup_timeout=run_cfg.limits.cleanup_timeout) as machines,
+                model_client(
+                    endpoint.base_url, endpoint.api_key or "EMPTY", run_cfg.limits.model_turn_timeout
+                ) as client,
+            ):
+                harnesses = _build_harnesses(
+                    run_cfg, tokenizer, spec.policy, bench="swebench-pro", output_root=repair_output
+                )
+                await run_evaluation(
+                    (PRO_REPAIRED_CORPUS,),
+                    repair_output,
+                    run_cfg,
+                    ChatModel(client, endpoint.model, max_tokens=None),
+                    completion_model=CompletionModel(client, endpoint.model),
+                    machines=machines,
+                    harnesses=harnesses,
+                    tokenizer=tokenizer,
+                )
+
+        for pass_idx in range(DEFAULT_MAX_ATTEMPTS):
+            try:
+                asyncio.run(_execute_once())
+                break
+            except Exception as exc:
+                logger.warning("Repair pass %d/%d raised %s", pass_idx + 1, DEFAULT_MAX_ATTEMPTS, exc)
+                if pass_idx + 1 == DEFAULT_MAX_ATTEMPTS:
+                    raise
+
+    score_and_seal("swebench-pro", arm, size)
+
+
+def _collect_store_outcomes(store_root: str) -> dict[tuple[str, int], tuple[Attempt, float | None]]:
+    """Collect latest ``(Attempt, reward)`` per ``(source_row, trial)`` from one FineStore archive."""
+    reader = ReadView(store_root)
     latest: dict[tuple[str, int], Attempt] = {}
     for row in reader.iter_rows(ATTEMPTS_TABLE):
         att = attempt_from_row(row)
-        key = (att.task_id, att.trial)
+        key = (att.source_row, att.trial)
         prev = latest.get(key)
         if prev is None or att.retry > prev.retry or (att.retry == prev.retry and att.phase is AttemptPhase.FINISHED):
             latest[key] = att
-
     rewards_by_attempt, rewards_by_trial = _extract_sample_rewards(list(reader.iter_rows(ARCHIVE_SAMPLES_TABLE)))
+    outcomes: dict[tuple[str, int], tuple[Attempt, float | None]] = {}
+    for key, att in latest.items():
+        reward = rewards_by_attempt.get((att.task_id, att.trial, att.retry))
+        if reward is None:
+            reward = rewards_by_trial.get((att.task_id, att.trial))
+        outcomes[key] = (att, reward)
+    return outcomes
+
+
+def _merge_outcomes(
+    primary: dict[tuple[str, int], tuple[Attempt, float | None]],
+    supplement: dict[tuple[str, int], tuple[Attempt, float | None]],
+) -> tuple[dict[tuple[str, int], tuple[Attempt, float | None]], int]:
+    """Merge repair-store outcomes into primary outcomes without overwriting already-valid graded trials."""
+    merged = dict(primary)
+    repaired_valid = 0
+    for key, (rep_att, rep_reward) in supplement.items():
+        existing = merged.get(key)
+        already_valid = (
+            existing is not None
+            and existing[0].phase is AttemptPhase.FINISHED
+            and existing[0].outcome is Outcome.GRADED
+            and existing[1] is not None
+        )
+        if already_valid:
+            continue
+        merged[key] = (rep_att, rep_reward)
+        if rep_att.phase is AttemptPhase.FINISHED and rep_att.outcome is Outcome.GRADED and rep_reward is not None:
+            repaired_valid += 1
+    return merged, repaired_valid
+
+
+def score_and_seal(bench: str, arm: str, size: str) -> dict[str, Any]:
+    """Read FineStore attempts & samples (plus any repair supplement) and write summary.json + seal.json."""
+    configure_coreweave_s3()
+    spec = BENCHMARKS[bench]
+    output_root = run_output_path(bench, arm, size)
+    outcomes = _collect_store_outcomes(output_root)
+
+    repaired_valid = 0
+    repair_root = f"{output_root}/{PRO_REPAIR_SUBDIR}"
+    if bench == "swebench-pro" and list((StoragePath(repair_root) / "*").glob()):
+        supplement = _collect_store_outcomes(repair_root)
+        outcomes, repaired_valid = _merge_outcomes(outcomes, supplement)
 
     valid_scores: dict[str, list[float]] = defaultdict(list)
     n_valid = 0
     n_infra = 0
     n_pending = 0
-    for (task_id, trial), att in latest.items():
-        reward = rewards_by_attempt.get((task_id, trial, att.retry))
-        if reward is None:
-            reward = rewards_by_trial.get((task_id, trial))
+    for (source_row, _trial), (att, reward) in outcomes.items():
         if att.phase is not AttemptPhase.FINISHED:
             n_pending += 1
         elif att.outcome is Outcome.GRADED and reward is not None:
             n_valid += 1
-            valid_scores[task_id].append(reward)
+            valid_scores[source_row].append(reward)
         else:
             n_infra += 1
 
@@ -840,7 +1005,7 @@ def score_and_seal(bench: str, arm: str, size: str) -> dict[str, Any]:
     per_task_means = [sum(vals) / len(vals) for vals in valid_scores.values() if vals]
     mean_score = sum(per_task_means) / len(per_task_means) if per_task_means else 0.0
 
-    summary = {
+    summary: dict[str, Any] = {
         "benchmark": bench,
         "title": spec.title,
         "model": model_id(arm, size),
@@ -855,6 +1020,9 @@ def score_and_seal(bench: str, arm: str, size: str) -> dict[str, Any]:
         "sealed": valid_rate >= SEAL_THRESHOLD,
         "timestamp_utc": datetime.now(UTC).isoformat(),
     }
+    if repaired_valid > 0:
+        summary["repair_subdir"] = PRO_REPAIR_SUBDIR
+        summary["repaired_valid"] = repaired_valid
     (StoragePath(output_root) / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     if valid_rate >= SEAL_THRESHOLD:
         seal_file = StoragePath(output_root) / "seal.json"
@@ -1113,6 +1281,15 @@ def main() -> None:
     grade_p.add_argument("--size", default="1000")
     grade_p.add_argument("--wait-run", default=None)
 
+    prep_pro = sub.add_parser("prepare-pro-repaired", help="Build repaired 642-task SWE-bench Pro V2 corpus")
+    prep_pro.add_argument("--force", action="store_true")
+
+    rep_pro = sub.add_parser("repair-pro", help="Rerun the 77 repaired SWE-bench Pro V2 tasks and seal")
+    rep_pro.add_argument("--arm", required=True, choices=("base", "pooled", "deepswe"))
+    rep_pro.add_argument("--size", default="1000")
+    rep_pro.add_argument("--wait-prepare", default="phase3-agentic-prepare-pro-repaired-v1")
+    rep_pro.add_argument("--wait-primary", default=None)
+
     score_p = sub.add_parser("score", help="Compute summary.json and #10197 seal.json from FineStore")
     score_p.add_argument("--benchmark", required=True, choices=sorted(BENCHMARKS))
     score_p.add_argument("--arm", required=True, choices=("base", "pooled", "deepswe"))
@@ -1125,6 +1302,10 @@ def main() -> None:
         run_benchmark(args.benchmark, args.arm, args.size, wait_prepare=args.wait_prepare)
     elif args.cmd == "grade-paperbench":
         grade_paperbench(args.arm, args.size, wait_run=args.wait_run)
+    elif args.cmd == "prepare-pro-repaired":
+        prepare_swebench_pro_repaired(force=args.force)
+    elif args.cmd == "repair-pro":
+        repair_swebench_pro(args.arm, args.size, wait_prepare=args.wait_prepare, wait_primary=args.wait_primary)
     elif args.cmd == "score":
         summary = score_and_seal(args.benchmark, args.arm, args.size)
         print(json.dumps(summary, indent=2), flush=True)
