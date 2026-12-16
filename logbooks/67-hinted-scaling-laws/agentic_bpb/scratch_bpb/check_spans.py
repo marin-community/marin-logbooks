@@ -62,9 +62,10 @@ def main() -> None:
     lengths = np.array([len(x.ids) for x in labelled])
     print(f"sessions {len(sessions)}  bytes {sum(x.bytes_all for x in labelled)}  tokens {lengths.sum()}")
     print(f"argument bytes {arg_bytes}  copied {copy_bytes} ({copy_bytes / arg_bytes:.4f})")
+    bos = spans.bos_id(_tokenizer(args.tokenizer))
     print(
-        f"roundtrip failures {sum(not x.roundtrip for x in labelled)}  first token BOS "
-        f"{all(x.ids[0] == spans.BOS_ID for x in labelled)}"
+        f"roundtrip failures {sum(not x.roundtrip for x in labelled)}  BOS id {bos}  first token BOS "
+        f"{all(x.ids[0] == bos for x in labelled)}"
     )
     print(
         f"tokens per session: max {lengths.max()}  over 65535: {(lengths > 65535).sum()}  "

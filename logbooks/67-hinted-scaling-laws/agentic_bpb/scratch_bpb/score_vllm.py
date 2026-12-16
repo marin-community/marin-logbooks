@@ -36,12 +36,11 @@ import httpx
 import numpy as np
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
-from scratch_bpb import check_spans, repo, spans
+from scratch_bpb import check_spans, repo, spans, tables
 
 logger = logging.getLogger(__name__)
 
 MAX_WINDOW = 65536
-VOCAB_SIZE = 128256
 RETRY_SECONDS = 3600
 REQUEST_TIMEOUT = 3600.0
 CHECKPOINT_EVERY = 300
@@ -90,7 +89,9 @@ async def prompt_logprobs(client: httpx.AsyncClient, url: str, model: str, ids: 
         delay = min(delay * 2, 120.0)
 
 
-async def window_logprobs(client: httpx.AsyncClient, url: str, model: str, ids: list[int], limit: int) -> np.ndarray:
+async def window_logprobs(
+    client: httpx.AsyncClient, url: str, model: str, ids: list[int], limit: int, vocab: int
+) -> np.ndarray:
     """Logprob of each token of ``ids`` given its prefix (NaN for the first).
 
     ``limit`` is the served context length: a window that fills it is sent without its last token, whose logprob is
@@ -98,7 +99,7 @@ async def window_logprobs(client: httpx.AsyncClient, url: str, model: str, ids: 
     """
     if len(ids) < limit:
         return token_logprobs(await prompt_logprobs(client, url, model, ids), ids)
-    choice = await prompt_logprobs(client, url, model, ids[:-1], top=VOCAB_SIZE)
+    choice = await prompt_logprobs(client, url, model, ids[:-1], top=vocab)
     last = choice["logprobs"]["top_logprobs"][0][f"token_id:{ids[-1]}"]
     return np.append(token_logprobs(choice, ids[:-1]), last)
 
@@ -114,13 +115,13 @@ def token_logprobs(choice: dict, ids: list[int]) -> np.ndarray:
     return out
 
 
-async def alignment_check(client: httpx.AsyncClient, url: str, model: str, ids: list[int]) -> dict:
+async def alignment_check(client: httpx.AsyncClient, url: str, model: str, ids: list[int], vocab: int) -> dict:
     """Compare prompt logprobs with next-token generation logprobs, and test causality, on ``ids``."""
     base = token_logprobs(await prompt_logprobs(client, url, model, ids), ids)
     generation = []
     surprising = [int(p) for p in np.argsort(np.nan_to_num(base, nan=0.0))[:3]]  # least expected tokens
     for p in (p for p in (*CHECK_POSITIONS, *surprising) if 0 < p < len(ids)):
-        choice = await prompt_logprobs(client, url, model, ids[:p], top=VOCAB_SIZE)
+        choice = await prompt_logprobs(client, url, model, ids[:p], top=vocab)
         generated = choice["logprobs"]["top_logprobs"][0][f"token_id:{ids[p]}"]
         generation.append({"position": p, "prompt_logprob": float(base[p]), "generated_logprob": generated})
     p = len(ids) // 2
@@ -137,13 +138,13 @@ async def alignment_check(client: httpx.AsyncClient, url: str, model: str, ids: 
     }
 
 
-def plan_windows(lengths: list[int], first_ids: list[int], context: int) -> tuple[list[Window], int]:
+def plan_windows(lengths: list[int], first_ids: list[int], context: int, bos: int | None) -> tuple[list[Window], int]:
     bpb = repo.bpb_module()
-    window = min(context, MAX_WINDOW) - 1  # swe_pretrain.bpb.window_len with a BOS id
+    window = min(context, MAX_WINDOW) - (0 if bos is None else 1)  # swe_pretrain.bpb.window_len
     windows = [
         Window(s, lo, hi, scored_from, prepend)
         for s, (n, first) in enumerate(zip(lengths, first_ids, strict=True))
-        for lo, hi, scored_from, prepend in bpb.plan(n, window, spans.BOS_ID, first)
+        for lo, hi, scored_from, prepend in bpb.plan(n, window, bos, first)
     ]
     return windows, window
 
@@ -210,7 +211,13 @@ async def score(args: argparse.Namespace) -> None:
     if failures:
         raise ValueError(f"tokenizer roundtrip is lossy on {failures[:5]}")
 
-    windows, window = plan_windows(lengths, [int(x.ids[0]) for x in labelled], args.context)
+    tokenizer = spans.load_tokenizer(args.tokenizer)
+    bos = tokenizer.token_to_id(args.bos_token) if args.bos_token else spans.bos_id(tokenizer)
+    if args.bos_token and bos is None:
+        raise ValueError(f"{args.bos_token!r} is not in the vocabulary")
+    vocab = tokenizer.get_vocab_size(with_added_tokens=True)
+    logger.info("BOS id %s, vocabulary %d", bos, vocab)
+    windows, window = plan_windows(lengths, [int(x.ids[0]) for x in labelled], args.context, bos)
     partial_path = f"{args.out}/partial/{args.label}{args.tag}.npz"
     done = load_partial(partial_path, session_ids, lengths)
     todo = [w for w in windows if w.session not in done]
@@ -224,7 +231,7 @@ async def score(args: argparse.Namespace) -> None:
     async with httpx.AsyncClient(timeout=httpx.Timeout(REQUEST_TIMEOUT, connect=60.0), limits=limits) as client:
         model = (await client.get(f"{urls[0]}/v1/models")).json()["data"][0]["id"]
         probe = [int(t) for t in labelled[int(np.argmax(lengths))].ids[:CHECK_TOKENS]]
-        check = await alignment_check(client, urls[0], model, probe)
+        check = await alignment_check(client, urls[0], model, probe, vocab)
         logger.info("alignment check: %s", json.dumps(check))
 
         pending = {s: np.full(lengths[s], np.nan) for s in {w.session for w in todo}}
@@ -238,8 +245,9 @@ async def score(args: argparse.Namespace) -> None:
             while not queue.empty():
                 w = queue.get_nowait()
                 ids = [int(t) for t in labelled[w.session].ids[w.lo : w.hi]]
-                prompt = [spans.BOS_ID, *ids] if w.prepend else ids
-                logprobs = await window_logprobs(client, url, model, prompt, args.served_context or window + 1)
+                prompt = [bos, *ids] if w.prepend else ids
+                limit = args.served_context or min(args.context, MAX_WINDOW)
+                logprobs = await window_logprobs(client, url, model, prompt, limit, vocab)
                 offset = 1 if w.prepend else 0
                 start = max(w.scored_from, w.lo + 1 - offset)  # an un-prefixed first token has no prediction
                 pending[w.session][start : w.hi] = -logprobs[start - w.lo + offset :] / LN2
@@ -278,6 +286,7 @@ async def score(args: argparse.Namespace) -> None:
         "served_model": model,
         "context": args.context,
         "window_tokens": window,
+        "bos_id": bos,
         "windows": len(windows),
         "sessions_path": args.sessions,
         "harness_commit": repo.PINNED_COMMIT,
@@ -293,6 +302,11 @@ async def score(args: argparse.Namespace) -> None:
         meta=np.array(json.dumps(meta)),
         **packed,
     )
+    stored = {**packed, "bits": packed["bits"].astype(np.float64)}
+    stored["session_ids"] = packed["session_ids"].tolist()
+    per_session, _ = tables.session_tables(sessions, labelled, stored)
+    with fsspec.open(f"{args.out}/tables/sessions/{args.label}{args.tag}.csv", "w") as handle:
+        per_session.to_csv(handle, index=False)
     logger.info("done: %s", json.dumps(meta))
 
 
@@ -311,6 +325,11 @@ def main() -> None:
         help="the server's max-model-len when it exceeds the window (every window then fits in one prompt)",
     )
     parser.add_argument("--tag", default="")
+    parser.add_argument(
+        "--bos-token",
+        default="",
+        help="BOS token for a tokenizer that leaves it to the chat template (default: what the tokenizer itself adds)",
+    )
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--concurrency", type=int, default=2, help="concurrent windows per server URL")
     parser.add_argument("--workers", type=int, default=8)

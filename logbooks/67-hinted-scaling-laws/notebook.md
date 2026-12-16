@@ -836,6 +836,84 @@ python logbooks/67-hinted-scaling-laws/forecast/plot_forecast.py --by-width <out
 - Rollouts: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/mix25-sft-olympiadbench/mix25_sft_d*.csv` and `mix25-olympiadbench/mochi_sft_completion*.csv`.
 - Forecast table: [`forecasts_h0_sft.csv`](forecast/forecasts_h0_sft.csv).
 
+### 2026-12-16 19:00 UTC - AgenticBPB against SWE-bench Pro 200 resolve rate across served models
+
+AgenticBPB tracks resolve rate across models where next-action F1 did not. Over 14 served models with a SWE-bench Pro 200 resolve rate, AgenticBPB has Pearson −0.55 [−0.93, −0.32] and Spearman −0.62 [−0.86, −0.17] with resolve rate (lower bits go with more resolved tasks). On the 13 models of the [next-action F1 figure](#2026-12-04-0550-utc---sandbox-free-agentic-probes-patch-match-and-next-action-f1) the same statistics are −0.50 and −0.57, against +0.20 and +0.16 for F1. The relation is coarse: it separates models that resolve under 55% from those above 70%, and does not order the models above 90%. Mochi-SFT is the clearest exception, scoring with the above-90% group while resolving 52%.
+
+#### Background
+
+The [AgenticBPB entry](#2026-12-11-0403-utc---agenticbpb-as-a-within-family-signal-for-sft-data-changes) scored only our ladders, Mochi and Snowball, and listed as a limitation that nothing tested whether a lower score goes with a higher resolve rate. The models of the next-action F1 comparison all have open weights, so they can be scored the same way.
+
+#### Approach
+
+Each catalog model was served from its `experiments/evaluation/serve/models` config, with `--max-logprobs=-1` added, and scored by the same client as before on the 495 dev sessions ([`serve_and_score.py`](agentic_bpb/scratch_bpb/serve_and_score.py), [`serve_and_score.sh`](agentic_bpb/scratch_bpb/serve_and_score.sh)). Sessions keep the harness rendering and are tokenized with each model's own tokenizer. The scorer now takes the BOS id and vocabulary size from the tokenizer; a model whose tokenizer adds no BOS gets none and a 65,536-token window. All 14 tokenizers cover the same 6,968,299 argument bytes.
+
+The scorer used to require every session to decode back to its exact text. Qwen, Beam and K2 apply NFC normalization and Gemma's vocabulary reads a literal U+2581 as a space, which changes one session each. The check now also accepts a session whose decoding encodes to the same token ids ([`spans.py`](agentic_bpb/scratch_bpb/spans.py)).
+
+Resolve rates are those of the next-action entry (mean reward over 200 tasks, `marin-2026-11-30` mini-swe-agent runs). Command A Plus was left out of the F1 correlation because its probe replies were mostly empty; a likelihood has no replies, so it is included here. DeepSeek V4.1 Flash succeeds the model that wrote the dev sessions and is drawn but excluded. Mochi-SFT's score is the one from the earlier entry. Intervals on a score are 95% bootstrap intervals over sessions; intervals on a correlation resample models ([`resolve_corr.py`](agentic_bpb/scratch_bpb/resolve_corr.py)).
+
+#### Results
+
+![AgenticBPB against SWE-bench Pro 200 resolve rate](figures/agentic_bpb_vs_swebench.png)
+
+*Figure 1. AgenticBPB (log scale, axis inverted so better is up) against SWE-bench Pro 200 resolve rate. Filled points are the 14 models in the correlation; DeepSeek V4.1 Flash is hollow and excluded. Our ladder rungs, which have no resolve rate, are at right.*
+
+| Model | Resolve rate | AgenticBPB |
+|---|---|---|
+| K2 Horizon | 0.915 | 0.0564 [0.0541, 0.0587] |
+| DeepSeek V4.1 Flash (excluded) | 0.970 | 0.0573 [0.0548, 0.0597] |
+| Qwen 3.8 27B | 0.732 | 0.0575 [0.0552, 0.0600] |
+| Mistral Large 4 | 0.950 | 0.0582 [0.0556, 0.0609] |
+| Inkling 2 Small | 0.945 | 0.0594 [0.0571, 0.0617] |
+| Mochi-SFT | 0.519 | 0.0660 [0.0630, 0.0690] |
+| GLM 5.3 Flash | 0.980 | 0.0678 [0.0651, 0.0708] |
+| Beam 1.0 | 0.955 | 0.0682 [0.0652, 0.0710] |
+| Nemotron 3.5 Super | 0.786 | 0.0713 [0.0683, 0.0743] |
+| Muse Glimmer 30B | 0.860 | 0.0960 [0.0917, 0.1003] |
+| Trinity Large Thinking | 0.510 | 0.1154 [0.1104, 0.1206] |
+| Snowball v0.1 | 0.205 | 0.1171 [0.1119, 0.1226] |
+| Granite 4.2 30B | 0.373 | 0.1279 [0.1226, 0.1331] |
+| Command A Plus | 0.335 | 0.1450 [0.1384, 0.1513] |
+| Gemma 4 31B | 0.602 | 0.2380 [0.2286, 0.2479] |
+
+Correlation of AgenticBPB with resolve rate (`tables/resolve_model_corr.csv` in the results bucket):
+
+| Models | Score scale | n | Pearson | Spearman |
+|---|---|---|---|---|
+| All scored | BPB | 14 | −0.55 [−0.93, −0.32] | −0.62 [−0.86, −0.17] |
+| All scored | log BPB | 14 | −0.66 [−0.91, −0.42] | −0.62 [−0.86, −0.15] |
+| Without Mochi-SFT | BPB | 13 | −0.60 [−0.95, −0.39] | −0.69 [−0.88, −0.20] |
+| Without Mochi-SFT and Snowball v0.1 | BPB | 12 | −0.66 [−0.97, −0.50] | −0.65 [−0.90, −0.07] |
+| Without Gemma 4 31B | BPB | 13 | −0.81 [−0.95, −0.50] | −0.63 [−0.90, −0.06] |
+
+Every interval excludes zero. The models fall into two groups. The seven that resolve at least 73% and are not Muse score between 0.056 and 0.071. The four that resolve at most 52%, apart from Mochi-SFT, score between 0.115 and 0.145. Inside the upper group the score carries no ranking: Qwen 3.8 27B (73%) ties K2 Horizon and Mistral Large 4 (92% and 95%), and GLM 5.3 Flash, the best resolver, is seventh.
+
+Mochi-SFT scores 0.066, between Inkling 2 Small and GLM 5.3 Flash, and resolves 52%. It predicts the teacher's tool calls as well as models that resolve over 90%. For our own models a low AgenticBPB is therefore not evidence of a high resolve rate.
+
+Gemma 4 31B scores 0.238, near our Snowflake d512 rung, while resolving 60%. Its copied and novel argument bytes are both poor (0.048 and 0.566 bits per byte, against 0.013 and 0.134 for Qwen), its score improves with position in the session as the others do, and it was also among the lowest on next-action F1 (0.296). Scoring it with `<bos>` in front gives 0.251. We did not find a scoring fault, and did not establish the cause.
+
+#### Limitations
+
+- Fourteen models, one teacher and one dev set. The correlation intervals are wide, and the Spearman intervals come within 0.07 of zero when either Gemma or our two models are dropped.
+- Format. Sessions use the harness's Llama-3-style rendering. Its header markers are special tokens for our tokenizer and plain text for the others, and among the outside models `<tool_call>` is a single native token for Qwen, GLM, Beam, Nemotron, Granite and Trinity only. Only argument bytes are scored, but the conditioning text is foreign to different degrees.
+- BOS. Gemma, DeepSeek and Mistral take their BOS from the chat template; they were scored without one, as their tokenizers encode plain text. Only Gemma was rerun with it.
+- Beam 1.0 is scored in its NVFP4 checkpoint and Mistral Large 4 in its FP8 release, the catalog configs.
+- Resolve rates carry the caveats of the next-action entry; Mistral Large 4's comes from a run marked failed.
+
+Decision: AgenticBPB can be read as a coarse cross-model signal of agent ability, and still not as a forecast of resolve rate for our models, since Mochi-SFT sits far off the trend.
+
+#### Reproduction
+
+- Source: [`dml/agentic-bpb-resolve`](https://github.com/marin-community/marin/tree/dml/agentic-bpb-resolve) at [`d91dc98f92`](https://github.com/marin-community/marin/commit/d91dc98f92); the changed and new modules are copied to [`agentic_bpb/scratch_bpb/`](agentic_bpb/scratch_bpb/). The scoring jobs ran from that branch at `86d8d54c67`, and at `4c4972e5dc` for the four resubmitted models; later commits add the BOS option and the plot script's final form.
+- Jobs: `/dml/bpb-ext-<key>` on the `marin` hub; H100 models on cw-rno2a at production priority, GB200 models on cw-us-east-08a at interactive priority. A first submission of Qwen and Gemma stopped on the exact-decoding check; they were resubmitted, and the Beam and K2 jobs were cancelled before scoring and resubmitted with the same fix.
+- Per-token bits `bits/ext_<key>.npz`, per-session tables `tables/sessions/ext_<key>.csv` (`ext_gemma.bos` is the BOS rerun), `tables/resolve_model_cells.csv` and `tables/resolve_model_corr.csv` under `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/agentic-bpb/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fhinted-scaling-laws%2Fagentic-bpb%2F)).
+- Commands:
+
+  ```bash
+  bash scratch_bpb/serve_and_score.sh <qwen|muse|gemma|granite|nemotron|snowball01|deepseek|glm|command|inkling|beam|k2|trinity|mistral>
+  python -m scratch_bpb.resolve_corr <dir of tables/sessions CSVs> <out dir>
+  ```
+
 ## Final decision
 
 - Selected approach and evidence:

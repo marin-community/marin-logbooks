@@ -22,7 +22,6 @@ from tokenizers import Tokenizer
 
 from scratch_bpb import repo
 
-BOS_ID = 128000
 COPY_BYTES = 32
 OUTPUT, TOOL_CALL, TOOL_ARGS, COPY = 1, 2, 4, 8
 HASH_BASE = np.uint64(1099511628211)
@@ -63,6 +62,24 @@ def load_tokenizer(source: str) -> Tokenizer:
             return Tokenizer.from_str(handle.read().decode("utf-8"))
     name, _, revision = source.partition("@")
     return Tokenizer.from_file(hf_hub_download(name, "tokenizer.json", revision=revision or None))
+
+
+def bos_id(tokenizer: Tokenizer) -> int | None:
+    """The id the tokenizer puts in front of a text when asked for special tokens, or None when it adds none."""
+    with_special = tokenizer.encode("a", add_special_tokens=True).ids
+    plain = tokenizer.encode("a", add_special_tokens=False).ids
+    return with_special[0] if len(with_special) > len(plain) and with_special[-len(plain) :] == plain else None
+
+
+def faithful(tokenizer: Tokenizer, text: str, ids: list[int]) -> bool:
+    """Whether ``ids`` decode to ``text``, or to a text the tokenizer encodes to the same ``ids``.
+
+    The second case covers tokenizers that cannot tell two spellings apart: NFC normalization maps a decomposed
+    character to the composed one, and SentencePiece vocabularies read a literal U+2581 as a space. The model's input
+    is then the same for the session and its decoding.
+    """
+    decoded = tokenizer.decode(ids, skip_special_tokens=False)
+    return decoded == text or tokenizer.encode(decoded, add_special_tokens=False).ids == ids
 
 
 def copy_bytes_mask(data: bytes, spans: list[tuple[int, int]]) -> np.ndarray:
@@ -120,7 +137,7 @@ def labels(tokenizer: Tokenizer, text: str) -> Labels:
         ids=ids,
         flags=(OUTPUT * output + TOOL_CALL * call + TOOL_ARGS * args + COPY * copy).astype(np.uint8),
         span=span,
-        roundtrip=tokenizer.decode(encoding.ids, skip_special_tokens=False) == text,
+        roundtrip=faithful(tokenizer, text, encoding.ids),
         bytes_all=len(data),
         bytes_output=score.span_bytes(text, output_spans),
         bytes_tool_call=score.span_bytes(text, call_spans),

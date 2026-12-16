@@ -38,6 +38,7 @@ LABELS = {
     ("lce", "65k"): "mix25_lce_{r}",
     ("sft", "65k"): "mix25_sft_{r}",
 }
+MARIN_BOS_ID = 128000
 WINDOW_TOKENS = {"4k": 4095, "65k": 65535}
 SPLITS = ("bpb_tool_args", "args_novel", "args_copy")
 DELTAS = (("lce", "base"), ("sft", "lce"))
@@ -69,7 +70,7 @@ def harness_plan():
 def window_positions(plan, n: int, window: int, first_id: int) -> np.ndarray:
     """In-window position (0 = first slot of the prompt, BOS included) at which each of n tokens is scored."""
     position = np.zeros(n, np.int64)
-    for lo, hi, scored_from, prepend in plan(n, window, spans.BOS_ID, first_id):
+    for lo, hi, scored_from, prepend in plan(n, window, MARIN_BOS_ID, first_id):
         position[scored_from:hi] = np.arange(scored_from, hi) - lo + (1 if prepend else 0)
     return position
 
