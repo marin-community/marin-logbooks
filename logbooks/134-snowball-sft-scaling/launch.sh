@@ -130,6 +130,42 @@ case "$stage" in
       --job-name sftscale134-phase2b-base-v4 --priority interactive \
       --revision 47ad4c318bef87a5e1659daa87c66c12c2652edb
     ;;
+  phase2b-prepare)
+    ver=${2:-v2}
+    uv run iris "${common[@]}" --job-name "sftscale134-phase2b-prepare-$ver" \
+      --tracking-category data-processing --description 'Render and tokenize the October SWE corpus in Reno' \
+      --cpu 32 --memory 96GB --disk 192GB --extra cpu \
+      -e MARIN_PREFIX "$prefix/phase2b-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
+      -- python "$lane/phase2b_prepare.py"
+    ;;
+  phase2b-train)
+    ver=${2:-v2}
+    seed=${3:-0}
+    prepare_root=${4:-sftscale134-phase2b-prepare-v2}
+    source_revision=$(git rev-parse HEAD)
+    uv run iris "${common[@]}" --job-name "sftscale134-phase2b-train-seed$seed-$ver" \
+      --tracking-category sft --description 'Train the October SWE recipe on 128 Reno H100s' \
+      --cpu 4 --memory 12GB --disk 20GB --extra cpu \
+      -e MARIN_PREFIX "$prefix/phase2b-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp -e IRIS_PORT_JAX 32741 \
+      -- python "$lane/phase2b_train.py" --prepare-root "$prepare_root" --seed "$seed" --source-revision "$source_revision"
+    ;;
+  phase2b-export)
+    ver=${2:-v1}
+    seed=${3:-0}
+    uv run iris "${common[@]}" --job-name "sftscale134-phase2b-export-seed$seed-$ver" \
+      --tracking-category data-processing --description 'Export the October SWE endpoint in Reno' \
+      --cpu 32 --memory 512GB --disk 32GB --extra cpu \
+      -e MARIN_PREFIX "$prefix/phase2b-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
+      -e JAX_PLATFORMS cpu -e TMPDIR /cache \
+      -- python "$lane/phase2b_export.py" --seed "$seed"
+    ;;
+  phase2b-evaluate)
+    ver=${2:-v1}
+    seed=${3:-0}
+    revision=${4:-HEAD}
+    uv run --no-sync python "$lane/phase2b_submit.py" --arm sft --seed "$seed" \
+      --job-name "sftscale134-phase2b-eval-seed$seed-$ver" --priority interactive --revision "$revision"
+    ;;
   phase2-score)
     uv run iris "${common[@]}" --priority batch --job-name sftscale134-phase2-score-v4 --tracking-category evaluation \
       --description 'Seal matched September Harbor SWE results and bootstrap pass@1 and pass@8' \

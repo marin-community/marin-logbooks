@@ -2958,3 +2958,129 @@ trials. The base comparison remains pending.
 
 
 
+### Phase 2b
+
+Progress correction at 10:05 UTC on December 16. Harbor includes errored
+trials in its completed counter. The resumed progress record at 23:29:59
+UTC accounted for 186 terminal trials, including 31 with errors. The
+retention check of all 184 previously graded trials still holds. At
+10:05:46 UTC Harbor accounted for 671 of 800 terminal trials, including
+111 with errors. Final scoring reads one result per locked assignment.
+
+The regional archive stopped updating at 11:21:18 UTC on December 16
+after 730 trials. A read-only probe inside the worker returned HTTP 403
+from CoreWeave storage near the worker's 12-hour credential boundary.
+The same registered INTERACTIVE root was stopped and submitted again
+with the original evaluator commit and archive. Harbor advanced the
+original archive at 11:48:43 UTC. It retained all 704 previously graded
+trial IDs and rewards and requeued 13 retryable runtime errors. The
+replacement began with 717 terminal records and 32 active trials.
+
+Harbor finished all 800 persisted assignments at 13:49:33 UTC on
+December 16. Iris marked the wrapper failed because it rejected the
+unrecognized `CommandOutputLost` exception. The independent seal ran the
+pinned Phase 2b scorer against the finished archive and verified 800
+unique results, eight per pinned task digest. The seal is
+`s3://marin-rno2a/marin/experiments/sftscale134/phase2b-v1/sftscale134-phase2b-base-v3/summary.json`
+with SHA-256 `a8905b7096acbb36219c51e318a756453d668cb93d97af9ab1de6c6b8301c5b0`.
+
+| Base evaluation | Pass@1 | Pass@8 |
+| --- | ---: | ---: |
+| Phase 2b, all assigned attempts | 12.125% (97/800) | 36.0% (36/100) |
+| October report | 19.3% | 46.0% |
+| Phase 2 v7, same denominator | 9.875% (79/800) | 34.0% (34/100) |
+
+The shortfalls against October were 7.175 and 10.0 percentage points.
+The task-bootstrap 95% intervals were 8.25–16.50% for pass@1 and
+27–45% for pass@8. The paired differences from Phase 2 were +2.25 points
+(95% interval +0.125 to +4.625) and +2 points (−5 to +9).
+
+The scorer assigned an explicit reward to 770/800 trials (96.25%).
+That includes 102 agent timeouts (9 passes), three
+`AgentCommandOutputLostError` zeros, and one `NonZeroAgentExitCodeError`
+zero. The other 30 assignments scored as failures under the October
+denominator. They comprised 14 `VerifierRuntimeError`, 11
+`AgentKilledBySignalError`, two `APIConnectionError`, two
+`RuntimeServiceError`, and one `CommandOutputLost`. Awarding all 30
+a success would only raise pass@1 to 15.875%. The reconstructed
+evaluation falls short of the October base target, so the SFT gate
+remains closed.
+
+Seven stratified native traces were checked against the seal by result
+hash. Across 975 assistant turns, no turn carried more than one tool
+call. All 975 saved observations carried an exit code. Three trajectories
+ended at the context limit with peak successful prompts of 129,604 to
+130,847 tokens. The sample contained 42 tool-call repair prompts. The
+executed single-call setting therefore took effect, while context
+exhaustion and tool-call repair remained visible. This sample was drawn
+across outcome strata and does not estimate their frequency.
+
+The October post's annotated training traces show a literal
+`(no output)` marker for silent commands. The Phase 2b sample contained
+86 observations with only the exit code and none with that marker.
+The published material still leaves the historical evaluation prompt,
+full task IDs, serving flags and SWE time limits unresolved. The archive
+isolates these remaining uncertainties without establishing which would
+account for the score gap. [October Appendix C](https://hrshtv.github.io/blog/plateau-dropping/#appendix-c-annotated-trajectories)
+
+December 16, 14:15 UTC. The base gate was lifted. The primary result
+is now the SFT gain paired by task against the sealed base, alongside
+October's +30.6 and +27.0 percentage points. The base falls 7.175 and
+10.0 points below the October base.
+
+Iris accepted the regional corpus root `sftscale134-phase2b-prepare-v1`
+at 14:16:49 UTC from `c51632d633`. The converter renders silent command
+output as `(no output)\n\n(exit_code=N)` and saves a receipt for each
+completed source shard. It joins parallel commands and their observations
+in source order. It retains the source system and task prompts because
+the authors' converted prompt and row inventory are unavailable. The
+evaluation retains the sealed base's observation rendering.
+
+The seed-0 root `sftscale134-phase2b-train-seed0-v1` was accepted at
+14:20:58 UTC from `cbfca01b32ae13dbbd4daae5dd5e33c0856238d0`. The CPU
+coordinator waits for the corpus before dispatching 16 eight-H100 nodes
+at INTERACTIVE priority in Reno. This uses the verified September native
+initializer and the Phase 2 Grug backend with an October recipe of 760
+updates, 65,536 context, batch 64, and AdamH at 3e-4. It keeps 15-minute
+rolling checkpoints and a permanent checkpoint every 103 updates plus the
+endpoint. The matched evaluator classifies `CommandOutputLost` as a
+zero-reward submission failure with no retry. It enforces the 100 task
+digests and eight assignments per digest, verifies the base seal hash,
+and bootstraps the differences by paired task. [Phase 2b specification](phase2b_spec.md)
+
+December 16, 14:39 UTC. The first 40 rendered shards yielded a hash-only
+draft of 268.6M tokens, about 16% below October's reported 319M. The v1
+trainer was cancelled while it was still waiting on CPU. The replacement
+keeps the same rendered candidates and deterministic task selection.
+It adjusts the hash ranking by trajectory length within those tasks to
+match the published token dose at 9,229 rows. The v2 selected documents
+and token cache use new paths, and completed v1 candidate-shard receipts
+are reused. The 760-update schedule and evaluation protocol are unchanged.
+
+The complete set of 44 candidate receipts put the hash-only draft at
+269.3M tokens. The fixed draft task list could reach 303.5M. The final v2
+selector applies the length weight to both task and repeat selection so
+it can reach 319M. It still enforces 7,005 tasks, 9,229 resolved rows and
+the same exclusions. The difference in selection is intentional because
+the October manifest is unavailable. The v1 preparation was stopped
+after all 44 reusable candidate receipts had committed.
+
+December 16, 14:48 UTC. Iris accepted `sftscale134-phase2b-prepare-v2`
+at 14:41:44 UTC and `sftscale134-phase2b-train-seed0-v2` at 14:41:48 UTC,
+both from `947663c4ff99660615e19688b83462a2fcf26b43`. The corpus sealed at
+14:47:16 UTC with 318,976,882 tokens in 9,229 resolved trajectories from
+7,005 tasks. The canonical selection JSON, sorted by trajectory ID, has
+SHA-256 `92884ca0aebae729e55fe92024b75763b68c159f17e590ebc77779bea0375475`.
+Of 41,311 candidates, 22,171 had unparseable observations, 3,939 lacked
+matching observations, and 893 exceeded 65,000 rendered tokens. The
+candidate rendering held 14,308 eligible rows before selection.
+[Corpus receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase2b-v1%2Fcorpus-v2.json)
+
+The trainer independently matched the token and row totals and found
+6,702 packed examples, giving 27.38% padding and 7.258 real passes at
+760 updates and batch 64. October reported about 26% padding and 7.38
+real passes. The September tokenizer check verified the literal silent
+marker plus zero loss for system, user and tool-observation tokens. The
+GPU child `grug-train-october-swe-seed-0` was submitted at 14:47:52 UTC
+and entered distributed startup with 128 JAX processes across 16 tasks.
+[Consumption receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase2b-v1%2Fruns%2Foctober-swe-seed-0%2Fconsumption.json)
