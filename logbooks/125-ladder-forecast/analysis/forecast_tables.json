@@ -1615,6 +1615,216 @@
    }
   }
  },
+ "identical_update": [
+  {
+   "recipe": "S1",
+   "pilot_seed": 0,
+   "name": "Muon-H banks (control)",
+   "replay_share": "20%",
+   "rungs_scored": 3,
+   "set_aside": false,
+   "rung_ratio_all_sets": [
+    0.9471,
+    0.8957,
+    0.8606
+   ],
+   "error_all_sets_4_row_updates": 0.0321,
+   "error_all_sets_32_row_update": 0.0712,
+   "error_without_identity_4_row_updates": -0.029,
+   "error_without_identity_32_row_update": -0.0049,
+   "error_identity_4_row_updates": 0.0621,
+   "error_identity_32_row_update": 0.111
+  },
+  {
+   "recipe": "S5",
+   "pilot_seed": 0,
+   "name": "Muon-H banks",
+   "replay_share": "60%",
+   "rungs_scored": 3,
+   "set_aside": false,
+   "rung_ratio_all_sets": [
+    0.9632,
+    0.9212,
+    0.8917
+   ],
+   "error_all_sets_4_row_updates": 0.0244,
+   "error_all_sets_32_row_update": 0.0593,
+   "error_without_identity_4_row_updates": -0.0232,
+   "error_without_identity_32_row_update": -0.0035,
+   "error_identity_4_row_updates": 0.0479,
+   "error_identity_32_row_update": 0.0952
+  },
+  {
+   "recipe": "S9",
+   "pilot_seed": 0,
+   "name": "Adam banks",
+   "replay_share": "20%",
+   "rungs_scored": 3,
+   "set_aside": false,
+   "rung_ratio_all_sets": [
+    0.7572,
+    0.6917,
+    0.6559
+   ],
+   "error_all_sets_4_row_updates": 0.0394,
+   "error_all_sets_32_row_update": -0.0017,
+   "error_without_identity_4_row_updates": -0.0116,
+   "error_without_identity_32_row_update": -0.0103,
+   "error_identity_4_row_updates": 0.0508,
+   "error_identity_32_row_update": -0.0703
+  },
+  {
+   "recipe": "S10",
+   "pilot_seed": 0,
+   "name": "Adam banks",
+   "replay_share": "10%",
+   "rungs_scored": 3,
+   "set_aside": false,
+   "rung_ratio_all_sets": [
+    0.7833,
+    0.7229,
+    0.6909
+   ],
+   "error_all_sets_4_row_updates": 0.0868,
+   "error_all_sets_32_row_update": 0.0391,
+   "error_without_identity_4_row_updates": -0.0102,
+   "error_without_identity_32_row_update": -0.0069,
+   "error_identity_4_row_updates": 0.2017,
+   "error_identity_32_row_update": 0.0419
+  },
+  {
+   "recipe": "S11",
+   "pilot_seed": 0,
+   "name": "Adam banks",
+   "replay_share": "0%",
+   "rungs_scored": 3,
+   "set_aside": false,
+   "rung_ratio_all_sets": [
+    0.8005,
+    0.761,
+    0.741
+   ],
+   "error_all_sets_4_row_updates": 0.0289,
+   "error_all_sets_32_row_update": 0.0279,
+   "error_without_identity_4_row_updates": -0.0044,
+   "error_without_identity_32_row_update": -0.003,
+   "error_identity_4_row_updates": 0.1018,
+   "error_identity_32_row_update": 0.0932
+  },
+  {
+   "recipe": "S16",
+   "pilot_seed": 2,
+   "name": "Adam banks at 10x",
+   "replay_share": "20%",
+   "rungs_scored": 3,
+   "set_aside": false,
+   "rung_ratio_all_sets": [
+    0.672,
+    0.6438,
+    0.6362
+   ],
+   "error_all_sets_4_row_updates": -0.0456,
+   "error_all_sets_32_row_update": -0.0366,
+   "error_without_identity_4_row_updates": -0.1333,
+   "error_without_identity_32_row_update": -0.1107,
+   "error_identity_4_row_updates": 0.0436,
+   "error_identity_32_row_update": 0.0278
+  },
+  {
+   "recipe": "S17",
+   "pilot_seed": 2,
+   "name": "Muon-H banks at 10x",
+   "replay_share": "20%",
+   "rungs_scored": 3,
+   "set_aside": false,
+   "rung_ratio_all_sets": [
+    0.8338,
+    0.7696,
+    0.7385
+   ],
+   "error_all_sets_4_row_updates": 0.0296,
+   "error_all_sets_32_row_update": 0.0518,
+   "error_without_identity_4_row_updates": -0.017,
+   "error_without_identity_32_row_update": -0.004,
+   "error_identity_4_row_updates": 0.0336,
+   "error_identity_32_row_update": 0.079
+  },
+  {
+   "recipe": "S22",
+   "pilot_seed": 2,
+   "name": "Muon-H on all weights at 30x",
+   "replay_share": "20%",
+   "rungs_scored": 3,
+   "set_aside": false,
+   "rung_ratio_all_sets": [
+    0.7075,
+    0.6612,
+    0.6284
+   ],
+   "error_all_sets_4_row_updates": -0.015,
+   "error_all_sets_32_row_update": -0.0077,
+   "error_without_identity_4_row_updates": -0.0145,
+   "error_without_identity_32_row_update": -0.0148,
+   "error_identity_4_row_updates": -0.1008,
+   "error_identity_32_row_update": -0.0768
+  },
+  {
+   "recipe": "S23",
+   "pilot_seed": 2,
+   "name": "Muon-H on all weights at 100x",
+   "replay_share": "20%",
+   "rungs_scored": 3,
+   "set_aside": false,
+   "rung_ratio_all_sets": [
+    0.6544,
+    0.6652,
+    0.6034
+   ],
+   "error_all_sets_4_row_updates": -0.1528,
+   "error_all_sets_32_row_update": 0.0106,
+   "error_without_identity_4_row_updates": -0.2285,
+   "error_without_identity_32_row_update": -0.0227,
+   "error_identity_4_row_updates": -0.0837,
+   "error_identity_32_row_update": -0.0106
+  },
+  {
+   "recipe": "S24",
+   "pilot_seed": 0,
+   "name": "Adam on all weights",
+   "replay_share": "20%",
+   "rungs_scored": 3,
+   "set_aside": false,
+   "rung_ratio_all_sets": [
+    0.7367,
+    0.6797,
+    0.6524
+   ],
+   "error_all_sets_4_row_updates": 0.0291,
+   "error_all_sets_32_row_update": 0.0218,
+   "error_without_identity_4_row_updates": -0.017,
+   "error_without_identity_32_row_update": -0.0197,
+   "error_identity_4_row_updates": 0.0209,
+   "error_identity_32_row_update": 0.0065
+  },
+  {
+   "recipe": "S27",
+   "pilot_seed": 0,
+   "name": "Muon-H banks, BF16 weights",
+   "replay_share": "20%",
+   "rungs_scored": 2,
+   "set_aside": true,
+   "rung_ratio_all_sets": [
+    1.0504,
+    1.0459
+   ],
+   "error_all_sets_4_row_updates": 0.243,
+   "error_all_sets_32_row_update": 0.2138,
+   "error_without_identity_4_row_updates": 0.0679,
+   "error_without_identity_32_row_update": 0.0532,
+   "error_identity_4_row_updates": 0.5287,
+   "error_identity_32_row_update": 0.4662
+  }
+ ],
  "mochi_short_pilots": [
   {
    "recipe": "M1",

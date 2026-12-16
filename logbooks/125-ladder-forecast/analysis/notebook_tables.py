@@ -5,7 +5,8 @@
 
 Inputs are the outputs of the refit scripts under ``scratch_lf125_analysis/``:
 ``debug_ex_all.py`` (Snowflake same-count pilots), ``pilot_rows/debug_sb.py`` (Snowflake exact-row pilots),
-``pilot_rows/gen_identity.py`` (identity-data rows each Snowball pilot drew) and ``v3_fit.py`` (Mochiko short pilots).
+``pilot_rows/gen_identity.py`` (identity-data rows each Snowball pilot drew), ``v3_fit.py`` (Mochiko short pilots)
+and ``pilot_rows/debug_sb.py`` in its ``xu`` mode (identical-update pilots, tabulated per recipe).
 The output holds one record per recipe for each design, plus the summary statistics the notebook quotes, so the
 figures can be redrawn without the score files.
 """
@@ -215,6 +216,31 @@ def exact_row_summaries(rows: list[dict]) -> dict:
     return out
 
 
+def identical_update_rows(rows: list[dict]) -> list[dict]:
+    """Forecast errors for the recipes run with Snowball's own 32-row update, beside the 4-row exact-row design."""
+    out = []
+    for row in rows:
+        recipe, seed = row["key"].split(":")
+        out.append(
+            {
+                "recipe": recipe,
+                "pilot_seed": int(seed),
+                "name": RECIPES[recipe][0],
+                "replay_share": RECIPES[recipe][1],
+                "rungs_scored": row["n"],
+                "set_aside": bool(row["flag"]),
+                "rung_ratio_all_sets": [rounded(v) for v in row["rungs"]],
+                "error_all_sets_4_row_updates": rounded(row["sb_all"]),
+                "error_all_sets_32_row_update": rounded(row["xu_all"]),
+                "error_without_identity_4_row_updates": rounded(row["sb_mac"]),
+                "error_without_identity_32_row_update": rounded(row["xu_mac"]),
+                "error_identity_4_row_updates": rounded(row["sb_id"]),
+                "error_identity_32_row_update": rounded(row["xu_id"]),
+            }
+        )
+    return out
+
+
 def mochi_rows(fit: dict) -> list[dict]:
     rows = []
     for record in fit["mochiko"]:
@@ -244,6 +270,7 @@ def main() -> None:
     parser.add_argument("--exact-row", type=Path, required=True, help="debug_sb.json")
     parser.add_argument("--identity-draws", type=Path, required=True, help="identity_draws.json")
     parser.add_argument("--mochi-short-pilots", type=Path, required=True, help="v3_fit.json")
+    parser.add_argument("--identical-update", type=Path, required=True, help="xu_rows.json")
     parser.add_argument("--exact-row-runs-scored", type=int, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -253,6 +280,7 @@ def main() -> None:
     exact_row = json.loads(args.exact_row.read_text())
     draws = json.loads(args.identity_draws.read_text())
     mochi = json.loads(args.mochi_short_pilots.read_text())
+    identical_update = json.loads(args.identical_update.read_text())
 
     keep = ("n", "bias", "mae", "rho", "null")
     tables = {
@@ -274,6 +302,7 @@ def main() -> None:
                 for name in ("sb_sft", "ex_sft", "sb_macro", "ex_macro", "sb_ident", "ex_ident", "inl_sft")
             },
         },
+        "identical_update": identical_update_rows(identical_update),
         "mochi_short_pilots": mochi_rows(mochi),
         "snowball_identity_rows": [
             {

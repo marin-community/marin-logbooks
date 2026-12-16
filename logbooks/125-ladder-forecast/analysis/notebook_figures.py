@@ -590,6 +590,89 @@ def exact_row_figure(tables: dict, out: Path) -> None:
     plt.close(fig)
 
 
+def identical_update_figure(tables: dict, out: Path) -> None:
+    rows = [r for r in tables["identical_update"] if not r["set_aside"]]
+    fig, axes = plt.subplots(1, 2, figsize=(10.6, 5.3), sharey=True)
+    fig.subplots_adjust(left=0.33, right=0.985, top=0.70, bottom=0.12, wspace=0.08)
+    title(
+        fig,
+        "Snowball's own 32-row update removes the S23 miss; the other forecasts move by 0.05 or less",
+        "Forecast minus Snowball measured, exact-row pilots, for the ten recipes not set aside. Three rungs each.\n"
+        "S27 (BF16 weights) ends above its starting loss in both designs and is left out.",
+        subtitle_y=0.915,
+    )
+    panels = (
+        (axes[0], "error_all_sets_4_row_updates", "error_all_sets_32_row_update", "All SFT sets"),
+        (
+            axes[1],
+            "error_without_identity_4_row_updates",
+            "error_without_identity_32_row_update",
+            "Without identity-data",
+        ),
+    )
+    for ax, before_key, after_key, panel_title in panels:
+        for index, r in enumerate(rows):
+            y = len(rows) - 1 - index
+            ax.plot([r[before_key], r[after_key]], [y, y], color=MUTED, linewidth=1.5, zorder=1)
+            ax.scatter([r[before_key]], [y], s=62, marker="o", facecolor=SURFACE, edgecolor=MUTED, linewidth=2, zorder=3)
+            ax.scatter(
+                [r[after_key]],
+                [y],
+                s=84,
+                marker="o",
+                facecolor=FAMILY_COLOR["Muon-H banks"],
+                edgecolor=SURFACE,
+                linewidth=1.4,
+                zorder=4,
+            )
+        ax.axvline(0, color=REFERENCE, linewidth=1.0, zorder=0)
+        ax.set_xlim(-0.25, 0.13)
+        ax.set_xticks([-0.2, -0.1, 0.0, 0.1])
+        ax.set_ylim(-0.6, len(rows) - 0.4)
+        ax.set_xlabel("forecast minus measured")
+        ax.set_title(panel_title, loc="left", fontsize=10.5, color=TEXT)
+        style_axes(ax)
+        ax.grid(axis="y", visible=False)
+    labels = [f"{r['recipe']}, {r['name']}, {r['replay_share']} replay" for r in reversed(rows)]
+    axes[0].set_yticks(range(len(rows)), labels)
+    axes[0].tick_params(axis="y", labelcolor=TEXT)
+    handles = [
+        Line2D(
+            [],
+            [],
+            marker="o",
+            linestyle="",
+            markersize=8,
+            markerfacecolor=SURFACE,
+            markeredgecolor=MUTED,
+            markeredgewidth=2,
+            label="1,200 updates of 4 rows, learning rate / \u221a8",
+        ),
+        Line2D(
+            [],
+            [],
+            marker="o",
+            linestyle="",
+            markersize=9,
+            markerfacecolor=FAMILY_COLOR["Muon-H banks"],
+            markeredgecolor=SURFACE,
+            label="150 updates of 32 rows, Snowball's learning rate",
+        ),
+    ]
+    fig.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.005, 0.835),
+        ncol=2,
+        frameon=False,
+        fontsize=9,
+        handletextpad=0.2,
+        labelcolor=TEXT_SECONDARY,
+    )
+    fig.savefig(out, dpi=200)
+    plt.close(fig)
+
+
 MOCHI_FAMILY_COLOR = {
     "Muon-H banks": FAMILY_COLOR["Muon-H banks"],
     "Adam banks": FAMILY_COLOR["Adam banks"],
@@ -724,6 +807,7 @@ def main() -> None:
     exact_row_figure(tables, args.out_dir / "exact_row_identity.png")
     exact_row_forecast_figure(tables, args.out_dir / "exact_row_forecast.png")
     mochi_figure(tables, args.out_dir / "mochi_short_pilot_forecast.png")
+    identical_update_figure(tables, args.out_dir / "identical_update.png")
 
 
 if __name__ == "__main__":

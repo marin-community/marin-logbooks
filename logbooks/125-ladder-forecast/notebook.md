@@ -19,7 +19,7 @@ status: active
 
 # Forecasting large-checkpoint SFT recipe results from small-width ladders
 
-Status on 2026-12-15. For Snowball, with each rung reading its Snowball pilot's own rows, the forecast's mean absolute error is 0.038 on 20 of 21 recipes with nothing fitted on Snowball, against 0.063 for guessing the average (0.048 against 0.072 on all 21). The forecast does not order the 12 recipes Snowball measured below 0.60: there its error is 0.045, and guessing their average gives 0.018. For Mochi, short pilots rank nine recipes (rank correlation 0.97) and miss the level (0.047 against 0.026 for guessing the average). The pilot design that fixed Snowball's level is training on two Mochi recipes. The [same-count entry](#2026-12-15-0700-utc---same-count-pilots-forecast-snowball-with-nothing-fitted-on-it) and the [exact-row entry](#2026-12-15-2330-utc---exact-row-pilots) hold the main results.
+Status on 2026-12-15. For Snowball, with each rung reading its Snowball pilot's own rows, the forecast's mean absolute error is 0.038 on 20 of 21 recipes with nothing fitted on Snowball, against 0.063 for guessing the average (0.048 against 0.072 on all 21). The forecast does not order the 12 recipes Snowball measured below 0.60: there its error is 0.045, and guessing their average gives 0.018. For Mochi, short pilots rank nine recipes (rank correlation 0.97) and miss the level (0.047 against 0.026 for guessing the average). The pilot design that fixed Snowball's level is training on two Mochi recipes. On ten Snowball recipes, giving the rungs Snowball's own 32-row update lowers the error from 0.048 to 0.033. The [same-count entry](#2026-12-15-0700-utc---same-count-pilots-forecast-snowball-with-nothing-fitted-on-it) the [exact-row entry](#2026-12-15-2330-utc---exact-row-pilots) and the [identical-update entry](#2026-12-16-0045-utc---identical-update-pilots) hold the main results.
 
 ## Terms
 
@@ -370,9 +370,75 @@ The review also led to smaller changes: figure titles state the mean absolute er
 - Evidence: [analysis/same_count_identity_rows.json](analysis/same_count_identity_rows.json).
 - Decision and next action: check the other ten held-out sets for training rows in the same-count runs if those runs are used again.
 
+### 2026-12-16 00:45 UTC - Identical-update pilots
+
+**With Snowball's own 32-row update, the ten recipes tested forecast with a mean absolute error of 0.033 on all SFT sets and 0.020 without identity-data, against 0.048 and 0.049 for the same recipes with 4-row updates. Most of the gain is S23.**
+
+![Forecast error per recipe with 4-row updates and with Snowball's 32-row update](figures/identical_update.png)
+
+#### Setup
+
+Snowball builds its 32-row update by accumulating gradients over four groups of 8 rows. The Snowflake trainer now accumulates eight groups of 4, so a rung takes Snowball's update at Snowball's learning rate, 2e-5, for 150 updates, with no √8 rule. Each rung reads its Snowball pilot's exact rows, as in the previous entry. The batch covers 11 of the 23 Snowball pilots: S1 with seed 0, S5, S9 with seed 0, S10, S11, S16, S17, S22, S23, S24 and S27.
+
+#### Results
+
+| 10 recipes not set aside | 4-row updates, rate / √8 | 32-row update |
+|---|---:|---:|
+| All SFT sets: mean error | +0.006 | +0.024 |
+| All SFT sets: mean abs. error | 0.048 | 0.033 |
+| All SFT sets: rank correlation | 0.65 | 0.88 |
+| Without identity-data: mean error | −0.049 | −0.020 |
+| Without identity-data: mean abs. error | 0.049 | 0.020 |
+| Without identity-data: rank correlation | 0.65 | 0.96 |
+| identity-data alone: mean abs. error | 0.075 | 0.061 |
+
+Guessing the average of the other recipes gives 0.067 on all SFT sets and 0.057 without identity-data for these ten.
+
+- **S23.** With Snowball's own update the rungs end at 0.654, 0.665 and 0.603, where the 4-row runs ended at 0.969, 0.654 and 0.690. The forecast is 0.011 too high where it was 0.153 too low. The instability at a whole-model multiplier of 100x came from the 4-row update.
+- **Without S23** the two designs are close: 0.035 against 0.037 on all SFT sets and 0.020 against 0.029 without identity-data.
+- **Muon-H banks (S1, S5, S17).** Without identity-data the forecasts are within 0.005 of Snowball. On identity-data they read 0.08 to 0.11 too high, where the 4-row runs read 0.03 to 0.06 too high.
+- **Adam on the banks or on all weights (S9, S10, S24).** The identity-data forecast improves: S10 goes from 0.20 too high to 0.04 too high, and S24 from 0.02 to 0.01. S9 goes from 0.05 too high to 0.07 too low.
+- **Close recipes.** Among the six recipes Snowball measured below 0.60, the error without identity-data is 0.013 against 0.015 for guessing their average, with rank correlation 0.94. On all SFT sets it is 0.022 against 0.011.
+- **S27 (BF16 weights)** still ends above its starting loss: 1.050 at d512 and 1.046 at d1024. The reduced learning rate of the 4-row design does not explain it.
+- **S16 (Adam banks at 10x)** still reads 0.111 too low without identity-data.
+
+Errors are forecast minus Snowball measured.
+
+| Recipe, pilot seed | Rung ratios with the 32-row update (d512 / d768 / d1024) | All SFT sets, 4-row | All SFT sets, 32-row | Without identity-data, 4-row | Without identity-data, 32-row | identity-data, 4-row | identity-data, 32-row |
+|---|---|---:|---:|---:|---:|---:|---:|
+| S1, seed 0 | 0.947 / 0.896 / 0.861 | +0.032 | +0.071 | -0.029 | -0.005 | +0.062 | +0.111 |
+| S5, seed 0 | 0.963 / 0.921 / 0.892 | +0.024 | +0.059 | -0.023 | -0.004 | +0.048 | +0.095 |
+| S9, seed 0 | 0.757 / 0.692 / 0.656 | +0.039 | -0.002 | -0.012 | -0.010 | +0.051 | -0.070 |
+| S10, seed 0 | 0.783 / 0.723 / 0.691 | +0.087 | +0.039 | -0.010 | -0.007 | +0.202 | +0.042 |
+| S11, seed 0 | 0.800 / 0.761 / 0.741 | +0.029 | +0.028 | -0.004 | -0.003 | +0.102 | +0.093 |
+| S16, seed 2 | 0.672 / 0.644 / 0.636 | -0.046 | -0.037 | -0.133 | -0.111 | +0.044 | +0.028 |
+| S17, seed 2 | 0.834 / 0.770 / 0.738 | +0.030 | +0.052 | -0.017 | -0.004 | +0.034 | +0.079 |
+| S22, seed 2 | 0.707 / 0.661 / 0.628 | -0.015 | -0.008 | -0.014 | -0.015 | -0.101 | -0.077 |
+| S23, seed 2 | 0.654 / 0.665 / 0.603 | -0.153 | +0.011 | -0.228 | -0.023 | -0.084 | -0.011 |
+| S24, seed 0 | 0.737 / 0.680 / 0.652 | +0.029 | +0.022 | -0.017 | -0.020 | +0.021 | +0.006 |
+| S27, seed 0 (set aside) | 1.050 / pending / 1.046 | +0.243 | +0.214 | +0.068 | +0.053 | +0.529 | +0.466 |
+
+#### What this does not show
+
+- **The other 12 pilots.** S1 and S9 with seed 2, S2, S3, S4, S14, S15, S18, S19, S20, S21 and S25 have no identical-update runs. They would cost about 250 GPU-hours.
+- **One seed per rung.**
+- **S27's d768 rung** is still training, so S27's row uses two rungs.
+- **Why the Muon-H recipes learn identity-data less under the 32-row update.** A rung sees each identity-data row in one update of 32 rows where the 4-row runs give it one update of 4.
+
+#### Record
+
+- Question or hypothesis and reason for trying it: the 4-row design takes 8 times more, smaller updates at a rate divided by √8. Does that explain S23's instability, S27's failure to learn, or the identity-data misses?
+- Published source revision: Snowflake trainer at [`8ce8b91a53`](https://github.com/marin-community/marin-logbooks/commit/8ce8b91a5385b05497db4bd2c55dbaaf1a68ee91) on `dml/125-ladder-forecast-sf-constant-lr`.
+- Command or material configuration: `python -m experiments.grug_sft.snowflake_pivot --arm control --width <W> --steps 150 --seed <pilot seed> --wandb-project ladder-forecast-125 --version 2026.12.15.5 --learning-rate 2e-5 --tag=-lf125-s<N>-xu150 --data-draw snowball-pilot --sequences-per-update 32 --gradient-accumulation-steps 8 --recipe cold --bank-optimizer <muonh|adam> --replay-fraction <share> --run`, plus the recipe's multiplier or dtype flags; d1024 adds `--gpu-node GB200 --gpu-nodes 1 --context-axis-size 1 --expert-axis-size 4`. Run ids `lf125-s<N>-d<W>-xu150-s<seed>`. Plan: [`sf_xu150_runs.json`](../../scratch_lf125_analysis/pilot_rows/sf_xu150_runs.json).
+- External inputs and artifact references: scores `s3://marin-us-east-02a/marin/experiments/ladder-forecast-125/loss-eval-snowflake/s<N>-d<W>-xu150-s<seed>.csv`.
+- Environment and hardware when relevant: d512 and d768 on one 8×H100 node each, on `cw-rno2a` (production priority) and `cw-us-east-02a` (interactive priority). d1024 needs 100 GiB per GPU on H100 and ran on one GB200 node each on `cw-us-east-08a` (interactive priority).
+- Result, including failure or restart: 32 of 33 runs trained and were scored by 2026-12-16 00:25 UTC. No run failed.
+- Evidence: [`pilot_rows/debug_sb.py`](../../scratch_lf125_analysis/pilot_rows/debug_sb.py) in its `xu` mode; per-recipe numbers in [analysis/forecast_tables.json](analysis/forecast_tables.json) (`identical_update`); figure drawn by [analysis/notebook_figures.py](analysis/notebook_figures.py).
+- Decision and next action: prefer the large run's own update where it fits. Extending it to the other 12 pilots waits for a decision on the 250 GPU-hours.
+
 ## Final decision
 
-- Selected approach and evidence: pending. So far: exact-row pilots for the level of a Snowball forecast (0.038 on 20 recipes, rank correlation 0.82). No cheaper ranking screen is established. The first short pilots ranked 19 recipes at 0.81 for about a sixth of the cost, with three seeds and a learning rate 2.83 times too low, and at the corrected rate with one seed they rank them at 0.53.
+- Selected approach and evidence: pending. So far: exact-row pilots for the level of a Snowball forecast (0.038 on 20 recipes, rank correlation 0.82), taking the large run's own update where it fits (0.033 against 0.048 on the ten recipes tested). No cheaper ranking screen is established. The first short pilots ranked 19 recipes at 0.81 for about a sixth of the cost, with three seeds and a learning rate 2.83 times too low, and at the corrected rate with one seed they rank them at 0.53.
 - Rejected alternatives and why: calibration on large runs (needs the runs it forecasts); a loss-floor fit (its bias changes sign with budget); fitting the gain or the absolute loss (same ordering as the ratio fit, no better level).
 - Marin contribution PRs: none yet.
 - Reproduction instructions: the commands in each entry's record, from the linked revisions.
