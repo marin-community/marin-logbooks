@@ -40,13 +40,12 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
     ;;
   phase1-n10000-repro)
     uv run --no-project iris --cluster=marin job run \
-      --job-name sftscale134-phase1-n10000-repro-v2 \
+      --job-name sftscale134-phase1-n10000-repro-v3 \
       --target-cluster cw-rno2a \
       --priority interactive \
       --timeout 0 \
       --secret-behavior isolate \
-      --secret-ref secret/tasks/users/me/hf \
-      --secret-ref secret/tasks/teams/research/wandb \
+      --secret-ref secret/tasks/users/me/wandb \
       --enable-extra-resources \
       --cpu 4 --memory 16GB \
       --no-wait \
@@ -61,8 +60,7 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
       --priority interactive \
       --timeout 0 \
       --secret-behavior isolate \
-      --secret-ref secret/tasks/users/me/hf \
-      --secret-ref secret/tasks/teams/research/wandb \
+      --secret-ref secret/tasks/users/me/wandb \
       --enable-extra-resources \
       --cpu 4 --memory 16GB \
       --no-wait \
@@ -77,8 +75,7 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
       --priority interactive \
       --timeout 0 \
       --secret-behavior isolate \
-      --secret-ref secret/tasks/users/me/hf \
-      --secret-ref secret/tasks/teams/research/wandb \
+      --secret-ref secret/tasks/users/me/wandb \
       --enable-extra-resources \
       --cpu 4 --memory 16GB \
       --no-wait \
