@@ -2908,3 +2908,23 @@ preserved all 800 assignments across 100 task digests. Its only
 differences were the replacement worker endpoint and retry-list ordering.
 The resumed progress record showed 217 terminal outcomes and 32 active
 trials. The base comparison remains pending.
+
+### 2026-12-16 01:15 UTC — Phase 3 training 9/9 complete; `pooled-nmax` exported & live; 8/9 Agentic Four + IMO + HealthBench milestone
+
+- **Training & Export (9/9 complete):** `/benfeuer/sftscale134-phase3-train-pooled-nmax-v5` (`grug-train-sftscale134-phase3-pooled-n91630-v3`, permanent step `459`) succeeded. Canonical CPU export `/benfeuer/sftscale134-phase3-eos-export-pooled-nmax-v2` (pinned PR `#13427` `966b1baaf33c1ecd8c19e0949b9f318162c669d4`, 32 CPU / 512 GB) succeeded at `01:06:44 UTC` to `s3://marin-rno2a/marin/experiments/sftscale134/phase3-v1/exports/pooled/nmax/hf` (`export_id` `6b06b258eccb29545dce329bc7839347f8b6a97a4b8aa6a66f814b60d92e6444`, `eos_token_id` `[128001, 128009]`). Live EOS `128009` stop (`finish_reason="stop"`, `stop_reason=128009`) verified on serving.
+- **Arg-parsing fix (`9cb9f9ccf4`):** Normalized `args.size = args.size.removeprefix("n")` in `phase3_imo.py`, updated `phase3_health.py` so `pooled`/`max` waits on `imo-eos-v4`, and added `phase3-imo` / `phase3-health` targets to `launch.sh` (`BATCH`, `--timeout 0`). Resubmitted `phase3-eval-pooled-nmax-imo-eos-v4`, `phase3-eval-pooled-nmax-health-v3`, and `phase3-eval-deepswe-n1000-imo-eos-v6` (resume after `v5` hit 12h CoreWeave S3 STS `InvalidAccessKeyId` at `00:55:31 UTC`).
+- **Sealed Phase 3 scores across the 8 already-exported models (`>=90%` valid under `#10197`; SWE-bench Pro V2 explicitly unsealed at `87.7–88.0%` due to 77–79 deterministic Daytona EVAL build failures):**
+
+| Model | IMO-Answer (`399×4`) | IMO-Proof (`60×8`) | HealthBench (`1000`) | TB2.1 (`89×5`) | SWE-bench Science (`118×4`) | SWE-bench Pro V2 (`642×1`, unsealed\*) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` | 64.29% (`1596/1596`) | 33.10% (`480/480`) | 35.52% (`1000/1000`) | 4.20% (`431/445`) | 0.00% (`470/472`) | 5.15% (`563/642`)\* |
+| `pooled-n1000` | 32.75% (`1594/1596`) | 15.30% (`480/480`) | 24.58% (`1000/1000`) | 0.00% (`433/445`) | 0.00% (`471/472`) | 0.00% (`563/642`)\* |
+| `pooled-n3162` | 46.74% (`1594/1596`) | 31.26% (`478/480`) | 51.46% (`1000/1000`) | 1.38% (`434/445`) | 0.00% (`469/472`) | 3.19% (`564/642`)\* |
+| `pooled-n10000` | 68.23% (`1596/1596`) | 45.95% (`480/480`) | 55.26% (`999/1000`) | 7.13% (`434/445`) | 1.27% (`472/472`) | 18.62% (`564/642`)\* |
+| `pooled-n31623` | 76.75% (`1596/1596`) | 57.35% (`480/480`) | 57.93% (`1000/1000`) | 12.41% (`435/445`) | 4.03% (`470/472`) | 30.80% (`565/642`)\* |
+| `deepswe-n1000` | running (`imo-eos-v6`) | running (`imo-eos-v6`) | 0.00% (`1000/1000`) | 0.00% (`434/445`) | 0.00% (`472/472`) | 0.00% (`563/642`)\* |
+| `deepswe-n3162` | 46.55% (`1594/1596`) | 18.96% (`480/480`) | 26.53% (`972/1000`) | 0.00% (`433/445`) | 0.00% (`470/472`) | 1.06% (`565/642`)\* |
+| `deepswe-nmax` | 50.85% (`1593/1596`) | 20.01% (`479/480`) | 27.69% (`980/1000`) | 1.84% (`433/445`) | 0.00% (`472/472`) | 5.13% (`565/642`)\* |
+
+- **PaperBench Code-Dev (`20×3`, Qwen 3.8 27B):** All 8/8 exported agent runs complete; `paperbench-grade-pooled-n1000-v5` is sealing its 60 cached grades (`v4` was launched pre-`ConditionalObject.write` fix), 7 other exported grade jobs (`v4`/`v11`) are running on fixed code (~`02:00 UTC` ETA), and Wave 3 `pooled-nmax` (`tb21`, `swebench-pro`, `swebench-science`, `paperbench`, `paperbench-grade`) is actively serving on `cw-rno2a` (`0` preemptions).
+

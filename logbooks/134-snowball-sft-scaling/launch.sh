@@ -167,7 +167,7 @@ case "$stage" in
       --egress-allow codeload.github.com --egress-allow raw.githubusercontent.com \
       --egress-allow huggingface.co --egress-allow '*.hf.co' \
       --cpu 4 --memory 16GB --disk 32GB --extra cpu \
-      -- python "$lane/phase3_imo.py" "$arm" "${extra_args[@]}"
+      -- python "$lane/phase3_imo.py" "$arm" ${extra_args[@]+"${extra_args[@]}"}
     ;;
   phase3-health)
     arm=${2:?arm: base|pooled|deepswe}
@@ -186,7 +186,7 @@ case "$stage" in
       --egress-allow codeload.github.com --egress-allow '*.githubusercontent.com' \
       --egress-allow huggingface.co --egress-allow '*.hf.co' \
       --cpu 4 --memory 16GB --disk 32GB --extra cpu \
-      -- python "$lane/phase3_health.py" "$arm" "${extra_args[@]}"
+      -- python "$lane/phase3_health.py" "$arm" ${extra_args[@]+"${extra_args[@]}"}
     ;;
   phase3-agentic-prepare)
     ver=${2:-v2}
@@ -236,7 +236,7 @@ case "$stage" in
       --egress-allow '*.githubusercontent.com' \
       --egress-allow huggingface.co --egress-allow '*.hf.co' \
       --cpu 8 --memory 32GB --disk 32GB --extra cpu \
-      -- python "$lane/phase3_agentic.py" grade-paperbench --arm "$arm" --size "$size" "${extra_args[@]}"
+      -- python "$lane/phase3_agentic.py" grade-paperbench --arm "$arm" --size "$size" ${extra_args[@]+"${extra_args[@]}"}
     ;;
   phase3-agentic-score)
     bench=${2:?benchmark: tb21|swebench-pro|swebench-science|paperbench}
