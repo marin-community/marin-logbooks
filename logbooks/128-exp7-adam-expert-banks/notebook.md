@@ -367,6 +367,36 @@ status: active
   Across it, Adam on the expert weights is modestly ahead on the chat half and
   level on the agent half. A second seed remains undecided.
 
+### 2026-12-16 — Held-out SFT loss by source, with identity-data excluded
+
+- Question: is MuonH's lower held-out SFT loss broad, or carried by a few
+  sources, and does identity-data distort the macro loss?
+- Method: per-source `eval/sft/source/*` losses from both W&B runs
+  (`scripts/eval_sources.py`). Token weights were recovered exactly from the
+  logged micro losses: nemotron_sft_v3 91.5%, agenttrove 7.8%, identity-data
+  0.7%. Figure `figures/exp7_token_loss.png` (`scripts/plot_token_loss.py`).
+- Result, held-out loss (Adam / MuonH):
+
+  | Update | Token-weighted, no identity-data | Macro, 6 sources | Macro, all 7 |
+  |---|---|---|---|
+  | 499 | 0.461 / 0.470 | 0.443 / 0.451 | 0.394 / 0.435 |
+  | 999 | 0.471 / 0.462 | 0.465 / 0.442 | 0.408 / 0.396 |
+  | 1499 | 0.485 / 0.463 | 0.478 / 0.448 | 0.418 / 0.397 |
+  | 1679 | 0.495 / 0.464 | 0.489 / 0.451 | 0.427 / 0.399 |
+
+  At update 1679 by source (Adam / MuonH): competitive_programming_v2
+  0.743 / 0.630, agenttrove 0.507 / 0.334, science_v2 0.556 / 0.571,
+  finance_v1 0.484 / 0.510, math_v3 0.472 / 0.482, math_proofs_v1
+  0.172 / 0.180, identity-data 0.054 / 0.086.
+- Interpretation and limitations: Adam's held-out loss is lower on four of the
+  six non-identity sources and rises only on competitive_programming_v2
+  (0.630 to 0.743 from update 499) and agenttrove (0.291 to 0.507). Those two
+  sources carry the whole held-out gap. Identity-data is 0.7% of tokens, so it
+  barely moves the token-weighted loss, but as one of seven equal sources it
+  lowers the macro loss by about 0.05 and made MuonH look worse at update 499,
+  when its identity-data loss was still 0.338. Train loss is over the training
+  mix and is not comparable in level to the held-out loss.
+
 ## Final decision
 
 - Selected approach and evidence: pending. Held-out SFT loss favors MuonH; the
