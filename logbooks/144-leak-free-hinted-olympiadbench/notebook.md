@@ -97,6 +97,120 @@ Each model therefore resamples 5,477 prompts, 40% of the original work.
 - Outputs: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/olympiadbench-v2/{delphi,mix25,snowflake}/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fhinted-scaling-laws%2Folympiadbench-v2%2F)).
 - Audit: `python logbooks/144-leak-free-hinted-olympiadbench/scripts/leak_audit.py after`.
 
+### 2026-12-16 00:45 UTC - Leak-free scores: most of the masking hint curve was the leaked answer
+
+With the answer masked out of the hints, hinted OlympiadBench accuracy falls sharply on every model we rescored, and most on masking hints. Delphi 1e23 at a full masking hint drops from 0.647 to 0.214, and Mix25 d1536 from 0.605 to 0.225. On small rungs little is left: every Delphi rung through 1e21 now scores at most 0.038 at any hint level. Laws fitted to the leak-free scores still underforecast each family's largest model with hints, and their unhinted forecasts for the big models are no more trustworthy than before.
+
+#### Background
+
+The [previous entry](#2026-12-15-2315-utc---rescoring-three-recipe-families-on-the-leak-free-construction) found the final answer visible in 263 of 421 full masking hints. A model that copies a visible answer scores without solving the problem, so the leaked curves overstated what a hint contributes. This entry measures by how much, and refits the law acc = f(H, C) per recipe family on scores that no longer include copying.
+
+#### Approach
+
+**Scores.** [`merge_v2.py`](scripts/merge_v2.py) takes new rollouts for the 5,477 prompts the fix changed and existing rollouts for the other 8,341. Each of the 20 models has all 13,818 rows and exactly the changed prompts replaced. Analyses use 655 problems; 2255, 2276 and 2341 are excluded for a grader timeout.
+
+**Fits.** [`fit_v2.py`](scripts/fit_v2.py) fits the paper's joint law, acc = max(F, L + (A − L)·sigmoid(b1·(C − 20) + b2·H + b0)) with C = log10 training FLOPs, separately per family and hint method. Each fit uses every rung below its target: Delphi 3e18–1e22 forecasting 1e23, Mix25 d512–d1536 forecasting Mochi base, and Snowflake d512–d1024 forecasting Snowball base. Intervals are 90% bootstraps over problems.
+
+#### Results
+
+**The leak carried most of the masking signal.** Accuracy at H = 1, leaked → leak-free:
+
+| Delphi | Unhinted | Truncation H = 1 | Masking H = 1 |
+|---|---|---|---|
+| 3e18 | 0.004 | 0.017 → 0.014 | 0.076 → 0.014 |
+| 3e19 | 0.008 | 0.036 → 0.021 | 0.181 → 0.023 |
+| 3e20 | 0.010 | 0.061 → 0.037 | 0.244 → 0.034 |
+| 1e21 | 0.010 | 0.065 → 0.038 | 0.302 → 0.037 |
+| 1e22 | 0.011 | 0.122 → 0.074 | 0.485 → 0.077 |
+| 1e23 | 0.016 | 0.275 → 0.214 | 0.647 → 0.214 |
+
+| Mix25 | Unhinted | Truncation H = 1 | Masking H = 1 |
+|---|---|---|---|
+| d512 | 0.006 | 0.036 → 0.023 | 0.168 → 0.023 |
+| d768 | 0.012 | 0.083 → 0.065 | 0.311 → 0.064 |
+| d1024 | 0.017 | 0.114 → 0.114 | 0.391 → 0.114 |
+| d1536 | 0.035 | 0.307 → 0.228 | 0.605 → 0.225 |
+
+| Snowflake | Unhinted | Truncation H = 1 | Masking H = 1 |
+|---|---|---|---|
+| d512 | 0.008 | 0.054 → 0.034 | 0.167 → 0.034 |
+| d768 | 0.015 | 0.083 → 0.076 | 0.283 → 0.073 |
+| d1024 | 0.026 | 0.103 → 0.084 | 0.350 → 0.087 |
+| Snowball base | 0.362 | 0.560 → 0.546 | 0.597 → 0.548 |
+
+Unhinted prompts did not change. At H = 1 the two methods now agree, as they should: both show the whole solution with the answer masked. Snowball base loses the least at H = 1, though its masking curve drops by 0.08 at H = 0.5 (0.524 → 0.443).
+
+![Delphi leak-free hint curves and their change](figures/v2_curves_delphi.png)
+
+*Figure 2. Delphi. Top: leak-free accuracy by hint level, one line per rung. Bottom: leak-free minus leaked, paired by problem, with 95% intervals.*
+
+![Mix25 leak-free hint curves and their change](figures/v2_curves_mix25.png)
+
+*Figure 3. Mix25, same layout.*
+
+![Snowflake leak-free hint curves and their change](figures/v2_curves_snowflake.png)
+
+*Figure 4. Snowflake rungs and Snowball base (dashed), same layout.*
+
+**Small rungs carry little signal.** Delphi's ten rungs from 3e18 to 1e21 span 2.5 decades of compute and stay within 0.014–0.038 at H = 1. Only 1e22 and 1e23 separate from them. Mix25 spreads more evenly, from 0.023 at d512 to 0.228 at d1536.
+
+**Forecasts for each family's largest model:**
+
+| Delphi 1e23 | Observed | Masking law | Truncation law | Sigmoid |
+|---|---|---|---|---|
+| Unhinted | 0.016 | 0.020 [0.015, 0.025] | 0.007 [0.006, 0.009] | 0.015 |
+| H = 1 | 0.214 | 0.167 | 0.138 | — |
+| Mean absolute error, 21 cells | — | 0.039 | 0.034 | — |
+
+| Mochi base (Mix25) | Observed | Masking law | Truncation law | Sigmoid |
+|---|---|---|---|---|
+| Unhinted | 0.378 | 0.327 [0.297, 0.368] | 0.516 [0.352, 0.608] | 0.321 |
+
+| Snowball base (Snowflake) | Observed | Masking law | Truncation law | Sigmoid |
+|---|---|---|---|---|
+| Unhinted | 0.362 | 0.211 [0.105, 0.359] | 0.099 [0.087, 0.109] | 0.359 |
+| H = 1 | 0.548 | 0.730 | 0.099 | — |
+| Mean absolute error, 21 cells | — | 0.054 | 0.297 | — |
+
+Per-cell forecasts and fitted parameters are in [`results/`](results/).
+
+![Delphi fit on 3e18–1e22 and the 1e23 forecast](figures/v2_fit_delphi.png)
+
+*Figure 5. Delphi. Solid lines fit the eleven smaller rungs; the dashed line forecasts 1e23 with a 90% band; hollow circles are 1e23's scores.*
+
+![Mix25 fit and the Mochi base forecast](figures/v2_fit_mix25.png)
+
+*Figure 6. Mix25 fitted on all four rungs, with the Mochi base forecast and its unhinted score.*
+
+![Snowflake fit and the Snowball base forecast](figures/v2_fit_snowflake.png)
+
+*Figure 7. Snowflake fitted on all three rungs, with the Snowball base forecast and its scores.*
+
+- **Delphi.** The masking law's unhinted forecast for 1e23 now brackets the observation (0.020 against 0.016); on the leaked scores it forecast 0.052. With hints it still underforecasts: 0.167 against 0.214 at H = 1, and 1e23's points lie above the 90% band from H = 0.3 up.
+- **Mix25.** The masking fit is degenerate. Its ceiling A fits to 0.335, so the Mochi forecast is nearly flat in H (0.327 to 0.335) and lands near 0.378 because of where the ceiling fell. Truncation leaves its ceiling free and forecasts 0.516 with a wide interval.
+- **Snowflake.** The masking law's unhinted forecast for Snowball rises from 0.117 on the leaked scores to 0.211, with an interval that reaches 0.359. Its error over the whole curve falls from 0.122 to 0.054. Truncation's ceiling pins at 0.099 and it forecasts a flat line.
+
+![Leak-free hinted OlympiadBench by compute, one row per family](figures/v2_by_family.png)
+
+*Figure 8. Leak-free accuracy at H = 0, truncation H = 1 and masking H = 1 against training compute, one row per recipe family. Stars mark Mochi base and Snowball base.*
+
+#### Limitations
+
+- Reused and new rollouts come from servers launched on different dates and Marin revisions. A serving-side shift would bias changed prompts against unchanged ones. Unhinted prompts were not resampled, so this run cannot measure such a shift.
+- Each rung has one seed. Near the floor, differences of 0.005 between small rungs are within problem-sampling noise.
+- Mochi base has no hinted scores, so only its unhinted forecast can be checked.
+- The top models' masking curves dip from H = 0.9 to H = 1.0 (Delphi 1e23 0.241 → 0.214, Mix25 d1536 0.261 → 0.225). We have not explained this.
+- Three reused rollouts carry grader errors (two on Snowflake d768, one on Snowball base) and count as failures.
+- The redaction matches the answer across whitespace and `$` only. An answer restated in another form can still appear in a hint.
+
+#### Reproduction
+
+- Rollouts: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/olympiadbench-v2/{delphi,mix25,snowflake}/`; merged per-model scores under `olympiadbench-v2/merged/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fhinted-scaling-laws%2Folympiadbench-v2%2Fmerged%2F)).
+- Runs: 20 models on cw-rno2a from 22:28 UTC on 2026-12-15 to 00:18 UTC on 2026-12-16, launched by [`all.sh`](scripts/all.sh). Every model reached 5,477 new rows.
+- Merge: `python scripts/merge_v2.py <old delphi> <old mix25> <old snowflake> <v2 csvs> results/changed_keys.json <out>`.
+- Fits and Figures 5–7: `python scripts/fit_v2.py scripts <staged dir> <out>`, where the staged dir holds `res/` (Delphi) and `cmp/{mix25,snowflake}-olympiadbench/` from the merge. [`fit_families.py`](scripts/fit_families.py) holds the shared loading, fitting and plotting code.
+- Figures 2–4: `python scripts/plot_v2_curves.py scripts <leaked dir> <staged dir> <out>`. Figure 8: `python scripts/plot_by_family.py <staged dir> <png>`.
+
 ## Final decision
 
 - Selected approach and evidence:
