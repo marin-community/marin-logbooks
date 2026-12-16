@@ -12,8 +12,10 @@ import yaml
 from fray.types import ResourceConfig
 from levanter.models.snowball import SnowballConfig
 from levanter.optim.config import AdamConfig
+from levanter.optim.muonh import MuonHConfig
 from levanter.utils.mesh import MeshConfig
-from marin.execution.lazy import OUT, apply
+from marin.execution.artifact import Artifact
+from marin.execution.lazy import OUT, ArtifactStep, apply
 from rigging.filesystem.storage_path import StoragePath
 from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 
@@ -171,7 +173,75 @@ VLLM_PARITY_SPEC = replace(
     field_dtype_overrides={"router_bias": "float32"},
 )
 VLLM_PARITY_32K_4NODE = SFTPreset("vllm-parity-32k-4node", VLLM_PARITY_SPEC, OPENTHOUGHTS_32K_4NODE.resources)
-SNOWBALL_SFT = (OPENTHOUGHTS_32K_4NODE, MIXTURE_262K_32NODE, V10_1_262K_32NODE, VLLM_PARITY_32K_4NODE)
+
+# Packed Snowball (#134 capstone, CC BY-NC 4.0 non-commercial): 655 updates x 256 x 262,144 = 44.0B positions
+# initialized from the 10/05 Snowball SFT with Exp1 MuonH hyperparameters on 128 H100 (16 nodes) in cw-rno2a.
+PACKED_SNOWBALL_NODES = 16
+PACKED_SNOWBALL_RESOURCES = replace(
+    snowball_resources(PACKED_SNOWBALL_NODES),
+    cpu=64,
+    ram="1500GB",
+    disk="500GB",
+    target_cluster="cw-rno2a",
+)
+_PACKED_SNOWBALL_MODEL = HFModel(
+    model_ref="open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05@ac60d9401820953943f5a56e06f36e13c86b12d6",
+    model=SnowballConfig(moe_capacity_factor=1.0),
+    tokenizer_path=SFT_MIX_TOKENIZER,
+    eos_token_ids=(128001, 128009),
+)
+_PACKED_SNOWBALL_DATA = ArtifactStep.adopt(
+    "documents/snowball/packed-snowball-v1",
+    "2026.12.16.1",
+    "s3://marin-rno2a/marin/experiments/sftscale134/packed-snowball-v1/manifest",
+    kind=Artifact,
+    read_only=True,
+)
+_EXP1_MUONH = MuonHConfig(
+    learning_rate=5e-5,
+    adam_lr=5e-5,
+    momentum=0.95,
+    nesterov=True,
+    backend_steps=5,
+    beta1=0.9062,
+    beta2=0.95,
+    epsilon=3.8339433005718795e-15,
+    muon_epsilon=1e-8,
+    weight_decay=0.0,
+    max_grad_norm=0.0,
+    coefficient_type="quintic",
+    lr_schedule="constant",
+    warmup=0.0,
+    min_lr_ratio=1.0,
+)
+PACKED_SNOWBALL_SPEC = replace(
+    MIXTURE_SPEC,
+    name="checkpoints/snowball/packed-snowball-262k-16node",
+    version="2026.12.16.1",
+    model=_PACKED_SNOWBALL_MODEL,
+    optimizer=_EXP1_MUONH,
+    prepared_data=PreparedData(_PACKED_SNOWBALL_DATA, "data.json", SFT_MIX_TOKENIZER),
+    mesh=snowball_mesh(PACKED_SNOWBALL_NODES),
+    num_train_steps=655,
+)
+PACKED_SNOWBALL_262K_16NODE = SFTPreset("packed-snowball-262k-16node", PACKED_SNOWBALL_SPEC, PACKED_SNOWBALL_RESOURCES)
+PACKED_SNOWBALL_262K_16NODE_SMOKE = SFTPreset(
+    "packed-snowball-262k-16node-smoke",
+    replace(
+        PACKED_SNOWBALL_SPEC,
+        name="checkpoints/snowball/packed-snowball-262k-16node-smoke",
+        num_train_steps=3,
+    ),
+    PACKED_SNOWBALL_RESOURCES,
+)
+SNOWBALL_SFT = (
+    OPENTHOUGHTS_32K_4NODE,
+    MIXTURE_262K_32NODE,
+    V10_1_262K_32NODE,
+    VLLM_PARITY_32K_4NODE,
+    PACKED_SNOWBALL_262K_16NODE,
+    PACKED_SNOWBALL_262K_16NODE_SMOKE,
+)
 
 
 if __name__ == "__main__":
