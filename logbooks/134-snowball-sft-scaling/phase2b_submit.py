@@ -34,7 +34,7 @@ def main() -> None:
     parser.add_argument("--job-name", default=RUN_ID)
     parser.add_argument("--priority", choices=("batch", "interactive"), default="batch")
     parser.add_argument("--revision", default="HEAD")
-    parser.add_argument("--arm", choices=("base", "sft"), default="base")
+    parser.add_argument("--arm", choices=("base", "sft", "timeout8x"), default="base")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
     revision = git_output(["rev-parse", "--verify", f"{args.revision}^{{commit}}"], None)
