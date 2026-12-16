@@ -2958,3 +2958,12 @@ UTC accounted for 186 terminal trials, including 31 with errors. The
 retention check of all 184 previously graded trials still holds. At
 10:05:46 UTC Harbor accounted for 671 of 800 terminal trials, including
 111 with errors. Final scoring reads one result per locked assignment.
+
+The regional archive stopped updating at 11:21:18 UTC on December 16
+after 730 trials. A read-only probe inside the worker returned HTTP 403
+from CoreWeave storage near the worker's 12-hour credential boundary.
+The same registered INTERACTIVE root was stopped and submitted again
+with the original evaluator commit and archive. Harbor advanced the
+original archive at 11:48:43 UTC. It retained all 704 previously graded
+trial IDs and rewards and requeued 13 retryable runtime errors. The
+replacement began with 717 terminal records and 32 active trials.
