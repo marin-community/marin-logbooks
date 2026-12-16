@@ -789,6 +789,53 @@ python logbooks/67-hinted-scaling-laws/forecast/plot_hint_curves.py logbooks/67-
 - Rollouts: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/{delphi,mix25,snowflake}-olympiadbench/` for unhinted and masking, and `olympiadbench-v2/merged/` for truncation.
 - Forecast table: [`forecasts_h0.csv`](forecast/forecasts_h0.csv).
 
+### 2026-12-16 18:00 UTC - Correction in progress: the forecast targets are the SFT'd models
+
+The question in [marin#9541](https://github.com/marin-community/marin/issues/9541) is about models after SFT, and the 03:00 entry forecast the base checkpoints. This entry replaces the Mochi half: fitted on the four Mix25 rungs after SFT, the masking law forecasts Mochi-SFT at 0.428 unhinted OlympiadBench accuracy (90% interval 0.383–0.477), and Mochi-SFT scored 0.419. The Snowball half is being re-evaluated on the Snowball SFT checkpoint and has no result yet.
+
+#### Background
+
+The 03:00 entry fitted pretrained Mix25 rungs and forecast Mochi base, and fitted Snowflake rungs after context extension and forecast Snowball base. None of those models had been through SFT. Recipe selection concerns the model after SFT, so the forecast should be made at that stage: SFT'd rungs forecasting the SFT'd large model.
+
+#### Approach
+
+[`forecast_sft.py`](forecast/forecast_sft.py) fits the joint law on Mix25 d512, d768, d1024 and d1536 after long-context extension to 65K and SFT, and forecasts Mochi-SFT (step 400407) in the same completion format. The scores are the rollouts of the 2026-12-01 entry. Capability is log10 training FLOPs with that entry's convention: pretraining FLOPs times 1.3577 for the rungs. Intervals are 90% bootstraps over 655 problems, 200 resamples.
+
+#### Results
+
+| Mochi-SFT (Mix25 ladder after SFT) | Forecast | 90% interval | Error |
+|---|---|---|---|
+| Observed | 0.419 | ± 0.029 | |
+| Masking law | 0.428 | 0.383–0.477 | +0.010 |
+| Hinted ensemble | 0.494 | 0.405–0.561 | +0.075 |
+| Truncation law | 0.560 | 0.403–0.675 | +0.141 |
+| Sigmoid baseline | 0.546 | 0.391–0.704 | +0.127 |
+
+![Forecast of Mochi-SFT from the Mix25 ladder after SFT](figures/forecast_mochi_sft.png)
+
+*Figure 1. Unhinted accuracy against model hidden dimension. Dots are the four SFT'd rungs, curves are each method's forecast, diamonds are the forecasts at Mochi-SFT with 90% intervals, and the star is its observed score. The laws are fitted in training FLOPs; each model is plotted at its own width.*
+
+The masking law is within 0.01 of the observation. The ensemble's interval contains it, but the truncation law pulls the ensemble high, and the sigmoid baseline on unhinted scores is high by 0.13. Unhinted accuracy on the rungs runs from 0.006 at d512 to 0.042 at d1536, so the forecast extrapolates a tenfold rise.
+
+**Snowball.** In progress. The Snowball SFT checkpoint, [`open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05`](https://huggingface.co/open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05), is being scored on the full hint matrix by Iris jobs `/dml/olv2-snowball-sft-r1` to `-r3` (servers) and `/dml/olv2-snowball-sft-s1` (sampler), submitted 2026-12-16. This is the checkpoint before the weight blend that produced the released Snowball. The forecast will use the SFT'd Snowflake rungs.
+
+#### Limitations
+
+- The rungs were extended to 65K and SFT'd with the 2026-12-01 recipe. They are not the Mochiko checkpoints, which extend to 262K before SFT.
+- The Mochi-SFT score and the rung scores are in completion format. Mochi-SFT scores 0.607 in chat format.
+- One large model. The masking law's closeness here does not establish that it is the right forecaster in general: on the base checkpoints it was low by 0.044.
+- Truncation hints on these rungs use the exact-spelling redaction of the 2026-12-01 runs.
+
+#### Reproduction
+
+```bash
+python logbooks/67-hinted-scaling-laws/forecast/forecast_sft.py logbooks/67-hinted-scaling-laws/delphi-olympiadbench <dir of SFT-stage CSVs> <out dir>
+python logbooks/67-hinted-scaling-laws/forecast/plot_forecast.py --by-width <out dir>/forecasts_h0_sft.csv <out dir>/forecast_curves_sft.json "Mix25 SFT" <png>
+```
+
+- Rollouts: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/mix25-sft-olympiadbench/mix25_sft_d*.csv` and `mix25-olympiadbench/mochi_sft_completion*.csv`.
+- Forecast table: [`forecasts_h0_sft.csv`](forecast/forecasts_h0_sft.csv).
+
 ## Final decision
 
 - Selected approach and evidence:
