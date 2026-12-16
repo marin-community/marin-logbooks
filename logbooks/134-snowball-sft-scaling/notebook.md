@@ -2885,3 +2885,26 @@ for 800 attempts on 100 unique task digests and started its initial 32
 trials. At 17:12 UTC the candidate had completed 963 generation requests,
 including the preflight. The base score is still pending and the SFT gate
 remains closed.
+
+After seven BATCH preemptions, the December 15 priority decision moved the
+base evaluation to INTERACTIVE. The replacement root is
+`/benfeuer/sftscale134-phase2b-base-v4`, submitted with
+`bash logbooks/134-snowball-sft-scaling/launch.sh phase2b-base-v4`. It runs
+the same v3 evaluator revision, 47ad4c318bef87a5e1659daa87c66c12c2652edb.
+That revision keeps the v3 Harbor lock, resume identity, trial archive and
+score receipt path. Iris scheduling priority is the only spec change.
+
+The first v4 submission executed the intended source but inherited the
+launcher's newer Git tree in its Iris provenance. Harbor treats that
+tree as evaluation identity and created a second archive. The corrected
+submission stamps the pinned worker tree explicitly. The second archive
+is retained as an interrupted attempt. The corrected v4 resumes the
+original archive with the same evaluator configuration.
+
+At 23:29:59 UTC the original Harbor archive advanced under the corrected
+v4 root. The Harbor job ID and original start time matched. All 184
+previously graded trial IDs retained their original rewards. The lock
+preserved all 800 assignments across 100 task digests. Its only
+differences were the replacement worker endpoint and retry-list ordering.
+The resumed progress record showed 217 terminal outcomes and 32 active
+trials. The base comparison remains pending.

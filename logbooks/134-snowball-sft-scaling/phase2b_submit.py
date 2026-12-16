@@ -3,7 +3,8 @@
 
 """Submit the Internet-only evaluation without an Iris workspace bundle."""
 
-import subprocess
+import argparse
+from dataclasses import replace
 
 from iris.cli.connect import connect_controller
 from iris.client.client import IrisClient
@@ -12,6 +13,7 @@ from iris.cluster.types import Entrypoint, EnvironmentSpec, ResourceSpec, gpu_de
 from iris.rpc import job_pb2
 from iris.rpc.proto_display import priority_band_value
 from phase2b_evaluate import ROOT, RUN_ID
+from rigging.provenance import LAUNCH_PROVENANCE_ENV, git_output, launch_provenance
 from rigging.secrets import SecretBehavior, get_secret, require_secret
 
 BOOTSTRAP = """
@@ -28,7 +30,19 @@ exec uv run --no-sync python -u logbooks/134-snowball-sft-scaling/phase2b_evalua
 
 
 def main() -> None:
-    revision = subprocess.check_output(("git", "rev-parse", "HEAD"), text=True).strip()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--job-name", default=RUN_ID)
+    parser.add_argument("--priority", choices=("batch", "interactive"), default="batch")
+    parser.add_argument("--revision", default="HEAD")
+    args = parser.parse_args()
+    revision = git_output(["rev-parse", "--verify", f"{args.revision}^{{commit}}"], None)
+    # Harbor fingerprints the worker's evaluator through the launch provenance.
+    provenance = replace(
+        launch_provenance(),
+        tree_hash=git_output(["rev-parse", "--short", f"{revision}^{{tree}}"], None),
+        base_commit=git_output(["rev-parse", "--short", revision], None),
+        dirty=False,
+    )
     daytona = get_secret("DAYTONA_EVAL_API_KEY") or require_secret("DAYTONA_API_KEY")
     hf_token = get_secret("HF_READ_TOKEN")
     secrets = {"DAYTONA_API_KEY": daytona}
@@ -41,7 +55,7 @@ def main() -> None:
         client = IrisClient.remote(endpoint.url, credentials=endpoint.credentials)
         job = client.submit(
             entrypoint=Entrypoint.from_command("bash", "-euc", BOOTSTRAP),
-            name=RUN_ID,
+            name=args.job_name,
             resources=ResourceSpec(cpu=32, memory="256GB", disk="240GB", device=gpu_device("H100", 8)),
             environment=EnvironmentSpec(
                 secrets=secrets,
@@ -49,13 +63,14 @@ def main() -> None:
                 setup_scripts=[],
                 env_vars={
                     "MARIN_GIT_SHA": revision,
+                    LAUNCH_PROVENANCE_ENV: provenance.to_json(),
                     "MARIN_PREFIX": ROOT,
                     "MARIN_TEMP_PREFIX": "s3://marin-rno2a/tmp",
                     "PYTHONPATH": ".",
                 },
             ),
             constraints=[Constraint.create(key=CLUSTER_CONSTRAINT_KEY, op=ConstraintOp.EQ, value="cw-rno2a")],
-            priority_band=priority_band_value("batch"),
+            priority_band=priority_band_value(args.priority),
             egress_policy=job_pb2.EGRESS_POLICY_INTERNET,
             tags=job_pb2.JobTags(
                 category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"
