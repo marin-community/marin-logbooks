@@ -2967,3 +2967,33 @@ with the original evaluator commit and archive. Harbor advanced the
 original archive at 11:48:43 UTC. It retained all 704 previously graded
 trial IDs and rewards and requeued 13 retryable runtime errors. The
 replacement began with 717 terminal records and 32 active trials.
+
+Harbor finished all 800 persisted assignments at 13:49:33 UTC on
+December 16. Iris marked the wrapper failed because it rejected the
+unrecognized `CommandOutputLost` exception. The independent seal ran the
+pinned Phase 2b scorer against the finished archive and verified 800
+unique results, eight per pinned task digest. The seal is
+`s3://marin-rno2a/marin/experiments/sftscale134/phase2b-v1/sftscale134-phase2b-base-v3/summary.json`
+with SHA-256 `a8905b7096acbb36219c51e318a756453d668cb93d97af9ab1de6c6b8301c5b0`.
+
+| Base evaluation | Pass@1 | Pass@8 |
+| --- | ---: | ---: |
+| Phase 2b, all assigned attempts | 12.125% (97/800) | 36.0% (36/100) |
+| October report | 19.3% | 46.0% |
+| Phase 2 v7, same denominator | 9.875% (79/800) | 34.0% (34/100) |
+
+The shortfalls against October were 7.175 and 10.0 percentage points.
+The task-bootstrap 95% intervals were 8.25–16.50% for pass@1 and
+27–45% for pass@8. The paired differences from Phase 2 were +2.25 points
+(95% interval +0.125 to +4.625) and +2 points (−5 to +9).
+
+The scorer assigned an explicit reward to 770/800 trials (96.25%).
+That includes 102 agent timeouts (9 passes), three
+`AgentCommandOutputLostError` zeros, and one `NonZeroAgentExitCodeError`
+zero. The other 30 assignments scored as failures under the October
+denominator. They comprised 14 `VerifierRuntimeError`, 11
+`AgentKilledBySignalError`, two `APIConnectionError`, two
+`RuntimeServiceError`, and one `CommandOutputLost`. Awarding all 30
+a success would only raise pass@1 to 15.875%. The reconstructed
+evaluation falls short of the October base target, so the SFT gate
+remains closed.
