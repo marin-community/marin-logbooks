@@ -2948,5 +2948,13 @@ trials. The base comparison remains pending.
   - `paperbench/pooled-n10000`: **7.65%** (`60/60` = `100%` valid, **11.4× `base`**); `paperbench/pooled-n31623`: **17.46%** (`60/60` = `100%` valid, **26.1× `base`** `0.67%`) — all 8/8 previously exported models sealed.
 - **Only 4 roots remaining in Phase 3 (`cw-rno2a`, `BATCH`, `--timeout 0`, `0` preemptions):** `paperbench-grade-pooled-nmax-v1` (TTL `12:53 UTC`), `pooled-nmax-imo-eos-v4`, `pooled-nmax-health-v3`, and `deepswe-n1000-imo-eos-v6` (TTL `13:09 UTC`).
 
+### 2026-12-16 15:43 UTC — `healthbench/pooled-nmax` SEALED `60.11%` (9/9 HealthBench done) & `deepswe-n1000` IMO SEALED (`1.50%` / `0.54%`); only 2 Phase 3 roots remain
+
+- **Newly sealed:**
+  - `healthbench/pooled-nmax` (`phase3-eval-pooled-nmax-health-v4`, `15:34:58 UTC`, `seal.json` on S3): **60.11%** (`0.601077`, `999/1000` = `99.9%` valid, `+24.59 pp` over `base` `35.52%`). Complete 9/9 `pooled` HealthBench scaling: `24.58%` → `51.46%` → `55.26%` → `57.93%` → **`60.11%`**.
+  - `imo/deepswe-n1000` (`phase3-eval-deepswe-n1000-imo-v7`, `14:07:10 UTC`): Answer **1.50%** (`1596/1596`), Proof **0.54%** (`480/480`), completing 8/8 previously exported models across all 6 Phase 3 benchmarks.
+- **Only 2 roots remaining in Phase 3 (both `pooled-nmax`, `cw-rno2a`, `BATCH`, `--timeout 0`, `0` preemptions, STS TTL `2026-12-17 01:11–01:12 UTC`):** `phase3-eval-pooled-nmax-imo-v5` and `phase3-agentic-paperbench-grade-pooled-nmax-v2`.
+
+
 
 
