@@ -22,6 +22,7 @@ from phase3_agentic import (  # noqa: E402
     _merge_outcomes,
     _paperbench_snapshot_callback,
     _write_seal_once,
+    build_repair_pro_config,
     build_run_config,
 )
 from phase3_agentic_pi import (  # noqa: E402
@@ -157,6 +158,10 @@ def test_build_run_config_validates_daytona_declarative():
         assert cfg.deployment.options[cfg.deployment.order[0]]["image_build"] == "declarative"
         assert cfg.task_machine is not None
         assert cfg.model.context_window == 131_072
+    rep_cfg = build_repair_pro_config(dummy_model, ("tasks/row1.tar.gz:0", "tasks/row2.tar.gz:0"))
+    assert rep_cfg.source_rows == ("tasks/row1.tar.gz:0", "tasks/row2.tar.gz:0")
+    assert rep_cfg.task_machine is not None
+    assert rep_cfg.task_machine.storage_mb == 10 * 1024
 
 
 def test_paperbench_snapshot_callback_uses_machine_run(tmp_path: Path):

@@ -854,6 +854,25 @@ def prepare_swebench_pro_repaired(
         _prepare_harbor_corpus("swebench-pro", target, smoke_limit=smoke_limit)
 
 
+def build_repair_pro_config(model_cfg: Any, repair_rows: tuple[str, ...]) -> EvaluationRunConfig:
+    """Build the EvaluationRunConfig for rerunning only the 77 repaired SWE-bench Pro V2 tasks."""
+    base_cfg = build_run_config("swebench-pro", model_cfg)
+    return base_cfg.model_copy(
+        update={
+            "source_rows": repair_rows,
+            "task_machine": MachineRuntimeSpec(
+                network=NetworkPolicy.DENY,
+                cpus=2,
+                memory_mb=4096,
+                storage_mb=DAYTONA_EVAL_DISK_MB,
+                gpus=0,
+                startup_timeout=600,
+                cleanup_timeout=180,
+            ),
+        }
+    )
+
+
 def repair_swebench_pro(arm: str, size: str, *, wait_prepare: str | None, wait_primary: str | None = None) -> None:
     """Rerun only the 77 repaired Alpine SWE-bench Pro V2 tasks into <model>/repair-77-v1, then score & seal."""
     configure_coreweave_s3()
@@ -876,20 +895,7 @@ def repair_swebench_pro(arm: str, size: str, *, wait_prepare: str | None, wait_p
 
     spec = BENCHMARKS["swebench-pro"]
     model_cfg = candidate(arm, size)
-    base_cfg = build_run_config("swebench-pro", model_cfg)
-    run_cfg = replace(
-        base_cfg,
-        source_rows=repair_rows,
-        task_machine=MachineRuntimeSpec(
-            network=NetworkPolicy.DENY,
-            cpus=2,
-            memory_mb=4096,
-            storage_mb=DAYTONA_EVAL_DISK_MB,
-            gpus=0,
-            startup_timeout=600,
-            cleanup_timeout=180,
-        ),
-    )
+    run_cfg = build_repair_pro_config(model_cfg, repair_rows)
     tokenizer = load_tokenizer(model_cfg.tokenizer, revision=model_cfg.tokenizer_revision, trust_remote_code=False)
     repair_output = f"{output_root}/{PRO_REPAIR_SUBDIR}"
     probe_path = StoragePath(repair_output) / "eos-probe.json"
