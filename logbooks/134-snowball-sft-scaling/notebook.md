@@ -3056,3 +3056,23 @@ it can reach 319M. It still enforces 7,005 tasks, 9,229 resolved rows and
 the same exclusions. The difference in selection is intentional because
 the October manifest is unavailable. The v1 preparation was stopped
 after all 44 reusable candidate receipts had committed.
+
+December 16, 14:48 UTC. Iris accepted `sftscale134-phase2b-prepare-v2`
+at 14:41:44 UTC and `sftscale134-phase2b-train-seed0-v2` at 14:41:48 UTC,
+both from `947663c4ff99660615e19688b83462a2fcf26b43`. The corpus sealed at
+14:47:16 UTC with 318,976,882 tokens in 9,229 resolved trajectories from
+7,005 tasks. The canonical selection JSON, sorted by trajectory ID, has
+SHA-256 `92884ca0aebae729e55fe92024b75763b68c159f17e590ebc77779bea0375475`.
+Of 41,311 candidates, 22,171 had unparseable observations, 3,939 lacked
+matching observations, and 893 exceeded 65,000 rendered tokens. The
+candidate rendering held 14,308 eligible rows before selection.
+[Corpus receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase2b-v1%2Fcorpus-v2.json)
+
+The trainer independently matched the token and row totals and found
+6,702 packed examples, giving 27.38% padding and 7.258 real passes at
+760 updates and batch 64. October reported about 26% padding and 7.38
+real passes. The September tokenizer check verified the literal silent
+marker plus zero loss for system, user and tool-observation tokens. The
+GPU child `grug-train-october-swe-seed-0` was submitted at 14:47:52 UTC
+and entered distributed startup with 128 JAX processes across 16 tasks.
+[Consumption receipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase2b-v1%2Fruns%2Foctober-swe-seed-0%2Fconsumption.json)
