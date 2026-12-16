@@ -34,6 +34,8 @@ def main() -> None:
     parser.add_argument("--job-name", default=RUN_ID)
     parser.add_argument("--priority", choices=("batch", "interactive"), default="batch")
     parser.add_argument("--revision", default="HEAD")
+    parser.add_argument("--arm", choices=("base", "sft"), default="base")
+    parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
     revision = git_output(["rev-parse", "--verify", f"{args.revision}^{{commit}}"], None)
     # Harbor fingerprints the worker's evaluator through the launch provenance.
@@ -66,6 +68,8 @@ def main() -> None:
                     LAUNCH_PROVENANCE_ENV: provenance.to_json(),
                     "MARIN_PREFIX": ROOT,
                     "MARIN_TEMP_PREFIX": "s3://marin-rno2a/tmp",
+                    "PHASE2B_ARM": args.arm,
+                    "PHASE2B_SEED": str(args.seed),
                     "PYTHONPATH": ".",
                 },
             ),
@@ -75,7 +79,7 @@ def main() -> None:
             tags=job_pb2.JobTags(
                 category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"
             ),
-            description="Re-evaluate unchanged September Snowball with the October single-command SWE protocol",
+            description=f"Evaluate the Phase 2b {args.arm} arm with the October single-command SWE protocol",
         )
         print(f"{job.job_id} {revision}", flush=True)
 

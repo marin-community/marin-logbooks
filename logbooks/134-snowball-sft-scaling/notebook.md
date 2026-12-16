@@ -3014,3 +3014,28 @@ The published material still leaves the historical evaluation prompt,
 full task IDs, serving flags and SWE time limits unresolved. The archive
 isolates these remaining uncertainties without establishing which would
 account for the score gap. [October Appendix C](https://hrshtv.github.io/blog/plateau-dropping/#appendix-c-annotated-trajectories)
+
+December 16, 14:15 UTC. The base gate was lifted. The primary result
+is now the SFT gain paired by task against the sealed base, alongside
+October's +30.6 and +27.0 percentage points. The base falls 7.175 and
+10.0 points below the October base.
+
+Iris accepted the regional corpus root `sftscale134-phase2b-prepare-v1`
+at 14:16:49 UTC from `c51632d633`. The converter renders silent command
+output as `(no output)\n\n(exit_code=N)` and saves a receipt for each
+completed source shard. It joins parallel commands and their observations
+in source order. It retains the source system and task prompts because
+the authors' converted prompt and row inventory are unavailable. The
+evaluation retains the sealed base's observation rendering.
+
+The seed-0 root `sftscale134-phase2b-train-seed0-v1` was accepted at
+14:20:58 UTC from `cbfca01b32ae13dbbd4daae5dd5e33c0856238d0`. The CPU
+coordinator waits for the corpus before dispatching 16 eight-H100 nodes
+at INTERACTIVE priority in Reno. This uses the verified September native
+initializer and the Phase 2 Grug backend with an October recipe of 760
+updates, 65,536 context, batch 64, and AdamH at 3e-4. It keeps 15-minute
+rolling checkpoints and a permanent checkpoint every 103 updates plus the
+endpoint. The matched evaluator classifies `CommandOutputLost` as a
+zero-reward submission failure with no retry. It enforces the 100 task
+digests and eight assignments per digest, verifies the base seal hash,
+and bootstraps the differences by paired task. [Phase 2b specification](phase2b_spec.md)

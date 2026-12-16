@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Evaluate the unchanged 09-21 base using the reconstructed October SWE protocol."""
+"""Evaluate September Snowball and its SFT arm with the reconstructed October SWE protocol."""
 
 import hashlib
 import json
@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import cast
 
 import httpx
+import numpy as np
 from eos_probe import END_OF_TURN, check_eos_metadata, stage_export
 from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.harbor.runner import HarborExecutor
@@ -34,10 +35,21 @@ TASK_COUNT = 100
 S3_ENDPOINT = "https://cwobject.com"
 ROOT = PHASE2_ROOT.removesuffix("/phase2-v1") + "/phase2b-v1"
 RUN_ID = "sftscale134-phase2b-base-v3"
+BASE_SEAL_SHA256 = "a8905b7096acbb36219c51e318a756453d668cb93d97af9ab1de6c6b8301c5b0"
+OCTOBER_BASE = (0.193, 0.46)
+OCTOBER_SFT = (0.499, 0.73)
+COMMAND_OUTPUT_LOST = "CommandOutputLost"
 POLICY = LANE / "phase2b_mini_swe.yaml"
 
 
-def score_results(executor: HarborExecutor, output_dir: str) -> dict:
+def with_submission_failures(executor: HarborExecutor) -> HarborExecutor:
+    """Classify command capture broken after startup as a submission failure."""
+    config = executor.config
+    taxonomy = replace(config.error_taxonomy, agent=config.error_taxonomy.agent | {COMMAND_OUTPUT_LOST})
+    return replace(executor, config=replace(config, error_taxonomy=taxonomy))
+
+
+def score_results(executor: HarborExecutor, output_dir: str, run_id: str = RUN_ID) -> dict:
     """Use all assigned attempts, including infrastructure failures as zeros."""
     tasks = json.loads((LANE / "task-pins.json").read_text())["swe100"]["tasks"]
     pins = {row["task_id"]: row["content_hash"].removeprefix("sha256:") for row in tasks}
@@ -63,6 +75,8 @@ def score_results(executor: HarborExecutor, output_dir: str) -> dict:
                 raise ValueError(f"Unexpected Phase 2b trial identity in {path}")
             attempts[task] += 1
             score, error = scored_reward(raw, executor.config.error_taxonomy)
+            if error == COMMAND_OUTPUT_LOST and error in executor.config.error_taxonomy.agent:
+                score = 0
             if score not in (None, 0, 1):
                 raise ValueError(f"Expected one binary SWE reward in {path}")
             if error:
@@ -76,7 +90,7 @@ def score_results(executor: HarborExecutor, output_dir: str) -> dict:
         raise ValueError(f"Expected {TASK_COUNT * ATTEMPTS} finished attempts, got {sum(attempts.values())}")
 
     return {
-        "run_id": RUN_ID,
+        "run_id": run_id,
         "lock": str(lock),
         "lock_sha256": hashlib.sha256(lock_bytes).hexdigest(),
         "assigned": TASK_COUNT * ATTEMPTS,
@@ -89,6 +103,54 @@ def score_results(executor: HarborExecutor, output_dir: str) -> dict:
     }
 
 
+def compare_arms(base_bytes: bytes, sft: dict) -> dict:
+    """Resample task pairs with all eight assigned outcomes held together."""
+    if hashlib.sha256(base_bytes).hexdigest() != BASE_SEAL_SHA256:
+        raise ValueError("The September base seal differs from the locked Phase 2b result")
+    base = json.loads(base_bytes)
+    task_ids = sorted({row["task"] for row in base["trials"]})
+    if len(task_ids) != TASK_COUNT:
+        raise ValueError("The base seal does not have exactly 100 distinct tasks")
+
+    def task_metrics(summary: dict) -> np.ndarray:
+        attempts = Counter(row["task"] for row in summary["trials"])
+        if attempts != {task: ATTEMPTS for task in task_ids}:
+            raise ValueError("The two arms did not complete the same eight assignments per task")
+        wins = Counter(row["task"] for row in summary["trials"] if row["score"] == 1)
+        return np.array([(wins[task] / ATTEMPTS, wins[task] > 0) for task in task_ids])
+
+    base_results = task_metrics(base)
+    sft_results = task_metrics(sft)
+    differences = sft_results - base_results
+    samples = np.random.default_rng(134).integers(0, TASK_COUNT, size=(10_000, TASK_COUNT))
+    interval = np.quantile(differences[samples].mean(axis=1), (0.025, 0.975), axis=0)
+    metrics = {}
+    for index, metric in enumerate(("pass@1", "pass@8")):
+        base_score = base_results[:, index].mean()
+        sft_score = sft_results[:, index].mean()
+        metrics[metric] = {
+            "base_percent": 100 * base_score,
+            "sft_percent": 100 * sft_score,
+            "paired_gain_pp": 100 * differences[:, index].mean(),
+            "paired_gain_ci95_pp": (100 * interval[:, index]).tolist(),
+            "october_base_percent": 100 * OCTOBER_BASE[index],
+            "october_sft_percent": 100 * OCTOBER_SFT[index],
+            "october_gain_pp": 100 * (OCTOBER_SFT[index] - OCTOBER_BASE[index]),
+            "base_gap_from_october_pp": 100 * (base_score - OCTOBER_BASE[index]),
+            "sft_gap_from_october_pp": 100 * (sft_score - OCTOBER_SFT[index]),
+        }
+    return {
+        "base_run_id": RUN_ID,
+        "base_summary_sha256": BASE_SEAL_SHA256,
+        "sft_run_id": sft["run_id"],
+        "tasks": TASK_COUNT,
+        "attempts_per_task": ATTEMPTS,
+        "bootstrap_seed": 134,
+        "bootstrap_resamples": len(samples),
+        "metrics": metrics,
+    }
+
+
 def main() -> None:
     # The Internet-only task reaches the same regional bucket through public S3 ingress.
     os.environ["CW_S3_ENDPOINT"] = S3_ENDPOINT
@@ -97,22 +159,34 @@ def main() -> None:
     configure_coreweave_s3()
     priority = priority_band_value("batch")
     root = StoragePath(ROOT)
-    receipts = root / RUN_ID
+    arm = os.environ.get("PHASE2B_ARM", "base")
+    seed = int(os.environ.get("PHASE2B_SEED", "0"))
+    if arm not in ("base", "sft"):
+        raise ValueError(f"Unknown Phase 2b arm: {arm!r}")
+    run_id = RUN_ID if arm == "base" else f"sftscale134-phase2b-sft-seed{seed}-v1"
+    receipts = root / run_id
     base_spec = phase2_spec(StoragePath(PHASE2_ROOT), "base")
     model = stage_export(base_spec.model)
+    if arm == "sft":
+        receipt = json.loads((root / f"exports/october-swe-seed-{seed}/receipt.json").read_text())
+        model = replace(model, name=run_id, location=receipt["export"], identity=receipt["export_id"])
     eos_ids = check_eos_metadata(model)
-    (receipts / "startup.json").write_text(json.dumps({"run_id": RUN_ID, "model": model.identity}) + "\n")
     spec = replace(
         base_spec,
         model=model,
         evals=(HarborDefinition("swe100-mini-swe-october", POLICY),),
         records_prefix=str(root),
-        run_id=RUN_ID,
+        run_id=run_id,
         priority_band=priority,
     )
     batch = prepare_evaluation_batch(spec)
     (evaluation,) = batch.evaluations
+    (receipts / "startup.json").write_text(
+        json.dumps({"run_id": run_id, "model": model.identity, "output_dir": evaluation.identity.output_dir}) + "\n"
+    )
     executor = cast(HarborExecutor, evaluation.executor)
+    if arm == "sft":
+        executor = with_submission_failures(executor)
     env_keys = (*executor.secret_env_keys, "HF_TOKEN")
     driver_env = {key: value for key in env_keys if (value := get_secret(key))}
     if not all(key in driver_env for key in executor.secret_env_keys):
@@ -140,7 +214,7 @@ def main() -> None:
         response.raise_for_status()
         (choice,) = response.json()["choices"]
         if (choice["finish_reason"], choice.get("stop_reason")) != ("stop", END_OF_TURN):
-            raise ValueError("The unchanged September base did not stop at its expected EOS token")
+            raise ValueError(f"The {arm} model did not stop at its expected September EOS token")
         (receipts / "eos.json").write_text(json.dumps({"eos_ids": eos_ids, "stop_reason": END_OF_TURN}) + "\n")
         session = RemoteInferenceSession(
             model=local.model,
@@ -153,8 +227,12 @@ def main() -> None:
         )
         executor(session, evaluation.identity.output_dir, driver_env, backend_state=session.backend_state)
 
-    summary = score_results(executor, evaluation.identity.output_dir)
+    summary = score_results(executor, evaluation.identity.output_dir, run_id)
     (receipts / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    if arm == "sft":
+        comparison = compare_arms((root / RUN_ID / "summary.json").read_bytes(), summary)
+        (receipts / "comparison.json").write_text(json.dumps(comparison, indent=2) + "\n")
+        print(json.dumps(comparison), flush=True)
     print(json.dumps({key: value for key, value in summary.items() if key != "trials"}), flush=True)
 
 

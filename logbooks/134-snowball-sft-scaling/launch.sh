@@ -149,6 +149,23 @@ case "$stage" in
       -e MARIN_PREFIX "$prefix/phase2b-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp -e IRIS_PORT_JAX 32741 \
       -- python "$lane/phase2b_train.py" --prepare-root "$prepare_root" --seed "$seed" --source-revision "$source_revision"
     ;;
+  phase2b-export)
+    ver=${2:-v1}
+    seed=${3:-0}
+    uv run iris "${common[@]}" --job-name "sftscale134-phase2b-export-seed$seed-$ver" \
+      --tracking-category data-processing --description 'Export the October SWE endpoint in Reno' \
+      --cpu 32 --memory 512GB --disk 32GB --extra cpu \
+      -e MARIN_PREFIX "$prefix/phase2b-v1" -e MARIN_TEMP_PREFIX s3://marin-rno2a/tmp \
+      -e JAX_PLATFORMS cpu -e TMPDIR /cache \
+      -- python "$lane/phase2b_export.py" --seed "$seed"
+    ;;
+  phase2b-evaluate)
+    ver=${2:-v1}
+    seed=${3:-0}
+    revision=${4:-HEAD}
+    uv run --no-sync python "$lane/phase2b_submit.py" --arm sft --seed "$seed" \
+      --job-name "sftscale134-phase2b-eval-seed$seed-$ver" --priority interactive --revision "$revision"
+    ;;
   phase2-score)
     uv run iris "${common[@]}" --priority batch --job-name sftscale134-phase2-score-v4 --tracking-category evaluation \
       --description 'Seal matched September Harbor SWE results and bootstrap pass@1 and pass@8' \
