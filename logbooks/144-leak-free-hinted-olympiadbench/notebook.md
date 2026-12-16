@@ -211,6 +211,38 @@ Per-cell forecasts and fitted parameters are in [`results/`](results/).
 - Fits and Figures 5–7: `python scripts/fit_v2.py scripts <staged dir> <out>`, where the staged dir holds `res/` (Delphi) and `cmp/{mix25,snowflake}-olympiadbench/` from the merge. [`fit_families.py`](scripts/fit_families.py) holds the shared loading, fitting and plotting code.
 - Figures 2–4: `python scripts/plot_v2_curves.py scripts <leaked dir> <staged dir> <out>`. Figure 8: `python scripts/plot_by_family.py <staged dir> <png>`.
 
+### 2026-12-16 03:15 UTC - Framing correction: the paper's masking keeps the answer
+
+The two entries above call the first masking hints "leaked". That is the wrong frame. The paper's own GSM8K masking leaves the reference solution intact, and the final answer is visible in most of its hints. This logbook therefore measures a variant, masking with the answer redacted, against the paper's protocol. It does not replace the scores in [#67](https://github.com/marin-community/marin-logbooks/issues/67), which follow the paper.
+
+#### Background
+
+[Hinted Scaling Laws](https://arxiv.org/abs/2611.02270) treats its benchmarks differently. For GSM8K, the reference is the benchmark's solution with the final answer line removed, and only truncation replaces remaining occurrences of the answer with `<mask>` (Appendix A). For AIME and HLE, a model rewrites each solution to stop before the answer, because under masking "the hint level H would otherwise just be the probability of revealing the answer" (Appendix B).
+
+#### Approach
+
+[`gsm8k_answer_audit.py`](scripts/gsm8k_answer_audit.py) builds the paper-protocol GSM8K hints for the first 256 test problems with our replication of the paper's code and counts hints that contain the final answer as a standalone number.
+
+#### Results
+
+| GSM8K, paper protocol | H = 0.1 | H = 0.5 | H = 1.0 |
+|---|---|---|---|
+| Masking hints that show the answer | 43 of 256 | 143 of 256 | 248 of 256 |
+| Truncation hints that show the answer | 0 of 256 | 0 of 256 | 0 of 256 |
+
+A GSM8K solution's last step computes the answer, so removing the final answer line leaves it in the reference. Our first OlympiadBench masking hints behaved the same way (263 of 421 at H = 1) and so matched the paper's Delphi setup. The redacted variant in this logbook matches the paper's stated principle for AIME and HLE.
+
+What the earlier entries measured still stands, restated: with the answer redacted, masking accuracy at a full hint falls from 0.647 to 0.214 on Delphi 1e23 and from 0.605 to 0.225 on Mix25 d1536. Much of the masking curve depends on the answer being visible.
+
+#### Limitations
+
+- The redacted truncation scores from this logbook are used in #67's forecasts, since the paper redacts the answer under truncation. The redacted masking scores are not.
+- We have not tested the paper's AIME and HLE approach of rewriting solutions to stop before the answer.
+
+#### Reproduction
+
+- `python logbooks/144-leak-free-hinted-olympiadbench/scripts/gsm8k_answer_audit.py`
+
 ## Final decision
 
 - Selected approach and evidence:
