@@ -2928,3 +2928,15 @@ trials. The base comparison remains pending.
 
 - **PaperBench Code-Dev (`20×3`, Qwen 3.8 27B):** All 8/8 exported agent runs complete; `paperbench-grade-pooled-n1000-v5` is sealing its 60 cached grades (`v4` was launched pre-`ConditionalObject.write` fix), 7 other exported grade jobs (`v4`/`v11`) are running on fixed code (~`02:00 UTC` ETA), and Wave 3 `pooled-nmax` (`tb21`, `swebench-pro`, `swebench-science`, `paperbench`, `paperbench-grade`) is actively serving on `cw-rno2a` (`0` preemptions).
 
+### 2026-12-16 05:45 UTC — All 8/8 exported models SEALED on SWE-bench Pro V2 (all 642 tasks, `99.4–100.0%` valid) after Alpine repair; PaperBench 6/8 SEALED
+
+- **SWE-bench Pro V2 77-task Alpine repair (`80274ba283`, `04a352c60f`, `bdc3b26a68`):**
+  - Root cause: all 77 deterministic failures (`41` `protonmail/webclients`, `29` `gravitational/teleport`, `5` `future-architect/vuls`, `1` `flipt-io/flipt`, `1` `navidrome/navidrome`) were Alpine Linux (musl) images where `pi_install` ran `apt-get` + glibc Node tarball (and Alpine 3.17–3.18 `apk` only provides Node 16/18, whereas Pi `0.87.0` requires Node `>=22.19.0`).
+  - Fix: `UNIVERSAL_PI_INSTALL` installs SHA-256-pinned `node-v22.23.5-linux-x64-musl.tar.gz` into `/opt/pi` on Alpine (preserving each repo's own Node/Go/Python toolchain) and glibc `node-v22.23.5` on Debian/Ubuntu, built via Daytona declarative builds (no snapshots). `bootcheck-pro-77-v1` passed `74/77` with `0` Dockerfile/build errors (3 transient Daytona 502/300s burst timeouts); `prepare-pro-repaired-v2` published all 642 tasks to `agentic-corpora-v1/swebench-pro-repaired-v1`.
+  - Reruns (`repair-pro-*-v2`, `BATCH`, `--timeout 0`) ran only the 77 repaired tasks into `<model>/repair-77-v1` and merged with the existing 563–565 valid trials. **All 8/8 exported models are now SEALED under `#10197` at `99.4%–100.0%` valid:**
+    - `base`: **5.94%** (`640/642`)
+    - `pooled`: `n1000` **0.16%** (`638/642`), `n3162` **3.12%** (`640/642`), `n10000` **17.47%** (`641/642`), **`n31623` 30.37%** (`642/642` = `100%`, **5.1× `base`**)
+    - `deepswe`: `n1000` **0.00%** (`639/642`), `n3162` **1.09%** (`640/642`), `nmax` **5.14%** (`642/642` = `100%`)
+- **PaperBench Code-Dev (6/8 exported models SEALED at `60/60` = `100%` valid):** `base` **0.67%**, `pooled-n1000` **0.00%**, `pooled-n3162` **0.76%**, `deepswe-n1000` **0.00%**, `deepswe-n3162` **0.00%**, `deepswe-nmax` **0.18%**. `pooled-n10000-v4`, `pooled-n31623-v4`, and Wave 3 `pooled-nmax` (including `repair-pro-pooled-nmax-v2`) remain running (`0` preemptions).
+
+
