@@ -1,7 +1,7 @@
-# Do hint-compute laws forecast larger models on leak-free hinted OlympiadBench?
+# How much does masking on hinted OlympiadBench depend on the answer being visible?
 
 - Task issue — [#144](https://github.com/marin-community/marin-logbooks/issues/144)
-- Status — Results in: with the answer masked out of the hints, accuracy at a full masking hint falls from 0.647 to 0.214 on Delphi 1e23 and from 0.605 to 0.225 on Mix25 d1536, and every Delphi rung through 1e21 scores at most 0.038 at any hint level; laws refitted per family still underforecast the largest model with hints (Delphi 1e23: 0.167 forecast, 0.214 observed at H = 1), and unhinted forecasts for Mochi base and Snowball base remain unreliable
+- Status — Complete: supporting analysis for #67; with the final answer redacted from the hints, accuracy at a full masking hint falls from 0.647 to 0.214 on Delphi 1e23 and from 0.605 to 0.225 on Mix25 d1536, and every Delphi rung through 1e21 scores at most 0.038 at any hint level; the paper's GSM8K masking keeps the answer (visible in 248 of 256 full hints), and #67's forecasts follow that protocol
 - Research branch — [codex/144-leak-free-hinted-olympiadbench](https://github.com/marin-community/marin-logbooks/tree/codex/144-leak-free-hinted-olympiadbench)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/d80be928293913751b2094480c1e13848d9b495c/logbooks/144-leak-free-hinted-olympiadbench/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/010803c9238de1297f58fb5c369938ad116509a0/logbooks/144-leak-free-hinted-olympiadbench/notebook.md)
 - Marin contributions — [marin-community/marin#12569](https://github.com/marin-community/marin/pull/12569) (open)
