@@ -230,13 +230,14 @@ _EXP1_MUONH = GrugMoeMuonHConfig(
 )
 _PACKED_XLA_FLAGS = (
     "--xla_gpu_shard_autotuning=false",
+    "--xla_gpu_autotune_level=0",
     "--xla_gpu_enable_command_buffer=",
     "--xla_gpu_executable_terminate_timeout=300",
 )
 PACKED_SNOWBALL_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/packed-snowball-262k-16node",
-    version="2026.12.16.6",
+    version="2026.12.16.7",
     model=_SNOWBALL_1005_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PACKED_SNOWBALL_DATA, "data.json", SFT_MIX_TOKENIZER),
