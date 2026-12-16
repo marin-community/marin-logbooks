@@ -36,6 +36,7 @@ def microbatched(
     compute_axis_mapping,
     patch_in_rng_key: Optional[str] = "key",
     accum_dtype: Optional[jnp.dtype] = None,
+    microbatch_weight_fn: Optional[Callable[..., jax.Array]] = None,
 ) -> Callable[Args, R]:
     """
     Wraps a gradient-and-loss function so it runs over microbatches and accumulates the results.
@@ -117,6 +118,13 @@ def microbatched(
         batched_inputs, unbatched_inputs = eqx.partition((args, kwargs), is_batched, is_leaf=is_input_leaf)
         batched_inputs = _reshape_for_microbatch(Batch, Microbatch, AccumStep, batched_inputs, compute_axis_mapping)
 
+        if microbatch_weight_fn is not None:
+            total_weight = microbatch_weight_fn(*args, **kwargs).astype(jnp.float32)
+            safe_total = jnp.where(total_weight > 0, total_weight, jnp.ones_like(total_weight))
+        else:
+            total_weight = None
+            safe_total = None
+
         def loop(acc, microbatch_and_key):
             microbatch_inputs, key = microbatch_and_key
             microbatch, microbatch_kwargs = eqx.combine(microbatch_inputs, unbatched_inputs, is_leaf=is_input_leaf)
@@ -130,6 +138,17 @@ def microbatched(
                 # Unpack structure: ((loss, metrics_dict), grads)
                 (this_loss, this_metrics), this_grads = this_r
                 (acc_loss, acc_metrics), acc_grads = acc
+
+                if microbatch_weight_fn is not None:
+                    assert total_weight is not None and safe_total is not None
+                    this_weight = microbatch_weight_fn(*microbatch, **microbatch_kwargs).astype(jnp.float32)
+                    scale = jnp.where(total_weight > 0, this_weight / safe_total, jnp.zeros_like(this_weight))
+                    this_loss = this_loss * scale.astype(this_loss.dtype)
+                    this_grads = jax.tree_util.tree_map(
+                        lambda x: x if isinstance(x, hq.CustomGradientAccumulation) else x * scale.astype(x.dtype),
+                        this_grads,
+                        is_leaf=lambda x: isinstance(x, hq.CustomGradientAccumulation),
+                    )
 
                 # Accumulate loss (scalar)
                 new_loss = acc_loss + this_loss
@@ -152,14 +171,15 @@ def microbatched(
         with jax.named_scope("microbatched"):
             acc = hax.fold(loop, AccumStep)(acc, (batched_inputs, key))
 
-            # Average loss and grads over microbatches. Metrics handle their own reduction internally.
+            # Average loss and grads over microbatches when unweighted. Metrics handle their own reduction internally.
             (loss, metrics), grads = acc
-            loss = loss / num_micro_steps
-            grads = jax.tree_util.tree_map(
-                lambda x: x if isinstance(x, hq.CustomGradientAccumulation) else x / num_micro_steps,
-                grads,
-                is_leaf=lambda x: isinstance(x, hq.CustomGradientAccumulation),
-            )
+            if microbatch_weight_fn is None:
+                loss = loss / num_micro_steps
+                grads = jax.tree_util.tree_map(
+                    lambda x: x if isinstance(x, hq.CustomGradientAccumulation) else x / num_micro_steps,
+                    grads,
+                    is_leaf=lambda x: isinstance(x, hq.CustomGradientAccumulation),
+                )
             acc = ((loss, metrics), grads)
 
         return cast(R, acc)

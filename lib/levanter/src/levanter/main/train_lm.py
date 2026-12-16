@@ -35,6 +35,7 @@ from levanter.eval_harness import LmEvalHarnessConfig
 from levanter.field_dtype_overrides import hf_load_dtype
 from levanter.models.llama import LlamaConfig
 from levanter.models.lm_model import LmConfig, LmExample, LmHeadModel, split_activations
+from levanter.models.loss import next_token_loss_weight
 from levanter.models.snowball import SnowballConfig
 from levanter.optim.config import AdamConfig, OptimizerConfig
 from levanter.trainer import Trainer, TrainerConfig
@@ -240,12 +241,16 @@ def main(config: TrainLmConfig):
     def loss_function(model: LmHeadModel, example: LmExample, *, key=None):
         return model.next_token_loss_and_metrics(example, key=key, logsumexp_weight=config.z_loss_weight)
 
+    def microbatch_loss_weight(example: LmExample, **_kwargs):
+        Pos = example.tokens.resolve_axis("position")
+        return hax.sum(next_token_loss_weight(Pos, example.loss_weight).astype(jnp.float32)).scalar()
+
     # Using the trainer as a context manager does 3 things:
     # 1. Sets the device mesh
     # 2. Sets the axis mapping (for fsdp)
     # 3. Sets the global metrics tracker
     with (
-        Trainer(config.trainer, optimizer, loss_function) as trainer,
+        Trainer(config.trainer, optimizer, loss_function, microbatch_weight_fn=microbatch_loss_weight) as trainer,
         TrainingDashboard(config, trainer.request_checkpoint, config.trainer.id or "unknown"),
     ):
         # randomness in jax is tightly controlled by "keys" which are the states of the random number generators

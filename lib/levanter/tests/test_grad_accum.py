@@ -150,3 +150,43 @@ def test_microbatch_explicit_batch_and_context_sharding_matches_full_batch():
             (actual_loss, _), actual_grad = eqx.filter_jit(accumulated)(weight, inputs)
             np.testing.assert_allclose(actual_loss, expected_loss, atol=1e-5, rtol=1e-5)
             np.testing.assert_allclose(actual_grad.array, expected_grad.array, atol=1e-5, rtol=1e-5)
+
+
+@pytest.mark.timeout(120)
+@pytest.mark.multidevice
+def test_microbatch_token_weighted_accumulation_matches_full_batch():
+    """Microbatches with unequal scored-token counts (including an all-zero microbatch) match full-batch loss/grad."""
+    with use_test_devices(4) as devices:
+        mesh = Mesh(np.asarray(devices).reshape(2, 2), ("data", "context"), axis_types=(AxisType.Explicit,) * 2)
+        Batch, Pos = hax.Axis("batch", 8), hax.Axis("position", 8)
+        mapping = {"batch": "data", "position": "context"}
+        # 4 microbatches of size 2 with scored-token counts: 1, 14, 0, 5.
+        mask_np = np.zeros((8, 8), dtype=np.float32)
+        mask_np[0, 0] = 1.0  # microbatch 0: 1 scored token
+        mask_np[2:4, :7] = 1.0  # microbatch 1: 14 scored tokens
+        # microbatch 2 (rows 4:6): 0 scored tokens
+        mask_np[6, :5] = 1.0  # microbatch 3: 5 scored tokens
+
+        with jax.set_mesh(mesh), hax.axis_mapping(mapping):
+            inputs = hax.shard(hax.named(jnp.arange(64, dtype=jnp.float32).reshape(8, 8) / 64, (Batch, Pos)))
+            loss_mask = hax.shard(hax.named(jnp.asarray(mask_np), (Batch, Pos)))
+            weight = hax.shard(hax.named(jnp.arange(8, dtype=jnp.float32) / 8, Pos))
+
+            def objective(w, x, mask):
+                per_token = hax.square(w * x + 0.25)
+                return hax.nn.loss.maybe_reduce_loss(per_token, hax.mean, None, where=None, weight=mask).scalar(), {}
+
+            def token_weight(_w, _x, mask):
+                return hax.sum(mask.astype(jnp.float32)).scalar()
+
+            gradient = eqx.filter_value_and_grad(objective, has_aux=True)
+            weighted = microbatched(gradient, Batch, 2, mapping, mapping, microbatch_weight_fn=token_weight)
+            unweighted = microbatched(gradient, Batch, 2, mapping, mapping)
+
+            (expected_loss, _), expected_grad = eqx.filter_jit(gradient)(weight, inputs, loss_mask)
+            (actual_loss, _), actual_grad = eqx.filter_jit(weighted)(weight, inputs, loss_mask)
+            (unweighted_loss, _), _ = eqx.filter_jit(unweighted)(weight, inputs, loss_mask)
+
+            np.testing.assert_allclose(actual_loss, expected_loss, atol=1e-5, rtol=1e-5)
+            np.testing.assert_allclose(actual_grad.array, expected_grad.array, atol=1e-5, rtol=1e-5)
+            assert abs(float(unweighted_loss) - float(expected_loss)) > 1e-2

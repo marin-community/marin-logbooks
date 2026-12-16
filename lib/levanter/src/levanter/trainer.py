@@ -290,6 +290,7 @@ class Trainer:
         loss_fn: ComputeLossFunction,
         *,
         add_default_hooks: bool = True,
+        microbatch_weight_fn: Optional[Callable[..., jax.Array]] = None,
     ):
         """
         Args:
@@ -304,6 +305,7 @@ class Trainer:
         self.config = config
         self.optimizer = optimizer
         self._raw_loss_function = loss_fn
+        self._microbatch_weight_fn = microbatch_weight_fn
         self._checkpointer: Optional[Checkpointer] = None
         self._xla_dump_upload: Callable[[StepInfo], None] | None = None
 
@@ -820,6 +822,7 @@ class Trainer:
                 mbs,
                 self.parameter_axis_mapping,
                 self.compute_axis_mapping,
+                microbatch_weight_fn=self._microbatch_weight_fn,
             )
 
         with hax.axis_mapping(self.compute_axis_mapping):

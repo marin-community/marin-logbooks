@@ -187,7 +187,7 @@ PACKED_SNOWBALL_RESOURCES = replace(
 )
 _SNOWBALL_1005_MODEL = HFModel(
     model_ref="open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05@ac60d9401820953943f5a56e06f36e13c86b12d6",
-    model=SnowballConfig(moe_capacity_factor=1.0),
+    model=SnowballConfig(moe_capacity_factor=None),
     tokenizer_path=SFT_MIX_TOKENIZER,
     eos_token_ids=(128001, 128009),
 )
@@ -227,7 +227,7 @@ _PACKED_XLA_FLAGS = (
 PACKED_SNOWBALL_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/packed-snowball-262k-16node",
-    version="2026.12.16.4",
+    version="2026.12.16.5",
     model=_SNOWBALL_1005_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PACKED_SNOWBALL_DATA, "data.json", SFT_MIX_TOKENIZER),
@@ -256,7 +256,7 @@ _PHASE1_N10000_REPRO_DATA = ArtifactStep.adopt(
 PHASE1_N10000_REPRO_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/phase1-n10000-repro",
-    version="2026.12.16.1",
+    version="2026.12.16.2",
     model=_SNOWBALL_1005_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PHASE1_N10000_REPRO_DATA, "data.json", SFT_MIX_TOKENIZER),
