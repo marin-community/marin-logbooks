@@ -131,7 +131,7 @@ case "$stage" in
       --revision 47ad4c318bef87a5e1659daa87c66c12c2652edb
     ;;
   phase2b-prepare)
-    ver=${2:-v1}
+    ver=${2:-v2}
     uv run iris "${common[@]}" --job-name "sftscale134-phase2b-prepare-$ver" \
       --tracking-category data-processing --description 'Render and tokenize the October SWE corpus in Reno' \
       --cpu 32 --memory 96GB --disk 192GB --extra cpu \
@@ -139,9 +139,9 @@ case "$stage" in
       -- python "$lane/phase2b_prepare.py"
     ;;
   phase2b-train)
-    ver=${2:-v1}
+    ver=${2:-v2}
     seed=${3:-0}
-    prepare_root=${4:-sftscale134-phase2b-prepare-v1}
+    prepare_root=${4:-sftscale134-phase2b-prepare-v2}
     source_revision=$(git rev-parse HEAD)
     uv run iris "${common[@]}" --job-name "sftscale134-phase2b-train-seed$seed-$ver" \
       --tracking-category sft --description 'Train the October SWE recipe on 128 Reno H100s' \

@@ -3039,3 +3039,12 @@ endpoint. The matched evaluator classifies `CommandOutputLost` as a
 zero-reward submission failure with no retry. It enforces the 100 task
 digests and eight assignments per digest, verifies the base seal hash,
 and bootstraps the differences by paired task. [Phase 2b specification](phase2b_spec.md)
+
+December 16, 14:39 UTC. The first 40 rendered shards yielded a hash-only
+draft of 268.6M tokens, about 16% below October's reported 319M. The v1
+trainer was cancelled while it was still waiting on CPU. The replacement
+keeps the same rendered candidates and deterministic task selection.
+It adjusts the hash ranking by trajectory length within those tasks to
+match the published token dose at 9,229 rows. The v2 selected documents
+and token cache use new paths, and completed v1 candidate-shard receipts
+are reused. The 760-update schedule and evaluation protocol are unchanged.

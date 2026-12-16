@@ -29,6 +29,8 @@ TRAIN_LENGTH = 65_536
 SOURCE_LENGTH_LIMIT = 65_000
 ROWS = 9_229
 TASKS = 7_005
+TARGET_TOKENS = 319_000_000
+CORPUS_VERSION = "v2"
 CANDIDATES_PER_TASK = 6
 WORKERS = 12
 SUBMIT = "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"
@@ -169,27 +171,53 @@ def render_shard(item: tuple[int, str], *, root: StoragePath, selected: dict[str
 
 def choose_corpus(receipts: list[dict]) -> dict[str, tuple[str, int]]:
     rows = sorted((row for receipt in receipts for row in receipt["rows"]), key=lambda row: source_rank(row[0]))
-    selected = {}
-    tasks = set()
-    for trajectory_id, task, length in rows:
-        if task not in tasks:
+    tasks = set(list(dict.fromkeys(task for _, task, _ in rows))[:TASKS])
+    ranked = [
+        (int.from_bytes(source_rank(trajectory_id)) / 2**256, trajectory_id, task, length)
+        for trajectory_id, task, length in rows
+        if task in tasks
+    ]
+    if len(tasks) != TASKS or len(ranked) < ROWS:
+        raise ValueError(f"Only {len(tasks)} tasks and {len(ranked)} candidates fit the reconstructed corpus")
+
+    def pick(length_weight: float) -> dict[str, tuple[str, int]]:
+        ordered = sorted(ranked, key=lambda row: row[0] - length_weight * row[3] / SOURCE_LENGTH_LIMIT)
+        representatives = {}
+        for _, trajectory_id, task, length in ordered:
+            representatives.setdefault(task, (trajectory_id, length))
+            if len(representatives) == TASKS:
+                break
+        selected = {trajectory_id: (task, length) for task, (trajectory_id, length) in representatives.items()}
+        for _, trajectory_id, task, length in ordered:
             selected[trajectory_id] = (task, length)
-            tasks.add(task)
-        if len(tasks) == TASKS:
+            if len(selected) == ROWS:
+                break
+        return selected
+
+    # Hold the hash-selected tasks fixed. Among their eligible rows, adjust the
+    # length weight toward the published token dose while retaining hash order as
+    # a tie breaker and a source of variation at every length.
+    best = pick(0.0)
+    difference = sum(length for _, length in best.values()) - TARGET_TOKENS
+    low, high = (0.0, 16.0) if difference < 0 else (-16.0, 0.0)
+    for _ in range(26):
+        weight = (low + high) / 2
+        selected = pick(weight)
+        error = sum(length for _, length in selected.values()) - TARGET_TOKENS
+        if abs(error) < abs(difference):
+            best, difference = selected, error
+        if abs(difference) < 50_000:
             break
-    for trajectory_id, task, length in rows:
-        if task in tasks:
-            selected[trajectory_id] = (task, length)
-        if len(selected) == ROWS:
-            break
-    if (len(tasks), len(selected)) != (TASKS, ROWS):
-        raise ValueError(f"Only {len(tasks)} tasks and {len(selected)} rows fit the reconstructed corpus")
-    return selected
+        if error < 0:
+            low = weight
+        else:
+            high = weight
+    return best
 
 
 def publish_shard(index: int, *, root: StoragePath, selected: dict) -> str | None:
     candidates = root / f"candidates-v1/{index:02d}.jsonl"
-    destination = root / f"documents-v1/train-{index:02d}.jsonl"
+    destination = root / f"documents-{CORPUS_VERSION}/train-{index:02d}.jsonl"
     wrote = False
     with candidates.open("rt") as source, destination.open("wt") as target:
         for line in source:
@@ -203,7 +231,7 @@ def publish_shard(index: int, *, root: StoragePath, selected: dict) -> str | Non
 def main() -> None:
     configure_coreweave_s3()
     root = StoragePath(ROOT)
-    receipt = root / "corpus-v1.json"
+    receipt = root / f"corpus-{CORPUS_VERSION}.json"
     if receipt.exists():
         LOGGER.info("The Phase 2b corpus and token cache are already complete")
         return
@@ -219,7 +247,7 @@ def main() -> None:
         )
         selected = choose_corpus(receipts)
         files = list(pool.map(partial(publish_shard, root=root, selected=selected), range(len(shards))))
-    cache = str(root / "tokenized-v1")
+    cache = str(root / f"tokenized-{CORPUS_VERSION}")
     tokenize(
         TokenizeConfig(
             train_paths=[path for path in files if path is not None],
@@ -243,6 +271,7 @@ def main() -> None:
         "eligible_candidates": sum(len(shard_receipt["rows"]) for shard_receipt in receipts),
         "excluded": dict(excluded),
         "tokens": sum(length for _, length in selected.values()),
+        "target_tokens": TARGET_TOKENS,
         "length_limit": SOURCE_LENGTH_LIMIT,
         "template_sha256": hashlib.sha256(template.encode()).hexdigest(),
         "cache": cache,

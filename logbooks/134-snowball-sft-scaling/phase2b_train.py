@@ -23,7 +23,7 @@ from levanter.utils.thread_utils import blocking_wait
 from phase2_inputs import ROOT as PHASE2_ROOT
 from phase2_train import BATCH
 from phase2_train import training_config as phase2_training_config
-from phase2b_prepare import ROOT, ROWS, TASKS, TOKENIZER, TRAIN_LENGTH, data_format
+from phase2b_prepare import CORPUS_VERSION, ROOT, ROWS, TASKS, TOKENIZER, TRAIN_LENGTH, data_format
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
@@ -83,7 +83,7 @@ def train(seed: int, source_revision: str) -> None:
     parity = json.loads((StoragePath(PHASE2_ROOT) / "native/verification.json").read_text())
     if not parity["exact_parity"] or len(parity["tensors"]) != 502:
         raise ValueError("The September step-0 initializer failed tensor parity")
-    corpus = json.loads((root / "corpus-v1.json").read_text())
+    corpus = json.loads((root / f"corpus-{CORPUS_VERSION}.json").read_text())
     if (corpus["rows"], corpus["tasks"]) != (ROWS, TASKS):
         raise ValueError("The October corpus does not have the expected row and task counts")
     template = json.loads((StoragePath(TOKENIZER) / "tokenizer_config.json").read_text())["chat_template"]
@@ -119,6 +119,7 @@ def train(seed: int, source_revision: str) -> None:
         "data_seed": seed,
         "rows": len(cache),
         "tokens": corpus["tokens"],
+        "corpus": f"corpus-{CORPUS_VERSION}.json",
         "packed_rows": packed_rows,
         "planned_updates": STEPS,
         "global_batch": BATCH,
