@@ -416,13 +416,13 @@ Errors are forecast minus Snowball measured.
 | S22, seed 2 | 0.707 / 0.661 / 0.628 | -0.015 | -0.008 | -0.014 | -0.015 | -0.101 | -0.077 |
 | S23, seed 2 | 0.654 / 0.665 / 0.603 | -0.153 | +0.011 | -0.228 | -0.023 | -0.084 | -0.011 |
 | S24, seed 0 | 0.737 / 0.680 / 0.652 | +0.029 | +0.022 | -0.017 | -0.020 | +0.021 | +0.006 |
-| S27, seed 0 (set aside) | 1.050 / pending / 1.046 | +0.243 | +0.214 | +0.068 | +0.053 | +0.529 | +0.466 |
+| S27, seed 0 (set aside) | 1.050 / run failed / 1.046 | +0.243 | +0.214 | +0.068 | +0.053 | +0.529 | +0.466 |
 
 #### What this does not show
 
 - **The other 12 pilots.** S1 and S9 with seed 2, S2, S3, S4, S14, S15, S18, S19, S20, S21 and S25 have no identical-update runs. They would cost about 250 GPU-hours.
 - **One seed per rung.**
-- **S27's d768 rung** is still training, so S27's row uses two rungs.
+- **S27's d768 rung.** That run crashed with a segmentation fault inside XLA about 10 minutes in, on all four attempts on an H100 node, and was not rerun. S27's row uses two rungs, and both end above their starting loss.
 - **Why the Muon-H recipes learn identity-data less under the 32-row update.** A rung sees each identity-data row in one update of 32 rows where the 4-row runs give it one update of 4.
 
 #### Record
@@ -432,7 +432,7 @@ Errors are forecast minus Snowball measured.
 - Command or material configuration: `python -m experiments.grug_sft.snowflake_pivot --arm control --width <W> --steps 150 --seed <pilot seed> --wandb-project ladder-forecast-125 --version 2026.12.15.5 --learning-rate 2e-5 --tag=-lf125-s<N>-xu150 --data-draw snowball-pilot --sequences-per-update 32 --gradient-accumulation-steps 8 --recipe cold --bank-optimizer <muonh|adam> --replay-fraction <share> --run`, plus the recipe's multiplier or dtype flags; d1024 adds `--gpu-node GB200 --gpu-nodes 1 --context-axis-size 1 --expert-axis-size 4`. Run ids `lf125-s<N>-d<W>-xu150-s<seed>`. Plan: [`sf_xu150_runs.json`](../../scratch_lf125_analysis/pilot_rows/sf_xu150_runs.json).
 - External inputs and artifact references: scores `s3://marin-us-east-02a/marin/experiments/ladder-forecast-125/loss-eval-snowflake/s<N>-d<W>-xu150-s<seed>.csv`.
 - Environment and hardware when relevant: d512 and d768 on one 8×H100 node each, on `cw-rno2a` (production priority) and `cw-us-east-02a` (interactive priority). d1024 needs 100 GiB per GPU on H100 and ran on one GB200 node each on `cw-us-east-08a` (interactive priority).
-- Result, including failure or restart: 32 of 33 runs trained and were scored by 2026-12-16 00:25 UTC. No run failed.
+- Result, including failure or restart: 32 of 33 runs trained and were scored by 2026-12-16 00:25 UTC. The S27 d768 run (`/dml/lf125-s27-d768-xu150-s0`) failed four attempts with exit code 139, a segmentation fault inside XLA.
 - Evidence: [`pilot_rows/debug_sb.py`](../../scratch_lf125_analysis/pilot_rows/debug_sb.py) in its `xu` mode; per-recipe numbers in [analysis/forecast_tables.json](analysis/forecast_tables.json) (`identical_update`); figure drawn by [analysis/notebook_figures.py](analysis/notebook_figures.py).
 - Decision and next action: prefer the large run's own update where it fits. Extending it to the other 12 pilots waits for a decision on the 250 GPU-hours.
 
