@@ -228,6 +228,11 @@ PACKED_SNOWBALL_SPEC = replace(
     mesh=snowball_mesh(PACKED_SNOWBALL_NODES),
     num_train_steps=655,
     z_loss_weight=1e-4,
+    xla_flags=(
+        "--xla_gpu_shard_autotuning=false",
+        "--xla_gpu_enable_command_buffer=",
+        "--xla_gpu_executable_terminate_timeout=300",
+    ),
 )
 PACKED_SNOWBALL_262K_16NODE = SFTPreset("packed-snowball-262k-16node", PACKED_SNOWBALL_SPEC, PACKED_SNOWBALL_RESOURCES)
 PACKED_SNOWBALL_262K_16NODE_SMOKE = SFTPreset(
