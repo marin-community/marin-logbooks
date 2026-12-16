@@ -1,0 +1,112 @@
+{
+ "source": "Held-out losses of Mochi's base checkpoint (step 393491) and six from-base pilots, from the W&B runs named in run_ids (metric eval_dropless/<set>/loss).",
+ "run_ids": {
+  "base": "sftval-mochi-base-step393491",
+  "m2": "sftval-mochi-fresh-adam-r20-step1000-r2",
+  "m3": "sftval-mochi-fresh-adam-r10-step1000",
+  "m4": "sftval-mochi-fresh-adam-r05-step1000",
+  "m5": "sftval-mochi-muonh-r20-step1000",
+  "m7": "sftval-mochi-bank100x-step1000",
+  "m8": "sftval-mochi-684v4e-step1000"
+ },
+ "losses": {
+  "base": {
+   "sft": 0.5950570702552795,
+   "sft/pooled": 0.2859768569469452,
+   "sft/source/agenttrove": 0.18454964458942413,
+   "sft/source/identity-data": 1.7261568307876587,
+   "sft/source/nemotron_sft_v3/agentic_v2/interactive_agent": 0.7938222289085388,
+   "sft/source/nemotron_sft_v3/competitive_programming_v2/competitive_coding_python": 0.6390065550804138,
+   "sft/source/nemotron_sft_v3/finance_v1/train": 0.35920292139053345,
+   "sft/source/nemotron_sft_v3/math_proofs_v1/lean": 0.26061758399009705,
+   "sft/source/nemotron_sft_v3/math_v3/train": 0.5720580220222473,
+   "sft/source/nemotron_sft_v3/multilingual_v1/code_zh": 0.3086306154727936,
+   "sft/source/nemotron_sft_v3/multilingual_v1/stem_ja": 0.7434794306755066,
+   "sft/source/nemotron_sft_v3/science_v2/vendor": 0.6318402290344238
+  },
+  "m2": {
+   "sft": 0.3424173891544342,
+   "sft/pooled": 0.13761766254901886,
+   "sft/source/agenttrove": 0.1476069986820221,
+   "sft/source/identity-data": 0.6566495895385742,
+   "sft/source/nemotron_sft_v3/agentic_v2/interactive_agent": 0.21220171451568604,
+   "sft/source/nemotron_sft_v3/competitive_programming_v2/competitive_coding_python": 0.5671373009681702,
+   "sft/source/nemotron_sft_v3/finance_v1/train": 0.07737135887145996,
+   "sft/source/nemotron_sft_v3/math_proofs_v1/lean": 0.14867570996284485,
+   "sft/source/nemotron_sft_v3/math_v3/train": 0.4435098171234131,
+   "sft/source/nemotron_sft_v3/multilingual_v1/code_zh": 0.26897796988487244,
+   "sft/source/nemotron_sft_v3/multilingual_v1/stem_ja": 0.5941575169563293,
+   "sft/source/nemotron_sft_v3/science_v2/vendor": 0.536818265914917
+  },
+  "m3": {
+   "sft": 0.3344222605228424,
+   "sft/pooled": 0.1373182237148285,
+   "sft/source/agenttrove": 0.14744903147220612,
+   "sft/source/identity-data": 0.6133960485458374,
+   "sft/source/nemotron_sft_v3/agentic_v2/interactive_agent": 0.19433562457561493,
+   "sft/source/nemotron_sft_v3/competitive_programming_v2/competitive_coding_python": 0.5658174753189087,
+   "sft/source/nemotron_sft_v3/finance_v1/train": 0.06454324722290039,
+   "sft/source/nemotron_sft_v3/math_proofs_v1/lean": 0.1479836106300354,
+   "sft/source/nemotron_sft_v3/math_v3/train": 0.4424645006656647,
+   "sft/source/nemotron_sft_v3/multilingual_v1/code_zh": 0.2689153254032135,
+   "sft/source/nemotron_sft_v3/multilingual_v1/stem_ja": 0.5875662565231323,
+   "sft/source/nemotron_sft_v3/science_v2/vendor": 0.5355934500694275
+  },
+  "m4": {
+   "sft": 0.3356840908527374,
+   "sft/pooled": 0.13743510842323303,
+   "sft/source/agenttrove": 0.1471668928861618,
+   "sft/source/identity-data": 0.641218900680542,
+   "sft/source/nemotron_sft_v3/agentic_v2/interactive_agent": 0.18441595137119293,
+   "sft/source/nemotron_sft_v3/competitive_programming_v2/competitive_coding_python": 0.5652211308479309,
+   "sft/source/nemotron_sft_v3/finance_v1/train": 0.06250566989183426,
+   "sft/source/nemotron_sft_v3/math_proofs_v1/lean": 0.14765086770057678,
+   "sft/source/nemotron_sft_v3/math_v3/train": 0.4417782723903656,
+   "sft/source/nemotron_sft_v3/multilingual_v1/code_zh": 0.2684493362903595,
+   "sft/source/nemotron_sft_v3/multilingual_v1/stem_ja": 0.5874841809272766,
+   "sft/source/nemotron_sft_v3/science_v2/vendor": 0.5350837111473083
+  },
+  "m5": {
+   "sft": 0.37303441762924194,
+   "sft/pooled": 0.1379198282957077,
+   "sft/source/agenttrove": 0.14760223031044006,
+   "sft/source/identity-data": 0.6181867122650146,
+   "sft/source/nemotron_sft_v3/agentic_v2/interactive_agent": 0.4335573613643646,
+   "sft/source/nemotron_sft_v3/competitive_programming_v2/competitive_coding_python": 0.5774607062339783,
+   "sft/source/nemotron_sft_v3/finance_v1/train": 0.16320358216762543,
+   "sft/source/nemotron_sft_v3/math_proofs_v1/lean": 0.1607605516910553,
+   "sft/source/nemotron_sft_v3/math_v3/train": 0.4536038935184479,
+   "sft/source/nemotron_sft_v3/multilingual_v1/code_zh": 0.2724584639072418,
+   "sft/source/nemotron_sft_v3/multilingual_v1/stem_ja": 0.6064701676368713,
+   "sft/source/nemotron_sft_v3/science_v2/vendor": 0.5502209067344666
+  },
+  "m7": {
+   "sft": 0.35072699189186096,
+   "sft/pooled": 0.1579611599445343,
+   "sft/source/agenttrove": 0.1682925820350647,
+   "sft/source/identity-data": 0.7578586935997009,
+   "sft/source/nemotron_sft_v3/agentic_v2/interactive_agent": 0.1787763237953186,
+   "sft/source/nemotron_sft_v3/competitive_programming_v2/competitive_coding_python": 0.5645655393600464,
+   "sft/source/nemotron_sft_v3/finance_v1/train": 0.06510591506958008,
+   "sft/source/nemotron_sft_v3/math_proofs_v1/lean": 0.1439368575811386,
+   "sft/source/nemotron_sft_v3/math_v3/train": 0.43971937894821167,
+   "sft/source/nemotron_sft_v3/multilingual_v1/code_zh": 0.27486398816108704,
+   "sft/source/nemotron_sft_v3/multilingual_v1/stem_ja": 0.588327169418335,
+   "sft/source/nemotron_sft_v3/science_v2/vendor": 0.5400751829147339
+  },
+  "m8": {
+   "sft": 0.34559062123298645,
+   "sft/pooled": 0.13764072954654694,
+   "sft/source/agenttrove": 0.14771346747875214,
+   "sft/source/identity-data": 0.6941004395484924,
+   "sft/source/nemotron_sft_v3/agentic_v2/interactive_agent": 0.2106287032365799,
+   "sft/source/nemotron_sft_v3/competitive_programming_v2/competitive_coding_python": 0.5675418376922607,
+   "sft/source/nemotron_sft_v3/finance_v1/train": 0.07617972046136856,
+   "sft/source/nemotron_sft_v3/math_proofs_v1/lean": 0.14891649782657623,
+   "sft/source/nemotron_sft_v3/math_v3/train": 0.44368043541908264,
+   "sft/source/nemotron_sft_v3/multilingual_v1/code_zh": 0.26882052421569824,
+   "sft/source/nemotron_sft_v3/multilingual_v1/stem_ja": 0.591826319694519,
+   "sft/source/nemotron_sft_v3/science_v2/vendor": 0.5372400283813477
+  }
+ }
+}

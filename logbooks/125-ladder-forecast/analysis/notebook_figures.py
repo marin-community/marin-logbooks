@@ -5,6 +5,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 import matplotlib as mpl
@@ -794,6 +795,283 @@ def mochi_figure(tables: dict, out: Path) -> None:
     plt.close(fig)
 
 
+MOCHI_RECIPE_COLOR = {"M5": FAMILY_COLOR["Muon-H banks"], "M2": FAMILY_COLOR["Adam banks"]}
+MOCHI_WIDTH_TICKS = (512, 768, 1024, 1536, 6144)
+
+
+def power_law(widths: list[int], ratios: list[float]):
+    """Least-squares line of log ratio in log width, returned as a function of width."""
+    xs, ys = [math.log(w) for w in widths], [math.log(r) for r in ratios]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=True)) / sum((x - mx) ** 2 for x in xs)
+    return lambda width: math.exp(my + slope * (math.log(width) - mx))
+
+
+def mochi_exact_row_fit_figure(tables: dict, out: Path) -> None:
+    data = tables["mochi_exact_row"]
+    widths, target = data["widths"], data["target_width"]
+    fig, axes = plt.subplots(1, 2, figsize=(10.4, 6.0), sharey=True)
+    fig.subplots_adjust(left=0.07, right=0.985, top=0.75, bottom=0.11, wspace=0.07)
+    title(
+        fig,
+        "Mochi: all-set forecasts within 0.015 of measured; without identity-data 0.06 to 0.09 high",
+        "Mochiko exact-row pilots at 262,144 tokens, one seed per rung. Power law in width over the four rungs,\n"
+        "read at Mochi's width, 6144. Nothing fitted on Mochi.",
+    )
+    handles = [
+        Line2D(
+            [],
+            [],
+            marker="o",
+            linestyle="",
+            markersize=8,
+            markerfacecolor=MOCHI_RECIPE_COLOR[r["recipe"]],
+            markeredgecolor=SURFACE,
+            label=f"{r['recipe']}, {r['name']}",
+        )
+        for r in data["recipes"]
+    ]
+    handles += [
+        Line2D(
+            [],
+            [],
+            marker="o",
+            linestyle="",
+            markersize=7.5,
+            markerfacecolor=TEXT_SECONDARY,
+            markeredgecolor=SURFACE,
+            label="rung",
+        ),
+        Line2D(
+            [],
+            [],
+            marker="D",
+            linestyle="",
+            markersize=7,
+            markerfacecolor=TEXT_SECONDARY,
+            markeredgecolor=SURFACE,
+            label="Mochi measured",
+        ),
+        Line2D(
+            [],
+            [],
+            marker="o",
+            linestyle="",
+            markersize=7.5,
+            markerfacecolor=SURFACE,
+            markeredgecolor=TEXT_SECONDARY,
+            markeredgewidth=1.6,
+            label="short-pilot forecast",
+        ),
+    ]
+    fig.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.005, 0.86),
+        ncol=5,
+        frameon=False,
+        fontsize=9,
+        handletextpad=0.2,
+        columnspacing=1.4,
+        labelcolor=TEXT_SECONDARY,
+    )
+    panels = (
+        (axes[0], "all_sets", "short_pilot_forecast_all_sets", "All SFT sets"),
+        (axes[1], "without_identity", "short_pilot_forecast_without_identity", "Without identity-data (9 sources)"),
+    )
+    grid = [widths[0] * (target / widths[0]) ** (i / 60) for i in range(61)]
+    for ax, key, short_key, panel_title in panels:
+        notes = []
+        for r in data["recipes"]:
+            color = MOCHI_RECIPE_COLOR[r["recipe"]]
+            fit = r[key]
+            line = power_law(widths, fit["rung_ratios"])
+            ax.plot(grid, [line(w) for w in grid], color=color, linewidth=1.8, alpha=0.6, zorder=2)
+            ax.scatter(widths, fit["rung_ratios"], s=70, facecolor=color, edgecolor=SURFACE, linewidth=1.3, zorder=4)
+            ax.scatter([target], [fit["forecast"]], s=26, facecolor=color, edgecolor=SURFACE, linewidth=1.0, zorder=4)
+            ax.scatter(
+                [target * 0.9],
+                [fit["measured"]],
+                s=62,
+                marker="D",
+                facecolor=color,
+                edgecolor=SURFACE,
+                linewidth=1.2,
+                zorder=5,
+            )
+            ax.scatter(
+                [target * 1.11], [r[short_key]], s=58, facecolor=SURFACE, edgecolor=color, linewidth=1.7, zorder=3
+            )
+            notes.append(
+                f"{r['recipe']}: forecast {fit['forecast']:.3f}, Mochi {fit['measured']:.3f},"
+                f" short pilots {r[short_key]:.3f}"
+            )
+        ax.text(0.03, 0.035, "\n".join(notes), transform=ax.transAxes, fontsize=8.8, color=TEXT, linespacing=1.45)
+        ax.set_xscale("log")
+        ax.set_xlim(440, 7400)
+        ax.set_ylim(0.4, 1.0)
+        ax.set_xticks(MOCHI_WIDTH_TICKS)
+        ax.set_xticklabels([str(w) for w in MOCHI_WIDTH_TICKS])
+        ax.minorticks_off()
+        ax.set_xlabel("hidden width (log scale)")
+        ax.set_title(panel_title, loc="left", fontsize=10.5, color=TEXT)
+        style_axes(ax)
+    axes[0].set_ylabel("loss after SFT / loss before")
+    fig.text(
+        0.012,
+        0.012,
+        "At width 6144 the diamond sits left of the line's end and the hollow circle right of it so the marks stay"
+        " apart.",
+        fontsize=8.3,
+        color=TEXT_SECONDARY,
+    )
+    fig.savefig(out, dpi=200)
+    plt.close(fig)
+
+
+MOCHI_RATIO_TICKS = (0.2, 0.4, 0.6, 0.8, 1.0)
+MOCHI_SET_LABELS = {
+    "M5": {
+        "finance": (9, 0, "left", "finance"),
+        "identity-data": (0, -19, "center", "identity-data"),
+        "pooled small sources": (8, 0, "left", "pooled"),
+        "interactive agent": (-11, 0, "right", "interactive agent"),
+    },
+    "M2": {
+        "finance": (9, 0, "left", "finance"),
+        "identity-data": (15, 0, "left", "identity-data"),
+        "pooled small sources": (8, 0, "left", "pooled"),
+        "interactive agent": (0, -16, "center", "interactive agent"),
+    },
+}
+
+
+def mochi_exact_row_sets_figure(tables: dict, out: Path) -> None:
+    data = tables["mochi_exact_row"]
+    fig, axes = plt.subplots(1, 2, figsize=(10.4, 6.2), sharey=True)
+    fig.subplots_adjust(left=0.07, right=0.985, top=0.80, bottom=0.12, wspace=0.07)
+    title(
+        fig,
+        "Set by set, the Mochi forecast misses from 0.17 low to 0.41 high, and the misses offset",
+        "One dot per held-out set, from the four-rung fit of that set. Dot area: the set's share of Mochi's starting"
+        " loss.\nAbove the line = forecast too high. Loss after SFT / loss before. One seed per rung.",
+    )
+    lo, hi = 0.1, 1.0
+    for ax, r in zip(axes, data["recipes"], strict=True):
+        color = MOCHI_RECIPE_COLOR[r["recipe"]]
+        labels = MOCHI_SET_LABELS[r["recipe"]]
+        ax.plot([lo, hi], [lo, hi], color=REFERENCE, linewidth=1.0, zorder=1)
+        for row in sorted(r["per_set"], key=lambda row: -row["share_of_all_sets_start"]):
+            ax.scatter(
+                [row["measured"]],
+                [row["forecast"]],
+                s=1500 * row["share_of_all_sets_start"],
+                facecolor=color,
+                edgecolor=SURFACE,
+                linewidth=1.3,
+                alpha=0.85,
+                zorder=3,
+            )
+            if row["set"] in labels:
+                dx, dy, align, text = labels[row["set"]]
+                ax.annotate(
+                    text,
+                    (row["measured"], row["forecast"]),
+                    xytext=(dx, dy),
+                    textcoords="offset points",
+                    fontsize=8.5,
+                    color=TEXT_SECONDARY,
+                    ha=align,
+                    va="center",
+                )
+        ax.text(
+            0.035,
+            0.965,
+            f"All sets: forecast {r['all_sets']['forecast']:.3f}, Mochi {r['all_sets']['measured']:.3f}\n"
+            f"Per set: mean abs. error {r['per_set_mean_abs_error']:.3f}",
+            transform=ax.transAxes,
+            fontsize=8.8,
+            color=TEXT,
+            va="top",
+            linespacing=1.45,
+        )
+        ax.set_xlim(lo, hi)
+        ax.set_ylim(lo, hi)
+        ax.set_xticks(MOCHI_RATIO_TICKS)
+        ax.set_yticks(MOCHI_RATIO_TICKS)
+        ax.set_aspect("equal")
+        ax.set_xlabel("Mochi measured")
+        ax.set_title(f"{r['recipe']}, {r['name']}", loc="left", fontsize=10.5, color=TEXT)
+        style_axes(ax)
+    axes[0].set_ylabel("Mochiko forecast at width 6144")
+    fig.savefig(out, dpi=200)
+    plt.close(fig)
+
+
+MOCHI_OVERLAP_LABELS = {
+    "M5": {
+        "finance": (-9, 0, "right", "finance"),
+        "interactive agent": (-9, 0, "right", "interactive agent"),
+        "pooled small sources": (9, 0, "left", "pooled"),
+        "identity-data": (9, -9, "left", "identity-data"),
+    },
+    "M2": {
+        "finance": (-9, 0, "right", "finance"),
+        "interactive agent": (-9, 0, "right", "interactive agent"),
+        "pooled small sources": (9, 0, "left", "pooled"),
+        "identity-data": (9, 0, "left", "identity-data"),
+    },
+}
+
+
+def mochi_heldout_overlap_figure(tables: dict, out: Path) -> None:
+    data = tables["mochi_exact_row"]
+    overlap = {
+        row["set"]: row["share_in_same_source_rows"]
+        for row in tables["mochi_heldout_overlap"]["heldout"]
+        if row["ngram"] == 64
+    }
+    fig, axes = plt.subplots(1, 2, figsize=(10.4, 5.6), sharey=True)
+    fig.subplots_adjust(left=0.08, right=0.985, top=0.78, bottom=0.12, wspace=0.07)
+    title(
+        fig,
+        "Where held-out text repeats training rows, the Mochi forecast reads too high",
+        "One dot per held-out set. Across: share of the set's 64-token windows that also occur in 120 sampled"
+        " training rows\nof the same source, from the pilot's 32,000. Up: forecast minus Mochi measured, loss after"
+        " SFT / loss before.",
+    )
+    for ax, r in zip(axes, data["recipes"], strict=True):
+        color = MOCHI_RECIPE_COLOR[r["recipe"]]
+        labels = MOCHI_OVERLAP_LABELS[r["recipe"]]
+        ax.axhline(0.0, color=REFERENCE, linewidth=1.0, zorder=1)
+        for row in r["per_set"]:
+            x, y = overlap[row["set"]], row["error"]
+            ax.scatter([x], [y], s=70, facecolor=color, edgecolor=SURFACE, linewidth=1.3, alpha=0.9, zorder=3)
+            if row["set"] in labels:
+                dx, dy, align, text = labels[row["set"]]
+                ax.annotate(
+                    text,
+                    (x, y),
+                    xytext=(dx, dy),
+                    textcoords="offset points",
+                    fontsize=8.5,
+                    color=TEXT_SECONDARY,
+                    ha=align,
+                    va="center",
+                )
+        ax.set_xlim(-0.03, 0.7)
+        ax.set_ylim(-0.25, 0.47)
+        ax.set_xticks([0.0, 0.2, 0.4, 0.6])
+        ax.set_xticklabels(["0%", "20%", "40%", "60%"])
+        ax.set_yticks([-0.2, 0.0, 0.2, 0.4])
+        ax.set_xlabel("held-out 64-token windows found in training rows")
+        ax.set_title(f"{r['recipe']}, {r['name']}", loc="left", fontsize=10.5, color=TEXT)
+        style_axes(ax)
+    axes[0].set_ylabel("forecast minus Mochi measured")
+    fig.savefig(out, dpi=200)
+    plt.close(fig)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tables", type=Path, default=Path(__file__).with_name("forecast_tables.json"))
@@ -808,6 +1086,9 @@ def main() -> None:
     exact_row_forecast_figure(tables, args.out_dir / "exact_row_forecast.png")
     mochi_figure(tables, args.out_dir / "mochi_short_pilot_forecast.png")
     identical_update_figure(tables, args.out_dir / "identical_update.png")
+    mochi_exact_row_fit_figure(tables, args.out_dir / "mochi_exact_row_fit.png")
+    mochi_exact_row_sets_figure(tables, args.out_dir / "mochi_exact_row_sets.png")
+    mochi_heldout_overlap_figure(tables, args.out_dir / "mochi_heldout_overlap.png")
 
 
 if __name__ == "__main__":

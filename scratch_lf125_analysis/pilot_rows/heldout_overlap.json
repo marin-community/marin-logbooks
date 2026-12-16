@@ -1,0 +1,322 @@
+{
+ "job": "/dml/lf125-heldout-overlap",
+ "pilot_rows": 32000,
+ "replay_share": 0.2047,
+ "train_rows_sampled_per_source": 120,
+ "train_rows": {
+  "pooled small sources": {
+   "rows_in_pilot": 8,
+   "rows_used": 8
+  },
+  "agenttrove": {
+   "rows_in_pilot": 552,
+   "rows_used": 120
+  },
+  "identity-data": {
+   "rows_in_pilot": 8,
+   "rows_used": 8
+  },
+  "interactive agent": {
+   "rows_in_pilot": 141,
+   "rows_used": 120
+  },
+  "competitive coding": {
+   "rows_in_pilot": 1459,
+   "rows_used": 120
+  },
+  "finance": {
+   "rows_in_pilot": 997,
+   "rows_used": 120
+  },
+  "Lean proofs": {
+   "rows_in_pilot": 1024,
+   "rows_used": 120
+  },
+  "math": {
+   "rows_in_pilot": 5197,
+   "rows_used": 120
+  },
+  "code (zh)": {
+   "rows_in_pilot": 187,
+   "rows_used": 120
+  },
+  "STEM (ja)": {
+   "rows_in_pilot": 66,
+   "rows_used": 66
+  },
+  "science": {
+   "rows_in_pilot": 919,
+   "rows_used": 120
+  },
+  "replay": {
+   "rows_in_pilot": 6635,
+   "rows_used": 120
+  }
+ },
+ "heldout": [
+  {
+   "set": "pooled small sources",
+   "ngram": 16,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 8,
+   "train_rows_used": 8,
+   "share_in_same_source_rows": 0.2776,
+   "largest_share_in_another_source": 0.1396,
+   "that_source": "agenttrove",
+   "share_in_replay_rows": 0.0004,
+   "share_repeating_inside_heldout": 0.3856
+  },
+  {
+   "set": "pooled small sources",
+   "ngram": 64,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 8,
+   "train_rows_used": 8,
+   "share_in_same_source_rows": 0.2157,
+   "largest_share_in_another_source": 0.1081,
+   "that_source": "agenttrove",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.2474
+  },
+  {
+   "set": "agenttrove",
+   "ngram": 16,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 552,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.3345,
+   "largest_share_in_another_source": 0.149,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0002,
+   "share_repeating_inside_heldout": 0.3998
+  },
+  {
+   "set": "agenttrove",
+   "ngram": 64,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 552,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.2254,
+   "largest_share_in_another_source": 0.1131,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0001,
+   "share_repeating_inside_heldout": 0.2223
+  },
+  {
+   "set": "identity-data",
+   "ngram": 16,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 8,
+   "train_rows_used": 8,
+   "share_in_same_source_rows": 0.5624,
+   "largest_share_in_another_source": 0.0547,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.5274
+  },
+  {
+   "set": "identity-data",
+   "ngram": 64,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 8,
+   "train_rows_used": 8,
+   "share_in_same_source_rows": 0.0341,
+   "largest_share_in_another_source": 0.0,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.0285
+  },
+  {
+   "set": "interactive agent",
+   "ngram": 16,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 141,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.6712,
+   "largest_share_in_another_source": 0.0233,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.3281
+  },
+  {
+   "set": "interactive agent",
+   "ngram": 64,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 141,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.6328,
+   "largest_share_in_another_source": 0.006,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.1967
+  },
+  {
+   "set": "competitive coding",
+   "ngram": 16,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 1459,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.1176,
+   "largest_share_in_another_source": 0.1122,
+   "that_source": "code (zh)",
+   "share_in_replay_rows": 0.0002,
+   "share_repeating_inside_heldout": 0.1313
+  },
+  {
+   "set": "competitive coding",
+   "ngram": 64,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 1459,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.1121,
+   "largest_share_in_another_source": 0.1108,
+   "that_source": "Lean proofs",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.1138
+  },
+  {
+   "set": "finance",
+   "ngram": 16,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 997,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.7281,
+   "largest_share_in_another_source": 0.0473,
+   "that_source": "agenttrove",
+   "share_in_replay_rows": 0.0174,
+   "share_repeating_inside_heldout": 0.3343
+  },
+  {
+   "set": "finance",
+   "ngram": 64,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 997,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.5773,
+   "largest_share_in_another_source": 0.0272,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.1459
+  },
+  {
+   "set": "Lean proofs",
+   "ngram": 16,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 1024,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.0975,
+   "largest_share_in_another_source": 0.0264,
+   "that_source": "math",
+   "share_in_replay_rows": 0.0002,
+   "share_repeating_inside_heldout": 0.4415
+  },
+  {
+   "set": "Lean proofs",
+   "ngram": 64,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 1024,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.0312,
+   "largest_share_in_another_source": 0.0257,
+   "that_source": "agenttrove",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.2946
+  },
+  {
+   "set": "math",
+   "ngram": 16,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 5197,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.0583,
+   "largest_share_in_another_source": 0.0424,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0001,
+   "share_repeating_inside_heldout": 0.0854
+  },
+  {
+   "set": "math",
+   "ngram": 64,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 5197,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.0456,
+   "largest_share_in_another_source": 0.0385,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.0478
+  },
+  {
+   "set": "code (zh)",
+   "ngram": 16,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 187,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.0345,
+   "largest_share_in_another_source": 0.0254,
+   "that_source": "competitive coding",
+   "share_in_replay_rows": 0.0012,
+   "share_repeating_inside_heldout": 0.0548
+  },
+  {
+   "set": "code (zh)",
+   "ngram": 64,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 187,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.0242,
+   "largest_share_in_another_source": 0.0238,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0001,
+   "share_repeating_inside_heldout": 0.0257
+  },
+  {
+   "set": "STEM (ja)",
+   "ngram": 16,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 66,
+   "train_rows_used": 66,
+   "share_in_same_source_rows": 0.0356,
+   "largest_share_in_another_source": 0.0113,
+   "that_source": "science",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.0658
+  },
+  {
+   "set": "STEM (ja)",
+   "ngram": 64,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 66,
+   "train_rows_used": 66,
+   "share_in_same_source_rows": 0.0102,
+   "largest_share_in_another_source": 0.0096,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.013
+  },
+  {
+   "set": "science",
+   "ngram": 16,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 919,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.1206,
+   "largest_share_in_another_source": 0.1184,
+   "that_source": "math",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.1687
+  },
+  {
+   "set": "science",
+   "ngram": 64,
+   "heldout_rows": 8,
+   "train_rows_in_pilot": 919,
+   "train_rows_used": 120,
+   "share_in_same_source_rows": 0.118,
+   "largest_share_in_another_source": 0.1178,
+   "that_source": "pooled small sources",
+   "share_in_replay_rows": 0.0,
+   "share_repeating_inside_heldout": 0.1205
+  }
+ ]
+}

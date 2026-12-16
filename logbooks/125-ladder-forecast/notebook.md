@@ -19,7 +19,7 @@ status: active
 
 # Forecasting large-checkpoint SFT recipe results from small-width ladders
 
-Status on 2026-12-15. For Snowball, with each rung reading its Snowball pilot's own rows, the forecast's mean absolute error is 0.038 on 20 of 21 recipes with nothing fitted on Snowball, against 0.063 for guessing the average (0.048 against 0.072 on all 21). The forecast does not order the 12 recipes Snowball measured below 0.60: there its error is 0.045, and guessing their average gives 0.018. For Mochi, short pilots rank nine recipes (rank correlation 0.97) and miss the level (0.047 against 0.026 for guessing the average). The pilot design that fixed Snowball's level is training on two Mochi recipes. On ten Snowball recipes, giving the rungs Snowball's own 32-row update lowers the error from 0.048 to 0.033. The [same-count entry](#2026-12-15-0700-utc---same-count-pilots-forecast-snowball-with-nothing-fitted-on-it) the [exact-row entry](#2026-12-15-2330-utc---exact-row-pilots) and the [identical-update entry](#2026-12-16-0045-utc---identical-update-pilots) hold the main results.
+Status on 2026-12-16. For Snowball, with each rung reading its Snowball pilot's own rows, the forecast's mean absolute error is 0.038 on 20 of 21 recipes with nothing fitted on Snowball, against 0.063 for guessing the average (0.048 against 0.072 on all 21). The forecast does not order the 12 recipes Snowball measured below 0.60: there its error is 0.045, and guessing their average gives 0.018. On ten Snowball recipes, giving the rungs Snowball's own 32-row update lowers the error from 0.048 to 0.033. For Mochi, exact-row pilots on two of nine recipes forecast 0.641 and 0.580 on all SFT sets, and Mochi measured 0.627 and 0.575. That agreement depends on per-set errors of opposite sign: without identity-data the forecasts read 0.06 and 0.09 high, and on finance they read 0.40 high. Finance and interactive agent are the two held-out sets where most of the text (58% and 63% of 64-token windows) also occurs in the pilot's training rows. Short pilots rank Mochi's nine recipes (rank correlation 0.97) and miss the level (0.047 against 0.026 for guessing the average). The [same-count entry](#2026-12-15-0700-utc---same-count-pilots-forecast-snowball-with-nothing-fitted-on-it), the [exact-row entry](#2026-12-15-2330-utc---exact-row-pilots), the [identical-update entry](#2026-12-16-0045-utc---identical-update-pilots) and the [Mochiko exact-row entry](#2026-12-16-0420-utc---mochiko-exact-row-pilots) hold the main results.
 
 ## Terms
 
@@ -28,7 +28,7 @@ Status on 2026-12-15. For Snowball, with each rung reading its Snowball pilot's 
 - **Pilot.** A short SFT run from the pre-trained checkpoint with a fresh optimizer state. A Snowball pilot is 150 updates of 32 training sequences of 262,144 tokens. A training sequence is called a row here, so a Snowball pilot reads 4,800 rows. A Mochi pilot is 1,000 updates of 32 rows.
 - **Loss ratio.** Held-out SFT loss after the run divided by the same loss before it. The held-out documents are 8 sequences from each of 10 sources plus a pooled set from the smaller sources, 11 sets in all. Lower is better.
 - **All SFT sets.** The token-weighted loss over all 11 held-out sets.
-- **Without identity-data.** The unweighted mean of the loss ratio over the 9 source sets other than `identity-data`, a set of conversations about the model's own identity. It also leaves out the pooled set. identity-data holds 9.4% of the held-out tokens and 23% to 40% of the held-out loss.
+- **Without identity-data.** The loss ratio of the unweighted mean loss over the 9 source sets other than `identity-data`, a set of conversations about the model's own identity. It also leaves out the pooled set. identity-data holds 9.4% of the held-out tokens and 23% to 40% of the held-out loss.
 - **Ladder and rung.** A ladder is a set of small models pre-trained the way the large model was, and each model is a rung. Snowflake (hidden widths 512, 768 and 1024) is the ladder for Marin 67B-A2B "Snowball" (hidden width 2560). Mochiko (512, 768, 1024 and 1536) is the ladder for Marin "Mochi" 535B-A23B (hidden width 6144).
 - **Forecast.** A power law of the loss ratio in hidden width, fitted over the rungs and read at the large model's width.
 - **In-ladder check.** The same fit over all rungs but the widest, read at the widest rung and compared with that rung's measured ratio. It needs no large run.
@@ -42,7 +42,7 @@ Status on 2026-12-15. For Snowball, with each rung reading its Snowball pilot's 
 - Goal and why it matters: decide how far a ladder forecast can replace a large-scale SFT arm when screening recipes. One Snowball pilot costs about 160 H100-hours and a Mochi pilot far more. A ladder forecast of a Snowball recipe costs 6 to 32 H100-hours.
 - Baseline and alternatives: the comparison point is the guess. Its mean absolute error is 0.064 on Snowball's 19 recipes and 0.026 on Mochi's nine. The alternatives are pilot designs for the rungs: short pilots sized as a share of each rung's SFT budget, same-count pilots (the large pilot's row count), exact-row pilots (the large pilot's own rows) and identical-update pilots (the large pilot's rows and update size).
 - Evidence needed to choose: per-recipe forecast against the measured loss ratio, summarized as mean error, mean absolute error against the guess, and rank correlation. A design also has to pass the ladder's own check, which forecasts the widest rung from the rungs below it.
-- Constraints and unresolved questions: no calibration on large runs. A line fitted on the large model's results made the first forecasts match, and a new architecture has no such results, so on 2026-12-14 calibration was ruled out as a method and treated as a defect to debug. Snowflake runs have one seed per rung since 2026-12-15. The six 500-update Snowball recipes and the full Mochi SFT have short-pilot forecasts only, with no same-count or exact-row runs.
+- Constraints and unresolved questions: no calibration on large runs. A line fitted on the large model's results made the first forecasts match, and a new architecture has no such results, so on 2026-12-14 calibration was ruled out as a method and treated as a defect to debug. Snowflake runs have one seed per rung since 2026-12-15. The six 500-update Snowball recipes and seven of Mochi's nine recipes, the full Mochi SFT among them, have short-pilot forecasts only, with no same-count or exact-row runs.
 
 ## Baseline
 
@@ -436,10 +436,121 @@ Errors are forecast minus Snowball measured.
 - Evidence: [`pilot_rows/debug_sb.py`](../../scratch_lf125_analysis/pilot_rows/debug_sb.py) in its `xu` mode; per-recipe numbers in [analysis/forecast_tables.json](analysis/forecast_tables.json) (`identical_update`); figure drawn by [analysis/notebook_figures.py](analysis/notebook_figures.py).
 - Decision and next action: prefer the large run's own update where it fits. Extending it to the other 12 pilots waits for a decision on the 250 GPU-hours.
 
+### 2026-12-16 04:20 UTC - Mochiko exact-row pilots
+
+**On all SFT sets the two Mochi forecasts are 0.641 and 0.580, and Mochi measured 0.627 and 0.575, with nothing fitted on Mochi. The agreement depends on errors of opposite sign: with one fit per held-out set the forecast's mean absolute error is 0.085 and 0.103, and without identity-data the forecasts read 0.06 and 0.09 high. The largest miss, +0.40 on finance, is on one of two held-out sets whose text mostly repeats the pilot's training rows.**
+
+![Loss ratio of the Mochiko rungs after exact-row pilots, with the power-law fit read at Mochi's width](figures/mochi_exact_row_fit.png)
+
+#### Setup
+
+The four Mochiko rungs start from their 262,144-token checkpoints and read the 32,000 rows of Mochi's from-base pilots in the pilots' order, as 2,000 updates of 16 rows at Mochi's learning rate divided by √2. The data configuration is the pilots' own, so the rungs hold out the same 8 sequences per set. The [in-flight entry](#2026-12-15-2330-utc---in-flight-identical-update-pilots-and-mochiko-at-262k) has the row check and the commands. Two recipes ran, one seed per rung: M5 (the control, Muon-H banks at 1x) and M2 (Adam banks), both with 20% replay. No rung ends above its starting loss, so neither is set aside. The forecast is a power law of the loss ratio in hidden width over d512, d768, d1024 and d1536, read at 6144. Mochi's ratios come from its own held-out scores of the two pilots and of its base checkpoint, set by set.
+
+One recipe costs about 300 H100-hours across the four rungs. Mochi's M6 pilot (`/karan/mochi-sft-muonh-bank10x-r20-128-8h-u1000-step393491-20261207-int`) ran 8.0 hours on 128 GB200 GPUs.
+
+Mochi's scores and the rungs' scores come from different scoring jobs. Weighting Mochi's 11 per-set losses by the rungs' token counts gives 0.5939 for its base checkpoint, and Mochi's own all-set loss is 0.5951. For the two pilots the same comparison gives 0.3728 against 0.3730 (M5) and 0.3421 against 0.3424 (M2). The two scorers therefore weight the sets alike to within 0.2%. The held-out rows themselves were not compared.
+
+#### Results
+
+| Recipe | Measure | Rung ratios (d512 / d768 / d1024 / d1536) | Forecast at 6144 | Mochi measured | Error | Short-pilot forecast | In-ladder check at d1536 |
+|---|---|---|---:|---:|---:|---:|---:|
+| M5, Muon-H banks | All SFT sets | 0.853 / 0.801 / 0.783 / 0.752 | 0.641 | 0.627 | +0.014 | 0.742 | −0.012 |
+| M5, Muon-H banks | Without identity-data | 0.911 / 0.885 / 0.874 / 0.867 | 0.810 | 0.749 | +0.061 | 0.876 | −0.016 |
+| M5, Muon-H banks | identity-data alone | 0.705 / 0.621 / 0.606 / 0.465 | 0.295 | 0.358 | −0.063 |  | +0.080 |
+| M2, Adam banks | All SFT sets | 0.790 / 0.718 / 0.689 / 0.699 | 0.580 | 0.575 | +0.004 | 0.618 | −0.067 |
+| M2, Adam banks | Without identity-data | 0.874 / 0.846 / 0.832 / 0.820 | 0.753 | 0.667 | +0.086 | 0.796 | −0.013 |
+| M2, Adam banks | identity-data alone | 0.576 / 0.423 / 0.374 / 0.384 | 0.210 | 0.380 | −0.170 |  | −0.101 |
+
+Errors are forecast minus Mochi measured, computed before rounding. The in-ladder check is the d1536 ratio forecast from the three narrower rungs, minus the measured d1536 ratio. The short-pilot forecasts trained and scored at a 65,536-token context.
+
+- **Level on all SFT sets.** Both forecasts are within 0.015 of Mochi. Guessing the average of the other eight recipes misses by 0.067 (M5) and 0.008 (M2), and the short pilots read 0.115 and 0.043 high.
+- **Without identity-data** the forecasts read 0.061 and 0.086 high, against 0.127 and 0.129 with short pilots. Guessing the average of the other five pilots with per-set scores misses by 0.088 and 0.010, so on this measure the forecast loses to the guess on M2. Token-weighted over the ten sets other than identity-data, pooled set included, the errors are +0.039 and +0.071.
+- **Signs against Snowball.** Snowball's exact-row forecasts read 0.040 low without identity-data and 0.023 high on identity-data (the 13 pilots with per-set scores). Mochi's read high without identity-data and low on identity-data (−0.063 and −0.170).
+- **Rung choice.** From the three narrowest rungs the all-set forecasts are 0.622 (M5) and 0.479 (M2), and from the three widest 0.663 and 0.660. The forecast gap between the two recipes is 0.143, 0.061 and 0.003 for the three narrowest, all four and the three widest rungs, and Mochi measured 0.051. Without identity-data the two subsets give 0.783 and 0.730, and 0.832 and 0.770. The interim reading on 2026-12-16 01:36 UTC used the three narrowest rungs, before d1536 finished.
+- **In-ladder check.** It misses by −0.012 (M5) and −0.067 (M2) on all sets. M2's miss is larger than every Snowball exact-row recipe's except S23's (0.195), and M2 has the smaller forecast error. On identity-data it misses by +0.080 and −0.101, without identity-data by −0.016 and −0.013, and on finance by −0.023 and +0.003. It passes the set the forecast misses most.
+
+![Forecast against Mochi measured for each of the 11 held-out sets](figures/mochi_exact_row_sets.png)
+
+| Held-out set | Share of Mochi's starting all-set loss | M5 forecast | M5 Mochi | M5 error | M2 forecast | M2 Mochi | M2 error |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| identity-data | 27% | 0.295 | 0.358 | −0.063 | 0.210 | 0.380 | −0.170 |
+| interactive agent | 13% | 0.567 | 0.546 | +0.021 | 0.473 | 0.267 | +0.206 |
+| STEM (ja) | 12% | 0.831 | 0.816 | +0.015 | 0.799 | 0.799 | 0.000 |
+| competitive coding | 9% | 0.922 | 0.904 | +0.018 | 0.902 | 0.888 | +0.015 |
+| science | 9% | 0.908 | 0.871 | +0.037 | 0.880 | 0.850 | +0.030 |
+| math | 9% | 0.864 | 0.793 | +0.072 | 0.844 | 0.775 | +0.069 |
+| finance | 6% | 0.855 | 0.454 | +0.401 | 0.623 | 0.215 | +0.408 |
+| code (zh) | 5% | 0.912 | 0.883 | +0.030 | 0.903 | 0.872 | +0.031 |
+| pooled small sources | 4% | 0.311 | 0.482 | −0.171 | 0.369 | 0.481 | −0.112 |
+| Lean proofs | 4% | 0.567 | 0.617 | −0.049 | 0.523 | 0.570 | −0.047 |
+| agenttrove | 3% | 0.861 | 0.800 | +0.061 | 0.841 | 0.800 | +0.041 |
+
+Each set has its own power-law fit over the four rungs. The share is the set's token count times Mochi's starting loss on it, over the sum for the 11 sets. The forecast is within 0.05 of Mochi on 6 of the 11 sets for each recipe.
+
+| Held-out set | Share of Mochi's starting all-set loss | M5 error | M5 error × share | M2 error | M2 error × share |
+|---|---:|---:|---:|---:|---:|
+| identity-data | 27.2% | −0.063 | −0.017 | −0.170 | −0.046 |
+| pooled small sources | 4.5% | −0.171 | −0.008 | −0.112 | −0.005 |
+| finance | 5.6% | +0.401 | +0.022 | +0.408 | +0.023 |
+| interactive agent | 12.6% | +0.021 | +0.003 | +0.206 | +0.026 |
+| the seven other sets | 50.1% | −0.049 to +0.072 | +0.014 | −0.047 to +0.069 | +0.011 |
+| Sum | 100% | | +0.014 | | +0.008 |
+
+The weighted errors sum to +0.014 and +0.008. The fits of the all-set ratio itself miss by +0.014 and +0.004; a fit of the total is not the weighted sum of the per-set fits.
+
+- **Low readings.** On the pooled set the widest rung ends at 0.523 (M5) and 0.510 (M2), near Mochi's 0.482 and 0.481, and the power law carries the narrower rungs' fall on to 0.311 and 0.369. M2's identity-data ratio is 0.384 at d1536 and 0.380 at Mochi, and the fit reads 0.210.
+- **Finance and interactive agent at Mochi.** In five of the six Mochi pilots with per-set scores (M2, M3, M4, M7 and M8) finance falls to between 0.17 and 0.22 of its starting loss and interactive agent to between 0.23 and 0.27, further than any other set. In M5 they fall to 0.45 and 0.55. M2's rungs end at 0.870, 0.836, 0.792 and 0.752 on finance, and M5's at 0.915, 0.895, 0.886 and 0.891.
+- **Starting loss.** On ten of the 11 sets Mochi's starting loss is 16% to 45% above a power law through the rungs' starting losses at 262K, read at 6144. On finance it is 6% below.
+- **Finance at Snowball.** Apart from identity-data, finance is the only source set that reads high at Snowball: +0.034 with exact-row pilots (the 13 pilots with per-set scores) and +0.096 with the 32-row update (6 pilots). The eight other source sets read low in both designs. A Snowball pilot reads about 150 finance rows and 20 interactive-agent rows.
+
+#### Held-out text that repeats the training rows
+
+![Forecast error against the share of each held-out set's text that repeats training rows](figures/mochi_heldout_overlap.png)
+
+A CPU job hashed every 64-token and 16-token window of each held-out set and looked it up in rows of the same source among the pilot's 32,000 training rows, sampling up to 120 rows per source at an even stride.
+
+| Held-out set | Rows of the source in the pilot | Rows sampled | 64-token windows found in those rows | Largest share found in another source's rows | 16-token windows found | M5 error | M2 error |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| interactive agent | 141 | 120 | 63.3% | 0.6% | 67.1% | +0.021 | +0.206 |
+| finance | 997 | 120 | 57.7% | 2.7% | 72.8% | +0.401 | +0.408 |
+| agenttrove | 552 | 120 | 22.5% | 11.3% | 33.5% | +0.061 | +0.041 |
+| pooled small sources | 8 | 8 | 21.6% | 10.8% | 27.8% | −0.171 | −0.112 |
+| science | 919 | 120 | 11.8% | 11.8% | 12.1% | +0.037 | +0.030 |
+| competitive coding | 1,459 | 120 | 11.2% | 11.1% | 11.8% | +0.018 | +0.015 |
+| math | 5,197 | 120 | 4.6% | 3.9% | 5.8% | +0.072 | +0.069 |
+| identity-data | 8 | 8 | 3.4% | 0.0% | 56.2% | −0.063 | −0.170 |
+| Lean proofs | 1,024 | 120 | 3.1% | 2.6% | 9.8% | −0.049 | −0.047 |
+| code (zh) | 187 | 120 | 2.4% | 2.4% | 3.5% | +0.030 | +0.031 |
+| STEM (ja) | 66 | 66 | 1.0% | 1.0% | 3.6% | +0.015 | 0.000 |
+
+- **Two sets stand out.** 63.3% of the held-out interactive-agent windows and 57.7% of the finance windows occur in the sampled training rows of the same source. No other set is above 22.5%. For agenttrove, the pooled set, science and competitive coding, 10.8 to 11.8 points of the share also occur in another source's rows, so that part is text shared across sources.
+- **They are the sets Mochi learns furthest and the forecast misses most on.** A model can lower its loss on such a set by memorizing spans that repeat. Mochi's Adam-bank pilots take both sets to about a quarter of their starting loss, and the rungs do not. In M5, where interactive agent falls only to 0.55 at Mochi, the forecast on that set is within 0.021.
+- **identity-data** repeats in short spans: 56.2% of its 16-token windows occur in the 8 training rows and 3.4% of its 64-token windows.
+- **Not tested.** The repeated and the new spans were not scored separately, on the rungs or on Mochi, so memorization of repeated spans is a likely cause of the two misses and not a measured one. Finance has 997 training rows in the pilot and the job sampled 120, so 57.7% is a lower bound for that set.
+
+#### What this does not show
+
+- **Seven of nine recipes.** M1, M3, M4, M6, M7, M8 and M9 have no exact-row pilots. M3, M4, M6, M7 and M8 would cost about 1,500 GPU-hours.
+- **One seed per rung.** The seed-to-seed spread at 262,144 tokens has not been measured. Snowflake's short pilots had a median spread of 0.013, the size of the two all-set errors here.
+- **Whether the level holds for another recipe.** The two all-set errors are small because per-set errors of opposite sign cancel. Nothing here shows that they cancel for other recipes.
+- **The update.** The rungs take 2,000 updates of 16 rows at the rate divided by √2. Mochi took 1,000 updates of 32 rows. The Mochiko trainer does not accumulate gradients, so Mochi's own update was not tried. At Snowball the large model's own update removed one large miss (S23).
+- **Width.** The fit reads across a fourfold gap in width, from 1536 to 6144. Snowball's gap is 2.5.
+
+#### Record
+
+- Question or hypothesis and reason for trying it: exact-row pilots brought Snowball's forecast level within 0.04 with nothing fitted. Do they do the same for Mochi, whose short-pilot forecasts read 0.05 high on all SFT sets and 0.13 high without identity-data? After the per-set misses: does the held-out text of the missed sets repeat the training rows?
+- Published source revision: Mochiko launcher at [`3eb1f3aac9`](https://github.com/marin-community/marin-logbooks/commit/3eb1f3aac94c4e1d65d0a24e98d948b34768d999) and scorer at [`e913e79f87`](https://github.com/marin-community/marin-logbooks/commit/e913e79f87), as in the in-flight entry. The overlap job ran [`pilot_rows/heldout_overlap.py`](../../scratch_lf125_analysis/pilot_rows/heldout_overlap.py) from the working tree of this commit.
+- Command or material configuration: the Mochiko command in the in-flight entry, version `2026.12.15.4`, run ids `lf125-<m5|m2>-d<W>-mp2000-s0`. Score jobs `/dml/lf125-mk262-score-<m5|m2>-d<W>`; the d1536 score jobs add `--context-axis-size 4`. Overlap: `python scratch_lf125_analysis/pilot_rows/heldout_overlap.py` (replay share 0.2047, seed 0, 120 rows per source, window sizes 16 and 64), job `/dml/lf125-heldout-overlap`.
+- External inputs and artifact references: Mochiko 262K checkpoints `s3://marin-us-east-02a/marin/grug/mochiko-d<W>-ctx262k/2026.12.11/checkpoints/`; rung scores under `s3://marin-us-east-02a/marin/experiments/ladder-forecast-125/loss-eval-mochiko262/`; Mochi's per-set held-out losses in [`pilot_rows/mochi_targets.json`](../../scratch_lf125_analysis/pilot_rows/mochi_targets.json), which names the W&B runs they come from; overlap shares in [`pilot_rows/heldout_overlap.json`](../../scratch_lf125_analysis/pilot_rows/heldout_overlap.json).
+- Environment and hardware when relevant: training on 8×H100 nodes on `cw-rno2a` (production priority) and `cw-us-east-02a` (interactive priority), 1 to 4 nodes per run. The overlap job ran on 8 CPUs with 48 GiB on `cw-us-east-02a` (interactive priority), where the token store lives.
+- Result, including failure or restart: all eight runs trained. The d512 to d1024 rungs were scored by 2026-12-16 01:36 UTC and the two d1536 rungs by 03:52 UTC. The overlap job succeeded on its first attempt.
+- Evidence: [`pilot_rows/mk262_fit.py`](../../scratch_lf125_analysis/pilot_rows/mk262_fit.py); numbers in [analysis/forecast_tables.json](analysis/forecast_tables.json) (`mochi_exact_row`, `mochi_heldout_overlap`); figures drawn by [analysis/notebook_figures.py](analysis/notebook_figures.py). An independent recomputation from the score rows reproduced the forecast numbers of this entry.
+- Decision and next action: the Mochi level rests on two recipes and on errors of opposite sign, so it is not yet a result to rely on. The five other pilots (about 1,500 GPU-hours) are not launched and wait for a decision. Scoring the repeated and the new spans of the finance and interactive-agent sets separately would test the memorization reading.
+
 ## Final decision
 
-- Selected approach and evidence: pending. So far: exact-row pilots for the level of a Snowball forecast (0.038 on 20 recipes, rank correlation 0.82), taking the large run's own update where it fits (0.033 against 0.048 on the ten recipes tested). No cheaper ranking screen is established. The first short pilots ranked 19 recipes at 0.81 for about a sixth of the cost, with three seeds and a learning rate 2.83 times too low, and at the corrected rate with one seed they rank them at 0.53.
+- Selected approach and evidence: pending. So far: exact-row pilots for the level of a Snowball forecast (0.038 on 20 recipes, rank correlation 0.82), taking the large run's own update where it fits (0.033 against 0.048 on the ten recipes tested). For Mochi the same design gives all-set forecasts within 0.015 on the two recipes run, with per-set errors of 0.09 to 0.10 of opposite sign, and without identity-data it loses to the guess on one of the two, so its level is not established. No cheaper ranking screen is established. The first short pilots ranked 19 recipes at 0.81 for about a sixth of the cost, with three seeds and a learning rate 2.83 times too low, and at the corrected rate with one seed they rank them at 0.53.
 - Rejected alternatives and why: calibration on large runs (needs the runs it forecasts); a loss-floor fit (its bias changes sign with budget); fitting the gain or the absolute loss (same ordering as the ratio fit, no better level).
 - Marin contribution PRs: none yet.
 - Reproduction instructions: the commands in each entry's record, from the linked revisions.
-- Remaining uncertainty: seed spread, the √8 rule, close recipes, held-out rows in the same-count and short-pilot training data, and the Mochi level.
+- Remaining uncertainty: seed spread, the √8 and √2 rules, close recipes, held-out rows in the same-count and short-pilot training data, the Mochi level beyond two recipes, and the held-out sets whose text repeats the training rows (finance and interactive agent), which Mochi learns far faster than any rung.

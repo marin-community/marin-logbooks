@@ -1980,6 +1980,963 @@
    "measured_without_identity": null
   }
  ],
+ "mochi_exact_row": {
+  "widths": [
+   512,
+   768,
+   1024,
+   1536
+  ],
+  "target_width": 6144,
+  "rung_start": {
+   "512": {
+    "all_sets": 1.6381,
+    "identity": 4.1318,
+    "sources": 1.4327,
+    "identity_share_of_all_sets": 0.2365
+   },
+   "768": {
+    "all_sets": 1.4153,
+    "identity": 3.9811,
+    "sources": 1.1964,
+    "identity_share_of_all_sets": 0.2637
+   },
+   "1024": {
+    "all_sets": 1.18,
+    "identity": 3.4617,
+    "sources": 0.982,
+    "identity_share_of_all_sets": 0.275
+   },
+   "1536": {
+    "all_sets": 0.9204,
+    "identity": 2.3116,
+    "sources": 0.8071,
+    "identity_share_of_all_sets": 0.2355
+   }
+  },
+  "mochi_start": {
+   "all_sets": 0.5951,
+   "identity": 1.7262,
+   "sources": 0.4992,
+   "all_sets_from_per_set": 0.5939
+  },
+  "mochi_pilot_set_ratios": {
+   "M2": {
+    "pooled small sources": 0.4812,
+    "agenttrove": 0.7998,
+    "identity-data": 0.3804,
+    "interactive agent": 0.2673,
+    "competitive coding": 0.8875,
+    "finance": 0.2154,
+    "Lean proofs": 0.5705,
+    "math": 0.7753,
+    "code (zh)": 0.8715,
+    "STEM (ja)": 0.7992,
+    "science": 0.8496
+   },
+   "M3": {
+    "pooled small sources": 0.4802,
+    "agenttrove": 0.799,
+    "identity-data": 0.3554,
+    "interactive agent": 0.2448,
+    "competitive coding": 0.8855,
+    "finance": 0.1797,
+    "Lean proofs": 0.5678,
+    "math": 0.7735,
+    "code (zh)": 0.8713,
+    "STEM (ja)": 0.7903,
+    "science": 0.8477
+   },
+   "M4": {
+    "pooled small sources": 0.4806,
+    "agenttrove": 0.7974,
+    "identity-data": 0.3715,
+    "interactive agent": 0.2323,
+    "competitive coding": 0.8845,
+    "finance": 0.174,
+    "Lean proofs": 0.5665,
+    "math": 0.7723,
+    "code (zh)": 0.8698,
+    "STEM (ja)": 0.7902,
+    "science": 0.8469
+   },
+   "M5": {
+    "pooled small sources": 0.4823,
+    "agenttrove": 0.7998,
+    "identity-data": 0.3581,
+    "interactive agent": 0.5462,
+    "competitive coding": 0.9037,
+    "finance": 0.4543,
+    "Lean proofs": 0.6168,
+    "math": 0.7929,
+    "code (zh)": 0.8828,
+    "STEM (ja)": 0.8157,
+    "science": 0.8708
+   },
+   "M7": {
+    "pooled small sources": 0.5524,
+    "agenttrove": 0.9119,
+    "identity-data": 0.439,
+    "interactive agent": 0.2252,
+    "competitive coding": 0.8835,
+    "finance": 0.1813,
+    "Lean proofs": 0.5523,
+    "math": 0.7687,
+    "code (zh)": 0.8906,
+    "STEM (ja)": 0.7913,
+    "science": 0.8548
+   },
+   "M8": {
+    "pooled small sources": 0.4813,
+    "agenttrove": 0.8004,
+    "identity-data": 0.4021,
+    "interactive agent": 0.2653,
+    "competitive coding": 0.8882,
+    "finance": 0.2121,
+    "Lean proofs": 0.5714,
+    "math": 0.7756,
+    "code (zh)": 0.871,
+    "STEM (ja)": 0.796,
+    "science": 0.8503
+   }
+  },
+  "recipes": [
+   {
+    "recipe": "M5",
+    "name": "Muon-H banks",
+    "all_sets": {
+     "forecast": 0.6411,
+     "measured": 0.6269,
+     "error": 0.0142,
+     "forecast_three_narrowest": 0.6224,
+     "forecast_three_widest": 0.6632,
+     "in_ladder_forecast": 0.7408,
+     "in_ladder_error": -0.0116,
+     "rung_ratios": [
+      0.8533,
+      0.8015,
+      0.7833,
+      0.7524
+     ]
+    },
+    "without_identity": {
+     "forecast": 0.8105,
+     "measured": 0.749,
+     "error": 0.0615,
+     "forecast_three_narrowest": 0.783,
+     "forecast_three_widest": 0.8319,
+     "in_ladder_forecast": 0.8513,
+     "in_ladder_error": -0.0156,
+     "rung_ratios": [
+      0.9109,
+      0.8849,
+      0.874,
+      0.867
+     ]
+    },
+    "identity": {
+     "forecast": 0.2954,
+     "measured": 0.3581,
+     "error": -0.0628,
+     "forecast_three_narrowest": 0.3994,
+     "forecast_three_widest": 0.2621,
+     "in_ladder_forecast": 0.545,
+     "in_ladder_error": 0.0801,
+     "rung_ratios": [
+      0.7047,
+      0.6208,
+      0.6058,
+      0.4649
+     ]
+    },
+    "short_pilot_forecast_all_sets": 0.742,
+    "short_pilot_forecast_without_identity": 0.876,
+    "guess_error_all_sets": 0.067,
+    "guess_error_without_identity": 0.088,
+    "per_set": [
+     {
+      "forecast": 0.3114,
+      "measured": 0.4823,
+      "error": -0.1709,
+      "forecast_three_narrowest": 0.2525,
+      "forecast_three_widest": 0.3521,
+      "in_ladder_forecast": 0.4685,
+      "in_ladder_error": -0.0546,
+      "rung_ratios": [
+       0.7651,
+       0.637,
+       0.5619,
+       0.5232
+      ],
+      "set": "pooled small sources",
+      "share_of_all_sets_start": 0.0446,
+      "moves_all_sets_forecast": -0.0076
+     },
+     {
+      "forecast": 0.8606,
+      "measured": 0.7998,
+      "error": 0.0608,
+      "forecast_three_narrowest": 0.8537,
+      "forecast_three_widest": 0.8856,
+      "in_ladder_forecast": 0.884,
+      "in_ladder_error": -0.0037,
+      "rung_ratios": [
+       0.9132,
+       0.8891,
+       0.8992,
+       0.8878
+      ],
+      "set": "agenttrove",
+      "share_of_all_sets_start": 0.0278,
+      "moves_all_sets_forecast": 0.0017
+     },
+     {
+      "forecast": 0.2954,
+      "measured": 0.3581,
+      "error": -0.0628,
+      "forecast_three_narrowest": 0.3994,
+      "forecast_three_widest": 0.2621,
+      "in_ladder_forecast": 0.545,
+      "in_ladder_error": 0.0801,
+      "rung_ratios": [
+       0.7047,
+       0.6208,
+       0.6058,
+       0.4649
+      ],
+      "set": "identity-data",
+      "share_of_all_sets_start": 0.2725,
+      "moves_all_sets_forecast": -0.0171
+     },
+     {
+      "forecast": 0.5675,
+      "measured": 0.5462,
+      "error": 0.0213,
+      "forecast_three_narrowest": 0.5209,
+      "forecast_three_widest": 0.5954,
+      "in_ladder_forecast": 0.6573,
+      "in_ladder_error": -0.0303,
+      "rung_ratios": [
+       0.7903,
+       0.7387,
+       0.7035,
+       0.6877
+      ],
+      "set": "interactive agent",
+      "share_of_all_sets_start": 0.1259,
+      "moves_all_sets_forecast": 0.0027
+     },
+     {
+      "forecast": 0.9221,
+      "measured": 0.9037,
+      "error": 0.0184,
+      "forecast_three_narrowest": 0.912,
+      "forecast_three_widest": 0.9301,
+      "in_ladder_forecast": 0.9401,
+      "in_ladder_error": -0.0055,
+      "rung_ratios": [
+       0.9635,
+       0.9534,
+       0.9492,
+       0.9456
+      ],
+      "set": "competitive coding",
+      "share_of_all_sets_start": 0.0907,
+      "moves_all_sets_forecast": 0.0017
+     },
+     {
+      "forecast": 0.8554,
+      "measured": 0.4543,
+      "error": 0.401,
+      "forecast_three_narrowest": 0.8132,
+      "forecast_three_widest": 0.8838,
+      "in_ladder_forecast": 0.868,
+      "in_ladder_error": -0.0234,
+      "rung_ratios": [
+       0.9148,
+       0.8951,
+       0.8857,
+       0.8914
+      ],
+      "set": "finance",
+      "share_of_all_sets_start": 0.0558,
+      "moves_all_sets_forecast": 0.0224
+     },
+     {
+      "forecast": 0.5674,
+      "measured": 0.6168,
+      "error": -0.0494,
+      "forecast_three_narrowest": 0.499,
+      "forecast_three_widest": 0.6293,
+      "in_ladder_forecast": 0.6588,
+      "in_ladder_error": -0.0461,
+      "rung_ratios": [
+       0.8261,
+       0.7459,
+       0.7207,
+       0.7049
+      ],
+      "set": "Lean proofs",
+      "share_of_all_sets_start": 0.0405,
+      "moves_all_sets_forecast": -0.002
+     },
+     {
+      "forecast": 0.8645,
+      "measured": 0.7929,
+      "error": 0.0715,
+      "forecast_three_narrowest": 0.8412,
+      "forecast_three_widest": 0.8867,
+      "in_ladder_forecast": 0.8791,
+      "in_ladder_error": -0.0127,
+      "rung_ratios": [
+       0.9121,
+       0.8943,
+       0.893,
+       0.8918
+      ],
+      "set": "math",
+      "share_of_all_sets_start": 0.0878,
+      "moves_all_sets_forecast": 0.0063
+     },
+     {
+      "forecast": 0.9124,
+      "measured": 0.8828,
+      "error": 0.0296,
+      "forecast_three_narrowest": 0.8981,
+      "forecast_three_widest": 0.9243,
+      "in_ladder_forecast": 0.9434,
+      "in_ladder_error": -0.0079,
+      "rung_ratios": [
+       0.9816,
+       0.965,
+       0.9581,
+       0.9513
+      ],
+      "set": "code (zh)",
+      "share_of_all_sets_start": 0.0481,
+      "moves_all_sets_forecast": 0.0014
+     },
+     {
+      "forecast": 0.8309,
+      "measured": 0.8157,
+      "error": 0.0152,
+      "forecast_three_narrowest": 0.8069,
+      "forecast_three_widest": 0.8512,
+      "in_ladder_forecast": 0.8701,
+      "in_ladder_error": -0.0135,
+      "rung_ratios": [
+       0.9251,
+       0.9003,
+       0.8914,
+       0.8837
+      ],
+      "set": "STEM (ja)",
+      "share_of_all_sets_start": 0.1175,
+      "moves_all_sets_forecast": 0.0018
+     },
+     {
+      "forecast": 0.9081,
+      "measured": 0.8708,
+      "error": 0.0373,
+      "forecast_three_narrowest": 0.8999,
+      "forecast_three_widest": 0.916,
+      "in_ladder_forecast": 0.9311,
+      "in_ladder_error": -0.0045,
+      "rung_ratios": [
+       0.9572,
+       0.9455,
+       0.9413,
+       0.9356
+      ],
+      "set": "science",
+      "share_of_all_sets_start": 0.0889,
+      "moves_all_sets_forecast": 0.0033
+     }
+    ],
+    "per_set_mean_abs_error": 0.0853,
+    "per_set_within_0_05": 6,
+    "per_set_errors_weighted_sum": 0.0145
+   },
+   {
+    "recipe": "M2",
+    "name": "Adam banks",
+    "all_sets": {
+     "forecast": 0.5796,
+     "measured": 0.5754,
+     "error": 0.0042,
+     "forecast_three_narrowest": 0.4791,
+     "forecast_three_widest": 0.6597,
+     "in_ladder_forecast": 0.6319,
+     "in_ladder_error": -0.0667,
+     "rung_ratios": [
+      0.7903,
+      0.7184,
+      0.6893,
+      0.6986
+     ]
+    },
+    "without_identity": {
+     "forecast": 0.7528,
+     "measured": 0.6669,
+     "error": 0.0859,
+     "forecast_three_narrowest": 0.7301,
+     "forecast_three_widest": 0.7698,
+     "in_ladder_forecast": 0.8068,
+     "in_ladder_error": -0.0131,
+     "rung_ratios": [
+      0.8741,
+      0.846,
+      0.8319,
+      0.8199
+     ]
+    },
+    "identity": {
+     "forecast": 0.2103,
+     "measured": 0.3804,
+     "error": -0.1701,
+     "forecast_three_narrowest": 0.1175,
+     "forecast_three_widest": 0.3159,
+     "in_ladder_forecast": 0.2828,
+     "in_ladder_error": -0.1014,
+     "rung_ratios": [
+      0.5761,
+      0.423,
+      0.3737,
+      0.3843
+     ]
+    },
+    "short_pilot_forecast_all_sets": 0.618,
+    "short_pilot_forecast_without_identity": 0.796,
+    "guess_error_all_sets": 0.008,
+    "guess_error_without_identity": 0.01,
+    "per_set": [
+     {
+      "forecast": 0.3689,
+      "measured": 0.4812,
+      "error": -0.1124,
+      "forecast_three_narrowest": 0.3198,
+      "forecast_three_widest": 0.4211,
+      "in_ladder_forecast": 0.4729,
+      "in_ladder_error": -0.0369,
+      "rung_ratios": [
+       0.6515,
+       0.561,
+       0.538,
+       0.5098
+      ],
+      "set": "pooled small sources",
+      "share_of_all_sets_start": 0.0446,
+      "moves_all_sets_forecast": -0.005
+     },
+     {
+      "forecast": 0.8406,
+      "measured": 0.7998,
+      "error": 0.0407,
+      "forecast_three_narrowest": 0.8334,
+      "forecast_three_widest": 0.867,
+      "in_ladder_forecast": 0.8654,
+      "in_ladder_error": -0.0039,
+      "rung_ratios": [
+       0.8964,
+       0.8708,
+       0.8815,
+       0.8693
+      ],
+      "set": "agenttrove",
+      "share_of_all_sets_start": 0.0278,
+      "moves_all_sets_forecast": 0.0011
+     },
+     {
+      "forecast": 0.2103,
+      "measured": 0.3804,
+      "error": -0.1701,
+      "forecast_three_narrowest": 0.1175,
+      "forecast_three_widest": 0.3159,
+      "in_ladder_forecast": 0.2828,
+      "in_ladder_error": -0.1014,
+      "rung_ratios": [
+       0.5761,
+       0.423,
+       0.3737,
+       0.3843
+      ],
+      "set": "identity-data",
+      "share_of_all_sets_start": 0.2725,
+      "moves_all_sets_forecast": -0.0464
+     },
+     {
+      "forecast": 0.4733,
+      "measured": 0.2673,
+      "error": 0.2059,
+      "forecast_three_narrowest": 0.4334,
+      "forecast_three_widest": 0.4987,
+      "in_ladder_forecast": 0.5708,
+      "in_ladder_error": -0.0271,
+      "rung_ratios": [
+       0.7103,
+       0.6543,
+       0.6191,
+       0.5979
+      ],
+      "set": "interactive agent",
+      "share_of_all_sets_start": 0.1259,
+      "moves_all_sets_forecast": 0.0259
+     },
+     {
+      "forecast": 0.9021,
+      "measured": 0.8875,
+      "error": 0.0145,
+      "forecast_three_narrowest": 0.8875,
+      "forecast_three_widest": 0.9138,
+      "in_ladder_forecast": 0.9166,
+      "in_ladder_error": -0.0079,
+      "rung_ratios": [
+       0.9411,
+       0.9299,
+       0.9263,
+       0.9246
+      ],
+      "set": "competitive coding",
+      "share_of_all_sets_start": 0.0907,
+      "moves_all_sets_forecast": 0.0013
+     },
+     {
+      "forecast": 0.6231,
+      "measured": 0.2154,
+      "error": 0.4077,
+      "forecast_three_narrowest": 0.6278,
+      "forecast_three_widest": 0.6076,
+      "in_ladder_forecast": 0.7549,
+      "in_ladder_error": 0.003,
+      "rung_ratios": [
+       0.8701,
+       0.8363,
+       0.7921,
+       0.7519
+      ],
+      "set": "finance",
+      "share_of_all_sets_start": 0.0558,
+      "moves_all_sets_forecast": 0.0227
+     },
+     {
+      "forecast": 0.5233,
+      "measured": 0.5705,
+      "error": -0.0471,
+      "forecast_three_narrowest": 0.4648,
+      "forecast_three_widest": 0.5779,
+      "in_ladder_forecast": 0.594,
+      "in_ladder_error": -0.0383,
+      "rung_ratios": [
+       0.7261,
+       0.6612,
+       0.644,
+       0.6323
+      ],
+      "set": "Lean proofs",
+      "share_of_all_sets_start": 0.0405,
+      "moves_all_sets_forecast": -0.0019
+     },
+     {
+      "forecast": 0.844,
+      "measured": 0.7753,
+      "error": 0.0687,
+      "forecast_three_narrowest": 0.8152,
+      "forecast_three_widest": 0.8709,
+      "in_ladder_forecast": 0.8537,
+      "in_ladder_error": -0.0158,
+      "rung_ratios": [
+       0.8875,
+       0.8687,
+       0.8681,
+       0.8694
+      ],
+      "set": "math",
+      "share_of_all_sets_start": 0.0878,
+      "moves_all_sets_forecast": 0.006
+     },
+     {
+      "forecast": 0.9026,
+      "measured": 0.8715,
+      "error": 0.031,
+      "forecast_three_narrowest": 0.8817,
+      "forecast_three_widest": 0.9188,
+      "in_ladder_forecast": 0.9296,
+      "in_ladder_error": -0.0115,
+      "rung_ratios": [
+       0.9702,
+       0.9524,
+       0.9453,
+       0.9411
+      ],
+      "set": "code (zh)",
+      "share_of_all_sets_start": 0.0481,
+      "moves_all_sets_forecast": 0.0015
+     },
+     {
+      "forecast": 0.799,
+      "measured": 0.7992,
+      "error": -0.0002,
+      "forecast_three_narrowest": 0.7717,
+      "forecast_three_widest": 0.8205,
+      "in_ladder_forecast": 0.8396,
+      "in_ladder_error": -0.0155,
+      "rung_ratios": [
+       0.8988,
+       0.8727,
+       0.8622,
+       0.855
+      ],
+      "set": "STEM (ja)",
+      "share_of_all_sets_start": 0.1175,
+      "moves_all_sets_forecast": -0.0
+     },
+     {
+      "forecast": 0.8795,
+      "measured": 0.8496,
+      "error": 0.0299,
+      "forecast_three_narrowest": 0.8694,
+      "forecast_three_widest": 0.8896,
+      "in_ladder_forecast": 0.9062,
+      "in_ladder_error": -0.0056,
+      "rung_ratios": [
+       0.9374,
+       0.9231,
+       0.9185,
+       0.9118
+      ],
+      "set": "science",
+      "share_of_all_sets_start": 0.0889,
+      "moves_all_sets_forecast": 0.0027
+     }
+    ],
+    "per_set_mean_abs_error": 0.1026,
+    "per_set_within_0_05": 6,
+    "per_set_errors_weighted_sum": 0.008
+   }
+  ]
+ },
+ "mochi_heldout_overlap": {
+  "job": "/dml/lf125-heldout-overlap",
+  "pilot_rows": 32000,
+  "replay_share": 0.2047,
+  "train_rows_sampled_per_source": 120,
+  "train_rows": {
+   "pooled small sources": {
+    "rows_in_pilot": 8,
+    "rows_used": 8
+   },
+   "agenttrove": {
+    "rows_in_pilot": 552,
+    "rows_used": 120
+   },
+   "identity-data": {
+    "rows_in_pilot": 8,
+    "rows_used": 8
+   },
+   "interactive agent": {
+    "rows_in_pilot": 141,
+    "rows_used": 120
+   },
+   "competitive coding": {
+    "rows_in_pilot": 1459,
+    "rows_used": 120
+   },
+   "finance": {
+    "rows_in_pilot": 997,
+    "rows_used": 120
+   },
+   "Lean proofs": {
+    "rows_in_pilot": 1024,
+    "rows_used": 120
+   },
+   "math": {
+    "rows_in_pilot": 5197,
+    "rows_used": 120
+   },
+   "code (zh)": {
+    "rows_in_pilot": 187,
+    "rows_used": 120
+   },
+   "STEM (ja)": {
+    "rows_in_pilot": 66,
+    "rows_used": 66
+   },
+   "science": {
+    "rows_in_pilot": 919,
+    "rows_used": 120
+   },
+   "replay": {
+    "rows_in_pilot": 6635,
+    "rows_used": 120
+   }
+  },
+  "heldout": [
+   {
+    "set": "pooled small sources",
+    "ngram": 16,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 8,
+    "train_rows_used": 8,
+    "share_in_same_source_rows": 0.2776,
+    "largest_share_in_another_source": 0.1396,
+    "that_source": "agenttrove",
+    "share_in_replay_rows": 0.0004,
+    "share_repeating_inside_heldout": 0.3856
+   },
+   {
+    "set": "pooled small sources",
+    "ngram": 64,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 8,
+    "train_rows_used": 8,
+    "share_in_same_source_rows": 0.2157,
+    "largest_share_in_another_source": 0.1081,
+    "that_source": "agenttrove",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.2474
+   },
+   {
+    "set": "agenttrove",
+    "ngram": 16,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 552,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.3345,
+    "largest_share_in_another_source": 0.149,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0002,
+    "share_repeating_inside_heldout": 0.3998
+   },
+   {
+    "set": "agenttrove",
+    "ngram": 64,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 552,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.2254,
+    "largest_share_in_another_source": 0.1131,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0001,
+    "share_repeating_inside_heldout": 0.2223
+   },
+   {
+    "set": "identity-data",
+    "ngram": 16,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 8,
+    "train_rows_used": 8,
+    "share_in_same_source_rows": 0.5624,
+    "largest_share_in_another_source": 0.0547,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.5274
+   },
+   {
+    "set": "identity-data",
+    "ngram": 64,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 8,
+    "train_rows_used": 8,
+    "share_in_same_source_rows": 0.0341,
+    "largest_share_in_another_source": 0.0,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.0285
+   },
+   {
+    "set": "interactive agent",
+    "ngram": 16,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 141,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.6712,
+    "largest_share_in_another_source": 0.0233,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.3281
+   },
+   {
+    "set": "interactive agent",
+    "ngram": 64,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 141,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.6328,
+    "largest_share_in_another_source": 0.006,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.1967
+   },
+   {
+    "set": "competitive coding",
+    "ngram": 16,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 1459,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.1176,
+    "largest_share_in_another_source": 0.1122,
+    "that_source": "code (zh)",
+    "share_in_replay_rows": 0.0002,
+    "share_repeating_inside_heldout": 0.1313
+   },
+   {
+    "set": "competitive coding",
+    "ngram": 64,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 1459,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.1121,
+    "largest_share_in_another_source": 0.1108,
+    "that_source": "Lean proofs",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.1138
+   },
+   {
+    "set": "finance",
+    "ngram": 16,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 997,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.7281,
+    "largest_share_in_another_source": 0.0473,
+    "that_source": "agenttrove",
+    "share_in_replay_rows": 0.0174,
+    "share_repeating_inside_heldout": 0.3343
+   },
+   {
+    "set": "finance",
+    "ngram": 64,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 997,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.5773,
+    "largest_share_in_another_source": 0.0272,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.1459
+   },
+   {
+    "set": "Lean proofs",
+    "ngram": 16,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 1024,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.0975,
+    "largest_share_in_another_source": 0.0264,
+    "that_source": "math",
+    "share_in_replay_rows": 0.0002,
+    "share_repeating_inside_heldout": 0.4415
+   },
+   {
+    "set": "Lean proofs",
+    "ngram": 64,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 1024,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.0312,
+    "largest_share_in_another_source": 0.0257,
+    "that_source": "agenttrove",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.2946
+   },
+   {
+    "set": "math",
+    "ngram": 16,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 5197,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.0583,
+    "largest_share_in_another_source": 0.0424,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0001,
+    "share_repeating_inside_heldout": 0.0854
+   },
+   {
+    "set": "math",
+    "ngram": 64,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 5197,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.0456,
+    "largest_share_in_another_source": 0.0385,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.0478
+   },
+   {
+    "set": "code (zh)",
+    "ngram": 16,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 187,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.0345,
+    "largest_share_in_another_source": 0.0254,
+    "that_source": "competitive coding",
+    "share_in_replay_rows": 0.0012,
+    "share_repeating_inside_heldout": 0.0548
+   },
+   {
+    "set": "code (zh)",
+    "ngram": 64,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 187,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.0242,
+    "largest_share_in_another_source": 0.0238,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0001,
+    "share_repeating_inside_heldout": 0.0257
+   },
+   {
+    "set": "STEM (ja)",
+    "ngram": 16,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 66,
+    "train_rows_used": 66,
+    "share_in_same_source_rows": 0.0356,
+    "largest_share_in_another_source": 0.0113,
+    "that_source": "science",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.0658
+   },
+   {
+    "set": "STEM (ja)",
+    "ngram": 64,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 66,
+    "train_rows_used": 66,
+    "share_in_same_source_rows": 0.0102,
+    "largest_share_in_another_source": 0.0096,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.013
+   },
+   {
+    "set": "science",
+    "ngram": 16,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 919,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.1206,
+    "largest_share_in_another_source": 0.1184,
+    "that_source": "math",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.1687
+   },
+   {
+    "set": "science",
+    "ngram": 64,
+    "heldout_rows": 8,
+    "train_rows_in_pilot": 919,
+    "train_rows_used": 120,
+    "share_in_same_source_rows": 0.118,
+    "largest_share_in_another_source": 0.1178,
+    "that_source": "pooled small sources",
+    "share_in_replay_rows": 0.0,
+    "share_repeating_inside_heldout": 0.1205
+   }
+  ]
+ },
  "snowball_identity_rows": [
   {
    "recipe": "S1",
