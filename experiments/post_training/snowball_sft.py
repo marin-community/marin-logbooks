@@ -182,7 +182,6 @@ PACKED_SNOWBALL_RESOURCES = replace(
     cpu=64,
     ram="1500GB",
     disk="500GB",
-    target_cluster="cw-rno2a",
 )
 _PACKED_SNOWBALL_MODEL = HFModel(
     model_ref="open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05@ac60d9401820953943f5a56e06f36e13c86b12d6",
@@ -192,8 +191,8 @@ _PACKED_SNOWBALL_MODEL = HFModel(
 )
 _PACKED_SNOWBALL_DATA = ArtifactStep.adopt(
     "documents/snowball/packed-snowball-v1",
-    "2026.12.16.1",
-    "s3://marin-rno2a/marin/experiments/sftscale134/packed-snowball-v1/manifest",
+    "2026.12.16.2",
+    "s3://marin-rno2a/marin/experiments/sftscale134/packed-snowball-v1/manifest-v2",
     kind=Artifact,
     read_only=True,
 )
@@ -217,7 +216,7 @@ _EXP1_MUONH = MuonHConfig(
 PACKED_SNOWBALL_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/packed-snowball-262k-16node",
-    version="2026.12.16.1",
+    version="2026.12.16.2",
     model=_PACKED_SNOWBALL_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PACKED_SNOWBALL_DATA, "data.json", SFT_MIX_TOKENIZER),
