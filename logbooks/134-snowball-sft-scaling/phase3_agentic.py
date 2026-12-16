@@ -839,14 +839,19 @@ def _write_seal_once(seal_file: StoragePath, summary: dict[str, Any]) -> bool:
     return True
 
 
-def prepare_swebench_pro_repaired(*, force: bool = False) -> None:
+def prepare_swebench_pro_repaired(
+    *, force: bool = False, output_path: str | None = None, smoke_limit: int | None = None
+) -> None:
     """Build and publish the repaired 642-task SWE-bench Pro V2 corpus (Alpine+Debian Pi 0.87.0)."""
-    configure_coreweave_s3()
-    manifest = StoragePath(PRO_REPAIRED_CORPUS) / "evaluation_manifest.json"
+    target = output_path or PRO_REPAIRED_CORPUS
+    if target.startswith("s3://"):
+        configure_coreweave_s3()
+    manifest = StoragePath(target) / "evaluation_manifest.json"
     if manifest.exists() and not force:
         logger.info("Repaired SWE-bench Pro corpus already published: %s", manifest)
         return
-    _prepare_harbor_corpus("swebench-pro", PRO_REPAIRED_CORPUS)
+    with set_current_client(LocalClient()):
+        _prepare_harbor_corpus("swebench-pro", target, smoke_limit=smoke_limit)
 
 
 def repair_swebench_pro(arm: str, size: str, *, wait_prepare: str | None, wait_primary: str | None = None) -> None:
@@ -1283,6 +1288,8 @@ def main() -> None:
 
     prep_pro = sub.add_parser("prepare-pro-repaired", help="Build repaired 642-task SWE-bench Pro V2 corpus")
     prep_pro.add_argument("--force", action="store_true")
+    prep_pro.add_argument("--output-path", default=None)
+    prep_pro.add_argument("--smoke-limit", type=int, default=None)
 
     rep_pro = sub.add_parser("repair-pro", help="Rerun the 77 repaired SWE-bench Pro V2 tasks and seal")
     rep_pro.add_argument("--arm", required=True, choices=("base", "pooled", "deepswe"))
@@ -1303,7 +1310,7 @@ def main() -> None:
     elif args.cmd == "grade-paperbench":
         grade_paperbench(args.arm, args.size, wait_run=args.wait_run)
     elif args.cmd == "prepare-pro-repaired":
-        prepare_swebench_pro_repaired(force=args.force)
+        prepare_swebench_pro_repaired(force=args.force, output_path=args.output_path, smoke_limit=args.smoke_limit)
     elif args.cmd == "repair-pro":
         repair_swebench_pro(args.arm, args.size, wait_prepare=args.wait_prepare, wait_primary=args.wait_primary)
     elif args.cmd == "score":
