@@ -672,6 +672,47 @@ The law gives compute one logit slope shared by every hint level. The data show 
 - Figures 1–2: `python delphi-olympiadbench/plot_delphi_olymp.py <dir>/res <png>` and `python delphi-olympiadbench/plot_by_family.py <dir> <png>`.
 - Fits: `python delphi-olympiadbench/fit_families.py <dir> <out>` for the Delphi held-out fit and rolling forecast, and `python delphi-olympiadbench/fit_big_all_rungs.py <dir> <out>` for the big-model forecasts. `<dir>` holds `res/delphi_*.csv` and `cmp/{mix25,snowflake}-olympiadbench/*.csv` copied from the rollout buckets.
 
+### 2026-12-16 01:00 UTC - Correction: the Delphi 1e23 forecast left out 1e22, and the OlympiadBench hints leaked the answer
+
+Two things in the [2026-12-12 entry](#2026-12-12-1800-utc---delphi-on-hinted-olympiadbench-and-per-family-hint-compute-fits-checked-at-every-hint-level) need correcting. Its headline Delphi forecast was fitted without the rung nearest the target. And every hinted OlympiadBench score in this notebook used hints that often showed the final answer; [#144](https://github.com/marin-community/marin-logbooks/issues/144) rescored all of them on a fixed construction.
+
+#### Background
+
+That entry fitted Delphi on 3e18–1e21 and held out both 1e22 and 1e23, then reported the 1e23 forecast (0.45 at a full masking hint against 0.65 observed) as the size of the law's miss. A forecast of 1e23 should use every rung below it. The Mix25 and Snowflake big-model forecasts in the same entry already did.
+
+#### Approach
+
+[`fit_delphi_all_lower.py`](delphi-olympiadbench/fit_delphi_all_lower.py) refits both hint methods on 3e18–1e22, eleven rungs, and forecasts 1e23 at every hint level with 90% problem bootstraps. Scores are the same leaked-construction rollouts as the 2026-12-12 entry.
+
+#### Results
+
+| Delphi 1e23 | Observed | Fit through 1e21 (2026-12-12) | Fit through 1e22 |
+|---|---|---|---|
+| Masking, H = 1 | 0.647 | 0.452 | 0.588 [0.560, 0.615] |
+| Masking, H = 0 | 0.016 | 0.046 | 0.052 [0.047, 0.056] |
+| Masking, mean absolute error over 21 cells | — | 0.088 | 0.040 |
+| Truncation, H = 1 | 0.275 | 0.142 | 0.202 [0.150, 0.224] |
+| Truncation, H = 0 | 0.016 | 0.008 | 0.009 [0.007, 0.010] |
+| Truncation, mean absolute error over 21 cells | — | 0.046 | 0.037 |
+
+With 1e22 in the fit, truncation's ceiling A is no longer pinned (0.24 → 1.00) and the masking miss at H = 1 shrinks from 0.20 to 0.06 ([`forecast_summary_delphi_all_lower.csv`](delphi-olympiadbench/forecast_summary_delphi_all_lower.csv)).
+
+![Delphi fit on 3e18–1e22 with the 1e23 forecast](figures/fit_delphi_all_lower_rungs.png)
+
+*Figure 1. Delphi, leaked construction. Solid lines fit the eleven smaller rungs; the dashed line forecasts 1e23 with a 90% band; hollow circles are 1e23's scores.*
+
+**Leakage.** Among the 421 OlympiadBench problems whose answer has at least three characters, the answer was visible at H = 1 in 263 masking hints and 71 truncation hints. This applies to every hinted OlympiadBench score in the 2026-12-01, 2026-12-04 00:35 and 2026-12-12 entries, and to the hint-AUC panel of the 2026-12-11 entry. On the fixed construction, Delphi 1e23 at a full masking hint scores 0.214, down from 0.647, and Mix25 d1536 scores 0.225, down from 0.605. The leak-free scores, refits and figures are in [#144's notebook](https://github.com/marin-community/marin-logbooks/blob/d80be928293913751b2094480c1e13848d9b495c/logbooks/144-leak-free-hinted-olympiadbench/notebook.md).
+
+#### Limitations
+
+- The refit here still uses leaked scores. It corrects the fitting protocol only; #144 supersedes the numbers.
+- Unhinted scores, the GSM8K replication and the AgenticBPB entry do not use OlympiadBench hints and are unaffected.
+- The contamination entry (2026-12-04) compares SFT arms on leaked hints. Its direction-of-change conclusions have not been rechecked on the fixed construction.
+
+#### Reproduction
+
+- `python delphi-olympiadbench/fit_delphi_all_lower.py <dir> <out>`, with `<dir>` as for `fit_families.py` in the 2026-12-12 entry.
+
 ## Final decision
 
 - Selected approach and evidence:
