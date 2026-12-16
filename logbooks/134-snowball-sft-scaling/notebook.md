@@ -3104,3 +3104,14 @@ publishes independently and uses the rerun outcomes to calculate
 counterfactual pass@1 and pass@8. The paired SFT analysis uses the sealed
 multiplier-1.0 base. Training had reached 417/760 updates at the last
 pre-submission check. [Diagnostic specification](phase2b_spec.md)
+
+December 16, 18:35 UTC. Seed-0 training succeeded at 18:21 UTC. The
+selected checkpoint is permanent step 760, with metadata digest
+`cd66e034b67d2773144e09a8f0eaa27fd13a60b2c843ee2e0b33bf1b1a32ba5c`.
+The canonical CPU exporter validated all 27 native arrays using
+metadata alone. The exporter root `sftscale134-phase2b-export-seed0-v1`
+was accepted at 18:22:18 UTC from `947663c4ff99660615e19688b83462a2fcf26b43`.
+The output uses the base generation settings with EOS 128001 and 128009.
+The timeout diagnostic's separate lock contained all 102 trials at
+multiplier 8.0. Its 18:34:40 UTC result showed 71 terminal and 31 active.
+[Training checkpoint](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsftscale134%2Fphase2b-v1%2Fruns%2Foctober-swe-seed-0%2Fcheckpoints%2Fstep-760%2Fmetadata.json)
