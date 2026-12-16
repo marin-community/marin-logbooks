@@ -2908,3 +2908,10 @@ preserved all 800 assignments across 100 task digests. Its only
 differences were the replacement worker endpoint and retry-list ordering.
 The resumed progress record showed 217 terminal outcomes and 32 active
 trials. The base comparison remains pending.
+
+Progress correction at 10:05 UTC on December 16. Harbor includes errored
+trials in its completed counter. The resumed progress record at 23:29:59
+UTC accounted for 186 terminal trials, including 31 with errors. The
+retention check of all 184 previously graded trials still holds. At
+10:05:46 UTC Harbor accounted for 671 of 800 terminal trials, including
+111 with errors. Final scoring reads one result per locked assignment.
