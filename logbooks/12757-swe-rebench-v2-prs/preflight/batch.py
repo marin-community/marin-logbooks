@@ -11,8 +11,9 @@ import signal
 import time
 
 from common import CONCURRENCY, RESERVE, ROOT, admission, read, save
-from native import capacity, catalog, execute, live
-from schedule import Schedule
+from daytona import DaytonaNotFoundError
+from native import capacity, catalog, connection, execute, live
+from schedule import Schedule, timed_out_grader
 
 
 async def reconcile():
@@ -24,6 +25,25 @@ async def reconcile():
         except Exception as exc:
             print("inventory unavailable", type(exc).__name__)
     return False
+
+
+async def verify_deletions():
+    # A timeout can interrupt process cleanup before the sandbox itself is deleted.
+    # Require a separate lookup by ID after reconciling the label inventory.
+    pending = [p for p in (ROOT / "attempts").glob("*/*/receipt.json") if timed_out_grader(read(p))]
+    if not pending:
+        return
+    async with connection().client_factory()() as client:
+        for path in pending:
+            sandbox = read(path)["sandbox"]
+            try:
+                await client.get(sandbox)
+            except DaytonaNotFoundError:
+                proof = path.with_name("deletion.json")
+                if not proof.exists():
+                    save(proof, dict(at=time.time(), absent=sandbox))
+            else:
+                raise SystemExit("Timed-out grader still visible, no dispatch")
 
 
 async def slots():
@@ -58,6 +78,7 @@ async def run(workers, stop_after):
     assert stages and all(r["deleted"] and r["seconds"] > 0 for r in stages)
     if not await reconcile():
         raise SystemExit("cannot confirm empty run inventory, no dispatch")
+    await verify_deletions()
     s = Schedule(ROOT, rows, limits, sum(r["seconds"] for r in stages))
     s.recover()
     session = time.time_ns()

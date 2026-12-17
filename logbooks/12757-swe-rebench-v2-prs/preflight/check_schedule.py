@@ -72,6 +72,23 @@ def run():
         s = new("cleanup")
         finish(s, diagnose(Exception(), "close")["status"])
         assert s.stop and not reserve(s)
+        s = new("uncertain")
+        _, _, out, _, r = reserve(s)
+        r.update(
+            status="cleanup_uncertain",
+            phase="grade",
+            exception="TimeoutError",
+            sandbox="own",
+            seconds=1700,
+            finished=now + 1700,
+        )
+        save(out / "receipt.json", r)
+        assert new("uncertain").stop == "cleanup_uncertain"
+        save(out / "deletion.json", dict(at=now + 1800, absent="own"))
+        s = new("uncertain", seconds=4200)
+        assert not s.stop and s.done == {"0": "timeout"} and s.cleanup_buffer == 400
+        assert next(s.pending(now))[0] == "1"
+        assert reserve(s) is None and s.stop == "budget"
         s = new("lost")
         for _ in range(3):
             finish(s, "missing_report")

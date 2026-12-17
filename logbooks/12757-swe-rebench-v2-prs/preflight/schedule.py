@@ -21,12 +21,33 @@ TOOL_ERROR = re.compile(
 )
 
 
+def timed_out_grader(rec):
+    return (
+        rec["status"] == "cleanup_uncertain"
+        and rec.get("phase") == "grade"
+        and rec.get("exception") == "TimeoutError"
+        and "reward" not in rec
+        and bool(rec.get("sandbox"))
+    )
+
+
+def effective_receipt(path):
+    rec = read(path)
+    proof = path.with_name("deletion.json")
+    if timed_out_grader(rec) and proof.exists():
+        check = read(proof)
+        assert check["absent"] == rec["sandbox"] and check["at"] >= rec["finished"]
+        return {**rec, "status": "timeout", "cleanup_buffer": max(0, RESERVE - rec["seconds"])}
+    return rec
+
+
 class Schedule:
     def __init__(self, root, rows, bounds, stage_charge):
         self.root = root
         self.rows = rows
         self.bounds = bounds
         self.charged = stage_charge
+        self.cleanup_buffer = 0
         self.history = defaultdict(list)
         self.active = {}
         self.done = {}
@@ -56,7 +77,7 @@ class Schedule:
                     rec["status"] = "interrupted"
                 rec.update(seconds=RESERVE, finished=time.time(), reconciled=True)
                 save(out / "receipt.json", rec)
-            self.record(out, read(out / "receipt.json"))
+            self.record(out, effective_receipt(out / "receipt.json"))
 
     def recipe(self, key):
         if key not in self.recipes:
@@ -98,6 +119,7 @@ class Schedule:
         history.append((out, rec))
         self.results.append(rec)
         self.charged += rec["seconds"] + 5
+        self.cleanup_buffer += rec.get("cleanup_buffer", 0)
         self.observe(out, rec)
         status = rec["status"]
         if status in FATAL or rec["seconds"] > RESERVE:
@@ -174,7 +196,7 @@ class Schedule:
         if now + RESERVE + 5 > self.bounds["deadline"]:
             self.stop = "time limit"
             return None
-        if self.charged + (len(self.active) + 1) * (RESERVE + 5) > self.bounds["seconds"]:
+        if self.charged + self.cleanup_buffer + (len(self.active) + 1) * (RESERVE + 5) > self.bounds["seconds"]:
             if not self.active:
                 self.stop = "budget"
             return None
@@ -195,6 +217,7 @@ class Schedule:
         return dict(
             at=time.time(),
             charged_hours=round(self.charged / 3600, 5),
+            cleanup_buffer_hours=round(self.cleanup_buffer / 3600, 5),
             reserved_hours=len(self.active) * (RESERVE + 5) / 3600,
             attempts=len(self.results),
             workers=len(self.active),
