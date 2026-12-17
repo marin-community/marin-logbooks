@@ -38,7 +38,8 @@ def _split_and_cast_bf16(name: str, arr: np.ndarray) -> list[tuple[str, np.ndarr
     bf16 = np.ascontiguousarray(arr.astype(ml_dtypes.bfloat16))
     match = EXPERT_BANK_RE.fullmatch(name)
     if match is None:
-        return [(name, bf16)]
+        out_name = name.replace(".shared_expert.", ".shared_experts.0.")
+        return [(out_name, bf16)]
     if bf16.ndim != 3:
         raise ValueError(f"Expected 3D stacked expert tensor for {name}, got shape {bf16.shape}")
     prefix, proj = match.group(1), match.group(2)

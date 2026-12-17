@@ -110,6 +110,11 @@ class _CheckpointReader:
     def get_tensor(self, name: str) -> np.ndarray:
         if name in self.weight_map:
             return self._get_shard(self.weight_map[name])[name]
+        # Schema v1 uses .shared_expert.; schema v2 uses .shared_experts.0.
+        if ".shared_expert." in name:
+            alt = name.replace(".shared_expert.", ".shared_experts.0.")
+            if alt in self.weight_map:
+                return self._get_shard(self.weight_map[alt])[alt]
         # Handle schema v1 stacked key requested from a schema v2 split checkpoint.
         match = EXPERT_BANK_RE.fullmatch(name)
         if match is not None:
