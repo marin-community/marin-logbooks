@@ -9,6 +9,7 @@ import math
 import random
 from collections import Counter, defaultdict
 
+from finestore.layout import HEAD_FILE
 from finestore.store import DataStore
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
@@ -61,7 +62,7 @@ def _classify_failure(grading: dict, stop_reason: str | None) -> str:
 
 
 def _discover_archives(prefix: str, run_id: str) -> list[str]:
-    pattern = StoragePath(f"{prefix.rstrip('/')}/{run_id}-*/results/archive.json")
+    pattern = StoragePath(f"{prefix.rstrip('/')}/{run_id}-*/results/{HEAD_FILE}")
     archives = [str(StoragePath(p).parent) for p in pattern.glob()]
     return sorted(archives)
 
