@@ -139,19 +139,6 @@ def _empty_accum() -> dict:
     }
 
 
-def _update_accum(acc: dict, base_arr: np.ndarray, cand_arr: np.ndarray) -> None:
-    base_bf16 = base_arr.astype(ml_dtypes.bfloat16)
-    cand_bf16 = cand_arr.astype(ml_dtypes.bfloat16)
-    base_f32 = base_arr.astype(np.float32)
-    cand_f32 = cand_arr.astype(np.float32)
-    diff = cand_f32 - base_f32
-    acc["n"] += int(base_f32.size)
-    acc["unchanged_bf16"] += int(np.count_nonzero(base_bf16.view(np.uint16) == cand_bf16.view(np.uint16)))
-    acc["unchanged_f32"] += int(np.count_nonzero(base_f32 == cand_f32))
-    acc["sq_diff"] += float(np.sum(diff.astype(np.float64) ** 2))
-    acc["sq_base"] += float(np.sum(base_f32.astype(np.float64) ** 2))
-
-
 def _finalize(acc: dict) -> dict:
     n = acc["n"]
     if n == 0:
@@ -213,53 +200,83 @@ def run_audit(base_uri: str, orig_uri: str, v9_uri: str) -> dict:
             orig_arr = orig_r.get_tensor(key)
             assert base_arr.shape == v9_arr.shape == orig_arr.shape, f"Shape mismatch on {key}"
 
-            for tag, cand in (("orig_vs_base", orig_arr), ("v9_vs_base", v9_arr)):
-                _update_accum(stats[tag]["total"], base_arr, cand)
-                _update_accum(stats[tag]["by_group"][grp], base_arr, cand)
+            # Process in 16M-element chunks so peak RAM stays well under 16 GB even on 838M-element expert banks.
+            base_flat = base_arr.ravel()
+            orig_flat = orig_arr.ravel()
+            v9_flat = v9_arr.ravel()
+            chunk = 16_777_216
+            for start in range(0, base_flat.size, chunk):
+                end = min(start + chunk, base_flat.size)
+                b_raw = base_flat[start:end]
+                o_raw = orig_flat[start:end]
+                v_raw = v9_flat[start:end]
 
-            # Projection of (orig - base) onto (v9 - base)
-            base_f32_flat = base_arr.astype(np.float32).ravel()
-            d_orig = (orig_arr.astype(np.float32).ravel() - base_f32_flat).astype(np.float64)
-            d_v9 = (v9_arr.astype(np.float32).ravel() - base_f32_flat).astype(np.float64)
-            dot_all = float(np.dot(d_orig, d_v9))
-            sq_o_all = float(np.dot(d_orig, d_orig))
-            sq_v_all = float(np.dot(d_v9, d_v9))
-            for p_acc in (proj["total"], proj["by_group"][grp]):
-                p_acc["dot_orig_v9"] += dot_all
-                p_acc["sq_orig"] += sq_o_all
-                p_acc["sq_v9"] += sq_v_all
+                b_f32 = b_raw.astype(np.float32)
+                o_f32 = o_raw.astype(np.float32)
+                v_f32 = v_raw.astype(np.float32)
+                b_u16 = b_raw.astype(ml_dtypes.bfloat16).view(np.uint16)
+                o_u16 = o_raw.astype(ml_dtypes.bfloat16).view(np.uint16)
+                v_u16 = v_raw.astype(ml_dtypes.bfloat16).view(np.uint16)
 
-            # Bin by |w_base|
-            abs_base = np.abs(base_f32_flat)
-            base_b16_u16 = base_arr.astype(ml_dtypes.bfloat16).view(np.uint16).ravel()
-            bin_ids = np.searchsorted(BIN_EDGES[1:], abs_base, side="right")
-            for bi, lb in enumerate(BIN_LABELS):
-                mask = bin_ids == bi
-                if not np.any(mask):
-                    continue
-                pb = proj["by_abs_bin"][lb]
-                do_m, dv_m = d_orig[mask], d_v9[mask]
-                pb["dot_orig_v9"] += float(np.dot(do_m, dv_m))
-                pb["sq_orig"] += float(np.dot(do_m, do_m))
-                pb["sq_v9"] += float(np.dot(dv_m, dv_m))
-            for tag, cand in (("orig_vs_base", orig_arr), ("v9_vs_base", v9_arr)):
-                cand_b16_u16 = cand.astype(ml_dtypes.bfloat16).view(np.uint16).ravel()
-                cand_f32_flat = cand.astype(np.float32).ravel()
-                diff_sq = (cand_f32_flat - base_f32_flat).astype(np.float64) ** 2
-                base_sq = base_f32_flat.astype(np.float64) ** 2
-                eq_b16 = base_b16_u16 == cand_b16_u16
-                eq_f32 = base_f32_flat == cand_f32_flat
+                d_o = (o_f32 - b_f32).astype(np.float64)
+                d_v = (v_f32 - b_f32).astype(np.float64)
+                b_sq = b_f32.astype(np.float64) ** 2
+                o_sq = d_o**2
+                v_sq = d_v**2
+                n_c = int(b_f32.size)
+
+                eq_o_b16 = b_u16 == o_u16
+                eq_v_b16 = b_u16 == v_u16
+                eq_o_f32 = b_f32 == o_f32
+                eq_v_f32 = b_f32 == v_f32
+
+                o_dot_v = float(np.dot(d_o, d_v))
+                o_sum_sq = float(np.sum(o_sq))
+                v_sum_sq = float(np.sum(v_sq))
+                b_sum_sq = float(np.sum(b_sq))
+
+                for acc in (stats["orig_vs_base"]["total"], stats["orig_vs_base"]["by_group"][grp]):
+                    acc["n"] += n_c
+                    acc["unchanged_bf16"] += int(np.count_nonzero(eq_o_b16))
+                    acc["unchanged_f32"] += int(np.count_nonzero(eq_o_f32))
+                    acc["sq_diff"] += o_sum_sq
+                    acc["sq_base"] += b_sum_sq
+                for acc in (stats["v9_vs_base"]["total"], stats["v9_vs_base"]["by_group"][grp]):
+                    acc["n"] += n_c
+                    acc["unchanged_bf16"] += int(np.count_nonzero(eq_v_b16))
+                    acc["unchanged_f32"] += int(np.count_nonzero(eq_v_f32))
+                    acc["sq_diff"] += v_sum_sq
+                    acc["sq_base"] += b_sum_sq
+                for p_acc in (proj["total"], proj["by_group"][grp]):
+                    p_acc["dot_orig_v9"] += o_dot_v
+                    p_acc["sq_orig"] += o_sum_sq
+                    p_acc["sq_v9"] += v_sum_sq
+
+                bin_ids = np.searchsorted(BIN_EDGES[1:], np.abs(b_f32), side="right")
                 for bi, lb in enumerate(BIN_LABELS):
                     mask = bin_ids == bi
                     cnt = int(np.count_nonzero(mask))
                     if cnt == 0:
                         continue
-                    acc = stats[tag]["by_abs_bin"][lb]
-                    acc["n"] += cnt
-                    acc["unchanged_bf16"] += int(np.count_nonzero(eq_b16[mask]))
-                    acc["unchanged_f32"] += int(np.count_nonzero(eq_f32[mask]))
-                    acc["sq_diff"] += float(np.sum(diff_sq[mask]))
-                    acc["sq_base"] += float(np.sum(base_sq[mask]))
+                    acc_o = stats["orig_vs_base"]["by_abs_bin"][lb]
+                    acc_v = stats["v9_vs_base"]["by_abs_bin"][lb]
+                    pb = proj["by_abs_bin"][lb]
+                    bm_sq = float(np.sum(b_sq[mask]))
+                    om_sq = float(np.sum(o_sq[mask]))
+                    vm_sq = float(np.sum(v_sq[mask]))
+                    acc_o["n"] += cnt
+                    acc_o["unchanged_bf16"] += int(np.count_nonzero(eq_o_b16[mask]))
+                    acc_o["unchanged_f32"] += int(np.count_nonzero(eq_o_f32[mask]))
+                    acc_o["sq_diff"] += om_sq
+                    acc_o["sq_base"] += bm_sq
+                    acc_v["n"] += cnt
+                    acc_v["unchanged_bf16"] += int(np.count_nonzero(eq_v_b16[mask]))
+                    acc_v["unchanged_f32"] += int(np.count_nonzero(eq_v_f32[mask]))
+                    acc_v["sq_diff"] += vm_sq
+                    acc_v["sq_base"] += bm_sq
+                    pb["dot_orig_v9"] += float(np.dot(d_o[mask], d_v[mask]))
+                    pb["sq_orig"] += om_sq
+                    pb["sq_v9"] += vm_sq
         if s_idx % 10 == 0 or s_idx == len(shard_to_keys):
             logger.info("Audited %d/%d v9 shards", s_idx, len(shard_to_keys))
 
