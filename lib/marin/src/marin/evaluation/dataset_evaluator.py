@@ -228,7 +228,7 @@ class DatasetEvaluator:
             and (self.settings.task_machine.memory_mb or 0) >= 4096
         )
         worker_resources = (
-            ResourceSpec(cpu=32, memory="160g", disk="350g")
+            ResourceSpec(cpu=32, memory="160g", disk="200g")
             if local_heavy
             else ResourceSpec(cpu=8, memory="12g", disk="64g")
         )

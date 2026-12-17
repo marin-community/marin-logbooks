@@ -568,9 +568,18 @@ class LocalMachine(ProcessMachine):
                 "--die-with-parent",
                 "--cap-drop",
                 "ALL",
-                "--bind",
-                str(self.root),
-                "/",
+                *(
+                    [
+                        "--overlay-src",
+                        str(self.root),
+                        "--overlay",
+                        str(self.layers / "upper"),
+                        str(self.layers / "work"),
+                        "/",
+                    ]
+                    if self.layers is not None
+                    else ["--bind", str(self.root), "/"]
+                ),
                 "--dev",
                 "/dev",
                 "--proc",
@@ -1118,8 +1127,11 @@ class LocalMachine(ProcessMachine):
             os.close(descriptor)
         if self._root_fd is not None:
             os.close(self._root_fd)
-        await asyncio.to_thread(_remove, self._bundle or self.root)
-        if self.layers is not None:
+        if self._bundle is not None:
+            await asyncio.to_thread(_remove, self._bundle)
+        elif self.image is None:
+            await asyncio.to_thread(_remove, self.root)
+        if self.layers is not None and self.layers != self._bundle:
             await asyncio.to_thread(_remove, self.layers)
 
 
@@ -1287,6 +1299,7 @@ class LocalMachineFactory(MachineFactory):
         self.system_directories = system_directories
         self._bwrap_override = bwrap
         self._selected_bwrap: Path | None = None
+        self._unpacked_images: dict[str, asyncio.Task[PreparedLocalImage]] = {}
 
     @cached_property
     def _system_programs(self) -> tuple[tuple[Mount, ...], tuple[Path, ...]]:
@@ -1480,6 +1493,30 @@ class LocalMachineFactory(MachineFactory):
             raise
         return machine
 
+    async def _shared_unpacked_image(self, source: PreparedImage | RegistryImage) -> PreparedLocalImage:
+        """Unpack an OCI image once per factory so concurrent sandboxes share it read-only via private overlays."""
+        prepared = (
+            source
+            if isinstance(source, PreparedImage)
+            else await asyncio.to_thread(self.image_cache.prepare, source)
+        )
+        key = prepared.digest.replace(":", "-")
+        existing = self._unpacked_images.get(key)
+        if existing is None:
+            shared_bundle = Path(tempfile.gettempdir()) / f"shellbox-unpacked-{os.getpid()}-{key}"
+
+            async def _unpack() -> PreparedLocalImage:
+                try:
+                    return await asyncio.to_thread(prepare_local_image, prepared, shared_bundle, umoci=self.umoci)
+                except BaseException:
+                    self._unpacked_images.pop(key, None)
+                    await asyncio.to_thread(_remove, shared_bundle)
+                    raise
+
+            existing = asyncio.create_task(_unpack())
+            self._unpacked_images[key] = existing
+        return await asyncio.shield(existing)
+
     async def _create_image(
         self,
         spec: MachineSpec,
@@ -1490,54 +1527,41 @@ class LocalMachineFactory(MachineFactory):
     ) -> LocalMachine:
         if self.read_only or self.bin_dirs or self.system_directories is not SystemDirectories.READ_ONLY:
             raise UnsupportedMachineSpec("Prepared local images cannot use host program mounts or overlays")
-        parent = Path(tempfile.mkdtemp(prefix="shellbox-image-"))
-        bundle = parent / "bundle"
+        overlay = Path(tempfile.mkdtemp(prefix="shellbox-overlay-"))
+        (overlay / "upper").mkdir()
+        (overlay / "work").mkdir()
         machine = None
 
-        async def prepare() -> PreparedLocalImage:
+        try:
             try:
-                prepared = (
-                    source
-                    if isinstance(source, PreparedImage)
-                    else await asyncio.to_thread(self.image_cache.prepare, source)
-                )
-                return await asyncio.to_thread(prepare_local_image, prepared, bundle, umoci=self.umoci)
+                image = await self._shared_unpacked_image(source)
             except UnsupportedImagePlatform as error:
                 raise UnsupportedMachineSpec(str(error)) from error
             except FileNotFoundError as error:
                 if error.filename == "skopeo":
                     raise MachineStartupRefused("Local image preparation requires skopeo") from error
                 raise
-
-        preparation = asyncio.create_task(prepare())
-        try:
-            image = await asyncio.shield(preparation)
             effective = replace(spec, workdir=spec.workdir or image.workdir)
             machine = LocalMachine(
                 effective,
                 bwrap=bwrap,
                 root=image.root,
-                layers=None,
+                layers=overlay,
                 mounts=(),
                 environment={"PATH": DEFAULT_PATH, "HOME": "/root", **image.environment},
                 image=image,
-                bundle=parent,
+                bundle=overlay,
                 cgroup_pool=self._cgroup_pool,
             )
             await _start_and_enter(machine, peer)
             await _prepare_image_guest(machine, aliases)
             return machine
         except BaseException as error:
-            # A cancelled to_thread still writes its bundle. Reclaim it only
-            # after the trusted unpacker has stopped.
             async def cleanup() -> None:
-                try:
-                    await preparation
-                finally:
-                    if machine is not None:
-                        await machine._close_local()
-                    else:
-                        await asyncio.to_thread(_remove, parent)
+                if machine is not None:
+                    await machine._close_local()
+                else:
+                    await asyncio.to_thread(_remove, overlay)
 
             try:
                 await finish_owned(own_cleanup(cleanup()))
