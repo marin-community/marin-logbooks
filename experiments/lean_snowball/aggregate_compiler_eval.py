@@ -30,8 +30,15 @@ def _bootstrap_ci(per_problem_means: list[float], *, n_boot: int = 2000, seed: i
     return (samples[int(0.025 * n_boot)], samples[int(0.975 * n_boot)])
 
 
-def _classify_failure(grading: dict, stop_reason: str | None) -> str:
+def _is_passed(grading: dict) -> bool:
     if grading.get("passed") is True:
+        return True
+    score = grading.get("score")
+    return score is not None and float(score) >= 1.0
+
+
+def _classify_failure(grading: dict, stop_reason: str | None) -> str:
+    if _is_passed(grading):
         return "passed"
     detail_raw = grading.get("detail")
     detail: dict = {}
@@ -45,19 +52,36 @@ def _classify_failure(grading: dict, stop_reason: str | None) -> str:
     status = detail.get("status")
     err = str(detail.get("error") or "")
     diag = detail.get("diagnostics") or {}
-    reason = str(detail.get("detail") or diag.get("reason") or err).lower()
+    stderr_text = str(diag.get("stderr") or "")
+    verdict_status = ""
+    verdict_reason = ""
+    for line in reversed(stderr_text.splitlines()):
+        line = line.strip()
+        if line.startswith("{") and line.endswith("}"):
+            try:
+                parsed = json.loads(line)
+                verdict_status = str(parsed.get("status") or "").lower()
+                verdict = parsed.get("verdict") or {}
+                verdict_reason = str(verdict.get("error") or "")
+                targets = verdict.get("targets") or []
+                if targets and isinstance(targets[0], dict):
+                    verdict_reason = f"{verdict_reason} {targets[0].get('reason') or ''}".strip()
+                break
+            except json.JSONDecodeError:
+                pass
+    reason = f"{detail.get('detail') or ''} {err} {verdict_status} {verdict_reason}".lower()
     if status == "unavailable":
         return "infra_error"
     if "timeout" in reason or stop_reason == "timeout":
         return "timeout"
-    if stop_reason == "length" or stop_reason == "max_turns":
-        return f"stop_{stop_reason}"
-    if "statement" in reason or "header" in reason or "prefix" in reason or "target" in reason or "declaration" in reason:
-        return "wrong_statement"
-    if "sorry" in reason or "axiom" in reason or "native_decide" in reason:
+    if "sorryax" in reason or "sorry" in reason or "disallowed axiom" in reason or "native_decide" in reason:
         return "sorry_or_axiom"
-    if "compile" in reason or "lean" in reason or "error" in reason:
+    if "statement" in reason or "header" in reason or "prefix" in reason or "target" in reason or "declaration" in reason or "type mismatch" in reason:
+        return "wrong_statement"
+    if "compile" in reason or "build_failed" in reason or "candidate" in verdict_status or "error" in reason:
         return "did_not_compile"
+    if stop_reason in ("length", "max_turns"):
+        return f"stop_{stop_reason}"
     return "other_fail"
 
 
@@ -105,7 +129,7 @@ def aggregate(prefix: str, run_id: str, output_path: str | None) -> dict:
                 grading = r.get("grading") or {}
                 if isinstance(grading, str):
                     grading = json.loads(grading)
-                passed = bool(grading.get("passed") is True)
+                passed = _is_passed(grading)
                 if passed:
                     passes += 1
                     passed_attempts += 1
