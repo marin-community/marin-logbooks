@@ -79,6 +79,7 @@ import draccus
 import jax.numpy as jnp
 import jmp
 from fray.types import ANY_REGION, GpuConfig, ResourceConfig
+from levanter.callbacks.profiler import ProfilerConfig
 from levanter.checkpoint import CheckpointerConfig
 from levanter.compat.hf_checkpoints import is_hf_model_id
 from levanter.data.text.datasets import DatasetComponent, LmDataConfig, UrlDatasetSourceConfig
@@ -280,6 +281,9 @@ def _levanter_pod_config(
     gpu_allocator = not ctx.is_fingerprint and isinstance(resources.device, GpuConfig)
     if gpu_allocator:
         _validate_gpu_mesh(spec, resources)
+    env_vars = dict(spec.env_vars)
+    if spec.xla_flags:
+        env_vars["XLA_FLAGS"] = " ".join(spec.xla_flags)
     return TrainLmOnPodConfig(
         train_config=_levanter_train_config(
             spec,
@@ -294,7 +298,7 @@ def _levanter_pod_config(
         ),
         resources=resources,
         output_path=ctx.output_path,
-        env_vars={"XLA_FLAGS": " ".join(spec.xla_flags)} if spec.xla_flags else None,
+        env_vars=env_vars or None,
         auto_build_caches=data_config.auto_build_caches,
     )
 
@@ -613,6 +617,7 @@ class SFTSpec:
     num_train_steps: int | None = None
     num_train_epochs: int | None = None
     hf_save_dtype: str | None = None
+    mp: str = _MARIN_PRECISION
     field_dtype_overrides: Mapping[str, str] = field(default_factory=dict)
     wandb_project: str = "marin-sft-launcher"
     prepared_data: PreparedData | None = None
@@ -632,6 +637,9 @@ class SFTSpec:
     timeout: Duration | None = None
     """Time limit for the training task when the backend supports it."""
     z_loss_weight: float = 0.0
+    offload_opt_state: bool = False
+    env_vars: tuple[tuple[str, str], ...] = ()
+    profiler: ProfilerConfig = field(default_factory=ProfilerConfig)
 
     def __post_init__(self) -> None:
         if self.per_device_parallelism != -1 and self.per_device_parallelism <= 0:
@@ -833,16 +841,18 @@ def _trainer(
         num_train_steps=num_train_steps,
         steps_per_eval=500,
         jax_config=jax_config,
-        mp=jmp.get_policy(_MARIN_PRECISION),
+        mp=jmp.get_policy(spec.mp),
         field_dtype_overrides={name: jnp.dtype(dtype) for name, dtype in spec.field_dtype_overrides.items()},
         per_device_parallelism=spec.per_device_parallelism,
         use_explicit_mesh_axes=use_explicit_mesh_axes,
+        offload_opt_state=spec.offload_opt_state,
         mesh=spec.mesh if spec.mesh is not None else MeshConfig(),
         tracker=WandbConfig(
             project=spec.wandb_project,
             tags=["sft", "levanter", spec.name.split("/")[-1]],
         ),
         checkpointer=spec.checkpointer,
+        profiler=spec.profiler,
     )
 
 
