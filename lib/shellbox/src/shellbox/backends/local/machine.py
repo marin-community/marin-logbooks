@@ -570,12 +570,33 @@ class LocalMachine(ProcessMachine):
                 "ALL",
                 *(
                     [
-                        "--overlay-src",
+                        "--ro-bind",
                         str(self.root),
-                        "--overlay",
-                        str(self.layers / "upper"),
-                        str(self.layers / "work"),
                         "/",
+                        "--bind",
+                        str(self.layers / "etc"),
+                        "/etc",
+                        "--bind",
+                        str(self.layers / "tmp"),
+                        "/tmp",
+                        "--bind",
+                        str(self.layers / "var_tmp"),
+                        "/var/tmp",
+                        "--bind",
+                        str(self.layers / "run"),
+                        "/run",
+                        "--bind",
+                        str(self.layers / "root"),
+                        "/root",
+                        "--bind",
+                        str(self.layers / "work"),
+                        "/work",
+                        "--bind",
+                        str(self.layers / "tests"),
+                        "/tests",
+                        "--bind",
+                        str(self.layers / "app"),
+                        "/app",
                     ]
                     if self.layers is not None
                     else ["--bind", str(self.root), "/"]
@@ -1507,7 +1528,10 @@ class LocalMachineFactory(MachineFactory):
 
             async def _unpack() -> PreparedLocalImage:
                 try:
-                    return await asyncio.to_thread(prepare_local_image, prepared, shared_bundle, umoci=self.umoci)
+                    unpacked = await asyncio.to_thread(prepare_local_image, prepared, shared_bundle, umoci=self.umoci)
+                    for subdir in ("etc", "tmp", "var/tmp", "run", "root", "work", "tests", "app"):
+                        (unpacked.root / subdir).mkdir(parents=True, exist_ok=True)
+                    return unpacked
                 except BaseException:
                     self._unpacked_images.pop(key, None)
                     await asyncio.to_thread(_remove, shared_bundle)
@@ -1527,9 +1551,7 @@ class LocalMachineFactory(MachineFactory):
     ) -> LocalMachine:
         if self.read_only or self.bin_dirs or self.system_directories is not SystemDirectories.READ_ONLY:
             raise UnsupportedMachineSpec("Prepared local images cannot use host program mounts or overlays")
-        overlay = Path(tempfile.mkdtemp(prefix="shellbox-overlay-"))
-        (overlay / "upper").mkdir()
-        (overlay / "work").mkdir()
+        sandbox_dir = Path(tempfile.mkdtemp(prefix="shellbox-sandbox-"))
         machine = None
 
         try:
@@ -1541,16 +1563,30 @@ class LocalMachineFactory(MachineFactory):
                 if error.filename == "skopeo":
                     raise MachineStartupRefused("Local image preparation requires skopeo") from error
                 raise
+
+            def _prepare_private_dirs() -> None:
+                for name in ("tmp", "var_tmp", "run", "root", "work", "tests", "app"):
+                    (sandbox_dir / name).mkdir(exist_ok=True)
+                os.chmod(sandbox_dir / "tmp", STICKY_WORLD_WRITABLE)
+                os.chmod(sandbox_dir / "var_tmp", STICKY_WORLD_WRITABLE)
+                src_etc = image.root / "etc"
+                dst_etc = sandbox_dir / "etc"
+                if src_etc.is_dir():
+                    shutil.copytree(src_etc, dst_etc, symlinks=True, ignore_dangling_symlinks=True)
+                else:
+                    dst_etc.mkdir(exist_ok=True)
+
+            await asyncio.to_thread(_prepare_private_dirs)
             effective = replace(spec, workdir=spec.workdir or image.workdir)
             machine = LocalMachine(
                 effective,
                 bwrap=bwrap,
                 root=image.root,
-                layers=overlay,
+                layers=sandbox_dir,
                 mounts=(),
                 environment={"PATH": DEFAULT_PATH, "HOME": "/root", **image.environment},
                 image=image,
-                bundle=overlay,
+                bundle=sandbox_dir,
                 cgroup_pool=self._cgroup_pool,
             )
             await _start_and_enter(machine, peer)
@@ -1561,7 +1597,7 @@ class LocalMachineFactory(MachineFactory):
                 if machine is not None:
                     await machine._close_local()
                 else:
-                    await asyncio.to_thread(_remove, overlay)
+                    await asyncio.to_thread(_remove, sandbox_dir)
 
             try:
                 await finish_owned(own_cleanup(cleanup()))

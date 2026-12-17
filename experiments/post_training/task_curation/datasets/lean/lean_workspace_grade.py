@@ -4,8 +4,9 @@
 """Grade a captured ``/work/Main.lean`` workspace file by kernel replay via ``lean_grade.py``.
 
 Runs in a separate clean grader machine where ``/tests/config.json`` holds the frozen statement contract,
-``/tests/lean_grade.py`` holds the shared kernel-replay grader, and ``/work/Main.lean`` is the file captured
-from the solver's workspace. Supports both multi-uid containers and single-uid bubblewrap (USERNS) sandboxes.
+``/tests/lean_grade.py`` holds the shared kernel-replay grader (including #12511 prefix checks), and
+``/work/Main.lean`` is the file captured from the solver's workspace. Supports both multi-uid containers
+and single-uid bubblewrap (USERNS) sandboxes.
 """
 
 import errno
@@ -31,8 +32,8 @@ def _configure_single_uid_if_needed(uid: int) -> None:
     except OSError as error:
         if error.errno not in (errno.EINVAL, errno.EPERM):
             raise
-        # Running inside an isolated single-uid bwrap grader sandbox; keep all kernel checks intact
-        # while avoiding uid-switch syscalls that single-uid user namespaces reject.
+        # Running inside an isolated single-uid bwrap grader sandbox; keep all kernel and prefix checks
+        # intact while avoiding uid-switch syscalls that single-uid user namespaces reject.
         lean_grade.os.chown = lambda *_args, **_kwargs: None  # type: ignore[assignment]
         lean_grade.as_user = lambda _uid: []  # type: ignore[assignment]
         lean_grade.stop_candidate = lambda _uid: None  # type: ignore[assignment]
@@ -42,8 +43,7 @@ def _configure_single_uid_if_needed(uid: int) -> None:
 
 
 def grade_workspace_file(contract: lean_grade.Contract, submission: Path, steps: lean_grade.GraderSteps) -> tuple[float, dict]:
-    """Compile the reference, then compile, export, and kernel-replay ``submission``."""
-    reference = lean_grade.compile_reference(contract, steps)
+    """Grade ``submission`` directly through ``lean_grade.grade`` without markdown code-block extraction."""
     if not submission.is_file():
         return 0.0, {"status": "missing_submission"}
     raw = submission.read_bytes()
@@ -52,11 +52,12 @@ def grade_workspace_file(contract: lean_grade.Contract, submission: Path, steps:
     block = raw.decode("utf-8", "replace").strip()
     if not block:
         return 0.0, {"status": "empty_submission"}
+    original_graded_block = lean_grade.graded_block
+    lean_grade.graded_block = lambda _reply: block  # type: ignore[assignment]
     try:
-        proof_data = lean_grade.build_candidate(contract, block, steps)
-    except lean_grade.Rejected as rejection:
-        return 0.0, rejection.details
-    return lean_grade.verify_candidate(contract, reference, proof_data, steps)
+        return lean_grade.grade(contract, raw, steps)
+    finally:
+        lean_grade.graded_block = original_graded_block  # type: ignore[assignment]
 
 
 def main() -> None:
