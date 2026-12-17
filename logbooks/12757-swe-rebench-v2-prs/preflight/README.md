@@ -1,0 +1,65 @@
+# Fresh PRs on the shared SWE-rebench runner
+
+The original 100 tasks had passed earlier controls. To estimate yield on fresh data, use the next 100 distinct PRs in seeded order. A second group of 113 PRs exercises less common combinations of base image and test parser. Keep that group out of the population estimate. [Marin #12757](https://github.com/marin-community/marin/issues/12757)
+
+## Inputs
+
+| Item | Pin |
+| --- | --- |
+| [SWE-rebench V2-PRs](https://huggingface.co/datasets/nebius/SWE-rebench-V2-PRs/tree/fbf0ecf50f268d5344149e2f0097db6bede83737) | `fbf0ecf50f268d5344149e2f0097db6bede83737` |
+| [Base converter](https://github.com/marin-community/marin/tree/5c189924504d39376e0618936885d49dcaf84bab/experiments/post_training/task_curation/datasets/swe_rebench_v2) | `5c189924504d39376e0618936885d49dcaf84bab` |
+| [Supplement importer and shared runner](https://github.com/marin-community/marin/tree/c983cc2e029c1c5f0a681345492653ae70f5c00c/experiments/post_training/task_curation/datasets/swe_rebench_v2) | `c983cc2e029c1c5f0a681345492653ae70f5c00c` |
+| [Manifest](draw.py) SHA-256 | `6f63a9e0b42f2a025c1fac182bf2e845e4e87f30776ad3d26a8ceecbd551cd47` |
+| [Converted catalog](convert_fresh.py) SHA-256 | `19c0cc424e0e39aebbf97686f50a857e776b9a1b808a0089797cb5e306f3e97d` |
+
+The draw keeps the first row for each case-insensitive PR ID in shard order, then requires upstream code A. It sorts by the SHA-256 of the original seed, a slash and the lowercased ID. Ranks 351–450 form the estimate. For each of 59 base and parser combinations, take the next unseen repositories until three are represented or the pool runs out. This covers 199 repositories in total. Five PRs require a missing parser. The [content screen](pack.py) held one additional row after review. The [reviewed input hashes](reviewed-inputs.json) identify 13 false positives for this draw.
+
+## How to reproduce the draw
+
+Use a Marin checkout with the pinned converter commit available in Git and Python 3.12 with PyArrow and Hugging Face Hub. Run from the repository root. The [frozen first 100](../exact-a/manifest.json) and [next 250](../freeze_atlas_sample.py) guard against a change in sampling order. The fresh draw reads metadata from the public dataset.
+
+```bash
+export BOOK="$PWD/logbooks/12757-swe-rebench-v2-prs"
+export LOG="$BOOK/preflight"
+export ROOT="$PWD/artifacts/issue-12757/preflight-20261217"
+export A="$PWD/artifacts/issue-12757/adapter"
+export PYTHONPATH="$LOG:$BOOK"
+mkdir -p "$ROOT/rows" "$ROOT/../atlas-sample" "$ROOT/../exact-a-pilot"
+cp -n "$BOOK/exact-a/manifest.json" "$ROOT/../exact-a-pilot/"
+uv run python "$BOOK/freeze_atlas_sample.py"
+uv run python "$LOG/draw.py"
+```
+
+## How to replay the controls
+
+These commands describe the paid experiment. Use an approved Daytona Data allocation with access to the pinned shared images. The controller reads its Data credential through Rigging. It sends no model requests. Use a separate clean checkout at the supplement importer pin for `Q`, and an activated environment with Marin's task curation dependencies and Daytona SDK 0.200.2. The two Python paths select the appropriate source tree for each conversion step.
+
+```bash
+: "${Q:?Set Q to the absolute path of the pinned importer checkout}"
+bash "$BOOK/prepare_adapter.sh"
+export CURRENT="$Q:$(printf '%s:' "$Q"/lib/*/src)$LOG"
+export LEGACY="$LOG:$BOOK:$A:$A/vendor/harbor/src:$(printf '%s:' "$A"/lib/*/src)"
+export PYTHONPATH="$CURRENT"
+uv run --active --no-sync python "$LOG/check_schedule.py"
+uv run --active --no-sync python "$LOG/stage.py"
+PYTHONPATH="$LEGACY" uv run --active --no-sync python "$LOG/pack.py"
+uv run --active --no-sync python "$LOG/convert_fresh.py"
+uv run --active --no-sync python "$LOG/verify_inputs.py"
+uv run --active --no-sync python "$LOG/batch.py" --stop-after 4
+uv run --active --no-sync python "$LOG/batch.py"
+uv run --active --no-sync python "$LOG/assess.py"
+```
+
+[Staging](stage.py) reads the selected Parquet rows in one disposable sandbox. [Packaging](pack.py) uses the pilot's [wrapper builder](../package_pilot.py) for fresh inputs. [Conversion](convert_fresh.py) calls the draft importer's lowering function with each new wrapper. It verifies the pin, setup, image digest, resource profile and network cutoff. This sidesteps the draft source's fixed input archive for this experiment. It leaves the catalog unchanged.
+
+Each control gets a fresh sandbox with one vCPU, 4 GiB of RAM and 10 GiB of disk. Setup downloads dependencies and warms grader caches. The shared runner applies the network cutoff before running the control. The [checkout probe](native.py) checks the expected HEAD, no remotes, and equality between the set of commits reachable from all local refs and those reachable from HEAD. This tests reachable history. It cannot rule out every possible artifact elsewhere in the image.
+
+Use the [paired rule](decision.py) on the full supplied command. The reference fix must earn 1, pass every required test and either exit cleanly or exit 1 with identified failures. Only then run unchanged code. It must earn 0, fail at least one named regression and pass every designated preservation test. For a nonzero reference exit, the fixed run must preserve all previously passing IDs and introduce no failed or errored IDs. Missing results, parse failures and timeouts have separate statuses. A named reward alone cannot establish that the controls passed.
+
+## Budget and recovery
+
+The [controller](batch.py) increases concurrency from 4 to 8, 16 and 24. [Reservations](schedule.py) include the staging cost, every finished attempt plus five seconds, and 2,105 seconds for each outstanding control. The run stops admitting work at 100 aggregate sandbox-hours or eight hours after starting staging, whichever comes first. Individual sandboxes expire after 30 minutes. The shared runner allows 600 seconds per setup command and this pilot caps each entire control at 1,690 seconds. Timing out under these bounds leaves the case unresolved.
+
+The first invocation stops after four submissions and drains the workers. The second requires an empty run inventory, checks the saved spending total and skips completed controls. Reuse the same output directory if resuming. Keep it exclusive to one controller and preserve the receipts. A local `pause` file stops dispatch and allows running attempts to finish. If inventory or cleanup is uncertain, investigate before relaunching. An interruption with no saved grade consumes the full reservation. A saved grade without its test evidence remains unresolved. At most two retries are available for a transient failure without a grade.
+
+The [assessment](assess.py) reproduces the decision from saved reports, checks distinct sandboxes and writes `outcomes.csv`, `by-recipe.csv` and `assessment.json` under the output root. The pilot stored task payloads and detailed logs separately from this archive. The optional `verify_inputs.py --compare-prior` check needs the earlier 100-task pilot's local receipts.

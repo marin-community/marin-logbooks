@@ -204,3 +204,13 @@ On the previously qualified geopy/geopy#483 task, Terminus-2 with GLM-5.3 moved 
 ### December 4, 2026 · Source checkpoint for the 16-sandbox expansion
 
 The [run-code index](run-code.md) maps each experiment stage to its driver, records the deployment settings and source digests, and identifies the completed smoke tests and pending full-panel measurements.
+
+## December 17, 2026 · Fresh PRs with offline grading
+
+[Marin #12757](https://github.com/marin-community/marin/issues/12757) needs a yield estimate before screening the 68,608 distinct PRs labeled A. The [earlier paired controls](https://github.com/marin-community/marin/issues/12757#issuecomment-7811322280) retained 88 of 100 tasks that already worked online. The new [preflight](preflight/README.md) samples 100 fresh PRs for the estimate and another 113 for coverage. It runs the supplied reference fix first to avoid paying for an unchanged checkout where the fix cannot qualify.
+
+Of 213 PRs, five needed an unavailable parser and one remained on content hold. All 207 others converted on the same shared runner as the frozen panel. On 183 historical controls with available receipts, the classifier reproduced 182 earlier classifications. One incomplete report moved from no test evidence to missing report. Neither outcome qualifies.
+
+The controller drained four reference attempts before restarting. The next invocation found zero live sandboxes, recovered those four receipts and retained the same 0.254 sandbox-hours, including staging and safety margins. Two fixes earned full credit but the supplied commands exited nonzero with no parsed failure IDs. Both stopped there. The other two advanced to fresh unchanged checkouts. Neither produced a named regression failure. The WebSockets task failed test collection and the Grype task failed to compile.
+
+The source checkpoint follows dispatch. The two controller sessions began at 20:38 and 20:46 UTC under the run label `p12757-preflight-6f63a9e0b4`. The second filters the cleanup inventory by label, distinguishes setup timeouts and can pause repeated tool or report failures within a shared recipe. The archived scripts include formatting, an optional comparison with private pilot receipts and a simplified staging command. They retain the input and converted catalog hashes used for dispatch. The original controller source snapshot is stored with the experiment under SHA-256 `be69a843ea1434abf0ecd16116b25b957f057d3c9bafef4ef023a8705afdacc5`.

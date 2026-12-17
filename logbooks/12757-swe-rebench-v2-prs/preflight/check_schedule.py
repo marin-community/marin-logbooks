@@ -1,0 +1,116 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Exercise actual temporary ledgers and cleanup failure paths, without sandboxes."""
+
+import tempfile
+import time
+from pathlib import Path
+
+from common import RESERVE, ROOT, save
+from native import diagnose
+from schedule import Schedule
+
+
+def run():
+    now = time.time()
+    bounds = dict(deadline=now + 8000, workers=24, seconds=360000)
+    rows = {str(i): dict(order_key=f"{i:016}", spec_sha=str(i), repo=str(i), group=str(i), image="i") for i in range(28)}
+    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+
+        def new(path="normal", **changes):
+            root = Path(tmp) / path
+            root.mkdir(exist_ok=True)
+            s = Schedule(root, rows, {**bounds, **changes}, 100)
+            s.recover()
+            return s
+
+        def reserve(s, t=now):
+            return s.reserve(next(s.pending(t)), t)
+
+        def finish(s, status, t=now):
+            _, _, out, _, r = reserve(s, t)
+            r.update(status=status, seconds=10, finished=t + 10)
+            save(out / "receipt.json", r)
+            s.record(out, r)
+
+        s = new()
+        finish(s, "reference_clean")
+        s = new()
+        assert s.charged == 115 and next(s.pending(now))[:2] == ("0", "unchanged")
+        finish(s, "qualified_clean")
+        _, _, out, _, r = reserve(s)
+        save(out / "evidence.json", {**r, "status": "reference_clean", "reward": 1})
+        _, _, out, _, r = reserve(s)
+        save(out / "grade.json", {**r, "reward": 0})
+        reserve(s)
+        s = new()
+        assert s.charged == 130 + 3 * (RESERVE + 5)
+        assert s.done == {"0": "qualified_clean", "2": "missing_report"}
+        assert next(s.pending(now))[:2] == ("1", "unchanged")
+        assert new().charged == s.charged
+        s = new("budget", seconds=100 + RESERVE + 5)
+        assert reserve(s) and reserve(s) is None
+        assert new("budget", seconds=100 + RESERVE + 5).charged == 100 + RESERVE + 5
+        s = new("budget", seconds=100 + RESERVE + 5)
+        assert reserve(s) is None and s.stop == "budget"
+        s = new("concurrency")
+        for _ in range(24):
+            assert reserve(s)
+        assert not reserve(s)
+        assert not reserve(new("deadline", deadline=now + RESERVE))
+        assert diagnose(TimeoutError(), "grade")["status"] == "timeout"
+        status = diagnose(Exception("429 rate limit"), "open")["status"]
+        assert status == "provider_error"
+        s = new("429")
+        for i in range(3):
+            finish(s, status, now + 100 * i)
+        assert s.done == {"0": "provider_error"} and s.charged == 145
+        s = new("timeout")
+        finish(s, "timeout")
+        assert next(s.pending(now))[0] == "1"
+        s = new("cleanup")
+        finish(s, diagnose(Exception(), "close")["status"])
+        assert s.stop and not reserve(s)
+        s = new("lost")
+        for _ in range(3):
+            finish(s, "missing_report")
+        s.protect()
+        assert s.stop and not reserve(s)
+        s = new("image")
+        for _ in range(2):
+            finish(s, "image_unavailable")
+        s.protect()
+        assert len(s.held) == 26 and not list(s.pending(now))
+        s = new("tool")
+        (s.root / "rows").mkdir()
+        for k, row in rows.items():
+            row.update(recipe="rust_1.84", parser="parse_log_cargo")
+            save(
+                s.root / "rows" / (k + ".json"),
+                dict(
+                    install_config=dict(
+                        install="build" if k == "3" else "provision", test_cmd="other" if k == "4" else "cargo test"
+                    )
+                ),
+            )
+        for _ in range(2):
+            _, _, out, _, r = reserve(s)
+            r.update(status="no_test_evidence", seconds=15, finished=now + 15, tools=[])
+            (out / "test_output.log").write_text("bash: cargo: command not found")
+            save(out / "receipt.json", r)
+            s.record(out, r)
+        s.protect()
+        assert s.held["2"] == "missing_cargo" and "3" not in s.held and "4" not in s.held
+        assert len(s.held) == 24
+        s2 = new("tool")
+        s2.protect()
+        assert s.held == s2.held
+        print(
+            "Passed ledger restart, incomplete controls, cap, time limit, 24-worker limit, 429 retries, "
+            "timeout, cleanup stop, missing evidence and image hold."
+        )
+
+
+if __name__ == "__main__":
+    run()

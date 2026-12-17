@@ -1,0 +1,207 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Crash-resumable reservations for the 213-PR preflight. Count each attempt once."""
+
+import hashlib
+import re
+import time
+from collections import Counter, defaultdict
+
+from common import CONCURRENCY, RESERVE, read, save
+from decision import NEXT, QUALIFIED
+
+MAX_RETRIES = 2
+FATAL = {"isolation_error", "cleanup_uncertain", "controller_error"}
+RETRY = {"provider_error", "interrupted", "disconnected"}
+TOOL_ERROR = re.compile(
+    r"(?:^|\s)(go|cargo|node|npm|mvn|java|sbt|mix|julia|php|Rscript|R|swift|dart|opam|nvim|lein)"
+    r": (?:command )?not found",
+    re.M,
+)
+
+
+class Schedule:
+    def __init__(self, root, rows, bounds, stage_charge):
+        self.root = root
+        self.rows = rows
+        self.bounds = bounds
+        self.charged = stage_charge
+        self.history = defaultdict(list)
+        self.active = {}
+        self.done = {}
+        self.held = {}
+        self.stop = ""
+        self.results = []
+        self.issued = 0
+        self.delayed = 0
+        self.problems = defaultdict(set)
+        self.recipes = {}
+        self.successful = set()
+        self.path = root / "attempts"
+        self.path.mkdir(exist_ok=True)
+
+    def recover(self):
+        # Call only after confirming the provider has no live sandboxes for this run.
+        for start in sorted(self.path.glob("*/*/start.json"), key=lambda p: p.stat().st_mtime_ns):
+            out = start.parent
+            if not (out / "receipt.json").exists():
+                rec = read(start)
+                if (out / "evidence.json").exists():
+                    rec = read(out / "evidence.json")
+                elif (out / "grade.json").exists():
+                    rec = read(out / "grade.json")
+                    rec["status"] = "missing_report"
+                else:
+                    rec["status"] = "interrupted"
+                rec.update(seconds=RESERVE, finished=time.time(), reconciled=True)
+                save(out / "receipt.json", rec)
+            self.record(out, read(out / "receipt.json"))
+
+    def recipe(self, key):
+        if key not in self.recipes:
+            row = self.rows[key]
+            conf = read(self.root / "rows" / (key + ".json"))["install_config"]
+            digest = hashlib.sha256(str(conf["install"]).encode()).hexdigest()
+            self.recipes[key] = (row["image"], row["recipe"], row["parser"], digest)
+        return self.recipes[key]
+
+    def observe(self, out, rec):
+        key = rec["key"]
+        row = self.rows[key]
+        status = rec["status"]
+        if rec["control"] != "reference" or not row.get("recipe"):
+            return
+        if status in NEXT:
+            self.successful.add(self.recipe(key))
+        if status in ("invalid_report", "missing_report"):
+            self.problems[self.recipe(key), status].add(row["repo"])
+        path = out / "test_output.log"
+        if status == "setup_failed":
+            error = rec.get("detail", "")
+        elif status == "no_test_evidence" and path.is_file():
+            error = path.read_text(errors="replace")
+        else:
+            return
+        for tool in TOOL_ERROR.findall(error):
+            if tool not in rec.get("tools", []):
+                self.problems[self.recipe(key), "missing_" + tool].add(row["repo"])
+
+    def record(self, out, rec):
+        key, kind = rec["key"], rec["control"]
+        row = self.rows[key]
+        assert row["spec_sha"] == rec["spec_sha"]
+        if (key, kind) in self.active:
+            assert self.active.pop((key, kind)) == out
+        history = self.history[key, kind]
+        assert rec["number"] == len(history) + 1 and key not in self.done
+        history.append((out, rec))
+        self.results.append(rec)
+        self.charged += rec["seconds"] + 5
+        self.observe(out, rec)
+        status = rec["status"]
+        if status in FATAL or rec["seconds"] > RESERVE:
+            self.stop = status
+        if status in RETRY and len(history) <= MAX_RETRIES and "reward" not in rec:
+            self.delayed = max(self.delayed, rec["finished"] + 20 * len(history))
+            return
+        if kind == "reference" and status in NEXT:
+            return
+        self.done[key] = status
+
+    def protect(self):
+        # A later success for this exact recipe can clear a provisional hold.
+        self.held.clear()
+        recent = self.results[-10:]
+        if (
+            len(
+                {
+                    self.rows[r["key"]]["group"]
+                    for r in recent
+                    if r["status"] in ("missing_report", "invalid_report", "no_grade", "error")
+                }
+            )
+            >= 3
+        ):
+            self.stop = "check grading evidence across runtimes"
+        if sum(r["status"] == "provider_error" for r in recent) >= 5:
+            self.stop = "provider failures"
+        broken = defaultdict(set)
+        blocked = {
+            recipe: problem
+            for (recipe, problem), repos in self.problems.items()
+            if len(repos) >= 2 and recipe not in self.successful
+        }
+        for rec in self.results:
+            item = self.rows[rec["key"]]
+            if rec["status"] == "image_unavailable":
+                broken[item["image"]].add(item["repo"])
+        for key, row in self.rows.items():
+            if key in self.done or self.history.get((key, "reference")) or (key, "reference") in self.active:
+                continue
+            if len(broken.get(row["image"], ())) >= 2:
+                self.held[key] = "image_unavailable"
+            elif blocked and self.recipe(key) in blocked:
+                reason = blocked[self.recipe(key)]
+                if reason.startswith("missing_") and reason != "missing_report":
+                    conf = read(self.root / "rows" / (key + ".json"))["install_config"]
+                    tool = reason.removeprefix("missing_")
+                    if not re.search(r"\b" + tool + r"\b", str(conf["test_cmd"]) + " " + str(conf["install"])):
+                        continue
+                self.held[key] = reason
+
+    def pending(self, now):
+        for key in self.rows:
+            if key in self.done or key in self.held:
+                continue
+            history = self.history.get((key, "reference"))
+            ref = None
+            if history and history[-1][1]["status"] in NEXT:
+                ref = history[-1][0]
+            kind = "unchanged" if ref else "reference"
+            if (key, kind) in self.active:
+                continue
+            past = self.history.get((key, kind), ())
+            if past and now < past[-1][1]["finished"] + 20 * len(past):
+                continue
+            yield key, kind, ref
+
+    def reserve(self, job, now):
+        if self.stop:
+            return None
+        if len(self.active) >= min(self.bounds["workers"], CONCURRENCY):
+            return None
+        if now + RESERVE + 5 > self.bounds["deadline"]:
+            self.stop = "time limit"
+            return None
+        if self.charged + (len(self.active) + 1) * (RESERVE + 5) > self.bounds["seconds"]:
+            if not self.active:
+                self.stop = "budget"
+            return None
+        key, kind, ref = job
+        assert key not in self.done and key not in self.held and (key, kind) not in self.active
+        row = self.rows[key]
+        n = len(self.history.get((key, kind), ())) + 1
+        assert n <= MAX_RETRIES + 1
+        out = self.path / row["order_key"][:16] / (kind + "-" + str(n))
+        out.mkdir(parents=True, exist_ok=False)
+        rec = dict(key=key, spec_sha=row["spec_sha"], number=n, control=kind, start=now, closed=False, cutoff=False)
+        save(out / "start.json", rec)
+        self.active[key, kind] = out
+        self.issued += 1
+        return row, kind, out, ref, rec
+
+    def status(self):
+        return dict(
+            at=time.time(),
+            charged_hours=round(self.charged / 3600, 5),
+            reserved_hours=len(self.active) * (RESERVE + 5) / 3600,
+            attempts=len(self.results),
+            workers=len(self.active),
+            finished=len(self.done),
+            held=len(self.held),
+            qualified=sum(x in QUALIFIED for x in self.done.values()),
+            outcomes=Counter(self.done.values()),
+            busy=[k for k, c in self.active],
+            stop=self.stop,
+        )
