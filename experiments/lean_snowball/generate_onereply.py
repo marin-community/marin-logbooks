@@ -21,7 +21,7 @@ from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.hardware import AcceleratorChoice, Platform
 from marin.evaluation.model_config import load_model_config
 from marin.evaluation.serving_config import inference_config_for_model
-from marin.inference.iris import RemoteInferenceSession
+from marin.inference.iris import remote_inference
 from openai import AsyncOpenAI
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
@@ -225,7 +225,7 @@ def main() -> None:
         secret_refs=("secret/tasks/users/me/evals",),
     )
     out_dir = StoragePath(args.output_prefix) / args.run_id
-    with RemoteInferenceSession(serve_cfg) as session:
+    with remote_inference(serve_cfg) as session:
         endpoint = session.model.endpoint
         client = AsyncOpenAI(
             base_url=endpoint.base_url,
