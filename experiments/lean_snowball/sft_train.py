@@ -97,6 +97,7 @@ def build_preset(
     arm: str,
     steps: int,
     version: str,
+    keep_step: int | None = None,
     name_suffix: str = "",
     save_final_only: bool = False,
 ) -> SFTPreset:
@@ -108,15 +109,18 @@ def build_preset(
         read_only=True,
     )
     run_label = f"lean-snowball-{arm}{name_suffix}"
-    checkpointer = (
-        CheckpointerConfig(save_interval=timedelta(hours=24), keep=None, keep_last_temporary_checkpoints=0)
-        if save_final_only
-        else CheckpointerConfig(
+    if save_final_only:
+        checkpointer = CheckpointerConfig(save_interval=timedelta(hours=24), keep=None, keep_last_temporary_checkpoints=0)
+    else:
+        keep_rules: list[dict] = []
+        if keep_step is not None and 0 < keep_step < steps:
+            keep_rules.append({"every": keep_step, "until": keep_step + 1})
+        keep_rules.append({"every": max(1, steps), "until": None})
+        checkpointer = CheckpointerConfig(
             save_interval=timedelta(minutes=20),
-            keep=[{"every": max(1, steps)}],
+            keep=keep_rules,
             keep_last_temporary_checkpoints=2,
         )
-    )
     spec = SFTSpec(
         name=f"checkpoints/lean-snowball/{run_label}",
         version=version,
@@ -161,8 +165,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arm", choices=("arm1-goedel", "arm2-nemotron", "arm3-both"), required=True)
     parser.add_argument("--steps", type=int, required=True)
+    parser.add_argument("--keep-step", type=int, default=None, help="Optional intermediate permanent checkpoint step (e.g. 3 passes).")
     parser.add_argument("--version", default="2026.12.17.1")
     parser.add_argument("--name-suffix", default="")
+    parser.add_argument("--commit", default=None, help="Launch git commit SHA to record in receipt.")
+    parser.add_argument("--tree", default=None, help="Launch git tree hash to record in receipt.")
     parser.add_argument("--probe", action="store_true", help="Disable periodic checkpoints for a short timing probe.")
     parser.add_argument("--prefix", default="s3://marin-rno2a/marin", help="Marin artifact prefix for checkpoints.")
     parser.add_argument("--run", action="store_true", help="Launch training and HF export (otherwise dry-run).")
@@ -172,10 +179,28 @@ def main() -> None:
     configure_coreweave_s3()
     if args.run:
         _ensure_flat_train_manifest(args.arm)
+        receipt = {
+            "arm": args.arm,
+            "steps": args.steps,
+            "keep_step": args.keep_step,
+            "version": args.version,
+            "name_suffix": args.name_suffix,
+            "commit": args.commit,
+            "tree": args.tree,
+            "seq_len": SEQ_LEN,
+            "batch_size": BATCH_SIZE,
+            "nodes": NODES,
+            "base_model": BASE_MODEL_RENO,
+            "optimizer": "GrugMoeAdamHConfig(lr=3e-4, adam_lr=3e-4, beta1=0.9, beta2=0.95, wd=0, grad_clip=1.0, warmup=0.03, cosine->0.1)",
+        }
+        receipt_dir = StoragePath(f"{args.prefix}/experiments/lean-snowball/sft-runs/{args.arm}{args.name_suffix}")
+        receipt_dir.mkdirs()
+        (receipt_dir / f"launch-{args.version}.json").write_text(json.dumps(receipt, indent=2) + "\n")
     preset = build_preset(
         arm=args.arm,
         steps=args.steps,
         version=args.version,
+        keep_step=args.keep_step,
         name_suffix=args.name_suffix,
         save_final_only=args.probe,
     )

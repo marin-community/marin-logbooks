@@ -62,13 +62,7 @@ def _classify_failure(grading: dict, stop_reason: str | None) -> str:
 
 def _discover_archives(prefix: str, run_id: str) -> list[str]:
     base = StoragePath(prefix)
-    archives: list[str] = []
-    for entry in base.listdir():
-        name = entry.name.rstrip("/")
-        if name.startswith(f"{run_id}-"):
-            results = f"{prefix.rstrip('/')}/{name}/results"
-            if (StoragePath(results) / "archive.json").exists():
-                archives.append(results)
+    archives = [str(p.parent) for p in base.glob(f"{run_id}-*/results/archive.json")]
     return sorted(archives)
 
 
