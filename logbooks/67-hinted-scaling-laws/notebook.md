@@ -821,7 +821,7 @@ The masking law is within 0.01 of the observation. The ensemble's interval conta
 
 #### Limitations
 
-- The rungs were extended to 65K and SFT'd with the 2026-12-01 recipe. They are not the Mochiko checkpoints, which extend to 262K before SFT.
+- The rungs were extended to 65K and SFT'd with the 2026-12-01 recipe. Mochi extends to 262K before SFT; the 2026-12-17 entry repeats the forecast with rungs extended to 262K.
 - The Mochi-SFT score and the rung scores are in completion format. Mochi-SFT scores 0.607 in chat format.
 - One large model. The masking law's closeness here does not establish that it is the right forecaster in general: on the base checkpoints it was low by 0.044.
 - Truncation hints on these rungs use the exact-spelling redaction of the 2026-12-01 runs.
@@ -913,6 +913,87 @@ Decision: AgenticBPB can be read as a coarse cross-model signal of agent ability
   bash scratch_bpb/serve_and_score.sh <qwen|muse|gemma|granite|nemotron|snowball01|deepseek|glm|command|inkling|beam|k2|trinity|mistral>
   python -m scratch_bpb.resolve_corr <dir of tables/sessions CSVs> <out dir>
   ```
+
+### 2026-12-17 02:30 UTC - Mochi-SFT is forecast within 0.014 from the Mochikos; Snowball SFT is missed by every method
+
+Fitted on the four Mochikos after 262K extension and SFT, the masking law forecasts Mochi-SFT at 0.433 unhinted OlympiadBench accuracy (90% interval 0.387–0.488), and Mochi-SFT scored 0.419. On the Snowflake ladder the same method forecasts Snowball SFT at 0.063 against an observed 0.443, from two SFT'd rungs that both sit at the floor. This entry completes the correction opened at 18:00.
+
+#### Background
+
+The 18:00 entry forecast Mochi-SFT from Mix25 rungs that were extended to 65K before SFT, and left Snowball open. Mochi itself extends to 262K before SFT, so the matching rungs are the Mochikos: Mix25 d512, d768, d1024 and d1536 taken through the Mochi recipe to 262K and then SFT'd. For Snowball, the released model is a weight blend, so the target here is the SFT checkpoint before the blend, [`open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05`](https://huggingface.co/open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05).
+
+#### Approach
+
+- **Mochiko SFT checkpoints.** d512 and d1024 are the 2026-12-14 control runs `mochiko-d512-sft-all-s0` and `mochiko-d1024-sft-all-s0` (steps 5384 and 41848). d768 and d1536 were trained for this entry by Iris jobs `/dml/mochiko-sft-d768-c` and `/dml/mochiko-sft-d1536-c` (version `2026.12.16.1`, steps 15642 and 124326) with the same configuration: Adam rate equal to the Muon rate, and replay drawn from `grug/moe-hero/harrier-replay-sample/2026.12.14`. A field-by-field comparison of the d1024 launch config against the 2026-12-14 run shows no differences.
+- **Scoring.** Each checkpoint was exported to Hugging Face format and scored on the full hint matrix (13,818 prompts; masking hints keep the reference intact, truncation hints redact the answer) in completion format. Snowball SFT was scored the same way.
+- **Forecasts.** [`forecast_stage.py`](forecast/forecast_stage.py) fits the joint law on every rung of a family and forecasts the held-out large model. Configs are in [`forecast/configs/`](forecast/configs). Capability is log10 training FLOPs: pretraining FLOPs times 1.3577 for the Mochikos, as in the 18:00 entry, and extension-stage FLOPs times 1.0177 for the Snowflake rungs and Snowball. The Mochiko factor was not raised for the longer 262K extension. Intervals are 90% bootstraps over 655 problems, 200 resamples.
+
+#### Results
+
+**Mochi-SFT.**
+
+| Mochi-SFT (Mochikos, 262K then SFT) | Forecast | 90% interval | Error | 65K-then-SFT rungs |
+|---|---|---|---|---|
+| Observed | 0.419 | ± 0.029 | | |
+| Masking law | 0.433 | 0.387–0.488 | +0.014 | 0.428 |
+| Hinted ensemble | 0.512 | 0.424–0.566 | +0.093 | 0.494 |
+| Truncation law | 0.591 | 0.429–0.674 | +0.173 | 0.560 |
+| Sigmoid baseline | 0.678 | 0.519–0.800 | +0.259 | 0.546 |
+
+![Forecast of Mochi-SFT from the four Mochikos after SFT](figures/forecast_mochi_sft_262k.png)
+
+*Figure 1. Unhinted accuracy against model hidden dimension. Dots are the four Mochikos after SFT, curves are each method's forecast, diamonds are the forecasts at Mochi-SFT with 90% intervals, and the star is its observed score. The laws are fitted in training FLOPs; each model is plotted at its own width.*
+
+The masking law's interval contains the observation; the other three intervals lie above it. The Mochikos score almost the same as the 65K-then-SFT rungs:
+
+| Rung | Unhinted, 65K then SFT | Unhinted, 262K then SFT | Full masking hint, 65K then SFT | Full masking hint, 262K then SFT |
+|---|---|---|---|---|
+| d512 | 0.006 | 0.005 | 0.169 | 0.170 |
+| d768 | 0.010 | 0.009 | 0.250 | 0.248 |
+| d1024 | 0.015 | 0.014 | 0.433 | 0.413 |
+| d1536 | 0.042 | 0.046 | 0.653 | 0.699 |
+
+d1536 carries the forecast. Fitted on d512, d768 and d1024 alone, every method forecasts Mochi-SFT between 0.15 and 0.19.
+
+**Snowball SFT.**
+
+| Snowball SFT (Snowflake ladder after SFT) | Forecast | 90% interval | Error |
+|---|---|---|---|
+| Observed | 0.443 | ± 0.031 | |
+| Sigmoid baseline | 0.097 | 0.041–0.192 | −0.345 |
+| Masking law | 0.063 | 0.050–0.075 | −0.380 |
+| Hinted ensemble | 0.036 | 0.029–0.042 | −0.406 |
+| Truncation law | 0.009 | 0.007–0.011 | −0.433 |
+
+![Forecast of Snowball SFT from the two SFT'd Snowflake rungs](figures/forecast_snowball_sft.png)
+
+*Figure 2. The same plot for the Snowflake ladder after SFT: two fitted rungs, d512 and d768, and Snowball SFT at d2560.*
+
+No interval comes near the observation. The fit has two rungs, at 0.006 and 0.012 unhinted, and no SFT'd Snowflake d1024 exists. The fresh Snowball SFT run reproduces the 2026-12-01 `snowball_sft` scores (0.443 against 0.447 unhinted; per-problem correlation 0.97), so that earlier run was already this checkpoint.
+
+#### Limitations
+
+- One large model per family, and the two families disagree: the masking law is right on Mochi-SFT and low by 0.38 on Snowball SFT.
+- The Mochi-SFT forecast depends on one rung. Without d1536 the masking law forecasts 0.151.
+- The Snowflake fit has two rungs, both at the floor, so it tests the method weakly.
+- Truncation hints on the two Snowflake SFT rungs are from the 2026-12-01 runs and do not redact the answer; the masking law does not use them.
+- All scores are in completion format. Mochi-SFT scores 0.607 in chat format.
+- The d768 and d1536 SFT runs logged no W&B metrics; their metrics are in each run's `tracker_metrics.jsonl`.
+
+#### Reproduction
+
+```bash
+python logbooks/67-hinted-scaling-laws/forecast/forecast_stage.py logbooks/67-hinted-scaling-laws/delphi-olympiadbench logbooks/67-hinted-scaling-laws/forecast/configs/mochiko_sft.json <out dir>
+python logbooks/67-hinted-scaling-laws/forecast/plot_forecast.py --by-width <out dir>/forecasts_h0_mochiko_sft.csv <out dir>/forecast_curves_mochiko_sft.json "Mochiko SFT" <png>
+```
+
+Replace `<scores>` in each config with a local copy of the rollout CSVs; `snowflake_sft.json` and family `"Snowflake SFT"` give the Snowball plot.
+
+- Mochiko rollouts: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/olympiadbench-v2/mochiko-sft/mochiko_sft_d*.p1.csv`.
+- Snowball SFT rollouts: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/olympiadbench-v2/sft/snowball_sft.p1.csv`; Snowflake SFT rungs: `snowflake-olympiadbench/snowflake_d{512,768}_sft.csv`.
+- Exported checkpoints: `s3://marin-us-east-02a/marin/exports/grug/mochiko/<size>-sft-step<N>/hf-bf16`.
+- Forecast tables: [`forecasts_h0_mochiko_sft.csv`](forecast/forecasts_h0_mochiko_sft.csv), [`forecasts_h0_snowflake_sft.csv`](forecast/forecasts_h0_snowflake_sft.csv).
+- SFT launch, export and scoring drivers, and the launcher patch against Marin `e6582d544a`: [`mochiko_sft/`](mochiko_sft).
 
 ## Final decision
 

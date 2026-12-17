@@ -23,6 +23,8 @@ families = argv[3:-1]
 WIDTHS = {
     "Mix25": {"mix25_d512": 512, "mix25_d768": 768, "mix25_d1024": 1024, "mix25_d1536": 1536, "target": 6144},
     "Snowflake": {"snowflake_d512": 512, "snowflake_d768": 768, "snowflake_d1024": 1024, "target": 2560},
+    "Snowflake SFT": {"snowflake_d512_sft": 512, "snowflake_d768_sft": 768, "target": 2560},
+    "Mochiko SFT": {"mochiko_sft_d512": 512, "mochiko_sft_d768": 768, "mochiko_sft_d1024": 1024, "mochiko_sft_d1536": 1536, "target": 6144},
     "Mix25 SFT": {"mix25_sft_d512": 512, "mix25_sft_d768": 768, "mix25_sft_d1024": 1024, "mix25_sft_d1536": 1536, "target": 6144},
 }
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
