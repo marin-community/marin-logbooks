@@ -71,7 +71,7 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
     ;;
   speed-probe)
     uv run --no-project iris --cluster=marin job run \
-      --job-name sftscale134-speed-probe-mem90-v2 \
+      --job-name sftscale134-speed-probe-autotune-v3 \
       --target-cluster cw-rno2a \
       --priority interactive \
       --timeout 0 \
