@@ -28,7 +28,7 @@ from rolloutengine.likelihood import VllmLikelihood
 from shellbox.deployment import ShellboxConfig
 from shellbox.machine import Backend, NetworkPolicy
 from shellbox.requirements import MachineRuntimeSpec
-from taskcompendium.evaluation.spec import EpisodeAgent, PiAgent
+from taskcompendium.evaluation.spec import EpisodeAgent, MiniSweAgent, PiAgent
 from transformers import PreTrainedTokenizerBase
 from verifyit.modes.grade_judge import JudgeConnection
 
