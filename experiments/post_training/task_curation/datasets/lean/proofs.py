@@ -38,7 +38,7 @@ from typing import Any
 
 from finestore.rl.status_taxonomy import DataRestriction
 from shellbox.image import DockerBuildContext
-from shellbox.machine import CommandSemantics
+from shellbox.machine import CommandSemantics, NetworkPolicy
 from taskcompendium.convert.answers import source_defect
 from taskcompendium.convert.script_grader import grade_script, script_package
 from taskcompendium.convert.tasks import conversation_task
@@ -70,6 +70,10 @@ LEAN_GRADER_MEMORY_MB = 8192
 """``lean-verify`` loads Mathlib next to the replayed proof; it peaked near 6 GB on a small proof."""
 LEAN_GRADER_STORAGE_MB = 20480
 """The grader image unpacks to about 15 GB, more than a Daytona sandbox's default disk."""
+LEAN_KERNEL_IMAGE = (
+    "ghcr.io/marin-community/rollout-images@sha256:f6a9282ebf0b853e36a2509cc338126a6a8f843e8101eab28c4169033ff9badb"
+)
+"""Pinned Lean v4.34.1 + Mathlib + lean-verify OCI image for Shellbox local bwrap on Iris CPU."""
 LEAN_DOCKER_BASE_IMAGE = (
     "ghcr.io/marin-community/iris-task@sha256:c646ef8b571571edfc96c75fd9c8cc712ad286b61b33781070bdc29ab9f9a6ab"
 )
@@ -98,6 +102,26 @@ def lean_kernel_environment(*, working_directory: str | None = None) -> Environm
         memory_mb=LEAN_GRADER_MEMORY_MB,
         storage_mb=LEAN_GRADER_STORAGE_MB,
         working_directory=working_directory,
+    )
+
+
+def lean_local_environment(
+    *,
+    working_directory: str | None = None,
+    setup_commands: tuple[str, ...] = (),
+    environment_variables: Mapping[str, str] | None = None,
+) -> EnvironmentRequirements:
+    """Pinned OCI Lean v4.34.1 + Mathlib + kernel-replay environment for Shellbox local bwrap on Iris CPU."""
+    return EnvironmentRequirements(
+        docker_image=LEAN_KERNEL_IMAGE,
+        command_semantics=CommandSemantics.LINUX_PROCESS,
+        cpus=4,
+        memory_mb=LEAN_GRADER_MEMORY_MB,
+        storage_mb=None,
+        network=NetworkPolicy.DENY,
+        working_directory=working_directory,
+        setup_commands=setup_commands,
+        environment_variables=dict(environment_variables or {}),
     )
 
 LEADING_OPTIONS = r"(?:(?:set_option\s+\S+\s+\S+|open(?:[ \t]+(?!in\b)\S+)+)\s+in\s+)*(?:@\[[^\]]*\]\s*)*"

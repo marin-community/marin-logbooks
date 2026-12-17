@@ -263,7 +263,7 @@ def test_compiler_benchmarks_isolate_grader_files_and_bind_bash_tool(tmp_path):
     assert case.item.operation.harness == ShellAgent()
     assert case.item.episode is not None
     assert case.item.episode.network == NetworkPolicy.DENY
-    assert case.item.episode.storage_mb == 20480
+    assert case.item.episode.storage_mb is None
     assert case.item.episode.memory_mb == 8192
 
     task = case.task

@@ -45,7 +45,7 @@ from experiments.post_training.task_curation.datasets.lean.proofs import (
     LEAN_GRADER_MEMORY_MB,
     LEAN_GRADER_STORAGE_MB,
     LEAN_SCORER_TIMEOUT,
-    lean_kernel_environment,
+    lean_local_environment,
 )
 from experiments.post_training.task_curation.pipeline import CurationRecipe, HfSource, process_rows
 from experiments.post_training.task_curation.source import RlDataSource, SourceInfo, SourceOrigin
@@ -83,6 +83,15 @@ def initial_main_lean(contract: Contract) -> bytes:
     return f"{contract.prefix.rstrip()}\n\n{contract.statement.rstrip()} by\n  sorry\n".encode()
 
 
+AGENT_SETUP_COMMANDS = (
+    "mkdir -p /work /tmp/lean-shims && "
+    "printf '#!/bin/sh\\nexport LEAN_PATH=\"${LEAN_PATH:-$(cat /opt/lean/lean-path)}\"\\n"
+    "exec \"$(cat /opt/lean/lean-bin)\" \"$@\"\\n' > /tmp/lean-shims/lean && "
+    "chmod 755 /tmp/lean-shims/lean",
+)
+AGENT_ENV = {"PATH": "/tmp/lean-shims:/opt/elan/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
+
+
 def lean_workspace_task(
     row: RawRow,
     context: ConversionContext,
@@ -91,10 +100,16 @@ def lean_workspace_task(
     evidence: dict[str, Any],
 ) -> TaskSpec:
     """A shell workspace task for proving ``contract`` in ``/work/Main.lean`` with kernel-replay grading."""
-    grader_env = (context.grader_environment or lean_kernel_environment()).model_copy(
-        update={"network": NetworkPolicy.DENY}
+    grader_env = (context.grader_environment or lean_local_environment()).model_copy(
+        update={"network": NetworkPolicy.DENY, "storage_mb": None}
     )
-    agent_env = grader_env.model_copy(update={"working_directory": WORK_DIR})
+    agent_env = grader_env.model_copy(
+        update={
+            "working_directory": WORK_DIR,
+            "setup_commands": AGENT_SETUP_COMMANDS,
+            "environment_variables": {**grader_env.environment_variables, **AGENT_ENV},
+        }
+    )
     package = script_package(
         LEAN_WORKSPACE_GRADE,
         asdict(contract),

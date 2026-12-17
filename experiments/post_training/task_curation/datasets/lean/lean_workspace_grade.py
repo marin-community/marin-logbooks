@@ -5,9 +5,10 @@
 
 Runs in a separate clean grader machine where ``/tests/config.json`` holds the frozen statement contract,
 ``/tests/lean_grade.py`` holds the shared kernel-replay grader, and ``/work/Main.lean`` is the file captured
-from the solver's workspace.
+from the solver's workspace. Supports both multi-uid containers and single-uid bubblewrap (USERNS) sandboxes.
 """
 
+import errno
 import json
 import os
 import secrets
@@ -19,6 +20,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lean_grade  # noqa: E402
 
 SUBMISSION = Path("/work/Main.lean")
+
+
+def _configure_single_uid_if_needed(uid: int) -> None:
+    """Detect single-uid userns (bubblewrap) where chown/setpriv to another uid returns EINVAL."""
+    probe = lean_grade.WORK / ".uid-probe"
+    probe.mkdir(mode=0o700, exist_ok=True)
+    try:
+        os.chown(probe, uid, uid)
+    except OSError as error:
+        if error.errno not in (errno.EINVAL, errno.EPERM):
+            raise
+        # Running inside an isolated single-uid bwrap grader sandbox; keep all kernel checks intact
+        # while avoiding uid-switch syscalls that single-uid user namespaces reject.
+        lean_grade.os.chown = lambda *_args, **_kwargs: None  # type: ignore[assignment]
+        lean_grade.as_user = lambda _uid: []  # type: ignore[assignment]
+        lean_grade.stop_candidate = lambda _uid: None  # type: ignore[assignment]
+        lean_grade.apply_candidate_limits = lambda: None  # type: ignore[assignment]
+    finally:
+        probe.rmdir()
 
 
 def grade_workspace_file(contract: lean_grade.Contract, submission: Path, steps: lean_grade.GraderSteps) -> tuple[float, dict]:
@@ -50,12 +70,12 @@ def main() -> None:
     for tool in (Path(lean), lean_grade.VERIFY_BIN, lean_grade.EXPORT_BIN, lean_grade.SETPRIV, lean_grade.RM):
         if not os.access(tool, os.X_OK):
             raise lean_grade.GraderFailure(f"missing grader tool {tool}")
-    lean_grade.WORK.mkdir(mode=0o755)
+    lean_grade.WORK.mkdir(mode=0o755, exist_ok=True)
+    uid = lean_grade.CANDIDATE_UIDS[secrets.randbelow(len(lean_grade.CANDIDATE_UIDS))]
+    _configure_single_uid_if_needed(uid)
     lean_grade.close_grader_files()
     lean_grade.close_shared_directories()
-    steps = lean_grade.GraderSteps(
-        start, lean, lean_path, lean_grade.CANDIDATE_UIDS[secrets.randbelow(len(lean_grade.CANDIDATE_UIDS))]
-    )
+    steps = lean_grade.GraderSteps(start, lean, lean_path, uid)
     lean_grade.check_candidate_uid(steps)
     reward, details = grade_workspace_file(contract, SUBMISSION, steps)
     if steps.remaining() <= 0:

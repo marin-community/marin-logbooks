@@ -222,6 +222,16 @@ class DatasetEvaluator:
                 f"{self.model.serve.max_model_len}"
             )
         secrets.update({name: env_vars[name] for name in config.deployment.credentials()})
+        local_heavy = (
+            Backend.LOCAL in config.deployment.order
+            and self.settings.task_machine is not None
+            and (self.settings.task_machine.memory_mb or 0) >= 4096
+        )
+        worker_resources = (
+            ResourceSpec(cpu=32, memory="160g", disk="200g")
+            if local_heavy
+            else ResourceSpec(cpu=8, memory="12g", disk="64g")
+        )
         job = iris_ctx().client.submit(
             entrypoint=Entrypoint.from_callable(
                 run_worker,
@@ -232,7 +242,7 @@ class DatasetEvaluator:
                 max_infra_failure_fraction=self.max_infra_failure_fraction,
             ),
             name=f"curated-eval-{uuid.uuid4().hex[:8]}",
-            resources=ResourceSpec(cpu=8, memory="12g", disk="64g"),
+            resources=worker_resources,
             environment=EnvironmentSpec(
                 setup_scripts=(worker_setup_script(config),),
                 secrets=secrets,

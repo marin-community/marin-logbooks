@@ -527,7 +527,7 @@ COMPILER_AGENT = AgentEpisode(
 COMPILER_EPISODE_INPUTS = EpisodeInputs(
     cpus=4,
     memory_mb=LEAN_GRADER_MEMORY_MB,
-    storage_mb=LEAN_GRADER_STORAGE_MB,
+    storage_mb=None,
     network=NetworkPolicy.DENY,
 )
 COMPILER_PROTOCOLS = {
