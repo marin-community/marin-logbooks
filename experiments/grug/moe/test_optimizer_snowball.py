@@ -12,7 +12,7 @@ from haliax import Axis
 from jax.sharding import AxisType, Mesh
 from levanter.models.snowball import SnowballConfig, SnowballLMHeadModel
 
-from experiments.grug.moe.optimizer import GrugMoeMuonHConfig
+from experiments.grug.moe.optimizer import GrugMoeMuonHConfig, ParameterGrouping
 
 
 def _tiny_snowball() -> tuple[SnowballLMHeadModel, Mesh]:
@@ -109,3 +109,58 @@ def test_grug_moe_muonh_special_token_lr_multiplier_scales_only_selected_ids() -
         np.asarray(scaled_updates.transformer.blocks[0].mlp.router),
         np.asarray(base_updates.transformer.blocks[0].mlp.router),
     )
+
+
+def test_grug_moe_muonh_exp1_historical_grouping_routes_experts_to_adam_and_block_norms_to_muonh() -> None:
+    model, mesh = _tiny_snowball()
+    cfg = GrugMoeMuonHConfig(
+        learning_rate=5e-5,
+        adam_lr=5e-5,
+        momentum=0.95,
+        nesterov=True,
+        backend_steps=5,
+        beta1=0.9062,
+        beta2=0.95,
+        epsilon=3.8339433005718795e-15,
+        muon_epsilon=1e-8,
+        weight_decay=0.0,
+        max_grad_norm=None,
+        coefficient_type="quintic",
+        use_syrk=False,
+        lr_schedule="constant",
+        warmup=0.0,
+        min_lr_ratio=1.0,
+        parameter_grouping=ParameterGrouping.EXP1_HISTORICAL,
+    )
+    mask = cfg.create_mask(model)
+    assert mask.transformer.blocks[0].mlp.expert_mlp.w_gate == "adam"
+    assert mask.transformer.blocks[0].mlp.expert_mlp.w_up == "adam"
+    assert mask.transformer.blocks[0].mlp.expert_mlp.w_down == "adam"
+    assert mask.transformer.blocks[0].rms_attn.weight == "muonh"
+    assert mask.transformer.blocks[0].rms_mlp.weight == "muonh"
+    assert mask.transformer.embed_norm.weight == "adam"
+    assert mask.transformer.final_norm.weight == "adam"
+    assert mask.transformer.blocks[0].attn.w_q == "muonh"
+    assert mask.transformer.blocks[0].shared.w_gate == "muonh"
+    assert mask.transformer.output_proj == "adamh"
+
+    with jax.set_mesh(mesh):
+        leaves, treedef = jax.tree.flatten(model)
+        keys = jax.random.split(jax.random.key(1), len(leaves))
+        grads = jax.tree.unflatten(
+            treedef,
+            [jax.random.normal(k, x.shape, dtype=jnp.float32) * 1e-3 for k, x in zip(keys, leaves, strict=True)],
+        )
+        tx = cfg.build(50)
+        updates, _ = tx.update(grads, tx.init(model), model, obj_fn=lambda _: jnp.array(0.0))
+    # Verify 1-D block RMSNorm weight gets a finite hyperball tangent update (non-zero, bounded by lr).
+    rms_w = np.asarray(model.transformer.blocks[0].rms_attn.weight, dtype=np.float32)
+    rms_u = np.asarray(updates.transformer.blocks[0].rms_attn.weight, dtype=np.float32)
+    assert np.all(np.isfinite(rms_u))
+    rms_ratio = float(np.linalg.norm(rms_u) / np.linalg.norm(rms_w))
+    assert 1e-5 < rms_ratio <= 5.5e-5
+    # Verify expert_mlp gets Adam (~5e-3 relative step on ~0.01-std weights) vs MuonH (~5e-5).
+    exp_w = np.asarray(model.transformer.blocks[0].mlp.expert_mlp.w_gate, dtype=np.float32)
+    exp_u = np.asarray(updates.transformer.blocks[0].mlp.expert_mlp.w_gate, dtype=np.float32)
+    exp_ratio = float(np.linalg.norm(exp_u) / np.linalg.norm(exp_w))
+    assert exp_ratio > 1e-3

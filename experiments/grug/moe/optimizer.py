@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 import jax
 import jax.numpy as jnp
@@ -79,7 +80,7 @@ def _scale_invariant_hyperball_updates(params, direction_updates, learning_rate:
         # rate, not only at zero.
         param_f32 = param.astype(jnp.float32)
         update_f32 = update.astype(jnp.float32)
-        if param.ndim == 2:
+        if param.ndim <= 2:
             param_norm = jnp.linalg.norm(param_f32)
             update_norm = jnp.linalg.norm(update_f32)
             new_param = param_f32 - learning_rate * update_f32 * param_norm / jnp.maximum(update_norm, 1e-10)
@@ -223,6 +224,13 @@ class GrugMoeAdamHConfig(OptimizerConfig):
         return jax.tree.map(mask_fn, params, paths)
 
 
+class ParameterGrouping(StrEnum):
+    """Parameter-to-optimizer routing policy for GrugMoeMuonHConfig."""
+
+    DEFAULT = "default"
+    EXP1_HISTORICAL = "exp1_historical"
+
+
 @OptimizerConfig.register_subclass("grug_moe_muonh_v1")
 @dataclass(frozen=True)
 class GrugMoeMuonHConfig(OptimizerConfig):
@@ -257,6 +265,7 @@ class GrugMoeMuonHConfig(OptimizerConfig):
     global_grad_norm: float | None = None
     special_token_ids: tuple[int, ...] = ()
     special_token_lr_multiplier: float = 1.0
+    parameter_grouping: ParameterGrouping = ParameterGrouping.DEFAULT
 
     def __post_init__(self):
         if self.global_grad_norm is not None and self.max_grad_norm is not None:
@@ -406,6 +415,18 @@ class GrugMoeMuonHConfig(OptimizerConfig):
             # GatedNorms route to muonh (NS + Frobenius hyperball), same as matrices.
             if "gated_norm" in path_lower:
                 return "muonh"
+            if self.parameter_grouping == ParameterGrouping.EXP1_HISTORICAL:
+                # Match the historical stacked-layer Exp1 mask on unstacked SnowballLMHeadModel:
+                # expert banks (4-D when stacked) go to adam; block RMSNorm weights (2-D when stacked) go to muonh.
+                if "expert_mlp" in path_lower:
+                    return "adam"
+                if "rms_attn" in path_lower or "rms_mlp" in path_lower:
+                    return "muonh"
+                if path_lower.endswith(".weight"):
+                    return "adam"
+                if hasattr(param, "ndim") and param.ndim in (2, 3):
+                    return "muonh"
+                return "adam"
             if path_lower.endswith(".weight"):
                 return "adam"
             if hasattr(param, "ndim") and param.ndim in (2, 3, 4):
@@ -418,5 +439,6 @@ class GrugMoeMuonHConfig(OptimizerConfig):
 __all__ = [
     "GrugMoeAdamHConfig",
     "GrugMoeMuonHConfig",
+    "ParameterGrouping",
     "scale_with_grug_muonh",
 ]

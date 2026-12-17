@@ -19,7 +19,7 @@ from marin.execution.lazy import OUT, ArtifactStep, apply
 from rigging.filesystem.storage_path import StoragePath
 from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 
-from experiments.grug.moe.optimizer import GrugMoeMuonHConfig
+from experiments.grug.moe.optimizer import GrugMoeMuonHConfig, ParameterGrouping
 from experiments.post_training.sft_mixes import SERIALIZED_CHAT_FORMAT, SFT_MIX_TOKENIZER, V10_1, V10_1_SEQUENCES
 from experiments.sft.launcher import DatasetSpec, HFModel, PreparedData, SFTPreset, SFTSpec, main
 
@@ -266,9 +266,9 @@ _PHASE1_N10000_REPRO_DATA = ArtifactStep.adopt(
 PHASE1_N10000_REPRO_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/phase1-n10000-repro",
-    version="2026.12.16.4",
+    version="2026.12.16.5",
     model=_SNOWBALL_1005_MODEL,
-    optimizer=_EXP1_MUONH,
+    optimizer=replace(_EXP1_MUONH, parameter_grouping=ParameterGrouping.EXP1_HISTORICAL),
     prepared_data=PreparedData(_PHASE1_N10000_REPRO_DATA, "data.json", SFT_MIX_TOKENIZER),
     mesh=snowball_local_expert_mesh(PACKED_SNOWBALL_NODES),
     num_train_steps=50,
