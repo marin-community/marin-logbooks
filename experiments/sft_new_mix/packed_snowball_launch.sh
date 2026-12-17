@@ -111,6 +111,7 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
         --egress-allow app.daytona.io \
         --egress-allow '*.app.daytona.io' \
         --egress-allow s3.us-east-1.amazonaws.com:443 \
+        --enable-extra-resources \
         --cpu 4 --memory 8GB --disk 16GB --extra cpu \
         --no-wait \
         -- uv run python -m experiments.sft_new_mix.phase1_evals.eval_v9 --eval "$eval_name"
