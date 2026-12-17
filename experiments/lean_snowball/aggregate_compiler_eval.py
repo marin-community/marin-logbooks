@@ -61,8 +61,8 @@ def _classify_failure(grading: dict, stop_reason: str | None) -> str:
 
 
 def _discover_archives(prefix: str, run_id: str) -> list[str]:
-    base = StoragePath(prefix)
-    archives = [str(p.parent) for p in base.glob(f"{run_id}-*/results/archive.json")]
+    pattern = StoragePath(f"{prefix.rstrip('/')}/{run_id}-*/results/archive.json")
+    archives = [str(StoragePath(p).parent) for p in pattern.glob()]
     return sorted(archives)
 
 
