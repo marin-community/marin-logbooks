@@ -5,12 +5,16 @@
 
 import math
 
+import haliax as hax
 import jax
 import jax.numpy as jnp
 import numpy as np
 from haliax import Axis
 from jax.sharding import AxisType, Mesh
+from levanter.models.lm_model import LmExample
 from levanter.models.snowball import SnowballConfig, SnowballLMHeadModel
+from levanter.trainer import Trainer, TrainerConfig
+from levanter.utils.mesh import MeshConfig
 
 from experiments.grug.moe.optimizer import GrugMoeMuonHConfig, ParameterGrouping
 
@@ -164,3 +168,108 @@ def test_grug_moe_muonh_exp1_historical_grouping_routes_experts_to_adam_and_bloc
     exp_u = np.asarray(updates.transformer.blocks[0].mlp.expert_mlp.w_gate, dtype=np.float32)
     exp_ratio = float(np.linalg.norm(exp_u) / np.linalg.norm(exp_w))
     assert exp_ratio > 1e-3
+
+
+def test_trainer_offload_opt_state_matches_device_updates_exactly() -> None:
+    """Offloading opt_state to pinned_host preserves bit-exact losses, weights, and opt_state across steps."""
+    cfg = SnowballConfig(
+        num_layers=2,
+        hidden_dim=32,
+        intermediate_dim=16,
+        shared_expert_intermediate_dim=32,
+        num_experts=4,
+        num_experts_per_token=2,
+        num_heads=2,
+        num_kv_heads=1,
+        head_dim=16,
+        vocab_size=64,
+        max_seq_len=16,
+        sliding_window=8,
+        moe_implementation="scatter",
+        moe_capacity_factor=None,
+    )
+    opt_cfg = GrugMoeMuonHConfig(
+        learning_rate=5e-5,
+        adam_lr=5e-5,
+        momentum=0.95,
+        nesterov=True,
+        backend_steps=5,
+        beta1=0.9062,
+        beta2=0.95,
+        epsilon=3.8339433005718795e-15,
+        muon_epsilon=1e-8,
+        weight_decay=0.0,
+        max_grad_norm=None,
+        coefficient_type="quintic",
+        use_syrk=False,
+        lr_schedule="constant",
+        warmup=0.0,
+        min_lr_ratio=1.0,
+        parameter_grouping=ParameterGrouping.EXP1_HISTORICAL,
+    )
+    mesh_cfg = MeshConfig(
+        axes={"context": 1, "replica": 1, "model": 1, "expert": 1, "data": 1},
+        dcn_axes={"replica_dcn": 1},
+        compute_mapping={"batch": ["replica_dcn", "data", "expert"], "position": "context", "vocab": "model"},
+    )
+
+    def loss_fn(model: SnowballLMHeadModel, example: LmExample, *, key=None):
+        return model.next_token_loss_and_metrics(example, key=key, logsumexp_weight=1e-4)
+
+    def run_steps(offload: bool):
+        tcfg = TrainerConfig(
+            id=f"test-offload-{offload}",
+            train_batch_size=2,
+            num_train_steps=3,
+            use_explicit_mesh_axes=True,
+            offload_opt_state=offload,
+            mesh=mesh_cfg,
+            tracker=(),
+            load_checkpoint=False,
+            require_accelerator=False,
+        )
+        tx = opt_cfg.build(3)
+        with Trainer(tcfg, tx, loss_fn, add_default_hooks=False) as trainer:
+            model = SnowballLMHeadModel.init(Axis("vocab", 64), cfg, key=jax.random.key(0))
+            state = trainer.initial_state(jax.random.key(1), model=model)
+            if offload:
+                assert all(
+                    leaf.sharding.memory_kind == "pinned_host"
+                    for leaf in jax.tree.leaves(state.opt_state)
+                    if isinstance(leaf, jax.Array)
+                )
+            losses = []
+            Batch, Pos = Axis("batch", 2), Axis("position", 16)
+            for i in range(3):
+                tokens = hax.shard(
+                    hax.named(
+                        jax.random.randint(jax.random.key(10 + i), (2, 16), 0, 64, dtype=jnp.int32),
+                        (Batch, Pos),
+                    )
+                )
+                ex = LmExample(tokens=tokens, loss_weight=None)
+                info = trainer.train_step(state, ex)
+                state = info.state
+                losses.append(float(info.loss))
+            if offload:
+                assert all(
+                    leaf.sharding.memory_kind == "pinned_host"
+                    for leaf in jax.tree.leaves(state.opt_state)
+                    if isinstance(leaf, jax.Array)
+                )
+                assert all(
+                    leaf.sharding.memory_kind == "device"
+                    for leaf in jax.tree.leaves(state.model)
+                    if isinstance(leaf, jax.Array)
+                )
+            model_arrays = [np.asarray(x) for x in jax.tree.leaves(state.model) if isinstance(x, jax.Array)]
+            opt_arrays = [np.asarray(x) for x in jax.tree.leaves(state.opt_state) if isinstance(x, jax.Array)]
+            return losses, model_arrays, opt_arrays
+
+    dev_losses, dev_model, dev_opt = run_steps(False)
+    off_losses, off_model, off_opt = run_steps(True)
+    assert dev_losses == off_losses
+    for a, b in zip(dev_model, off_model, strict=True):
+        np.testing.assert_array_equal(a, b)
+    for a, b in zip(dev_opt, off_opt, strict=True):
+        np.testing.assert_array_equal(a, b)

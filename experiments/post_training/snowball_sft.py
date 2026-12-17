@@ -233,18 +233,20 @@ _PACKED_XLA_FLAGS = (
     "--xla_gpu_shard_autotuning=false",
     "--xla_gpu_autotune_level=0",
     "--xla_gpu_enable_command_buffer=",
+    "--xla_gpu_enable_host_memory_offloading=true",
     "--xla_gpu_executable_terminate_timeout=300",
 )
 PACKED_SNOWBALL_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/packed-snowball-262k-16node",
-    version="2026.12.16.8",
+    version="2026.12.16.9",
     model=_SNOWBALL_1005_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PACKED_SNOWBALL_DATA, "data.json", SFT_MIX_TOKENIZER),
     mesh=snowball_local_expert_mesh(PACKED_SNOWBALL_NODES),
     num_train_steps=655,
     z_loss_weight=1e-4,
+    offload_opt_state=True,
     xla_flags=_PACKED_XLA_FLAGS,
 )
 PACKED_SNOWBALL_262K_16NODE = SFTPreset("packed-snowball-262k-16node", PACKED_SNOWBALL_SPEC, PACKED_SNOWBALL_RESOURCES)
@@ -253,7 +255,7 @@ PACKED_SNOWBALL_262K_16NODE_SMOKE = SFTPreset(
     replace(
         PACKED_SNOWBALL_SPEC,
         name="checkpoints/snowball/packed-snowball-262k-16node-smoke",
-        num_train_steps=3,
+        num_train_steps=4,
     ),
     PACKED_SNOWBALL_RESOURCES,
 )

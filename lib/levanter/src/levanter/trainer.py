@@ -9,7 +9,7 @@ import os
 import sys
 import typing
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property, partial
 from pathlib import Path
 from typing import (
@@ -39,10 +39,11 @@ import numpy as np
 from draccus import field
 from haliax import Axis
 from haliax.partitioning import ResourceMapping, named_jit
+from haliax.tree_util import hashable_combine, hashable_partition
 from haliax.quantization import QuantizationConfig
 from haliax.types import Scalar
 from jax.experimental import multihost_utils
-from jax.sharding import AxisType, Mesh
+from jax.sharding import AxisType, Mesh, NamedSharding, PartitionSpec as P
 from jax.tree_util import register_dataclass
 from jaxtyping import PRNGKeyArray, PyTree
 from optax import GradientTransformation
@@ -196,6 +197,54 @@ class TrainerHooks:
             return decorator
         else:
             return decorator(fn)
+
+
+def _move_tree_to_memory_kind(tree: Any, memory_kind: str) -> Any:
+    """Move JAX array leaves in ``tree`` to ``memory_kind`` both inside and outside JIT."""
+
+    def _move(leaf):
+        if not isinstance(leaf, jax.Array):
+            return leaf
+        if isinstance(leaf, jax.core.Tracer):
+            sharding = jax.typeof(leaf).sharding
+            if not isinstance(sharding, NamedSharding) or not sharding.mesh.axis_names:
+                if jax.sharding.get_abstract_mesh().empty:
+                    return leaf
+                leaf = jax.sharding.reshard(leaf, P())
+                sharding = jax.typeof(leaf).sharding
+        else:
+            sharding = getattr(leaf, "sharding", None)
+            if not isinstance(sharding, NamedSharding) or not sharding.mesh.axis_names:
+                mesh = jax.sharding.get_concrete_mesh()
+                if mesh.empty:
+                    return leaf
+                sharding = NamedSharding(mesh, P())
+        if sharding.memory_kind == memory_kind:
+            return leaf
+        return jax.device_put(leaf, sharding.with_memory_kind(memory_kind))
+
+    return jax.tree.map(_move, tree)
+
+
+def _offload_train_step_jit(fn: Callable, axis_mapping: ResourceMapping):
+    """JIT wrapper for ``_train_step`` that preserves ``pinned_host`` output memory kinds and donates ``state``."""
+
+    @functools.partial(jax.jit, donate_argnums=(0,), static_argnums=(2,))
+    def _compiled(dyn_state, dyn_rest, static):
+        state, batch, batch_kwargs = hashable_combine((dyn_state, dyn_rest[0], dyn_rest[1]), static)
+        with hax.axis_mapping(axis_mapping):
+            return fn(state, batch, batch_kwargs)
+
+    class _Runner:
+        def __call__(self, state, batch, batch_kwargs):
+            dyn, static = hashable_partition((state, batch, batch_kwargs), eqx.is_array)
+            return _compiled(dyn[0], (dyn[1], dyn[2]), static)
+
+        def lower(self, state, batch, batch_kwargs):
+            dyn, static = hashable_partition((state, batch, batch_kwargs), eqx.is_array)
+            return _compiled.lower(dyn[0], (dyn[1], dyn[2]), static)
+
+    return _Runner()
 
 
 def _unify_model_and_model_init(model: Optional[M], model_init: Optional[Callable[[], M]]) -> Callable[[], M]:
@@ -490,6 +539,8 @@ class Trainer:
                 quantization=self.config.quantization,
                 model_averaging=self.config.model_averaging,
             )
+            if self.config.offload_opt_state:
+                state = replace(state, opt_state=_move_tree_to_memory_kind(state.opt_state, "pinned_host"))
             return state
 
         if model is not None and not load_checkpoint:
@@ -509,6 +560,9 @@ class Trainer:
             do_load=load_checkpoint,
             allow_partial=self.config.allow_partial_checkpoint,
         )(model_init, training_key)
+
+        if self.config.offload_opt_state:
+            state = replace(state, opt_state=_move_tree_to_memory_kind(state.opt_state, "pinned_host"))
 
         return state
 
@@ -745,6 +799,8 @@ class Trainer:
 
     @cached_property
     def _jit_train_step_fn(self):
+        if self.config.offload_opt_state:
+            return _offload_train_step_jit(self._train_step, self.parameter_axis_mapping)
         return named_jit(
             self._train_step,
             axis_resources=self.parameter_axis_mapping,
@@ -754,6 +810,10 @@ class Trainer:
 
     @cached_property
     def _jit_train_step_fn_no_hook(self):
+        if self.config.offload_opt_state:
+            return _offload_train_step_jit(
+                functools.partial(self._train_step, _no_hooks=True), self.parameter_axis_mapping
+            )
         return named_jit(
             functools.partial(self._train_step, _no_hooks=True),
             axis_resources=self.parameter_axis_mapping,
@@ -780,8 +840,13 @@ class Trainer:
                 loss_for_opt, _metrics = result
                 return loss_for_opt.scalar()
 
+        if self.config.offload_opt_state:
+            state = replace(state, opt_state=_move_tree_to_memory_kind(state.opt_state, "device"))
+
         new_state, updates = state.take_step(grads, obj_fun=obj_fun, loss=loss, key=new_key)
         new_state = hax.shard(new_state, self.parameter_axis_mapping)
+        if self.config.offload_opt_state:
+            new_state = replace(new_state, opt_state=_move_tree_to_memory_kind(new_state.opt_state, "pinned_host"))
 
         hook_infos = None
         if not _no_hooks:
@@ -924,6 +989,8 @@ class TrainerConfig:
     This is required for code paths that call `jax.sharding.reshard(..., PartitionSpec(...))`,
     because JAX disallows using named `PartitionSpec`s under `AxisType.Auto`/`AxisType.Manual` meshes.
     """
+    offload_opt_state: bool = False
+    """If True, keep optimizer state in ``pinned_host`` RAM between optimizer updates."""
 
     @property
     def precision_policy(self) -> jmp.Policy:

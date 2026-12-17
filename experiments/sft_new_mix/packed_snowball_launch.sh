@@ -53,9 +53,9 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
          uv run python -m experiments.post_training.snowball_sft \
          --preset phase1-n10000-repro --run
     ;;
-  smoke-v2)
+  smoke-v3)
     uv run --no-project iris --cluster=marin job run \
-      --job-name sftscale134-packed-smoke-v2 \
+      --job-name sftscale134-packed-smoke-v3 \
       --target-cluster cw-rno2a \
       --priority interactive \
       --timeout 0 \
@@ -65,6 +65,7 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
       --cpu 4 --memory 16GB \
       --no-wait \
       -- env MARIN_PREFIX=s3://marin-rno2a/marin \
+         XLA_PJRT_GPU_HOST_MEMORY_LIMIT_GB=192 \
          uv run python -m experiments.post_training.snowball_sft \
          --preset packed-snowball-262k-16node-smoke --run
     ;;
