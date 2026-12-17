@@ -12,6 +12,7 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
 EVALS_EOS_ROOT = "s3://marin-rno2a/marin/experiments/sftscale134/evals-eos-v1"
+EVALS_TB2_FULL_ROOT = "s3://marin-rno2a/marin/experiments/sftscale134/evals-tb2-full-eos-v1"
 EVALS_ORIG_ROOT = "s3://marin-rno2a/marin/experiments/sftscale134/evals"
 DOSES = (1000, 3162, 10000, 31623, 94334)
 BENCHMARKS = ("swe100", "tb2", "bfcl", "aime")
@@ -152,7 +153,8 @@ def main() -> None:
         return
     configure_coreweave_s3()
     eos_report = audit_root(EVALS_EOS_ROOT)
-    print(json.dumps(eos_report, indent=2), flush=True)
+    tb2_report = audit_root(EVALS_TB2_FULL_ROOT)
+    print(json.dumps({"evals_eos_v1": eos_report, "evals_tb2_full_eos_v1": tb2_report}, indent=2), flush=True)
 
 
 if __name__ == "__main__":
