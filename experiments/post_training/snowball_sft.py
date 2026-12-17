@@ -7,10 +7,12 @@ import hashlib
 import json
 import math
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 
 import yaml
 from fray.types import ResourceConfig
+from levanter.checkpoint import CheckpointerConfig
 from levanter.models.snowball import SnowballConfig
 from levanter.optim.config import AdamConfig
 from levanter.utils.mesh import MeshConfig
@@ -233,20 +235,19 @@ _PACKED_XLA_FLAGS = (
     "--xla_gpu_shard_autotuning=false",
     "--xla_gpu_autotune_level=0",
     "--xla_gpu_enable_command_buffer=",
-    "--xla_gpu_enable_host_memory_offloading=true",
     "--xla_gpu_executable_terminate_timeout=300",
 )
 PACKED_SNOWBALL_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/packed-snowball-262k-16node",
-    version="2026.12.16.9",
+    version="2026.12.16.10",
     model=_SNOWBALL_1005_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PACKED_SNOWBALL_DATA, "data.json", SFT_MIX_TOKENIZER),
     mesh=snowball_local_expert_mesh(PACKED_SNOWBALL_NODES),
     num_train_steps=655,
     z_loss_weight=1e-4,
-    offload_opt_state=True,
+    offload_opt_state=False,
     xla_flags=_PACKED_XLA_FLAGS,
 )
 PACKED_SNOWBALL_262K_16NODE = SFTPreset("packed-snowball-262k-16node", PACKED_SNOWBALL_SPEC, PACKED_SNOWBALL_RESOURCES)
@@ -256,6 +257,24 @@ PACKED_SNOWBALL_262K_16NODE_SMOKE = SFTPreset(
         PACKED_SNOWBALL_SPEC,
         name="checkpoints/snowball/packed-snowball-262k-16node-smoke",
         num_train_steps=4,
+    ),
+    PACKED_SNOWBALL_RESOURCES,
+)
+PACKED_SNOWBALL_SPEED_PROBE = SFTPreset(
+    "packed-snowball-speed-probe",
+    replace(
+        PACKED_SNOWBALL_SPEC,
+        name="checkpoints/snowball/packed-snowball-speed-probe",
+        version="2026.12.17.1",
+        num_train_steps=4,
+        per_device_parallelism=2,
+        checkpointer=CheckpointerConfig(save_interval=timedelta(hours=24), keep=None, keep_last_temporary_checkpoints=0),
+        xla_flags=(
+            *_PACKED_XLA_FLAGS,
+            "--xla_gpu_enable_latency_hiding_scheduler=true",
+            "--xla_gpu_experimental_parallel_collective_overlap_limit=4",
+            "--xla_gpu_memory_limit_slop_factor=85",
+        ),
     ),
     PACKED_SNOWBALL_RESOURCES,
 )
@@ -287,6 +306,7 @@ SNOWBALL_SFT = (
     VLLM_PARITY_32K_4NODE,
     PACKED_SNOWBALL_262K_16NODE,
     PACKED_SNOWBALL_262K_16NODE_SMOKE,
+    PACKED_SNOWBALL_SPEED_PROBE,
     PHASE1_N10000_REPRO,
 )
 

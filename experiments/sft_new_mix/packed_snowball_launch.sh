@@ -69,6 +69,21 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
          uv run python -m experiments.post_training.snowball_sft \
          --preset packed-snowball-262k-16node-smoke --run
     ;;
+  speed-probe)
+    uv run --no-project iris --cluster=marin job run \
+      --job-name sftscale134-speed-probe-pdp2-v1 \
+      --target-cluster cw-rno2a \
+      --priority interactive \
+      --timeout 0 \
+      --secret-behavior isolate \
+      --secret-ref secret/tasks/users/me/wandb \
+      --enable-extra-resources \
+      --cpu 4 --memory 16GB \
+      --no-wait \
+      -- env MARIN_PREFIX=s3://marin-rno2a/marin \
+         uv run python -m experiments.post_training.snowball_sft \
+         --preset packed-snowball-speed-probe --run
+    ;;
   packed-snowball)
     uv run --no-project iris --cluster=marin job run \
       --job-name sftscale134-packed-train-v1 \
