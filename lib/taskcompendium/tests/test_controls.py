@@ -47,7 +47,13 @@ from taskcompendium.models import (
     VerifierArtifact,
     VerifierCommand,
 )
-from taskcompendium.pipeline.controls import answer_reply, control_machine_spec, reference_reply, run_controls
+from taskcompendium.pipeline.controls import (
+    answer_reply,
+    control_machine_spec,
+    controls_identity,
+    reference_reply,
+    run_controls,
+)
 from taskcompendium.pipeline.models import CheckStatus, Controls, OracleCommand, RawRow, Reply, WorkspaceFiles
 from taskcompendium.runtime.resources import inline_resource
 
@@ -530,3 +536,12 @@ def test_controls_run_a_task_that_needs_network_only_for_setup_and_refuse_one_th
     setup_only = EnvironmentRequirements(**image, network=NetworkPolicy.ALLOW, offline_after_setup=True)
     spec = control_machine_spec(setup_only, 4096)
     assert spec.offline_after_setup and spec.network is NetworkPolicy.ALLOW
+
+
+def test_control_disk_size_reaches_image_machine_spec_and_keys_only_sources_that_set_it():
+    image = EnvironmentRequirements(docker_image="fixture@sha256:" + "a" * 64, command_semantics=CommandSemantics.LINUX_PROCESS)
+    assert control_machine_spec(image, 8192, 20480).storage_mb == 20480
+    explicit = image.model_copy(update={"storage_mb": 32768})
+    assert control_machine_spec(explicit, 8192, 20480).storage_mb == 32768
+    assert "storage_mb" not in controls_identity(Controls())
+    assert controls_identity(Controls(storage_mb=20480))["storage_mb"] == 20480

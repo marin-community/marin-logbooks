@@ -129,6 +129,8 @@ class Controls:
     negative: Callable[[TaskSpec], ControlSubmission | None] | None = None
     memory_mb: int = 512
     """Memory requested for image and simulated controls. Native package controls use the worker's limits."""
+    storage_mb: int | None = None
+    """Disk size requested for image controls when the task's environment leaves it unset."""
     negative_reward: Callable[[TaskSpec], float] | None = None
 
 
