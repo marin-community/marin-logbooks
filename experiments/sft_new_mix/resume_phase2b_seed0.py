@@ -39,18 +39,23 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--job-name", default="sftscale134-phase2b-eval-seed0-v4")
     parser.add_argument("--priority", choices=("batch", "interactive"), default="batch")
+    parser.add_argument("--revision", default=SEED0_REVISION)
     parser.add_argument("--tree-hash", default=SEED0_TREE_HASH)
+    parser.add_argument("--size", type=int, default=None)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
     provenance = replace(
         launch_provenance(),
         tree_hash=args.tree_hash,
-        base_commit=SEED0_REVISION[:10],
+        base_commit=args.revision[:10],
         dirty=False,
     )
     if args.dry_run:
-        print(f"DRY RUN {args.job_name} rev={SEED0_REVISION} tree={args.tree_hash} priority={args.priority}")
+        print(
+            f"DRY RUN {args.job_name} rev={args.revision} tree={args.tree_hash} "
+            f"size={args.size} priority={args.priority}"
+        )
         return
 
     with connect_controller(cluster_name="marin") as endpoint:
@@ -64,12 +69,13 @@ def main() -> None:
                 secret_behavior=SecretBehavior.ISOLATE,
                 setup_scripts=[],
                 env_vars={
-                    "MARIN_GIT_SHA": SEED0_REVISION,
+                    "MARIN_GIT_SHA": args.revision,
                     LAUNCH_PROVENANCE_ENV: provenance.to_json(),
                     "MARIN_PREFIX": ROOT,
                     "MARIN_TEMP_PREFIX": "s3://marin-rno2a/tmp",
                     "PHASE2B_ARM": "sft",
                     "PHASE2B_SEED": "0",
+                    **({"PHASE2B_SIZE": str(args.size)} if args.size is not None else {}),
                     "PYTHONPATH": ".",
                 },
             ),
@@ -93,9 +99,13 @@ def main() -> None:
             tags=job_pb2.JobTags(
                 category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"
             ),
-            description="Resume Phase 2b sft seed 0 (126/800 remaining trials, keeping 674 finished trials)",
+            description=(
+                f"Evaluate Phase 2b sft n{args.size} seed 0 (SWE-100, 8 attempts)"
+                if args.size is not None
+                else "Resume Phase 2b sft seed 0 (126/800 remaining trials, keeping 674 finished trials)"
+            ),
         )
-        print(f"{job.job_id} {SEED0_REVISION}", flush=True)
+        print(f"{job.job_id} {args.revision}", flush=True)
 
 
 if __name__ == "__main__":
