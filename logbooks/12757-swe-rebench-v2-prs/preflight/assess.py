@@ -253,6 +253,32 @@ def forecast(rows):
     )
 
 
+def time_limit_sensitivity(rows, minutes):
+    """Estimate a shorter control deadline retrospectively, skipping base runs after reference timeouts."""
+    limit = minutes * 60
+    observed = sum(r["seconds"] for r in rows)
+    estimate = 0
+    lost = affected = 0
+    for r in rows:
+        ref = r["ref_elapsed"] or 0
+        base = r["base_elapsed"] or 0
+        # Keep any previous transient attempts fully charged.
+        estimate += r["seconds"] - ref - base
+        estimate += min(ref, limit)
+        if ref <= limit:
+            estimate += min(base, limit)
+        if max(ref, base) > limit:
+            affected += 1
+            lost += r["result"] == "qualified"
+    return dict(
+        minutes=minutes,
+        affected=affected,
+        lost=lost,
+        saved_hours=round((observed - estimate) / 3600, 3),
+        saved_pct=round(100 * (observed - estimate) / observed, 1),
+    )
+
+
 def write_table(name, rows):
     destination = ROOT / name
     tmp = destination.with_suffix(".part")
@@ -295,6 +321,8 @@ def summarize_run(rows, receipts, plan, progress):
         s["reasons"] = dict(Counter(r["reason"] for r in group))
         s["exit_nonzero_with_credit"] = sum(r["ref_reward"] == 1 and r["ref_exit"] not in (None, 0) for r in group)
         s["exit_without_parsed_failure"] = sum(r["hint"] == "nonzero without parsed failure" for r in group)
+        if not s["pending"] and s["hours"]:
+            s["deadlines"] = [time_limit_sensitivity(group, minutes) for minutes in (5, 10, 15, 20)]
         by_arm[label] = s
     by_runtime = {k: summarize([r for r in rows if r["runtime"] == k]) for k in sorted({r["runtime"] for r in rows})}
     files = [p for p in (ROOT / "attempts").glob("*/*/*") if p.is_file()]

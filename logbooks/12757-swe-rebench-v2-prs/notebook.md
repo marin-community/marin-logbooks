@@ -218,3 +218,11 @@ The source checkpoint follows dispatch. The two controller sessions began at 20:
 ### December 17, 2026 · Grader timeout and recovery
 
 A timeout during grading on SourceCred #1676 also raised a process cleanup warning. The controller stopped admitting work and let existing controls finish. The provider reported both this sandbox and the timed-out Marp #359 sandbox absent on direct lookup. Nine other sandboxes matched running controls. [Recovery](preflight/batch.py) requires the run inventory to empty and verifies deletion by ID for the timeout with a cleanup warning. [Accounting](preflight/schedule.py) retains the original warning and the remaining reservation. Neither timed-out control gets a second attempt.
+
+### December 17, 2026 · Fresh execution yield and scale estimate
+
+**24 of 100 random PRs qualified** on the shared runner. Of the 44 that produced the expected pair of rewards, 19 lacked sufficient evidence on unchanged code and one introduced new failures. Requiring a clean reference command would retain 18. The [stage counts, timings and runtime coverage](preflight/results.md) include a separate 14 qualifying tasks in 113 targeted probes. The preflight used no solver and changed no catalog entries.
+
+The third controller session resumed at 21:35 UTC using [the recovery checkpoint](https://github.com/marin-community/marin-logbooks/commit/366f86f5db07ca8d130596712278673ad7f576bc). It recovered 251 receipts and retained the unused part of the reservation for the cleanup warning. Final inventory at 21:55 UTC was empty. The run counted 15.34 of its 100 allowed sandbox-hours including staging and margins. The 289 attempts covered 206 distinct PRs without repeating a control.
+
+At 4.22 minutes per random draw, a pass over all 68,608 exact-A PRs would need roughly 4,825 sandbox-hours. The estimate includes failed controls. Three timeouts consumed a fifth of random-sample time. A retrospective 15-minute limit on each control would have saved 9.4% and kept all 24 observed qualifiers. Cargo was unavailable on 23 of 23 attempted Rust PRs. That failure is frequent but cheap. Check shared runtime setup and unattended recovery before scaling. The full pass remains unlaunched.
