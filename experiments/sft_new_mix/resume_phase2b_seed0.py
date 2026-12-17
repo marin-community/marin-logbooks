@@ -74,7 +74,21 @@ def main() -> None:
             ),
             constraints=[Constraint.create(key=CLUSTER_CONSTRAINT_KEY, op=ConstraintOp.EQ, value="cw-rno2a")],
             priority_band=priority_band_value(args.priority),
-            egress_policy=job_pb2.EGRESS_POLICY_INTERNET,
+            egress_policy=job_pb2.EGRESS_POLICY_ALLOWLIST,
+            egress_allow=(
+                "app.daytona.io",
+                "*.app.daytona.io",
+                "s3.us-east-1.amazonaws.com:443",
+                "github.com",
+                "*.github.com",
+                "*.githubusercontent.com",
+                "cwobject.com",
+                "*.cwobject.com",
+                "huggingface.co",
+                "*.hf.co",
+                "pypi.org",
+                "files.pythonhosted.org",
+            ),
             tags=job_pb2.JobTags(
                 category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"
             ),
