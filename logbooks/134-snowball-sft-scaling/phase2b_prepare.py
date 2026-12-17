@@ -3,18 +3,24 @@
 
 """Prepare the reconstructed October SWE corpus entirely in Reno."""
 
+import argparse
 import hashlib
 import json
 import logging
-from collections import Counter
+import random
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
 import pyarrow.parquet as pq
 from fray.types import ResourceConfig
+from haliax import Axis
 from huggingface_hub import hf_hub_download
+from levanter.data.text.datasets import DatasetComponent, UrlDatasetSourceConfig, dataset_for_component
 from levanter.data.text.formats import ChatLmDatasetFormat
+from levanter.store.cache import TreeCache
 from levanter.tokenizers import load_tokenizer
+from levanter.utils.thread_utils import blocking_wait
 from marin.datakit.download.open_swe_traces import EXCLUSION_DATASET_ID, EXCLUSION_FILE, EXCLUSION_REVISION
 from marin.processing.tokenize.tokenize import TokenizeConfig, tokenize
 from phase2_inputs import DATA, DATA_REVISION
@@ -34,6 +40,11 @@ CORPUS_VERSION = "v2"
 CANDIDATES_PER_TASK = 6
 WORKERS = 12
 SUBMIT = "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"
+SUBSET_SEED = 134
+REFERENCE_PACKED_ROWS = 6_702
+REFERENCE_STEPS = 760
+REFERENCE_BATCH = 64
+TARGET_PASSES = REFERENCE_STEPS * REFERENCE_BATCH / REFERENCE_PACKED_ROWS
 LOGGER = logging.getLogger(__name__)
 
 
@@ -213,9 +224,63 @@ def choose_corpus(receipts: list[dict]) -> dict[str, tuple[str, int]]:
     return best
 
 
-def publish_shard(index: int, *, root: StoragePath, selected: dict) -> str | None:
+def choose_nested_subsets(
+    selection: dict[str, list], sizes: list[int], *, seed: int = SUBSET_SEED
+) -> dict[int, dict[str, tuple[str, int]]]:
+    """Draw strictly nested subsets (smallest inside largest inside corpus-v2).
+
+    Preserves source (repo), task-repeat multiplicity, and trajectory length
+    distribution via stratified low-discrepancy interleaving of whole tasks.
+    """
+    ordered_sizes = sorted(sizes)
+    if not ordered_sizes or ordered_sizes[0] <= 0 or ordered_sizes[-1] >= len(selection):
+        raise ValueError(f"Subset sizes {sizes} must lie strictly inside 1..{len(selection) - 1}")
+
+    by_task: dict[str, list[tuple[str, int]]] = defaultdict(list)
+    for trajectory_id, (task, length) in selection.items():
+        by_task[task].append((trajectory_id, int(length)))
+    for task in by_task:
+        by_task[task].sort(key=lambda item: source_rank(item[0]))
+
+    task_means = sorted(sum(length for _, length in items) / len(items) for items in by_task.values())
+    q1 = task_means[len(task_means) // 3]
+    q2 = task_means[(2 * len(task_means)) // 3]
+
+    strata: dict[tuple[str, int, int], list[str]] = defaultdict(list)
+    for task, items in sorted(by_task.items()):
+        repo = task.split("__", 1)[0]
+        mean_len = sum(length for _, length in items) / len(items)
+        len_bin = 0 if mean_len <= q1 else (1 if mean_len <= q2 else 2)
+        strata[(repo, len(items), len_bin)].append(task)
+
+    rng = random.Random(seed)
+    interleaved: list[tuple[float, float, str]] = []
+    for stratum_key in sorted(strata):
+        tasks_in_stratum = strata[stratum_key]
+        rng.shuffle(tasks_in_stratum)
+        n_stratum = len(tasks_in_stratum)
+        stratum_jitter = rng.random()
+        for idx, task in enumerate(tasks_in_stratum):
+            interleaved.append(((idx + 0.5) / n_stratum, stratum_jitter, task))
+    interleaved.sort()
+
+    ordered_trajectories: list[tuple[str, str, int]] = []
+    for _, _, task in interleaved:
+        for trajectory_id, length in by_task[task]:
+            ordered_trajectories.append((trajectory_id, task, length))
+
+    subsets: dict[int, dict[str, tuple[str, int]]] = {}
+    for size in ordered_sizes:
+        subsets[size] = {tid: (task, length) for tid, task, length in ordered_trajectories[:size]}
+    return subsets
+
+
+def publish_shard(
+    index: int, *, root: StoragePath, selected: dict, doc_subdir: str | None = None
+) -> str | None:
     candidates = root / f"candidates-v1/{index:02d}.jsonl"
-    destination = root / f"documents-{CORPUS_VERSION}/train-{index:02d}.jsonl"
+    subdir = doc_subdir or f"documents-{CORPUS_VERSION}"
+    destination = root / f"{subdir}/train-{index:02d}.jsonl"
     wrote = False
     with candidates.open("rt") as source, destination.open("wt") as target:
         for line in source:
@@ -226,8 +291,108 @@ def publish_shard(index: int, *, root: StoragePath, selected: dict) -> str | Non
     return str(destination) if wrote else None
 
 
+def prepare_subsets(sizes: list[int]) -> dict[int, dict]:
+    root = StoragePath(ROOT)
+    base_corpus = json.loads((root / f"corpus-{CORPUS_VERSION}.json").read_text())
+    selection = base_corpus["selection"]
+    template = json.loads((StoragePath(TOKENIZER) / "tokenizer_config.json").read_text())["chat_template"]
+    if hashlib.sha256(template.encode()).hexdigest() != base_corpus["template_sha256"]:
+        raise ValueError("Tokenizer chat template differs from sealed corpus-v2")
+    num_shards = len(base_corpus["files"])
+    subsets = choose_nested_subsets(selection, sizes)
+    ordered_sizes = sorted(sizes)
+    inventories: dict[int, dict] = {}
+    for idx, size in enumerate(ordered_sizes):
+        receipt = root / f"corpus-{CORPUS_VERSION}-n{size}.json"
+        if receipt.exists():
+            LOGGER.info("Phase 2b subset n%d already complete", size)
+            inventories[size] = json.loads(receipt.read_text())
+            continue
+        selected = subsets[size]
+        doc_subdir = f"documents-{CORPUS_VERSION}-n{size}"
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            files = list(
+                pool.map(
+                    partial(publish_shard, root=root, selected=selected, doc_subdir=doc_subdir),
+                    range(num_shards),
+                )
+            )
+        train_files = [path for path in files if path is not None]
+        cache = str(root / f"tokenized-{CORPUS_VERSION}-n{size}")
+        tokenize(
+            TokenizeConfig(
+                train_paths=train_files,
+                validation_paths=[],
+                tokenizer=TOKENIZER,
+                cache_path=cache,
+                format=data_format(template),
+                max_workers=WORKERS,
+                worker_resources=ResourceConfig(cpu=2, ram="8GB", disk="16GB"),
+                levanter_batch_size=8,
+            )
+        )
+        component = DatasetComponent(
+            source=UrlDatasetSourceConfig(train_urls=[], validation_urls=[], cache_dir=cache),
+            cache_dir=cache,
+            format=data_format(template),
+            split="train",
+        )
+        processor = component.format.build_preprocessor(load_tokenizer(TOKENIZER))
+        tree_cache = TreeCache.load(f"{cache}/train", processor.output_exemplar)
+        packed = dataset_for_component(
+            component,
+            Axis("position", TRAIN_LENGTH),
+            tree_cache,
+            eos_id=None,
+            block_cross_document_attention=True,
+            remainder="pad",
+        )
+        packed_rows = int(blocking_wait(packed.async_len()))
+        recommended_steps = round(TARGET_PASSES * packed_rows / REFERENCE_BATCH)
+        tasks = {task for task, _ in selected.values()}
+        tokens = sum(length for _, length in selected.values())
+        nested_in = f"corpus-{CORPUS_VERSION}-n{ordered_sizes[idx + 1]}.json" if idx + 1 < len(ordered_sizes) else f"corpus-{CORPUS_VERSION}.json"
+        inventory = {
+            "rows": len(selected),
+            "tasks": len(tasks),
+            "tokens": tokens,
+            "packed_rows": packed_rows,
+            "recommended_steps": recommended_steps,
+            "target_passes": TARGET_PASSES,
+            "subset_seed": SUBSET_SEED,
+            "nested_in": nested_in,
+            "source_revision": base_corpus["source_revision"],
+            "length_limit": SOURCE_LENGTH_LIMIT,
+            "template_sha256": base_corpus["template_sha256"],
+            "cache": cache,
+            "files": train_files,
+            "selection": {tid: [task, length] for tid, (task, length) in selected.items()},
+        }
+        receipt.write_text(json.dumps(inventory, indent=2) + "\n")
+        summary = {k: v for k, v in inventory.items() if k not in ("selection", "files")}
+        LOGGER.info("Phase 2b subset n%d: %s", size, summary)
+        inventories[size] = inventory
+    return inventories
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sizes", type=int, nargs="*", default=None, help="Nested subset sizes to draw from corpus-v2")
+    args = parser.parse_args()
     configure_coreweave_s3()
+    if args.sizes:
+        inventories = prepare_subsets(args.sizes)
+        print(
+            json.dumps(
+                {
+                    str(size): {k: v for k, v in inv.items() if k not in ("selection", "files")}
+                    for size, inv in inventories.items()
+                },
+                indent=2,
+            ),
+            flush=True,
+        )
+        return
     root = StoragePath(ROOT)
     receipt = root / f"corpus-{CORPUS_VERSION}.json"
     if receipt.exists():

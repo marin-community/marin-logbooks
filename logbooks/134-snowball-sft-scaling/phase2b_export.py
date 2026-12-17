@@ -9,7 +9,7 @@ import json
 import draccus
 from phase2_inputs import ROOT as PHASE2_ROOT
 from phase2b_prepare import ROOT
-from phase2b_train import STEPS, run_root
+from phase2b_train import STEPS, run_name, run_root
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
@@ -24,13 +24,14 @@ def read_json(path: StoragePath) -> dict:
     return json.loads(path.read_text())
 
 
-def export_arm(seed: int) -> None:
-    run = run_root(seed)
-    checkpoint = run / "checkpoints" / f"step-{STEPS}"
+def export_arm(seed: int, *, size: int | None = None, steps: int | None = None) -> None:
+    run = run_root(seed, size)
     selected = read_json(run / "selected.json")
+    target_steps = steps if steps is not None else int(selected.get("planned_updates", STEPS))
+    checkpoint = run / "checkpoints" / f"step-{target_steps}"
     metadata = read_json(checkpoint / "metadata.json")
-    if selected["checkpoint"] != str(checkpoint) or metadata["step"] != STEPS or metadata["is_temporary"]:
-        raise ValueError("Phase 2b requires its committed step-760 checkpoint")
+    if selected["checkpoint"] != str(checkpoint) or metadata["step"] != target_steps or metadata["is_temporary"]:
+        raise ValueError(f"Phase 2b requires its committed step-{target_steps} checkpoint")
     checksum = digest(metadata)
     base = StoragePath(PHASE2_ROOT) / "base"
     generation = read_json(base / "generation_config.json")
@@ -40,7 +41,7 @@ def export_arm(seed: int) -> None:
     model = read_json(run / "training-config.json")["model"]
     # Training context does not change the native weight shapes or serving position limit.
     model["max_seq_len"] = base_model["max_position_embeddings"]
-    root = StoragePath(ROOT) / "exports" / f"october-swe-seed-{seed}"
+    root = StoragePath(ROOT) / "exports" / run_name(seed, size)
     destination = root / "hf"
     config = draccus.decode(
         CpuExportConfig,
@@ -79,6 +80,8 @@ def export_arm(seed: int) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--size", type=int, default=None)
+    parser.add_argument("--steps", type=int, default=None)
     arguments = parser.parse_args()
     configure_coreweave_s3()
-    export_arm(arguments.seed)
+    export_arm(arguments.seed, size=arguments.size, steps=arguments.steps)

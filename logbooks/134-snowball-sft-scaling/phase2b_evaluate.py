@@ -162,14 +162,18 @@ def main() -> None:
     root = StoragePath(ROOT)
     arm = os.environ.get("PHASE2B_ARM", "base")
     seed = int(os.environ.get("PHASE2B_SEED", "0"))
+    size_env = os.environ.get("PHASE2B_SIZE", "").strip()
+    size = int(size_env) if size_env else None
     if arm not in ("base", "sft", "timeout8x"):
         raise ValueError(f"Unknown Phase 2b arm: {arm!r}")
-    run_id = {"base": RUN_ID, "sft": f"sftscale134-phase2b-sft-seed{seed}-v1", "timeout8x": TIMEOUT_RUN}[arm]
+    sft_run_id = f"sftscale134-phase2b-sft-n{size}-seed{seed}-v1" if size is not None else f"sftscale134-phase2b-sft-seed{seed}-v1"
+    run_id = {"base": RUN_ID, "sft": sft_run_id, "timeout8x": TIMEOUT_RUN}[arm]
     receipts = root / run_id
     base_spec = phase2_spec(StoragePath(PHASE2_ROOT), "base")
     model = stage_export(base_spec.model)
     if arm == "sft":
-        receipt = json.loads((root / f"exports/october-swe-seed-{seed}/receipt.json").read_text())
+        export_name = f"october-swe-n{size}-seed-{seed}" if size is not None else f"october-swe-seed-{seed}"
+        receipt = json.loads((root / f"exports/{export_name}/receipt.json").read_text())
         model = replace(model, name=run_id, location=receipt["export"], identity=receipt["export_id"])
     eos_ids = check_eos_metadata(model)
     spec = replace(

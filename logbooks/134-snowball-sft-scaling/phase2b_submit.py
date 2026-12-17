@@ -36,6 +36,7 @@ def main() -> None:
     parser.add_argument("--revision", default="HEAD")
     parser.add_argument("--arm", choices=("base", "sft", "timeout8x"), default="base")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--size", type=int, default=None)
     args = parser.parse_args()
     revision = git_output(["rev-parse", "--verify", f"{args.revision}^{{commit}}"], None)
     # Harbor fingerprints the worker's evaluator through the launch provenance.
@@ -70,6 +71,7 @@ def main() -> None:
                     "MARIN_TEMP_PREFIX": "s3://marin-rno2a/tmp",
                     "PHASE2B_ARM": args.arm,
                     "PHASE2B_SEED": str(args.seed),
+                    **({"PHASE2B_SIZE": str(args.size)} if args.size is not None else {}),
                     "PYTHONPATH": ".",
                 },
             ),
