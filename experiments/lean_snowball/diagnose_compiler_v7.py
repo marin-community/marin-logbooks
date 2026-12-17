@@ -18,7 +18,7 @@ from rigging.filesystem.storage_path import StoragePath
 RECORDS_PREFIX = "s3://marin-rno2a/marin/experiments/lean-snowball/evals"
 RUN_ID = "leansnow-base-compiler-v7"
 GOEDEL_SAMPLE_PATH = "s3://marin-rno2a/marin/raw/goedel-prover-v3/iter1/train.parquet"
-OUT_PATH = "s3://marin-rno2a/marin/experiments/lean-snowball/analysis/compiler_v7_trace_diagnosis_v3.json"
+OUT_PATH = "s3://marin-rno2a/marin/experiments/lean-snowball/analysis/compiler_v7_trace_diagnosis_v4.json"
 
 _UNPARSED_TOOL_PAT = re.compile(
     r"<tool_call>|<\|call\||<\|python_tag\||\"name\"\s*:\s*\"bash\"|```json\s*\{\s*\"command\"",
@@ -78,19 +78,17 @@ def _classify_tool_error(text: str) -> str | None:
 
 def _inspect_goedel_format() -> dict:
     try:
-        # Find actual iter1 parquet under raw/goedel-prover-v3
-        matches = list(StoragePath("s3://marin-rno2a/marin/raw/goedel-prover-v3/").glob("**/*train.parquet"))
-        if not matches:
-            return {"error": "no goedel train.parquet found under s3://marin-rno2a/marin/raw/goedel-prover-v3/"}
-        p = str(sorted(matches)[0])
-        with open_url(p, "rb") as f:
-            pf = pq.ParquetFile(f)
-            row = next(pf.iter_batches(batch_size=1, row_groups=[0])).to_pylist()[0]
+        from huggingface_hub import hf_hub_download
+        from marin.datakit.download.goedel_prover_v3 import REPOSITORY, REVISION
+
+        p = hf_hub_download(REPOSITORY, "iter1/train.parquet", repo_type="dataset", revision=REVISION)
+        pf = pq.ParquetFile(p)
+        row = next(pf.iter_batches(batch_size=1, row_groups=[0])).to_pylist()[0]
         msgs = row.get("messages") or []
         tools = row.get("tools") or []
         sample_msgs = []
         for idx, m in enumerate(msgs):
-            if idx < 5 or idx >= len(msgs) - 3:
+            if idx < 6 or idx >= len(msgs) - 4:
                 sample_msgs.append(
                     {
                         "idx": idx,
@@ -128,21 +126,22 @@ def main() -> None:
         store = DataStore.open(uri)
         view = store.read_view()
 
-        attempts_by_tid: dict[str, dict] = {}
+        attempts_by_key: dict[tuple[str, str], dict] = {}
         for a in view.iter_rows("evaluation_attempts"):
             if a.get("phase") == "finished":
                 tid = f"{a.get('dataset')}/{a.get('trial')}/{a.get('retry')}"
-                attempts_by_tid[tid] = a
+                attempts_by_key[(str(a.get("task_id") or ""), tid)] = a
 
         for s in view.iter_rows("samples"):
             bench = str(s.get("task") or "unknown")
+            doc_id = str(s.get("doc_id") or "")
             tid = str(s.get("trial_id") or "")
             grading = s.get("grading") or {}
             if isinstance(grading, str):
                 grading = json.loads(grading)
             score = float(grading.get("score") or 0.0)
             v_status, v_reason = _parse_verdict(grading)
-            att = attempts_by_tid.get(tid) or {}
+            att = attempts_by_key.get((doc_id, tid)) or {}
             sr = str(att.get("stop_reason") or "unknown")
             stop_by_bench[bench][sr] += 1
 
@@ -171,15 +170,33 @@ def main() -> None:
             empty_content_and_no_tc = 0
 
             for st_obj in steps:
-                t_sr = str((st_obj.get("turn") or {}).get("stop_reason") or "")
+                t_obj = st_obj.get("turn") or {}
+                t_sr = str(t_obj.get("stop_reason") or "")
                 if t_sr:
                     step_stop_by_bench[bench][t_sr] += 1
+            comp_toks = att.get("completion_tokens") or 0
+            prompt_toks = att.get("prompt_tokens") or 0
+            if comp_toks >= 16000:
+                stats_by_bench[bench]["hit_16k_comp_tokens"] += 1
+            if prompt_toks >= 120000:
+                stats_by_bench[bench]["hit_120k_prompt_tokens"] += 1
 
+            step_msgs = [(st_obj.get("turn") or {}).get("message") or {} for st_obj in steps]
+            step_idx = 0
             for m_idx, m in enumerate(msgs):
                 role = str(m.get("role") or "")
                 content = str(m.get("content") or "")
-                reasoning = str(m.get("reasoning_content") or m.get("reasoning") or "")
-                tcs = m.get("tool_calls") or []
+                sm = step_msgs[step_idx] if role == "assistant" and step_idx < len(step_msgs) else {}
+                if role == "assistant":
+                    step_idx += 1
+                reasoning = str(
+                    m.get("reasoning_content")
+                    or m.get("reasoning")
+                    or sm.get("reasoning_content")
+                    or sm.get("reasoning")
+                    or ""
+                )
+                tcs = m.get("tool_calls") or sm.get("tool_calls") or []
 
                 if role == "assistant":
                     assistant_turns += 1
