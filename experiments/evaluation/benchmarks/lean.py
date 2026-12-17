@@ -57,9 +57,9 @@ from taskcompendium.evaluation.spec import (
     EvaluationItem,
     EvaluationProtocol,
     Metrics,
+    MiniSweAgent,
     OperationKind,
     Sampling,
-    ShellAgent,
     SummaryKind,
     TrialPolicy,
 )
@@ -510,10 +510,10 @@ def imo_lean_proof_bench(protocol: str) -> RlDataSource[EvaluationCorpusRecipe]:
     )
 
 
-COMPILER_CONVERSION_REVISION = "1-" + canonical_sha256({r.path: r.source.content_base64 for r in LEAN_WORKSPACE_GRADE})[:16]
+COMPILER_CONVERSION_REVISION = "2-" + canonical_sha256({r.path: r.source.content_base64 for r in LEAN_WORKSPACE_GRADE})[:16]
 COMPILER_SOURCE_TAGS = ("eval", "lean", "theorem-proving", "agentic", "compiler", "benchmark", "license:apache-2.0")
 COMPILER_AGENT = AgentEpisode(
-    harness=ShellAgent(),
+    harness=MiniSweAgent(command_timeout=120.0),
     limits=EpisodeLimits(
         max_turns=64,
         max_total_tokens=None,
@@ -536,7 +536,7 @@ COMPILER_PROTOCOLS = {
             temperature=0.0,
             top_p=None,
             top_k=None,
-            max_tokens=16384,
+            max_tokens=32768,
             stop=(),
             chat_template_kwargs={"enable_thinking": True},
         ),
@@ -547,7 +547,7 @@ COMPILER_PROTOCOLS = {
             temperature=1.0,
             top_p=None,
             top_k=None,
-            max_tokens=16384,
+            max_tokens=32768,
             stop=(),
             chat_template_kwargs={"enable_thinking": True},
         ),
