@@ -5,6 +5,9 @@
 
 import json
 import logging
+import os
+
+os.environ.setdefault("MARIN_PREFIX", "s3://marin-rno2a/marin")
 
 from marin.datakit.download.goedel_prover_v3 import ITERATIONS, REPOSITORY, REVISION, SOURCE_PREFIX
 from marin.execution.step_runner import StepRunner
