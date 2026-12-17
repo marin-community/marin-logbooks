@@ -1521,7 +1521,7 @@ class LocalMachineFactory(MachineFactory):
             if isinstance(source, PreparedImage)
             else await asyncio.to_thread(self.image_cache.prepare, source)
         )
-        key = prepared.digest.replace(":", "-")
+        key = prepared.manifest_digest.replace(":", "-")
         existing = self._unpacked_images.get(key)
         if existing is None:
             shared_bundle = Path(tempfile.gettempdir()) / f"shellbox-unpacked-{os.getpid()}-{key}"
