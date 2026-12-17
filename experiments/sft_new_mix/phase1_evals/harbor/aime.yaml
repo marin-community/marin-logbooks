@@ -29,4 +29,4 @@ agents:
 datasets:
 - name: aime
   version: '1.0'
-  registry_path: logbooks/134-snowball-sft-scaling/aime-registry.json
+  registry_path: experiments/sft_new_mix/phase1_evals/aime-registry.json

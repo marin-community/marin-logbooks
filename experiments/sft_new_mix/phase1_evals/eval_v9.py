@@ -46,6 +46,7 @@ def build_spec(eval_name: str) -> LaunchSpec:
         run_id=f"sftscale134-repro-v9-{eval_name}-v1",
         description=f"Snowball #134 phase1-n10000-repro-v9 frozen Phase 1 {eval_name} (3 trials/task)",
         tags=JobTags(category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"),
+        secret_refs=("secret/tasks/users/me/evals",),
     )
 
 
@@ -63,6 +64,8 @@ def main() -> None:
     configure_coreweave_s3()
     if not os.environ.get("DAYTONA_EVAL_API_KEY") and os.environ.get("DAYTONA_API_KEY"):
         os.environ["DAYTONA_EVAL_API_KEY"] = os.environ["DAYTONA_API_KEY"]
+    if not os.environ.get("DAYTONA_API_KEY") and os.environ.get("DAYTONA_EVAL_API_KEY"):
+        os.environ["DAYTONA_API_KEY"] = os.environ["DAYTONA_EVAL_API_KEY"]
 
     # Verify export metadata (EOS ids include 128001 and 128009) before serving.
     export_dir = StoragePath(spec.model.location)
