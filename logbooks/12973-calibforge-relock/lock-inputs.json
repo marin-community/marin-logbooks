@@ -1,0 +1,46 @@
+[
+  {
+    "agentic": false,
+    "family": "polaris",
+    "format": "task_spec",
+    "license": "Apache-2.0",
+    "rows": 48657,
+    "sha256": "ccd65d02d2e023186a4695ab2f69844f4d4ba7290d7afe0e4d6a054a398b2a82",
+    "uri": "hf://datasets/open-athena/polaris-project-polaris-dataset-53k-contracts-v7-drops-20261207-v1@23fab1d4c64766868cf93022566d7f90c61e57d4/tasks.parquet",
+    "version": "2026.12.07.1",
+    "parts": [
+      {
+        "name": "polaris-00.part",
+        "sha256": "09b5adc2eedd6452bf7b5eae662141406b8b5c9df663c198199aad0e968e7b5f",
+        "size": 22020096
+      },
+      {
+        "name": "polaris-01.part",
+        "sha256": "b6bf9b78d9b6db92dde4fd10bd5afdf5aebb2d86bb4a237de09159b7cbb5917e",
+        "size": 22020096
+      },
+      {
+        "name": "polaris-02.part",
+        "sha256": "7d9ab9351fb8d3006e2e712eef1b47d4edc3ca2b9abdfd187608dac855f35df0",
+        "size": 6454293
+      }
+    ]
+  },
+  {
+    "agentic": false,
+    "family": "reasoning_gym",
+    "format": "task_spec",
+    "license": "cc-by-4.0",
+    "rows": 2064,
+    "sha256": "3fdf6c3b050cf74a92913e54b2f39e9c1b35521627341f5e1701152479077e56",
+    "uri": "hf://datasets/open-athena/nemotron-ultra-rlvr1-reasoning-gym-grader-v11-20261209-v1@e30b2811d1e6f0a3a1a83bce45476d485f802612/tasks.parquet",
+    "version": "2026.12.09.1",
+    "parts": [
+      {
+        "name": "reasoning_gym-00.part",
+        "sha256": "3fdf6c3b050cf74a92913e54b2f39e9c1b35521627341f5e1701152479077e56",
+        "size": 19643857
+      }
+    ]
+  }
+]

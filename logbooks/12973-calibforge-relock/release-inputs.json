@@ -1,0 +1,21 @@
+[
+  {
+    "family": "calibforge",
+    "rows": 1294,
+    "sha256": "485c4f66e77866a0e09cb75d23b1e750d6bc3a22dd24411984fc9f46ff303dde",
+    "parts": [
+      {
+        "name": "calibforge-00.part",
+        "size": 18874368,
+        "sha256": "bf01511770d2f4d45773b065487590a014fab031355f1f9a5af9332b2f59a8b0"
+      },
+      {
+        "name": "calibforge-01.part",
+        "size": 16939423,
+        "sha256": "8a0a07a3885c9678325f523b521588d4591641a0a871bca43e026059992e386d"
+      }
+    ],
+    "uri": "hf://datasets/open-athena/calibforge-v4-rebuilt-taskcompendium-20261209@883c460ade70afd067d2bca64886e754638368bd/tasks.parquet",
+    "version": "2026.12.16.1"
+  }
+]
