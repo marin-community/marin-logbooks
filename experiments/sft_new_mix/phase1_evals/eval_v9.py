@@ -29,6 +29,8 @@ REP2_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-re
 CONTROL_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-control-v1"
 SCHEMA2_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-schema2-v1"
 BLEND25_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-blend25-v1"
+BF16_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-bf16-v1"
+LR435_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-lr435-v1"
 EVAL_NAMES = ("swe100", "tb2", "bfcl", "aime")
 
 _VARIANTS = {
@@ -51,6 +53,18 @@ _VARIANTS = {
         BLEND25_RECORDS,
         "sftscale134-repro-v9-blend25",
         "phase1-n10000-repro-v9 blend 25% base",
+    ),
+    "repro-bf16": (
+        "model-n10000-repro-bf16.yaml",
+        BF16_RECORDS,
+        "sftscale134-repro-bf16",
+        "phase1-n10000-repro-bf16",
+    ),
+    "repro-lr435": (
+        "model-n10000-repro-lr435.yaml",
+        LR435_RECORDS,
+        "sftscale134-repro-lr435",
+        "phase1-n10000-repro-lr435",
     ),
 }
 
@@ -97,11 +111,17 @@ def main() -> None:
     os.environ["DAYTONA_API_KEY"] = require_secret("DAYTONA_EVAL_API_KEY")
 
     # Verify export metadata matches original Phase 1 exports exactly ([128001, 128009]).
+    # Levanter's HF exporter merges tokenizer EOS 128008 -> normalize [128001, 128008, 128009] to [128001, 128009].
     export_dir = StoragePath(spec.model.location)
-    gen_cfg = json.loads((export_dir / "generation_config.json").read_text())
+    gen_path = export_dir / "generation_config.json"
+    gen_cfg = json.loads(gen_path.read_text())
     eos = gen_cfg.get("eos_token_id")
+    if eos == [128001, 128008, 128009]:
+        gen_cfg["eos_token_id"] = [128001, 128009]
+        gen_path.write_text(json.dumps(gen_cfg, indent=2) + "\n")
+        eos = gen_cfg["eos_token_id"]
     if eos != [128001, 128009]:
-        raise ValueError(f"Expected eos_token_id=[128001, 128009] in {export_dir}/generation_config.json, got {eos!r}")
+        raise ValueError(f"Expected eos_token_id=[128001, 128009] in {gen_path}, got {eos!r}")
 
     batch = prepare_evaluation_batch(spec)
     batch = replace(
