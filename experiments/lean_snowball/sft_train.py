@@ -138,6 +138,7 @@ def build_preset(
         hf_save_dtype="bfloat16",
         per_device_parallelism=2,
         z_loss_weight=1e-4,
+        token_weighted_accumulation=False,
         env_vars=_PROD_ENV_VARS,
         xla_flags=_PROD_XLA_FLAGS,
         checkpointer=checkpointer,
