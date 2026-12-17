@@ -79,6 +79,7 @@ import draccus
 import jax.numpy as jnp
 import jmp
 from fray.types import ANY_REGION, GpuConfig, ResourceConfig
+from levanter.callbacks.profiler import ProfilerConfig
 from levanter.checkpoint import CheckpointerConfig
 from levanter.compat.hf_checkpoints import is_hf_model_id
 from levanter.data.text.datasets import DatasetComponent, LmDataConfig, UrlDatasetSourceConfig
@@ -280,6 +281,9 @@ def _levanter_pod_config(
     gpu_allocator = not ctx.is_fingerprint and isinstance(resources.device, GpuConfig)
     if gpu_allocator:
         _validate_gpu_mesh(spec, resources)
+    env_vars = dict(spec.env_vars)
+    if spec.xla_flags:
+        env_vars["XLA_FLAGS"] = " ".join(spec.xla_flags)
     return TrainLmOnPodConfig(
         train_config=_levanter_train_config(
             spec,
@@ -294,7 +298,7 @@ def _levanter_pod_config(
         ),
         resources=resources,
         output_path=ctx.output_path,
-        env_vars={"XLA_FLAGS": " ".join(spec.xla_flags)} if spec.xla_flags else None,
+        env_vars=env_vars or None,
         auto_build_caches=data_config.auto_build_caches,
     )
 
@@ -633,6 +637,8 @@ class SFTSpec:
     """Time limit for the training task when the backend supports it."""
     z_loss_weight: float = 0.0
     offload_opt_state: bool = False
+    env_vars: tuple[tuple[str, str], ...] = ()
+    profiler: ProfilerConfig = field(default_factory=ProfilerConfig)
 
     def __post_init__(self) -> None:
         if self.per_device_parallelism != -1 and self.per_device_parallelism <= 0:
@@ -845,6 +851,7 @@ def _trainer(
             tags=["sft", "levanter", spec.name.split("/")[-1]],
         ),
         checkpointer=spec.checkpointer,
+        profiler=spec.profiler,
     )
 
 

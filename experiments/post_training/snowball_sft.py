@@ -12,6 +12,7 @@ from pathlib import Path
 
 import yaml
 from fray.types import ResourceConfig
+from levanter.callbacks.profiler import ProfileOptionsConfig, ProfilerConfig, XprofUploadConfig
 from levanter.checkpoint import CheckpointerConfig
 from levanter.models.snowball import SnowballConfig
 from levanter.optim.config import AdamConfig
@@ -265,15 +266,28 @@ PACKED_SNOWBALL_SPEED_PROBE = SFTPreset(
     replace(
         PACKED_SNOWBALL_SPEC,
         name="checkpoints/snowball/packed-snowball-speed-probe",
-        version="2026.12.17.1",
+        version="2026.12.17.2",
         num_train_steps=4,
         per_device_parallelism=2,
         checkpointer=CheckpointerConfig(save_interval=timedelta(hours=24), keep=None, keep_last_temporary_checkpoints=0),
+        env_vars=(("XLA_PYTHON_CLIENT_MEM_FRACTION", "0.90"),),
+        profiler=ProfilerConfig(
+            enabled=True,
+            start_step=1,
+            num_steps=1,
+            perfetto_link=False,
+            profile_options=ProfileOptionsConfig(
+                host_tracer_level=1,
+                python_tracer_level=0,
+                enable_hlo_proto=True,
+            ),
+            upload=XprofUploadConfig(enabled=True, ttl_days=7),
+        ),
         xla_flags=(
             *_PACKED_XLA_FLAGS,
             "--xla_gpu_enable_latency_hiding_scheduler=true",
             "--xla_gpu_experimental_parallel_collective_overlap_limit=4",
-            "--xla_gpu_memory_limit_slop_factor=85",
+            "--xla_gpu_memory_limit_slop_factor=95",
         ),
     ),
     PACKED_SNOWBALL_RESOURCES,
