@@ -62,8 +62,8 @@ def main() -> None:
         return
 
     configure_coreweave_s3()
-    # Verify OpenBao mounted DAYTONA_EVAL_API_KEY (mapped to DAYTONA_API_KEY by Harbor).
-    require_secret("DAYTONA_EVAL_API_KEY")
+    # OpenBao mounts DAYTONA_EVAL_API_KEY under /run/rigging/secrets/; Harbor expects DAYTONA_API_KEY.
+    os.environ["DAYTONA_API_KEY"] = require_secret("DAYTONA_EVAL_API_KEY")
 
     # Verify export metadata matches original Phase 1 exports exactly ([128001, 128009]).
     export_dir = StoragePath(spec.model.location)

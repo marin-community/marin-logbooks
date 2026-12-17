@@ -20,9 +20,10 @@ SEED0_TREE_HASH = "82246a9c8e"  # verified via git rev-parse --short 52b13373d4^
 
 BOOTSTRAP = """
 export GIT_TERMINAL_PROMPT=0
-if [ -z "${DAYTONA_API_KEY:-}" ] && [ -f "${IRIS_SECRETS_DIR:-/run/secrets}/DAYTONA_EVAL_API_KEY" ]; then
-  export DAYTONA_API_KEY="$(cat "${IRIS_SECRETS_DIR:-/run/secrets}/DAYTONA_EVAL_API_KEY")"
+if [ -z "${DAYTONA_API_KEY:-}" ] && [ -f "${RIGGING_SECRETS_DIR:-/run/rigging/secrets}/DAYTONA_EVAL_API_KEY" ]; then
+  export DAYTONA_API_KEY="$(cat "${RIGGING_SECRETS_DIR:-/run/rigging/secrets}/DAYTONA_EVAL_API_KEY")"
 fi
+test -n "${DAYTONA_API_KEY:-}" || { echo "Missing DAYTONA_API_KEY (checked ${RIGGING_SECRETS_DIR:-/run/rigging/secrets}/DAYTONA_EVAL_API_KEY)" >&2; exit 1; }
 git init --quiet
 git fetch --quiet --depth=1 --no-tags https://github.com/marin-community/marin-logbooks.git "$MARIN_GIT_SHA"
 git checkout --quiet --detach FETCH_HEAD
