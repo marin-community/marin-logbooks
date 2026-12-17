@@ -288,8 +288,8 @@ def _collect_arm1_goedel(
                         start_drop = entry.drop_turns[0]
                         cut = start_drop - 1 if start_drop > 0 and messages[start_drop - 1].get("role") == "tool" else start_drop
                         messages = messages[:cut]
-                    if entry.masked_turns:
-                        masked_indices = set(entry.masked_turns)
+                    if entry.answer_seeking_turns:
+                        masked_indices = set(entry.answer_seeking_turns)
                 user_text = next((m.get("content") or "" for m in messages if m.get("role") == "user"), "")
                 if _matches_informal_overlap(user_text, eval_shingles, inverted) is not None:
                     dropped_overlap += 1
