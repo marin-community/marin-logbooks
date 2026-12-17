@@ -1,0 +1,4 @@
+{"family": "Snowflake SFT", "slug": "snowflake_sft", "name": "Snowball SFT", "target": "snowball_sft",
+ "flops": {"snowflake_sft_d512": 1.5916e20, "snowflake_sft_d768": 8.8678e20, "snowflake_sft_d1024": 1.2335e21, "snowball_sft": 1.6792e23},
+ "labels": {"snowflake_sft_d512": "d512", "snowflake_sft_d768": "d768", "snowflake_sft_d1024": "d1024"},
+ "sources": ["<scores>/sft/sfsft/*.csv", "<scores>/sft/snowball/*.csv"]}

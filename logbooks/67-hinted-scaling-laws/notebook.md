@@ -969,13 +969,13 @@ d1536 carries the forecast. Fitted on d512, d768 and d1024 alone, every method f
 
 *Figure 2. The same plot for the Snowflake ladder after SFT: two fitted rungs, d512 and d768, and Snowball SFT at d2560.*
 
-No interval comes near the observation. The fit has two rungs, at 0.006 and 0.012 unhinted, and no SFT'd Snowflake d1024 exists. The fresh Snowball SFT run reproduces the 2026-12-01 `snowball_sft` scores (0.443 against 0.447 unhinted; per-problem correlation 0.97), so that earlier run was already this checkpoint.
+No interval comes near the observation. The fit has two rungs, at 0.006 and 0.012 unhinted, and no SFT'd Snowflake d1024 had been exported (the 08:30 entry adds it). The fresh Snowball SFT run reproduces the 2026-12-01 `snowball_sft` scores (0.443 against 0.447 unhinted; per-problem correlation 0.97), so that earlier run was already this checkpoint.
 
 #### Limitations
 
 - One large model per family, and the two families disagree: the masking law is right on Mochi-SFT and low by 0.38 on Snowball SFT.
 - The Mochi-SFT forecast depends on one rung. Without d1536 the masking law forecasts 0.151.
-- The Snowflake fit has two rungs, both at the floor, so it tests the method weakly.
+- The Snowflake fit has two rungs, both at the floor, so it tests the method weakly. The 08:30 entry refits with d1024.
 - Truncation hints on the two Snowflake SFT rungs are from the 2026-12-01 runs and do not redact the answer; the masking law does not use them.
 - All scores are in completion format. Mochi-SFT scores 0.607 in chat format.
 - The d768 and d1536 SFT runs logged no W&B metrics; their metrics are in each run's `tracker_metrics.jsonl`.
@@ -994,6 +994,62 @@ Replace `<scores>` in each config with a local copy of the rollout CSVs; `snowfl
 - Exported checkpoints: `s3://marin-us-east-02a/marin/exports/grug/mochiko/<size>-sft-step<N>/hf-bf16`.
 - Forecast tables: [`forecasts_h0_mochiko_sft.csv`](forecast/forecasts_h0_mochiko_sft.csv), [`forecasts_h0_snowflake_sft.csv`](forecast/forecasts_h0_snowflake_sft.csv).
 - SFT launch, export and scoring drivers, and the launcher patch against Marin `e6582d544a`: [`mochiko_sft/`](mochiko_sft).
+
+### 2026-12-17 08:30 UTC - Snowball SFT from three SFT'd Snowflake rungs: the hinted laws still miss
+
+Adding the full-budget Snowflake d1024 SFT rung does not rescue the Snowball SFT forecast. Fitted on d512, d768 and d1024 after SFT, the masking law forecasts 0.072 unhinted OlympiadBench accuracy, the truncation law 0.122 and their ensemble 0.097; Snowball SFT scored 0.443. The sigmoid on unhinted scores forecasts 0.365, with a 90% interval from 0.143 to 1.000. This fit replaces the two-rung fit of the 02:30 entry.
+
+#### Background
+
+The 02:30 entry forecast Snowball SFT from the two released SFT'd Snowflakes, d512 and d768, and said no SFT'd d1024 existed. One does: the full-budget control run of the 2026-12-04 contamination experiment, `users/dml/snowflake-contam/d1024/sft-clean/2026.12.03.1`. It runs the Snowflake SFT stage unchanged for all 23,006 updates from the d1024 262K-extension checkpoint (step 239142 to step 262148). That entry scored only the 10%-budget runs, and this checkpoint had not been exported.
+
+#### Approach
+
+- **Export.** [`export_hf.py`](snowflake_sft/export_hf.py) wrote the checkpoint in the released Snowflake format (Iris job `/dml/snowflake-sftexp-d1024-a1`). The export has hidden size 1024 and 11 layers.
+- **Scoring.** All three rungs were scored on the full hint matrix with the hints used for Snowball SFT: masking keeps the reference intact and truncation redacts the answer. d512 and d768 are the released `open-athena/Snowflake-d{512,768}-Datakit-SFT-262K-2026.10.22`, rescored so that every rung uses the same hints ([`snowflake_sft.sh`](snowflake_sft/snowflake_sft.sh)).
+- **Forecast.** [`forecast_stage.py`](forecast/forecast_stage.py) with [`snowflake_sft_3rungs.json`](forecast/configs/snowflake_sft_3rungs.json). Capability is log10 training FLOPs, extension-stage FLOPs times 1.0177. Intervals are 90% bootstraps over 655 problems, 200 resamples.
+
+#### Results
+
+| Snowball SFT (Snowflake ladder after SFT) | Forecast | 90% interval | Error | Two-rung fit |
+|---|---|---|---|---|
+| Observed | 0.443 | ± 0.031 | | |
+| Sigmoid baseline | 0.365 | 0.143–1.000 | −0.077 | 0.097 |
+| Truncation law | 0.122 | 0.103–0.145 | −0.321 | 0.009 |
+| Hinted ensemble | 0.097 | 0.085–0.111 | −0.346 | 0.036 |
+| Masking law | 0.072 | 0.060–0.084 | −0.371 | 0.063 |
+
+![Forecast of Snowball SFT from three SFT'd Snowflake rungs](figures/forecast_snowball_sft_3rungs.png)
+
+*Figure 1. Unhinted accuracy against model hidden dimension. Dots are the three SFT'd Snowflake rungs, curves are each method's forecast, diamonds are the forecasts at Snowball SFT (d2560) with 90% intervals, and the star is its observed score. The laws are fitted in training FLOPs; each model is plotted at its own width.*
+
+The hinted laws' intervals are narrow and far below the observation. The sigmoid's point forecast is the closest, but its interval spans most of the range, so it carries little information. The truncation law's fitted ceiling is 0.122: on these rungs truncation hints never lift accuracy above 0.11, and the fit caps there.
+
+| Rung | Unhinted | Full truncation hint | Full masking hint |
+|---|---|---|---|
+| d512 | 0.007 | 0.043 | 0.204 |
+| d768 | 0.011 | 0.077 | 0.297 |
+| d1024 | 0.022 | 0.106 | 0.402 |
+
+The rescored d512 and d768 agree with the 2026-12-01 scores on the cells whose prompts did not change (unhinted 0.006 and 0.012 then; full masking hint 0.198 and 0.301 then).
+
+#### Limitations
+
+- The ladder is short and far from its target. d768 and d1024 are 0.14 decades of compute apart, and Snowball SFT is 2.1 decades above d1024. The Mochiko ladder that forecast Mochi-SFT has a rung at 0.046 unhinted; the top Snowflake rung is at 0.022.
+- One large model. This is a second family in which the hinted laws' intervals exclude the observation, after the base-stage Snowball forecast.
+- The d1024 rung is a rerun of the SFT stage on CoreWeave, not the original release pipeline; d512 and d768 are the released models.
+- Completion format throughout.
+
+#### Reproduction
+
+```bash
+python logbooks/67-hinted-scaling-laws/forecast/forecast_stage.py logbooks/67-hinted-scaling-laws/delphi-olympiadbench logbooks/67-hinted-scaling-laws/forecast/configs/snowflake_sft_3rungs.json <out dir>
+python logbooks/67-hinted-scaling-laws/forecast/plot_forecast.py --by-width <out dir>/forecasts_h0_snowflake_sft.csv <out dir>/forecast_curves_snowflake_sft.json "Snowflake SFT" <png>
+```
+
+- Rollouts: `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/olympiadbench-v2/snowflake-sft/snowflake_sft_d*.p1.csv` and `olympiadbench-v2/sft/snowball_sft.p1.csv`.
+- d1024 checkpoint: `s3://marin-us-east-08a/marin/users/dml/snowflake-contam/d1024/sft-clean/2026.12.03.1/checkpoints/step-262148`; export: `s3://marin-us-east-02a/marin/exports/grug/snowflake/d1024-sft-step262148/hf-bf16`.
+- Forecast table: [`forecasts_h0_snowflake_sft_3rungs.csv`](forecast/forecasts_h0_snowflake_sft_3rungs.csv).
 
 ## Final decision
 
