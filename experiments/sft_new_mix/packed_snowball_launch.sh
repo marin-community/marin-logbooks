@@ -122,6 +122,24 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
       "$0" repro-v9-eval "$eval_name" "${2:-v4}"
     done
     ;;
+  repro-v9-control)
+    for eval_name in aime bfcl; do
+      uv run --no-project iris --cluster=marin job run \
+        --job-name "sftscale134-repro-v9-eval-${eval_name}-control-n10000" \
+        --target-cluster cw-rno2a \
+        --priority batch \
+        --timeout 0 \
+        --secret-behavior isolate \
+        --secret-ref secret/tasks/users/me/evals \
+        --egress-allow app.daytona.io \
+        --egress-allow '*.app.daytona.io' \
+        --egress-allow s3.us-east-1.amazonaws.com:443 \
+        --enable-extra-resources \
+        --cpu 4 --memory 8GB --disk 16GB --extra cpu \
+        --no-wait \
+        -- uv run python -m experiments.sft_new_mix.phase1_evals.eval_v9 --eval "$eval_name" --control-orig
+    done
+    ;;
   *)
     echo "Unknown stage: $stage" >&2
     exit 2

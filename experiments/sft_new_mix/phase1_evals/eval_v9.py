@@ -25,26 +25,31 @@ from experiments.evaluation.launch import LaunchSpec, prepare_evaluation_batch, 
 
 ROOT = Path(__file__).parent
 RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-v1"
+CONTROL_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-control-v1"
 EVAL_NAMES = ("swe100", "tb2", "bfcl", "aime")
 
 
-def build_spec(eval_name: str) -> LaunchSpec:
-    model = load_model_config(ROOT / "model-n10000-repro-v9.yaml")
+def build_spec(eval_name: str, *, control_orig: bool = False) -> LaunchSpec:
+    model_yaml = "model-n10000-orig-control.yaml" if control_orig else "model-n10000-repro-v9.yaml"
+    records = CONTROL_RECORDS if control_orig else RECORDS
+    run_id = f"sftscale134-control-n10000-{eval_name}-v1" if control_orig else f"sftscale134-repro-v9-{eval_name}-v1"
+    label = "original n10000 control" if control_orig else "phase1-n10000-repro-v9"
+    model = load_model_config(ROOT / model_yaml)
     return LaunchSpec(
         model=model,
         evals=(HarborDefinition(name=eval_name, config_path=ROOT / f"harbor/{eval_name}.yaml"),),
         platform=Platform.GPU,
         accelerator="H100x8",
         limit=None,
-        records_prefix=RECORDS,
+        records_prefix=records,
         submission_cluster="cw-rno2a",
         federated_cluster="cw-rno2a",
         priority_band=priority_band_value("batch"),
         max_concurrent=1,
         instances=1,
         seed=134,
-        run_id=f"sftscale134-repro-v9-{eval_name}-v1",
-        description=f"Snowball #134 phase1-n10000-repro-v9 frozen Phase 1 {eval_name} (3 trials/task)",
+        run_id=run_id,
+        description=f"Snowball #134 {label} frozen Phase 1 {eval_name} (3 trials/task)",
         tags=JobTags(category="evaluation", gh_issue="https://github.com/marin-community/marin-logbooks/issues/134"),
         secret_refs=("secret/tasks/users/me/evals",),
     )
@@ -53,12 +58,14 @@ def build_spec(eval_name: str) -> LaunchSpec:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--eval", choices=EVAL_NAMES, required=True)
+    parser.add_argument("--control-orig", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    spec = build_spec(args.eval)
+    spec = build_spec(args.eval, control_orig=args.control_orig)
+    records = CONTROL_RECORDS if args.control_orig else RECORDS
     if args.dry_run:
-        print(json.dumps({"eval": args.eval, "model": spec.model.location, "run_id": spec.run_id, "records": RECORDS}))
+        print(json.dumps({"eval": args.eval, "model": spec.model.location, "run_id": spec.run_id, "records": records}))
         return
 
     configure_coreweave_s3()
@@ -83,9 +90,9 @@ def main() -> None:
     receipt = {
         "eval": args.eval,
         "group_id": batch.group_id,
-        "records": {e.identity.eval_ref.name: f"{RECORDS}/{e.identity.run_id}/record.json" for e in batch.evaluations},
+        "records": {e.identity.eval_ref.name: f"{records}/{e.identity.run_id}/record.json" for e in batch.evaluations},
     }
-    (StoragePath(RECORDS) / f"receipts/{args.eval}.json").write_text(json.dumps(receipt, indent=2))
+    (StoragePath(records) / f"receipts/{args.eval}.json").write_text(json.dumps(receipt, indent=2))
     print(json.dumps(receipt), flush=True)
 
 
