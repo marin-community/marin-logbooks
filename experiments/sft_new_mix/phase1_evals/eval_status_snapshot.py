@@ -47,7 +47,14 @@ def _parse_trial(path: StoragePath) -> dict | None:
 
 
 def _find_trial_files(run_dir: StoragePath) -> list[StoragePath]:
-    for pattern in ("harbor_output/*/*/result.json", "results/*/result.json", "*/*/result.json", "*/result.json"):
+    for pattern in (
+        "results/harbor_jobs/*/*/result.json",
+        "harbor_jobs/*/*/result.json",
+        "harbor_output/*/*/result.json",
+        "results/*/result.json",
+        "*/*/result.json",
+        "*/result.json",
+    ):
         matches = list((run_dir / pattern).glob())
         if matches:
             return matches
@@ -112,38 +119,33 @@ def run_snapshot() -> dict:
             continue
         results[label] = inspect_run_dir(matches[-1], total)
 
-    # Phase 2b seed0
+    # Phase 2b seed0 (inspect ALL matching seed0 dirs + base-v3 for resume forensics)
     p2b = StoragePath(PHASE2B_ROOT)
     p2b_entries = [StoragePath(str(p)) for p in p2b.ls()]
-    seed0_dirs = [p for p in p2b_entries if "seed0" in p.name or "eval" in p.name]
-    p2b_files: list[StoragePath] = []
-    p2b_run_dir = p2b
-    for d in seed0_dirs:
-        if "sft" in d.name and "seed0" in d.name:
-            p2b_run_dir = d
-            p2b_files = _find_trial_files(d)
-            if p2b_files:
-                break
-    if not p2b_files:
-        for pat in (
-            "*sft*seed0*/*/*/result.json",
-            "*sft*seed0*/*/result.json",
-            "*seed0*/*/*/result.json",
-            "*seed0*/*/result.json",
-        ):
-            p2b_files = list((p2b / pat).glob())
-            if p2b_files:
-                break
-    p2b_rec = p2b_run_dir / "record.json"
-    if p2b_rec.exists():
-        rec = json.loads(p2b_rec.read_text())
-        results["phase2b-seed0"] = {"final": True, "status": rec.get("status"), "metrics": rec.get("metrics")}
-    else:
-        out = _summarize_trials(p2b_files, 800)
-        out["final"] = False
-        out["run_dir"] = str(p2b_run_dir)
-        out["p2b_top_entries"] = [p.name for p in p2b_entries]
-        results["phase2b-seed0"] = out
+    p2b_details: dict[str, dict] = {}
+    for p in sorted(p2b_entries, key=lambda x: x.name):
+        if "sft-seed0-v1-swe100" in p.name or "base-v3-swe100" in p.name:
+            res_dir = p / "results"
+            top_ls = [StoragePath(str(x)).name for x in p.ls()] if p.exists() else []
+            res_ls = [StoragePath(str(x)).name for x in res_dir.ls()] if res_dir.exists() else []
+            hj_dir = res_dir / "harbor_jobs"
+            hj_ls = [StoragePath(str(x)).name for x in hj_dir.ls()] if hj_dir.exists() else []
+            id_path = res_dir / "harbor_resume_identity.json"
+            resume_id = json.loads(id_path.read_text()) if id_path.exists() else None
+            files = _find_trial_files(p)
+            summary = _summarize_trials(files, 800) if files else {"done": 0, "total": 800}
+            rec_path = p / "record.json"
+            rec_metrics = json.loads(rec_path.read_text()).get("metrics") if rec_path.exists() else None
+            p2b_details[p.name] = {
+                "top_ls": top_ls,
+                "results_ls": res_ls,
+                "harbor_jobs_ls": hj_ls,
+                "has_record_json": rec_path.exists(),
+                "record_metrics": rec_metrics,
+                "resume_identity": resume_id,
+                "trials": summary,
+            }
+    results["phase2b-forensics"] = p2b_details
 
     return {"timestamp_utc": datetime.now(timezone.utc).isoformat(), "evals": results}
 
