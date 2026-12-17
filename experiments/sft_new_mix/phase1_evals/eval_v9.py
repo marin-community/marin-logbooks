@@ -26,14 +26,29 @@ from experiments.evaluation.launch import LaunchSpec, prepare_evaluation_batch, 
 ROOT = Path(__file__).parent
 RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-v1"
 CONTROL_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-control-v1"
+SCHEMA2_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-schema2-v1"
 EVAL_NAMES = ("swe100", "tb2", "bfcl", "aime")
 
+_VARIANTS = {
+    "v9": ("model-n10000-repro-v9.yaml", RECORDS, "sftscale134-repro-v9", "phase1-n10000-repro-v9"),
+    "control-orig": (
+        "model-n10000-orig-control.yaml",
+        CONTROL_RECORDS,
+        "sftscale134-control-n10000",
+        "original n10000 control",
+    ),
+    "v9-schema2": (
+        "model-n10000-repro-v9-schema2.yaml",
+        SCHEMA2_RECORDS,
+        "sftscale134-repro-v9-schema2",
+        "phase1-n10000-repro-v9 schema-v2 BF16",
+    ),
+}
 
-def build_spec(eval_name: str, *, control_orig: bool = False) -> LaunchSpec:
-    model_yaml = "model-n10000-orig-control.yaml" if control_orig else "model-n10000-repro-v9.yaml"
-    records = CONTROL_RECORDS if control_orig else RECORDS
-    run_id = f"sftscale134-control-n10000-{eval_name}-v1" if control_orig else f"sftscale134-repro-v9-{eval_name}-v1"
-    label = "original n10000 control" if control_orig else "phase1-n10000-repro-v9"
+
+def build_spec(eval_name: str, *, variant: str = "v9") -> LaunchSpec:
+    model_yaml, records, run_prefix, label = _VARIANTS[variant]
+    run_id = f"{run_prefix}-{eval_name}-v1"
     model = load_model_config(ROOT / model_yaml)
     return LaunchSpec(
         model=model,
@@ -58,12 +73,12 @@ def build_spec(eval_name: str, *, control_orig: bool = False) -> LaunchSpec:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--eval", choices=EVAL_NAMES, required=True)
-    parser.add_argument("--control-orig", action="store_true")
+    parser.add_argument("--variant", choices=tuple(_VARIANTS), default="v9")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    spec = build_spec(args.eval, control_orig=args.control_orig)
-    records = CONTROL_RECORDS if args.control_orig else RECORDS
+    spec = build_spec(args.eval, variant=args.variant)
+    records = _VARIANTS[args.variant][1]
     if args.dry_run:
         print(json.dumps({"eval": args.eval, "model": spec.model.location, "run_id": spec.run_id, "records": records}))
         return
