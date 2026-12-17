@@ -1,6 +1,6 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
-"""Resume /benfeuer/sftscale134-phase2b-eval-seed0-v1 keeping all 674/800 finished trials."""
+"""Resume /benfeuer/sftscale134-phase2b-eval-seed0-v1 from its original revision and tree hash, keeping all 674/800 finished trials."""
 
 import argparse
 from dataclasses import replace
@@ -15,8 +15,8 @@ from rigging.provenance import LAUNCH_PROVENANCE_ENV, launch_provenance
 from rigging.secrets import SecretBehavior
 
 ROOT = "s3://marin-rno2a/marin/experiments/sftscale134/phase2b-v1"
-SEED0_REVISION = "52b13373d4c4544e662c76f36c8870e181d579c1"
-SEED0_TREE_HASH = "82246a9c8e"  # verified via git rev-parse --short 52b13373d4^{tree}
+SEED0_REVISION = "6b689ee568a3575c6a71d1dc4f16dd43f0aecf70"
+SEED0_TREE_HASH = "b94d9c568f"  # verified against harbor_resume_identity.json in ...-afd689fd2b5c52818ea3673c1e131ac7
 
 BOOTSTRAP = """
 export GIT_TERMINAL_PROMPT=0
@@ -37,9 +37,9 @@ exec uv run --no-sync python -u logbooks/134-snowball-sft-scaling/phase2b_evalua
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--job-name", default="sftscale134-phase2b-eval-seed0-v2")
+    parser.add_argument("--job-name", default="sftscale134-phase2b-eval-seed0-v4")
     parser.add_argument("--priority", choices=("batch", "interactive"), default="batch")
-    parser.add_argument("--tree-hash", required=True)
+    parser.add_argument("--tree-hash", default=SEED0_TREE_HASH)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
