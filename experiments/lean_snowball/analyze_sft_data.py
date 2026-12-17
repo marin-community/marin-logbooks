@@ -37,7 +37,7 @@ from rigging.filesystem.storage_path import StoragePath
 from transformers import AutoTokenizer
 
 from experiments.evaluation.benchmarks.lean import MINIF2F_TEST_URL
-from experiments.post_training.task_curation.datasets.lean.eval_overlap import normalized_statement
+from experiments.post_training.task_curation.datasets.lean.eval_overlap import statement_key
 from experiments.post_training.task_curation.datasets.lean.goedel_prover_v3 import (
     _extract_main_lean,
     protected_target,
@@ -143,7 +143,9 @@ def _measure_goedel(tmp: Path, tokenizer) -> tuple[dict, set[str], set[str]]:
                 if target is not None:
                     extracted = _extract_main_lean(row["messages"], target)
                     if extracted is not None:
-                        goedel_norm_stmts.add(normalized_statement(extracted[1]))
+                        stmt_key = statement_key(extracted[1])
+                        if stmt_key:
+                            goedel_norm_stmts.add(stmt_key)
 
                 messages = list(row["messages"])
                 entry = audit.rows.get(row_idx)
@@ -259,7 +261,8 @@ def _measure_numina_goedel_overlap(goedel_keys: set[str], goedel_norm_stmts: set
             overlap_by_key.append(uuid)
             continue
         stmt = row.get("formal_statement") or ""
-        if stmt and normalized_statement(stmt) in goedel_norm_stmts:
+        stmt_key = statement_key(stmt) if stmt else None
+        if stmt_key and stmt_key in goedel_norm_stmts:
             overlap_by_stmt.append(uuid)
     all_overlap = sorted(set(overlap_by_key) | set(overlap_by_stmt))
     return {
@@ -291,11 +294,15 @@ def _check_nemotron_upgrade_and_eval_overlap() -> dict:
         for line in f:
             row = json.loads(line)
             if row.get("formal_stmt"):
-                eval_stmts[normalized_statement(row["formal_stmt"])] = f"proofnet:{row.get('name')}"
+                stmt_key = statement_key(row["formal_stmt"])
+                if stmt_key:
+                    eval_stmts[stmt_key] = f"proofnet:{row.get('name')}"
 
     minif2f_text = urllib.request.urlopen(MINIF2F_TEST_URL).read().decode()
     for match in re.finditer(r"theorem\s+(\S+).*?:=", minif2f_text, re.DOTALL):
-        eval_stmts[normalized_statement(match.group(0))] = f"minif2f:{match.group(1)}"
+        stmt_key = statement_key(match.group(0))
+        if stmt_key:
+            eval_stmts[stmt_key] = f"minif2f:{match.group(1)}"
 
     kept_unchanged = 0
     kept_renamed = 0
@@ -313,8 +320,8 @@ def _check_nemotron_upgrade_and_eval_overlap() -> dict:
             lean_text = row.get("lean") or ""
             m = re.search(r"(?:theorem|lemma)\s+\S+.*?:=", lean_text, re.DOTALL)
             if m is not None:
-                norm = normalized_statement(m.group(0))
-                if norm in eval_stmts:
+                norm = statement_key(m.group(0))
+                if norm and norm in eval_stmts:
                     overlaps.append({"uuid": row.get("uuid"), "eval": eval_stmts[norm]})
 
     return {
