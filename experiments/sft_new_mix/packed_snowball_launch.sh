@@ -86,7 +86,7 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
     ;;
   packed-snowball)
     uv run --no-project iris --cluster=marin job run \
-      --job-name sftscale134-packed-train-v1 \
+      --job-name sftscale134-packed-train-bf16-v1 \
       --target-cluster cw-rno2a \
       --priority interactive \
       --timeout 0 \
