@@ -56,7 +56,6 @@ def _resources(nodes: int = NODES) -> ResourceConfig:
         disk="500GB",
         replicas=nodes,
         preemptible=False,
-        target_cluster="cw-rno2a",
     )
 
 
