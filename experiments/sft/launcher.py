@@ -79,7 +79,6 @@ import draccus
 import jax.numpy as jnp
 import jmp
 from fray.types import ANY_REGION, GpuConfig, ResourceConfig
-from levanter.callbacks.profiler import ProfilerConfig
 from levanter.checkpoint import CheckpointerConfig
 from levanter.compat.hf_checkpoints import is_hf_model_id
 from levanter.data.text.datasets import DatasetComponent, LmDataConfig, UrlDatasetSourceConfig
@@ -123,6 +122,7 @@ _GPU_HOST_RAM_GB_PER_DEVICE = 96
 _GPU_HOST_DISK_GB_PER_DEVICE = 48
 LLAMA3_CHAT_EOS_TOKEN_IDS = (128001, 128009)  # <|end_of_text|> and <|eot_id|>
 _HF_COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
+_XLA_FLAGS_ENV = "XLA_FLAGS"
 
 
 @dataclass(frozen=True)
@@ -283,7 +283,7 @@ def _levanter_pod_config(
         _validate_gpu_mesh(spec, resources)
     env_vars = dict(spec.env_vars)
     if spec.xla_flags:
-        env_vars["XLA_FLAGS"] = " ".join(spec.xla_flags)
+        env_vars[_XLA_FLAGS_ENV] = " ".join(spec.xla_flags)
     return TrainLmOnPodConfig(
         train_config=_levanter_train_config(
             spec,
@@ -617,12 +617,15 @@ class SFTSpec:
     num_train_steps: int | None = None
     num_train_epochs: int | None = None
     hf_save_dtype: str | None = None
-    mp: str = _MARIN_PRECISION
+    mp: str = field(default=_MARIN_PRECISION, metadata={"fingerprint_omit_value": _MARIN_PRECISION})
+    """jmp dtype policy string, e.g. ``p=bfloat16,c=bfloat16,o=bfloat16`` for 16-bit training."""
     field_dtype_overrides: Mapping[str, str] = field(default_factory=dict)
     wandb_project: str = "marin-sft-launcher"
     prepared_data: PreparedData | None = None
     per_device_parallelism: int = -1
     xla_flags: tuple[str, ...] = ()
+    env_vars: tuple[tuple[str, str], ...] = field(default=(), metadata={"fingerprint_omit_value": ()})
+    """Extra environment variables for the training pod; ``XLA_FLAGS`` comes from ``xla_flags``."""
     checkpointer: CheckpointerConfig = field(
         default_factory=lambda: CheckpointerConfig(
             save_interval=timedelta(minutes=30), keep=None, keep_last_temporary_checkpoints=1
@@ -637,12 +640,12 @@ class SFTSpec:
     timeout: Duration | None = None
     """Time limit for the training task when the backend supports it."""
     z_loss_weight: float = 0.0
-    env_vars: tuple[tuple[str, str], ...] = ()
-    profiler: ProfilerConfig = field(default_factory=ProfilerConfig)
 
     def __post_init__(self) -> None:
         if self.per_device_parallelism != -1 and self.per_device_parallelism <= 0:
             raise ValueError("per_device_parallelism must be -1 or positive")
+        if any(name == _XLA_FLAGS_ENV for name, _ in self.env_vars):
+            raise ValueError(f"Set {_XLA_FLAGS_ENV} through xla_flags, not env_vars")
         if (self.num_train_steps is None) == (self.num_train_epochs is None):
             raise ValueError("Set exactly one of num_train_steps or num_train_epochs.")
         if self.prepared_data is not None and self.num_train_epochs is not None:
@@ -850,7 +853,6 @@ def _trainer(
             tags=["sft", "levanter", spec.name.split("/")[-1]],
         ),
         checkpointer=spec.checkpointer,
-        profiler=spec.profiler,
     )
 
 
