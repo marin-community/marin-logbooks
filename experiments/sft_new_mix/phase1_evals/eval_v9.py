@@ -62,10 +62,8 @@ def main() -> None:
         return
 
     configure_coreweave_s3()
-    if not os.environ.get("DAYTONA_EVAL_API_KEY") and os.environ.get("DAYTONA_API_KEY"):
-        os.environ["DAYTONA_EVAL_API_KEY"] = os.environ["DAYTONA_API_KEY"]
-    if not os.environ.get("DAYTONA_API_KEY") and os.environ.get("DAYTONA_EVAL_API_KEY"):
-        os.environ["DAYTONA_API_KEY"] = os.environ["DAYTONA_EVAL_API_KEY"]
+    # Verify OpenBao mounted DAYTONA_EVAL_API_KEY (mapped to DAYTONA_API_KEY by Harbor).
+    require_secret("DAYTONA_EVAL_API_KEY")
 
     # Verify export metadata matches original Phase 1 exports exactly ([128001, 128009]).
     export_dir = StoragePath(spec.model.location)
@@ -79,8 +77,6 @@ def main() -> None:
         batch,
         evaluations=tuple(replace(evaluation, endpoint_route=EndpointRoute.DIRECT) for evaluation in batch.evaluations),
     )
-    for name in batch.secret_env:
-        require_secret(name)
     socket.getaddrinfo(urlsplit(DAYTONA_API_URL).hostname, 443, type=socket.SOCK_STREAM)
     run_evaluation_group(batch)
 
