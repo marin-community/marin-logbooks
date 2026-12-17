@@ -324,6 +324,21 @@ PHASE1_N10000_REPRO_SPEC = replace(
     wandb_project="snowball-sft-scaling",
 )
 PHASE1_N10000_REPRO = SFTPreset("phase1-n10000-repro", PHASE1_N10000_REPRO_SPEC, PACKED_SNOWBALL_RESOURCES)
+PHASE1_N10000_REPRO_BF16_6STEP_SPEC = replace(
+    PHASE1_N10000_REPRO_SPEC,
+    name="checkpoints/snowball/phase1-n10000-repro-bf16-6step",
+    version="2026.12.17.1",
+    num_train_steps=6,
+    mp="p=bfloat16,c=bfloat16,o=bfloat16",
+    per_device_parallelism=2,
+    hf_save_dtype="bfloat16",
+    checkpointer=CheckpointerConfig(save_interval=timedelta(hours=24), keep=None, keep_last_temporary_checkpoints=0),
+    env_vars=_PACKED_PROD_ENV_VARS,
+    xla_flags=_PACKED_PROD_XLA_FLAGS,
+)
+PHASE1_N10000_REPRO_BF16_6STEP = SFTPreset(
+    "phase1-n10000-repro-bf16-6step", PHASE1_N10000_REPRO_BF16_6STEP_SPEC, PACKED_SNOWBALL_RESOURCES
+)
 SNOWBALL_SFT = (
     OPENTHOUGHTS_32K_4NODE,
     MIXTURE_262K_32NODE,
@@ -333,6 +348,7 @@ SNOWBALL_SFT = (
     PACKED_SNOWBALL_262K_16NODE_SMOKE,
     PACKED_SNOWBALL_SPEED_PROBE,
     PHASE1_N10000_REPRO,
+    PHASE1_N10000_REPRO_BF16_6STEP,
 )
 
 

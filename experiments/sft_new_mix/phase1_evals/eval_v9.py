@@ -25,12 +25,15 @@ from experiments.evaluation.launch import LaunchSpec, prepare_evaluation_batch, 
 
 ROOT = Path(__file__).parent
 RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-v1"
+REP2_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-rep2-v1"
 CONTROL_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-control-v1"
 SCHEMA2_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-schema2-v1"
+BLEND25_RECORDS = "s3://marin-rno2a/marin/experiments/sftscale134/evals-repro-v9-blend25-v1"
 EVAL_NAMES = ("swe100", "tb2", "bfcl", "aime")
 
 _VARIANTS = {
     "v9": ("model-n10000-repro-v9.yaml", RECORDS, "sftscale134-repro-v9", "phase1-n10000-repro-v9"),
+    "v9-rep2": ("model-n10000-repro-v9.yaml", REP2_RECORDS, "sftscale134-repro-v9-rep2", "phase1-n10000-repro-v9 rep2"),
     "control-orig": (
         "model-n10000-orig-control.yaml",
         CONTROL_RECORDS,
@@ -42,6 +45,12 @@ _VARIANTS = {
         SCHEMA2_RECORDS,
         "sftscale134-repro-v9-schema2",
         "phase1-n10000-repro-v9 schema-v2 BF16",
+    ),
+    "v9-blend25": (
+        "model-n10000-repro-v9-blend25.yaml",
+        BLEND25_RECORDS,
+        "sftscale134-repro-v9-blend25",
+        "phase1-n10000-repro-v9 blend 25% base",
     ),
 }
 
