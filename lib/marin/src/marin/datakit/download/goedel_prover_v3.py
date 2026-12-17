@@ -43,20 +43,23 @@ from zephyr.context import ZephyrContext
 from zephyr.dataset import Dataset
 
 from marin.datakit.chat_normalize import (
+    CHAT_NORMALIZE_VERSION,
     CHAT_SCHEMA,
-    normalize_chat_step,
+    ConvertedChatData,
+    normalize_chat_source,
     validate_chat_messages,
     validate_tool_definitions,
 )
 from marin.datakit.download.huggingface import download_hf_step
 from marin.datakit.download.rollout_transforms import openai_chat_document
+from marin.execution.artifact import read_artifact
 from marin.execution.step_spec import StepSpec
 
 REPOSITORY = "PrincetonPLI/Goedel-Prover-V3-train"
 REVISION = "2205e193110016515f81a5a799e2526910159add"
 ITERATIONS = ("iter1", "iter2")
 SOURCE_PREFIX = "goedel-prover-v3"
-TRANSFORM_VERSION = "2026.12.17.1"
+TRANSFORM_VERSION = "2026.12.17.2.counters"
 
 AUDIT_DATASET_ID = "Min-Li/marin-sft-data-audit"
 AUDIT_REVISION = "c9c549de648334b15d3cfe7da09715823f44ac3a"
@@ -286,7 +289,7 @@ def _convert_row_group(task: dict, *, iteration: str, audit_path: str) -> Iterat
         raise ValueError(f"{task['path']} row group {task['row_group']} ended at row {row_index}, expected {expected}")
 
 
-def transform_chat(input_path: str, audit_path: str, output_path: str, *, iteration: str) -> None:
+def transform_chat(input_path: str, audit_path: str, output_path: str, *, iteration: str) -> ConvertedChatData:
     """Convert one pinned iteration to chat documents and write parquet under ``output_path``."""
     tasks = row_group_tasks(prefix_join(input_path, f"{iteration}/train.parquet"))
     audit = load_audit_lists(audit_path, iteration)
@@ -304,9 +307,10 @@ def transform_chat(input_path: str, audit_path: str, output_path: str, *, iterat
             skip_existing=True,
         )
     )
-    ZephyrContext(
+    outcome = ZephyrContext(
         name=f"{SOURCE_PREFIX}-chat-{iteration}", resources=ResourceConfig(cpu=1, ram="32g")
     ).execute(pipeline)
+    return ConvertedChatData(output_dir=output_path, counters=dict(outcome.counters))
 
 
 @cache
@@ -339,7 +343,7 @@ def goedel_prover_v3_chat_normalize_steps() -> dict[str, tuple[StepSpec, ...]]:
         processed = StepSpec(
             name=f"processed-chat/{SOURCE_PREFIX}/{iteration}",
             deps=[download, audit],
-            fn=lambda output_path, iteration=iteration: transform_chat(
+            fn=lambda output_path, download=download, iteration=iteration: transform_chat(
                 download.output_path, audit.output_path, output_path, iteration=iteration
             ),
             hash_attrs={
@@ -349,10 +353,15 @@ def goedel_prover_v3_chat_normalize_steps() -> dict[str, tuple[StepSpec, ...]]:
                 "pinned_revision": REVISION,
             },
         )
-        normalized = normalize_chat_step(
+        normalized = StepSpec(
             name=f"normalized-chat/{SOURCE_PREFIX}/{iteration}",
-            download=processed,
-            output_schema=SOURCE_CHAT_SCHEMA,
+            deps=[processed],
+            fn=lambda output_path, processed=processed: normalize_chat_source(
+                source=read_artifact(processed.output_path, ConvertedChatData),
+                output_path=output_path,
+                output_schema=SOURCE_CHAT_SCHEMA,
+            ),
+            hash_attrs={"version": CHAT_NORMALIZE_VERSION, "output_schema": str(SOURCE_CHAT_SCHEMA)},
         )
         steps[f"{SOURCE_PREFIX}/{iteration}"] = download, audit, processed, normalized
     return steps
