@@ -8,6 +8,7 @@ cosine to 10%, batch 64, 16 nodes / 128 H100s on cw-rno2a, seq_len=262,144, loca
 """
 
 import argparse
+import json
 import os
 from dataclasses import replace
 from datetime import timedelta
@@ -20,6 +21,7 @@ from marin.execution.artifact import Artifact
 from marin.execution.lazy import ArtifactStep, lower
 from marin.execution.step_runner import StepRunner
 from rigging.filesystem.s3_compat import configure_coreweave_s3
+from rigging.filesystem.storage_path import StoragePath
 from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 
 from experiments.grug.moe.optimizer import GrugMoeAdamHConfig
@@ -140,6 +142,21 @@ def build_preset(
     return SFTPreset(run_label, spec, _resources(NODES))
 
 
+def _ensure_flat_train_manifest(arm: str) -> None:
+    """Ensure data.json marks the train-only TreeCache with flat_cache=True so Levanter skips validation/."""
+    arm_dir = f"{SFT_DATA_ROOT}/{arm}"
+    manifest_path = StoragePath(arm_dir) / "data.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["auto_build_caches"] = False
+    manifest["block_cross_document_attention"] = True
+    manifest["shuffle"] = True
+    manifest["stop_strategy"] = "restart"
+    comp = manifest["components"][arm]
+    comp["cache_dir"] = f"{arm_dir}/train"
+    comp["flat_cache"] = True
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arm", choices=("arm1-goedel", "arm2-nemotron", "arm3-both"), required=True)
@@ -153,6 +170,8 @@ def main() -> None:
 
     os.environ["MARIN_PREFIX"] = args.prefix
     configure_coreweave_s3()
+    if args.run:
+        _ensure_flat_train_manifest(args.arm)
     preset = build_preset(
         arm=args.arm,
         steps=args.steps,
