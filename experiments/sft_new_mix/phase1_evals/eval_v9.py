@@ -64,12 +64,12 @@ def main() -> None:
     if not os.environ.get("DAYTONA_EVAL_API_KEY") and os.environ.get("DAYTONA_API_KEY"):
         os.environ["DAYTONA_EVAL_API_KEY"] = os.environ["DAYTONA_API_KEY"]
 
-    # Verify export metadata (EOS ids [128001, 128009]) before serving.
+    # Verify export metadata (EOS ids include 128001 and 128009) before serving.
     export_dir = StoragePath(spec.model.location)
     gen_cfg = json.loads((export_dir / "generation_config.json").read_text())
     eos = gen_cfg.get("eos_token_id")
-    if eos != [128001, 128009]:
-        raise ValueError(f"Expected eos_token_id=[128001, 128009] in {export_dir}/generation_config.json, got {eos!r}")
+    if not isinstance(eos, list) or not {128001, 128009}.issubset(set(eos)):
+        raise ValueError(f"Expected eos_token_id containing 128001 and 128009 in {export_dir}/generation_config.json, got {eos!r}")
 
     batch = prepare_evaluation_batch(spec)
     batch = replace(

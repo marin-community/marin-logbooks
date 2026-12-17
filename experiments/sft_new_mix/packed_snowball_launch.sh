@@ -102,7 +102,7 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
   repro-v9-evals)
     for eval_name in swe100 bfcl aime tb2; do
       uv run --no-project iris --cluster=marin job run \
-        --job-name "sftscale134-repro-v9-eval-${eval_name}-v1" \
+        --job-name "sftscale134-repro-v9-eval-${eval_name}-v2" \
         --target-cluster cw-rno2a \
         --priority batch \
         --timeout 0 \
