@@ -177,20 +177,41 @@ def _to_template_messages(raw_messages: list[dict], tools_raw: str | list | None
     return converted, tools
 
 
+_MSG_START_ID = 128006
+_ASSISTANT_PREFIX = (128006, 78191, 128007, 198)
+
+
 def _tokenize_with_turn_mask(
     tokenizer: AutoTokenizer,
     messages: list[dict],
     tools: list[dict],
     trained_assistant_indices: set[int],
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Tokenize a conversation and return (input_ids, assistant_masks) respecting per-turn masks."""
+    """Tokenize a conversation in O(N) and return (input_ids, assistant_masks) respecting per-turn masks."""
     kwargs = {"tools": tools, "enable_thinking": True} if tools else {"enable_thinking": True}
     full_ids = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=False, **kwargs)
     if hasattr(full_ids, "input_ids"):
         full_ids = full_ids.input_ids
     full_ids = list(full_ids)
-    mask = np.zeros(len(full_ids), dtype=np.int32)
+    n = len(full_ids)
+    mask = np.zeros(n, dtype=np.int32)
 
+    assistant_msg_indices = [i for i, m in enumerate(messages) if m.get("role") == "assistant"]
+    # Find all Llama-3 message boundaries (token 128006) in a single O(N) scan
+    msg_starts = [pos for pos, tok in enumerate(full_ids) if tok == _MSG_START_ID]
+    assistant_spans: list[tuple[int, int]] = []
+    for k, pos in enumerate(msg_starts):
+        if pos + 4 <= n and tuple(full_ids[pos : pos + 4]) == _ASSISTANT_PREFIX:
+            end = msg_starts[k + 1] if k + 1 < len(msg_starts) else n
+            assistant_spans.append((pos + 4, end))
+
+    if len(assistant_spans) == len(assistant_msg_indices):
+        for msg_idx, (start, end) in zip(assistant_msg_indices, assistant_spans, strict=True):
+            if msg_idx in trained_assistant_indices:
+                mask[start:end] = 1
+        return np.asarray(full_ids, dtype=np.int32), mask
+
+    # Fallback if a message contained a literal 128006 token or non-standard header
     prev_len = 0
     for idx, msg in enumerate(messages):
         prefix_ids = tokenizer.apply_chat_template(
@@ -200,7 +221,6 @@ def _tokenize_with_turn_mask(
             prefix_ids = prefix_ids.input_ids
         cur_len = len(prefix_ids)
         if msg.get("role") == "assistant" and idx in trained_assistant_indices:
-            # Find where assistant header ends (token 128007 + 198 = <|end_header_id|>\n\n, or 4 tokens after prev_len)
             start = prev_len
             for pos in range(prev_len, min(cur_len, prev_len + 12)):
                 if full_ids[pos] == 128007:
