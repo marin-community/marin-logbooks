@@ -87,7 +87,9 @@ def _query_prompt_logprobs(weights_uri: str, model_name: str) -> dict[str, dict]
     )
     results: dict[str, dict] = {}
     with iris_vllm_launch(
-        ServingGeometry(tensor_parallel_size=1, data_parallel_size=GPU_COUNT, gpus_per_task=GPU_COUNT)
+        ServingGeometry(
+            tensor_parallel_size=1, data_parallel_size=GPU_COUNT, pipeline_parallel_size=1, gpus_per_task=GPU_COUNT
+        )
     ) as launch:
         with backend.start(spec, extra_args=launch.extra_cli_args, subprocess_env=launch.subprocess_env) as env:
             env.wait_until_ready()
@@ -155,6 +157,10 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.dry_run:
+        geom = ServingGeometry(
+            tensor_parallel_size=1, data_parallel_size=GPU_COUNT, pipeline_parallel_size=1, gpus_per_task=GPU_COUNT
+        )
+        assert geom.pipeline_parallel_size == 1
         fake = {
             "p": {"tokens": ["t0", "t1", "t2", "t3"], "token_logprobs": [None, -1.0, -2.0, -0.5], "generated_token": "x"}
         }
