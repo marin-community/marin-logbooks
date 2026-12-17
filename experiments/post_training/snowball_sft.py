@@ -237,18 +237,33 @@ _PACKED_XLA_FLAGS = (
     "--xla_gpu_enable_command_buffer=",
     "--xla_gpu_executable_terminate_timeout=300",
 )
+_PACKED_PROD_XLA_FLAGS = (
+    "--xla_gpu_shard_autotuning=true",
+    "--xla_gpu_enable_command_buffer=",
+    "--xla_gpu_executable_terminate_timeout=300",
+    "--xla_gpu_enable_latency_hiding_scheduler=true",
+    "--xla_gpu_experimental_parallel_collective_overlap_limit=4",
+    "--xla_gpu_memory_limit_slop_factor=85",
+)
+_PACKED_PROD_ENV_VARS = (
+    ("NCCL_ALGO", "NVLS,Ring"),
+    ("NCCL_NVLS_ENABLE", "1"),
+)
 PACKED_SNOWBALL_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/packed-snowball-262k-16node",
-    version="2026.12.16.10",
+    version="2026.12.17.1",
     model=_SNOWBALL_1005_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PACKED_SNOWBALL_DATA, "data.json", SFT_MIX_TOKENIZER),
     mesh=snowball_local_expert_mesh(PACKED_SNOWBALL_NODES),
     num_train_steps=655,
+    per_device_parallelism=2,
     z_loss_weight=1e-4,
     offload_opt_state=False,
-    xla_flags=_PACKED_XLA_FLAGS,
+    env_vars=_PACKED_PROD_ENV_VARS,
+    xla_flags=_PACKED_PROD_XLA_FLAGS,
+    wandb_project="snowball-sft-scaling",
 )
 PACKED_SNOWBALL_262K_16NODE = SFTPreset("packed-snowball-262k-16node", PACKED_SNOWBALL_SPEC, PACKED_SNOWBALL_RESOURCES)
 PACKED_SNOWBALL_262K_16NODE_SMOKE = SFTPreset(
