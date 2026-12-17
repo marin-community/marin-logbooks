@@ -227,6 +227,7 @@ _EXP1_MUONH = GrugMoeMuonHConfig(
     min_lr_ratio=1.0,
     special_token_ids=_EXP1_SPECIAL_TOKEN_IDS,
     special_token_lr_multiplier=math.sqrt(32),
+    parameter_grouping=ParameterGrouping.EXP1_HISTORICAL,
 )
 _PACKED_XLA_FLAGS = (
     "--xla_gpu_shard_autotuning=false",
@@ -237,7 +238,7 @@ _PACKED_XLA_FLAGS = (
 PACKED_SNOWBALL_SPEC = replace(
     MIXTURE_SPEC,
     name="checkpoints/snowball/packed-snowball-262k-16node",
-    version="2026.12.16.7",
+    version="2026.12.16.8",
     model=_SNOWBALL_1005_MODEL,
     optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PACKED_SNOWBALL_DATA, "data.json", SFT_MIX_TOKENIZER),
@@ -268,7 +269,7 @@ PHASE1_N10000_REPRO_SPEC = replace(
     name="checkpoints/snowball/phase1-n10000-repro",
     version="2026.12.16.5",
     model=_SNOWBALL_1005_MODEL,
-    optimizer=replace(_EXP1_MUONH, parameter_grouping=ParameterGrouping.EXP1_HISTORICAL),
+    optimizer=_EXP1_MUONH,
     prepared_data=PreparedData(_PHASE1_N10000_REPRO_DATA, "data.json", SFT_MIX_TOKENIZER),
     mesh=snowball_local_expert_mesh(PACKED_SNOWBALL_NODES),
     num_train_steps=50,
