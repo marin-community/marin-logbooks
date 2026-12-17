@@ -1,0 +1,24 @@
+# Compiler-interactive Lean 4 evaluations (workspace_task + RolloutEngine shell harness, avg8, full sets).
+# Both agent and separate clean grader run in offline Daytona EVAL sandboxes with 4 CPU, 8 GiB RAM, 20 GiB disk.
+lean_compiler_machine: &lean_compiler_machine
+  backend: daytona
+  image_build: declarative
+  cpus: 4
+  memory_mb: 8192
+  storage_mb: 20480
+
+evaluations:
+  minif2f-compiler-avg8:
+    benchmark: minif2f-compiler
+    protocol: avg8
+    run:
+      concurrency: 16
+      max_tokens: 16384
+      task_machine: *lean_compiler_machine
+  proofnet-verified-compiler-avg8:
+    benchmark: proofnet-verified-compiler
+    protocol: avg8
+    run:
+      concurrency: 16
+      max_tokens: 16384
+      task_machine: *lean_compiler_machine

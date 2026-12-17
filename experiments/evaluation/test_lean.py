@@ -11,12 +11,15 @@ import tarfile
 import pytest
 from evalrecords.records import EvaluationSelection, PromptFormat
 from fray.local_backend import LocalClient
-from shellbox.machine import CommandSemantics
+from shellbox.machine import CommandSemantics, NetworkPolicy
 from taskcompendium.convert.answers import source_evidence
 from taskcompendium.evaluation.corpus import evaluation_cases
-from taskcompendium.models import EnvironmentRequirements, TaskSpec, TextMessage
+from taskcompendium.evaluation.spec import AgentEpisode, OperationKind, ShellAgent
+from taskcompendium.models import AnswerType, EnvironmentRequirements, GraderMachine, ScriptGrader, TaskSpec, TextMessage
 from taskcompendium.pipeline.evaluation import publish_evaluation_corpus
 from taskcompendium.pipeline.models import ImportRejection
+from taskcompendium.runtime.resources import resource_bytes
+from taskcompendium.runtime.shell import ShellToolConfig, resolve_shell_tool
 from zephyr.context import ZephyrContext
 
 from experiments.evaluation.benchmarks import lean
@@ -247,3 +250,35 @@ def test_imo_bench_publishes_every_row_with_its_level_and_no_written_solution(tm
     cases = published("imo-leanproofbench", "greedy", imo_bench_csv(rows), tmp_path)
     assert [case.item.groups for case in cases] == [{"level": "pre-IMO"}, {"level": "IMO-hard"}]
     assert all("SENTINEL" not in case.task.model_dump_json() for case in cases)
+
+
+def test_compiler_benchmarks_isolate_grader_files_and_bind_bash_tool(tmp_path):
+    sentinel = "SENTINEL-INFORMAL-PROOF"
+    rows = [proofnet_row(index=1, informal_proof=sentinel), proofnet_row(index=35), proofnet_row(index=351)]
+    staged = "".join(json.dumps(row) + "\n" for row in rows).encode()
+    [case] = published("proofnet-verified-compiler", "avg8", staged, tmp_path)
+
+    assert isinstance(case.item.operation, AgentEpisode)
+    assert case.item.operation.kind == OperationKind.AGENT_EPISODE
+    assert case.item.operation.harness == ShellAgent()
+    assert case.item.episode is not None
+    assert case.item.episode.network == NetworkPolicy.DENY
+    assert case.item.episode.storage_mb == 20480
+    assert case.item.episode.memory_mb == 8192
+
+    task = case.task
+    assert task.answer_type == AnswerType.FILE
+    assert task.output_paths == ("/work/Main.lean",)
+    assert task.environment_requirements.working_directory == "/work"
+    assert task.environment_requirements.network == NetworkPolicy.DENY
+    assert [res.path for res in task.resources.worker] == ["work/Main.lean"]
+    assert not task.resources.all
+    main_lean = resource_bytes(task.resources.worker[0]).decode()
+    assert "sorry" in main_lean and sentinel not in main_lean
+    assert all(sentinel not in event.content for event in task.context.events)
+    assert isinstance(task.grader, ScriptGrader)
+    assert isinstance(task.grader.placement, GraderMachine)
+    assert task.grader.answer_path is None
+    assert {"grade.py", "lean_grade.py", "config.json"} <= {res.path for res in task.resources.verifier}
+    bound = resolve_shell_tool(task, ShellToolConfig())
+    assert bound is not None and bound.definition.name == "bash" and bound.command_parameter == "command"

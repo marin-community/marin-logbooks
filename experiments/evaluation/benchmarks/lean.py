@@ -47,14 +47,19 @@ from typing import Any
 
 from finestore.rl.status_taxonomy import DataRestriction
 from rigging.filesystem.storage_path import StoragePath
+from shellbox.machine import NetworkPolicy
 from taskcompendium.convert.answers import source_defect, source_evidence
 from taskcompendium.evaluation.corpus import chat_item
 from taskcompendium.evaluation.spec import (
+    AgentEpisode,
+    EpisodeInputs,
+    EpisodeLimits,
     EvaluationItem,
     EvaluationProtocol,
     Metrics,
     OperationKind,
     Sampling,
+    ShellAgent,
     SummaryKind,
     TrialPolicy,
 )
@@ -65,7 +70,6 @@ from taskcompendium.pipeline.models import ImportRejection, IntendedUse, RawRow
 
 from experiments.evaluation.benchmark import EvaluationBenchmark, fixed_benchmarks
 from experiments.evaluation.preparation import EvaluationCorpusRecipe, prepare_evaluation
-from experiments.post_training.task_curation.datasets.environments import LEAN_KERNEL_GRADER_PACKAGES
 from experiments.post_training.task_curation.datasets.lean.eval_overlap import (
     IMO_BENCH_REVISION,
     MINIF2F_REVISION,
@@ -74,13 +78,20 @@ from experiments.post_training.task_curation.datasets.lean.eval_overlap import (
 from experiments.post_training.task_curation.datasets.lean.lean_grade import Contract, without_comments
 from experiments.post_training.task_curation.datasets.lean.proofs import (
     LEAN_GRADE,
+    LEAN_GRADER_MEMORY_MB,
+    LEAN_GRADER_STORAGE_MB,
     LEAN_PROOF_CONTROLS,
     PROOFNET_VERIFIED_REVISION,
     REPEATED_EXERCISES,
     SORRY,
     convert_proofnet_verified,
     proof_task,
+    proofnet_contract,
     statement_contract,
+)
+from experiments.post_training.task_curation.datasets.lean.workspace import (
+    LEAN_WORKSPACE_GRADE,
+    lean_workspace_task,
 )
 from experiments.post_training.task_curation.pipeline import CurationRecipe, HfSource, UrlSource
 from experiments.post_training.task_curation.source import RlDataSource, SourceInfo, SourceOrigin
@@ -499,7 +510,185 @@ def imo_lean_proof_bench(protocol: str) -> RlDataSource[EvaluationCorpusRecipe]:
     )
 
 
+COMPILER_CONVERSION_REVISION = "1-" + canonical_sha256({r.path: r.source.content_base64 for r in LEAN_WORKSPACE_GRADE})[:16]
+COMPILER_SOURCE_TAGS = ("eval", "lean", "theorem-proving", "agentic", "compiler", "benchmark", "license:apache-2.0")
+COMPILER_AGENT = AgentEpisode(
+    harness=ShellAgent(),
+    limits=EpisodeLimits(
+        max_turns=64,
+        max_total_tokens=None,
+        model_turn_timeout=600.0,
+        total_turn_timeout=1800.0,
+        verifier_timeout=600.0,
+        attempt_timeout=3000.0,
+    ),
+    max_input_tokens=131072,
+)
+COMPILER_EPISODE_INPUTS = EpisodeInputs(
+    cpus=4,
+    memory_mb=LEAN_GRADER_MEMORY_MB,
+    storage_mb=LEAN_GRADER_STORAGE_MB,
+    network=NetworkPolicy.DENY,
+)
+COMPILER_PROTOCOLS = {
+    "greedy": (
+        Sampling(
+            temperature=0.0,
+            top_p=None,
+            top_k=None,
+            max_tokens=16384,
+            stop=(),
+            chat_template_kwargs={"enable_thinking": True},
+        ),
+        TrialPolicy(count=1, seed=None),
+    ),
+    "avg8": (
+        Sampling(
+            temperature=1.0,
+            top_p=None,
+            top_k=None,
+            max_tokens=16384,
+            stop=(),
+            chat_template_kwargs={"enable_thinking": True},
+        ),
+        TrialPolicy(count=8, seed=0),
+    ),
+}
+
+
+def convert_minif2f_compiler(row: RawRow, context: ConversionContext) -> TaskSpec | ImportRejection:
+    contract = minif2f_contract(row.data)
+    if isinstance(contract, ImportRejection):
+        return contract
+    competition = MINIF2F_COMPETITION.match(contract.target)
+    evidence = {"name": contract.target, "competition": competition.group(1) if competition else "other"}
+    task = lean_workspace_task(row, context, contract, row.data.get("informal") or "", evidence)
+    return task.model_copy(update={"tags": ("eval", "benchmark:miniF2F-compiler", *task.tags)})
+
+
+def convert_proofnet_compiler(row: RawRow, context: ConversionContext) -> TaskSpec | ImportRejection:
+    informal = row.data.get("informal_stmt")
+    if not isinstance(informal, str) or not informal.strip():
+        return source_defect("missing_input", "informal_stmt is required")
+    contract = proofnet_contract(row.data)
+    if isinstance(contract, ImportRejection):
+        return contract
+    evidence = {key: row.data[key] for key in ("index", "name", "textbook", "informal_proof") if key in row.data}
+    task = lean_workspace_task(row, context, contract, informal, evidence)
+    return task.model_copy(update={"tags": ("eval", "benchmark:ProofNet-Verified-compiler", *task.tags)})
+
+
+def grouped_compiler_item(group: str) -> Callable[[TaskSpec], EvaluationItem]:
+    """An agent episode using the shell harness on an offline Lean compiler machine."""
+
+    def item(task: TaskSpec) -> EvaluationItem:
+        evidence = source_evidence(task)
+        return EvaluationItem(
+            task_id=task.id,
+            source_row=task.source.row,
+            operation=COMPILER_AGENT,
+            episode=COMPILER_EPISODE_INPUTS,
+            groups={group: str(evidence.get(group, "unknown"))},
+        )
+
+    return item
+
+
+def lean_compiler_source(
+    info: SourceInfo, recipe: CurationRecipe, benchmark: str, group: str, protocol: str
+) -> RlDataSource[EvaluationCorpusRecipe]:
+    sampling, trials = COMPILER_PROTOCOLS[protocol]
+    return RlDataSource(
+        info=info,
+        config=EvaluationCorpusRecipe(
+            recipe=recipe,
+            protocol=EvaluationProtocol(
+                benchmark=benchmark,
+                version=PROTOCOL_VERSION,
+                operation=OperationKind.AGENT_EPISODE,
+                sampling=sampling,
+                trials=trials,
+                metrics=(Metrics.ACCURACY,),
+                primary_metric="accuracy",
+                summary=SummaryKind.MEAN,
+            ),
+            item_builder=grouped_compiler_item(group),
+            protocol_name=protocol,
+            agent=COMPILER_AGENT,
+        ),
+        pipeline=prepare_evaluation,
+    )
+
+
+def minif2f_compiler(protocol: str) -> RlDataSource[EvaluationCorpusRecipe]:
+    return lean_compiler_source(
+        SourceInfo(
+            data_restriction=DataRestriction.OPEN,
+            build_path="Lean kernel replay (compiler)",
+            origin=SourceOrigin.GOOGLE_DEEPMIND,
+            upstream_dataset="miniF2F",
+            upstream_name="miniF2F",
+            subset="test",
+            family="math-proof",
+            tags=COMPILER_SOURCE_TAGS,
+            notes="The 244 miniF2F test problems as compiler-interactive /work/Main.lean workspace tasks.",
+        ),
+        CurationRecipe(
+            name="lean-minif2f-test-compiler",
+            source=UrlSource(
+                MINIF2F_TEST_URL, MINIF2F_TEST_SHA256, "Test.lean", SourceFormat.GENERATED, read=minif2f_rows
+            ),
+            convert=convert_minif2f_compiler,
+            version=COMPILER_CONVERSION_REVISION,
+            intended_use=IntendedUse.EVAL,
+            controls=LEAN_PROOF_CONTROLS,
+            grader=None,
+        ),
+        "miniF2F-compiler",
+        "competition",
+        protocol,
+    )
+
+
+def proofnet_verified_compiler(protocol: str) -> RlDataSource[EvaluationCorpusRecipe]:
+    return lean_compiler_source(
+        SourceInfo(
+            data_restriction=DataRestriction.OPEN,
+            build_path="Lean kernel replay (compiler)",
+            origin=SourceOrigin.MARCUSM117,
+            upstream_dataset="ProofNet-Verified",
+            upstream_name="ProofNet-Verified",
+            subset="eval",
+            family="math-proof",
+            tags=COMPILER_SOURCE_TAGS,
+            notes="Audited ProofNet-Verified problems as compiler-interactive /work/Main.lean workspace tasks.",
+        ),
+        CurationRecipe(
+            name="lean-proofnet-verified-eval-compiler",
+            source=HfSource(
+                "marcusm117/ProofNet-Verified",
+                PROOFNET_VERIFIED_REVISION,
+                ("proofnet-verified.jsonl",),
+                SourceFormat.JSONL,
+                select=is_kept_proofnet_row,
+            ),
+            convert=convert_proofnet_compiler,
+            version=COMPILER_CONVERSION_REVISION,
+            intended_use=IntendedUse.EVAL,
+            controls=LEAN_PROOF_CONTROLS,
+            grader=None,
+        ),
+        "ProofNet-Verified-compiler",
+        "textbook",
+        protocol,
+    )
+
+
 def benchmarks() -> list[EvaluationBenchmark]:
-    """miniF2F, PutnamBench, IMO-LeanProofBench and ProofNet-Verified, each with ``greedy`` first, the default."""
+    """miniF2F, PutnamBench, IMO-LeanProofBench and ProofNet-Verified, plus compiler-interactive variants."""
     makers = (minif2f, putnambench, imo_lean_proof_bench, proofnet_verified)
-    return fixed_benchmarks([make(protocol) for make in makers for protocol in PROTOCOLS])
+    compiler_makers = (minif2f_compiler, proofnet_verified_compiler)
+    return fixed_benchmarks(
+        [make(protocol) for make in makers for protocol in PROTOCOLS]
+        + [make(protocol) for make in compiler_makers for protocol in COMPILER_PROTOCOLS]
+    )
