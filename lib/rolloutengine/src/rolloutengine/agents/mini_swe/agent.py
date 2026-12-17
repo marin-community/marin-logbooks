@@ -95,10 +95,13 @@ class MiniSweOptions:
     max_input_tokens: int
     max_output_tokens: int
     model_format: MiniSweModelFormat
+    command_timeout: float = COMMAND_TIMEOUT
 
     def __post_init__(self) -> None:
         if self.max_input_tokens < 1 or self.max_output_tokens < 1:
             raise ValueError("mini-swe-agent token limits must be positive")
+        if self.command_timeout <= 0:
+            raise ValueError("mini-swe-agent command timeout must be positive")
 
 
 @dataclass(frozen=True)
@@ -166,7 +169,7 @@ async def run_mini_swe(
             continue
         messages.append(message)
         for tool_call_id, command in actions:
-            output = await execute(machine, command)
+            output = await execute(machine, command, timeout=options.command_timeout)
             if submitted(output):
                 return
             messages.append(
@@ -253,13 +256,13 @@ def toolcall_actions(tool_calls: list[dict[str, Any]]) -> list[tuple[str, str]]:
     return actions
 
 
-async def execute(machine: Machine, command: str) -> CommandOutput:
+async def execute(machine: Machine, command: str, *, timeout: float = COMMAND_TIMEOUT) -> CommandOutput:
     """Run ``command`` as mini-swe-agent's ``LocalEnvironment`` runs it, with ``mini.yaml``'s environment."""
     result = await machine.run(
         Command(
             ("/bin/sh", "-c", SHELL_WRAPPER, SHELL_WRAPPER_NAME, command),
             env=dict(COMMAND_ENV),
-            timeout=COMMAND_TIMEOUT,
+            timeout=timeout,
             output_limit_bytes=EXEC_OUTPUT_LIMIT_BYTES,
         )
     )
@@ -270,7 +273,7 @@ async def execute(machine: Machine, command: str) -> CommandOutput:
             result.stdout.decode(errors="replace"),
             -1,
             "An error occurred while executing the command: "
-            f"Command '{command}' timed out after {COMMAND_TIMEOUT} seconds",
+            f"Command '{command}' timed out after {timeout:g} seconds",
         )
     assert result.exit_code is not None
     # Text-mode subprocess output has universal newlines.

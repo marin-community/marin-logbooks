@@ -60,11 +60,13 @@ LEAN_WORKSPACE_GRADE = grade_script(
 )
 
 SYSTEM_PROMPT = "You are a helpful Lean 4 theorem-proving assistant that can interact with a computer shell."
-INSTRUCTIONS = """Please solve this Lean 4 theorem-proving task: replace the `sorry` in `/work/Main.lean` with a complete proof using Lean v{version} and Mathlib v{version}.
+INSTRUCTIONS = """Replace the `sorry` in `Main.lean` with a complete Lean 4 proof (Lean v{version}, Mathlib v{version}).
 
-{informal}
-
-You can inspect `/work/Main.lean`, search Mathlib under `/opt/lean/mathlib`, edit `/work/Main.lean`, and compile it with `lean /work/Main.lean`. Keep the theorem statement and all declarations above it unchanged, and do not use `sorry`, `native_decide`, or new axioms. When `/work/Main.lean` compiles cleanly without `sorry`, reply with no tool calls to finish."""
+Your working directory is `/work`.
+The fixed target file is `/work/Main.lean` (relative path `Main.lean`).
+The protected declaration is `{target}`. Its statement and all declarations above it must remain unchanged when verified.
+{informal_block}
+Check your proof with `lean -j1 Main.lean` (you can also search Mathlib under `/opt/lean/mathlib` and use scratch `.lean` files). Do not use `sorry`, `admit`, `native_decide`, or new axioms. Fix every compiler error and any `sorry` warning before submitting with `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT`."""
 
 BASH_TOOL = FunctionDefinition(
     name="bash",
@@ -117,7 +119,11 @@ def lean_workspace_task(
         timeout=LEAN_SCORER_TIMEOUT,
         answer_path=None,
     )
-    instruction = INSTRUCTIONS.format(version=LEAN_VERSION, informal=informal.strip())
+    informal_clean = informal.strip()
+    informal_block = f"\nInformal problem statement:\n{informal_clean}\n" if informal_clean else ""
+    instruction = INSTRUCTIONS.format(
+        version=LEAN_VERSION, target=contract.target, informal_block=informal_block
+    )
     task = workspace_task(
         row,
         instruction=instruction,
@@ -130,12 +136,6 @@ def lean_workspace_task(
     )
     return task.model_copy(
         update={
-            "context": ConversationInput(
-                events=(
-                    TextMessage(role="system", content=SYSTEM_PROMPT),
-                    TextMessage(role="user", content=instruction),
-                )
-            ),
             "interaction_tools": (BASH_TOOL,),
             "tool_bindings": {"bash": ShellToolBinding(command_parameter="command")},
         }

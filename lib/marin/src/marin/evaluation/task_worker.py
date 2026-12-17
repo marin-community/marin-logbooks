@@ -109,11 +109,13 @@ def episode_harnesses(config: EvaluationRunConfig, client: AsyncOpenAI) -> Mappi
         )
         return terminus_harness(options)
 
-    def mini_swe(_agent: EpisodeAgent, budget: EpisodeBudget) -> Harness:
+    def mini_swe(agent: EpisodeAgent, budget: EpisodeBudget) -> Harness:
+        assert isinstance(agent, MiniSweAgent)
         options = MiniSweOptions(
             max_input_tokens=budget.max_input_tokens,
             max_output_tokens=budget.max_output_tokens,
             model_format=config.mini_swe_model_format,
+            command_timeout=agent.command_timeout if agent.command_timeout is not None else 30.0,
         )
         return mini_swe_harness(options, tokenizer)
 

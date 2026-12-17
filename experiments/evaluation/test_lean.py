@@ -14,7 +14,7 @@ from fray.local_backend import LocalClient
 from shellbox.machine import CommandSemantics, NetworkPolicy
 from taskcompendium.convert.answers import source_evidence
 from taskcompendium.evaluation.corpus import evaluation_cases
-from taskcompendium.evaluation.spec import AgentEpisode, OperationKind, ShellAgent
+from taskcompendium.evaluation.spec import AgentEpisode, MiniSweAgent, OperationKind
 from taskcompendium.models import AnswerType, EnvironmentRequirements, GraderMachine, ScriptGrader, TaskSpec, TextMessage
 from taskcompendium.pipeline.evaluation import publish_evaluation_corpus
 from taskcompendium.pipeline.models import ImportRejection
@@ -260,7 +260,8 @@ def test_compiler_benchmarks_isolate_grader_files_and_bind_bash_tool(tmp_path):
 
     assert isinstance(case.item.operation, AgentEpisode)
     assert case.item.operation.kind == OperationKind.AGENT_EPISODE
-    assert case.item.operation.harness == ShellAgent()
+    assert case.item.operation.harness == MiniSweAgent(command_timeout=120.0)
+    assert len(case.task.context.events) == 1 and case.task.context.events[0].role == "user"
     assert case.item.episode is not None
     assert case.item.episode.network == NetworkPolicy.DENY
     assert case.item.episode.storage_mb is None

@@ -236,6 +236,7 @@ class MiniSweAgent(EvaluationModel):
     """
 
     kind: Literal["mini-swe-agent"] = "mini-swe-agent"
+    command_timeout: float | None = Field(default=None, gt=0)
 
 
 EpisodeAgent = Annotated[ShellAgent | TerminusAgent | PiAgent | MiniSweAgent, Field(discriminator="kind")]
