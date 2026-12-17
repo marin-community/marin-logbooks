@@ -1,0 +1,24 @@
+# One-reply Lean 4 baseline evaluations (main's curated benchmarks, avg8, full sets).
+# Grader runs lean_grade.py in Daytona EVAL sandboxes with 8 GiB RAM and 20 GiB disk.
+lean_grader_machine: &lean_grader_machine
+  backend: daytona
+  image_build: declarative
+  cpus: 4
+  memory_mb: 8192
+  storage_mb: 20480
+
+evaluations:
+  minif2f-avg8:
+    benchmark: minif2f
+    protocol: avg8
+    run:
+      concurrency: 32
+      max_tokens: 32768
+      task_machine: *lean_grader_machine
+  proofnet-verified-avg8:
+    benchmark: proofnet-verified
+    protocol: avg8
+    run:
+      concurrency: 32
+      max_tokens: 32768
+      task_machine: *lean_grader_machine
