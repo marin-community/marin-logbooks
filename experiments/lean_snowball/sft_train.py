@@ -8,6 +8,7 @@ cosine to 10%, batch 64, 16 nodes / 128 H100s on cw-rno2a, seq_len=262,144, loca
 """
 
 import argparse
+import os
 from dataclasses import replace
 from datetime import timedelta
 
@@ -132,7 +133,6 @@ def build_preset(
         hf_save_dtype="bfloat16",
         per_device_parallelism=2,
         z_loss_weight=1e-4,
-        offload_opt_state=False,
         env_vars=_PROD_ENV_VARS,
         xla_flags=_PROD_XLA_FLAGS,
         checkpointer=checkpointer,
@@ -148,9 +148,11 @@ def main() -> None:
     parser.add_argument("--version", default="2026.12.17.1")
     parser.add_argument("--name-suffix", default="")
     parser.add_argument("--probe", action="store_true", help="Disable periodic checkpoints for a short timing probe.")
+    parser.add_argument("--prefix", default="s3://marin-rno2a/marin", help="Marin artifact prefix for checkpoints.")
     parser.add_argument("--run", action="store_true", help="Launch training and HF export (otherwise dry-run).")
     args = parser.parse_args()
 
+    os.environ["MARIN_PREFIX"] = args.prefix
     configure_coreweave_s3()
     preset = build_preset(
         arm=args.arm,

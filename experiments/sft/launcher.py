@@ -637,7 +637,6 @@ class SFTSpec:
     timeout: Duration | None = None
     """Time limit for the training task when the backend supports it."""
     z_loss_weight: float = 0.0
-    offload_opt_state: bool = False
     env_vars: tuple[tuple[str, str], ...] = ()
     profiler: ProfilerConfig = field(default_factory=ProfilerConfig)
 
@@ -845,7 +844,6 @@ def _trainer(
         field_dtype_overrides={name: jnp.dtype(dtype) for name, dtype in spec.field_dtype_overrides.items()},
         per_device_parallelism=spec.per_device_parallelism,
         use_explicit_mesh_axes=use_explicit_mesh_axes,
-        offload_opt_state=spec.offload_opt_state,
         mesh=spec.mesh if spec.mesh is not None else MeshConfig(),
         tracker=WandbConfig(
             project=spec.wandb_project,
