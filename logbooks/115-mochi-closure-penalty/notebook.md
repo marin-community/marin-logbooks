@@ -75,5 +75,8 @@ status: active
   completed reply and an unclosed span charges there. Configs that enable both
   marker-target reasoning charges and compiler charges are rejected, because
   both would charge the same span.
+- Result addendum: the replay counts each error under `reporting_class`, the same
+  class live shaping reports, so its coverage flags cannot credit class 3 with a
+  raw-submission schema error.
 - Evidence: `verifyit.closure_compiler.StructuralViolation.reporting_class`,
   `verifyit.reasoning_markup.span_cut_short`.

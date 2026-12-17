@@ -317,9 +317,7 @@ def _replay_trajectory(trajectory: ReplayTrajectory, tokenizer, weights: Closure
     )
     classes = Counter()
     for error in errors:
-        classes[str(int(error.failure_class))] += 1
-        if error.raw_json and error.failure_class != FailureClass.RAW_JSON:
-            classes[str(FailureClass.RAW_JSON.value)] += 1
+        classes[str(int(error.reporting_class))] += 1
     mass = min(weights.max_penalty, sum(weights.weight(error) for error in errors))
     return ReplayRow(
         id=trajectory.identity,
