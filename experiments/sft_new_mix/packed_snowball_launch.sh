@@ -99,22 +99,27 @@ uv run python -m experiments.sft_new_mix.build_packed_snowball_manifest
          uv run python -m experiments.post_training.snowball_sft \
          --preset packed-snowball-262k-16node --run
     ;;
+  repro-v9-eval)
+    eval_name="${2:?usage: packed_snowball_launch.sh repro-v9-eval <swe100|bfcl|aime|tb2> [version]}"
+    ver="${3:-v4}"
+    uv run --no-project iris --cluster=marin job run \
+      --job-name "sftscale134-repro-v9-eval-${eval_name}-${ver}" \
+      --target-cluster cw-rno2a \
+      --priority batch \
+      --timeout 0 \
+      --secret-behavior isolate \
+      --secret-ref secret/tasks/users/me/evals \
+      --egress-allow app.daytona.io \
+      --egress-allow '*.app.daytona.io' \
+      --egress-allow s3.us-east-1.amazonaws.com:443 \
+      --enable-extra-resources \
+      --cpu 4 --memory 8GB --disk 16GB --extra cpu \
+      --no-wait \
+      -- uv run python -m experiments.sft_new_mix.phase1_evals.eval_v9 --eval "$eval_name"
+    ;;
   repro-v9-evals)
     for eval_name in swe100 bfcl aime tb2; do
-      uv run --no-project iris --cluster=marin job run \
-        --job-name "sftscale134-repro-v9-eval-${eval_name}-v3" \
-        --target-cluster cw-rno2a \
-        --priority batch \
-        --timeout 0 \
-        --secret-behavior isolate \
-        --secret-ref secret/tasks/users/me/evals \
-        --egress-allow app.daytona.io \
-        --egress-allow '*.app.daytona.io' \
-        --egress-allow s3.us-east-1.amazonaws.com:443 \
-        --enable-extra-resources \
-        --cpu 4 --memory 8GB --disk 16GB --extra cpu \
-        --no-wait \
-        -- uv run python -m experiments.sft_new_mix.phase1_evals.eval_v9 --eval "$eval_name"
+      "$0" repro-v9-eval "$eval_name" "${2:-v4}"
     done
     ;;
   *)
