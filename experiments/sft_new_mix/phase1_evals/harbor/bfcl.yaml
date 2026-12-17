@@ -1,0 +1,31 @@
+n_attempts: 3
+n_concurrent_trials: 32
+release_trial_payloads_in_memory: true
+retry:
+  max_retries: 3
+  include_exceptions:
+  - InternalServerError
+  - APIConnectionError
+  - APITimeoutError
+  - ArtifactUploadTimeoutError
+  - SandboxBuildFailedError
+  - DaytonaConnectionError
+  wait_multiplier: 2.0
+  min_wait_sec: 1.0
+  max_wait_sec: 60.0
+environment:
+  type: daytona
+  delete: true
+  kwargs:
+    image_build: declarative
+agents:
+- name: terminus-2
+  kwargs:
+    temperature: 0.7
+    model_info:
+      max_input_tokens: 65536
+      max_output_tokens: 16384
+    enable_summarize: true
+datasets:
+- name: hf://DCAgent2/bfcl-parity
+  ref: c43075f07c969fa30658d28f7f48c3bc9f2b02b2
