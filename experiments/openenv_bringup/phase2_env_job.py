@@ -200,8 +200,10 @@ def _start_server(env: str, port: int, work: Path, extra_env: dict[str, str], gp
         environment["API_PORT"] = str(port)
     if gpu is not None:
         environment["CUDA_VISIBLE_DEVICES"] = str(gpu)
+    server_dir = work / f"server-{port}"
+    server_dir.mkdir(parents=True, exist_ok=True)
     print("+", " ".join(command), flush=True)
-    return subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=environment)
+    return subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=environment, cwd=str(server_dir))
 
 
 def _flatten(record: dict, *, model: str, revision: str, serving: str, env: str, index: int) -> dict:
