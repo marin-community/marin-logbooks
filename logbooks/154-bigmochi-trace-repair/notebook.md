@@ -1,0 +1,50 @@
+---
+title: "Big Mochi hard-task trace repair"
+source_repository: "marin-community/marin"
+task_issue: "https://github.com/marin-community/marin-logbooks/issues/154"
+related_issues: []
+research_branch: "codex/154-bigmochi-trace-repair"
+marin_base_revision: "1bacdbe639db7eb961adae6ec5f7e9ec34ec6653"
+archive_template_revision: "56c182b3c3229220e2b28ff4c418ca331cb7b12f"
+status: active
+---
+
+# Big Mochi hard-task trace repair
+
+## Question and decision criteria
+
+Can a corrected trajectory keep the original wrong turn visible and teach a genuine recovery? The experiment starts with 9,037 below-full-credit attempts across 964 tasks. After removing 82 infrastructure failures, 8,955 candidates remain. An acceptance keeps the exact archived prefix by token ID, grounds the change of direction in evidence visible at the cut, and earns full credit from the original grader. The spot checker assesses reasoning and tool behavior independently of the grader.
+
+## December 16 — Text continuation
+
+The early text pilot moved from text-level splicing to token-ID continuation. A 100-trace spot check passed 78. Later text-heavy samples passed 97/100 and 96/100 after filtering false pivots, unearned conclusions, leaked editorial material, and malformed continuations. A semantic quality judge caught 30/63 labeled defects and flagged 63/537 known good traces. It missed its 32-defect minimum, so this judge was dropped.
+
+## December 17 — Agentic replay and rewind
+
+The pipeline replays retained tools in a fresh sandbox, compares results with the archive, and rewinds to an earlier decision where replay or continuation fails. It supplies complete recorded tool results to the pivot writer and invokes the original grader in its authored machine. The archived trace retains its original tool observations. The replay comparison normalizes known nondeterministic differences and rejects material divergences.
+
+Two pilots accepted 12/90 and 9/90. Both accepted only CalibForge. After fixes to tool-turn reasoning checks, pivot grounding, and verifier placement, the same cohort produced 31/60 CalibForge, 12/20 TaskForge, and 7/10 SWE-rebench automated acceptances. The independent check passed 28/31, 11/12, and 0/7 respectively. All seven SWE-rebench repairs attempted upstream retrieval or filesystem probes outside the task workspace. Two other repairs searched from the filesystem root. The deterministic shell check now runs before execution and again across the entire post-cut trace at acceptance. The seed excludes all 11 checker defects.
+
+## December 18 — Filtered Block 1 and scale
+
+Block 1 froze at 999 after a one-time waiver of the final SWE-rebench place. The saved bank contains 804 text repairs, 156 CalibForge, 12 TaskForge, and 27 SWE-rebench. The regional readback verified full credit, the saved join and caps, and zero shell-filter flags across the 195 saved sandbox repairs. A final 100-trace sample covers all nine families and independently verifies each cut against the original token archive.
+
+The serving target is eight tensor-parallel DeepSeek-V4.1-Flash-1017 replicas on 64 H100s in one region. Earlier measurements on 16 H100s used 343 GPU-hours per 5,083 candidate slots under the base policy and 504 per 4,449 under a longer retry policy. Applied to 8,955 candidates, those measurements imply about 600–1,015 H100-hours, or 9.4–15.9 hours at a sustained 64 H100s. This is an inference-only estimate. The mixed workload adds queueing, replay, grading, and human review.
+
+## Reproduction
+
+Current experiment modules live under `experiments/bigmochi_trace_repair/`. The preserved initial source snapshot lives in `historical/round1-source/`. To run that early version, overlay those Python modules onto the experiment package in a separate checkout of the recorded Marin base.
+
+Supply the archived pool, task specs, reference receipts, and original token records through authorized storage. Set `TRACE_REPAIR_INPUT_ROOT`, `TRACE_REPAIR_OUTPUT_ROOT`, `TRACE_REPAIR_ARCHIVE_ROOT`, and `TRACE_REPAIR_TASK_SELECTION_ROOT` for the corresponding regional locations. Put reviewed cohorts and the other small experiment inputs in the experiment package's `inputs/` directory. Set `TRACE_REPAIR_INSPECTION_DIR` when rebuilding the pool and `TRACE_REPAIR_SERVE_CACHE` when probing staged weights. The optional `TRACE_REPAIR_CAPABILITY_ORIGIN` is the authenticated proxy origin for a broker endpoint. The archive keeps dataset and result access outside Git.
+
+The current Block 1 entry points are `block1`, `block1_agentic`, and `campaign`. The serving entry point is `serve_root --instances 8 --priority interactive`. The final mixed sample uses seed 20261216308 and the saved bank from the text lanes and the filtered agentic run.
+
+## Open questions
+
+Measure the reviewer pass rate on the filtered bank and the effective throughput of the expanded fleet. Track candidate exhaustion by family, including scope exclusions and unavailable task environments, through successive checked blocks.
+
+## December 18 — Final review and remediation
+
+The final sample passed 96/100. Text passed 78/80. CalibForge passed 16/16, TaskForge passed 1/1, and SWE-rebench passed 1/3. All 100 prefixes matched and all 100 earned full grader credit. The two SWE-rebench defects used package-cache commands and a language-level HTTP client to seek upstream fixes. The text defects used an admitted guess about a seeded simulation and recall of a competition answer key. The next bank revision checks for those failure modes across the complete saved bank.
+
+The regional partition identified 1,581 attempts already covered by the final bank or matching-version receipts. It queued 4,897 new attempts in five disjoint waves, marked eight attempts as broken-task exclusions, and set aside 2,469 sandbox attempts for task-scope review.
