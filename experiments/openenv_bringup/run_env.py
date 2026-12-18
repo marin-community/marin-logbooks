@@ -281,8 +281,27 @@ async def _sql_optim_rollout(chat: ChatModel, base_url: str, episodes: int, seed
                     "rewards": rewards,
                     "done": done,
                     "turns": len(events),
+                    "reset_s": reset_s,
                     "elapsed_s": time.monotonic() - started,
                 }
+            )
+            record = records[-1]
+            assistants = [event["assistant"] for event in events if "assistant" in event]
+            logger.info(
+                "kernrl episode timing %s",
+                json.dumps(
+                    {
+                        "episode": index,
+                        "problem_id": problem_id,
+                        "model_s": round(sum(a.get("completion_s") or 0.0 for a in assistants), 3),
+                        "completion_tokens": sum(a.get("completion_tokens") or 0 for a in assistants),
+                        "reasoning_tokens": sum(a.get("reasoning_tokens") or 0 for a in assistants),
+                        "env_s": round(sum(e.get("env_step_s") or 0.0 for e in events), 3),
+                        "reset_s": round(reset_s, 3),
+                        "turns": record["turns"],
+                        "reward": record["reward"],
+                    }
+                ),
             )
     return records
 
@@ -308,7 +327,9 @@ async def _kernrl_rollout(
     async with kernrl_env(base_url=base_url) as env:
         for index, problem_id in enumerate(chosen):
             started = time.monotonic()
+            reset_started = time.monotonic()
             result = await env.reset(problem_id=problem_id)
+            reset_s = time.monotonic() - reset_started
             obs = result.observation
             events = []
             rewards = []
@@ -341,7 +362,9 @@ async def _kernrl_rollout(
                         }
                     )
                     continue
+                step_started = time.monotonic()
                 result = await env.step(KernelAction(code=code))
+                step_s = time.monotonic() - step_started
                 obs = result.observation
                 reward = result.reward
                 if reward is not None:
@@ -352,8 +375,23 @@ async def _kernrl_rollout(
                         "code": code,
                         "reward": reward,
                         "done": result.done,
+                        "env_step_s": step_s,
                         "observation": obs.model_dump(mode="json"),
                     }
+                )
+                logger.info(
+                    "kernrl timing %s",
+                    json.dumps(
+                        {
+                            "episode": index,
+                            "turn": turn,
+                            "model_s": round(assistant.get("completion_s") or 0.0, 3),
+                            "completion_tokens": assistant.get("completion_tokens"),
+                            "reasoning_tokens": assistant.get("reasoning_tokens"),
+                            "env_s": round(step_s, 3),
+                            "finish_reason": assistant.get("finish_reason"),
+                        }
+                    ),
                 )
                 if result.done:
                     done = True
@@ -382,8 +420,27 @@ async def _kernrl_rollout(
                     "rewards": rewards,
                     "done": done,
                     "turns": len(events),
+                    "reset_s": reset_s,
                     "elapsed_s": time.monotonic() - started,
                 }
+            )
+            record = records[-1]
+            assistants = [event["assistant"] for event in events if "assistant" in event]
+            logger.info(
+                "kernrl episode timing %s",
+                json.dumps(
+                    {
+                        "episode": index,
+                        "problem_id": problem_id,
+                        "model_s": round(sum(a.get("completion_s") or 0.0 for a in assistants), 3),
+                        "completion_tokens": sum(a.get("completion_tokens") or 0 for a in assistants),
+                        "reasoning_tokens": sum(a.get("reasoning_tokens") or 0 for a in assistants),
+                        "env_s": round(sum(e.get("env_step_s") or 0.0 for e in events), 3),
+                        "reset_s": round(reset_s, 3),
+                        "turns": record["turns"],
+                        "reward": record["reward"],
+                    }
+                ),
             )
     return records
 

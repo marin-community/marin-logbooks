@@ -220,6 +220,11 @@ def _flatten(record: dict, *, model: str, revision: str, serving: str, env: str,
     if task.get("task_idx") is not None and task.get("scenario"):
         task_id = f"{task['scenario']}#{task['task_idx']}"
     events = record.get("events") or []
+    assistants = [event["assistant"] for event in events if "assistant" in event]
+    model_seconds = sum(assistant.get("completion_s") or 0.0 for assistant in assistants)
+    completion_tokens = sum(assistant.get("completion_tokens") or 0 for assistant in assistants)
+    reasoning_tokens = sum(assistant.get("reasoning_tokens") or 0 for assistant in assistants)
+    env_seconds = sum(event.get("env_step_s") or 0.0 for event in events)
     return {
         "model": model,
         "model_revision": revision,
@@ -236,6 +241,11 @@ def _flatten(record: dict, *, model: str, revision: str, serving: str, env: str,
         ),
         "score": float(record["reward"]) if isinstance(record.get("reward"), (int, float)) else None,
         "elapsed_s": float(record.get("elapsed_s") or 0.0),
+        "model_seconds": float(model_seconds),
+        "completion_tokens": int(completion_tokens),
+        "reasoning_tokens": int(reasoning_tokens),
+        "env_seconds": float(env_seconds),
+        "reset_seconds": float(record.get("reset_s") or 0.0),
         "turns": int(record.get("turns") or 0),
         "finish_reason": "done" if record.get("done") else "no_submission_or_max_turns",
         "created_at": datetime.now(UTC).isoformat(),

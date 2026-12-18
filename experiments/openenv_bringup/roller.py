@@ -111,8 +111,13 @@ class ChatModel:
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
+        started = time.monotonic()
         response = await self.client.chat.completions.create(**kwargs)
+        completion_s = time.monotonic() - started
         message = response.choices[0].message
+        usage = response.usage
+        details = getattr(usage, "completion_tokens_details", None)
+        reasoning_tokens = getattr(details, "reasoning_tokens", None) if details is not None else None
         return {
             "role": "assistant",
             "content": message.content or "",
@@ -125,7 +130,13 @@ class ChatModel:
                 }
                 for call in (message.tool_calls or [])
             ],
-            "usage": _jsonable(response.usage),
+            "usage": _jsonable(usage),
+            "prompt_tokens": getattr(usage, "prompt_tokens", None),
+            "completion_tokens": getattr(usage, "completion_tokens", None),
+            "reasoning_tokens": reasoning_tokens,
+            "completion_s": completion_s,
+            "reasoning_chars": len(getattr(message, "reasoning_content", None) or ""),
+            "content_chars": len(message.content or ""),
             "finish_reason": response.choices[0].finish_reason,
         }
 
@@ -185,7 +196,9 @@ async def run_tool_episode(
                     )
                     events.append({"turn": turn, "tool": name, "arguments_error": str(exc)})
                     continue
+                step_started = time.monotonic()
                 result = await env.step(CallToolAction(tool_name=name, arguments=arguments))
+                step_s = time.monotonic() - step_started
                 reward = result.reward
                 if reward is not None:
                     rewards.append(float(reward))
@@ -198,6 +211,7 @@ async def run_tool_episode(
                         "arguments": arguments,
                         "reward": reward,
                         "done": result.done,
+                        "env_step_s": step_s,
                         "observation": _jsonable(result.observation),
                         "metadata": _jsonable(result.metadata),
                     }
