@@ -335,6 +335,24 @@ status: active
     Atlas would need a GPU-backed runtime and process isolation; verifyit can
     call the evaluator's reward.
 
+### 2026-12-18 13:10 UTC - Trajectory dataset and code links
+
+- Result: the complete archive is published as the private Hugging Face dataset
+  `open-athena/openenv-bringup-glm53-20261218` at commit
+  `85a70e9ac346f075bdc34cb6b2adba7f246cc458`. It holds the eight trajectory
+  files (seven environments plus the bare-number FinQA variant), their summary
+  files, the `kernrl/kernrl.jsonl` traces, a dataset card, and a manifest.
+  Publication ran in an Iris task on `cw-rno2a` with
+  `--secret-ref secret/tasks/users/me/hf-write`; the job read the S3 prefix
+  there and verified `private == true` after upload.
+- Evidence: Iris job `/benfeuer/iris-run-job-20261218-180425`; the dataset's
+  file list is 19 paths including `.gitattributes`, `README.md` and
+  `manifest.json`.
+- Interpretation: the archive never passed through the laptop, and the dataset
+  stays private under the `open-athena` namespace.
+- Decision and next action: link the pinned dataset, the code tree, and the S3
+  prefix from the issue body, then report the links.
+
 ## Final decision
 
 - Selected approach: the served GLM-5.3-Flash 8xH100 endpoint plus one generic
