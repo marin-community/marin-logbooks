@@ -242,12 +242,22 @@ def _flatten(record: dict, *, model: str, revision: str, serving: str, env: str,
     }
 
 
-def _upload_shard(api: HfApi, repo: str, prefix: str, env: str, rows: list[dict], shard_id: str, manifest: dict) -> None:
+def _upload_shard(
+    api: HfApi,
+    repo: str,
+    prefix: str,
+    manifest_name: str,
+    rows: list[dict],
+    shard_id: str,
+    manifest: dict,
+    env_dir: str | None = None,
+) -> None:
     table = pa.Table.from_pylist(rows)
-    local = Path("/tmp/phase2") / f"{env}-{shard_id}.parquet"
+    env_dir = env_dir or manifest_name
+    local = Path("/tmp/phase2") / f"{env_dir}-{shard_id}.parquet"
     local.parent.mkdir(parents=True, exist_ok=True)
     pq.write_table(table, local)
-    path_in_repo = f"{prefix}/{env}/part-{shard_id}.parquet"
+    path_in_repo = f"{prefix}/{env_dir}/part-{shard_id}.parquet"
     api.upload_file(path_or_fileobj=str(local), path_in_repo=path_in_repo, repo_id=repo, repo_type="dataset")
     scores = [row["score"] for row in rows if row["score"] is not None]
     manifest["shards"].append(
@@ -259,11 +269,11 @@ def _upload_shard(api: HfApi, repo: str, prefix: str, env: str, rows: list[dict]
         }
     )
     manifest["episodes"] = sum(shard["episodes"] for shard in manifest["shards"])
-    manifest_path = Path("/tmp/phase2") / f"manifest-{env}.json"
+    manifest_path = Path("/tmp/phase2") / f"manifest-{manifest_name}.json"
     manifest_path.write_text(json.dumps(manifest, indent=2))
     api.upload_file(
         path_or_fileobj=str(manifest_path),
-        path_in_repo=f"{prefix}/manifest-{env}.json",
+        path_in_repo=f"{prefix}/manifest-{manifest_name}.json",
         repo_id=repo,
         repo_type="dataset",
     )
@@ -355,8 +365,10 @@ def main() -> None:
     parser.add_argument("--max-turns", type=int, default=None)
     parser.add_argument("--hf-repo", default="open-athena/openenv-bringup-glm53-20261218")
     parser.add_argument("--hf-prefix", required=True, help="e.g. phase2/glm-5.3-flash")
+    parser.add_argument("--manifest-name", default=None)
     args = parser.parse_args()
     env = args.env
+    manifest_name = args.manifest_name or env
     model_repo, _, model_revision = args.model.partition("@")
     work = Path("/tmp/phase2") / env
     work.mkdir(parents=True, exist_ok=True)
@@ -377,7 +389,7 @@ def main() -> None:
         try:
             existing = hf_hub_download(
                 args.hf_repo,
-                f"{args.hf_prefix}/manifest-{env}.json",
+                f"{args.hf_prefix}/manifest-{manifest_name}.json",
                 repo_type="dataset",
                 token=token,
             )
@@ -408,7 +420,16 @@ def main() -> None:
                 )
                 for offset, record in enumerate(records)
             ]
-            _upload_shard(api, args.hf_repo, args.hf_prefix, env, rows, f"{wave_start:05d}-{count:05d}", manifest)
+            _upload_shard(
+                api,
+                args.hf_repo,
+                args.hf_prefix,
+                manifest_name,
+                rows,
+                f"{wave_start:05d}-{count:05d}",
+                manifest,
+                env_dir=env,
+            )
             print(json.dumps({"env": env, "uploaded": len(rows), "wave_start": wave_start}), flush=True)
             remaining -= count
             wave_start += count
