@@ -271,7 +271,12 @@ def _drive_wave(
             failures.append(process.returncode)
         log.close()
     if failures:
-        raise RuntimeError(f"worker failures in wave {wave_start}: {failures}")
+        details = []
+        for worker in range(len(failures)):
+            log_path = work / f"wave-{wave_start}-worker-{worker}.log"
+            if log_path.exists():
+                details.append(log_path.read_text()[-4000:])
+        raise RuntimeError(f"worker failures in wave {wave_start}: {failures}\n" + "\n---\n".join(details))
     records = []
     for output in outputs:
         if not output.exists():
