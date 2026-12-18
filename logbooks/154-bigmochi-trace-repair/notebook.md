@@ -48,3 +48,9 @@ Measure the reviewer pass rate on the filtered bank and the effective throughput
 The final sample passed 96/100. Text passed 78/80. CalibForge passed 16/16, TaskForge passed 1/1, and SWE-rebench passed 1/3. All 100 prefixes matched and all 100 earned full grader credit. The two SWE-rebench defects used package-cache commands and a language-level HTTP client to seek upstream fixes. The text defects used an admitted guess about a seeded simulation and recall of a competition answer key. The next bank revision checks for those failure modes across the complete saved bank.
 
 The regional partition identified 1,581 attempts already covered by the final bank or matching-version receipts. It queued 4,897 new attempts in five disjoint waves, marked eight attempts as broken-task exclusions, and set aside 2,469 sandbox attempts for task-scope review.
+
+The expanded deterministic recheck retained 980/999. It removed 12 SWE-rebench, three CalibForge, and one TaskForge repair for post-cut shell-policy failures, two Reasoning Gym repairs for seeded-output quality, and one Polaris repair for relying on answer-key recall. The next review contains a disjoint 100 traces from those 980. The same guards are active in the pool-wave jobs.
+
+The broker reported eight registered interactive replicas in the Nevada region. An early read during the first two waves showed 261 leased requests and approximately 5,110 completed output tokens per second over the previous minute. That short interval measures serving traffic during startup and is insufficient to replace the candidate-throughput estimate.
+
+The private archive exporter checks Hub privacy before sending the Parquet, verifies the frozen membership and full-credit join, and writes a checksum and per-family counts alongside the snapshot.
