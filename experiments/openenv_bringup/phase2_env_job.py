@@ -55,7 +55,19 @@ def _install(env: str) -> None:
     python = str(VENV / "bin" / "python")
     if not VENV.exists():
         _run(["uv", "venv", str(VENV), "--python", "3.12"])
-    common = ["openai>=2", "pyarrow", "huggingface-hub", "fastapi", "uvicorn[standard]", "websockets>=15", "pydantic>=2", "requests", "fastmcp>=4"]
+    common = [
+        "openai>=2",
+        "pyarrow",
+        "huggingface-hub",
+        "fastapi",
+        "uvicorn[standard]",
+        "websockets>=15",
+        "pydantic>=2",
+        "requests",
+        "fastmcp>=4",
+        "httpx",
+        "httpx-sse",
+    ]
     if env == "kernrl":
         _run(
             [
