@@ -18,3 +18,7 @@ simplejson==3.20.2
 zstandard==0.25.0
 substrait==0.24.2
 httpx[http2]==0.28.1
+openai==2.24.0
+shellsim==0.1.39
+tomli-w==1.2.0
+attrs==25.4.0
