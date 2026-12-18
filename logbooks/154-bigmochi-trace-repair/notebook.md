@@ -82,3 +82,9 @@ Two of eight interactive TP8 replicas were reassigned to DeepSeek-V4.1-Flash-121
 The model comparison uses the same eight reviewed, base-only SWE-rebench tasks with early rewinds and each model's pinned text tool parser. Both use the same hidden-workspace and shell guards, retained-token validation and original grader. Run `campaign report-swe-pilots --checkpoint swe-pilot-1017 --checkpoint swe-pilot-1214` in the region. Full credit counts candidates reaching reward 1.0 on any generated sample. Guard counts count distinct candidates with at least one quote-leak or probing rejection. The same candidate can hit both guards. Acceptances additionally pass the current collector checks.
 
 The four 1214 worker queues reuse the existing wave checkpoints and retry previous-model dispositions. The queues start after the 1214 pilot checkpoints its first admissible full-credit repair. The Block 1 archive remains quarantined for SWE-rebench.
+
+## December 18 — SWE-rebench workspace instructions
+
+The matched 1214 baseline earned full credit and passed the automated collector on three of eight tasks. Six tasks hit the hidden-workspace quote guard and two hit the probing guard. These counts can overlap. The prior prompt repeated phrases screened out by that guard and gave little command-level guidance about the offline task sandbox.
+
+The follow-up reruns the same eight reviewed tasks on 1214. It rewords the SWE-rebench prompt and calls out protected paths, workspace boundaries, dependency and Git operations, and network restrictions. When a tool turn is rejected, the retry names the applicable restriction without copying the attempted call. The exact prefix, base-only setup, full-credit requirement, and deterministic guards remain in force. This trial uses a separate checkpoint and leaves the running campaign on its existing instructions pending comparison.
