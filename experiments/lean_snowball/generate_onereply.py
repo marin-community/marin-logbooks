@@ -123,7 +123,7 @@ async def generate_benchmark(
     tasks: list[dict],
     *,
     trials: int,
-    max_tokens: int,
+    max_tokens: int | None,
     concurrency: int,
 ) -> list[dict]:
     sem = asyncio.Semaphore(concurrency)
@@ -136,14 +136,16 @@ async def generate_benchmark(
             last_error: str | None = None
             for attempt in range(5):
                 try:
-                    resp = await client.chat.completions.create(
-                        model=served_model,
-                        messages=[{"role": "user", "content": task["prompt"]}],
-                        temperature=TEMPERATURE,
-                        max_tokens=max_tokens,
-                        seed=trial,
-                        extra_body={"chat_template_kwargs": {"enable_thinking": True}},
-                    )
+                    kwargs: dict = {
+                        "model": served_model,
+                        "messages": [{"role": "user", "content": task["prompt"]}],
+                        "temperature": TEMPERATURE,
+                        "seed": trial,
+                        "extra_body": {"chat_template_kwargs": {"enable_thinking": True}},
+                    }
+                    if max_tokens is not None and max_tokens > 0:
+                        kwargs["max_tokens"] = max_tokens
+                    resp = await client.chat.completions.create(**kwargs)
                     choice = resp.choices[0]
                     msg = choice.message
                     reasoning = getattr(msg, "reasoning_content", None) or (msg.model_extra or {}).get("reasoning_content")
@@ -196,16 +198,21 @@ def main() -> None:
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--output-prefix", default=DEFAULT_OUTPUT_PREFIX)
     parser.add_argument("--trials", type=int, default=TRIALS)
-    parser.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
+    parser.add_argument("--max-tokens", type=int, default=MAX_TOKENS, help="Max output tokens (0 = omit, use full max_model_len).")
+    parser.add_argument("--benchmarks", default="minif2f,proofnet_verified")
     parser.add_argument("--concurrency", type=int, default=CONCURRENCY)
     args = parser.parse_args()
 
     configure_coreweave_s3()
     model = load_model_config(args.model_config)
-    with TemporaryDirectory() as tmp:
-        minif2f = load_minif2f_tasks(Path(tmp))
-    proofnet = load_proofnet_tasks()
-    logging.info("Loaded %d miniF2F + %d ProofNet-Verified tasks (trials=%d)", len(minif2f), len(proofnet), args.trials)
+    selected = tuple(b.strip() for b in args.benchmarks.split(",") if b.strip())
+    bench_tasks: list[tuple[str, list[dict]]] = []
+    if "minif2f" in selected:
+        with TemporaryDirectory() as tmp:
+            bench_tasks.append(("minif2f", load_minif2f_tasks(Path(tmp))))
+    if "proofnet_verified" in selected:
+        bench_tasks.append(("proofnet_verified", load_proofnet_tasks()))
+    logging.info("Loaded benchmarks %s (trials=%d, max_tokens=%s)", [(n, len(t)) for n, t in bench_tasks], args.trials, args.max_tokens)
 
     accelerator = AcceleratorChoice(
         platform=Platform.GPU,
@@ -232,14 +239,14 @@ def main() -> None:
             api_key=endpoint.api_key or "local-endpoint",
             timeout=model.evaluation_request_timeout or 7200,
         )
-        for bench_name, tasks in (("minif2f", minif2f), ("proofnet_verified", proofnet)):
+        for bench_name, tasks in bench_tasks:
             results = asyncio.run(
                 generate_benchmark(
                     client,
                     endpoint.model,
                     tasks,
                     trials=args.trials,
-                    max_tokens=args.max_tokens,
+                    max_tokens=args.max_tokens if args.max_tokens > 0 else None,
                     concurrency=args.concurrency,
                 )
             )
