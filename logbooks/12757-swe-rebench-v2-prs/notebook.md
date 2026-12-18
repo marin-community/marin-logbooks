@@ -240,3 +240,33 @@ The [source checkpoint](https://github.com/marin-community/marin-logbooks/blob/7
 The main release’s test path restored Cargo lookup on all five supplement PRs without changing the image. **None passed the reference checks.** Two needed uncached packages, Wasmtime failed to compile after the reference script excluded one Rust source file, Solana reached the 900-second deadline and rust-analyzer earned 1 while two other tests failed. Its supplied regression also appears unrelated to the requested change. The extra five controls used 32.6 aggregate sandbox-minutes. The controller verified that all five sandboxes were gone. [Results and file-selection check](preflight/rust.md#results-on-december-18)
 
 Use the [pinned Rust commands](https://github.com/marin-community/marin-logbooks/blob/edd035ec3b45cbb45d531d1b66a630df05c54b5b/logbooks/12757-swe-rebench-v2-prs/preflight/rust.md), with no changes to test IDs or the paired rule. The new packages were built alongside the originals. Defer a large Rust run and prioritize the combinations that already produced working pairs. The five deliberately selected failures give no population yield estimate.
+
+### December 18, 2026 · First pass through the supplement
+
+**53,535 PRs across 2,386 repositories remain for packaging and offline checks.** Start with the 20 combinations of base environment and log parser that produced at least one qualifying pair in either pilot. They cover 53,749 of the 68,608 unique PRs with diagnosis A. Keep the original random order across all repositories. Preserve the other 14,859 ranks for later sampling (6,648), investigation of shared failures (8,116, including Rust) or missing parsers (95).
+
+Set aside eight existing packaging holds and 206 earlier offline attempts in the selected combinations. The 206 include the frozen 100, 81 random draws and 25 coverage probes. The [queue builder](https://github.com/marin-community/marin-logbooks/blob/a68046f9256e825c66f9f731dd867e13eb2fa1b1/logbooks/12757-swe-rebench-v2-prs/preflight/screen.py) checked the task hashes and 356 control records. It reproduced the verdicts of graded controls from the saved reports, named tests and logs. Five attempts without a grade remain unresolved. Of 126 qualifying pairs, nine have existing content holds. One of those nine took more than 900 seconds on a control. Retain their original results. Reuse requires a matching task and execution configuration. None of these checks grants training admission.
+
+The first 159 pending PRs come from the older draws. They still need the offline protocol, and removing the selected panel makes this opening block unrepresentative. The next pending PR has global rank 452. For a fresh yield estimate use complete random blocks beyond the original 450 ranks and account for coverage probes at their natural ranks. Report any packaging holds in the denominator.
+
+**Capacity estimate.** Applying a 900-second cap per control retrospectively to the 81 random draws in scope gives 21,237 seconds, or 4.37 sandbox-minutes per PR. Skip the unchanged checkout after a reference timeout. That projects to about 3,899 sandbox-hours, 6.8 days at 24 busy workers or 10.2 at 16. The [preflight price assumptions](preflight/results.md#resource-estimate) give about $451. This is a planning estimate from a small sample that helped choose the configurations. It excludes staging, retries, extra cleanup time, idle capacity and model calls. No paid work started. Test live recovery on a bounded block before unattended execution.
+
+#### Reproduce the queue
+
+Use Python 3.12.3 with PyArrow and huggingface_hub, the [pinned supplement](https://huggingface.co/datasets/nebius/SWE-rebench-V2-PRs/tree/fbf0ecf50f268d5344149e2f0097db6bede83737) and the archived local pilot evidence. The task packages, receipts and row-level manifests stay with the experiment outputs. The public source alone cannot reproduce the exclusions without those records. The [runtime comparison](preflight/readiness.md#reproduction) produced `focus.csv` with SHA-256 `a2fe0d54a5ac00d0130dad3bb4c2fb56ffad1ae3703004aa664dfbbe901eb873`.
+
+```bash
+export ROOT="$PWD/artifacts/issue-12757/preflight-20261217"
+book=logbooks/12757-swe-rebench-v2-prs
+export PYTHONPATH="$book/preflight:$book"
+HF_HUB_DISABLE_IMPLICIT_TOKEN=1 uv run --no-project --python 3.12.3 --with pyarrow==23.0.1 --with huggingface_hub==1.21.0 \
+  python -B "$book/preflight/screen.py" "$ROOT/../readiness-20261218/focus.csv" "$ROOT/../screen-20261218"
+```
+
+A second pass using the published script reproduced all three file hashes. The queue preserved the first 450 random draws and all 113 additional probes. Merging the two output streams by rank recovered 68,608 distinct PRs in the original hash order. The SHA-256 digests below identify the local files.
+
+| File | SHA-256 |
+| --- | --- |
+| `queue.csv` | `4472379d29631ba36e4370267b6127ea791c8ed3aa2f6f283d1300a492f4094e` |
+| `held.csv` | `cf2502cd091469295f0ff7934c08dd927ac3bc41472f5437ad341feb37d4ee82` |
+| `summary.json` | `11a2611531701a7c562427eb03abe7571d2f178f4af0859e2eff1f5d26d3e273` |
