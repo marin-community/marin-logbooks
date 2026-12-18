@@ -319,6 +319,8 @@ def _drive_wave(
             "--reasoning-effort",
             args.reasoning_effort,
             *(["--max-turns", str(args.max_turns)] if args.max_turns else []),
+            "--max-tokens",
+            str(args.max_tokens),
             "--out",
             str(out),
         ]
@@ -363,6 +365,7 @@ def main() -> None:
     parser.add_argument("--split", default="eval_verified")
     parser.add_argument("--reasoning-effort", default="max")
     parser.add_argument("--max-turns", type=int, default=None)
+    parser.add_argument("--max-tokens", type=int, default=8192)
     parser.add_argument("--hf-repo", default="open-athena/openenv-bringup-glm53-20261218")
     parser.add_argument("--hf-prefix", required=True, help="e.g. phase2/glm-5.3-flash")
     parser.add_argument("--manifest-name", default=None)

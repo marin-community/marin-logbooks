@@ -142,6 +142,7 @@ async def run_tool_episode(
     extra_tools: list[dict[str, Any]] | None = None,
     tools: list[Any] | None = None,
     nudge: str | None = None,
+    max_tokens: int = 8192,
     max_turns: int = 16,
     success_fn: Callable[[dict[str, Any]], float] | None = None,
 ) -> EpisodeOutcome:
@@ -167,7 +168,7 @@ async def run_tool_episode(
             if nudge and turn == max_turns:
                 messages.append({"role": "user", "content": nudge})
                 events.append({"turn": turn, "nudge": nudge})
-            assistant = await chat.complete(messages, schemas, max_tokens=8192)
+            assistant = await chat.complete(messages, schemas, max_tokens=max_tokens)
             messages.append(assistant)
             events.append({"turn": turn, "assistant": assistant})
             calls = assistant["tool_calls"]
