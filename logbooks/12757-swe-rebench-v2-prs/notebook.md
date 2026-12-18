@@ -283,3 +283,44 @@ The [test](https://github.com/marin-community/marin-logbooks/blob/2b640627adc397
 - [PennyLane #7347](https://github.com/PennyLaneAI/pennylane/pull/7347) passed all 43 named tests on the reference. The unchanged checkout earned 0 because two test modules could not import new symbols. Pytest stopped during collection with exit 2. No named regression actually ran and failed, so the pair did not qualify. Both earlier online runs showed the same collection errors.
 
 The local continuation record contains the four receipt hashes, including the unused reservation, and the next PR. Its SHA-256 is `7204b3a0c06b739e004ad8b88fef7f4ceb0637db946051dafc8b81a88528304d`. Keep the frozen queue intact. Resume with position 3 (global rank 5), leaving 53,533 entries for packaging and execution. These two cases test recovery and come from the earlier draws. They provide no independent estimate of yield. No full run has started.
+
+### December 18, 2026 · Launch of the offline runtime screen
+
+**50,358 of 53,533 PRs (94.1%) packaged.** The [packager](https://github.com/marin-community/marin-logbooks/blob/6d72a46475b2c9be503ea1d0be301d3a3ce2f714/logbooks/12757-swe-rebench-v2-prs/preflight/pack.py#L27-L48) held 530 source records over 2,000,000 bytes and flagged 2,645 others for content review based on the prompt or patches. None of these 3,175 PRs reached a control. Packaging measures whether we could construct a task. Execution, quality review and training admission are separate decisions.
+
+Starting at 16:19 UTC, the [controller](https://github.com/marin-community/marin-logbooks/blob/9c052b69d7a36e402646c4343e891a64033e9c7a/logbooks/12757-swe-rebench-v2-prs/preflight/queue_run.py) dispatched the reference fix first. It schedules an unchanged checkout in a fresh sandbox only when the reference passes the [first check](https://github.com/marin-community/marin-logbooks/blob/9c052b69d7a36e402646c4343e891a64033e9c7a/logbooks/12757-swe-rebench-v2-prs/preflight/decision.py). Each control uses one vCPU and 4 GiB on Daytona Data, permits network access during setup, checks the base commit and ancestry after the cutoff, and grades offline. The limit is 900 seconds including setup. There are no model calls.
+
+**Run order.** Both rebuilt specs at positions 1 and 2 matched the earlier ones. We kept their saved grades. Positions 3–159 finish the original draws, with 148 packaged and nine held. This block excludes previously selected tasks. For yield estimates within the 20 selected runtime combinations, use complete blocks from position 160 onward, include packaging holds in the denominator and account for the earlier coverage probes at their original ranks.
+
+**Limits.** The total cap is 5,000 aggregate sandbox-hours through January 3, 2027 at 00:00 UTC. Staging had a separate allowance of 48 hours within the cap. All 15 staging sandboxes were deleted. Their ledger used 9,942.382 seconds (2.76 hours), including cleanup margins and two bootstrap failures. The control ledger has 4,952 hours, including retries and cleanup reservations. It cannot use the balance of the staging allowance. The runner starts each block at four concurrent controls and can rise to 8, 16 and 24 as receipts arrive. The supervisor can restart an interrupted controller on a surviving host up to six times per block. An isolation error, inability to confirm cleanup, insufficient disk space, or exhausted budget halts dispatch.
+
+#### First checks
+
+At 16:26:12 UTC the runner reached 24 concurrent controls. The first 28 completed controls all returned grades after the network cutoff and recorded sandbox closure. Of 22 references, ten passed the reference checks. Six of those had a completed unchanged control. None of the six pairs qualified. That left 18 completed PR decisions and four pending comparisons. The 28 controls debited 0.636 sandbox-hours including margins. These early completions favor short runs and come from the earlier draws.
+
+[GitbookIO/markup-it #96](https://github.com/GitbookIO/markup-it/pull/96) illustrates a false negative in the named regression check. Mocha reported 313 passing and one failing on the unchanged checkout, then 314 passing with the fix. The raw output showed `1) not-list` and `✓ not-list`, respectively. Both runs passed all 187 required preservation tests. The [JavaScript parser](https://github.com/marin-community/marin/blob/5c189924504d39376e0618936885d49dcaf84bab/experiments/post_training/task_curation/datasets/swe_rebench_v2/upstream/log_parsers.py#L1102-L1172) recognizes the check mark but skips the numbered failure. Replaying `parse_log_js_4` on both saved logs reproduced the recorded sets of test IDs by status. The parser returned 187 and 188 distinct passes with no failed IDs. The unchanged checkout earned 0 and the reference earned 1. We kept the PR out of the qualifying set.
+
+[oclif/core #664](https://github.com/oclif/core/pull/664) shows the same problem. Mocha reported 507 passes and three numbered failures on the unchanged checkout, then 510 passes on the reference. Two failures shared the same test name. The parser returned 412 passes and no failed IDs on the unchanged checkout. It recognized both required regression names as passes on the reference. The rewards were again 0 and 1. A repair would have to account for repeated names.
+
+The queue contains 11,145 PRs with `parse_log_js_4` after the two recovery cases. Of these, **10,633 packaged (21.1% of packaged PRs)**. This counts parser use. The fraction affected by missed failures remains unknown. To reproduce the counts, filter `queue.csv` to positions 3 onward and this `log_parser`, then count entries with that `parser` in the `converted.json` member of each of the 106 archives. The runner retains the last 32 KiB of test output. Counting confirmed examples in those logs would give a lower bound.
+
+#### Reproduction and evidence
+
+Use the [pinned inputs and commands](https://github.com/marin-community/marin-logbooks/blob/9c052b69d7a36e402646c4343e891a64033e9c7a/logbooks/12757-swe-rebench-v2-prs/preflight/README.md#december-18-queue) with Python 3.12.3 and Daytona SDK 0.200.2. Staging used [this source](https://github.com/marin-community/marin-logbooks/blob/6d72a46475b2c9be503ea1d0be301d3a3ce2f714/logbooks/12757-swe-rebench-v2-prs/preflight/queue_stage.py) after resolving a CLI dependency conflict and missing imports in the packaging guest. The [local checks](https://github.com/marin-community/marin-logbooks/blob/9c052b69d7a36e402646c4343e891a64033e9c7a/logbooks/12757-swe-rebench-v2-prs/preflight/check_queue.py) validated all 148 initial packages, replayed the earlier three grades and unused reservation, compared the archived files byte for byte, and rejected a changed results file on resume.
+
+```bash
+export ROOT="$PWD/artifacts/issue-12757/queue-20261218"
+uv run --no-project --no-cache --offline --python "$VIRTUAL_ENV/bin/python" python -B "$LOG/queue_run.py" run
+```
+
+The launch uses the same queue and continuation hashes as the preceding entry. The local run directory holds the receipts and archives. The public code requires those inputs for an exact replay. For the package digest, hash one ASCII line per pending block in ascending position order, each containing the start position, a space, the ZIP SHA-256 and a newline. The four logs below are in `blocks/3/attempts/<key>/<control>-1/test_output.log`. The archive `blocks/3/evidence.zip` preserves the same relative paths under `attempts` when the block finishes.
+
+| Local artifact | SHA-256 |
+| --- | --- |
+| `prep.tar.gz` | `ea7eace3bb007df73a18de884a1fa6eca2b1690ef68ac8eacf21fd42b06c1813` |
+| `inventory.json` | `67abac4d377519eac23d8dd8f221f1818f178b6a2592e0000b3e90ce52640ea1` |
+| 106 pending package digests | `711319e450725f7c76f5e0ed5283c49d321db1677f542ac32a324915cb24ce60` |
+| `00096b4494e2e9e5` unchanged | `e78a71b28d6ccbece37439a1b17e0bd33f4eb00f3b87de139b1f7f9e6a391b1e` |
+| `00096b4494e2e9e5` reference | `52bfaf721b78263390c69a268631f09acf8e701392ae4860d876b7381dd44560` |
+| `0014fbccc7ae9a4a` unchanged | `29f7f0be00b6aebc84c5255f784b3d8bddccba8e6483af81af6216c54be39358` |
+| `0014fbccc7ae9a4a` reference | `2945e8f7275ca1719fc51680546244475f2cfc3c57e96793c5df4f0aba3c03d4` |
