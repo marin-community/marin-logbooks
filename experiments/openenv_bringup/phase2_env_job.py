@@ -376,6 +376,7 @@ def main() -> None:
     parser.add_argument("--reasoning-effort", default="max")
     parser.add_argument("--max-turns", type=int, default=None)
     parser.add_argument("--max-tokens", type=int, default=8192)
+    parser.add_argument("--concurrency-per-gpu", type=int, default=1)
     parser.add_argument("--hf-repo", default="open-athena/openenv-bringup-glm53-20261218")
     parser.add_argument("--hf-prefix", required=True, help="e.g. phase2/glm-5.3-flash")
     parser.add_argument("--manifest-name", default=None)
@@ -414,6 +415,8 @@ def main() -> None:
                 "env": env,
                 "openenv_pin": OPENENV_PIN,
                 "serving_config": args.serving_config,
+                "concurrency_per_gpu": args.concurrency_per_gpu,
+                "step_lock": "per-gpu process lock" if env == "kernrl" else None,
                 "shards": [],
                 "episodes": 0,
             }
@@ -433,6 +436,8 @@ def main() -> None:
                 )
                 for offset, record in enumerate(records)
             ]
+            for row in rows:
+                row["concurrency_per_gpu"] = args.concurrency_per_gpu
             _upload_shard(
                 api,
                 args.hf_repo,
