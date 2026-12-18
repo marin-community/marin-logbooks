@@ -288,7 +288,12 @@ async def _sql_optim_rollout(chat: ChatModel, base_url: str, episodes: int, seed
 
 
 async def _kernrl_rollout(
-    chat: ChatModel, base_url: str, episodes: int, levels: tuple[int, ...], seed: int = 0
+    chat: ChatModel,
+    base_url: str,
+    episodes: int,
+    levels: tuple[int, ...],
+    seed: int = 0,
+    max_turns: int = 4,
 ) -> list[dict]:
     from kernrl import KernelAction, kernrl_env
 
@@ -320,7 +325,7 @@ async def _kernrl_rollout(
                     ),
                 },
             ]
-            for turn in range(4):
+            for turn in range(max_turns):
                 assistant = await chat.complete(messages, None, max_tokens=8192)
                 messages.append(assistant)
                 events.append({"turn": turn, "assistant": assistant})
@@ -492,7 +497,8 @@ async def _mcp_rollout(
                     if env_name == "ortools_env"
                     else None
                 ),
-                max_turns=20 if env_name == "data_analysis_env" else (5 if env_name == "ortools_env" else 14),
+                max_turns=max_turns
+                or (20 if env_name == "data_analysis_env" else (5 if env_name == "ortools_env" else 14)),
             )
             records.append(outcome.record)
             logger.info(
@@ -528,6 +534,7 @@ async def _run(
     out: Path,
     split: str = "eval_verified",
     reasoning_effort: str = "low",
+    max_turns: int | None = None,
 ) -> None:
     chat = ChatModel(base_url=model_url, model=model, reasoning_effort=reasoning_effort)
     if env_name == "calendar_env":
@@ -536,7 +543,7 @@ async def _run(
     elif env_name == "sql_optim_env":
         records = await _sql_optim_rollout(chat, env_url, episodes, seed=seed)
     elif env_name == "kernrl":
-        records = await _kernrl_rollout(chat, env_url, episodes, (1, 2), seed=seed)
+        records = await _kernrl_rollout(chat, env_url, episodes, (1, 2), seed=seed, max_turns=max_turns or 4)
     else:
         records = await _mcp_rollout(chat, env_name, env_url, episodes, seed=seed, split=split)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -574,10 +581,11 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--split", default="eval_verified", help="data_analysis split")
     parser.add_argument("--reasoning-effort", default="low")
+    parser.add_argument("--max-turns", type=int, default=None)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    asyncio.run(_run(args.env, args.base_url, args.env_url, args.model, args.episodes, args.seed, args.out, args.split, args.reasoning_effort))
+    asyncio.run(_run(args.env, args.base_url, args.env_url, args.model, args.episodes, args.seed, args.out, args.split, args.reasoning_effort, args.max_turns))
 
 
 if __name__ == "__main__":

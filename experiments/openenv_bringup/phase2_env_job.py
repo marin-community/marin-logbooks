@@ -306,6 +306,7 @@ def _drive_wave(
             args.split,
             "--reasoning-effort",
             args.reasoning_effort,
+            *(["--max-turns", str(args.max_turns)] if args.max_turns else []),
             "--out",
             str(out),
         ]
@@ -349,6 +350,7 @@ def main() -> None:
     parser.add_argument("--shard-size", type=int, default=1000)
     parser.add_argument("--split", default="eval_verified")
     parser.add_argument("--reasoning-effort", default="max")
+    parser.add_argument("--max-turns", type=int, default=None)
     parser.add_argument("--hf-repo", default="open-athena/openenv-bringup-glm53-20261218")
     parser.add_argument("--hf-prefix", required=True, help="e.g. phase2/glm-5.3-flash")
     args = parser.parse_args()
