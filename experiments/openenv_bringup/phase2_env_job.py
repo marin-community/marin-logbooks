@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
-from huggingface_hub import HfApi
+from huggingface_hub import HfApi, hf_hub_download
 from rigging.secrets import require_secret
 
 WORKSPACE = Path(__file__).resolve().parents[2]
@@ -372,14 +372,24 @@ def main() -> None:
     try:
         for port in servers:
             _wait_health(port)
-        manifest = {
-            "model": args.model,
-            "env": env,
-            "openenv_pin": OPENENV_PIN,
-            "serving_config": args.serving_config,
-            "shards": [],
-            "episodes": 0,
-        }
+        try:
+            existing = hf_hub_download(
+                args.hf_repo,
+                f"{args.hf_prefix}/manifest-{env}.json",
+                repo_type="dataset",
+                token=token,
+            )
+            manifest = json.loads(Path(existing).read_text())
+            print(f"resuming manifest with {manifest.get('episodes')} episodes", flush=True)
+        except Exception:
+            manifest = {
+                "model": args.model,
+                "env": env,
+                "openenv_pin": OPENENV_PIN,
+                "serving_config": args.serving_config,
+                "shards": [],
+                "episodes": 0,
+            }
         remaining = args.episodes
         wave_start = args.start
         while remaining > 0:
