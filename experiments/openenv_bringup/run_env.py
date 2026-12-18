@@ -63,31 +63,31 @@ AWM_DONE_TOOL = {
 }
 
 
-def _client(name: str, base_url: str):
+def _client(name: str, base_url: str, message_timeout_s: float = 900.0):
     if name == "data_analysis_env":
         from data_analysis_env import DataAnalysisEnv
 
-        return DataAnalysisEnv(base_url=base_url)
+        return DataAnalysisEnv(base_url=base_url, message_timeout_s=message_timeout_s)
     if name == "finqa_env":
         from finqa_env import FinQAEnv
 
-        return FinQAEnv(base_url=base_url)
+        return FinQAEnv(base_url=base_url, message_timeout_s=message_timeout_s)
     if name == "ortools_env":
         from ortools_env import ORToolsEnv
 
-        return ORToolsEnv(base_url=base_url)
+        return ORToolsEnv(base_url=base_url, message_timeout_s=message_timeout_s)
     if name == "sql_optim_env":
         from sql_optim_env import SQLOptimEnv
 
-        return SQLOptimEnv(base_url=base_url)
+        return SQLOptimEnv(base_url=base_url, message_timeout_s=message_timeout_s)
     if name == "agent_world_model_env":
         from agent_world_model_env import AWMEnv
 
-        return AWMEnv(base_url=base_url)
+        return AWMEnv(base_url=base_url, message_timeout_s=message_timeout_s)
     if name == "kernrl":
         from kernrl import kernrl_env
 
-        return kernrl_env(base_url=base_url)
+        return kernrl_env(base_url=base_url, message_timeout_s=message_timeout_s)
     raise ValueError(f"unknown environment {name}")
 
 
@@ -192,9 +192,14 @@ def _code_from_reply(text: str) -> str:
 
 async def _sql_optim_rollout(chat: ChatModel, base_url: str, episodes: int) -> list[dict]:
     from sql_optim_env import SQLOptimAction, SQLOptimEnv
-    from sql_optim_env.server.tasks import TASKS
 
-    task_ids = list(TASKS)
+    task_ids = [
+        "task_1_basic_antipatterns",
+        "task_2_correlated_subqueries",
+        "task_3_wildcard_scan",
+        "task_4_implicit_join",
+        "task_5_window_functions",
+    ]
     records = []
     async with SQLOptimEnv(base_url=base_url) as env:
         for index in range(episodes):
@@ -409,15 +414,32 @@ async def _mcp_rollout(
                 meta = result.observation.metadata
                 prompt = (
                     f"Question: {meta['question']}\nCompany: {meta['company']}\n\n"
-                    "Inspect the company's tables, query them, and submit the final numeric answer with "
-                    "`submit_answer`. Match the question's requested unit and rounding."
+                    "Inspect the company's tables, query them, and submit the final answer with `submit_answer`.\n"
+                    "Answer protocol: submit a bare number only, with no words, units, percent signs or symbols.\n"
+                    "A percentage is submitted as its decimal fraction (78.3% -> 0.783). If the question asks for\n"
+                    "several values, submit them as a comma-separated list of bare numbers in the asked order."
                 )
                 extra_tools = None
             elif env_name == "ortools_env":
                 problem = ORTOOLS_PROBLEMS[index % len(ORTOOLS_PROBLEMS)]
-                task = {"problem": problem, "level": 1, "seed": seed + index}
-                result = await env.reset(problem=problem, level=1, seed=seed + index)
-                prompt = result.observation.metadata["prompt"]
+                size = ORTOOLS_SIZES[problem]
+                task = {"problem": problem, "size": size, "level": 1, "seed": seed + index}
+                result = await env.reset(
+                    problem=problem,
+                    size=size,
+                    level=1,
+                    seed=seed + index,
+                    compute_budget_s=240.0,
+                    python_timeout_s=60.0,
+                    max_python_calls=30,
+                    reference_time_limit_s=5.0,
+                )
+                prompt = (
+                    result.observation.metadata["prompt"]
+                    + "\n\nYou have a limited compute budget. Submit a feasible solution with "
+                    "`submit_solution` as soon as you have one, typically within 6-8 tool calls. A feasible "
+                    "solution scores far better than an unsubmitted episode; do not spend the whole budget exploring."
+                )
                 extra_tools = None
             elif env_name == "agent_world_model_env":
                 from openenv.core.env_server.mcp_types import ListToolsAction
@@ -449,7 +471,7 @@ async def _mcp_rollout(
                 system_prompt=GENERIC_SYSTEM,
                 extra_tools=extra_tools,
                 tools=scenario_tools if env_name == "agent_world_model_env" else None,
-                max_turns=14 if env_name != "data_analysis_env" else 20,
+                max_turns=20 if env_name == "data_analysis_env" else (10 if env_name == "ortools_env" else 14),
             )
             records.append(outcome.record)
             logger.info(
@@ -464,6 +486,15 @@ async def _mcp_rollout(
 
 
 ORTOOLS_PROBLEMS = ["jobshop", "rcpsp", "cvrp", "cvrptw", "tardiness", "rostering", "timetabling"]
+ORTOOLS_SIZES = {
+    "jobshop": "15x15",
+    "rcpsp": "j30",
+    "cvrp": "n100",
+    "cvrptw": "n100",
+    "tardiness": "n40",
+    "rostering": "20x4",
+    "timetabling": "c30",
+}
 
 
 async def _run(env_name: str, model_url: str, env_url: str, model: str, episodes: int, seed: int, out: Path) -> None:

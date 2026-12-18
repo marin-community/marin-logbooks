@@ -164,3 +164,76 @@ status: active
   carries the model's thinking, which the driver preserves in each record.
 - Decision and next action: launch the six CPU-environment batches in parallel
   and prepare the GPU job for `kernrl`.
+
+### 2026-12-18 12:20 UTC - Batch results, part 1: data analysis, FinQA, calendar
+
+- Question or hypothesis and reason for trying it: how GLM-5.3-Flash scores on
+  each grader, and whether a low score reflects the model or the grader.
+- Published source revision: driver at the next commit in this branch. All
+  runs use GLM `reasoning_effort=low`, temperature 0.6, `max_tokens` 8192, with
+  the environment prompts as shipped unless noted.
+- Result:
+
+  | Environment | Episodes | Score | Reading |
+  | --- | --- | --- | --- |
+  | `data_analysis_env` (`eval_verified`, seeds 0-19) | 20 | 19/20 = 0.95 | one miss: the model submitted `53.32%` where the prompt asked for a bare number; the grader recorded `miss` |
+  | `finqa_env`, shipped interaction | 20 | 4/20 = 0.20 | prose answers score 0 even when they contain the exact gold value |
+  | `finqa_env`, bare-number protocol | 20 (seeds 20-39) | 17/20 = 0.85 | two wrong values and one episode with no submission remain |
+  | `calendar_env` demo scenario | 20 | 4/5 verifiers = 0.80 each | the model does the task; one verifier expects a stale date |
+
+- Evidence: trajectories in `s3://marin-rno2a/marin/users/benfeuer/openenv/runs/glm53-20261218/`
+  (gzipped JSONL with messages, reasoning, tool results, rewards, state).
+- Interpretation and limitations:
+  - FinQA's grader only accepts a bare number or `\boxed{...}`; any prose answer
+    fails `parse_number` even when the value is right. In the shipped
+    interaction, 10 of the 16 failures contain the gold number inside a
+    sentence. The dataset and reward are otherwise sound: with a bare-number
+    protocol the score is 0.85, and the remaining failures are unit errors
+    (percent versus fraction) and one missing submission.
+  - Calendar has no task suite; the demo scenario is graded by five SQL checks.
+    All 20 episodes satisfy four. The kickoff check requires an event on
+    `2026-01-15`, which was "next Thursday" when the scenario was written but is
+    in the past now, so it can never pass. The model creates the kickoff on the
+    current next Thursday (`2026-12-24` in the sampled trajectory). This is a
+    stale fixture, not a model failure.
+  - Data analysis is the cleanest of the three: the dataset grader is exact or
+    tolerance-based, and the only miss is the model ignoring the format rule.
+- Decision and next action: report both grader defects in the issue and keep
+  the bare-number FinQA variant as the useful measurement.
+
+### 2026-12-18 12:25 UTC - Batch results, part 2: agent world model, and driver fixes
+
+- Question or hypothesis and reason for trying it: whether AWM's 1,000
+  synthetic scenarios and its code verifier produce usable rewards.
+- Result: 7 of 20 episodes complete with reward 1.0; 12 score 0.0 and one
+  scores -1.0. Two environment defects were confirmed by reading the
+  trajectories and the generated verifier code:
+  - Read-only tasks (for example, "return the top 5 listings") cannot pass the
+    code verifier: it compares initial and final database state, so a task whose
+    deliverable is an answer has no state delta. One sampled episode searched
+    and answered correctly, and still scored 0.
+  - At least one scenario's tools and verifier disagree. For
+    `booking_and_appointments_1`, `create_service` stores `requires_room` and
+    `requires_table` columns, while the verifier requires rows in
+    `service_required_resources` for resource ids 1 and 2. The model called the
+    tool correctly and the verifier still returned `others`.
+- Evidence: trajectory `agent_world_model_env` episodes 1 and 2, and
+  `gen_verifier.pure_code.jsonl` for `booking_and_appointments_1`.
+- Interpretation and limitations: the verifier is deterministic and its
+  feedback is inspectable, but the scenario corpus mixes answer-only tasks with
+  state-change tasks and the tool/verifier schemas can drift. AWM needs a
+  per-task applicability check before it can serve as an RL environment.
+- Driver fixes found by reading the records:
+  - AWM scores the episode at `verify` and returns 0.0 at `done`; the driver
+    took the last reward, so all outcomes were recorded as 0.0. It now prefers
+    the `verify` reward. The already-collected JSONL was re-scored from its
+    stored events (7/20 instead of 0/20), and the summary file was rewritten.
+  - The SQL-optim driver imported `sql_optim_env.server.tasks` to list task
+    ids, which seeds the million-row DuckDB database in the client process;
+    task ids are now hard-coded.
+  - OR-Tools steps can exceed the client's 60 s message timeout; all clients
+    now use 900 s, and the OR-Tools prompt tells the model to submit within
+    about eight tool calls.
+- Decision and next action: continue with OR-Tools, SQL optimization, and the
+  GPU kernel environment; report AWM's defects with the read-only-task and
+  tool/verifier examples.

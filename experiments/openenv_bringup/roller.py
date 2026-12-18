@@ -157,6 +157,7 @@ async def run_tool_episode(
     total_reward = 0.0
     done = False
     rewards: list[float] = []
+    verify_reward: float | None = None
     try:
         for turn in range(max_turns):
             if turn >= MAX_GENERATIONS:
@@ -207,7 +208,9 @@ async def run_tool_episode(
         except Exception:
             logger.warning("could not read state", exc_info=True)
     elapsed = time.monotonic() - started
-    final_reward = rewards[-1] if rewards else None
+    # Environments that expose a verify tool score the episode there; a later
+    # `done` action reports 0.0 and must not overwrite that outcome.
+    final_reward = verify_reward if verify_reward is not None else (rewards[-1] if rewards else None)
     record = {
         "env": env_name,
         "episode": episode,
@@ -216,6 +219,7 @@ async def run_tool_episode(
         "events": events,
         "state": state,
         "reward": final_reward,
+        "verify_reward": verify_reward,
         "summed_step_reward": total_reward,
         "rewards": rewards,
         "done": done,
