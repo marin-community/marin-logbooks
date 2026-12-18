@@ -54,3 +54,7 @@ The expanded deterministic recheck retained 980/999. It removed 12 SWE-rebench, 
 The broker reported eight registered interactive replicas in the Nevada region. An early read during the first two waves showed 261 leased requests and approximately 5,110 completed output tokens per second over the previous minute. That short interval measures serving traffic during startup and is insufficient to replace the candidate-throughput estimate.
 
 The private archive exporter checks Hub privacy before sending the Parquet, verifies the frozen membership and full-credit join, and writes a checksum and per-family counts alongside the snapshot.
+
+The disjoint follow-up passed 97/100. It exposed a host-path and alternate Git store probe, interleaved keyword padding, and a guessed Knight Swap impossibility. The next bank-wide sweep retained 973/999 with all three checks applied. The private Hub export contains 971 verified full-credit rows after holding two rows with credential-shaped strings. The issue lists the private archive and the code worktree under Artifacts.
+
+All eight sampled H100s on one serving worker reported 100% GPU utilization during a fleet run. At the earlier broker snapshot, 270 requests were leased across eight replicas and the preceding minute completed approximately 14,760 output tokens per second. These are instantaneous serving observations. Candidate throughput is measured separately once wave summaries are complete.
