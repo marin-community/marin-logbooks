@@ -113,6 +113,7 @@ def _install(env: str) -> None:
                 "install",
                 "--python",
                 python,
+                "--prerelease=allow",
                 "-e",
                 str(BUNDLE / "openenv"),
                 "-e",
