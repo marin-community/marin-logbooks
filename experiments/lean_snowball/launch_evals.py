@@ -76,6 +76,7 @@ def build_spec(
     records_prefix: str = DEFAULT_RECORDS_PREFIX,
     max_concurrent: int = 2,
     shards_per_benchmark: int = 1,
+    instances: int = 1,
     description: str | None = None,
 ) -> LaunchSpec:
     all_evals = {entry.label: entry for entry in load_evaluations(evaluation_config)}
@@ -95,7 +96,7 @@ def build_spec(
         federated_cluster="cw-rno2a",
         priority_band=priority_band_value("batch"),
         max_concurrent=max(max_concurrent, len(selected)),
-        instances=1,
+        instances=instances,
         seed=0,
         run_id=run_id,
         description=description or f"Lean-on-Snowball evaluation: {run_id}",
@@ -114,6 +115,7 @@ def main() -> None:
     parser.add_argument("--records-prefix", default=DEFAULT_RECORDS_PREFIX)
     parser.add_argument("--max-concurrent", type=int, default=2)
     parser.add_argument("--shards-per-benchmark", type=int, default=1)
+    parser.add_argument("--instances", type=int, default=1, help="Number of H100x8 inference worker replicas.")
     parser.add_argument("--description", default=None)
     args = parser.parse_args()
 
@@ -127,6 +129,7 @@ def main() -> None:
         records_prefix=args.records_prefix,
         max_concurrent=args.max_concurrent,
         shards_per_benchmark=args.shards_per_benchmark,
+        instances=args.instances,
         description=args.description,
     )
     batch = prepare_evaluation_batch(spec)
