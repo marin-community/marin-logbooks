@@ -412,6 +412,7 @@ async def _mcp_rollout(
     *,
     seed: int = 0,
     split: str = "eval_verified",
+    max_turns: int | None = None,
 ) -> list[dict]:
     records = []
     async with _client(env_name, base_url) as env:
@@ -545,7 +546,7 @@ async def _run(
     elif env_name == "kernrl":
         records = await _kernrl_rollout(chat, env_url, episodes, (1, 2), seed=seed, max_turns=max_turns or 4)
     else:
-        records = await _mcp_rollout(chat, env_name, env_url, episodes, seed=seed, split=split)
+        records = await _mcp_rollout(chat, env_name, env_url, episodes, seed=seed, split=split, max_turns=max_turns)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w") as handle:
         for record in records:
