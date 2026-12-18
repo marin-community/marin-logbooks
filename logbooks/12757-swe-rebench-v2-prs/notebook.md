@@ -324,3 +324,27 @@ The launch uses the same queue and continuation hashes as the preceding entry. T
 | `00096b4494e2e9e5` reference | `52bfaf721b78263390c69a268631f09acf8e701392ae4860d876b7381dd44560` |
 | `0014fbccc7ae9a4a` unchanged | `29f7f0be00b6aebc84c5255f784b3d8bddccba8e6483af81af6216c54be39358` |
 | `0014fbccc7ae9a4a` reference | `2945e8f7275ca1719fc51680546244475f2cfc3c57e96793c5df4f0aba3c03d4` |
+
+### December 18, 2026 · First complete batch of fresh PRs
+
+**169 of 512 fresh PRs qualified for offline execution (33.0%).** We drew the batch from 20 selected combinations of base image and log parser. The earlier [100-PR sample](preflight/results.md) drew from all 59 combinations and used a longer deadline. The new rate does not measure a change in grader quality or predict yield for the full supplement.
+
+| Queue positions | Drawn | Held before execution | Failed checks | Unresolved | Qualified | Clean reference among qualifiers |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3–159, earlier draws | 157 | 9 | 97 | 46 | 5 | 3 |
+| 160–671, fresh PRs | 512 | 35 | 215 | 93 | 169 | 131 |
+
+The first row excludes tasks selected for the frozen pilot. Keep it separate from estimates for new PRs. The second row covers 378 repositories. Packaging held 27 PRs for content review and eight for size. Of the 477 attempted PRs, 169 qualified (35.4%). Requiring a zero exit from the reference command would exclude 38 of these. Their remaining failures were present on the unchanged checkout and every previously passing test still passed.
+
+Of 215 PRs that failed checks, 104 references missed required tests, 24 failed the command check and one introduced a new regression. On the other 86, the unchanged checkout earned credit once, earned zero without a named regression failure 77 times, and failed to preserve required tests in eight cases. The 93 unresolved cases include 68 with no usable test evidence, 19 timeouts, four incomplete commands and two patch failures. Preserve the original results when auditing parser errors.
+
+The fresh batch ran 764 controls and returned 743 grades. It used 33.85 aggregate sandbox-hours across all attempts, or 12.0 sandbox-minutes per qualifying PR. The ledger counted 34.91 hours with the five-second margin per control. The [launch configuration and commands](https://github.com/marin-community/marin-logbooks/blob/9c052b69d7a36e402646c4343e891a64033e9c7a/logbooks/12757-swe-rebench-v2-prs/preflight/README.md#december-18-queue) are unchanged. There were no solver attempts in these batches.
+
+To verify the counts, use the completed `blocks/<position>/outcomes.csv` files under the run directory from the launch entry. Check one distinct case-insensitive PR ID per consecutive queue position, count `result` and `reason`, and sum `attempts`, `graded` and `seconds`. The [block audit](https://github.com/marin-community/marin-logbooks/blob/9c052b69d7a36e402646c4343e891a64033e9c7a/logbooks/12757-swe-rebench-v2-prs/preflight/queue_controls.py#L137-L160) records the checksums in `sealed.json`. The row-level evidence remains in the run directory.
+
+| Local artifact | SHA-256 |
+| --- | --- |
+| `blocks/3/outcomes.csv` | `50fb1227097d13358e1c9195bba3469cd7348757e4a117ff920b8bb1436a813c` |
+| `blocks/160/outcomes.csv` | `fb5b77fc93107e58d619e1bbc22539022aeaab5f23020a5dd127109e475d20b1` |
+
+In the next batch (position 672), one grader timeout left cleanup uncertain. Controller session `1797619281104861085` stopped dispatch and drained the running controls. At 19:22 UTC, session `1797621743607736910` confirmed the sandbox was absent by ID and the run inventory was empty. It recovered all 205 receipts and resumed with 24 controls. The timed-out control remains unresolved. This partial batch is outside the table.
