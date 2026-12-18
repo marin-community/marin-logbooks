@@ -94,6 +94,10 @@ def convert(sample):
     q = Path(os.environ["Q"])
     assert subprocess.check_output(["git", "-C", str(q), "rev-parse", "HEAD"], text=True).strip() == REVISION
     assert Path(supplement.__file__).is_relative_to(q)
+    lower_rows(sample)
+
+
+def lower_rows(sample):
     (ROOT / "converted").mkdir(exist_ok=True)
     items = read(ROOT / "packaging.json")
     assert [r["instance_id"] for r in items] == [r["instance_id"] for r in sample]
