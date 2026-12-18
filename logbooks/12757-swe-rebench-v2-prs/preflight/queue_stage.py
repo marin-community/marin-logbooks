@@ -178,7 +178,12 @@ async def run(mode):
         *(prepare(group, len(history) + i, bundle, downloads) for i, group in enumerate(pieces, 1)),
         return_exceptions=True,
     )
-    assert not await native.live(STAGE_LABEL)
+    for delay in (0, 5, 20, 45):
+        await asyncio.sleep(delay)
+        if not await native.live(STAGE_LABEL):
+            break
+    else:
+        raise RuntimeError("Staging label still visible after deletion checks")
     failures = [type(r).__name__ for r in results if isinstance(r, BaseException)]
     if failures:
         raise RuntimeError(f"Staging failures {failures}")
