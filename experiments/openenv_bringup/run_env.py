@@ -527,8 +527,9 @@ async def _run(
     seed: int,
     out: Path,
     split: str = "eval_verified",
+    reasoning_effort: str = "low",
 ) -> None:
-    chat = ChatModel(base_url=model_url, model=model)
+    chat = ChatModel(base_url=model_url, model=model, reasoning_effort=reasoning_effort)
     if env_name == "calendar_env":
         scenario = json.loads((Path(__file__).parent / "calendar_scenario.json").read_text())
         records = await _calendar_rollout(chat, env_url, episodes, scenario)
@@ -572,10 +573,11 @@ def main() -> None:
     parser.add_argument("--episodes", type=int, default=20)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--split", default="eval_verified", help="data_analysis split")
+    parser.add_argument("--reasoning-effort", default="low")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    asyncio.run(_run(args.env, args.base_url, args.env_url, args.model, args.episodes, args.seed, args.out, args.split))
+    asyncio.run(_run(args.env, args.base_url, args.env_url, args.model, args.episodes, args.seed, args.out, args.split, args.reasoning_effort))
 
 
 if __name__ == "__main__":
