@@ -203,7 +203,7 @@ async def _sql_optim_rollout(chat: ChatModel, base_url: str, episodes: int) -> l
     records = []
     async with SQLOptimEnv(base_url=base_url) as env:
         for index in range(episodes):
-            task_id = task_ids[index % len(task_ids)]
+            task_id = task_ids[(seed + index) % len(task_ids)]
             started = time.monotonic()
             result = await env.reset(task_id=task_id)
             obs = result.observation
@@ -287,7 +287,9 @@ async def _sql_optim_rollout(chat: ChatModel, base_url: str, episodes: int) -> l
     return records
 
 
-async def _kernrl_rollout(chat: ChatModel, base_url: str, episodes: int, levels: tuple[int, ...]) -> list[dict]:
+async def _kernrl_rollout(
+    chat: ChatModel, base_url: str, episodes: int, levels: tuple[int, ...], seed: int = 0
+) -> list[dict]:
     from kernrl import KernelAction, kernrl_env
 
     problems_dir = Path(_kernrl_problems_dir())
@@ -295,7 +297,7 @@ async def _kernrl_rollout(chat: ChatModel, base_url: str, episodes: int, levels:
     for level in levels:
         for path in sorted((problems_dir / f"level{level}").glob("*.py")):
             problem_ids.append(f"L{level}_{path.stem}")
-    chosen = [problem_ids[i % len(problem_ids)] for i in range(episodes)]
+    chosen = [problem_ids[(seed + i) % len(problem_ids)] for i in range(episodes)]
     records = []
     async with kernrl_env(base_url=base_url) as env:
         for index, problem_id in enumerate(chosen):
@@ -404,6 +406,7 @@ async def _mcp_rollout(
     episodes: int,
     *,
     seed: int = 0,
+    split: str = "eval_verified",
 ) -> list[dict]:
     records = []
     async with _client(env_name, base_url) as env:
@@ -414,8 +417,8 @@ async def _mcp_rollout(
             started = time.monotonic()
             scenario_tools = None
             if env_name == "data_analysis_env":
-                task = {"split": "eval_verified", "seed": seed + index}
-                result = await env.reset(split="eval_verified", seed=seed + index)
+                task = {"split": split, "seed": seed + index}
+                result = await env.reset(split=split, seed=seed + index)
                 prompt = result.observation.metadata["prompt"]
                 extra_tools = None
             elif env_name == "finqa_env":
@@ -431,7 +434,7 @@ async def _mcp_rollout(
                 )
                 extra_tools = None
             elif env_name == "ortools_env":
-                problem = ORTOOLS_PROBLEMS[index % len(ORTOOLS_PROBLEMS)]
+                problem = ORTOOLS_PROBLEMS[(seed + index) % len(ORTOOLS_PROBLEMS)]
                 size = ORTOOLS_SIZES[problem]
                 task = {"problem": problem, "size": size, "level": 1, "seed": seed + index}
                 result = await env.reset(
@@ -457,8 +460,9 @@ async def _mcp_rollout(
 
                 scenario = picks[index]
                 scenario_name = scenario["name"]
-                task = {"scenario": scenario_name, "task_idx": 0}
-                result = await env.reset(scenario=scenario_name, task_idx=0)
+                task_idx = ((seed + index) // len(scenarios)) % 10
+                task = {"scenario": scenario_name, "task_idx": task_idx}
+                result = await env.reset(scenario=scenario_name, task_idx=task_idx)
                 observation = result.observation
                 listed = await env.step(ListToolsAction())
                 scenario_tools = getattr(listed.observation, "tools", None)
@@ -514,7 +518,16 @@ ORTOOLS_SIZES = {
 }
 
 
-async def _run(env_name: str, model_url: str, env_url: str, model: str, episodes: int, seed: int, out: Path) -> None:
+async def _run(
+    env_name: str,
+    model_url: str,
+    env_url: str,
+    model: str,
+    episodes: int,
+    seed: int,
+    out: Path,
+    split: str = "eval_verified",
+) -> None:
     chat = ChatModel(base_url=model_url, model=model)
     if env_name == "calendar_env":
         scenario = json.loads((Path(__file__).parent / "calendar_scenario.json").read_text())
@@ -522,9 +535,9 @@ async def _run(env_name: str, model_url: str, env_url: str, model: str, episodes
     elif env_name == "sql_optim_env":
         records = await _sql_optim_rollout(chat, env_url, episodes)
     elif env_name == "kernrl":
-        records = await _kernrl_rollout(chat, env_url, episodes, (1, 2))
+        records = await _kernrl_rollout(chat, env_url, episodes, (1, 2), seed=seed)
     else:
-        records = await _mcp_rollout(chat, env_name, env_url, episodes, seed=seed)
+        records = await _mcp_rollout(chat, env_name, env_url, episodes, seed=seed, split=split)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w") as handle:
         for record in records:
@@ -558,10 +571,11 @@ def main() -> None:
     parser.add_argument("--model", default="glm-5.3")
     parser.add_argument("--episodes", type=int, default=20)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--split", default="eval_verified", help="data_analysis split")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    asyncio.run(_run(args.env, args.base_url, args.env_url, args.model, args.episodes, args.seed, args.out))
+    asyncio.run(_run(args.env, args.base_url, args.env_url, args.model, args.episodes, args.seed, args.out, args.split))
 
 
 if __name__ == "__main__":
