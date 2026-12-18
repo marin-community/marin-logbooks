@@ -98,6 +98,7 @@ def main() -> None:
     parser.add_argument("--replies-dir", required=True)
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
+    parser.add_argument("--benchmarks", default="minif2f,proofnet_verified")
     args = parser.parse_args()
 
     configure_coreweave_s3()
@@ -111,7 +112,8 @@ def main() -> None:
     replies_dir = StoragePath(args.replies_dir)
     out_dir = StoragePath(args.output_dir)
     summaries = {}
-    for bench in ("minif2f", "proofnet_verified"):
+    benchmarks = tuple(b.strip() for b in args.benchmarks.split(",") if b.strip())
+    for bench in benchmarks:
         src = replies_dir / f"{bench}.jsonl"
         rows = [json.loads(line) for line in src.read_text().splitlines() if line.strip()]
         logging.info("Grading %s: %d attempts with %d workers", bench, len(rows), args.workers)
