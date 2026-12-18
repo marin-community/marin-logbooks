@@ -417,6 +417,9 @@ def main() -> None:
                 "serving_config": args.serving_config,
                 "concurrency_per_gpu": args.concurrency_per_gpu,
                 "step_lock": "per-gpu process lock" if env == "kernrl" else None,
+                "max_tokens_per_turn": args.max_tokens,
+                "max_turns": args.max_turns,
+                "context_budget_tokens": args.max_tokens * (args.max_turns or 0),
                 "shards": [],
                 "episodes": 0,
             }
@@ -438,6 +441,9 @@ def main() -> None:
             ]
             for row in rows:
                 row["concurrency_per_gpu"] = args.concurrency_per_gpu
+                row["max_tokens_per_turn"] = args.max_tokens
+                row["max_turns"] = args.max_turns
+                row["context_budget_tokens"] = args.max_tokens * (args.max_turns or 0)
             _upload_shard(
                 api,
                 args.hf_repo,

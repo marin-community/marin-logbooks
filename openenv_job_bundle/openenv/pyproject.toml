@@ -1,0 +1,166 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openenv"
+version = "1.1.1.dev0"
+description = "A unified framework for reinforcement learning environments"
+readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    # Core shared dependencies - minimal set required for all environments
+    # Heavy dependencies (torch, numpy, smolagents, etc.) should be in
+    # individual environment pyproject.toml files
+    "fastapi>=0.133.0",
+    "pydantic>=2.12.0",
+    "packaging>=24.2",
+    "typing_extensions>=4.0.0",
+    "uvicorn>=0.24.0",
+    "requests>=2.25.0",
+    # CLI dependencies
+    "typer>=0.9.0",
+    "rich>=13.0.0",
+    "pyyaml>=6.0",
+    "huggingface_hub>=1.29.0",
+    "openai>=2.7.2",
+    "tomli>=2.3.0",
+    "tomli-w>=1.2.0",
+    "websockets>=15.0.1",
+    # MCP support
+    "fastmcp>=4.0.10,<5.0.0",
+    # Web UI dependencies
+    "gradio>=4.0.0",
+    "httpx>=0.28.1",
+    "jsonschema>=4.20.0",
+]
+
+[project.optional-dependencies]
+# `pip install openenv` includes the full runtime; the extras below are
+# optional integrations.
+daytona = [
+    "daytona>=0.136.0,<3",
+    "pyyaml>=6.0",
+]
+aca = [
+    # Preview SDK — pin with an upper bound and re-validate on upgrades
+    # (the provider talks to it through a private adapter for exactly this churn).
+    "azure-containerapps-sandbox>=0.1.0b2,<0.2.0",
+    "azure-identity>=1.23.0",
+]
+modal = [
+    "modal>=1.6.3",
+    "pyyaml>=6.0",
+]
+kubernetes = [
+    "kubernetes>=29.0.0",
+]
+novita = [
+    "novita-sandbox>=2.1.1",
+]
+inspect = [
+    "inspect-ai>=0.3.0",
+]
+security = [
+    # Optional request-security middleware (IP lists, rate limiting,
+    # penetration detection) for env servers. No effect unless
+    # OPENENV_GUARD_ENABLED=1.
+    "fastapi-guard>=8.0.3,<9.0.0",
+]
+harbor = [
+    # Every sandbox backend. Bare `harbor` gives one that lists all 23 backends and can
+    # instantiate none of them: each raises MissingExtraError from its constructor, which
+    # surfaces as a failed rollout rather than as a missing dependency.
+    #
+    # Not `harbor[cloud]`, which is unsatisfiable: it pulls `langsmith[sandbox]`
+    # (websockets>=15) and `tensorlake` (websockets>=13,<14) together.
+    #
+    # Harbor requires Python >= 3.12, so this extra is excluded from the 3.11 CI leg.
+    #
+    # Below 0.26 while Harbor task validation pins harbor==0.25.0
+    # (tests/validation_runtime). 0.26 needs FastMCP 4, so with FastMCP 4 here an
+    # unbounded range resolves to it.
+    "harbor[e2b,modal,daytona,gke,ec2,runloop,novita,blaxel,beam,islo,opensandbox,cwsandbox,use-computer,cua]>=0.22.0,<0.26; python_version >= '3.12'",
+]
+
+[project.scripts]
+openenv = "openenv.cli.__main__:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+include-package-data = true
+
+[tool.setuptools.package-data]
+"openenv.cli" = ["templates/**/*", "templates/openenv_env/.dockerignore"]
+"openenv.cli.importers" = ["templates/**/*"]
+"openenv.validation" = ["policies/*.json", "schemas/*.json"]
+"openenv.discovery" = ["schemas/**/*.json"]
+"openenv.harbor" = ["ui_assets/*"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["*.pyc", "*.pyo", "__pycache__/*"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+exclude = ["*.__pycache__", "*.__pycache__.*"]
+
+[tool.coverage.run]
+omit = [
+    "openenv/cli/templates/**",
+    "**/templates/**",
+    "openenv/cli/__main__.py",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "docker: Tests that require Docker to be running",
+    "network: Tests that require network access (HuggingFace, etc.)",
+    "integration: Integration tests with external resources",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.14.0",
+    "usort>=1.1.0",
+    "pytest>=7.0",
+    "pytest-asyncio>=0.21",
+    "jsonschema>=4.20.0",
+]
+
+[tool.usort]
+# Disable first_party auto-detection so all non-stdlib imports land in
+# the same "third_party" bucket (the default_category). This matches
+# pyfmt's usort behavior inside arc f, which groups openenv.* and env
+# package imports together without blank-line separators.
+first_party_detection = false
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = [
+    "E402",  # Module level import not at top of file (needed for pytest.importorskip patterns)
+    "E501",  # Line too long (not enforced previously, would require large refactor)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Context manager variables that are intentionally unused
+"tests/envs/test_websockets.py" = ["F841"]
+"tests/test_cli/test_push.py" = ["F841"]
+# Compatibility shim module
+"src/openenv_core/__init__.py" = ["F401"]
