@@ -86,6 +86,40 @@ def _install(env: str) -> None:
         )
         _run(["uv", "pip", "install", "--python", python, "--no-deps", "-e", str(BUNDLE / "openenv"), "-e", str(BUNDLE / "kernrl")])
         return
+    if env == "agent_world_model_env":
+        _run(
+            [
+                "uv",
+                "pip",
+                "install",
+                "--python",
+                python,
+                "openai>=2",
+                "pyarrow",
+                "huggingface-hub",
+                "fastapi",
+                "uvicorn[standard]",
+                "websockets>=15",
+                "pydantic>=2",
+                "requests",
+                "httpx",
+                "httpx-sse",
+            ]
+        )
+        _run(
+            [
+                "uv",
+                "pip",
+                "install",
+                "--python",
+                python,
+                "-e",
+                str(BUNDLE / "openenv"),
+                "-e",
+                str(BUNDLE / "envs" / env),
+            ]
+        )
+        return
     extra = {
         "data_analysis_env": ["pandas", "numpy", "openpyxl", "scikit-learn", "math-verify[antlr4_13_2]"],
         "finqa_env": ["pandas"],
