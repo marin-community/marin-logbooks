@@ -90,13 +90,13 @@ def lower(item):
     )
 
 
-def main():
+def convert(sample):
     q = Path(os.environ["Q"])
     assert subprocess.check_output(["git", "-C", str(q), "rev-parse", "HEAD"], text=True).strip() == REVISION
     assert Path(supplement.__file__).is_relative_to(q)
     (ROOT / "converted").mkdir(exist_ok=True)
     items = read(ROOT / "packaging.json")
-    assert [r["instance_id"] for r in items] == [r["instance_id"] for r in manifest()["sample"]]
+    assert [r["instance_id"] for r in items] == [r["instance_id"] for r in sample]
     entries = []
     holds = []
     for item in items:
@@ -110,11 +110,13 @@ def main():
             continue
         entries.append(result)
     assert len(set(r["task_id"] for r in entries)) == len(entries)
-    assert len(entries) + len(holds) == 213
+    assert len(entries) + len(holds) == len(sample)
     save(ROOT / "converted.json", entries)
     save(ROOT / "holds.json", holds)
     print("converted", len(entries), Counter(r["group"] for r in entries), "held", Counter(r["reason"] for r in holds))
 
 
 if __name__ == "__main__":
-    main()
+    rows = manifest()["sample"]
+    assert len(rows) == 213
+    convert(rows)

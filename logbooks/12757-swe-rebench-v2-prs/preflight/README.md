@@ -84,3 +84,19 @@ uv run --active --no-sync python "$LOG/compare_runtime.py" "$OUTPUT" --main "$TA
 uv run --active --no-sync python "$LOG/compare_runtime.py" "$OUTPUT" --supplement
 uv run --active --no-sync python "$LOG/compare_runtime.py" "$OUTPUT" --panel "$COMPARISON_CSV"
 ```
+
+## Live recovery on the first two queued PRs
+
+The [pair](recovery_pair.py) uses cached source rows for global ranks 3 and 4 in the December 18 [queue](screen.py). Use the pinned environments above, the original pilot files, and a separate run directory. Only the launch creates sandboxes. Use an approved Data allocation. The [supervisor](live_recovery.py) allows one restart, one sandbox at a time, 900 seconds per control and two hours each for wall time and aggregate reservations.
+
+```bash
+export ROOT="$PWD/artifacts/issue-12757/live-recovery-20261218"
+PYTHONPATH="$LEGACY" uv run --active --no-sync python -B -P -c 'from pack import package_rows; from recovery_pair import pair; package_rows(pair())'
+export PYTHONPATH="$CURRENT:$BOOK"
+uv run --active --no-sync python -B -P -c 'from convert_fresh import convert; from recovery_pair import pair; convert(pair())'
+uv run --active --no-sync python -B "$LOG/live_controls.py" check
+uv run --active --no-sync python -B "$LOG/live_recovery.py"
+uv run --active --no-sync python -B "$LOG/live_controls.py" audit
+```
+
+The [worker](live_controls.py) kills its own controller after the first graded sandbox closes and the next reservation reaches disk, before opening that sandbox. The supervisor stays up. Require exactly one automatic restart, the same saved receipt, one retry of the interrupted reservation, consistent charges, distinct sandboxes for real controls, and confirmed deletion of each ID. The interrupted reservation costs 2,105 seconds against the ledger even though the provider received no request for it. This tests a controller crash between sandboxes. It leaves the behavior during an active sandbox, provider outage or loss of the host untested.

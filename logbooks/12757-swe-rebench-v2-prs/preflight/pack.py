@@ -64,14 +64,14 @@ def build(item, importer):
     return {"state": "wrapped", **info}
 
 
-def main():
+def package_rows(sample):
     (ROOT / "specs" / "one").mkdir(parents=True, exist_ok=True)
     fingerprint = hashlib.sha256()
     for path in [CODE.parent / "package_pilot.py", CODE.parent / "package_exact_a.py"]:
         fingerprint.update(path.read_bytes())
     importer = "sha256:" + fingerprint.hexdigest()
     records = []
-    for item in manifest()["sample"]:
+    for item in sample:
         rec = build(item, importer)
         records.append(dict(item, **rec))
         if len(records) % 50 == 0:
@@ -81,4 +81,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    package_rows(manifest()["sample"])

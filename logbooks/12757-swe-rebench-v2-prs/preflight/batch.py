@@ -72,17 +72,21 @@ def check(s, session, limit, available):
     return stats
 
 
-async def run(workers, stop_after, provider):
-    rows = provider.catalog()
-    limits = admission()
-    assert 1 <= workers <= limits["workers"] <= CONCURRENCY
+def preflight_budget():
     stages = [read(f) for f in ROOT.glob("stage-*.json")]
     assert stages and all(r["deleted"] and r["seconds"] > 0 for r in stages)
+    return admission(), sum(r["seconds"] for r in stages)
+
+
+async def run(workers, stop_after, provider, budget):
+    rows = provider.catalog()
+    limits, stage_charge = budget()
+    assert 1 <= workers <= limits["workers"] <= CONCURRENCY
     # After a hard exit, wait out the provider TTL before considering a new dispatch.
     if not await reconcile(provider, (0, 5, 20, 45) + (180,) * 10):
         raise SystemExit("cannot confirm empty run inventory, no dispatch")
     await verify_deletions(provider)
-    s = Schedule(ROOT, rows, limits, sum(r["seconds"] for r in stages))
+    s = Schedule(ROOT, rows, limits, stage_charge)
     s.recover()
     session = time.time_ns()
     previous = ROOT / "progress.json"
@@ -188,10 +192,10 @@ async def run(workers, stop_after, provider):
     return 0 if clean and s.stop in ("", "planned drain") else 2
 
 
-def control(workers, stop_after, provider):
+def control(workers, stop_after, provider, *, budget=preflight_budget):
     with (ROOT / "controller.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return asyncio.run(run(workers, stop_after, provider))
+        return asyncio.run(run(workers, stop_after, provider, budget))
 
 
 if __name__ == "__main__":
