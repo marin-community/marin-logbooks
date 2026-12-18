@@ -10,7 +10,7 @@ import re
 import time
 
 from common import LABEL, ROOT, save
-from daytona import ListSandboxesQuery
+from daytona import DaytonaNotFoundError, ListSandboxesQuery
 from decision import classify
 from rigging.secrets import require_secret
 from shellbox.backends.daytona.connection import Account, DaytonaConnection
@@ -58,6 +58,15 @@ async def live():
         return [
             s.id async for s in client.list(query, request_timeout=30) if (s.labels or {}).get("marin-task") == LABEL
         ]
+
+
+async def absent(sandbox):
+    async with connection().client_factory()() as client:
+        try:
+            await client.get(sandbox)
+        except DaytonaNotFoundError:
+            return True
+    return False
 
 
 def catalog():
@@ -180,7 +189,8 @@ def diagnose(error, phase):
 
 
 async def execute(row, control, out, ref, rec):
-    started = time.monotonic()
+    clock = asyncio.get_running_loop().time
+    started = clock()
     task = checked_task(row)
     factory = DaytonaMachineFactory(
         connection().client_factory(),
@@ -192,7 +202,7 @@ async def execute(row, control, out, ref, rec):
     )
     phase = "open"
     try:
-        async with asyncio.timeout(1690), ShellboxContext([factory]) as machines:
+        async with asyncio.timeout_at(started + rec["control_seconds"]), ShellboxContext([factory]) as machines:
             stage = (
                 task.resources.all + task.resources.worker + (task.resources.oracle if control == "reference" else ())
             )
@@ -200,7 +210,7 @@ async def execute(row, control, out, ref, rec):
                 phase = "checkout"
                 machine = tm.machine
                 assert tm.request.offline_after_setup and MachineCapability.NETWORK_CUTOFF in tm.request.capabilities
-                rec.update(sandbox=machine.sandbox.id, cutoff=True, setup_elapsed=round(time.monotonic() - started, 3))
+                rec.update(sandbox=machine.sandbox.id, cutoff=True, setup_elapsed=round(clock() - started, 3))
                 save(out / "opened.json", rec)
                 probe = await cmd(machine, GIT_CHECK, tm.environment.execution_user)
                 lines = probe.stdout.decode(errors="replace").splitlines()
@@ -231,6 +241,6 @@ async def execute(row, control, out, ref, rec):
             # Save a short diagnostic with URLs and credential-like identifiers elided.
             message = str(e).replace(require_secret("DAYTONA_DATA_API_KEY"), "[redacted]")
             rec["detail"] = re.sub(r"https?://\S+|[a-zA-Z0-9_=/-]{45,}", "<redacted>", message)[-450:]
-    rec.update(seconds=round(time.monotonic() - started, 3), finished=time.time())
+    rec.update(seconds=round(clock() - started, 3), finished=time.time())
     save(out / "receipt.json", rec)
     return rec

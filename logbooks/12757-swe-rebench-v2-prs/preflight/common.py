@@ -19,6 +19,8 @@ LABEL = "p12757-preflight-" + DRAW_SHA[:10]
 MISSING = {"parse_log_cpp", "parse_log_sbt", "parse_log_ocaml_v3"}
 BUDGET = 100 * 3600
 CONCURRENCY = 24
+CONTROL_SECONDS = 15 * 60
+# A cancelled control may outlive the client. Retain the original TTL plus cleanup margin.
 RESERVE = 2100
 
 
@@ -48,14 +50,31 @@ def manifest():
     return json.loads(raw)
 
 
-def admission():
+def stage_limits():
     file = ROOT / "limits.json"
     if not file.exists():
+        if (ROOT / "attempts").exists() or any(ROOT.glob("stage-*.json")):
+            raise ValueError("Missing original limits")
         now = time.time()
-        save(file, dict(sha=DRAW_SHA, created=now, deadline=now + 8 * 3600, seconds=BUDGET, workers=CONCURRENCY))
-    bounds = read(file)
+        save(
+            file,
+            dict(
+                sha=DRAW_SHA,
+                created=now,
+                deadline=now + 8 * 3600,
+                seconds=BUDGET,
+                workers=CONCURRENCY,
+                control_seconds=CONTROL_SECONDS,
+            ),
+        )
+    return admission()
+
+
+def admission(root=ROOT):
+    bounds = read(root / "limits.json")
     if (
         bounds["sha"] != DRAW_SHA
+        or bounds.get("control_seconds") != CONTROL_SECONDS
         or bounds["workers"] > CONCURRENCY
         or bounds["seconds"] > BUDGET
         or bounds["deadline"] > bounds["created"] + 8 * 3600

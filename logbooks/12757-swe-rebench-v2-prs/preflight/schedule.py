@@ -8,7 +8,7 @@ import re
 import time
 from collections import Counter, defaultdict
 
-from common import CONCURRENCY, RESERVE, read, save
+from common import CONCURRENCY, CONTROL_SECONDS, RESERVE, read, save
 from decision import NEXT, QUALIFIED
 
 MAX_RETRIES = 2
@@ -66,6 +66,8 @@ class Schedule:
         # Call only after confirming the provider has no live sandboxes for this run.
         for start in sorted(self.path.glob("*/*/start.json"), key=lambda p: p.stat().st_mtime_ns):
             out = start.parent
+            if read(start)["control_seconds"] != CONTROL_SECONDS:
+                raise ValueError("Different control deadline")
             if not (out / "receipt.json").exists():
                 rec = read(start)
                 if (out / "evidence.json").exists():
@@ -207,7 +209,16 @@ class Schedule:
         assert n <= MAX_RETRIES + 1
         out = self.path / row["order_key"][:16] / (kind + "-" + str(n))
         out.mkdir(parents=True, exist_ok=False)
-        rec = dict(key=key, spec_sha=row["spec_sha"], number=n, control=kind, start=now, closed=False, cutoff=False)
+        rec = dict(
+            key=key,
+            spec_sha=row["spec_sha"],
+            number=n,
+            control=kind,
+            start=now,
+            closed=False,
+            cutoff=False,
+            control_seconds=CONTROL_SECONDS,
+        )
         save(out / "start.json", rec)
         self.active[key, kind] = out
         self.issued += 1

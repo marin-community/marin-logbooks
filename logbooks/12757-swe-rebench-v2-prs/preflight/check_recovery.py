@@ -1,0 +1,152 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Run actual controller subprocesses against a local provider. No credentials or sandboxes."""
+
+import os
+import signal
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from batch import control
+from common import CONTROL_SECONDS, DRAW_SHA, RESERVE, ROOT, read, save
+from supervise import supervise
+
+
+class LocalProvider:
+    """Only simulate the provider boundary. Keep the real controller, ledger, stop rules and backoff."""
+
+    def __init__(self, case):
+        self.case = case
+        self.visible = ROOT / "live"
+
+    def catalog(self):
+        return {
+            key: dict(order_key=key, spec_sha=key, repo=key, group=key, image="image")
+            for key in ("pair", "slow", "next")
+        }
+
+    async def capacity(self):
+        return 1
+
+    async def live(self):
+        if self.visible.exists():
+            self.visible.unlink()
+            (ROOT / "saw-live").touch()
+            return ["in-flight"]
+        return []
+
+    async def absent(self, sandbox):
+        if self.case == "unconfirmed":
+            return False
+        (ROOT / ("absent-" + sandbox)).touch()
+        return True
+
+    async def execute(self, row, kind, out, ref, rec):
+        assert rec["control_seconds"] == 900
+        key = rec["key"]
+        name = f"{key}-{kind}-{rec['number']}"
+        with (ROOT / "submitted").open("a") as stream:
+            stream.write(name + "\n")
+        rec.update(cutoff=True, sandbox=name)
+        save(out / "opened.json", rec)
+        if self.case == "isolation":
+            status = "isolation_error"
+        elif name == "pair-unchanged-1" and self.case in ("resume", "budget", "saved-grade"):
+            assert ref.name == "reference-1"
+            if self.case == "saved-grade":
+                save(out / "grade.json", {**rec, "reward": 0})
+            if self.case == "resume":
+                self.visible.touch()
+            os.kill(os.getpid(), signal.SIGKILL)
+        elif key == "slow":
+            status = "cleanup_uncertain"
+            rec.update(phase="grade", exception="TimeoutError")
+        elif key == "next":
+            assert (ROOT / "absent-slow-reference-1").is_file()
+            status = "reference_named_failure"
+        elif kind == "reference":
+            status = "reference_clean"
+            rec.update(reward=1)
+        else:
+            if rec["number"] == 2:
+                assert (ROOT / "saw-live").exists() and (ROOT / "absent-pair-unchanged-1").exists()
+            status = "qualified_clean"
+            rec.update(reward=0)
+        rec.update(status=status, finished=time.time(), seconds=900 if key == "slow" else 10)
+        save(out / "receipt.json", rec)
+        return rec
+
+
+def rehearse(case):
+    with tempfile.TemporaryDirectory(prefix="preflight-restart-") as tmp:
+        root = Path(tmp)
+        start = time.time()
+        allowance = 1 + 15 + RESERVE + 5 if case == "budget" else 18000
+        limits = dict(
+            sha=DRAW_SHA,
+            created=start,
+            deadline=start + 7200,
+            seconds=allowance,
+            workers=1,
+            control_seconds=CONTROL_SECONDS,
+        )
+        save(root / "limits.json", limits)
+        save(root / "stage-1.json", dict(deleted=True, seconds=1))
+        command = [sys.executable, "-B", str(Path(__file__).resolve()), case]
+        result = supervise(root, command, delays=(0, 0))
+        state = read(root / "progress.json")
+        issued = (root / "submitted").read_text().splitlines()
+        restarts = [r["exit_code"] for r in read(root / "supervision.json")["restarts"]]
+        assert read(root / "limits.json") == limits
+        assert len(issued) == len(set(issued))
+        prefix = ["pair-reference-1", "pair-unchanged-1"]
+        if case == "resume":
+            assert result == 0 and restarts == [-signal.SIGKILL, os.EX_TEMPFAIL]
+            assert issued == [*prefix, "pair-unchanged-2", "slow-reference-1", "next-reference-1"]
+            assert state["inventory_empty"] and not state["workers"] and state["finished"] == 3
+            assert state["outcomes"] == {"qualified_clean": 1, "timeout": 1, "reference_named_failure": 1}
+            assert state["charged_hours"] == round((1 + 3 * 15 + RESERVE + 5 + 905) / 3600, 5)
+            assert state["cleanup_buffer_hours"] == round((RESERVE - 900) / 3600, 5)
+            proof = root / "attempts/slow/reference-1/deletion.json"
+            assert read(proof)["absent"] == "slow-reference-1"
+        elif case == "saved-grade":
+            assert result == 0 and issued == [*prefix, "slow-reference-1", "next-reference-1"]
+            assert state["outcomes"]["missing_report"] == 1 and state["qualified"] == 0
+        elif case == "budget":
+            assert result == 2 and issued == prefix and state["stop"] == "budget"
+            assert state["charged_hours"] == round(allowance / 3600, 5)
+        elif case == "unconfirmed":
+            assert result != 0 and issued == [*prefix, "slow-reference-1"]
+            assert state["stop"] == "cleanup_uncertain" and restarts == [os.EX_TEMPFAIL]
+        elif case == "isolation":
+            assert result == 2 and issued == prefix[:1] and state["stop"] == "isolation_error" and not restarts
+        print("PASS", case, "restarts", restarts, "dispatch", issued, "stop", state["stop"] or "complete")
+
+
+def check_restart_budget():
+    with tempfile.TemporaryDirectory(prefix="preflight-restarts-") as tmp:
+        root = Path(tmp)
+        start = time.time()
+        limits = dict(
+            sha=DRAW_SHA, created=start, deadline=start + 7200, seconds=18000, workers=1, control_seconds=CONTROL_SECONDS
+        )
+        save(root / "limits.json", limits)
+        command = [sys.executable, "-c", "import os; raise SystemExit(os.EX_TEMPFAIL)"]
+        assert supervise(root, command, delays=(0, 0)) == 2
+        assert len(read(root / "supervision.json")["restarts"]) == 2
+        (root / "pause").touch()
+        assert supervise(root, ["must-not-run"]) == 2
+        print("PASS bounded restarts and pause")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 2:
+        if not ROOT.name.startswith("preflight-restart-"):
+            raise ValueError("Expected an isolated rehearsal directory")
+        raise SystemExit(control(1, 0, LocalProvider(sys.argv[1])))
+    check_restart_budget()
+    for scenario in ("resume", "saved-grade", "budget", "unconfirmed", "isolation"):
+        rehearse(scenario)

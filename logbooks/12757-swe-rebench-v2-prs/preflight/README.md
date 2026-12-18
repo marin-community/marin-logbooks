@@ -32,6 +32,8 @@ uv run python "$LOG/draw.py"
 
 ## How to replay the controls
 
+The [original preflight](https://github.com/marin-community/marin-logbooks/tree/1cb5f832c3ca1d93925d707da4c6cc9ae12e6e5a/logbooks/12757-swe-rebench-v2-prs/preflight) allowed 1,690 seconds per control. The next version below uses 900 seconds, including setup. Use a fresh output root for a new allocation. The controller refuses to mix deadlines in one ledger.
+
 These commands describe the paid experiment. Use an approved Daytona Data allocation with access to the pinned shared images. The controller reads its Data credential through Rigging. It sends no model requests. Use a separate clean checkout at the supplement importer pin for `Q`, and an activated environment with Marin's task curation dependencies and Daytona SDK 0.200.2. The two Python paths select the appropriate source tree for each conversion step.
 
 ```bash
@@ -41,12 +43,13 @@ export CURRENT="$Q:$(printf '%s:' "$Q"/lib/*/src)$LOG"
 export LEGACY="$LOG:$BOOK:$A:$A/vendor/harbor/src:$(printf '%s:' "$A"/lib/*/src)"
 export PYTHONPATH="$CURRENT"
 uv run --active --no-sync python "$LOG/check_schedule.py"
+uv run --active --no-sync python "$LOG/check_recovery.py"
 uv run --active --no-sync python "$LOG/stage.py"
 PYTHONPATH="$LEGACY" uv run --active --no-sync python "$LOG/pack.py"
 uv run --active --no-sync python "$LOG/convert_fresh.py"
 uv run --active --no-sync python "$LOG/verify_inputs.py"
 uv run --active --no-sync python "$LOG/batch.py" --stop-after 4
-uv run --active --no-sync python "$LOG/batch.py"
+uv run --active --no-sync python "$LOG/supervise.py"
 uv run --active --no-sync python "$LOG/assess.py"
 ```
 
@@ -58,10 +61,26 @@ Use the [paired rule](decision.py) on the full supplied command. The reference f
 
 ## Budget and recovery
 
-The [controller](batch.py) increases concurrency from 4 to 8, 16 and 24. [Reservations](schedule.py) include the staging cost, every finished attempt plus five seconds, and 2,105 seconds for each outstanding control. The run stops admitting work at 100 aggregate sandbox-hours or eight hours after starting staging, whichever comes first. Individual sandboxes expire after 30 minutes. The shared runner allows 600 seconds per setup command and this pilot caps each entire control at 1,690 seconds. Timing out under these bounds leaves the case unresolved.
+The [controller](batch.py) increases concurrency from 4 to 8, 16 and 24. [Reservations](schedule.py) include the staging cost, every finished attempt plus five seconds, and 2,105 seconds for each outstanding control. The run stops admitting work at 100 aggregate sandbox-hours or eight hours after starting staging, whichever comes first. The 30-minute sandbox expiry and cleanup allowance protect the budget if cancellation is slow. Setup still allows 600 seconds per command. At 900 seconds the controller requests cancellation of the whole control. A timeout leaves the case unresolved.
 
 The first invocation stops after four submissions and drains the workers. The second requires an empty run inventory, checks the saved spending total and skips completed controls. Reuse the same output directory if resuming. Keep it exclusive to one controller and preserve the receipts. A local `pause` file stops dispatch and allows running attempts to finish. If inventory or cleanup is uncertain, investigate before relaunching. An interruption with no saved grade consumes the full reservation. A saved grade without its test evidence remains unresolved. At most two retries are available for a transient failure without a grade.
 
 The [assessment](assess.py) reproduces the decision from saved reports, checks distinct sandboxes and writes `outcomes.csv`, `by-recipe.csv` and `assessment.json` under the output root. The pilot stored task payloads and detailed logs separately from this archive. The optional `verify_inputs.py --compare-prior` check needs the earlier 100-task pilot's local receipts.
 
 For a timeout during grading with an explicit cleanup warning and no reward, the controller also checks the sandbox ID directly after the inventory is empty. Only a confirmed missing sandbox permits recovery. A separate deletion receipt preserves the original warning. The task stays unresolved and the controller retains the balance of the original reservation against its budget. Other cleanup warnings still stop the run.
+
+The [supervisor](supervise.py) can relaunch the controller at most twice after a hard kill or that specific timeout warning. It records the original limits and backs off for 30 and then 180 seconds. The controller checks the run inventory again and verifies any known sandbox ID for an interrupted attempt before dispatching. To stop deliberately, create the pause file in the output root. The supervisor needs a surviving host, process and persistent ledger.
+
+For a local rehearsal, run just the two check scripts above. [The recovery check](check_recovery.py) uses temporary ledgers and a local provider, sends a real kill signal to a controller subprocess and skips the supervisor delays. The controller's own retry delay still applies. It makes no remote calls.
+
+## Compare runtime coverage
+
+Run the [comparison](compare_runtime.py) with the original preflight outputs, the earlier panel's final comparison table and the pinned December 11 release or its checkout-only rewrite. The two manifests for earlier draws live under the same parent as the preflight output. The supplement scan streams five public metadata columns. The comparison reads commands as text and never executes them.
+
+```bash
+export PYTHONPATH="$LOG:$BOOK"
+mkdir -p "$OUTPUT"
+uv run --active --no-sync python "$LOG/compare_runtime.py" "$OUTPUT" --main "$TASKS_PARQUET"
+uv run --active --no-sync python "$LOG/compare_runtime.py" "$OUTPUT" --supplement
+uv run --active --no-sync python "$LOG/compare_runtime.py" "$OUTPUT" --panel "$COMPARISON_CSV"
+```

@@ -10,7 +10,7 @@ import json
 import time
 import zipfile
 
-from common import CODE, LABEL, MISSING, ROOT, admission, manifest, read, save
+from common import CODE, LABEL, MISSING, ROOT, manifest, read, save, stage_limits
 from daytona import CreateSandboxFromImageParams, DaytonaNotFoundError, Resources
 from rigging.secrets import require_secret
 from shellbox.backends.daytona.connection import Account, DaytonaConnection
@@ -30,7 +30,7 @@ async def stage():
     if not plan["sample"]:
         return
     earlier = list(ROOT.glob("stage-*.json"))
-    bounds = admission()
+    bounds = stage_limits()
     if (
         len(earlier) >= 3
         or (ROOT / "attempts").exists()

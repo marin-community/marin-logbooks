@@ -6,51 +6,53 @@
 import argparse
 import asyncio
 import fcntl
+import os
 import resource
 import signal
 import time
 
+import native
 from common import CONCURRENCY, RESERVE, ROOT, admission, read, save
-from daytona import DaytonaNotFoundError
-from native import capacity, catalog, connection, execute, live
-from schedule import Schedule, timed_out_grader
+from schedule import FATAL, Schedule, timed_out_grader
 
 
-async def reconcile():
-    for wait in (0, 5, 20, 45):
+async def reconcile(provider, waits=(0, 5, 20, 45)):
+    for wait in waits:
         await asyncio.sleep(wait)
         try:
-            if not await live():
+            if not await provider.live():
                 return True
         except Exception as exc:
             print("inventory unavailable", type(exc).__name__)
     return False
 
 
-async def verify_deletions():
-    # A timeout can interrupt process cleanup before the sandbox itself is deleted.
-    # Require a separate lookup by ID after reconciling the label inventory.
-    pending = [p for p in (ROOT / "attempts").glob("*/*/receipt.json") if timed_out_grader(read(p))]
-    if not pending:
-        return
-    async with connection().client_factory()() as client:
-        for path in pending:
-            sandbox = read(path)["sandbox"]
-            try:
-                await client.get(sandbox)
-            except DaytonaNotFoundError:
-                proof = path.with_name("deletion.json")
-                if not proof.exists():
-                    save(proof, dict(at=time.time(), absent=sandbox))
-            else:
-                raise SystemExit("Timed-out grader still visible, no dispatch")
+async def verify_deletions(provider):
+    # A hard exit may leave only the opened sandbox ID, with no final receipt.
+    for start in (ROOT / "attempts").glob("*/*/start.json"):
+        receipt = start.with_name("receipt.json")
+        opened = start.with_name("opened.json")
+        if receipt.exists():
+            rec = read(receipt)
+            if not timed_out_grader(rec):
+                continue
+        elif opened.exists():
+            rec = read(opened)
+        else:
+            continue
+        sandbox = rec["sandbox"]
+        proof = start.with_name("deletion.json")
+        if not await provider.absent(sandbox):
+            raise SystemExit("Sandbox still visible by ID, no dispatch")
+        if not proof.exists():
+            save(proof, dict(at=time.time(), absent=sandbox))
 
 
-async def slots():
+async def slots(provider):
     for wait in (0, 10, 30, 90):
         await asyncio.sleep(wait)
         try:
-            return max(0, int(await capacity()))
+            return max(0, int(await provider.capacity()))
         except Exception as exc:
             print("capacity unavailable", type(exc).__name__)
     return None
@@ -70,15 +72,16 @@ def check(s, session, limit, available):
     return stats
 
 
-async def run(workers, stop_after):
-    rows = catalog()
+async def run(workers, stop_after, provider):
+    rows = provider.catalog()
     limits = admission()
     assert 1 <= workers <= limits["workers"] <= CONCURRENCY
     stages = [read(f) for f in ROOT.glob("stage-*.json")]
     assert stages and all(r["deleted"] and r["seconds"] > 0 for r in stages)
-    if not await reconcile():
+    # After a hard exit, wait out the provider TTL before considering a new dispatch.
+    if not await reconcile(provider, (0, 5, 20, 45) + (180,) * 10):
         raise SystemExit("cannot confirm empty run inventory, no dispatch")
-    await verify_deletions()
+    await verify_deletions(provider)
     s = Schedule(ROOT, rows, limits, sum(r["seconds"] for r in stages))
     s.recover()
     session = time.time_ns()
@@ -117,7 +120,7 @@ async def run(workers, stop_after):
         limit = min(workers, 4 if n < 4 else 8 if n < 12 else 16 if n < 28 else 24)
         if not s.stop and now >= s.delayed and len(running) < limit:
             if now >= next_quota and (available <= 0 or now >= refreshed + 180 or s.issued - refill_count >= 24):
-                free = await slots()
+                free = await slots(provider)
                 if free is None:
                     s.stop = "capacity unknown"
                 else:
@@ -135,7 +138,7 @@ async def run(workers, stop_after):
                 payload = s.reserve(job, time.time())
                 if not payload:
                     break
-                running[asyncio.create_task(execute(*payload))] = payload[2]
+                running[asyncio.create_task(provider.execute(*payload))] = payload[2]
                 available -= 1
         check(s, session, limit, available)
         if not running:
@@ -171,7 +174,7 @@ async def run(workers, stop_after):
                     "hours",
                     round(s.charged / 3600, 3),
                 )
-    clean = await reconcile()
+    clean = await reconcile(provider)
     if not clean:
         s.stop = "cleanup uncertain"
     stats = check(s, session, limit, available)
@@ -179,7 +182,16 @@ async def run(workers, stop_after):
     save(ROOT / f"session-{session}.json", stats)
     save(ROOT / "progress.json", stats)
     print(stats)
+    fatal = [r for r in s.results if r["status"] in FATAL]
+    if clean and s.stop == "cleanup_uncertain" and fatal and all(map(timed_out_grader, fatal)):
+        return os.EX_TEMPFAIL
     return 0 if clean and s.stop in ("", "planned drain") else 2
+
+
+def control(workers, stop_after, provider):
+    with (ROOT / "controller.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return asyncio.run(run(workers, stop_after, provider))
 
 
 if __name__ == "__main__":
@@ -187,6 +199,4 @@ if __name__ == "__main__":
     parser.add_argument("--workers", type=int, default=CONCURRENCY)
     parser.add_argument("--stop-after", type=int, default=0)
     args = parser.parse_args()
-    with (ROOT / "controller.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        raise SystemExit(asyncio.run(run(args.workers, args.stop_after)))
+    raise SystemExit(control(args.workers, args.stop_after, native))
