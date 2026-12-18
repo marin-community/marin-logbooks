@@ -79,6 +79,10 @@ def catalog():
 
 def checked_task(row):
     encoded = (ROOT / "converted" / (row["key"] + ".json")).read_bytes()
+    return decode_task(row, encoded)
+
+
+def decode_task(row, encoded):
     assert hashlib.sha256(encoded).hexdigest() == row["spec_sha"]
     task = TaskSpec.model_validate_json(encoded)
     env = task.environment_requirements
@@ -188,10 +192,10 @@ def diagnose(error, phase):
     return dict(phase=phase, exception=type(error).__name__, markers=flags, status=status)
 
 
-async def execute(row, control, out, ref, rec, *, label=LABEL, tool_check=TOOL_CHECK):
+async def execute(row, control, out, ref, rec, *, label=LABEL, tool_check=TOOL_CHECK, load_task=checked_task):
     clock = asyncio.get_running_loop().time
     started = clock()
-    task = checked_task(row)
+    task = load_task(row)
     factory = DaytonaMachineFactory(
         connection().client_factory(),
         ttl_minutes=30,

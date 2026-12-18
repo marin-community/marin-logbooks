@@ -80,8 +80,7 @@ def hint(out, rec):
     return ""
 
 
-def records():
-    plan = manifest()
+def records(plan):
     ids = {r["key"]: r for r in read(ROOT / "converted.json")}
     held = {r["key"]: r["reason"] for r in read(ROOT / "holds.json")}
     progress = read(ROOT / "progress.json")
@@ -354,7 +353,7 @@ def summarize_run(rows, receipts, plan, progress):
 
 
 def main():
-    rows, receipts, plan, progress = records()
+    rows, receipts, plan, progress = records(manifest())
     stats = summarize_run(rows, receipts, plan, progress)
     write_table("outcomes.csv", rows)
     write_table("by-recipe.csv", by_group(rows, plan))

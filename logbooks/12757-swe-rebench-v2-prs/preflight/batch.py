@@ -78,7 +78,7 @@ def preflight_budget():
     return admission(), sum(r["seconds"] for r in stages)
 
 
-async def run(workers, stop_after, provider, budget):
+async def run(workers, stop_after, provider, budget, stop_reason):
     rows = provider.catalog()
     limits, stage_charge = budget()
     assert 1 <= workers <= limits["workers"] <= CONCURRENCY
@@ -108,6 +108,8 @@ async def run(workers, stop_after, provider, budget):
     print("resume", len(s.results), "completed controls", round(s.charged / 3600, 3), "hours charged")
     while True:
         s.protect()
+        if stop_reason is not None:
+            s.stop = s.stop or stop_reason()
         assert len(s.active) == len(running)
         now = time.time()
         if now + RESERVE + 5 > limits["deadline"]:
@@ -192,10 +194,10 @@ async def run(workers, stop_after, provider, budget):
     return 0 if clean and s.stop in ("", "planned drain") else 2
 
 
-def control(workers, stop_after, provider, *, budget=preflight_budget):
+def control(workers, stop_after, provider, *, budget=preflight_budget, stop_reason=None):
     with (ROOT / "controller.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return asyncio.run(run(workers, stop_after, provider, budget))
+        return asyncio.run(run(workers, stop_after, provider, budget, stop_reason))
 
 
 if __name__ == "__main__":

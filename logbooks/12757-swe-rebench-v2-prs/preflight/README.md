@@ -100,3 +100,40 @@ uv run --active --no-sync python -B "$LOG/live_controls.py" audit
 ```
 
 The [worker](live_controls.py) kills its own controller after the first graded sandbox closes and the next reservation reaches disk, before opening that sandbox. The supervisor stays up. Require exactly one automatic restart, the same saved receipt, one retry of the interrupted reservation, consistent charges, distinct sandboxes for real controls, and confirmed deletion of each ID. The interrupted reservation costs 2,105 seconds against the ledger even though the provider received no request for it. This tests a controller crash between sandboxes. It leaves the behavior during an active sandbox, provider outage or loss of the host untested.
+
+## December 18 queue
+
+[Queue planning](queue_plan.py) verifies the frozen CSV, the continuation record and the four receipts from the recovery test. Preserve those files alongside the pinned pilot inputs. The first two packages are rebuilt only for a hash comparison. Runtime controls start at position 3. The next 157 PRs finish the earlier draws. The other blocks each have 512 PRs except the last.
+
+### Prepare packages
+
+Use Python 3.12, the two source commits above and the existing Data credential through Rigging. The [bundle](prep_bundle.py) takes the converter from the original adapter commit and the lowering definitions from the supplement importer. It omits the registry and training pipeline imports. The [guest](prep_guest.py) fetches source rows anonymously, builds packages without running repository code, and returns compressed specs and grading inputs. Verify the first two specs against the local pair before bulk staging. Raw data, logs and package archives stay outside Git.
+
+```bash
+export ROOT="$PWD/artifacts/issue-12757/queue-20261218"
+export PYTHONPATH="$CURRENT:$BOOK"
+mkdir -p "$ROOT"
+uv run --active --no-sync python -B "$LOG/queue_plan.py"
+uv run --active --no-sync python -B "$LOG/prep_bundle.py"
+uv run --active --no-sync python -B "$LOG/queue_stage.py" verify
+uv run --active --no-sync python -B "$LOG/queue_stage.py" bulk
+uv run --active --no-sync python -B "$LOG/queue_controls.py" inventory
+uv run --active --no-sync python -B "$LOG/check_queue.py"
+```
+
+The two staging commands require the approved allocation. Up to 12 disposable packaging guests share 48 sandbox-hours reserved out of 5,000. A completed download must match the assigned manifest and guest checksum. Keep the verified bundle for retries. The bulk command skips saved packages. Any outstanding staging sandbox blocks execution.
+
+### Run and resume
+
+Use the [controller](queue_run.py) only with this queue's allocation. The first command dispatches paid controls and the second reads local status.
+
+```bash
+uv run --active --no-sync python -B "$LOG/queue_run.py" run
+uv run --active --no-sync python -B "$LOG/queue_run.py" status
+```
+
+The run uses Data only, with at most 24 simultaneous one-CPU sandboxes. The budget for all control blocks is 4,952 sandbox-hours including retry and cleanup reservations. Each control has a 900-second deadline. Dispatch stops when the next reservation would exceed the remaining budget or the January 3, 2027 00:00 UTC deadline. A 6 GiB free-space floor, uncertain cleanup and isolation failures also stop dispatch. No solver or training job is part of this screen.
+
+To drain, create `$ROOT/pause` and wait for in-flight controls to exit. Before resuming, inspect the active block's `progress.json`, receipts and live inventory. Clear a requested pause only when the cause is resolved. Use the same run directory, code and command. Do not reset any limits, archived blocks or supervisor state. The supervisor allows up to six restarts per block for a killed controller or a specific grader-timeout warning. The worker must reconcile inventory before dispatch.
+
+Each [block](queue_controls.py) reads one spec at a time from its pinned archive. A block advances only after replaying its evidence, reconciling the budget and verifying an archive of every attempt file. Keep `blocks/<position>/outcomes.csv`, `evidence.zip`, `sealed.json` and the corresponding `packages/<position>.zip`. `status.json` counts completed blocks. The in-progress block's counters are separate. Qualifying controls establish execution behavior only. Training admission remains a separate decision.
