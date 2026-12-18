@@ -323,6 +323,16 @@ async def _kernrl_rollout(chat: ChatModel, base_url: str, episodes: int, levels:
                 messages.append(assistant)
                 events.append({"turn": turn, "assistant": assistant})
                 code = _code_from_reply(assistant["content"])
+                if not code:
+                    events.append({"turn": turn, "note": "empty code reply"})
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": "Your reply contained no code. Reply with one Python code block that defines "
+                            "`class Model(torch.nn.Module)`.",
+                        }
+                    )
+                    continue
                 result = await env.step(KernelAction(code=code))
                 obs = result.observation
                 reward = result.reward
@@ -429,16 +439,17 @@ async def _mcp_rollout(
                     size=size,
                     level=1,
                     seed=seed + index,
-                    compute_budget_s=240.0,
+                    compute_budget_s=90.0,
                     python_timeout_s=60.0,
-                    max_python_calls=30,
+                    max_python_calls=8,
                     reference_time_limit_s=5.0,
                 )
                 prompt = (
                     result.observation.metadata["prompt"]
-                    + "\n\nYou have a limited compute budget. Submit a feasible solution with "
-                    "`submit_solution` as soon as you have one, typically within 6-8 tool calls. A feasible "
-                    "solution scores far better than an unsubmitted episode; do not spend the whole budget exploring."
+                    + "\n\nAnswer protocol: stop experimenting and call `submit_solution` with your best "
+                    "feasible solution no later than your sixth tool call, even if you have not matched the "
+                    "reference. Every response reports the remaining compute budget; do not spend it all. "
+                    "An episode that never submits scores -1."
                 )
                 extra_tools = None
             elif env_name == "agent_world_model_env":
@@ -471,7 +482,13 @@ async def _mcp_rollout(
                 system_prompt=GENERIC_SYSTEM,
                 extra_tools=extra_tools,
                 tools=scenario_tools if env_name == "agent_world_model_env" else None,
-                max_turns=20 if env_name == "data_analysis_env" else (10 if env_name == "ortools_env" else 14),
+                nudge=(
+                    "Your compute budget is exhausted. Call `submit_solution` now with the best feasible "
+                    "solution you have already computed; do not run more code."
+                    if env_name == "ortools_env"
+                    else None
+                ),
+                max_turns=20 if env_name == "data_analysis_env" else (5 if env_name == "ortools_env" else 14),
             )
             records.append(outcome.record)
             logger.info(
@@ -487,13 +504,13 @@ async def _mcp_rollout(
 
 ORTOOLS_PROBLEMS = ["jobshop", "rcpsp", "cvrp", "cvrptw", "tardiness", "rostering", "timetabling"]
 ORTOOLS_SIZES = {
-    "jobshop": "15x15",
-    "rcpsp": "j30",
-    "cvrp": "n100",
-    "cvrptw": "n100",
-    "tardiness": "n40",
-    "rostering": "20x4",
-    "timetabling": "c30",
+    "jobshop": "6x6",
+    "rcpsp": "j10",
+    "cvrp": "n20",
+    "cvrptw": "n25",
+    "tardiness": "n10",
+    "rostering": "4x1",
+    "timetabling": "c10",
 }
 
 

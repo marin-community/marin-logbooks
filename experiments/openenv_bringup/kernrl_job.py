@@ -62,6 +62,9 @@ def main() -> None:
                 "install",
                 "--python",
                 str(VENV / "bin" / "python"),
+                # The task image exports UV_TORCH_BACKEND=cpu for Marin's CPU workers.
+                "--torch-backend",
+                "cu128",
                 "torch",
                 "triton",
                 "numpy",

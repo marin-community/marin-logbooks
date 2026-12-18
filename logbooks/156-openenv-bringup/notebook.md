@@ -237,3 +237,123 @@ status: active
 - Decision and next action: continue with OR-Tools, SQL optimization, and the
   GPU kernel environment; report AWM's defects with the read-only-task and
   tool/verifier examples.
+
+### 2026-12-18 12:30 UTC - SQL optimization results
+
+- Result: 20 episodes over the five bundled tasks (four episodes each), mean
+  reward 0.68. Per task: `task_1_basic_antipatterns` 0.90 (four times),
+  `task_2_correlated_subqueries` 0.90/0.83/0.83/0.75,
+  `task_3_wildcard_scan` 0.69 (four times),
+  `task_4_implicit_join` 0.50/0.42/0.50/0.50,
+  `task_5_window_functions` 0.50 (four times).
+- Reading: the model rewrites the queries and keeps results correct, but the
+  composite reward is dominated by non-execution terms. Issue detection (0.25),
+  summary quality (0.07), severity labels (0.05) and approval (0.08) give a
+  0.45 floor, while measured speedup contributes little because the DuckDB
+  tables are small (1.3-5x on millisecond queries). The five tasks are fixed and
+  deterministic, so 20 episodes are four repeats of each.
+- Interpretation: as a benchmark this measures an LLM's SQL-review prose more
+  than its execution-grounded optimization. As an RL environment it offers five
+  tasks, a partly heuristic reward, and little headroom; it would need more
+  tasks, larger data, and reward weight moved to measured speedup and
+  correctness.
+- Evidence: `s3://marin-rno2a/marin/users/benfeuer/openenv/runs/glm53-20261218/sql_optim_env.jsonl.gz`.
+
+### 2026-12-18 12:40 UTC - kernrl harness fixes
+
+- Result: the first 20-episode `kernrl` run scored -0.25 on every episode, with
+  "Torch not compiled with CUDA enabled" in the correctness step. The task
+  image exports `UV_TORCH_BACKEND=cpu` for Marin's CPU workers, so the isolated
+  `uv pip install torch` produced a CPU wheel even on the H100 node. The job
+  now passes `--torch-backend cu128`, and a second run collects the samples.
+  The first run is preserved only as evidence of this harness failure; its
+  trajectories are overwritten by the corrected run.
+- Also fixed: the environment's `enable_nsys=True` default wedged the request
+  thread. NSight Systems spawns children that inherit its pipes, so killing the
+  timed-out parent leaves `communicate` waiting forever; a py-spy dump showed
+  the worker blocked inside `GPUProfiler.run_nsys`. The job's server now
+  constructs `KernelOptEnvironment(enable_nsys=False, enable_ncu=False)`.
+- Evidence: Iris job `/benfeuer/iris-run-job-20261218-170608` and the
+  `inspect_runs` digest job `/benfeuer/iris-run-job-20261218-172146`.
+
+### 2026-12-18 13:00 UTC - Final samples and per-environment verdicts
+
+- Result: 20 episodes per environment (20 for each FinQA protocol), all with
+  GLM-5.3-Flash on the 8xH100 server. Every trajectory, its reasoning, tool
+  results, rewards and environment state are in
+  `s3://marin-rno2a/marin/users/benfeuer/openenv/runs/glm53-20261218/`
+  (gzipped JSONL plus summary files).
+
+  | Environment | Mean score | Reading |
+  | --- | --- | --- |
+  | `data_analysis_env` | 0.95 (19/20) | clean; one ignored format rule |
+  | `finqa_env` shipped | 0.20 (4/20) | prose answers score 0 |
+  | `finqa_env` bare number | 0.85 (17/20) | unit errors and one no-submission remain |
+  | `calendar_env` | 0.80 (4/5 checks) | stale-date verifier fails every episode |
+  | `agent_world_model_env` | 0.35 (7/20) | read-only tasks and schema drift |
+  | `ortools_env` | 0.35 (13/20 positive) | nine reference matches, seven infeasible/no-submission |
+  | `sql_optim_env` | 0.68 | correctness holds, speedup headroom small |
+  | `kernrl` | -0.02 (6/20 positive) | six correct kernels beat 1x; conv/norm init signatures fail |
+
+- OR-Tools protocol: smallest instance of each of the seven problem classes
+  (`jobshop 6x6`, `rcpsp j10`, `cvrp n20`, `cvrptw n25`, `tardiness n10`,
+  `rostering 4x1`, `timetabling c10`), 90 s and 8 Python calls, then one
+  forced "submit now" turn after the fifth model turn. Without the forced turn
+  the model never submitted: it spent every call on local search. This is a
+  protocol intervention in the harness, recorded here, not a change to the
+  environment.
+- `kernrl`: the model writes correct and faster kernels for level-1 matmul,
+  softmax, batched matmul and layer norm (1.1-2.2x), and fails on conv/norm
+  problems where its `Model.__init__` signature does not match the reference.
+  Two harness problems found: the task image's `UV_TORCH_BACKEND=cpu` produced
+  a CPU torch wheel on the H100 node, and the default `enable_nsys=True` wedged
+  the request thread when nsys timed out.
+- Verdicts:
+  - `data_analysis_env`: candidate for RL and evaluation. 5,000 train tasks,
+    a deterministic grader, real pandas work. Needs in-region task-file caching
+    and one sandboxed CPython session per rollout. Atlas can wrap the reward
+    channel directly; verifyit can run the vendored grader.
+  - `finqa_env`: evaluation only. The dataset says not to train on it, and the
+    grader requires a bare-number protocol. Useful as a tool-use eval with a
+    fixed answer format.
+  - `calendar_env`: not an environment as shipped. No task suite, one demo
+    scenario, a dense per-call reward, and a stale verifier. Needs a scenario
+    corpus and fresh SQL fixtures.
+  - `agent_world_model_env`: promising scale, not usable yet. Filter to
+    state-change tasks, validate each scenario's tools against its verifier,
+    and fix the seed SQL before RL use.
+  - `ortools_env`: candidate. The reward is objective and reference-grounded;
+    precompute references and baselines (`build_dataset`) so each episode costs
+    only the agent's compute. Needs a CPU sandbox with numpy/scipy and a
+    harness that forces a submission.
+  - `sql_optim_env`: limited. Five fixed tasks; 45% of the reward is prose and
+    issue labels. Move weight to measured speedup/correctness and enlarge the
+    task set before RL use.
+  - `kernrl`: candidate for GPU-kernel RL. Real speedup reward and 89 problems.
+    Expensive (compile plus 100-run benchmarks per submission), requires a GPU
+    per server, and submitted code runs unsandboxed in the server container.
+    Atlas would need a GPU-backed runtime and process isolation; verifyit can
+    call the evaluator's reward.
+
+## Final decision
+
+- Selected approach: the served GLM-5.3-Flash 8xH100 endpoint plus one generic
+  rollout driver with per-environment interaction adapters; trajectories are
+  archived in-region.
+- Rejected alternatives: the catalog's 4xGB200 FP8-KV layout (the H100 pool
+  recipe with an auto KV cache is validated and available), per-environment
+  bespoke agents (they would confound environment behaviour with harness
+  behaviour), and running environment servers on the laptop with a later
+  upload (the archive would still have to leave the laptop, so the collection
+  jobs are in-region for `kernrl` and the uploads are in-region for everything).
+- Reproduction: `experiments/openenv_bringup/` on
+  `codex/156-openenv-bringup`, papered by the commands and job identities in
+  the entries above. Environment servers follow the OpenEnv READMEs; the two
+  AWM and one kernrl patches are described in their entries.
+- Remaining uncertainty: sample sizes are 20 per environment and single-model;
+  `calendar_env` has only one task; the OR-Tools and FinQA numbers depend on
+  the answer protocol; `kernrl` timing depends on the H100 node's state.
+- Marin contribution PRs: none yet. The reusable pieces (answer-format
+  handling, in-region rollout archive, verify-reward handling) are candidates
+  for an Atlas/verifyit integration after the environment defects are fixed
+  upstream.
