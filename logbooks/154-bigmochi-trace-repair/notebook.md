@@ -58,3 +58,11 @@ The private archive exporter checks Hub privacy before sending the Parquet, veri
 The disjoint follow-up passed 97/100. It exposed a host-path and alternate Git store probe, interleaved keyword padding, and a guessed Knight Swap impossibility. The next bank-wide sweep retained 973/999 with all three checks applied. The private Hub export contains 971 verified full-credit rows after holding two rows with credential-shaped strings. The issue lists the private archive and the code worktree under Artifacts.
 
 All eight sampled H100s on one serving worker reported 100% GPU utilization during a fleet run. At the earlier broker snapshot, 270 requests were leased across eight replicas and the preceding minute completed approximately 14,760 output tokens per second. These are instantaneous serving observations. Candidate throughput is measured separately once wave summaries are complete.
+
+## December 18 — SWE-rebench quarantine and base-only replay
+
+The third checker sample intentionally included every previously unchecked SWE-rebench row. It passed 90/100. All 76 text repairs passed. The nine newly reviewed SWE-rebench traces searched dangling Git objects for upstream fixes. Reinspection found the same behavior in both previously passing SWE-rebench traces that remained after the earlier sweep. A CalibForge pivot leaked a serialized citation marker. Full grader credit alone allowed these defects through.
+
+All SWE-rebench Block 1 repairs are quarantined. The new checks reject Git object and reflog inspection, package-cache searches, and citation markers. The workspace prep fetches only the existing base HEAD into new shallow Git metadata. It deletes the original object store and clears pip caches accessible to the agent. The verifier requires the same HEAD, one reachable commit, and empty output from `git fsck --unreachable` before any continuation. A local regression test confirmed that both a later commit and an unreachable object become inaccessible. The regional workspace proof is running. Text, CalibForge, and TaskForge generation continues independently.
+
+The private archive was re-exported with 959 repairs and zero SWE-rebench rows. The issue links its exact revision. The exporter also held two credential-shaped records.
