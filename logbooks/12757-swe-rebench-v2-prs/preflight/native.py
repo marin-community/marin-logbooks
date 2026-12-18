@@ -52,11 +52,11 @@ async def capacity():
     return result["regions"]["us"]["max_concurrency"]["limit"]
 
 
-async def live():
+async def live(label=LABEL):
     async with connection().client_factory()() as client:
-        query = ListSandboxesQuery(labels={"marin-task": LABEL})
+        query = ListSandboxesQuery(labels={"marin-task": label})
         return [
-            s.id async for s in client.list(query, request_timeout=30) if (s.labels or {}).get("marin-task") == LABEL
+            s.id async for s in client.list(query, request_timeout=30) if (s.labels or {}).get("marin-task") == label
         ]
 
 
@@ -188,7 +188,7 @@ def diagnose(error, phase):
     return dict(phase=phase, exception=type(error).__name__, markers=flags, status=status)
 
 
-async def execute(row, control, out, ref, rec):
+async def execute(row, control, out, ref, rec, *, label=LABEL, tool_check=TOOL_CHECK):
     clock = asyncio.get_running_loop().time
     started = clock()
     task = checked_task(row)
@@ -197,7 +197,7 @@ async def execute(row, control, out, ref, rec):
         ttl_minutes=30,
         auto_stop_interval=30,
         create_timeout=600,
-        labels={"marin-task": LABEL, "preflight-id": out.parent.name},
+        labels={"marin-task": label, "preflight-id": out.parent.name},
         image_build=DaytonaImageBuild.DECLARATIVE,
     )
     phase = "open"
@@ -219,7 +219,7 @@ async def execute(row, control, out, ref, rec):
                 rec.update(ancestry_size=int(lines[1]), head=lines[0])
                 phase = "tools"
                 if control == "reference":
-                    tools = await cmd(machine, TOOL_CHECK)
+                    tools = await cmd(machine, tool_check)
                     rec["tools"] = tools.stdout.decode(errors="replace").splitlines() if tools.exit_code == 0 else []
                 phase = "solution"
                 attempt = None
