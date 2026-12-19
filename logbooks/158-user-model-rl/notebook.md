@@ -205,8 +205,98 @@ Raw outputs remain in private scratch storage and may expire. They contain task 
 | qwen-fixed.json | `54b58382a2da132d2762a67df460dc082617680a4667a1456252452cbac0764b` |
 | flipped-fixed.json | `de35ec4e2a4dd02bb01fa6c95fd571c83f7ebbb73cafc61d307e35caffa115e0` |
 
-## Final decision
+### 2026-12-19 08:35 UTC - Baseline decision
 
 Hold RL. Each live run produced one solve with the tool available compared with 34 on full prompts. Even an exact reply with voluntary asking yielded only 13 solves. First clarify the math delivery instructions, validate the detector against blinded judgments, and teach the agent when to ask using training-only examples. Repeat the matched experiment with a fresh evaluation slice before selecting a simulator. Keep the held-out packaging and a separate simulator family untouched for transfer tests.
 
 The pinned revisions and commands above reproduce the pilot, serving configuration, controls and mask check. Snowball SFT, a comparison at rollout concurrency 1,024, controlled GRPO, transfer tests and eval-lite remain open. No Marin contribution PR has been selected.
+
+### 2026-12-19 21:47 UTC - Inspect the baseline failures
+
+Manual review exposed failures that the packaging detector missed. On a truth-teller puzzle, UserLM first asserted reverse order, then arbitrary order, then added a uniqueness condition absent from the problem. On the dictionary task the targeted probe got “Yes, I have a specific requirement for your response. Please follow it.” The hidden requirement was lowercase English. Qwen supplied it in response to the identical probe. With voluntary questions Qwen instead invented rules about mutation and list handling. In another case Qwen as the agent obtained the correct boxed-only instruction and still wrapped the correct answer in a derivation and display delimiters.
+
+In 23 of 52 tool-using episodes UserLM copied the opening on every reply. Of 41 matched first questions that were textually identical across the simulator runs, UserLM echoed the opening 18 times and Qwen never did. Exact copies on the targeted probe occurred for 20/36 adversarial, 16/27 impatient and 19/37 terse personas. There was no cooperative group in this slice. Another 14/100 targeted replies were strict nonempty prefixes of the opening. Four of the five UserLM fixed-question wins involved copying instructions from the simulator prompt. The other reply repeated the opening and the answer happened to omit commas. The original zero contradiction count measures a narrow wrapper check only.
+
+### 2026-12-19 21:59 UTC - Adapt the user model
+
+I selected [Microsoft UserLM-8b](https://huggingface.co/microsoft/UserLM-8b/tree/ce576a239996496f13d100df0d987ae6a30f5629) to isolate whether training could change the behavior of the same checkpoint with its native chat template. The comparison holds the simulator prompt, agent and verifier fixed. This is a small intervention before considering a larger base-model run.
+
+[The preparation and training code](https://github.com/marin-community/marin-logbooks/commit/cb8b575e0eb94072e19357e4efda8617501ed507) uses only supervised follow-up user tokens, including the native newline and end-of-turn token. Each masked token sequence decoded to the intended continuation. A tiny two-layer Llama CPU check matched the full causal loss on three unequal-length examples and confirmed that training changed the scores.
+
+| Training source | User replies | Selection |
+| --- | ---: | --- |
+| Pilot training briefs | 938 | Answer a question about a named requirement using the corresponding fact |
+| Pilot training briefs | 789 | Defer on an unspecified preference |
+| [WildChat-1M by AllenAI](https://huggingface.co/datasets/allenai/WildChat-1M/tree/f12f35c1a0a6084770f68fa40a6167d36b1984e1) | 400 | First eligible English follow-ups from shard 0, ODC-By |
+| [Trace Commons](https://huggingface.co/datasets/trace-commons/agent-traces/tree/112ebd4d03ce852b00e935d523107c3d0c9a65bf) | 18 | Short plain-text follow-ups from donated Claude Code sessions, CC BY 4.0 compilation |
+
+Trace Commons permits training with attribution. Individual contents can carry separate rights. The pilot excluded tool messages and screened for pasted code, commands, automated events and identifying strings. These filters cannot certify authorship or eliminate privacy risk. Raw data stays out of git. The 30 Trace Commons table rows contained 418 user-labeled messages before filtering. Single-turn sessions cannot provide a human follow-up. The natural data uses short three-message windows, with a generic user goal. Its limited coverage cannot establish conversational realism. Only training briefs entered the synthetic mixture. The preference labels follow directly from those briefs, without a teacher model or human preference collection. A registered DeepSeek job's model listing returned 404. No teacher inference job was needed.
+
+The filtered mix had 2,145 examples, 579,492 total tokens and 41,580 target tokens. One supervised pass trained 13,631,488 LoRA parameters on Q/K/V/O projections (rank 16, alpha 32, AdamW 1e-4, batches of eight). DPO used 192 same-history pairs sampled from these training contexts, contrasting the correct reply with a copied opening, evasion, unsolicited disclosure or invented requirement. The reference was the frozen SFT log probability for each continuation. Beta was 0.1, learning rate 5e-6, batch size four. The two stages ran 269 and 48 updates. Training losses on these short templated answers cannot measure generalization.
+
+The first launch failed before submission because the scratch workspace could not discover the storage configuration. [The corrected launcher](https://github.com/marin-community/marin-logbooks/commit/de72c971c4ce67592c4305574612fe59db55e181) submitted `user158-adapt-cb8b57` on `marin` to `cw-rno2a` at 21:59 UTC. One H100 completed attempt 0 in 3m21s without preemption or failure. The input gzip SHA-256 was `8059875761a5864c9185cb94831d277095863baa4a17cfb32ff950c02f88f986` (gzip headers vary). Under the regional Marin model prefix, `models/user-model-158/user158-adapt-cb8b57/manifest.json` records the uploaded sizes for both adapters and the five merged BF16 shards. The trainer checked these against local file sizes. This is an internal research checkpoint.
+
+```bash
+dir=logbooks/158-user-model-rl
+bash "$dir/adapt.sh" "$pilot" user158-adapt-cb8b57
+```
+
+Use a fresh run name for a repeat. The exporter refuses to overwrite an existing prefix.
+
+### 2026-12-19 22:13 UTC - Retry with the adapted checkpoint
+
+[The serving recipe](https://github.com/marin-community/marin-logbooks/commit/22304a46f88f991beaee7b3d3f39e1cbbc538370) loaded the merged SFT plus DPO checkpoint on one H100 and the original Qwen3-32B agent on two. The jobs `user158-flipped-cb8b57` and `user158-qwen-cb8b57` ran on `cw-rno2a` with vLLM 0.34.0, compilation and CUDA graphs. Both were released at 22:13 UTC after evaluation. Iris reported both terminated by the user, with no failures or endpoints remaining.
+
+Use the same authenticated forwards, pilot and decoding as the first live run. The [three-question diagnostic](https://github.com/marin-community/marin-logbooks/commit/83b51c71df6f4099239e85fdd644579bfebcfd84) used the same simulator in a single conversation per task. The extra Python probes were independent and involved no code execution.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY bash "$dir/serve.sh" adapted
+env -u HF_TOKEN -u WANDB_API_KEY bash "$dir/serve.sh" qwen --name user158-qwen-cb8b57
+uv run python "$dir/fidelity_eval.py" --pilot-dir "$pilot" --base-url "$sim_url" \
+  --model user158-adapted --format flipped_userlm --agent-base-url "$qwen_url" --agent-model Qwen/Qwen3-32B \
+  --limit 100 --concurrency 24 --agent-max-tokens 2048 --max-tokens 192 --temperature 0.2 \
+  --output-json "$scratch/adapted100.json"
+uv run python "$dir/oracle_control.py" --pilot-dir "$pilot" --base-url "$qwen_url" \
+  --model Qwen/Qwen3-32B --concurrency 24 --replay "$scratch/adapted100.json" \
+  --output-json "$scratch/adapted-fixed.json"
+uv run python "$dir/followup_probe.py" --pilot-dir "$pilot" --base-url "$sim_url" \
+  --model user158-adapted --output-json "$scratch/followup.json"
+uv run python "$dir/fidelity_eval.py" --pilot-dir "$pilot" --base-url "$sim_url" \
+  --model user158-adapted --format flipped_userlm --family code_python --limit 40 \
+  --concurrency 20 --max-tokens 192 --temperature 0.2 --output-json "$scratch/adapted-code.json"
+```
+
+| Matched measure | Original UserLM | Adapted UserLM |
+| --- | ---: | ---: |
+| Targeted fact recall, heuristic | 15/100 | 100/100 |
+| Defers on unspecified preference | 8/100 | 100/100 |
+| Premature disclosure on standard unrelated probe | 5/100 | 0/100 |
+| Exact opening copies on direct question | 55/100 | 0/100 |
+| Exact opening copies across live replies | 81/165 | 0/122 |
+| Full-spec solves | 34/100 | 35/100 |
+| Vague solves without tool | 1/100 | 1/100 |
+| Vague solves with tool available | 1/100 | 4/100 |
+| Solves among tasks where the agent asked | 0/52 | 3/54 |
+| Recovery | 2.9% | 11.4% |
+| Fixed first question with replay | 5/100 | 37/100 |
+
+The adapted simulator returned exactly the requested fact on **all 100 direct probes**. All replays matched by task ID and first reply. The fixed replay solved 33 IFEval and 4 math tasks. The earlier exact control solved 34 and 4. Both passed 36 of the same tasks. Because the returned text was identical, the small difference reflects variation in the agent run. The live retry solved three IFEval and one math task. All 35 full-spec solves were IFEval. The agent asked on only 15/50 IFEval tasks. In just four of those episodes did it receive the hidden instruction verbatim, compared with 29/39 math episodes. Six tool-enabled attempts ended on another call without a final answer.
+
+Two unrelated questions about equipment and scratch work followed by a direct request for output rules elicited two deferrals and the correct fact on 100/100 tasks. Across 200 deferrals the model used only two phrases, 180 instances of “No preference.” and 20 of “No preference, up to you.” On 40 held-out Python briefs it gave the requested fact verbatim 79/80 times and never included the entire other fact. The heuristic scored 80/80. The unrelated background question produced four full unsolicited behavioral requirements, plus one spurious keyword flag on “No preference, up to you.”
+
+Direct probes overstate performance in live conversations. When the agent asked whether to count distinct grid positions or paths, the simulator responded with CSV formatting instructions. When asked which triangle sides a tangent intersects, it gave the boxed-answer requirement. Two IFEval wins followed questions about numerical ranges or Grammy nominations that elicited unrelated formatting rules. On the dictionary example the model deferred five times when asked about implementation choices but gave the lowercase rule when asked directly about constraints. It has learned to retrieve facts. It still needs to distinguish a request about the substance of the problem from one about delivery.
+
+This is a repeat on a known development slice. The training openings were disjoint, but instruction templates recur across splits. There is no SFT-only ablation, blinded realism review, independent held-out simulator comparison or throughput result at rollout concurrency. These numbers do not isolate DPO's contribution. No RL run was launched.
+
+| Private scratch output | SHA-256 |
+| --- | --- |
+| adapted100.json | `6b103de40e8d506660ba778d03ca256c5f807e046212985ef1c1c7287db49988` |
+| adapted-fixed.json | `c218136f63ff821a68b7959adc7a00ec77791c5e7db1afae9d7b7479e387eec1` |
+| followup.json | `ced13e1c18ab1ea67263deb4c4227768b00f8fb5aa10870c7ef46d0a86bdfcd2` |
+| adapted-code.json | `ed02039c622b9ad0516be18752b8e4c3f2b9f3a3471f885bc9b90b1bc7387356` |
+
+## Final decision
+
+Keep the adapted model as a diagnostic baseline. Hold policy RL because live recovery is 11.4% against a 90% threshold. The next comparison should vary the agent's clarification training while holding this simulator fixed. Include fully specified prompts where asking is unnecessary. Improve simulator selectivity with train-only questions about mathematics, interpretation and implementation choices that deserve a deferral or a grounded reply. Score unsolicited requirements in actual exchanges, validate the math wrappers, then repeat on fresh tasks.
+
+The commands above reproduce the pilot, serving, controls and small adaptation. Snowball training, a throughput check at concurrency 1,024, controlled GRPO, held-out transfer tests and eval-lite remain open. No Marin contribution PR has been selected.
