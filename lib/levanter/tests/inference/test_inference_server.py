@@ -1,6 +1,7 @@
 # Copyright The Levanter Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import asyncio
 import dataclasses
 import json
 import logging
@@ -11,9 +12,15 @@ import equinox as eqx
 import haliax as hax
 import jax
 import jax.numpy as jnp
+import numpy as np
 import pytest
 
+from levanter.checkpoint import save_checkpoint
+from levanter.layers.sampler import LogprobMode
 from levanter.models.llama import LlamaLMHeadModel
+from levanter.models.snowball import SnowballConfig, SnowballLMHeadModel
+from levanter.testing.devices import use_cpu_devices
+from levanter.utils.mesh import MeshConfig
 from levanter.testing.helpers import skip_if_no_torch
 from levanter.testing.model_configs import llama_test_config
 from levanter.trainer import TrainerConfig
@@ -25,9 +32,12 @@ try:
     from openai.types import Completion
 
     from levanter.inference.engine import (
+        InferenceEngine,
         InferenceEngineConfig,
+        Request,
         score_token_sequence_logprobs,
     )
+    from levanter.inference.jit_scheduler import SeqDecodingParams
     from levanter.inference.openai import (
         InferenceResponse,
         InferenceServer,
@@ -35,6 +45,7 @@ try:
         _compute_tokens,
     )
     from levanter.inference.openai_protocol import ChatMessage
+    from levanter.inference.snowball_publication import publish_snowball_checkpoint
 
 except ImportError:
     pytest.skip("Serving imports not installed, use --extra=serve", allow_module_level=True)
@@ -440,16 +451,20 @@ class _FakeCompletionContext:
         max_tokens: int,
         temperature: float,
         top_p: float | None,
-        stop_tokens: list[int] | None,
+        stop_tokens: list[list[int]] | None,
         seed: int | None,
         future,
         n_generations: int = 1,
         echo_logprobs_top_k: int | None = None,
+        ignore_eos: bool = False,
+        expected_policy_id: str | None = None,
     ) -> str:
         if (
             prompt_tokens != [0, 1]
             or max_tokens != 1
             or temperature != 0
+            or ignore_eos
+            or expected_policy_id is not None
             or stop_tokens is not None
             or seed != 1234
             or n_generations != 1
@@ -716,3 +731,142 @@ def test_tokens_endpoint(test_client):
         assert all(isinstance(t, int) for t in token_list["tokens"])
 
     print(f"Tokenization results: {result['results']}")
+
+
+def test_exact_tokens_and_staged_policy_publication(inference_server_config, generated_model_and_tokenizer):
+    model, tokenizer = generated_model_and_tokenizer
+    config = dataclasses.replace(
+        inference_server_config,
+        initial_policy_id="initial",
+    )
+    with config.trainer.use_device_mesh(), hax.axis_mapping(config.trainer.compute_axis_mapping):
+        server = InferenceServer.create(config, model, tokenizer)
+    payload = {
+        "model": TEST_MODEL_NAME,
+        "prompt": [0, 5, 4, 8, 2, 7],
+        "max_tokens": 1,
+        "temperature": 0.0,
+        "ignore_eos": True,
+        "return_token_ids": True,
+        "expected_policy_id": "initial",
+        "logprobs": 1,
+    }
+    try:
+        with TestClient(server.app) as client:
+
+            def complete(**options):
+                return client.post("/v1/completions", json={**payload, **options})
+
+            response = complete()
+            assert response.status_code == 200, response.text
+            choice = response.json()["choices"][0]
+            assert choice["policy_id"] == "initial"
+            assert choice["finish_reason"] == "length"
+            assert choice["logprob_mode"] == "behavior"
+            assert response.json()["usage"]["prompt_tokens"] == 6
+            tokens = choice["token_ids"]
+            assert tokens != [0]
+            stopped = complete(stop_token_ids=tokens).json()["choices"][0]
+            assert stopped["finish_reason"] == "stop"
+            assert complete(prompt=[0] * TEST_MAX_SEQ_LEN).status_code == 400
+            assert complete(expected_logprob_mode="policy").status_code == 409
+            assert complete(echo=True, logprobs=0).status_code == 400
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                bad = executor.submit(complete, prompt="invalid length", max_tokens=2**31)
+                assert complete().json()["choices"][0]["token_ids"] == tokens
+                assert bad.result(timeout=10).status_code == 400
+
+            def stage(old_model):
+                assert complete().json()["choices"][0]["token_ids"] == tokens
+                return jax.tree.map(jnp.zeros_like, old_model)
+
+            version = server.publish(stage, expected_version=choice["model_version"], policy_id="next")
+            assert complete().status_code == 409
+            with pytest.raises(ValueError, match="Expected model version"):
+                server.publish(lambda _: model, expected_version=0, policy_id="stale")
+            new = complete(expected_policy_id="next", max_tokens=3).json()["choices"][0]
+            assert new["token_ids"] == [0, 0, 0]
+            assert new["model_version"] == version
+            assert new["policy_id"] == "next"
+    finally:
+        server.inference_context.shutdown()
+
+
+@pytest.mark.multidevice
+@pytest.mark.timeout(180)
+def test_snowball_checkpoint_replaces_retained_routes_and_scores(tmp_path, local_gpt2_tokenizer):
+    cfg = SnowballConfig(
+        vocab_size=48,
+        hidden_dim=32,
+        intermediate_dim=64,
+        shared_expert_intermediate_dim=48,
+        num_layers=2,
+        num_experts=4,
+        num_experts_per_token=2,
+        num_heads=4,
+        num_kv_heads=2,
+        head_dim=16,
+        max_seq_len=64,
+        sliding_window=16,
+        attention_implementation="reference",
+        inference_kv_sharding="expert_local",
+    )
+    trainer = TrainerConfig(
+        mesh=MeshConfig(axes={"replica": 1, "data": 1, "model": 1, "expert": 2, "context": 1}),
+        use_explicit_mesh_axes=True,
+    )
+    options = InferenceServerConfig(
+        trainer=trainer,
+        initial_policy_id="initial",
+        capture_routes=True,
+        service=InferenceEngineConfig(
+            max_seq_len=64,
+            page_size=16,
+            max_pages=48,
+            window_cache_max_pages=32,
+            max_seqs=4,
+            max_rounds=2,
+            max_seqs_in_prefill=2,
+            max_queued_tokens=4,
+            max_retained_prompts=4,
+            logprob_mode=LogprobMode.POLICY,
+        ),
+    )
+    prompt = list(range(18))
+    with use_cpu_devices(2), trainer.use_device_mesh():
+
+        def model(seed):
+            weights = SnowballLMHeadModel.init(hax.Axis("vocab", cfg.vocab_size), cfg, key=jax.random.key(seed))
+            return jax.tree.map(lambda x: x.astype(jnp.bfloat16), weights)
+
+        learned = model(21)
+        path = str(tmp_path / "native-policy")
+        save_checkpoint({"model": learned}, 3, path, metadata={"policy_version": 2, "policy_id": "learned:2"})
+        server = InferenceServer.create(options, model(18), local_gpt2_tokenizer)
+
+        async def generate(policy_id):
+            future = asyncio.get_running_loop().create_future()
+            server.inference_context.submit_request(
+                prompt, 3, 0, None, None, 42, future, ignore_eos=True, expected_policy_id=policy_id
+            )
+            return (await future)[0]
+
+        try:
+            before = asyncio.run(generate("initial"))
+            with pytest.raises(ValueError, match="metadata"):
+                publish_snowball_checkpoint(server, path, policy_version=1, expected_serving_version=0)
+            publish_snowball_checkpoint(server, path, policy_version=2, expected_serving_version=0)
+            after = asyncio.run(generate("learned:2"))
+            assert after.logprobs != before.logprobs
+            assert after.expert_routes is not None
+            assert before.expert_routes is not None
+            assert not np.array_equal(after.expert_routes.expert_ids[:, :16], before.expert_routes.expert_ids[:, :16])
+            cold = InferenceEngine.from_model_with_config(learned, local_gpt2_tokenizer, options.service)
+            params = dataclasses.replace(SeqDecodingParams.default(), max_num_tokens=jnp.int32(len(prompt) + 3))
+            expected = cold.generate([Request(prompt, 0, params, 1)], capture_routes=True)
+            assert expected.expert_routes is not None
+            assert [after.tokens] == expected.tokens
+            assert [after.logprobs] == expected.logprobs
+            np.testing.assert_array_equal(after.expert_routes.expert_ids, expected.expert_routes[0].expert_ids)
+        finally:
+            server.inference_context.shutdown()

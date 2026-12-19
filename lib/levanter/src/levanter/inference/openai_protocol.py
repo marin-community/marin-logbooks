@@ -5,7 +5,10 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt, StrictStr
+
+
+MAX_POLICY_ID_LENGTH = 256
 
 
 class ChatMessage(BaseModel):
@@ -53,7 +56,12 @@ class CompletionRequest(BaseModel):
     """Request model for text completions endpoint."""
 
     model: str
-    prompt: str | list[str]
+    prompt: str | list[StrictStr] | list[StrictInt] | list[list[StrictInt]]
+    ignore_eos: bool = False
+    return_token_ids: bool = False
+    stop_token_ids: list[StrictInt] | None = None
+    expected_policy_id: str | None = Field(default=None, min_length=1, max_length=MAX_POLICY_ID_LENGTH)
+    expected_logprob_mode: Literal["policy", "behavior"] | None = None
     best_of: int | None = None
     echo: bool | None = None
     frequency_penalty: float | None = None

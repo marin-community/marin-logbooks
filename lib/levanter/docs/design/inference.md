@@ -45,14 +45,13 @@ torch, not much interesting here given jetstream. focused on batch inference I t
 
 ## Technical Design
 
-### Service Architecture
-The inference server is built around a `GenerationService` that encapsulates:
-- Model loading and initialization via `HfLmCheckpointConverter`
-- Tokenizer management
-- JAX device mesh configuration via `TrainerConfig`
-- KV cache management via `PageTable` and `KvPageCache`
-- Generation loop orchestration via `JitScheduler` and `DecodeState`
-- Sampling via `Sampler`
+### Service architecture
+
+`InferenceServer` serves the OpenAI endpoints. Its generation worker admits
+queued requests between rounds of `InferenceEngine.generate_continuously`.
+The engine releases a slot once that choice finishes and returns a request
+when all its choices finish. A request that cannot fit in the page pool
+fails before admission.
 
 ### Paged KV attention
 
@@ -69,11 +68,39 @@ Set a maximum fused query width to enable fused writes. The new positions
 must form a contiguous suffix in private writable pages for each sequence.
 The separate write path uses the scheduler's explicit destinations.
 
-### API Design
-- **OpenAI Compatibility**: Follows OpenAI API v1 specification for `/v1/completions` and `/v1/chat/completions`
-- **Request Schema**: Supports `prompt`, `max_tokens`, `temperature`, `stop`, and `seed`. In chat requests, `max_completion_tokens` takes precedence over `max_tokens`.
-- **Response Schema**: Returns structured responses with `choices`, `usage`, and metadata
-- **Error Handling**: Proper HTTP status codes and error messages
+### Snowball on GPUs
+
+Set `SnowballConfig.inference_kv_sharding="expert_local"` on an explicit
+expert mesh to store each request's KV pages on one GPU. Use BF16 and one
+generation per request. Choose `max_pages`, `window_cache_max_pages`,
+`max_seqs` and prefill capacities divisible by the expert count. Set
+`max_tokens_per_round` to the number of slots and leave decode buckets
+empty. The engine validates the sliding-window budget at startup.
+
+The prefill kernel reads compatible 128-token pages directly on Hopper.
+Blackwell gathers the visible KV rows for segmented attention. Decode
+splits the context across blocks on the owning GPU. Set
+`max_retained_prompts` to reuse whole prompt pages across requests.
+The cache can resume a prefix only while its sliding-window tail remains
+resident.
+
+For in-process rollouts, call `engine.generate(requests, capture_routes=True)`.
+Each choice carries expert IDs indexed by layer, position and expert slot.
+Use the validity mask to exclude the last sampled token, which has yet to
+enter the model. To publish a checkpoint, call `publish_snowball_checkpoint`
+with the learner's policy version and the expected serving version. The
+server stages the new model, drains active requests and invalidates cached
+pages and routes before admitting requests on the new version.
+
+### API design
+
+`/v1/completions` accepts text, token IDs, or a batch of either. Token
+prompts must leave room for the entire requested output. Send
+`ignore_eos=true` for fixed-length replay and omit explicit stops. Use
+`return_token_ids=true` on non-streaming requests for generated IDs, the
+model version and the policy ID. An unexpected `expected_policy_id` or
+`expected_logprob_mode` returns HTTP 409. For chat requests,
+`max_completion_tokens` takes precedence over `max_tokens`.
 
 ### Performance Considerations
 - **JIT Compilation**: Warmup generation on startup to trigger JIT compilation

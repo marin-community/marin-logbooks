@@ -18,10 +18,11 @@ import threading
 import time
 import uuid
 from contextlib import contextmanager
-from dataclasses import dataclass, field
-from typing import List, Optional, Union
+from dataclasses import dataclass, field, replace
+from typing import List, Literal, Optional, Union, cast
 
 import haliax as hax
+import jax
 import jax.numpy as jnp
 import jax.random as jrandom
 import numpy as np
@@ -39,13 +40,17 @@ from openai.types.chat.chat_completion_message import ChatCompletionMessage
 from openai.types.chat.chat_completion_token_logprob import ChatCompletionTokenLogprob
 from openai.types.completion_choice import CompletionChoice, Logprobs
 from levanter.inference.engine import (
+    GeneratedExpertRoutes,
+    GenerationResult,
     InferenceEngine,
     InferenceEngineConfig,
     Request,
     TokenSequenceLogprobs,
 )
-from levanter.inference.jit_scheduler import SeqDecodingParams
+from levanter.inference.jit_scheduler import FinishReason, SeqDecodingParams
+from levanter.inference.utils import INVALID
 from levanter.inference.openai_protocol import (
+    MAX_POLICY_ID_LENGTH,
     ChatCompletionRequest,
     ChatMessage,
     CompletionRequest,
@@ -71,6 +76,9 @@ class InferenceServerConfig:
     trainer: TrainerConfig = field(default_factory=TrainerConfig)
     tokenizer: str | None = None
 
+    capture_routes: bool = False
+    initial_policy_id: str | None = None
+
     # Inference service/memory layout configuration
     service: InferenceEngineConfig = field(default_factory=lambda: InferenceEngineConfig(4096))
 
@@ -87,6 +95,13 @@ class InferenceServerConfig:
     host: str = "localhost"
     port: int = 0  # auto-assign port
 
+    def engine_config(self, tokenizer: MarinTokenizer) -> InferenceEngineConfig:
+        """Reserve a separate stop sequence for EOS when stop matching is enabled."""
+        service = self.service
+        if service.max_stop_seqs and service.max_stop_tokens and tokenizer.eos_token_id is not None:
+            return replace(service, max_stop_seqs=service.max_stop_seqs + 1)
+        return service
+
 
 @dataclass
 class InferenceRequest:
@@ -97,10 +112,12 @@ class InferenceRequest:
     max_tokens: int
     temperature: float
     top_p: float | None
-    stop_tokens: List[int] | None
+    stop_tokens: list[list[int]] | None
     seed: int | None
     future: asyncio.Future
     n_generations: int = 1
+    ignore_eos: bool = False
+    expected_policy_id: str | None = None
     echo_logprobs_top_k: int | None = None
 
 
@@ -114,46 +131,33 @@ class InferenceResponse:
     prompt_tokens: int
     completion_tokens: int
     logprobs: Optional[List[float]] = None
+    finish_reason: Literal["length", "stop"] = "stop"
+    expert_routes: GeneratedExpertRoutes | None = None
+    model_version: int = 0
+    policy_id: str | None = None
     echo_token_ids: List[int] | None = None
     echo_logprobs: TokenSequenceLogprobs | None = None
-
-
-class InferenceBatch(list):
-    def num_seqs(self) -> int:
-        return sum(req.n_generations for req in self)
-
-    def total_tokens(self) -> int:
-        return sum(len(req.prompt_tokens) + req.max_tokens for req in self)
 
 
 # A callback which replaces the current model.
 WeightSource = collections.abc.Callable[[LmHeadModel], LmHeadModel]
 
 
-def _fetch_all_from_queue(q: queue.Queue, timeout: float) -> List:
-    """Fetch all items from `q` which arrive within `timeout` seconds."""
-    deadline = time.time() + timeout
-    items = []
-    while time.time() < deadline:
-        try:
-            item = q.get(timeout=max(0, deadline - time.time()))
-            items.append(item)
-        except queue.Empty:
-            break
-    return items
-
-
-def _encode_stop_tokens(stop: Union[str, List[str], None], tokenizer: MarinTokenizer) -> Optional[List[int]]:
-    """Tokenize the OpenAI-style ``stop`` field into a flat list of token ids, or None if unset."""
+def _encode_stop_tokens(stop: Union[str, List[str], None], tokenizer: MarinTokenizer) -> list[list[int]] | None:
+    """Keep each stop string as a separate sequence of IDs."""
     if not stop:
         return None
-    stop_list = [stop] if isinstance(stop, str) else stop
-    stop_tokens: List[int] = []
-    for s in stop_list:
-        stop_ids = tokenizer.encode(s, add_special_tokens=False)
-        if stop_ids:
-            stop_tokens.extend(stop_ids)
-    return stop_tokens
+    strings = [stop] if isinstance(stop, str) else stop
+    return [ids for string in strings if (ids := tokenizer.encode(string, add_special_tokens=False))] or None
+
+
+def _resolve(future: asyncio.Future, result: list[InferenceResponse] | Exception) -> None:
+    if future.done():
+        return
+    if isinstance(result, Exception):
+        future.set_exception(result)
+    else:
+        future.set_result(result)
 
 
 class InferenceContext:
@@ -165,67 +169,120 @@ class InferenceContext:
         self.engine = engine
         self.config = config
         self.request_queue: queue.Queue[InferenceRequest] = queue.Queue()
-        self.batch_queue: queue.Queue[InferenceBatch] = queue.Queue()
+        self._deferred: InferenceRequest | None = None
         self.shutdown_event = threading.Event()
+        self._admission_lock = threading.Lock()
         self.model_lock = threading.Lock()
+        self._publication_lock = threading.Lock()
+        self._publication_pending = threading.Event()
+        self._model_version = 0
+        self._policy_id = config.initial_policy_id
+        self._published_policy_ids: set[str] = set()
+        if self._policy_id is not None:
+            self._check_policy_update(0, self._policy_id)
+            self._published_policy_ids.add(self._policy_id)
         self.inference_thread = threading.Thread(target=self._inference_loop, daemon=True)
-        self.batch_thread = threading.Thread(target=self._batch_processing_loop, daemon=True)
         self._next_request_id = 0
 
     def start(self):
-        """Start the inference and batch processing threads"""
-        logger.info("Starting inference context...")
+        """Start the generation worker."""
         self.inference_thread.start()
-        self.batch_thread.start()
 
     def shutdown(self):
-        """Signal shutdown and raise TimeoutError if a worker misses the shared deadline."""
-        logger.info("Shutting down inference context.")
-        self.shutdown_event.set()
-        deadline = time.monotonic() + self.config.shutdown_timeout
-        workers = (("admission", self.inference_thread), ("generation", self.batch_thread))
-        for _, worker in workers:
-            worker.join(timeout=max(0.0, deadline - time.monotonic()))
-        active_workers = [name for name, worker in workers if worker.is_alive()]
-        if active_workers:
-            names = ", ".join(active_workers)
-            raise TimeoutError(f"Inference workers still active after the shutdown deadline: {names}")
+        """Drain the active requests or report a stuck worker."""
+        with self._admission_lock:
+            self.shutdown_event.set()
+        self.inference_thread.join(timeout=self.config.shutdown_timeout)
+        if self.inference_thread.is_alive():
+            raise TimeoutError("Inference workers still active after the shutdown deadline: generation")
 
     def unload(self):
         """Unload the inference model to free up resources."""
         logger.info("Unloading inference model...")
-        with self.model_lock:
+        with self._publication_barrier():
             # pyrefly: ignore[bad-assignment]  # unload() deliberately clears the model; reload() restores it
             self.model = None
             self.engine = None  # type: ignore[assignment]
         logger.info("Inference model unloaded.")
 
-    def reload(self, weight_callback: WeightSource):
-        """Reload the inference model using the given weight callback.
+    def _check_policy_update(self, expected_version: int | None, policy_id: str | None) -> None:
+        if expected_version is not None and expected_version != self._model_version:
+            raise ValueError(f"Expected model version {expected_version}, serving {self._model_version}")
+        if policy_id is not None and (
+            not 0 < len(policy_id) <= MAX_POLICY_ID_LENGTH or policy_id in self._published_policy_ids
+        ):
+            raise ValueError("A weight update requires a new, nonempty policy ID")
 
-        If new weights are found, new requests are paused, existing requests are
-        allowed to complete, and the new weights are loaded.
-        """
-        logger.info("New weights available, waiting for model lock...")
-        lock_start_time = time.time()
-        with self.model_lock:
-            lock_wait_time = time.time() - lock_start_time
-            logger.info(f"Acquired model lock after {lock_wait_time}, reloading weights...")
+    @contextmanager
+    def _publication_barrier(self) -> collections.abc.Iterator[None]:
+        with self._publication_lock:
+            self._publication_pending.set()
+            try:
+                with (
+                    self.model_lock,
+                    self.config.trainer.use_device_mesh(),
+                    hax.axis_mapping(self.config.trainer.compute_axis_mapping),
+                ):
+                    yield
+            finally:
+                self._publication_pending.clear()
 
-            start = time.time()
-            with (
-                hax.partitioning.set_mesh(self.config.trainer.device_mesh),
-                hax.axis_mapping(self.config.trainer.compute_axis_mapping),
-            ):
-                self.model = weight_callback(self.model)
-                self.engine = InferenceEngine.from_model_with_config(
-                    model=self.model,
+    def publish(self, restore: WeightSource, *, expected_version: int, policy_id: str) -> int:
+        """Stage compatible weights while serving, then install at the expected version."""
+        with self._publication_lock:
+            self._check_policy_update(expected_version, policy_id)
+            active, engine = self.model, self.engine
+            if active is None or engine is None:
+                raise ValueError("Load a serving model before publishing staged weights")
+        with (
+            self.config.trainer.use_device_mesh(),
+            hax.axis_mapping(self.config.trainer.compute_axis_mapping),
+        ):
+            candidate = restore(active)
+            if not engine.can_reuse_cache(candidate):
+                raise ValueError("Staged weights must preserve the model structure and array layouts")
+            jax.block_until_ready(candidate)
+
+        with self._publication_barrier():
+            self._check_policy_update(expected_version, policy_id)
+            if engine is not self.engine:
+                raise ValueError("Serving engine changed while staging weights")
+            self._reset_engine_for_model(engine, candidate)
+            return self._commit_policy(candidate, engine, policy_id)
+
+    def reload(
+        self, weight_callback: WeightSource, *, expected_version: int | None = None, policy_id: str | None = None
+    ) -> int:
+        """Install new weights with empty KV state and return the new serving version."""
+        with self._publication_barrier():
+            self._check_policy_update(expected_version, policy_id)
+            model = weight_callback(self.model)
+            jax.block_until_ready(model)
+            engine = self.engine
+            if engine is not None and engine.can_reuse_cache(model):
+                self._reset_engine_for_model(engine, model)
+            else:
+                engine = InferenceEngine.from_model_with_config(
+                    model=model,
                     tokenizer=self.tokenizer,
-                    config=self.config.service,
+                    config=self.config.engine_config(self.tokenizer),
                     axis_resources=self.config.trainer.compute_axis_mapping,
                 )
-                elapsed = time.time() - start
-            logger.info(f"Model reloaded in {elapsed:.2f}s")
+            return self._commit_policy(model, engine, policy_id)
+
+    @staticmethod
+    def _reset_engine_for_model(engine: InferenceEngine, model: LmHeadModel) -> None:
+        engine.reset()
+        jax.block_until_ready(engine.gen_state)
+        engine.model = model
+
+    def _commit_policy(self, model: LmHeadModel, engine: InferenceEngine, policy_id: str | None) -> int:
+        self.model, self.engine = model, engine
+        self._model_version += 1
+        self._policy_id = policy_id
+        if policy_id is not None:
+            self._published_policy_ids.add(policy_id)
+        return self._model_version
 
     def submit_request(
         self,
@@ -233,14 +290,15 @@ class InferenceContext:
         max_tokens: int,
         temperature: float,
         top_p: float | None,
-        stop_tokens: Optional[List[int]],
+        stop_tokens: list[list[int]] | None,
         seed: int | None,
         future: asyncio.Future,
         n_generations: int = 1,
         echo_logprobs_top_k: int | None = None,
+        ignore_eos: bool = False,
+        expected_policy_id: str | None = None,
     ) -> str:
         """Submit a request to the inference queue"""
-        assert self.shutdown_event.is_set() is False, "InferenceContext is shut down"
         request_id = f"req_{self._next_request_id}"
         self._next_request_id += 1
 
@@ -255,180 +313,162 @@ class InferenceContext:
             future=future,
             n_generations=n_generations,
             echo_logprobs_top_k=echo_logprobs_top_k,
+            ignore_eos=ignore_eos,
+            expected_policy_id=expected_policy_id,
         )
 
-        logger.info("Enqueuing request %s", request)
-        self.request_queue.put(request)
+        with self._admission_lock:
+            if self.shutdown_event.is_set():
+                raise HTTPException(503, "Inference server is shutting down")
+            self.request_queue.put(request)
         return request_id
 
     def _inference_loop(self) -> None:
-        """Collect requests from the serving and batch them into batches of appropriate size for inference."""
-        logger.info("Inference thread started")
-
-        while not self.shutdown_event.is_set():
-            requests: list[InferenceRequest] = _fetch_all_from_queue(self.request_queue, self.config.batch_timeout)
-            if not requests:
-                continue
-
-            batch = InferenceBatch()
-            max_tokens_per_seq = self.engine.config.max_seq_len
-            max_tokens_per_batch = self.engine.config.page_size * self.engine.config.max_pages  # type: ignore
-            logger.info(f"Max tokens per seq: {max_tokens_per_seq}, per batch: {max_tokens_per_batch}")
-
-            for r in requests:
-                if len(r.prompt_tokens) > max_tokens_per_seq:
-                    # slice down requests that are too long
-                    logger.warning(
-                        "Request %s prompt too long (%d tokens), truncating to last %d tokens",
-                        r.request_id,
-                        len(r.prompt_tokens),
-                        max_tokens_per_seq,
-                    )
-                    r.prompt_tokens = r.prompt_tokens[-max_tokens_per_seq:]
-
-                if r.n_generations > self.engine.config.max_seqs:
-                    # fail requests that are too large
-                    error_msg = (
-                        f"Request {r.request_id} has n={r.n_generations} which exceeds "
-                        f"the maximum allowed {self.engine.config.max_seqs}"
-                    )
-                    logger.error(error_msg)
-                    r.future.get_loop().call_soon_threadsafe(r.future.set_exception, ValueError(error_msg))
-                    continue
-
-                if (
-                    batch.num_seqs() + r.n_generations <= self.engine.config.max_seqs
-                    and batch.total_tokens() + (len(r.prompt_tokens) + r.max_tokens) <= max_tokens_per_batch
-                ):
-                    batch.append(r)
-                else:
-                    if batch:
-                        self.batch_queue.put(batch)
-                    batch = InferenceBatch([r])
-
-            if batch:
-                self.batch_queue.put(batch)
-
-        logger.info("Inference thread shutting down")
-
-    def _batch_processing_loop(self):
-        """Batch processing loop running in background thread - waits for batches and executes them"""
-        logger.info("Batch processing thread started")
-
-        while not self.shutdown_event.is_set():
-            try:
-                batch = self.batch_queue.get(timeout=1)
-                with (
-                    self.model_lock,
-                    hax.partitioning.set_mesh(self.config.trainer.device_mesh),
-                    hax.axis_mapping(self.config.trainer.compute_axis_mapping),
-                ):
-                    self._execute_batch(batch)
-            except queue.Empty:
-                continue
-            except Exception as e:
-                logger.error(f"Error executing batch: {e}", exc_info=True)
-                # Set exceptions on all futures in the batch
-                for req in batch:
+        with self.config.trainer.use_device_mesh(), hax.axis_mapping(self.config.trainer.compute_axis_mapping):
+            while not self.shutdown_event.is_set():
+                if self._deferred is None:
                     try:
-                        req.future.get_loop().call_soon_threadsafe(req.future.set_exception, e)
-                    except Exception:
-                        pass
+                        first = self.request_queue.get(timeout=self.config.batch_timeout)
+                    except queue.Empty:
+                        continue
+                else:
+                    first, self._deferred = self._deferred, None
+                with self.model_lock:
+                    try:
+                        self._execute_batch(first)
+                    except Exception as error:
+                        logger.exception("Generation failed")
+                        first.future.get_loop().call_soon_threadsafe(_resolve, first.future, error)
 
-        logger.info("Batch processing thread shutting down")
-
-    def _execute_batch(self, requests: InferenceBatch):
-        """Execute a batch of inference requests"""
-        service_requests = []
-
-        if not self.engine:
-            raise RuntimeError("Inference engine is not initialized.")
-
-        for i, req in enumerate(requests):
-            # Create stop tokens if specified
-            stop_ids = None
-            if req.stop_tokens:
-                stop_ids = hax.named(jnp.asarray(req.stop_tokens, dtype=jnp.int32), axis="position").broadcast_axis(
-                    {"stop_seq": 1}
-                )
-
-            # dumb fallback seed if none provided
-            if req.seed is None:
-                req.seed = np.random.default_rng().integers(0, 2**32 - 1)
-
-            seq_params = SeqDecodingParams(
-                max_num_tokens=jnp.array(len(req.prompt_tokens) + req.max_tokens, dtype=jnp.int32),
-                stop_tokens=stop_ids,
-                temperature=jnp.array(req.temperature, dtype=jnp.float32),
-                top_p=jnp.array(1.0 if req.top_p is None else req.top_p, dtype=jnp.float32),
-                key=jrandom.PRNGKey(req.seed if req.seed is not None else i),
-            )
-
-            service_req = Request(
-                prompt_tokens=req.prompt_tokens,
-                request_id=i,  # Use batch index as service request id
-                decode_params=seq_params,
-                n_generations=req.n_generations,
-            )
-            service_requests.append(service_req)
-
-        # Generate responses
-        start_time = time.time()
-        result = self.engine.generate(service_requests)
-        duration = time.time() - start_time
-        logger.info(f"Batch completed in {duration:.2f}s, generated {result.total_generated} tokens")
-
-        # Return results to futures
-        output_idx = 0
-        for req in requests:
+        if self._deferred is not None:
+            self.request_queue.put(self._deferred)
+            self._deferred = None
+        while True:
             try:
-                req_outputs = []
-                for _ in range(req.n_generations):
-                    if output_idx < len(result.tokens):
-                        generated_tokens = result.tokens[output_idx]
-                        text = self.tokenizer.decode(generated_tokens, skip_special_tokens=True)
+                request = self.request_queue.get_nowait()
+            except queue.Empty:
+                break
+            error = HTTPException(503, "Inference server is shutting down")
+            request.future.get_loop().call_soon_threadsafe(_resolve, request.future, error)
 
-                        result_logprobs = result.logprobs[output_idx] if result.logprobs is not None else None
-                        echo_token_ids = None
-                        echo_logprobs = None
-                        if req.echo_logprobs_top_k is not None:
-                            echo_token_ids = req.prompt_tokens + generated_tokens
-                            echo_logprobs = self.engine.score_token_logprobs(
-                                echo_token_ids,
-                                req.echo_logprobs_top_k,
-                            )
+    def _service_request(self, req: InferenceRequest, request_id: int) -> Request:
+        stops = list(req.stop_tokens or ())
+        service = self.config.service
+        if len(stops) > service.max_stop_seqs:
+            raise ValueError("Too many stop sequences")
+        if req.max_tokens < 1:
+            raise ValueError("max_tokens must be positive")
+        if req.echo_logprobs_top_k is not None:
+            if req.echo_logprobs_top_k < 1:
+                raise ValueError("Echo scoring requires at least one logprob")
+            if self.engine.gen_state.decode_state.page_table.ranks > 1:
+                raise ValueError("Echo scoring is unavailable with rank-local KV")
+        eos = self.tokenizer.eos_token_id
+        if not req.ignore_eos and service.max_stop_seqs and service.max_stop_tokens and eos is not None:
+            stops.append([eos])
+        stop_ids = None
+        if stops:
+            width = max(map(len, stops))
+            padded = [[INVALID] * (width - len(ids)) + ids for ids in stops]
+            stop_ids = hax.named(jnp.asarray(padded, dtype=jnp.int32), ("stop_seq", "position"))
+        seed = req.seed if req.seed is not None else int(np.random.default_rng().integers(0, 2**32))
+        params = SeqDecodingParams(
+            max_num_tokens=jnp.array(len(req.prompt_tokens) + req.max_tokens, dtype=jnp.int32),
+            stop_tokens=stop_ids,
+            temperature=jnp.array(req.temperature, dtype=jnp.float32),
+            top_p=jnp.array(1.0 if req.top_p is None else req.top_p, dtype=jnp.float32),
+            key=jrandom.PRNGKey(seed),
+        )
+        return Request(req.prompt_tokens, request_id, params, req.n_generations)
 
-                        req_outputs.append(
-                            InferenceResponse(
-                                text=text,
-                                tokens=result.tokens[output_idx],
-                                logprobs=result_logprobs,
-                                prompt_tokens=len(req.prompt_tokens),
-                                completion_tokens=len(generated_tokens),
-                                request_id=req.request_id,
-                                echo_token_ids=echo_token_ids,
-                                echo_logprobs=echo_logprobs,
-                            )
-                        )
-                        output_idx += 1
-                    else:
-                        logger.error(f"Missing output for request {req.request_id}")
-                        req_outputs.append(
-                            InferenceResponse(
-                                text="<error while generating>",
-                                tokens=[],
-                                logprobs=None,
-                                prompt_tokens=0,
-                                completion_tokens=0,
-                                request_id=req.request_id,
-                            )
-                        )
+    def _execute_batch(self, first: InferenceRequest) -> None:
+        """Admit queued work between decode rounds while holding a single policy version."""
+        active: dict[int, InferenceRequest] = {}
+        next_id = 0
 
-                # Set the future result
-                req.future.get_loop().call_soon_threadsafe(req.future.set_result, req_outputs)
-            except Exception as e:
-                logger.error(f"Error processing result for {req.request_id}: {e}")
-                req.future.get_loop().call_soon_threadsafe(req.future.set_exception, e)
+        def admit(req: InferenceRequest) -> Request | None:
+            nonlocal next_id
+            if req.future.cancelled():
+                return None
+            if req.expected_policy_id is not None and req.expected_policy_id != self._policy_id:
+                error = HTTPException(409, "Requested policy is no longer active")
+                req.future.get_loop().call_soon_threadsafe(_resolve, req.future, error)
+                return None
+            try:
+                request = self._service_request(req, next_id)
+                self.engine.validate_generation_requests([request])
+            except (ValueError, OverflowError) as error:
+                req.future.get_loop().call_soon_threadsafe(_resolve, req.future, HTTPException(400, str(error)))
+                return None
+            active[next_id] = req
+            next_id += 1
+            return request
+
+        def poll(available: int) -> list[Request]:
+            incoming = []
+            while available and not self.shutdown_event.is_set() and not self._publication_pending.is_set():
+                if self._deferred is None:
+                    try:
+                        self._deferred = self.request_queue.get_nowait()
+                    except queue.Empty:
+                        break
+                req = self._deferred
+                if available < req.n_generations <= self.engine.config.max_seqs:
+                    break
+                self._deferred = None
+                if (request := admit(req)) is not None:
+                    incoming.append(request)
+                    available -= req.n_generations
+            return incoming
+
+        def responses(req: InferenceRequest, result: GenerationResult) -> list[InferenceResponse]:
+            outputs = []
+            for index, tokens in enumerate(result.tokens):
+                echo_ids = None
+                echo_scores = None
+                if req.echo_logprobs_top_k is not None:
+                    echo_ids = req.prompt_tokens + tokens
+                    echo_scores = self.engine.score_token_logprobs(echo_ids, req.echo_logprobs_top_k)
+                outputs.append(
+                    InferenceResponse(
+                        request_id=req.request_id,
+                        text=self.tokenizer.decode(tokens, skip_special_tokens=True),
+                        tokens=tokens,
+                        prompt_tokens=len(req.prompt_tokens),
+                        completion_tokens=len(tokens),
+                        logprobs=result.logprobs[index] if result.logprobs is not None else None,
+                        echo_token_ids=echo_ids,
+                        echo_logprobs=echo_scores,
+                        finish_reason="length" if result.finish_reasons[index] == FinishReason.LENGTH else "stop",
+                        expert_routes=result.expert_routes[index] if result.expert_routes is not None else None,
+                        model_version=self._model_version,
+                        policy_id=self._policy_id,
+                    )
+                )
+            return outputs
+
+        def complete(request_id: int, result: GenerationResult) -> None:
+            req = active.pop(request_id)
+            if req.future.cancelled():
+                return
+            try:
+                outputs = responses(req, result)
+            except Exception as error:
+                req.future.get_loop().call_soon_threadsafe(_resolve, req.future, error)
+                return
+            req.future.get_loop().call_soon_threadsafe(_resolve, req.future, outputs)
+
+        initial = admit(first)
+        if initial is None:
+            return
+        try:
+            self.engine.generate_continuously(
+                [initial], on_complete=complete, poll_requests=poll, capture_routes=self.config.capture_routes
+            )
+        except Exception as error:
+            for req in active.values():
+                req.future.get_loop().call_soon_threadsafe(_resolve, req.future, error)
+            raise
 
 
 def _health_check() -> dict:
@@ -538,15 +578,36 @@ def _completion_logprobs(
     )
 
 
+def _completion_prompts(
+    prompt: str | list[str] | list[int] | list[list[int]],
+) -> collections.abc.Sequence[str | list[int]]:
+    if isinstance(prompt, str):
+        return [prompt]
+    if not prompt:
+        raise HTTPException(status_code=400, detail="A completion request needs at least one prompt")
+    if isinstance(prompt[0], int):
+        return [cast(list[int], prompt)]
+    return cast(list[str] | list[list[int]], prompt)
+
+
 async def _create_completion(ctx: InferenceContext, request: CompletionRequest) -> Completion:
     """Create a text completion using OpenAI API format."""
     try:
-        if isinstance(request.prompt, str):
-            prompts = [request.prompt]
-        else:
-            prompts = request.prompt
-
+        prompts = _completion_prompts(request.prompt)
+        if request.max_tokens <= 0 or (request.n is not None and request.n < 1):
+            raise HTTPException(400, "Expected positive max_tokens and n")
+        if request.return_token_ids and request.stream:
+            raise HTTPException(400, "Token IDs require a non-streaming completion")
+        if request.expected_logprob_mode is not None:
+            if request.echo:
+                raise HTTPException(400, "Score mode applies only to generated tokens")
+            if request.expected_logprob_mode != ctx.config.service.logprob_mode:
+                raise HTTPException(409, "Requested scoring mode is unavailable")
         stop_tokens = _encode_stop_tokens(request.stop, ctx.tokenizer)
+        if request.stop_token_ids:
+            if any(token < 0 or token >= ctx.model.Vocab.size for token in request.stop_token_ids):
+                raise HTTPException(400, "Stop token ID outside the model vocabulary")
+            stop_tokens = (stop_tokens or []) + [[token] for token in request.stop_token_ids]
 
         # Create futures for all prompts
         futures = []
@@ -554,11 +615,17 @@ async def _create_completion(ctx: InferenceContext, request: CompletionRequest) 
         total_prompt_tokens = 0
         total_completion_tokens = 0
         prompt_token_lists: List[List[int]] = []
-        echo_logprobs_top_k = int(request.logprobs) if request.echo and request.logprobs else None
+        echo_logprobs_top_k = int(request.logprobs) if request.echo and request.logprobs is not None else None
 
         for prompt in prompts:
-            # Tokenize prompt
-            prompt_tokens = ctx.tokenizer.encode(prompt, add_special_tokens=False)
+            if isinstance(prompt, str):
+                prompt_tokens = ctx.tokenizer.encode(prompt, add_special_tokens=False)
+            else:
+                prompt_tokens = prompt
+                if any(token < 0 or token >= ctx.model.Vocab.size for token in prompt_tokens):
+                    raise HTTPException(400, "Token ID outside the model vocabulary")
+            if not prompt_tokens:
+                raise HTTPException(400, "Expected at least one prompt token")
             scored_token_budget = len(prompt_tokens) + request.max_tokens
             if echo_logprobs_top_k is not None and scored_token_budget > ctx.config.service.max_seq_len:
                 raise HTTPException(
@@ -568,6 +635,8 @@ async def _create_completion(ctx: InferenceContext, request: CompletionRequest) 
                         f"max_seq_len={ctx.config.service.max_seq_len}"
                     ),
                 )
+            if isinstance(prompt, list) and scored_token_budget > ctx.config.service.max_seq_len:
+                raise HTTPException(400, "Token prompt plus max_tokens exceeds max_seq_len")
             prompt_token_lists.append(prompt_tokens)
             total_prompt_tokens += len(prompt_tokens)
 
@@ -587,6 +656,8 @@ async def _create_completion(ctx: InferenceContext, request: CompletionRequest) 
                 future=future,
                 n_generations=request.n or 1,
                 echo_logprobs_top_k=echo_logprobs_top_k,
+                ignore_eos=request.ignore_eos,
+                expected_policy_id=request.expected_policy_id,
             )
 
         # Wait for all results
@@ -596,11 +667,14 @@ async def _create_completion(ctx: InferenceContext, request: CompletionRequest) 
         choice_idx = 0
         for prompt, result in zip(prompts, results, strict=True):
             for generation in result:
-                choice_text = f"{prompt}{generation.text}" if request.echo else generation.text
+                choice_text = generation.text
+                if request.echo:
+                    prefix = prompt if isinstance(prompt, str) else ctx.tokenizer.decode(prompt)
+                    choice_text = prefix + choice_text
 
                 # Format logprobs if available
                 logprobs = None
-                if request.logprobs:
+                if request.logprobs is not None:
                     if request.echo:
                         if generation.echo_token_ids is None or generation.echo_logprobs is None:
                             raise RuntimeError("Echo logprobs requested but missing from generation result.")
@@ -636,14 +710,22 @@ async def _create_completion(ctx: InferenceContext, request: CompletionRequest) 
                             top_logprobs=None,
                         )
 
-                choices.append(
-                    CompletionChoice(
-                        text=choice_text,
-                        index=choice_idx,
-                        finish_reason="stop",
-                        logprobs=logprobs,
-                    )
+                choice = CompletionChoice(
+                    text=choice_text,
+                    index=choice_idx,
+                    finish_reason=generation.finish_reason,
+                    logprobs=logprobs,
                 )
+                if request.return_token_ids:
+                    metadata: dict[str, object] = {
+                        "token_ids": generation.tokens,
+                        "model_version": generation.model_version,
+                        "policy_id": generation.policy_id,
+                    }
+                    if not request.echo and request.logprobs is not None:
+                        metadata["logprob_mode"] = ctx.config.service.logprob_mode
+                    choice = choice.model_copy(update=metadata)
+                choices.append(choice)
                 total_completion_tokens += generation.completion_tokens
                 choice_idx += 1
 
@@ -784,7 +866,7 @@ async def _create_chat_completion(ctx: InferenceContext, request: ChatCompletion
                 ChatCompletionChoice(
                     index=i,
                     message=ChatCompletionMessage(role="assistant", content=generation.text),
-                    finish_reason="stop",
+                    finish_reason=generation.finish_reason,
                     logprobs=logprobs,
                 )
             )
@@ -842,7 +924,7 @@ class InferenceServer:
         service = InferenceEngine.from_model_with_config(
             model=model,
             tokenizer=tokenizer,
-            config=config.service,
+            config=config.engine_config(tokenizer),
             axis_resources=config.trainer.compute_axis_mapping,
         )
 
@@ -908,6 +990,10 @@ class InferenceServer:
             weight_callback: Function that takes the current model and returns new model
         """
         self.inference_context.reload(weight_callback)
+
+    def publish(self, restore: WeightSource, *, expected_version: int, policy_id: str) -> int:
+        """Install a compatible policy snapshot after the current requests finish."""
+        return self.inference_context.publish(restore, expected_version=expected_version, policy_id=policy_id)
 
     def address(self):
         """Get the full address the server is running on."""
