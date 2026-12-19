@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+# Run from the repository root. Launch each model separately so a partial submission is resumable.
+set -euo pipefail
+
+common=(
+    --cluster marin --target-cluster cw-rno2a --no-cache
+    --max-model-len 8192 --max-num-batched-tokens 4096
+    --vllm-version 0.34.0 --timeout-hours 1 --max-retries-preemption 0 --no-wait
+    --tracking-category inference --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/158
+)
+
+case "$1" in
+    qwen)
+        uv run marin-serve iris Qwen/Qwen3-32B "${common[@]}" \
+            --name user158-qwen-4ce8ed --gpu H100x2 --tensor-parallel-size 2 --cpu 16 --memory 144g --disk 200g \
+            --vllm-arg=--revision=9216db5781bf21249d130ec9da846c4624c16137 \
+            --vllm-arg=--enable-auto-tool-choice --vllm-arg=--tool-call-parser=hermes \
+            --vllm-arg='--default-chat-template-kwargs={"enable_thinking":false}' \
+            --description 'Measure prompted user fidelity and run the same agent on matched clarification tasks' "${@:2}"
+        ;;
+    flipped)
+        uv run marin-serve iris microsoft/UserLM-8b "${common[@]}" \
+            --name user158-flipped-4ce8ed --gpu H100x1 --tensor-parallel-size 1 --cpu 8 --memory 64g --disk 100g \
+            --vllm-arg=--revision=ce576a239996496f13d100df0d987ae6a30f5629 \
+            --description 'Measure flipped UserLM fidelity on held-out clarification tasks' "${@:2}"
+        ;;
+    *) echo "Usage: $0 {qwen|flipped} [--dry-run]" >&2; exit 2 ;;
+esac
