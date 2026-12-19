@@ -21,6 +21,9 @@ from iris.client.client import IrisClient
 from iris.cluster.types import Entrypoint
 from iris.rpc.proto_display import priority_band_value
 from marin.inference.config import (
+    BrokerConfig,
+    InferenceProxyConfig,
+    InferenceWorkerConfig,
     IrisConfig,
     ObjectStoreLoadMode,
     ServedModelConfig,
@@ -225,8 +228,13 @@ def _service(spec: ModelSpec, instances: int, endpoint: str, host_memory: str | 
         ),
         endpoint_name=endpoint,
         instances=instances,
+        broker=BrokerConfig(
+            worker=InferenceWorkerConfig(max_in_flight=16, request_timeout_seconds=9000),
+            request_lease_timeout_seconds=9500,
+            proxy=InferenceProxyConfig(request_timeout_seconds=10000),
+        ),
         timeout_hours=None,
-        controller_proxy_timeout_seconds=3600,
+        controller_proxy_timeout_seconds=10800,
     )
 
 

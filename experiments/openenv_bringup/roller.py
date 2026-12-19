@@ -96,7 +96,7 @@ class ChatModel:
     def __init__(self, base_url: str, model: str, api_key: str = "unused", reasoning_effort: str = "low"):
         token = _edge_token(base_url)
         headers = {"cf-access-token": token} if token else None
-        self.client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=3600.0, default_headers=headers)
+        self.client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=14400.0, default_headers=headers)
         self.model = model
         self.reasoning_effort = reasoning_effort
 
