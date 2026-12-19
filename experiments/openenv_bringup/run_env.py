@@ -207,7 +207,9 @@ async def _sql_optim_rollout(
         for index in range(episodes):
             task_id = task_ids[(seed + index) % len(task_ids)]
             started = time.monotonic()
+            reset_started = time.monotonic()
             result = await env.reset(task_id=task_id)
+            reset_s = time.monotonic() - reset_started
             obs = result.observation
             messages = [
                 {"role": "system", "content": GENERIC_SYSTEM},
@@ -286,24 +288,6 @@ async def _sql_optim_rollout(
                     "reset_s": reset_s,
                     "elapsed_s": time.monotonic() - started,
                 }
-            )
-            record = records[-1]
-            assistants = [event["assistant"] for event in events if "assistant" in event]
-            logger.info(
-                "kernrl episode timing %s",
-                json.dumps(
-                    {
-                        "episode": index,
-                        "problem_id": problem_id,
-                        "model_s": round(sum(a.get("completion_s") or 0.0 for a in assistants), 3),
-                        "completion_tokens": sum(a.get("completion_tokens") or 0 for a in assistants),
-                        "reasoning_tokens": sum(a.get("reasoning_tokens") or 0 for a in assistants),
-                        "env_s": round(sum(e.get("env_step_s") or 0.0 for e in events), 3),
-                        "reset_s": round(reset_s, 3),
-                        "turns": record["turns"],
-                        "reward": record["reward"],
-                    }
-                ),
             )
     return records
 
