@@ -171,3 +171,31 @@ status: active
   until the MRCR protocol window is extended.
 - Decision and next action: send the coordinator a summary and post a milestone comment; hold all
   builds pending approval.
+
+### 2026-12-19 23:20 UTC - Surviving-copy search and user decisions on licensing and the store
+
+- Question or hypothesis and reason for trying it: the user decided not to rebuild the 23T store and
+  asked for a surviving-copy search before falling back to per-source caches, and for the cross-repo
+  lane to use the pretraining license policy.
+- Published source revision: this commit; probes ran from the same inventory code.
+- Command or material configuration: existence probes submitted through the `marin` hub to
+  `cw-us-east-08a`, `cw-rno2a` and `cw-us-east-02a`; jobs `/benfeuer/lcemix-findstore-08a`,
+  `-rno2a`, `-08b`, `lcemix-herotok`, `lcemix-mochicfg`, `lcemix-ablation`.
+- External inputs and artifact references: `s3://marin-us-east-08a/marin/datakit/`,
+  `s3://marin-rno2a/marin/datakit/`, `s3://marin-us-east-02a/marin/datakit/hero_tok`,
+  `s3://marin-us-east-02a/marin/experiments/longctx-ablation/`.
+- Result, including failure or restart: no surviving hashed store on 08a, rno2a or 02a;
+  `datakit/store/harrier-all-sources-k40-q5-fuzzy-dedup-exempt16` is a stub on 08a as well as 02a.
+  02a `datakit/hero_tok` survives but holds sequence-packed caches (`v16384`, `v32768`, `v65536`,
+  `v131072`), not `(cluster, quality)` cells, so document provenance is not recoverable from them.
+  The GCS mirror was not probed: CoreWeave tasks have no GCS credentials and using the
+  workstation's personal credentials is out of scope. An existing `mix25` long-context ablation
+  (`control` vs `lctx50`, three seeds at d512/d1024/d1536) was found under
+  `experiments/longctx-ablation/`.
+- Evidence: logs for the jobs above; proposal §2.2.
+- Interpretation and limitations: the store is unrecoverable from this lane's access. The
+  `hero_tok` caches prove what the trainer read but cannot reconstruct cell-level weights.
+- Decision and next action: express the mix over per-source caches with length bands (user
+  decision), use the pretraining license policy for Stack v3 in the cross-repo build (user
+  decision), record the reproducibility gap in #162, and scope the three eval prerequisites without
+  building them.

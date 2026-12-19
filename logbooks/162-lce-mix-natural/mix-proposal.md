@@ -32,24 +32,32 @@ Three things follow, and they set the design constraints:
 
 A fourth constraint is measurement, not data: **we cannot currently measure MRCR above ~64k.**
 `experiments/evaluation/benchmarks/long_context.py` runs `openai/mrcr@f4c69fa` with
-`max_context=73728`, and a declared window replaces the served window, so every 64k–128k+ bin is
-dropped as `group_filter`. Any LCE gain we claim past 64k would be unmeasurable today. Adding a
-128k and a 256k MRCR variant is a prerequisite, not a nice-to-have (§7.1).
+`max_context=73728`. `evalrecords.policy_runs.effective_context_window` returns the declared
+protocol window in place of the served window, and `taskcompendium.evaluation.selection` keeps only
+cohort groups whose `minimum_context` fits that window — so every bin above 64k is dropped even on a
+262k model. Any LCE gain we claim past 64k would be unmeasurable today. Adding a 128k and a 256k
+MRCR variant is a prerequisite, not a nice-to-have (§7.1).
 
 ## 2. What we already have (evidence, not guesswork)
 
-### 2.1 Natural long supply in the current corpus
+### 2.1 Natural long supply available to us
 
-`dolma3_longmino_pool` is already the main long-document pool, and it arrives pre-bucketed by
-document length (`experiments/datasets/longmino.py`, citing Olmo 3's token assessments):
+`dolma3_longmino_pool` is the largest long-document pool we can reach, and it arrives pre-bucketed
+by document length (`experiments/datasets/longmino.py`, citing Olmo 3's token assessments):
 
 | Longmino bucket | 32k–64k | 64k–128k | 128k–256k | 256k–512k | 512k–1M | 1M+ |
 | --- | --- | --- | --- | --- | --- | --- |
 | tokens | 138.9B | 96B | 60.8B | 35.1B | 21.5B | 26.9B |
 
-So the corpus already holds ~144B tokens in documents above 128k and ~83.5B above 256k. Per-source
-sampled measurement (`experiments/lce_mix_natural/inventory.py`, job `/benfeuer/lcemix-sources`)
-confirms the shape of the rest:
+That is ~144B tokens in documents above 128k and ~83.5B above 256k **if it is tokenized**. It is
+not in the pretraining corpus today: no `dolma3_longmino` cache exists in `s3://marin-us-east-02a`
+(`/benfeuer/lcemix-longmino` finds no bucket directories), it is absent from the datakit source
+registry, and it is absent from the 292 sources listed in `experiments/datakit/hero_data_paths.json`.
+Adding it is a tokenization build, not a configuration change — it needs the same approval as any
+other store build (§10, step 4).
+
+Per-source sampled measurement (`experiments/lce_mix_natural/inventory.py`, job
+`/benfeuer/lcemix-sources`) confirms the shape of what is already in the per-source caches:
 
 - books are the only large natural source with a real 128k+ band: `cp/project_gutenberg` measures
   5.1B estimated tokens with 4.30B above 64k, 2.78B above 128k and 1.10B above 256k;
@@ -72,14 +80,21 @@ no `cluster=*/quality=*` cells; every other Harrier store version is the same st
 `datakit/store/harrier-oss-v1-0.6b-50m-k40-q5-v1` (40 clusters x 5 qualities) has materialized
 cells.
 
-Consequences for this proposal:
+I searched for a surviving copy, in the order the user specified:
 
-- the per-cell inventory in the brief cannot be produced today, and no published
-  `length_stats.json` survives;
-- the mix is expressed **over per-source tokenized caches plus Longmino buckets**, which are
-  materialized, rather than over the deleted store;
-- rebuilding the 23T-token store is a user decision (§9, decision D1). It is not required to build
-  an LCE mix from per-source caches, but it is required to reproduce Mochi's data lineage.
+| Probe | Result |
+| --- | --- |
+| `s3://marin-us-east-08a/marin/datakit/store_4d2e363d`, `store_81e7e39a` | absent |
+| `s3://marin-us-east-08a/marin/datakit/store/harrier-all-sources-k40-q5-fuzzy-dedup-exempt16` | same stub (3 sidecar files, no cells) |
+| `s3://marin-rno2a/marin/datakit/store_4d2e363d`, `store_81e7e39a` | absent |
+| 02a named stores (`-k40-q5`, `-fuzzy-dedup`, `-exempt16`, `datakit-mixture-3-recompute`) | stubs only |
+| 02a `datakit/hero_tok` | survives, but holds sequence-packed caches (`v16384`, `v32768`, `v65536`, `v131072`), not `(cluster, quality)` cell caches; document provenance is lost in them |
+| GCS mirror | not probed: a CoreWeave task has no GCS credentials, and using the workstation's personal credentials is out of scope for this lane |
+
+So the store is not recoverable from what this lane can reach, and the mix is expressed **over
+per-source tokenized caches plus length buckets**. The reproducibility gap is recorded on #162 as
+the user asked: Mochi's LCE mix cannot be reproduced from the store, and the proposal's substitute
+is per-source caches with document-length bands.
 
 ### 2.3 New license-clean natural data worth adding
 
@@ -137,9 +152,14 @@ definitions before uses across repos; no mid-file truncation. License policy is 
 The lane's 1% census finds only ~1.8% of repos (~3.05M) and ~3.1% of files (~69M) pass that strict
 filter. Their preliminary permissive-only yields: ~512k Python, ~409k JS/TS, ~114k Go, ~59k Rust
 repos. A full census and a 1,000-context pilot are in flight; a full build is ~1–2 hours of batch
-CPU once approved. **Decision D2** asks whether the build should also admit unlicensed Stack v3
-files that pretraining already contains — that choice changes supply by roughly an order of
-magnitude and is the difference between a 15% component share and a token-starved one.
+CPU once approved.
+
+**User decision (2026-12-19):** the cross-repo contexts follow the same license policy as our
+existing Stack v3 pretraining use, so repositories with no detected license are included, and each
+file's license fields stay in `included_files_json` so a permissive-only variant remains
+buildable. New external data still excludes non-commercial or unclear licenses. This decision is
+what makes a 15% share plausible; under a strict permissive-only filter the lane's supply would put
+the component well below it.
 
 ## 3. Mix composition
 
@@ -148,7 +168,7 @@ Shares are of LCE-stage tokens *at each length stage*, after packing. Targets ar
 
 | Component | Share | What it is | Why this share |
 | --- | --- | --- | --- |
-| **A. Natural long documents** | 55% | length-selected existing sources (books, `pre_1929_books`, `doab`, library of congress, institutional books), Longmino 64k–1M+ buckets, plus the license-clean additions of §2.3 after dedup | this is the only component that supplies genuine 128k+ and 256k+ natural text, and it is what MRCR's retrieval substrate looks like |
+| **A. Natural long documents** | 55% | length-selected existing sources (books, `pre_1929_books`, `doab`, library of congress, institutional books) plus the tokenized Longmino 64k–1M+ buckets and the license-clean additions of §2.3 after dedup | this is the only component that supplies genuine 128k+ and 256k+ natural text, and it is what MRCR's retrieval substrate looks like |
 | **B. Cross-repo code contexts** | 15% | #161 builder, permissive (or D2 policy), natural length, dependency-linked | teaches long-range *structural* reference across a document boundary; also the one component that is not prose, which protects code competence at length |
 | **C. Synthetic long instructions** | 15% | our procedural MRCR-style generator (10 points) + license-clean sets at their native lengths (5 points) | the eval is a multi-turn instance-recall task; natural documents alone do not teach the request/answer format or "which instance came where" |
 | **D. Short-data replay** | 15% | the ordinary phase-1 / cooldown mixture at short lengths | #134 shows the cost of no replay and of too much replay: replay recovers MRCR but drives length stops to 43%. 15% is the compromise to test, with the GPQA stop rate as the tripwire |
@@ -180,9 +200,13 @@ Rationale for the shape: attention cost per token grows with sequence length, so
 the most expensive and the least data-efficient per token; 25/30/30/15 spends most compute where
 learning per FLOP is highest while still exposing the model to 256k. The Grug/Hero stack already
 supports staged context via `ContextPhaseConfig` and `prior_context_phases`
-(`harrier_mix_2026_08_18.py`), so the curriculum is a configuration, not a new mechanism. The
-existing `LengthSkewDatasetComponent` stays available for the ablation that reproduces Mochi's 4x
-rule, but it is not the proposed default: it cannot target 128k or 256k specifically.
+(`harrier_mix_2026_08_18.py`), so the *schedule* is a configuration, not a new mechanism. Band
+selection needs a small library addition: `levanter.data.text.length_bucket` already exposes
+`LengthBucketIndex` and `LengthBucketTokenSeqDataset`, which yield sequences drawn only from
+documents above a threshold, so a band is a threshold plus a phase. The gap is a component that
+mixes several banded streams under one per-stage weight vector (today
+`LengthSkewDatasetComponent` supports only a short/long split with a skew factor). That is the one
+code change the mix requires, and it is independent of any new data.
 
 ## 4. Token-budget options
 
@@ -190,7 +214,7 @@ rule, but it is not the proposed default: it cannot target 128k or 256k specific
 | --- | --- | --- | --- | --- |
 | **100B (diagnostic)** | 100B | 25/40/30/5 | enough to see a direction on MRCR-32k and MRCR-65k and to catch a looping regression; ~1 pass over the natural-long slice | the 256k band sees only 5B tokens; conclusion is directional only |
 | **200B (recommended)** | 200B | 25/30/30/15 | full curriculum with a real 256k stage (30B) and ~2 passes at 128k; matches the scale of Mochi's 148B@262k with a better distribution | needs cross-repo supply of ~30B tokens, which D2 governs |
-| **500B (production)** | 500B | 20/30/32/18 | saturation: ~3 passes over books and Longmino, real synthetic sampling diversity | only justified after 200B shows the curve is still rising; needs a store/stream that can serve ~90B tokens at 256k without re-reads |
+| **500B (production)** | 500B | 20/30/32/18 | saturation: ~3 passes over tokenized Longmino plus books, real synthetic sampling diversity | only justified after 200B shows the curve is still rising; needs a stream that can serve ~90B tokens at 256k without re-reads |
 
 Reasoning for the numbers: Mochi spent ~835B at 65k and ~148B at 262k, and still failed at length —
 so the problem is distribution, not raw long-token count, which is why the recommended option is
@@ -211,7 +235,9 @@ revisit 500B.
   `cp/library_of_congress` and institutional books; add `PleIAs/English-PD` **only after** a
   dedup pass against `common_corpus/english` (same provenance family, high duplicate risk).
 - Longmino: consume the 64k–128k, 128k–256k, 256k–512k, 512k–1M and 1M+ buckets as the backbone
-  of the 128k and 256k stages.
+  of the 128k and 256k stages, **after** tokenizing them in region with the Marin tokenizer. This is
+  the largest single build in the proposal and the one that decides whether the 256k stage has
+  unique material to read.
 - Non-English books: hold until the English/other ratio is an explicit decision; a sudden 10%
   German share is a distribution change the current run is not set up to attribute.
 
@@ -288,9 +314,9 @@ disjoint from `openai/mrcr` rather than merely deduplicated against it.
 
 ## 7. Evaluation plan
 
-### 7.1 Prerequisites (before any LCE run is judged)
+### 7.1 Prerequisites (scope only — nothing here is built until the proposal is approved)
 
-1. **Add MRCR at 128k and 256k.** MRCR's protocol window is 73,728 today, and a declared window
+1. **Add MRCR at 128k and 256k.** MRCR's protocol window is 73,728 today, and the declared window
    replaces the served window, so bins above 64k never run. Add `MRCR-128k` (`max_context=135232`)
    and `MRCR-256k` (`max_context=262144`) variants in
    `experiments/evaluation/benchmarks/long_context.py` and the catalog/YAML, and verify a 262k
@@ -329,6 +355,12 @@ Run order: small model on the materialized OSS store first (A/B at 100B, then C/
 share) → full model at 200B only if the small-model direction is positive. Every arm evaluates
 through §7.2, including the guards. A single-arm, single-seed result is a direction, not a decision.
 
+An existing `mix25` long-context ablation already exists under
+`s3://marin-us-east-02a/marin/experiments/longctx-ablation/` (`control` vs `lctx50`, three seeds at
+d512/d1024/d1536, with `loss-eval-lctx` CSV output). Its harness and seed structure are the right
+starting point for this ablation; its results were not re-derived here, so the proposal does not
+claim them as evidence.
+
 ## 8. Risks and mitigations
 
 | Risk | Mitigation |
@@ -343,13 +375,14 @@ through §7.2, including the guards. A single-arm, single-seed result is a direc
 
 ## 9. Decisions needed
 
-| # | Decision | Owner | Recommendation |
+| # | Decision | Status | Outcome |
 | --- | --- | --- | --- |
-| D1 | Rebuild the 23T Harrier store, or express LCE mixing over per-source caches + Longmino buckets? | user, via coordinator | per-source caches; rebuild only if Mochi-lineage reproduction is required |
-| D2 | Cross-repo licensing: permissive-only, or match pretraining (unlicensed Stack v3 files already in the corpus)? | user, via coordinator | match pretraining with a per-file manifest (no new exposure), pending the user's reading of the "when in doubt, ban" rule |
-| D3 | Budget: 100B diagnostic → 200B, or commit to 200B directly? | user | 100B diagnostic first |
-| D4 | Languages: English-only, or admit the `PleIAs/*-PD` non-English book sets? | user | English-only for the first run; revisit with a multilingual run |
-| D5 | Add the >64k MRCR variant, RULER and AA-LCR before the ablation? | user | yes — without them the ablation cannot answer the question it exists to answer |
+| D1 | Rebuild the 23T Harrier store, or express LCE mixing over per-source caches + length buckets? | **decided** | Do not rebuild. Per-source caches with length bands; surviving-copy search already run and documented in §2.2. |
+| D2 | Cross-repo licensing: permissive-only, or the pretraining policy? | **decided** | Pretraining policy for Stack v3; per-file license fields retained for a permissive-only variant. New external data still excludes non-commercial or unclear licenses. |
+| D3 | Budget: 100B diagnostic → 200B, or commit to 200B directly? | open | 100B diagnostic first |
+| D4 | Languages: English-only, or admit the `PleIAs/*-PD` non-English book sets? | open | English-only for the first run |
+| D5 | Add the >64k MRCR variant, RULER and AA-LCR before the ablation? | **decided in scope** | Add them to the plan as prerequisites; scope only, no builds until approval |
+| D6 | Approve tokenizing Longmino's length buckets in region? | open | yes if the 128k/256k stages are to have unique long material |
 
 ## 10. Immediate next steps on approval
 
