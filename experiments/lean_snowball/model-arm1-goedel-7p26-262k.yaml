@@ -1,0 +1,30 @@
+# Arm 1 (Goedel-Prover-V3, 7.26 epochs, step-570) from public HF, served at 262,144 context for 131k Part B evals.
+name: lean-snowball-arm1-goedel-7p26-262k
+location: open-athena/Grug-67B-A2B-Lean-Snowball-Arm1-Goedel-step570
+revision: ef4d2ad08074862276b27541bb1424ad282eaddf
+identity: open-athena/Grug-67B-A2B-Lean-Snowball-Arm1-Goedel-step570@ef4d2ad08074862276b27541bb1424ad282eaddf
+tokenizer: open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21
+tokenizer_revision: fe666478454e79fe6027a0bab0388d9abd68f51a
+apply_chat_template: true
+resource_hint:
+  gpu:
+    H100: 8
+  cpu: 32
+  memory: 512GB
+  disk: 256GB
+evaluation_request_timeout: 7200
+serve:
+  tensor_parallel_size: 1
+  data_parallel_size: 8
+  max_model_len: 262144
+  max_num_batched_tokens: 7168
+  max_num_seqs: 16
+  tool_call_parser: hermes
+  reasoning_parser: grug
+  auto_overrides: false
+  vllm_extra_args:
+    - --enable-expert-parallel
+    - --model-loader-extra-config
+    - '{"distributed":true}'
+generation:
+  max_gen_toks: 131072

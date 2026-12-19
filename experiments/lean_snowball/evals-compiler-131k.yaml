@@ -1,0 +1,22 @@
+# Compiler-interactive Lean 4 evaluations at 131,072 per-turn output budget (262,144 serving context).
+# Uses the Mathlib path fix (/deps/mathlib -> /opt/lean/mathlib + prompt line) on Shellbox local bwrap.
+lean_compiler_machine: &lean_compiler_machine
+  backend: local
+  cpus: 4
+  memory_mb: 8192
+
+evaluations:
+  minif2f-compiler-avg8:
+    benchmark: minif2f-compiler
+    protocol: avg8
+    run:
+      concurrency: 16
+      max_tokens: 131072
+      task_machine: *lean_compiler_machine
+  proofnet-verified-compiler-avg8:
+    benchmark: proofnet-verified-compiler
+    protocol: avg8
+    run:
+      concurrency: 16
+      max_tokens: 131072
+      task_machine: *lean_compiler_machine
