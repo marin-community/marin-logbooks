@@ -78,6 +78,14 @@ export HF_HUB_CACHE="$HF_HOME/hub"
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HUB_DISABLE_PROGRESS_BARS=1
 export TOKENIZERS_PARALLELISM=false VLLM_NO_USAGE_STATS=1 RAY_USAGE_STATS_ENABLED=0
 export PYTHONPATH="$PWD"
-exec "$UV_PROJECT_ENVIRONMENT/bin/python" "$cohort_dir/run_h100_cohort.py" \
+launcher=("$UV_PROJECT_ENVIRONMENT/bin/python")
+for argument in "$@"; do
+    if [[ "$argument" == --nvlink-rack ]]; then
+        export PYTHONPATH="$PWD/vendor/skyrl:$PWD/lib/skyrlrecipe/src:$PWD/lib/shellbox/src:$PWD"
+        # Match vendor/skyrl/uv.lock for the NVML placement check.
+        launcher=(uv run --no-sync --with nvidia-ml-py==13.610.43 --with omegaconf==2.3.1 python)
+    fi
+done
+exec "${launcher[@]}" "$cohort_dir/run_h100_cohort.py" \
     --weights "$stage/weights" --bundle "$stage/bundle" --output "$IRIS_OUTPUT_DIR/agentx-makespan" \
     --copies "$copies" --concurrency "$concurrency" "${@:5}"

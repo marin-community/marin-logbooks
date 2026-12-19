@@ -387,3 +387,62 @@ HTTP endpoints and one vLLM endpoint. All 11,456 HTTP request bodies
 matched by request ID across the four arms. Both windows reached 20
 active trees in every arm. This checks client scheduling and accounting.
 The loopback server returned token counts without running a model.
+
+### Scale the matched replay on GB200
+
+The [Iris placement rule](https://github.com/marin-community/marin/blob/27aef8fe570184f97748a5da5446d9f11137d3c2/lib/iris/src/iris/cluster/platforms/k8s/coreweave_topology.py)
+limits hard placement in one NVLink domain to 16 schedulable trays of
+four GPUs each. A physical NVL72 has 18 trays. Label the largest run
+**64 GB200 GPUs in one NVL72 domain**. A full 72 would require all 18
+trays to be schedulable together and a new placement guarantee.
+The current sliced placement also rejects two groups of nine trays.
+
+First qualify a single GB200 tray with the matched pair above. Then run
+2, 4, 8 and 16 trays with the same pinned bundle, concurrency and copy count.
+Each tray hosts an independent EP4 native worker, then a compiled DP4
+vLLM server with expert parallelism. The leader replays the cohort once
+across all workers. It waits for all trays to warm up and verifies the
+same healthy NVML cluster UUID and clique ID across them. This measures
+replica scaling. It leaves cross-tray expert communication for a separate
+experiment.
+
+Use a regional copy of the pinned checkpoint for `weights` and set
+`archive` to the frozen workload object. Check the regional mirror's
+shard checksums against the pinned revision before launch. The launcher
+checks the model config and shard index. Run in the main-based GPU
+checkout with the logbook scripts present and `cohort` relative to the
+checkout root. The command below prepares a FIFO comparison.
+
+```bash
+trays=16
+job="agentx-gb200-fifo-$trays-$(date -u +%Y%m%d-%H%M%S)"
+uv run --no-sync iris --cluster=marin job run \
+  --target-cluster cw-us-east-08a --job-name "$job" \
+  --priority batch --tracking-category evaluation --enable-extra-resources \
+  --tracking-gh-issue marin-community/marin-logbooks#113 \
+  --description "Compare native Snowball and compiled vLLM on matched AgentX traces" \
+  --gpu GB200x4 --replicas "$trays" --cpu 100 --memory 880g --disk 1t --timeout 14400 \
+  --secret-behavior isolate --include "$cohort/*.py" --include "$cohort/*.sh" \
+  --include 'vendor/skyrl/cloud/iris/*.py' --include 'vendor/skyrl/marinskyrl/*.py' \
+  --egress-allow pypi.org:443 --egress-allow files.pythonhosted.org:443 \
+  --egress-allow github.com:443 --egress-allow '*.githubusercontent.com:443' \
+  --egress-allow download.pytorch.org:443 \
+  -- bash "$cohort/launch_h100_cohort.sh" "$weights" "$archive" 16 128 \
+    --accelerator gb200 --nvlink-rack --routing striped \
+    --active-traces-per-replica 20 --matched-scheduling
+
+uv run --no-sync python "$cohort/audit_rack_cohort.py" \
+  --bundle "$bundle" --native "$leader/native/result.json" --vllm "$leader/vllm/result.json" \
+  --cohort-sha256 a32d56e827cc41c35e1c485eb7ed70f234ceb18417fec5726596455bbe80bb6b \
+  --trays "$trays" --vllm-release marin-vllm-gpu-20261118-47a8e415bff1
+```
+
+Set `leader` to task zero's extracted `agentx-makespan` output directory.
+Repeat with the historical hints file included in the job and pass
+`--trace-cost-hints` to both the worker and audit. Reverse the arm order
+on the second repetition. Report makespan, output tokens per second per
+GPU and peak concurrency by tray. Sixteen copies give each of 16 trays
+only eight trace trees, below the 20-tree cap. A separate saturation run
+with 64 copies and concurrency 512 provides 32 trees per tray. Freeze
+and record that cohort's digest before measuring it. Compare saturation
+results only against controls using that same larger workload.

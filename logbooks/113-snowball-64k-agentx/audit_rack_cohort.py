@@ -6,9 +6,24 @@
 import argparse
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from audit_h100_cohort import audit_arm, audit_matched
 from cohort_makespan import MODEL, MODEL_REVISION, freeze_turns
+
+
+def audit_rack_placement(native: dict, vllm: dict, trays: int, vllm_release: str) -> None:
+    """Check both arms used the same ordered GB200 trays in one observed NVLink domain."""
+    assert native["nvlink_fabric"] and native["nvlink_fabric"] == vllm["nvlink_fabric"]
+    assert native["backend"] == "native" and vllm["backend"] == "vllm"
+    assert native["gpus_per_native_replica"] == vllm["vllm_dp_size"] == 4
+    assert vllm["vllm_release"] == vllm_release, "Unexpected vLLM release"
+    for result in (native, vllm):
+        assert result["trays"] == result["endpoint_count"] == len(result["endpoints"]) == trays
+        assert result["accelerator"] == "gb200" and result["matched_scheduling"]
+    native_hosts = [urlsplit(url).hostname for url in native["endpoints"]]
+    assert None not in native_hosts and len(set(native_hosts)) == trays
+    assert native_hosts == [urlsplit(url).hostname for url in vllm["endpoints"]], "GB200 placement changed"
 
 
 def audit_pool_pair(bundle: Path, native: dict, vllm: dict, pin: str, hints: Path | None) -> dict:
@@ -42,14 +57,16 @@ def main() -> None:
     parser.add_argument("--vllm", type=Path, required=True)
     parser.add_argument("--cohort-sha256", required=True)
     parser.add_argument("--trace-cost-hints", type=Path)
+    parser.add_argument("--trays", type=int, help="Audit a GB200 gang's placement across both arms")
+    parser.add_argument("--vllm-release")
     args = parser.parse_args()
-    report = audit_pool_pair(
-        args.bundle,
-        json.loads(args.native.read_text()),
-        json.loads(args.vllm.read_text()),
-        args.cohort_sha256,
-        args.trace_cost_hints,
-    )
+    if (args.trays is None) != (args.vllm_release is None):
+        parser.error("Specify --trays and --vllm-release together")
+    native = json.loads(args.native.read_text())
+    vllm = json.loads(args.vllm.read_text())
+    if args.trays is not None:
+        audit_rack_placement(native, vllm, args.trays, args.vllm_release)
+    report = audit_pool_pair(args.bundle, native, vllm, args.cohort_sha256, args.trace_cost_hints)
     print(json.dumps(report, indent=2))
 
 

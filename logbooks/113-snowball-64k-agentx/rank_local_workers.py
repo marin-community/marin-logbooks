@@ -34,6 +34,7 @@ def native_servers(
     devices: list[str],
     *,
     accelerator: str,
+    host: str,
     width: int,
     retained_prompts: int,
     max_seqs_in_prefill: int,
@@ -54,6 +55,8 @@ def native_servers(
             command = [
                 sys.executable,
                 str(Path(__file__).with_name("gpu_worker.py")),
+                "--host",
+                host,
                 "--accelerator",
                 f"{accelerator}x{width}",
                 "--weights",

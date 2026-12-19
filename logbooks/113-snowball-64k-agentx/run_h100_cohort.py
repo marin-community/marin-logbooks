@@ -21,11 +21,13 @@ from cohort_makespan import (
     Ingress,
     TracePriority,
     TraceRouting,
+    Turn,
     freeze_turns,
     ordered_turns,
     replay,
     vllm_ingresses,
 )
+from gb200_rack import gb200_rack, rack_servers
 from marin.external_dependencies import VLLM_GPU_RELEASE, VllmGpuRelease
 from marin.inference.config import ServedModelConfig, VllmEngineConfig, VllmLauncherType, VllmSource
 from marin.inference.serve import local_inference
@@ -36,7 +38,7 @@ HOST_SIZE = {"h100": 8, "b200": 8, "gb200": 4}
 
 
 @contextmanager
-def vllm_server(weights: Path, size: int, release: VllmGpuRelease, upstream_version: str | None):
+def vllm_server(weights: Path, size: int, release: VllmGpuRelease, upstream_version: str | None, host: str):
     model = ServedModelConfig(
         weights=str(weights),
         api_model=MODEL,
@@ -66,9 +68,16 @@ def vllm_server(weights: Path, size: int, release: VllmGpuRelease, upstream_vers
             "FLASH_ATTN",
         ),
     )
-    with local_inference(model, engine, num_chips=size) as session:
+    with local_inference(model, engine, num_chips=size, host=host) as session:
         yield [session.model.endpoint.base_url.removesuffix("/v1")]
         session.check_alive()
+
+
+async def warm_all_trays(ingresses: list[Ingress], warm: list[Turn], concurrency: int) -> None:
+    """Preflight the longest prompt in every family on each tray."""
+    async with asyncio.TaskGroup() as group:
+        for slot in ingresses:
+            group.create_task(replay([slot], MODEL, warm, concurrency, active_traces_per_replica=len(warm)))
 
 
 def main() -> None:
@@ -87,6 +96,7 @@ def main() -> None:
     control.add_argument(
         "--matched-scheduling", action="store_true", help="Match both arms' logical admission windows and priority"
     )
+    parser.add_argument("--nvlink-rack", action="store_true", help="Run on one Iris GB200 NVLink domain")
     parser.add_argument("--accelerator", choices=HOST_SIZE, default="h100")
     wheel = parser.add_mutually_exclusive_group()
     wheel.add_argument("--vllm-manifest", type=Path, help="Promoted Marin GPU release manifest")
@@ -113,7 +123,7 @@ def main() -> None:
     if args.matched_scheduling and args.active_traces_per_replica is None:
         parser.error("--matched-scheduling requires --active-traces-per-replica")
     if args.matched_scheduling and args.arms not in ("native-first", "vllm-first"):
-        parser.error("--matched-scheduling requires both arms on one host")
+        parser.error("--matched-scheduling requires both arms")
     if args.trace_cost_hints is not None and (
         (args.active_traces_per_replica is None and args.vllm_active_traces is None)
         or args.trace_priority is not TracePriority.FIFO
@@ -121,6 +131,14 @@ def main() -> None:
         parser.error("--trace-cost-hints requires a bounded trace window and FIFO trace priority")
     if args.rank_local_retained_prompts < 1:
         parser.error("--rank-local-retained-prompts must be positive")
+    if args.nvlink_rack and (
+        args.accelerator != "gb200" or not args.matched_scheduling or args.routing is not TraceRouting.STRIPED
+    ):
+        parser.error("--nvlink-rack requires --accelerator gb200 --matched-scheduling --routing striped")
+    rack = gb200_rack() if args.nvlink_rack else None
+    if rack and (args.copies < rack.job.num_tasks or args.copies % rack.job.num_tasks):
+        parser.error("Use an equal number of complete AgentX copies per GB200 tray")
+    host = rack.job.advertise_host if rack else "127.0.0.1"
     release = load_vllm_gpu_release(args.vllm_manifest) or VLLM_GPU_RELEASE
     if args.arms != "native" and not args.upstream_vllm_version:
         wheel = current_vllm_gpu_wheel(release)
@@ -160,6 +178,9 @@ def main() -> None:
     cohort.update(
         concurrency=args.concurrency,
         namespace=args.namespace,
+        model=MODEL,
+        trays=rack.job.num_tasks if rack else 1,
+        nvlink_fabric=rack.fabric if rack else None,
         devices=gpu_info,
         model_revision=MODEL_REVISION,
         accelerator=args.accelerator,
@@ -183,22 +204,28 @@ def main() -> None:
                 out,
                 devices,
                 accelerator=args.accelerator,
+                host=host,
                 width=args.gpus_per_native_replica,
                 retained_prompts=args.rank_local_retained_prompts,
                 max_seqs_in_prefill=args.rank_local_prefill_seqs,
                 kv_cache_contexts=args.rank_local_kv_cache_contexts,
             )
             if arm == "native"
-            else vllm_server(args.weights, size, release, args.upstream_vllm_version)
+            else vllm_server(args.weights, size, release, args.upstream_vllm_version, host)
         )
         boot_started = time.monotonic()
-        with server as urls:
+        with rack_servers(rack, arm, server) if rack else server as urls:
+            if not urls:
+                continue
             boot_seconds = time.monotonic() - boot_started
             warm_started = time.monotonic()
             ingresses = [Ingress(url) for url in urls]
             if arm == "vllm" and args.matched_scheduling:
-                ingresses = vllm_ingresses(urls, size, windows)
-            asyncio.run(replay(ingresses, MODEL, warm, args.concurrency))
+                ingresses = vllm_ingresses(urls, size, windows * len(urls))
+            if rack:
+                asyncio.run(warm_all_trays(ingresses, warm, args.concurrency))
+            else:
+                asyncio.run(replay(ingresses, MODEL, warm, args.concurrency))
             warm_seconds = time.monotonic() - warm_started
             print(f"AGENTX_COHORT_RELEASE {arm} {cohort['cohort_sha256']}", flush=True)
             shared = arm == "native" or args.matched_scheduling
@@ -220,8 +247,11 @@ def main() -> None:
                     trace_priority=priority,
                 )
             )
+        result = cohort | result
         result.update(
-            cohort_sha256=cohort["cohort_sha256"],
+            endpoints=urls,
+            endpoint_count=len(urls),
+            vllm_dp_size=size if arm == "vllm" else None,
             server_ready_seconds=boot_seconds,
             warmup_seconds=warm_seconds,
             backend=arm,
