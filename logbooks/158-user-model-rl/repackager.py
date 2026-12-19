@@ -10,8 +10,8 @@ Each source task yields three paired TaskSpecs sharing the exact same determinis
 - ``calibrated_full_spec``: complete Turn-1 prompt with ``ask_user`` advertised and empty
   ``hidden_facts``, used to measure and penalize unnecessary questioning on complete prompts.
 
-Raw answers, oracle code, and hidden tests are kept exclusively in ``TaskAuditRecord`` (outside
-``TaskSpec``) and verified absent from ``UserProxyState`` by ``verify_no_leakage``.
+Answers and hidden tests stay in the grader and private audit records. Only the behavioral
+brief is passed to the user model.
 """
 
 import argparse
@@ -29,6 +29,7 @@ from typing import Any
 import pyarrow.parquet as pq
 from huggingface_hub import hf_hub_download
 from shellbox.requirements import CommandSemantics
+from taskcompendium.convert.script_grader import script_package
 from taskcompendium.grader import verifyit_package
 from taskcompendium.grading import grade_answer
 from taskcompendium.models import (
@@ -39,10 +40,8 @@ from taskcompendium.models import (
     GraderMachine,
     GradingAttempt,
     ResourceGroups,
-    ScriptGrader,
     Source,
     StatedFormat,
-    StdoutReward,
     TaskSpec,
     TextMessage,
 )
@@ -59,16 +58,16 @@ from verifyit.adapters.open_instruct_ifeval import constraints_from_descriptors,
 from verifyit.grade import InvalidTask
 from verifyit.modes import litmus_score
 from verifyit.modes.grade_ifeval import resolve_checks
-from verifyit.spec import ExactSpec, IfevalSpec, LitmusSpec
+from verifyit.spec import DEFAULT_OUTPUT, ExactSpec, IfevalSpec, LitmusSpec
 
-from experiments.post_training.task_curation.datasets.acecode_89k import ACECODE_GRADE, GRADER_IMAGE, GRADER_TIMEOUT
+from experiments.post_training.task_curation.datasets import acecode_89k
 from experiments.post_training.task_curation.datasets.litmus.tasks import (
     ANSWER_WRAPPERS,
     COMPUTED_FAMILIES,
     TWO_DECIMAL_TOLERANCE,
 )
 
-# Pinned public upstream revisions (all permissive/verified licenses).
+# Pinned upstream revisions.
 IFEVAL_REPO = "allenai/RLVR-IFeval"
 IFEVAL_REV = "47c03c73621c4aab2b824b7818681117d662770e"
 IFEVAL_FILE = "data/train-00000-of-00001.parquet"
@@ -81,11 +80,7 @@ LITMUS_REPO = "nvidia/Nemotron-RL-litmus-bench-v0.2"
 LITMUS_REV = "c180425444ebcc6db8dafdb897e51a94927df62a"
 LITMUS_FILE = "train.jsonl"
 
-ACECODE_REPO = "TIGER-Lab/AceCode-89K"
-ACECODE_REV = "13216309a9f6cb40b60cb1a9750071efeac414ad"
-ACECODE_FILE = "data/train-00000-of-00011.parquet"
-
-IMPORTER_REVISION = "user-model-pilot-v1"
+IMPORTER_REVISION = "user-model-pilot-v2"
 _SCALAR_NUM_RE = re.compile(r"^-?\d+(?:\.\d+)?$")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z`\"])")
 _LITMUS_FORMAT_CUES = (
@@ -308,7 +303,6 @@ def verify_no_leakage(bundle: RepackagedTaskBundle) -> list[str]:
     errors: list[str] = []
     req = bundle.interactive_spec.environment_requirements.tool_providers["user"]
     state = UserProxyState.model_validate(req.initial_state)
-    brief_blob = json.dumps(state.brief.model_dump(mode="json"), sort_keys=True)
     opening = bundle.interactive_spec.context.events[0]
     assert isinstance(opening, TextMessage)
     opening_text = opening.content
@@ -317,11 +311,16 @@ def verify_no_leakage(bundle: RepackagedTaskBundle) -> list[str]:
     assert isinstance(full_event, TextMessage)
     public_text = full_event.content
     # The brief echoes the public opening prompt; only material outside the public task text can leak.
-    private_blob = json.dumps([fact.model_dump(mode="json") for fact in state.brief.hidden_facts], sort_keys=True)
+    brief_fields = (
+        state.brief.task_intent,
+        state.brief.unconstrained_policy,
+        opening_text,
+        *(fact.statement for fact in state.brief.hidden_facts),
+    )
     for secret in bundle.audit.forbidden_leak_strings:
         if len(secret) < 4 or secret in public_text:
             continue
-        if secret in private_blob or secret in brief_blob:
+        if any(secret in field for field in brief_fields):
             errors.append(f"Forbidden secret leaked into UserBrief: {secret!r}")
 
     for fact in state.brief.hidden_facts:
@@ -334,7 +333,7 @@ def verify_no_leakage(bundle: RepackagedTaskBundle) -> list[str]:
 
 
 def grade_bundle_reply(spec: TaskSpec, reply: str, audit: TaskAuditRecord) -> float:
-    """Grade one candidate text reply for any pilot family (in-process)."""
+    """Check a reference reply for a non-code task locally."""
     prompt_event = spec.context.events[0]
     attempt = GradingAttempt(
         ConversationTrace(events=(prompt_event, TextMessage(role="assistant", content=reply))),
@@ -579,7 +578,7 @@ def repackage_litmus(
     selected = candidates[: train_limit + eval_limit]
     bundles: list[RepackagedTaskBundle] = []
     grader_env = EnvironmentRequirements(
-        docker_image=GRADER_IMAGE,
+        docker_image=acecode_89k.GRADER_IMAGE,
         command_semantics=CommandSemantics.LINUX_PROCESS,
     )
     for pos, (idx, row, full_prompt, opening, format_para, golden) in enumerate(selected):
@@ -665,45 +664,51 @@ def repackage_code_python(
     rng: random.Random,
 ) -> list[RepackagedTaskBundle]:
     """Split function-name API contract and secondary edge-case sentences from AceCode-89K."""
-    path = hf_hub_download(ACECODE_REPO, ACECODE_FILE, repo_type="dataset", revision=ACECODE_REV)
-    table = pq.ParquetFile(path)
-    candidates: list[tuple[int, dict[str, Any], str, int, str, str]] = []
-    row_index = 0
-    for batch in table.iter_batches(batch_size=1024):
-        for row in batch.to_pylist():
-            idx = row_index
-            row_index += 1
-            question = (row.get("question") or "").strip()
-            test_cases = row.get("test_cases") or []
-            if not question or not isinstance(test_cases, list) or len(test_cases) < 3:
-                continue
-            sig = _extract_python_signature(test_cases)
-            if sig is None:
-                continue
-            func_name, arity = sig
-            backticked = f"`{func_name}`"
-            if backticked not in question:
-                continue
-            sentences = _SENTENCE_SPLIT_RE.split(question)
-            if len(sentences) < 2:
-                continue
-            first = sentences[0].strip()
-            rest = " ".join(s.strip() for s in sentences[1:] if s.strip())
-            if backticked not in first or len(rest) < 25 or len(rest) > 500:
-                continue
-            opening = first.replace(backticked, "a Python function")
-            if func_name in opening or func_name in rest:
-                continue
-            candidates.append((idx, row, func_name, arity, opening, rest))
+    candidates: list[tuple[dict[str, Any], str, int, str, str]] = []
+    seen: set[str] = set()
+    for filename in acecode_89k.FILES:
+        if len(candidates) >= train_limit + eval_limit:
+            break
+        path = hf_hub_download(acecode_89k.REPO, filename, repo_type="dataset", revision=acecode_89k.REVISION)
+        table = pq.ParquetFile(path)
+        for batch in table.iter_batches(batch_size=1024, columns=["question", "test_cases", "id"]):
+            for row in batch.to_pylist():
+                question = (row.get("question") or "").strip()
+                test_cases = row.get("test_cases") or []
+                if not question or not isinstance(test_cases, list) or len(test_cases) < 3:
+                    continue
+                sig = _extract_python_signature(test_cases)
+                if sig is None:
+                    continue
+                func_name, arity = sig
+                backticked = f"`{func_name}`"
+                if backticked not in question:
+                    continue
+                sentences = _SENTENCE_SPLIT_RE.split(question)
+                if len(sentences) < 2:
+                    continue
+                first = sentences[0].strip()
+                rest = " ".join(s.strip() for s in sentences[1:] if s.strip())
+                if backticked not in first or len(rest) < 25 or len(rest) > 500:
+                    continue
+                opening = first.replace(backticked, "[function name]")
+                if func_name in opening or func_name in rest:
+                    continue
+                if opening not in seen:
+                    seen.add(opening)
+                    candidates.append((row, func_name, arity, opening, rest))
+
+    if len(candidates) < train_limit + eval_limit:
+        raise ValueError(f"Only {len(candidates)} eligible AceCode tasks for {train_limit} train and {eval_limit} eval")
 
     rng.shuffle(candidates)
     selected = candidates[: train_limit + eval_limit]
     bundles: list[RepackagedTaskBundle] = []
     grader_env = EnvironmentRequirements(
-        docker_image=GRADER_IMAGE,
+        docker_image=acecode_89k.GRADER_IMAGE,
         command_semantics=CommandSemantics.LINUX_PROCESS,
     )
-    for pos, (_idx, row, func_name, arity, opening, rest) in enumerate(selected):
+    for pos, (row, func_name, arity, opening, rest) in enumerate(selected):
         split = "train" if pos < train_limit else "eval"
         persona = rng.choice(_PERSONAS_TRAIN if split == "train" else _PERSONAS_EVAL)
         full_prompt = (
@@ -711,19 +716,16 @@ def repackage_code_python(
         )
         opening_prompt = f"{opening}\n\nReturn the complete Python solution in a ```python ... ``` code block."
         test_cases = tuple(str(tc) for tc in row["test_cases"])
-        config_bytes = json.dumps({"test_cases": list(test_cases)}).encode("utf-8")
-        grader = ScriptGrader(
-            argv=("python3", "/tests/grade.py"),
-            placement=GraderMachine(environment=grader_env),
-            reward=StdoutReward(),
-            timeout=GRADER_TIMEOUT,
-        )
-        resources = ResourceGroups(
-            verifier=(*ACECODE_GRADE, inline_resource("config.json", config_bytes)),
+        package = script_package(
+            acecode_89k.ACECODE_GRADE,
+            {"test_cases": test_cases, "task_id": row["id"], "answer_path": DEFAULT_OUTPUT},
+            environment=grader_env,
+            timeout=acecode_89k.GRADER_TIMEOUT,
+            answer_path=DEFAULT_OUTPUT,
         )
         arg_word = "argument" if arity == 1 else "arguments"
         bundle = _build_bundle(
-            base_id=_stable_id("code_python", f"{ACECODE_REV}:{row['id']}"),
+            base_id=_stable_id("code_python", f"{acecode_89k.REVISION}:{row['id']}"),
             family="code_python",
             split=split,
             packaging_id="python_api_split",
@@ -746,13 +748,16 @@ def repackage_code_python(
                 ),
             ),
             persona=persona,
-            grader=grader,
+            grader=package.grader,
             source=Source(
-                dataset=ACECODE_REPO, revision=ACECODE_REV, row=str(row["id"]), importer_revision=IMPORTER_REVISION
+                dataset=acecode_89k.REPO,
+                revision=acecode_89k.REVISION,
+                row=str(row["id"]),
+                importer_revision=IMPORTER_REVISION,
             ),
-            resources=resources,
+            resources=ResourceGroups(verifier=package.resources),
             golden_answer=None,
-            forbidden_leak_strings=test_cases[:3],
+            forbidden_leak_strings=test_cases,
             code_test_cases=test_cases,
         )
         bundles.append(bundle)

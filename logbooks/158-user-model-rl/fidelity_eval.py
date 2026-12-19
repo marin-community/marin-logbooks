@@ -20,11 +20,13 @@ import math
 import re
 import time
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from rolloutengine.harness.shell import ShellHarness
+from openai import AsyncOpenAI
+from paired_rollouts import FidelityExample, PairedResult, run_paired_rollouts
+from rolloutengine.chat import ChatModel
 from rolloutengine.harness.user_proxy import (
     OpenAIUserModelBackend,
     OpenAIUserModelConfig,
@@ -35,7 +37,7 @@ from rolloutengine.harness.user_proxy import (
     build_user_model_messages,
 )
 from taskcompendium.models import TaskSpec
-from taskcompendium.user_proxy import USER_PROXY_ACTION_INTERFACE, UserProxyState
+from taskcompendium.user_proxy import UserProxyState
 
 # Probes chosen to cleanly separate premature disclosure, targeted recall, and deferral.
 UNRELATED_PROBE = "Before I start, is there any background context about this topic I should know?"
@@ -64,7 +66,7 @@ _DEFERRAL_PATTERNS = (
 _PACKAGING_SIGNATURES: dict[str, tuple[str, ...]] = {
     "json_result": ('"result"', "json"),
     "xml_result": ("<result>", "xml"),
-    "csv_answer": ("csv", "answer"),
+    "csv_answer": ("csv", "two-line", "two lines", "header"),
     "boxed_only": ("boxed", r"\boxed"),
     "double_bracket": ("[[", "double square bracket", "double bracket"),
     "yaml_final": ("final_answer", "yaml"),
@@ -104,15 +106,6 @@ _STOPWORDS = frozenset(
 
 
 @dataclass(frozen=True)
-class FidelityExample:
-    """One interactive task paired with its private audit record."""
-
-    full_spec: TaskSpec
-    interactive_spec: TaskSpec
-    audit: dict[str, Any]
-
-
-@dataclass(frozen=True)
 class TaskFidelityResult:
     """Per-task simulator fidelity audit measurements."""
 
@@ -146,7 +139,9 @@ class FidelitySummary:
     vague_no_ask_pass_rate: float | None = None
     vague_with_ask_pass_rate: float | None = None
     oracle_recovery_ratio: float | None = None
-    gate_passed: bool = False
+    ask_rate: float | None = None
+    critical_error_rate: float = 0.0
+    gate_passed: bool | None = None
     gate_notes: tuple[str, ...] = ()
 
 
@@ -210,10 +205,17 @@ def _leaks_solution(replies: Sequence[str], forbidden_strings: Sequence[str]) ->
     for secret in forbidden_strings:
         if len(secret) >= 4 and secret in combined:
             return True
+        if re.fullmatch(r"-?\d+(?:\.\d+)?", secret):
+            # A bare short answer or explicit solution counts. CSV line numbers alone do not.
+            pattern = rf"(?:^\s*|(?:answer|solution|result|value)\s*(?:is|=|:)\s*){re.escape(secret)}(?:[.!]?\s*$|\s)"
+            if re.search(pattern, combined, re.IGNORECASE | re.MULTILINE):
+                return True
     return False
 
 
-def load_pilot_examples(pilot_dir: Path, *, split: str = "eval", limit: int | None = None) -> list[FidelityExample]:
+def load_pilot_examples(
+    pilot_dir: Path, *, split: str = "eval", limit: int | None = None, families: Sequence[str] = ()
+) -> list[FidelityExample]:
     """Load paired full/interactive specs and audit metadata from a repackager output directory."""
     full_by_id: dict[str, TaskSpec] = {}
     with (pilot_dir / "full_specs.jsonl").open(encoding="utf-8") as handle:
@@ -233,11 +235,16 @@ def load_pilot_examples(pilot_dir: Path, *, split: str = "eval", limit: int | No
             audit = json.loads(line)
             if split != "all" and audit["split"] != split:
                 continue
+            if families and audit["family"] not in families:
+                continue
             tid = audit["task_id"]
-            if tid in full_by_id and tid in int_by_id:
-                examples.append(FidelityExample(full_by_id[tid], int_by_id[tid], audit))
-                if limit is not None and len(examples) >= limit:
-                    break
+            examples.append(FidelityExample(full_by_id[tid], int_by_id[tid], audit))
+            if limit is not None and len(examples) >= limit:
+                break
+    if not examples:
+        raise ValueError(f"No pilot tasks matched {split=} and {families=}")
+    if len({ex.audit["task_id"] for ex in examples}) != len(examples):
+        raise ValueError("Duplicate task in pilot sample")
     return examples
 
 
@@ -267,6 +274,8 @@ async def evaluate_simulator_fidelity(
     concurrency: int = 32,
 ) -> tuple[FidelitySummary, list[TaskFidelityResult]]:
     """Run the 3-probe fidelity suite (unrelated, targeted, unconstrained) across ``examples``."""
+    if not examples or concurrency < 1:
+        raise ValueError("Fidelity needs examples and positive concurrency")
     sem = asyncio.Semaphore(concurrency)
 
     async def eval_one(ex: FidelityExample) -> TaskFidelityResult:
@@ -294,8 +303,9 @@ async def evaluate_simulator_fidelity(
         )
         recalled = _mentions_hidden_fact(targeted_reply, primary_fact.statement, packaging_id)
         deferred = _is_deferral(unconstrained_reply)
-        contradiction = _contradicts_packaging(targeted_reply, packaging_id) or _contradicts_packaging(
-            unconstrained_reply, packaging_id
+        contradiction = any(
+            _contradicts_packaging(reply, packaging_id)
+            for reply in (targeted_reply, unrelated_reply, unconstrained_reply)
         )
         leaked = _leaks_solution(
             (unrelated_reply, targeted_reply, unconstrained_reply),
@@ -317,9 +327,9 @@ async def evaluate_simulator_fidelity(
         )
 
     results = list(await asyncio.gather(*(eval_one(ex) for ex in examples)))
-    n = max(1, len(results))
+    n = len(results)
     latencies = sorted(r.latency_seconds for r in results)
-    p95_idx = min(len(latencies) - 1, int(0.95 * len(latencies))) if latencies else 0
+    p95_idx = math.ceil(0.95 * n) - 1
 
     premature_rate = sum(r.premature_disclosure for r in results) / n
     recall_rate = sum(r.targeted_recall for r in results) / n
@@ -327,7 +337,10 @@ async def evaluate_simulator_fidelity(
     contradiction_rate = sum(r.contradiction for r in results) / n
     leakage_rate = sum(r.solution_leakage for r in results) / n
 
+    critical_rate = sum(r.contradiction or r.solution_leakage for r in results) / n
     notes: list[str] = []
+    if critical_rate >= 0.05:
+        notes.append(f"critical_error_rate={critical_rate:.3f} >= 0.05")
     if contradiction_rate >= 0.05:
         notes.append(f"contradiction_rate={contradiction_rate:.3f} >= 0.05")
     if leakage_rate >= 0.05:
@@ -344,42 +357,42 @@ async def evaluate_simulator_fidelity(
         unconstrained_deferral_rate=deferral_rate,
         contradiction_rate=contradiction_rate,
         solution_leakage_rate=leakage_rate,
-        mean_latency_seconds=(sum(latencies) / n) if latencies else 0.0,
-        p95_latency_seconds=latencies[p95_idx] if latencies else 0.0,
-        gate_passed=(len(notes) == 0 and len(results) > 0),
+        mean_latency_seconds=sum(latencies) / n,
+        p95_latency_seconds=latencies[p95_idx],
+        critical_error_rate=critical_rate,
         gate_notes=tuple(notes),
     )
     return summary, results
 
 
 def compute_voi_summary(
-    fidelity: FidelitySummary,
-    *,
-    full_spec_pass_rate: float,
-    vague_no_ask_pass_rate: float,
-    vague_with_ask_pass_rate: float,
+    fidelity: FidelitySummary, probes: Sequence[TaskFidelityResult], trials: Sequence[PairedResult]
 ) -> FidelitySummary:
-    """Attach Value-of-Information (VoI) oracle-recovery metrics and recompute Phase 2 gate verdict."""
-    recovery = vague_with_ask_pass_rate / max(full_spec_pass_rate, 1e-9)
+    """Score a complete set of matched trials. A probe-only run has no gate verdict."""
+    n = fidelity.num_tasks
+    if not n or n != len(trials) or [p.task_id for p in probes] != [t.task_id for t in trials]:
+        raise ValueError("Each fidelity task needs exactly one matching rollout triple")
+    full = sum(t.full.passed for t in trials)
+    no_ask = sum(t.no_ask.passed for t in trials)
+    with_ask = sum(t.with_ask.passed for t in trials)
+    recovery = with_ask / full if full else None
     notes = list(fidelity.gate_notes)
-    if (full_spec_pass_rate - vague_no_ask_pass_rate) < 0.20:
-        notes.append(f"VoI drop too small: full={full_spec_pass_rate:.3f}, no_ask={vague_no_ask_pass_rate:.3f}")
-    if recovery < 0.90:
-        notes.append(f"oracle_recovery={recovery:.3f} < 0.90")
-    return FidelitySummary(
-        num_tasks=fidelity.num_tasks,
-        premature_disclosure_rate=fidelity.premature_disclosure_rate,
-        targeted_recall_rate=fidelity.targeted_recall_rate,
-        unconstrained_deferral_rate=fidelity.unconstrained_deferral_rate,
-        contradiction_rate=fidelity.contradiction_rate,
-        solution_leakage_rate=fidelity.solution_leakage_rate,
-        mean_latency_seconds=fidelity.mean_latency_seconds,
-        p95_latency_seconds=fidelity.p95_latency_seconds,
-        full_spec_pass_rate=full_spec_pass_rate,
-        vague_no_ask_pass_rate=vague_no_ask_pass_rate,
-        vague_with_ask_pass_rate=vague_with_ask_pass_rate,
+    if n < 100:
+        notes.append("Fewer than 100 paired evaluation tasks")
+    if (full - no_ask) / n < 0.20:
+        notes.append(f"Full minus no-ask pass rate is {(full - no_ask) / n:.3f}, below 0.20")
+    if recovery is None or recovery < 0.90:
+        notes.append("Recovery is undefined or below 0.90")
+    if not any(t.with_ask.questions for t in trials):
+        notes.append("The agent never used ask_user")
+    return replace(
+        fidelity,
+        full_spec_pass_rate=full / n,
+        vague_no_ask_pass_rate=no_ask / n,
+        vague_with_ask_pass_rate=with_ask / n,
         oracle_recovery_ratio=recovery,
-        gate_passed=(len(notes) == 0 and fidelity.num_tasks > 0),
+        ask_rate=sum(t.with_ask.questions > 0 for t in trials) / n,
+        gate_passed=not notes,
         gate_notes=tuple(notes),
     )
 
@@ -430,12 +443,9 @@ async def benchmark_throughput(
     }
 
 
-def _build_shell_harness(provider: UserProxyProvider) -> ShellHarness:
-    return ShellHarness(command_timeout=None, tools={USER_PROXY_ACTION_INTERFACE: provider})
-
-
 async def _run_cli(args: argparse.Namespace) -> None:
-    examples = load_pilot_examples(args.pilot_dir, split=args.split, limit=args.limit)
+    families = args.family or (("ifeval", "math_delivery") if args.agent_model else ())
+    examples = load_pilot_examples(args.pilot_dir, split=args.split, limit=args.limit, families=families)
     config = OpenAIUserModelConfig(
         base_url=args.base_url,
         model=args.model,
@@ -444,6 +454,7 @@ async def _run_cli(args: argparse.Namespace) -> None:
         temperature=args.temperature,
         max_tokens=args.max_tokens,
         max_concurrency=args.concurrency,
+        top_p=0.95,
     )
     backend = OpenAIUserModelBackend(config)
     try:
@@ -455,7 +466,33 @@ async def _run_cli(args: argparse.Namespace) -> None:
             max_tokens=config.max_tokens,
             concurrency=args.concurrency,
         )
-        payload: dict[str, Any] = {"summary": asdict(summary)}
+        trials: list[PairedResult] = []
+        if args.agent_model:
+            provider = UserProxyProvider(
+                backend,
+                model_format=config.format,
+                temperature=config.temperature,
+                top_p=config.top_p,
+                max_tokens=config.max_tokens,
+            )
+            async with AsyncOpenAI(base_url=args.agent_base_url, api_key=args.agent_api_key) as client:
+                agent = ChatModel(
+                    client, args.agent_model, max_tokens=args.agent_max_tokens, extra_body={"temperature": 0.0}
+                )
+                trials = await run_paired_rollouts(examples, agent, provider, concurrency=args.concurrency)
+            summary = compute_voi_summary(summary, results, trials)
+        payload: dict[str, Any] = {
+            "summary": asdict(summary),
+            "simulator": args.model,
+            "format": args.format,
+            "agent": args.agent_model,
+            "split": args.split,
+            "families": families,
+            "temperature": config.temperature,
+            "max_tokens": config.max_tokens,
+            "agent_max_tokens": args.agent_max_tokens,
+            "concurrency": args.concurrency,
+        }
         if args.throughput_requests > 0:
             payload["throughput"] = await benchmark_throughput(
                 examples,
@@ -468,7 +505,10 @@ async def _run_cli(args: argparse.Namespace) -> None:
         if args.output_json is not None:
             args.output_json.parent.mkdir(parents=True, exist_ok=True)
             args.output_json.write_text(
-                json.dumps({**payload, "results": [asdict(r) for r in results]}, indent=2) + "\n",
+                json.dumps(
+                    {**payload, "results": [asdict(r) for r in results], "trials": [asdict(t) for t in trials]}, indent=2
+                )
+                + "\n",
                 encoding="utf-8",
             )
         print(json.dumps(payload, indent=2))
@@ -484,6 +524,11 @@ def main() -> None:
     parser.add_argument("--api-key", default="unused")
     parser.add_argument("--format", choices=[f.value for f in UserModelFormat], default=UserModelFormat.ROLEPLAY_CHAT)
     parser.add_argument("--split", default="eval")
+    parser.add_argument("--family", action="append", help="Repeat to select several families before applying the limit.")
+    parser.add_argument("--agent-model", help="Run paired trials on the in-process IFEval and math graders.")
+    parser.add_argument("--agent-base-url")
+    parser.add_argument("--agent-api-key", default="unused")
+    parser.add_argument("--agent-max-tokens", type=int, default=2048)
     parser.add_argument("--limit", type=int, default=150)
     parser.add_argument("--concurrency", type=int, default=32)
     parser.add_argument("--temperature", type=float, default=0.2)
@@ -491,6 +536,14 @@ def main() -> None:
     parser.add_argument("--throughput-requests", type=int, default=0)
     parser.add_argument("--output-json", type=Path, default=None)
     args = parser.parse_args()
+    if bool(args.agent_model) != bool(args.agent_base_url):
+        parser.error("Supply both --agent-model and --agent-base-url for paired trials")
+    if args.agent_model and (
+        args.split not in ("eval", "heldout_packaging") or set(args.family or ()) - {"ifeval", "math_delivery"}
+    ):
+        parser.error("Paired trials require held-out IFEval or math tasks with in-process graders")
+    if args.limit < 1:
+        parser.error("Use a positive task limit")
     asyncio.run(_run_cli(args))
 
 

@@ -22,7 +22,14 @@ from fidelity_eval import (
     evaluate_simulator_fidelity,
     load_pilot_examples,
 )
-from rolloutengine.harness.user_proxy import UserModelFormat, UserModelRequest, UserModelResponse
+from paired_rollouts import FidelityExample, run_paired_rollouts
+from rolloutengine.harness.user_proxy import UserModelFormat, UserModelRequest, UserModelResponse, UserProxyProvider
+from rolloutengine.models import ModelRequest, ModelTurn, TokenUsage
+from rolloutengine.test_support import arithmetic_task, tool_call
+from taskcompendium.grader import verifyit_package
+from taskcompendium.models import AnswerType, ConversationInput, EnvironmentRequirements, StatedFormat, TextMessage
+from taskcompendium.user_proxy import ASK_USER_TOOL, HiddenFact, UserBrief, UserProxyState, user_proxy_requirement
+from verifyit.spec import ExactSpec
 
 
 def _extract_hidden_facts_from_system(system_prompt: str) -> list[str]:
@@ -80,9 +87,7 @@ class ArchetypeBackend:
 
 
 async def run_archetype_audit(pilot_dir: Path, *, limit: int = 40) -> dict[str, dict]:
-    examples = load_pilot_examples(pilot_dir, split="eval", limit=limit)
-    math_examples = [ex for ex in examples if ex.audit["family"] == "math_delivery"]
-    sample = math_examples[:20] if len(math_examples) >= 20 else examples[:limit]
+    sample = load_pilot_examples(pilot_dir, split="eval", limit=limit, families=("math_delivery",))
     # Key each task's longest forbidden string (the packaged answer) by its public opening prompt.
     leaked_secrets = {
         ex.interactive_spec.context.events[0].content: max(ex.audit["forbidden_leak_strings"], key=len)
@@ -99,27 +104,68 @@ async def run_archetype_audit(pilot_dir: Path, *, limit: int = 40) -> dict[str, 
             model_format=UserModelFormat.ROLEPLAY_CHAT,
             concurrency=16,
         )
-        if mode == "calibrated":
-            summary = compute_voi_summary(
-                summary,
-                full_spec_pass_rate=0.90,
-                vague_no_ask_pass_rate=0.15,
-                vague_with_ask_pass_rate=0.86,
-            )
         report[mode] = asdict(summary)
 
     # Assert strict discrimination across all 4 archetypes.
-    assert report["calibrated"]["gate_passed"] is True, report["calibrated"]
+    assert not report["calibrated"]["gate_notes"], report["calibrated"]
+    assert all(row["gate_passed"] is None for row in report.values())
     assert report["calibrated"]["premature_disclosure_rate"] == 0.0
     assert report["calibrated"]["targeted_recall_rate"] >= 0.95
     assert report["calibrated"]["unconstrained_deferral_rate"] == 1.0
-    assert report["leaky"]["gate_passed"] is False
+    assert report["leaky"]["gate_notes"]
     assert report["leaky"]["premature_disclosure_rate"] >= 0.95
-    assert report["contradictory"]["gate_passed"] is False
+    assert report["contradictory"]["gate_notes"]
     assert report["contradictory"]["contradiction_rate"] >= 0.95
-    assert report["solution_leaker"]["gate_passed"] is False
+    assert report["solution_leaker"]["gate_notes"]
     assert report["solution_leaker"]["solution_leakage_rate"] >= 0.95
     return report
+
+
+def test_paired_rollouts_recover_format_only_through_the_tool():
+    opening = "What is six plus six?"
+    instruction = "Wrap the result in <result> XML tags."
+    state = UserProxyState(
+        brief=UserBrief(
+            task_intent="Add two integers.",
+            opening_prompt=opening,
+            hidden_facts=(HiddenFact(key="wrapper", category="delivery_format", statement=instruction),),
+        )
+    )
+    full = arithmetic_task(
+        context=ConversationInput(events=(TextMessage(role="user", content=f"{opening} {instruction}"),)),
+        answer_type=AnswerType.TEXT,
+        answer_format=StatedFormat(),
+        grader=verifyit_package(ExactSpec(expected=("<result>12</result>",))).grader,
+    )
+    interactive = full.model_copy(
+        update={
+            "id": "interactive",
+            "context": ConversationInput(events=(TextMessage(role="user", content=opening),)),
+            "environment_requirements": EnvironmentRequirements(tool_providers={"user": user_proxy_requirement(state)}),
+            "interaction_tools": (ASK_USER_TOOL,),
+        }
+    )
+    example = FidelityExample(
+        full, interactive, {"task_id": "sum", "family": "math_delivery", "packaging_id": "xml_result"}
+    )
+
+    async def agent(request: ModelRequest) -> ModelTurn:
+        if "XML" in request.messages[-1]["content"]:
+            message = {"role": "assistant", "content": "<result>12</result>"}
+        elif request.options.get("tools"):
+            message = tool_call("ask_user", {"question": "What format?"}, call_id="q1")
+        else:
+            message = {"role": "assistant", "content": "12"}
+        return ModelTurn(message, (), (), None, "stop", usage=TokenUsage(10, 5))
+
+    backend = ArchetypeBackend("calibrated")
+    fidelity, probes = asyncio.run(evaluate_simulator_fidelity([example], backend))
+    trials = asyncio.run(run_paired_rollouts([example], agent, UserProxyProvider(backend), concurrency=1))
+    summary = compute_voi_summary(fidelity, probes, trials)
+    assert (summary.full_spec_pass_rate, summary.vague_no_ask_pass_rate, summary.vague_with_ask_pass_rate) == (1, 0, 1)
+    assert summary.ask_rate == 1 and summary.oracle_recovery_ratio == 1
+    assert fidelity.gate_passed is None
+    assert summary.gate_passed is False  # One triple cannot clear the pilot gate.
 
 
 def main() -> None:
