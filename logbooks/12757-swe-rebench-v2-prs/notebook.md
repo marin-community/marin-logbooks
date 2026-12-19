@@ -348,3 +348,24 @@ To verify the counts, use the completed `blocks/<position>/outcomes.csv` files u
 | `blocks/160/outcomes.csv` | `fb5b77fc93107e58d619e1bbc22539022aeaab5f23020a5dd127109e475d20b1` |
 
 In the next batch (position 672), one grader timeout left cleanup uncertain. Controller session `1797619281104861085` stopped dispatch and drained the running controls. At 19:22 UTC, session `1797621743607736910` confirmed the sandbox was absent by ID and the run inventory was empty. It recovered all 205 receipts and resumed with 24 controls. The timed-out control remains unresolved. This partial batch is outside the table.
+
+### December 19, 2026 · A Daytona sandbox kept outbound access after setup
+
+**1,750 of 5,632 fresh PRs (31.1%) qualified in the first 11 complete batches.** Positions 160–5791 include 315 packaging holds, 2,259 failed checks and 1,308 unresolved cases. Of the qualifiers, 1,420 had a clean reference command and 330 had only persistent failures. The batches ran 8,410 controls in 378.23 sandbox-hours including unsuccessful attempts, or 13.0 sandbox-minutes per qualifier. With the controller’s margins, they debited 394.87 hours. Reproduce by summing the corresponding `blocks/<position>/sealed.json` counts and `hours` fields. This estimate applies to the selected runtime combinations.
+
+At 14:49:51 UTC, the reference sandbox for [nvim-lua/plenary.nvim#347](https://github.com/nvim-lua/plenary.nvim/pull/347) at position 6134 still allowed a public TCP connection after the 60-second [network cutoff check](https://github.com/marin-community/marin/blob/878a4a27f355cba3e053e670bad31f947a99001a/lib/shellbox/src/shellbox/backends/daytona/machine.py#L946-L965). Shellbox raised `MachineOperationFailed: The Daytona sandbox has egress although its network is blocked: 'OPEN'`. The controller stopped new work before applying or grading this reference fix. No solver ran. The worker inventory was empty at 15:02:42 UTC. This is a failure to establish isolation. There is no evidence of a solver retrieving a fix here.
+
+At the stop, 6,145 of 53,533 positions had a decision including holds and 1,846 PRs qualified, counting the earlier draws and the partial block. The ledger debited 431.60 hours before diagnostics. The active block at 5792 had 508 control receipts, 325 completed PR decisions and 91 qualifying tasks. The original receipt SHA-256 is `85896dd7cdca5e7a376a3d2b913489739c178ee159a946e19ee72fdd03bc0fd1`.
+
+#### Independent cutoff check
+
+At 16:57:59 UTC the [recovery script](https://github.com/marin-community/marin-logbooks/blob/494fd32f1a11838da026bac290e4ef732eceb74b/logbooks/12757-swe-rebench-v2-prs/preflight/check_cutoff.py#L69-L116) started a fresh one-vCPU, 4 GiB Daytona Data sandbox using the same TaskCompendium build context and pinned base image. It ran no checkout, package installation, solution or grader. The standard probe returned `OPEN` before the cutoff. [Shellbox’s own check](https://github.com/marin-community/marin/blob/878a4a27f355cba3e053e670bad31f947a99001a/lib/shellbox/src/shellbox/backends/daytona/machine.py#L886-L896) still returned `OPEN` after the cutoff, reproducing the error on the first of three planned probes. The script stopped there. A direct check by sandbox ID and an empty run inventory confirmed cleanup. The full 2,105-second reservation remains on the separate probe ledger. The original failed receipt remains unresolved.
+
+Use the December 18 environment, the saved queue and [revision 494fd32](https://github.com/marin-community/marin-logbooks/commit/494fd32f1a11838da026bac290e4ef732eceb74b). The first command replays the saved block and checks the original accounting. The second was a one-time paid diagnostic guarded by the queue lock and the original receipt checksum.
+
+```bash
+uv run --no-project --no-cache --offline --python "$VIRTUAL_ENV/bin/python" python -B "$LOG/check_cutoff.py" inspect
+uv run --no-project --no-cache --offline --python "$VIRTUAL_ENV/bin/python" python -B "$LOG/check_cutoff.py" verify
+```
+
+Of 50,358 packaged PRs, 25 share base image digest `sha256:848569ed10df7a7e924bfb700cec2dfede6660adafb07cad60ad4be2283e27ab` (20 Lua, five R). Count the `image` and `recipe` fields in each `packages/<position>.zip` archive’s `converted.json` for positions 3 onward. None of those 25 had a result in a completed block. The failed probe narrows the problem beyond the repository setup. It does not establish the cause or prove all 25 fail. [#13595](https://github.com/marin-community/marin/issues/13595) reported a similar symptom at offline startup. [#13547](https://github.com/marin-community/marin/pull/13547) retries that startup case, while [post-setup cutoffs still fail closed](https://github.com/marin-community/marin/blob/71f8cf60b8ff82c76f44f220afc9af446ac6f5f8/lib/shellbox/src/shellbox/backends/daytona/machine.py#L977-L989).
