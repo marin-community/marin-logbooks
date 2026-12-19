@@ -1,0 +1,151 @@
+---
+title: "New long-context-extension mix: natural long data, licensing, reporting"
+source_repository: "marin-community/marin"
+task_issue: "https://github.com/marin-community/marin-logbooks/issues/162"
+related_issues: ["https://github.com/marin-community/marin-logbooks/issues/161", "https://github.com/marin-community/marin/issues/134"]
+research_branch: "codex/162-lce-mix-natural"
+marin_base_revision: "27aef8fe570184f97748a5da5446d9f11137d3c2"
+archive_template_revision: "56c182b3c3229220e2b28ff4c418ca331cb7b12f"
+status: active
+---
+
+# New long-context-extension mix: natural long data, licensing, reporting
+
+## Question and decision criteria
+
+- Goal and why it matters: Snowball and Mochi both trained long-context stages and still
+  retrieve poorly at length. The Snowball 10/05 base scores 18% on MRCR overall and 3.9% at
+  64k-131k. Decide the data recipe for a new long-context-extension (LCE) mix whose long
+  tokens come from genuinely long documents rather than short documents packed to length.
+- Baseline and alternatives: Snowball's 64k stage trained ~211B tokens of the ordinary
+  datakit phase-1 mix with no long-document selection. Mochi's cooldown ran ~5.2T tokens at
+  16k, ~835B at 65k and ~148B at 262k over the Harrier cooldown weights with documents above
+  65,536 tokens upweighted 4x. Alternatives: repeat those recipes at a larger budget; replace
+  only a small slice with new long data; build a new mix (the user's choice).
+- Evidence needed to choose: measured long-token supply per source above 32k/64k/128k/256k;
+  license-clean natural long data on Hugging Face; license and availability of synthetic
+  long-instruction sets; a decontamination recipe against the long-context evals; and an
+  evaluation plan that can actually measure retrieval above 64k.
+- Constraints and unresolved questions: no training launches before user approval; no
+  credentials read or logins; in-region batch CPU jobs only; "when in doubt, ban" for licenses.
+  Open: whether the cross-repo component may keep unlicensed Stack v3 files that pretraining
+  already contains; whether the 23T Harrier store should be rebuilt.
+
+## Baseline
+
+- Date: 2026-12-19.
+- Published source revision: Marin `27aef8fe57`.
+- Configuration, command, and external inputs: `experiments/grug/moe_hero_ep/launch_h100_ladder_lce.py`
+  for Mochi's phase shares; `experiments/grug/moe_hero_ep/harrier_long_context_mix.py` for the
+  `LengthSkewDatasetComponent(threshold=65_536, long_weight=4)`; issue #162 for the reported
+  MRCR and GPQA numbers.
+- Environment and hardware when relevant: prior runs are H100 and TPU production runs; this
+  notebook's measurements are in-region batch CPU jobs on `cw-us-east-02a`.
+- Result and evidence: Snowball 18% MRCR overall / 3.9% at 64k-131k. SFT replay evidence on
+  #134: without long-data replay MRCR collapses past 32k; with raw pretraining replay
+  (V10.2 gt_64k) MRCR at 64k-131k recovers from 9.1% to 22.2% but GPQA length stops rise from
+  2% to 43%.
+- Limitations: the two baselines differ in budget, length schedule and model, so the MRCR gap
+  is not attributable to the data recipe alone.
+
+## Entries
+
+### 2026-12-19 22:20 UTC - Store inventory attempt: the Harrier store is gone
+
+- Question or hypothesis and reason for trying it: the brief asks for exact long-token totals per
+  Harrier cell. `experiments/grug/moe_hero_ep/harrier_length_stats.py` already implements the
+  offset scan, so reusing published statistics was the cheapest path.
+- Published source revision: none; the inventory code first ran from an uncommitted worktree on
+  Marin `27aef8fe57` (recorded here as a process deviation: the source was not pushed before the
+  first runs; the same source is published in this commit).
+- Command or material configuration: `python -m experiments.lce_mix_natural.inventory probe`,
+  submitted through the `marin` hub with `--target-cluster=cw-us-east-02a`, batch CPU, 8 CPU /
+  32GB.
+- External inputs and artifact references: `HARRIER_MIX_2026_08_18_STORE` adopts
+  `s3://marin-us-east-02a/marin/datakit/store_4d2e363d`; named path
+  `s3://marin-us-east-02a/marin/datakit/store/harrier-all-sources-k40-q5-fuzzy-dedup-exempt16/2026.08.18`.
+- Result, including failure or restart: the adopted prefix does not exist. The named path holds
+  only `.artifact.json` (record with `result: null`), `.executor_info` and `.executor_status`, and
+  no `cluster=*/quality=*` cells. `datakit/store/harrier-all-sources-k40-q5{,-fuzzy-dedup{,-exempt16}}`
+  and `datakit-mixture-3-recompute` are all in the same stub state. The only materialized store is
+  `datakit/store/harrier-oss-v1-0.6b-50m-k40-q5-v1` (40 clusters x 5 qualities, the small OSS
+  mixture store), plus small hashed stores (`store_0829cf8d` 29.9B tokens over 40 buckets).
+- Evidence: Iris job logs for `/benfeuer/lcemix-probe`, `/benfeuer/lcemix-ls{,2,3,4,5}`;
+  jobs are tagged `data-processing` and tracked to #162.
+- Interpretation and limitations: exact per-cell long-token totals cannot be reproduced today,
+  and any run that adopts that store cannot rebuild it without a full store build. The deletion
+  also means no published `length_stats.json` survives, so the reused-statistics path is closed.
+- Decision and next action: measure per-source instead, from the 292 per-source datakit
+  tokenized caches listed in `experiments/datakit/hero_data_paths.json`, and express the mix over
+  per-source caches plus Longmino's length buckets. Ask the coordinator whether the store should
+  be rebuilt.
+
+### 2026-12-19 22:40 UTC - Per-source long-token supply, sampled
+
+- Question or hypothesis and reason for trying it: rank which pretraining sources actually supply
+  documents above 32k/64k/128k/256k tokens, which is what a long-document-selective mix needs.
+- Published source revision: `experiments/lce_mix_natural/inventory.py` in this commit.
+- Command or material configuration: `python -m experiments.lce_mix_natural.inventory sources
+  --shards-per-source 4 --documents-per-shard 4096`; batch CPU 16 CPU / 64GB on `cw-us-east-02a`;
+  job `/benfeuer/lcemix-sources`.
+- External inputs and artifact references: `s3://marin-us-east-02a/marin/datakit/tokenize/<source>_<hash>/train/*.parquet`;
+  output `s3://marin-us-east-02a/marin/lcemix/inventory/2026.12.19/sources/`.
+- Result, including failure or restart: smoke test on three sources (1 shard x 2,000 documents)
+  gave `cp/project_gutenberg` 5.1B estimated total tokens with 4.87B above 32k, 4.30B above 64k,
+  2.78B above 128k and 1.10B above 256k; `cp/arxiv_papers` 0.9B total and 0.35B above 32k;
+  `common_corpus/english` 104.7B estimated total with only 1.45B above 64k and nothing above 128k.
+- Evidence: logs for `/benfeuer/lcemix-srcsmoke`, `/benfeuer/lcemix-sources`.
+- Interpretation and limitations: the sample is a contiguous prefix of a few shards per source,
+  scaled by shard count. It estimates shares, not exact totals; sources whose shards are not
+  homogeneous (URL-ordered crawls, per-language subsets) carry the most error. Document lengths are
+  measured on the Marin tokenizer's tokenization of the datakit cache, not on the Llama-3 counts in
+  the source registry, so totals differ from `rough_token_count_b`.
+- Decision and next action: use the ranked results for component shares, with the sampling caveat
+  stated in the proposal.
+
+### 2026-12-19 22:45 UTC - Surveys: natural data, synthetic sets, eval and decon coverage
+
+- Question or hypothesis and reason for trying it: the mix needs license-clean inputs and an
+  evaluation plan that can detect an improvement.
+- Published source revision: same commit; surveys are in `logbooks/162-lce-mix-natural/`.
+- Command or material configuration: metadata-only Hugging Face API reads plus dataset cards;
+  no dataset downloads and no object listing outside the region.
+- External inputs and artifact references: see the three survey files.
+- Result, including failure or restart: permissively licensed natural long text on HF is almost
+  entirely books. `PleIAs/English-PD@0d45147` (736,214 public-domain books, ~87k-token median) is
+  the only large natural corpus whose median already exceeds 64k tokens, and it probably overlaps
+  `common_corpus/english`. The non-English `PleIAs/*-PD` sets are clean and currently excluded by
+  the English-only filter. Papers, legal and QA datasets cluster at 5-15k tokens. Long multi-turn
+  dialogue with a clean license does not exist above ~16k tokens.
+  On the synthetic side, LongAlign-10k has no data license (only its code repo is Apache-2.0),
+  ChatQA2 is CC-BY-NC, LongAlpaca is CC-BY-NC, and WildLong has no published artifact; LongAlign's
+  measured median is 12.6k tokens with almost nothing above 64k, so the well-known "long" SFT sets
+  are mostly short. `LumiOpen/synth-long-context-SFT` is Apache-2.0 with 25.5% of rows at 128-256k
+  but its card never says how the long inputs were built.
+  Eval coverage: MRCR is in the catalog pinned to `openai/mrcr@f4c69fa` but with a 73,728-token
+  protocol window, so bins above 64k are dropped as `group_filter` even on a 262k model. LongBench
+  v2, GPQA and IMO AnswerBench exist; RULER is absent entirely; AA-LCR exists only as a
+  decontamination source whose report documents are not indexed.
+- Evidence: `hf-natural-long-survey.md`, `synthetic-long-instructions.md`,
+  `eval-and-decon-audit.md` in this directory.
+- Interpretation and limitations: length figures in the HF survey are marked measured (M),
+  card-derived (C) or inferred (I); only the M entries support quantitative weighting. The
+  cross-repo lane's supply numbers arrive separately and are preliminary.
+- Decision and next action: build the mix from long-document selection over existing sources plus
+  a small set of new license-clean books and Longmino buckets, add a procedural MRCR-style
+  generator, and treat adding a >64k MRCR variant as part of the proposal rather than an
+  afterthought.
+
+## Final decision
+
+- Selected approach and evidence: pending user approval of the proposal in
+  `MIX-PROPOSAL.md` (task directory).
+- Rejected alternatives and why: repeating Mochi's 4x skew (evidence above: both baselines are
+  weak at 64k+); LongAlign-10k and ChatQA2 as long-context instruction data (no data license /
+  non-commercial); sourcing natural 256k+ mass from new corpora (only books qualify today).
+- Marin contribution PRs: none yet.
+- Reproduction instructions: `python -m experiments.lce_mix_natural.inventory probe|sources`
+  submitted as a batch CPU job to `cw-us-east-02a` through the `marin` hub.
+- Remaining uncertainty: store rebuild decision; cross-repo license policy; whether
+  `PleIAs/English-PD` survives deduplication against `common_corpus/english`; whether a synthetic
+  MRCR-style generator transfers to the real MRCR distribution.
