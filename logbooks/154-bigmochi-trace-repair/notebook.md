@@ -140,3 +140,5 @@ The first final review passed 93 of 100. The final bank stays held while the col
 The second disjoint review passed 99 of 100, including all 57 sandbox traces. Its one IFEval defect spent consecutive paragraphs narrating formatting and counting down to a required paragraph. The updated screen removes that pattern, and the collector excludes all earlier review hits. The third disjoint draw covers the revised 711-row bank.
 
 The third review passed 98 of 100 and passed every sandbox trace. The two remaining IFEval defects were semantic workarounds for letter counts. The final screen rejects long Latin-script stuffing tails in Urdu translations and literal dynamic imports that remove the constrained letter from the module name identified in the reasoning.
+
+The fourth review passed 93 of 100. Six IFEval traces padded the response and one SWE-rebench trace probed repository metadata. The follow-up reviews every as-yet unseen IFEval and SWE-rebench row before the final disjoint draw. The private final revision excludes the eight confirmed defects in earlier blocks while preserving immutable prior revisions.
