@@ -58,15 +58,18 @@ TOOL_PROVIDERS: Mapping[str, ToolProvider] = MappingProxyType({FETCH_ACTION_INTE
 """Host tools every Shellbox harness serves, by action interface."""
 
 
-def shell_harness(name: str) -> ShellHarness:
+def shell_harness(name: str, *, extra_providers: Mapping[str, ToolProvider] | None = None) -> ShellHarness:
     """Restore the shell configuration encoded in a task's harness name."""
     if not name.startswith(_SHELLBOX_PREFIX):
         raise ValueError(f"Not a Shellbox harness: {name!r}")
     settings = ShellHarnessSettings.model_validate_json(name[len(_SHELLBOX_PREFIX) :])
+    tools: Mapping[str, ToolProvider] = (
+        TOOL_PROVIDERS if not extra_providers else MappingProxyType({**TOOL_PROVIDERS, **extra_providers})
+    )
     return ShellHarness(
         command_timeout=settings.command_timeout,
         shell_tool=settings.shell_tool,
-        tools=TOOL_PROVIDERS,
+        tools=tools,
     )
 
 

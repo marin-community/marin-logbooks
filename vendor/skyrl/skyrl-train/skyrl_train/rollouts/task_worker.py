@@ -60,9 +60,11 @@ from rolloutengine.models import (
 )
 from rolloutengine.engine import RolloutEngine
 from rolloutengine.harness.assistant_prefix import ASSISTANT_PREFIX_HARNESS, AssistantPrefixHarness
+from rolloutengine.harness.user_proxy import OpenAIUserModelConfig, UserModelFormat, UserProxyProvider
 from skyrl_gym.rollout_specs import is_shell_harness, shell_harness
 from marinskyrl.agent_harnesses import AgentHarnessSettings, TaskAgentHarnesses
-from marinskyrl.runtime_options import RemoteJudgeSettings, shellbox_configs
+from marinskyrl.runtime_options import RemoteJudgeSettings, UserProxySettings, shellbox_configs
+from taskcompendium.user_proxy import USER_PROXY_ACTION_INTERFACE
 from skyrl_train.config.utils import DATASET_ROLLOUT_OVERRIDES, generation_context_limit
 from skyrl_gym.task_factories import EpisodeFactory, episode_factories, episode_harnesses
 from skyrl_gym.task_records import fold_grades, skipped_grade
@@ -482,6 +484,7 @@ class TaskRolloutWorker:
         concurrent_training_machine_tasks: int | None = None,
         agents: TaskAgentHarnesses | None = None,
         judge_connection: JudgeConnection | None = None,
+        user_proxy: UserProxyProvider | None = None,
         task_health_export: str | None = None,
         archive: RolloutArchive | None = None,
         dataset_overrides: Mapping[str, Mapping[str, int | float]] | None = None,
@@ -489,6 +492,7 @@ class TaskRolloutWorker:
         self.trajectory_runner_cfg = trajectory_runner_cfg
         self.model_client = model_client
         self.judge_connection = judge_connection
+        self.user_proxy = user_proxy
         self.training_machines = machines
         self.evaluation_machines = machines if evaluation_machines is None else evaluation_machines
         self.activity = ResponseActivity(machine_limit=concurrent_training_machine_tasks, task_limit=concurrent_tasks)
@@ -548,7 +552,10 @@ class TaskRolloutWorker:
         if lowered.harness == ASSISTANT_PREFIX_HARNESS:
             harnesses[lowered.harness] = AssistantPrefixHarness()
         elif is_shell_harness(lowered.harness):
-            harnesses[lowered.harness] = shell_harness(lowered.harness)
+            extra_providers = (
+                {USER_PROXY_ACTION_INTERFACE: self.user_proxy} if self.user_proxy is not None else None
+            )
+            harnesses[lowered.harness] = shell_harness(lowered.harness, extra_providers=extra_providers)
         return harnesses
 
     async def _generate(
@@ -812,6 +819,11 @@ class TaskRolloutWorker:
             results = await asyncio.gather(*(context.close(timeout=timeout) for context in contexts), return_exceptions=True)
             failures.extend(result for result in results if isinstance(result, Exception))
         finally:
+            if self.user_proxy is not None:
+                try:
+                    await self.user_proxy.close()
+                except Exception as error:
+                    failures.append(error)
             if self.verifier_executor is not None:
                 self.verifier_executor.shutdown(wait=False, cancel_futures=True)
             if self.archive is not None:
@@ -878,6 +890,27 @@ class TaskRolloutWorkerSpec:
         if judge_config is not None:
             settings = RemoteJudgeSettings(**dict(judge_config))
             judge = JudgeConnection(settings.base_url, require_secret(settings.api_key_env))
+        user_proxy_config = task_sessions.get("user_proxy")
+        user_proxy = None
+        if user_proxy_config is not None:
+            raw_proxy = OmegaConf.to_container(user_proxy_config, resolve=True)
+            assert isinstance(raw_proxy, dict)
+            proxy_settings = UserProxySettings(**raw_proxy)
+            api_key = require_secret(proxy_settings.api_key_env) if proxy_settings.api_key_env else "unused"
+            user_proxy = UserProxyProvider.from_openai_config(
+                OpenAIUserModelConfig(
+                    base_url=proxy_settings.base_url,
+                    model=proxy_settings.model,
+                    api_key=api_key,
+                    format=UserModelFormat(proxy_settings.format),
+                    temperature=proxy_settings.temperature,
+                    top_p=proxy_settings.top_p,
+                    max_tokens=proxy_settings.max_tokens,
+                    timeout=proxy_settings.timeout,
+                    max_concurrency=proxy_settings.max_concurrency,
+                    extra_body=proxy_settings.extra_body or {},
+                )
+            )
         runner_config = self.config.generator
         if bool(runner_config.get("loop_judge", {}).get("enabled", False)) and judge is None:
             raise ValueError(
@@ -928,6 +961,7 @@ class TaskRolloutWorkerSpec:
             else max(1, machine_task_limit // shard.count),
             agents=agents,
             judge_connection=judge,
+            user_proxy=user_proxy,
             task_health_export=export_path if agents is not None else None,
             archive=RolloutArchive(export_path, str(runtime.attempt_id), runtime.get("run_id")),
             dataset_overrides=OmegaConf.select(self.config, DATASET_ROLLOUT_OVERRIDES, default={}),

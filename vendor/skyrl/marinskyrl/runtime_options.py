@@ -15,6 +15,20 @@ class RemoteJudgeSettings:
     api_key_env: str
 
 
+@dataclass(frozen=True)
+class UserProxySettings:
+    base_url: str
+    model: str
+    api_key_env: str | None = None
+    format: str = "roleplay_chat"
+    temperature: float = 0.7
+    top_p: float = 0.9
+    max_tokens: int = 256
+    timeout: float = 60.0
+    max_concurrency: int = 128
+    extra_body: Mapping[str, Any] | None = None
+
+
 def shellbox_configs(settings: Mapping[str, Any]) -> tuple[ShellboxConfig, ShellboxConfig]:
     """Return training and evaluation deployments, applying overrides to evaluation."""
     training, evaluation = shellbox_options(settings)
