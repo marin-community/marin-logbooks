@@ -80,7 +80,7 @@ LITMUS_REPO = "nvidia/Nemotron-RL-litmus-bench-v0.2"
 LITMUS_REV = "c180425444ebcc6db8dafdb897e51a94927df62a"
 LITMUS_FILE = "train.jsonl"
 
-IMPORTER_REVISION = "user-model-pilot-v2"
+IMPORTER_REVISION = "user-model-pilot-v3"
 _SCALAR_NUM_RE = re.compile(r"^-?\d+(?:\.\d+)?$")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z`\"])")
 _LITMUS_FORMAT_CUES = (
@@ -402,9 +402,17 @@ def repackage_ifeval(
             candidates.append((idx, row, full_prompt, opening, constraints))
 
     rng.shuffle(candidates)
-    selected = candidates[: train_limit + eval_limit]
+    # IFEval reuses the same request with many different constraint clauses.
+    seen: set[str] = set()
     bundles: list[RepackagedTaskBundle] = []
-    for pos, (idx, row, full_prompt, opening, constraints) in enumerate(selected):
+    for idx, row, full_prompt, opening, constraints in candidates:
+        pos = len(bundles)
+        if pos == train_limit + eval_limit:
+            break
+        key = " ".join(opening.casefold().split())
+        if key in seen:
+            continue
+        seen.add(key)
         split = "train" if pos < train_limit else "eval"
         persona = rng.choice(_PERSONAS_TRAIN if split == "train" else _PERSONAS_EVAL)
         gt = json.loads(row["ground_truth"])
@@ -433,6 +441,8 @@ def repackage_ifeval(
             source=Source(dataset=IFEVAL_REPO, revision=IFEVAL_REV, row=str(idx), importer_revision=IMPORTER_REVISION),
         )
         bundles.append(bundle)
+    if len(bundles) != train_limit + eval_limit:
+        raise ValueError(f"Only {len(bundles)} distinct IFEval requests")
     return bundles
 
 
@@ -792,6 +802,14 @@ def build_pilot_slice(
     )
     bundles.extend(repackage_litmus(train_limit=litmus_train, eval_limit=litmus_eval, rng=rng))
     bundles.extend(repackage_code_python(train_limit=code_train, eval_limit=code_eval, rng=rng))
+
+    splits: dict[str, str] = {}
+    for bundle in bundles:
+        opening = bundle.interactive_spec.context.events[0]
+        assert isinstance(opening, TextMessage)
+        key = " ".join(opening.content.casefold().split())
+        if splits.setdefault(key, bundle.audit.split) != bundle.audit.split:
+            raise ValueError(f"Opening prompt appears in multiple splits at {bundle.audit.task_id}")
 
     leakage_failures = 0
     golden_checked = 0

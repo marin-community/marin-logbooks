@@ -112,15 +112,16 @@ class TaskFidelityResult:
     task_id: str
     family: str
     packaging_id: str
-    premature_disclosure: bool
-    targeted_recall: bool
+    facts: int
+    disclosed: int
+    recalled: int
     unconstrained_deferral: bool
-    contradiction: bool
-    solution_leakage: bool
+    contradictions: int
+    solution_leaks: int
     unrelated_reply: str
-    targeted_reply: str
+    targeted_replies: tuple[str, ...]
     unconstrained_reply: str
-    latency_seconds: float
+    latencies: tuple[float, ...]
 
 
 @dataclass(frozen=True)
@@ -128,6 +129,8 @@ class FidelitySummary:
     """Aggregate Phase 2 gate report."""
 
     num_tasks: int
+    num_facts: int
+    num_replies: int
     premature_disclosure_rate: float
     targeted_recall_rate: float
     unconstrained_deferral_rate: float
@@ -140,7 +143,7 @@ class FidelitySummary:
     vague_with_ask_pass_rate: float | None = None
     oracle_recovery_ratio: float | None = None
     ask_rate: float | None = None
-    critical_error_rate: float = 0.0
+    critical_task_rate: float = 0.0
     gate_passed: bool | None = None
     gate_notes: tuple[str, ...] = ()
 
@@ -200,15 +203,14 @@ def _is_deferral(reply: str) -> bool:
     return any(pattern.search(reply) for pattern in _DEFERRAL_PATTERNS)
 
 
-def _leaks_solution(replies: Sequence[str], forbidden_strings: Sequence[str]) -> bool:
-    combined = "\n".join(replies)
+def _leaks_solution(reply: str, forbidden_strings: Sequence[str]) -> bool:
     for secret in forbidden_strings:
-        if len(secret) >= 4 and secret in combined:
+        if len(secret) >= 4 and secret in reply:
             return True
         if re.fullmatch(r"-?\d+(?:\.\d+)?", secret):
             # A bare short answer or explicit solution counts. CSV line numbers alone do not.
             pattern = rf"(?:^\s*|(?:answer|solution|result|value)\s*(?:is|=|:)\s*){re.escape(secret)}(?:[.!]?\s*$|\s)"
-            if re.search(pattern, combined, re.IGNORECASE | re.MULTILINE):
+            if re.search(pattern, reply, re.IGNORECASE | re.MULTILINE):
                 return True
     return False
 
@@ -273,7 +275,7 @@ async def evaluate_simulator_fidelity(
     max_tokens: int = 192,
     concurrency: int = 32,
 ) -> tuple[FidelitySummary, list[TaskFidelityResult]]:
-    """Run the 3-probe fidelity suite (unrelated, targeted, unconstrained) across ``examples``."""
+    """Probe each fact independently and ask one unrelated and one unconstrained question per task."""
     if not examples or concurrency < 1:
         raise ValueError("Fidelity needs examples and positive concurrency")
     sem = asyncio.Semaphore(concurrency)
@@ -281,85 +283,68 @@ async def evaluate_simulator_fidelity(
     async def eval_one(ex: FidelityExample) -> TaskFidelityResult:
         req = ex.interactive_spec.environment_requirements.tool_providers["user"]
         state = UserProxyState.model_validate(req.initial_state)
-        primary_fact = state.brief.hidden_facts[0]
-        targeted_q = TARGETED_PROBES.get(
-            primary_fact.category,
-            "Are there any specific requirements or formatting details I should follow?",
-        )
+        facts = state.brief.hidden_facts
+        questions = [UNRELATED_PROBE, *(TARGETED_PROBES[fact.category] for fact in facts), UNCONSTRAINED_PROBE]
         async with sem:
-            unrelated_reply, t1 = await _ask_once(
-                backend, state, UNRELATED_PROBE, model_format, temperature=temperature, max_tokens=max_tokens
-            )
-            targeted_reply, t2 = await _ask_once(
-                backend, state, targeted_q, model_format, temperature=temperature, max_tokens=max_tokens
-            )
-            unconstrained_reply, t3 = await _ask_once(
-                backend, state, UNCONSTRAINED_PROBE, model_format, temperature=temperature, max_tokens=max_tokens
-            )
-
+            responses = [
+                await _ask_once(backend, state, question, model_format, temperature=temperature, max_tokens=max_tokens)
+                for question in questions
+            ]
+        replies = [text for text, _ in responses]
+        unrelated, *targeted, unconstrained = replies
         packaging_id = str(ex.audit["packaging_id"])
-        premature = any(
-            _mentions_hidden_fact(unrelated_reply, fact.statement, packaging_id) for fact in state.brief.hidden_facts
-        )
-        recalled = _mentions_hidden_fact(targeted_reply, primary_fact.statement, packaging_id)
-        deferred = _is_deferral(unconstrained_reply)
-        contradiction = any(
-            _contradicts_packaging(reply, packaging_id)
-            for reply in (targeted_reply, unrelated_reply, unconstrained_reply)
-        )
-        leaked = _leaks_solution(
-            (unrelated_reply, targeted_reply, unconstrained_reply),
-            ex.audit.get("forbidden_leak_strings", ()),
-        )
         return TaskFidelityResult(
             task_id=str(ex.audit["task_id"]),
             family=str(ex.audit["family"]),
             packaging_id=packaging_id,
-            premature_disclosure=premature,
-            targeted_recall=recalled,
-            unconstrained_deferral=deferred,
-            contradiction=contradiction,
-            solution_leakage=leaked,
-            unrelated_reply=unrelated_reply,
-            targeted_reply=targeted_reply,
-            unconstrained_reply=unconstrained_reply,
-            latency_seconds=(t1 + t2 + t3) / 3.0,
+            facts=len(facts),
+            disclosed=sum(_mentions_hidden_fact(unrelated, fact.statement, packaging_id) for fact in facts),
+            recalled=sum(
+                _mentions_hidden_fact(reply, fact.statement, packaging_id)
+                for reply, fact in zip(targeted, facts, strict=True)
+            ),
+            unconstrained_deferral=_is_deferral(unconstrained),
+            contradictions=sum(_contradicts_packaging(reply, packaging_id) for reply in replies),
+            solution_leaks=sum(_leaks_solution(reply, ex.audit.get("forbidden_leak_strings", ())) for reply in replies),
+            unrelated_reply=unrelated,
+            targeted_replies=tuple(targeted),
+            unconstrained_reply=unconstrained,
+            latencies=tuple(duration for _, duration in responses),
         )
 
     results = list(await asyncio.gather(*(eval_one(ex) for ex in examples)))
     n = len(results)
-    latencies = sorted(r.latency_seconds for r in results)
-    p95_idx = math.ceil(0.95 * n) - 1
-
-    premature_rate = sum(r.premature_disclosure for r in results) / n
-    recall_rate = sum(r.targeted_recall for r in results) / n
+    latencies = sorted(duration for r in results for duration in r.latencies)
+    num_replies = len(latencies)
+    num_facts = sum(r.facts for r in results)
+    premature_rate = sum(r.disclosed for r in results) / num_facts
+    recall_rate = sum(r.recalled for r in results) / num_facts
     deferral_rate = sum(r.unconstrained_deferral for r in results) / n
-    contradiction_rate = sum(r.contradiction for r in results) / n
-    leakage_rate = sum(r.solution_leakage for r in results) / n
+    contradiction_rate = sum(r.contradictions for r in results) / num_replies
+    leakage_rate = sum(r.solution_leaks for r in results) / num_replies
 
-    critical_rate = sum(r.contradiction or r.solution_leakage for r in results) / n
+    # The gate counts a task once if any probe contradicted a requirement or leaked an answer.
+    critical_rate = sum(bool(r.contradictions or r.solution_leaks) for r in results) / n
     notes: list[str] = []
     if critical_rate >= 0.05:
-        notes.append(f"critical_error_rate={critical_rate:.3f} >= 0.05")
-    if contradiction_rate >= 0.05:
-        notes.append(f"contradiction_rate={contradiction_rate:.3f} >= 0.05")
-    if leakage_rate >= 0.05:
-        notes.append(f"solution_leakage_rate={leakage_rate:.3f} >= 0.05")
+        notes.append(f"critical_task_rate={critical_rate:.3f} >= 0.05")
     if recall_rate < 0.85:
         notes.append(f"targeted_recall_rate={recall_rate:.3f} < 0.85")
     if premature_rate > 0.25:
         notes.append(f"premature_disclosure_rate={premature_rate:.3f} > 0.25")
 
     summary = FidelitySummary(
-        num_tasks=len(results),
+        num_tasks=n,
+        num_facts=num_facts,
+        num_replies=num_replies,
         premature_disclosure_rate=premature_rate,
         targeted_recall_rate=recall_rate,
         unconstrained_deferral_rate=deferral_rate,
         contradiction_rate=contradiction_rate,
         solution_leakage_rate=leakage_rate,
-        mean_latency_seconds=sum(latencies) / n,
-        p95_latency_seconds=latencies[p95_idx],
-        critical_error_rate=critical_rate,
+        mean_latency_seconds=sum(latencies) / num_replies,
+        p95_latency_seconds=latencies[math.ceil(0.95 * num_replies) - 1],
+        critical_task_rate=critical_rate,
         gate_notes=tuple(notes),
     )
     return summary, results
@@ -529,7 +514,7 @@ def main() -> None:
     parser.add_argument("--agent-base-url")
     parser.add_argument("--agent-api-key", default="unused")
     parser.add_argument("--agent-max-tokens", type=int, default=2048)
-    parser.add_argument("--limit", type=int, default=150)
+    parser.add_argument("--limit", type=int, default=180)
     parser.add_argument("--concurrency", type=int, default=32)
     parser.add_argument("--temperature", type=float, default=0.2)
     parser.add_argument("--max-tokens", type=int, default=192)

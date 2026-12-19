@@ -115,7 +115,8 @@ async def run_archetype_audit(pilot_dir: Path, *, limit: int = 40) -> dict[str, 
     assert report["leaky"]["gate_notes"]
     assert report["leaky"]["premature_disclosure_rate"] >= 0.95
     assert report["contradictory"]["gate_notes"]
-    assert report["contradictory"]["contradiction_rate"] >= 0.95
+    assert report["contradictory"]["contradiction_rate"] == 2 / 3
+    assert report["contradictory"]["critical_task_rate"] == 1
     assert report["solution_leaker"]["gate_notes"]
     assert report["solution_leaker"]["solution_leakage_rate"] >= 0.95
     return report
