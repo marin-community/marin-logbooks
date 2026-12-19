@@ -596,3 +596,64 @@ per burst. Native checked the policy ID, version and raw score mode and
 verified a route at every causal predictor. The seven-day output archive
 has SHA-256 `4700cb0ca84956dce4f101c6eca494e7e763182e13873d4c29a0902cb96af097`.
 This small panel is separate from the 32-group training workload.
+
+### December 19, 2026 UTC. FIFO flips the H100 ranking again
+
+Native took 7.51% less time with matched FIFO admission. This was the
+first matched pair where native finished first. With historical service
+times available, compiled vLLM still gave the fastest overall result.
+These are single pairs on different hosts, with vLLM first in FIFO and
+native first with timing hints. Repeat with reversed order on the same
+machine before using the gap as an estimate of the scheduler effect.
+
+| Admission | Backend | Seconds | Output tokens/s | Mean requests outstanding | Final 10% of turns, seconds |
+| --- | --- | ---: | ---: | ---: | ---: |
+| FIFO | Native | 714.053 | 2,144.47 | 32.06 | 223.06 |
+| FIFO | Compiled vLLM | 772.073 | 1,983.31 | 32.13 | 249.65 |
+| Historical timing | Native | 590.740 | 2,592.11 | 39.53 | 60.29 |
+| Historical timing | Compiled vLLM | 502.889 | 3,044.93 | 39.76 | 45.28 |
+
+The first 2,577 completed turns left 287 turns to run. Those final turns
+accounted for 19.5% and 19.7% of output tokens with FIFO, versus 5.4%
+and 5.5% with the historical order. The FIFO pair reached 56 and 58
+outstanding requests. The two windows still had the same 20-tree limit
+and admitted the same ordered roots in each arm. Mean requests outstanding
+is the sum of request durations divided by makespan.
+
+The matched FIFO command and [revision e25cac2250](https://github.com/marin-community/marin-logbooks/commit/e25cac225025740a0e8a3100f9ef87d3f40d7a28)
+are recorded with the first matched pair above. Both arms passed the
+same cohort, dependency and routing audit without a timing sidecar.
+The seven-day output archive has SHA-256
+`867231cf8b530a28526a896c87b3ff81ca41478c7c1e9bda03025f47a22c32dd`.
+
+### December 19, 2026 UTC. Sixty-four GB200 GPUs in one NVL72 domain
+
+Compiled vLLM finished the fixed replay 64.0 seconds ahead of native.
+Native finished the first half in 51.61 seconds versus 66.48 for vLLM.
+By 90% of requests, vLLM led by 16 seconds. The last 287 requests
+carried 24.3% of output tokens on both arms.
+
+| Backend | Seconds | Output tokens/s | Output tokens/s/GPU | Mean requests outstanding | Speedup over eight GPUs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 16 native EP4 | 289.389 | 5,291.36 | 82.68 | 56.79 | 1.93× |
+| 16 compiled vLLM DP4 | 225.394 | 6,793.72 | 106.15 | 67.61 | 1.86× |
+
+Each tray received eight trees, leaving the 20-tree admission window
+partly empty. The frozen 128-tree workload measures latency at fixed
+work. To measure saturation, freeze the separate larger cohort described
+in the rack procedure and run both backends against that new digest.
+The servers ran independently on each tray. No single model spanned
+all 64 GPUs.
+
+Use [revision c5df4b0161](https://github.com/marin-community/marin-logbooks/commit/c5df4b016141f878dc074e4cfad485098c19d4f1)
+with the two-tray command above, changing the replica and audit tray
+counts to 16. Retain the 16 copies, concurrency 128, historical timing
+hints and vLLM-first order. All 16 tasks succeeded on their first attempt.
+The leader's seven-day archive has SHA-256
+`8579a2c2cbd51ea8d291c3211d2a87d56d35cb1b7194ac027f155c9112564dff`.
+The independent audit confirmed the same ordered 16 distinct hosts,
+healthy NVLink domain and clique, 128 peak requests, eight trace trees
+per tray, matching admissions and rank hints, frozen request membership,
+dependencies and output budgets. Each arm completed 2,864 turns and
+1,531,264 output tokens. The vLLM workers logged shutdown errors after
+completing the workload. No request failed in either arm.
