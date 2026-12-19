@@ -134,3 +134,5 @@ The regional re-sweep reviewed 703 saved IFEval candidates. The active Block 1 m
 ## December 19 — Final partial block
 
 The last original sandbox wave finished. Block 3 froze at 717 rows under the existing three-per-task cap and full-credit, exact-prefix, replay, and quality checks. Its archive screen excluded two additional CalibForge candidates. The final archive operation binds a clean independent review to the exact sample and frozen membership, verifies the private repository revision, and reads back the row counts for all three blocks.
+
+The first final review passed 93 of 100. The final bank stays held while the collector excludes independently confirmed defects and revalidates all candidate rows. The follow-up screen checks recursive root searches, parent scans, Git history and configuration probes, numbered keyword sentences, duplicate paragraphs, letter stuffing, and emphasis filler. A fresh sample excludes previously reviewed rollout IDs. The inference pool was freed after all original candidates had dispositions and the shared math-TIR run was complete.
