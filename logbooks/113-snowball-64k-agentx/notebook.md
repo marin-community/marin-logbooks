@@ -6,7 +6,7 @@ related_issues: []
 research_branch: "codex/113-snowball-64k-agentx"
 marin_base_revision: "88f5e2579d0651ce268cf8762497ec502aa38af6"
 archive_template_revision: "a4ac990ec8f0be4cb6174c843c4643c1df1987e8"
-status: complete
+status: active
 ---
 
 # Frozen Snowball 64K AgentX serving replay
@@ -446,3 +446,34 @@ only eight trace trees, below the 20-tree cap. A separate saturation run
 with 64 copies and concurrency 512 provides 32 trees per tray. Freeze
 and record that cohort's digest before measuring it. Compare saturation
 results only against controls using that same larger workload.
+
+### December 19, 2026 UTC. Restore the cohort and stage regional weights
+
+The [GPU port](https://github.com/marin-community/marin-logbooks/commit/b73475b658ab0e3f4672b8bd889f63316855f957)
+includes the same Levanter and Haliax sources as the three-commit serving
+stack on Marin `27aef8fe57`. The CPU replay and both GPU launches reconstructed
+the cohort digest above. The single-host runs use these commands with the
+same archive and prior cost sidecar. Each pair uses a separate output directory.
+
+```bash
+bash "$cohort/launch_h100_cohort.sh" "$weights" "$archive" 16 128 \
+  --accelerator h100 --routing striped --active-traces-per-replica 20 \
+  --matched-scheduling --trace-cost-hints "$hints"
+bash "$cohort/launch_h100_cohort.sh" "$weights" "$archive" 16 128 \
+  --accelerator h100 --routing striped --active-traces-per-replica 20 \
+  --arms vllm-first --trace-cost-hints "$hints"
+bash "$cohort/launch_h100_cohort.sh" "$regional_weights" "$archive" 16 128 \
+  --accelerator gb200 --routing striped --active-traces-per-replica 20 \
+  --matched-scheduling --trace-cost-hints "$hints"
+```
+
+The H100 runs use eight GPUs per host in Reno. The single GB200 tray
+uses four GPUs in US East. The regional manifest's 39 shard sizes and
+SHA-256 digests agree with the pinned Hugging Face revision, totaling
+134,157,838,824 bytes. The initial tray spent about 5.5 minutes copying
+the snapshot serially. For the multi-tray pairs, stage eight files at a
+time on each host and verify each downloaded file, including the tokenizer
+and index, before starting a server. The manifest identity is
+`sha256:0df959ace8e8ed556302a8a1e4f212f7d49fe39765a9b1834a7873cf09754003`.
+A local test replaced one shard with different bytes of the same length
+and verified that staging rejected the replacement.

@@ -70,6 +70,8 @@ for attempt in range(3):
         print(f"Hugging Face rate limited checkpoint staging. Retrying in {delay}s.", file=sys.stderr, flush=True)
         time.sleep(delay)
 PYTHON
+elif [[ "$weights_uri" == s3://* && " $* " == *" --nvlink-rack "* ]]; then
+    PYTHONPATH="$PWD/vendor/skyrl" uv run --no-sync python "$cohort_dir/stage_snowball.py" "$weights_uri" "$stage/weights"
 else
     uv run --no-sync fsutil cp -r "$weights_uri" "$stage/weights"
 fi
