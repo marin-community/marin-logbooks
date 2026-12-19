@@ -190,7 +190,9 @@ def _code_from_reply(text: str) -> str:
     return match.group(1).strip() if match else text.strip()
 
 
-async def _sql_optim_rollout(chat: ChatModel, base_url: str, episodes: int, seed: int = 0) -> list[dict]:
+async def _sql_optim_rollout(
+    chat: ChatModel, base_url: str, episodes: int, seed: int = 0, max_tokens: int = 8192
+) -> list[dict]:
     from sql_optim_env import SQLOptimAction, SQLOptimEnv
 
     task_ids = [
@@ -603,7 +605,7 @@ async def _run(
         scenario = json.loads((Path(__file__).parent / "calendar_scenario.json").read_text())
         records = await _calendar_rollout(chat, env_url, episodes, scenario)
     elif env_name == "sql_optim_env":
-        records = await _sql_optim_rollout(chat, env_url, episodes, seed=seed)
+        records = await _sql_optim_rollout(chat, env_url, episodes, seed=seed, max_tokens=max_tokens)
     elif env_name == "kernrl":
         records = await _kernrl_rollout(
             chat, env_url, episodes, (1, 2), seed=seed, max_turns=max_turns or 4, max_tokens=max_tokens
