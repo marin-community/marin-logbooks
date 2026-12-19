@@ -11,14 +11,16 @@ import argparse
 import collections
 import hashlib
 import json
+import multiprocessing
 import os
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from rigging.filesystem.buckets import filesystem_for
 
@@ -94,6 +96,38 @@ class PreloadedRepoProvider:
         return self._repos.get((repo_id, language))
 
 
+def _read_one_shard_worker(
+    shard_path: str,
+    wanted_pairs: list[tuple[int, str]],
+    license_policy_val: str,
+) -> dict[tuple[int, str], ParsedRepo]:
+    policy = LicensePolicy(license_policy_val)
+    wanted_by_rid: dict[int, set[str]] = collections.defaultdict(set)
+    for rid, lang in wanted_pairs:
+        wanted_by_rid[rid].add(lang)
+    wanted_arr = pa.array(list(wanted_by_rid.keys()), type=pa.int64())
+
+    local_fs, _ = filesystem_for("s3://" + shard_path)
+    out: dict[tuple[int, str], ParsedRepo] = {}
+    with local_fs.open(shard_path, "rb") as fh:
+        pf = pq.ParquetFile(fh)
+        for batch in pf.iter_batches(
+            batch_size=512,
+            columns=["repo_id", "repo_path", "commit_id", "files"],
+        ):
+            mask = pc.is_in(batch.column("repo_id"), value_set=wanted_arr)
+            if not pc.any(mask).as_py():
+                continue
+            filtered = batch.filter(mask)
+            for row in filtered.to_pylist():
+                rid = int(row.get("repo_id") or 0)
+                for lang in wanted_by_rid.get(rid, ()):
+                    parsed = build_parsed_repo(row, lang, license_policy=policy)
+                    if parsed is not None:
+                        out[(rid, lang)] = parsed
+    return out
+
+
 def _prefetch_shards(
     raw_url: str,
     shard_to_wanted: dict[int, list[tuple[int, str]]],
@@ -106,34 +140,18 @@ def _prefetch_shards(
         [e["name"] for e in fs.ls(data_dir, detail=True) if e["name"].endswith(".parquet")]
     )
 
-    def _read_one(shard_idx: int, wanted_pairs: list[tuple[int, str]]) -> dict[tuple[int, str], ParsedRepo]:
-        if shard_idx >= len(shard_paths):
-            return {}
-        wanted_by_rid: dict[int, set[str]] = collections.defaultdict(set)
-        for rid, lang in wanted_pairs:
-            wanted_by_rid[rid].add(lang)
-        local_fs, _ = filesystem_for("s3://" + shard_paths[shard_idx])
-        out: dict[tuple[int, str], ParsedRepo] = {}
-        with local_fs.open(shard_paths[shard_idx], "rb") as fh:
-            pf = pq.ParquetFile(fh)
-            for batch in pf.iter_batches(batch_size=256):
-                for row in batch.to_pylist():
-                    rid = int(row.get("repo_id") or 0)
-                    langs = wanted_by_rid.get(rid)
-                    if not langs:
-                        continue
-                    for lang in langs:
-                        parsed = build_parsed_repo(row, lang, license_policy=license_policy)
-                        if parsed is not None:
-                            out[(rid, lang)] = parsed
-        return out
-
     t0 = time.time()
     repos: dict[tuple[int, str], ParsedRepo] = {}
-    items = list(shard_to_wanted.items())
-    print(f"Prefetching {len(items)} shards in parallel (workers={max_workers})...", flush=True)
-    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        futs = {pool.submit(_read_one, sh, pairs): sh for sh, pairs in items}
+    items = [(sh, shard_paths[sh], pairs) for sh, pairs in shard_to_wanted.items() if sh < len(shard_paths)]
+    print(f"Prefetching {len(items)} shards in parallel (ProcessPool spawn workers={max_workers})...", flush=True)
+    with ProcessPoolExecutor(
+        max_workers=max_workers,
+        mp_context=multiprocessing.get_context("spawn"),
+    ) as pool:
+        futs = {
+            pool.submit(_read_one_shard_worker, sp, pairs, license_policy.value): sh
+            for sh, sp, pairs in items
+        }
         done = 0
         for fut in as_completed(futs):
             repos.update(fut.result())
@@ -260,33 +278,45 @@ def main() -> None:
         seeds[lang].sort(key=lambda x: x[0], reverse=True)
         print(f"Found {len(seeds[lang])} {policy.value} {lang} seed repos with >=1 cross-repo dep", flush=True)
 
-    # 3. Select a compact, high-yield working set of shards (~250 shards total) to prefetch in parallel:
-    #    - Top 150 most-imported upstream libraries per language
-    #    - Top 250 diverse high-score seed repos per language whose deps overlap those libraries
+    # 3. Select a compact, high-yield working set of shards (~180 shards total) to prefetch in parallel:
+    #    - Top 100 most-imported upstream libraries per language
+    #    - Seeds colocated in already-selected shards FIRST, plus top high-score seeds up to shard cap
     shard_to_wanted: dict[int, list[tuple[int, str]]] = collections.defaultdict(list)
     selected_seeds: dict[str, list[int]] = {"Python": [], "Go": []}
 
     for lang in ("Python", "Go"):
-        hot_deps = {rid for rid, _ in dep_popularity[lang].most_common(150)}
+        hot_deps = {rid for rid, _ in dep_popularity[lang].most_common(100)}
         for rid in hot_deps:
             sh = repo_to_shard.get(rid)
             if sh is not None:
                 shard_to_wanted[sh].append((rid, lang))
 
-        picked = 0
+    # First pass: grab high-score seeds whose shard is ALREADY in shard_to_wanted (zero extra shard reads!)
+    # Second pass: add up to 40 extra dense shards for seeds if needed
+    for lang in ("Python", "Go"):
+        hot_deps = {rid for rid, _ in dep_popularity[lang].most_common(100)}
+        chosen_set: set[int] = set()
         for _, rid, sh, targets in seeds[lang]:
-            if picked >= 300:
+            if len(selected_seeds[lang]) >= 500:
                 break
-            if any(t in hot_deps for t in targets):
+            if sh in shard_to_wanted and any(t in hot_deps for t in targets):
                 selected_seeds[lang].append(rid)
+                chosen_set.add(rid)
                 shard_to_wanted[sh].append((rid, lang))
-                # Also fetch up to 3 direct deps per seed if within shard budget
-                for t in targets[:3]:
-                    if len(shard_to_wanted) < 420:
-                        t_sh = repo_to_shard.get(t)
-                        if t_sh is not None:
-                            shard_to_wanted[t_sh].append((t, lang))
-                picked += 1
+
+        # Top up with highest-star seeds across a bounded number of extra shards
+        extra_shards = 0
+        for _, rid, sh, targets in seeds[lang]:
+            if len(selected_seeds[lang]) >= 500 or extra_shards >= 40:
+                break
+            if rid in chosen_set or not any(t in hot_deps for t in targets):
+                continue
+            if sh not in shard_to_wanted:
+                extra_shards += 1
+            selected_seeds[lang].append(rid)
+            chosen_set.add(rid)
+            shard_to_wanted[sh].append((rid, lang))
+
         print(
             f"[{lang}] selected {len(selected_seeds[lang])} seeds + {len(hot_deps)} hot deps "
             f"(cumulative shards={len(shard_to_wanted)})",
