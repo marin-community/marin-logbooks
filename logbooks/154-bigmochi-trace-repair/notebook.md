@@ -106,3 +106,9 @@ The updated screen derives normalized phrases from the original, revised, and ac
 The regional sweep screened 767 saved sandbox candidates and quarantined 234 (139 SWE-rebench and 95 TaskForge). Corrected SWE-rebench acceptance is 14 of 430 before reruns. Block 2 replaced 109 rows from screened reserves and has 1,000 rows under independent-review hold. There was no frozen Block 3 bank. A matched silent-guidance pilot and four targeted reruns use the existing 64-H100 allocation.
 
 The fresh sample sent for review contains 100 traces, including all 14 surviving SWE-rebench repairs. Both direct and ordered block collection enforce the independent-review hold.
+
+## December 18 — SWE-rebench harness-only pilot
+
+The rebuilt Block 2 sample passed 90 of 100. Eight of the 14 SWE-rebench traces and one of the two TaskForge traces included meta-commentary about the workspace instructions. One IFEval answer used a numbered keyword list as padding. All 43 sampled sandbox traces passed the shell-probing check.
+
+The SWE-rebench and TaskForge continuation requests now use the recorded conversation without added workspace or secrecy prose. The harness denies prohibited commands before execution and returns a normal shell error. Repeated denials stop the candidate, and any denied probe excludes the trace from acceptance. The acceptance screen also checks for meta-commentary about hidden instructions and for numbered keyword lists in IFEval. The same eight SWE-rebench tasks run on the existing 1214 endpoint. Wider deployment waits for the independent pilot review. Block 2 remains held for a fresh review.
