@@ -53,6 +53,21 @@ class PairedResult:
     with_ask: Attempt
 
 
+async def grade_attempt(engine: RolloutEngine, task: TaskSpec, agent: Model) -> Attempt:
+    spec = TaskRolloutSpec(
+        task=task, harness="shell", task_machine=None, verifier_machine=None, limits=LIMITS, trace=TraceMode.MESSAGES
+    )
+    result = await engine.run_task(spec, agent)
+    grade = result.grade
+    if grade.status not in (Outcome.GRADED, Outcome.SUBMISSION_FAILURE):
+        raise RuntimeError(f"{task.id} had no usable grade ({grade.status}): {grade.error}")
+    messages = tuple(result.rollout.conversations[-1].messages)
+    questions = sum(
+        call["function"]["name"] == ASK_USER_TOOL.name for message in messages for call in message.get("tool_calls", ())
+    )
+    return Attempt(grade.status == Outcome.GRADED and grade.reward == 1.0, questions, messages)
+
+
 async def run_paired_rollouts(
     examples: Sequence[FidelityExample], agent: Model, provider: UserProxyProvider, *, concurrency: int
 ) -> list[PairedResult]:
@@ -61,29 +76,18 @@ async def run_paired_rollouts(
     engine = RolloutEngine(ShellboxContext(), {"shell": harness})
     sem = asyncio.Semaphore(concurrency)
 
-    async def attempt(task: TaskSpec) -> Attempt:
-        spec = TaskRolloutSpec(
-            task=task, harness="shell", task_machine=None, verifier_machine=None, limits=LIMITS, trace=TraceMode.MESSAGES
-        )
-        async with sem:
-            result = await engine.run_task(spec, agent)
-        grade = result.grade
-        if grade.status not in (Outcome.GRADED, Outcome.SUBMISSION_FAILURE):
-            raise RuntimeError(f"{task.id} had no usable grade ({grade.status}): {grade.error}")
-        messages = tuple(result.rollout.conversations[-1].messages)
-        questions = sum(
-            call["function"]["name"] == ASK_USER_TOOL.name
-            for message in messages
-            for call in message.get("tool_calls", ())
-        )
-        return Attempt(grade.status == Outcome.GRADED and grade.reward == 1.0, questions, messages)
-
     async def run_one(ex: FidelityExample) -> PairedResult:
         full, interactive = ex.full_spec, ex.interactive_spec
         if full.grader != interactive.grader or full.resources != interactive.resources:
             raise ValueError(f"Unmatched graders for {full.id}")
         # Reuse the full control's tool-free environment with just the visible prompt changed.
         vague = full.model_copy(update={"id": ex.audit["task_id"] + ":no_ask", "context": interactive.context})
-        return PairedResult(ex.audit["task_id"], await attempt(full), await attempt(vague), await attempt(interactive))
+        async with sem:
+            return PairedResult(
+                ex.audit["task_id"],
+                await grade_attempt(engine, full, agent),
+                await grade_attempt(engine, vague, agent),
+                await grade_attempt(engine, interactive, agent),
+            )
 
     return list(await asyncio.gather(*(run_one(ex) for ex in examples)))

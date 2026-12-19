@@ -22,6 +22,7 @@ from fidelity_eval import (
     evaluate_simulator_fidelity,
     load_pilot_examples,
 )
+from oracle_control import run_control
 from paired_rollouts import FidelityExample, run_paired_rollouts
 from rolloutengine.harness.user_proxy import UserModelFormat, UserModelRequest, UserModelResponse, UserProxyProvider
 from rolloutengine.models import ModelRequest, ModelTurn, TokenUsage
@@ -165,6 +166,14 @@ def test_paired_rollouts_recover_format_only_through_the_tool():
     summary = compute_voi_summary(fidelity, probes, trials)
     assert (summary.full_spec_pass_rate, summary.vague_no_ask_pass_rate, summary.vague_with_ask_pass_rate) == (1, 0, 1)
     assert summary.ask_rate == 1 and summary.oracle_recovery_ratio == 1
+
+    async def never_asks(request: ModelRequest) -> ModelTurn:
+        last = request.messages[-1]
+        answer = "<result>12</result>" if last["role"] == "tool" and "XML" in last["content"] else "12"
+        return ModelTurn({"role": "assistant", "content": answer}, (), (), None, "stop", usage=TokenUsage(10, 5))
+
+    control = asyncio.run(run_control(example, never_asks))
+    assert not control.voluntary.passed and control.forced.passed
     assert fidelity.gate_passed is None
     assert summary.gate_passed is False  # One triple cannot clear the pilot gate.
 
