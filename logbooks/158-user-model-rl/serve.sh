@@ -27,5 +27,12 @@ case "$1" in
             --vllm-arg=--revision=ce576a239996496f13d100df0d987ae6a30f5629 \
             --description 'Measure flipped UserLM fidelity on held-out clarification tasks' "${@:2}"
         ;;
-    *) echo "Usage: $0 {qwen|flipped} [--dry-run]" >&2; exit 2 ;;
+    adapted)
+        uv run marin-serve iris s3://marin-us-east-08a/marin/models/user-model-158/user158-adapt-cb8b57/merged \
+            "${common[@]}" --name user158-flipped-cb8b57 --gpu H100x1 --tensor-parallel-size 1 \
+            --cpu 8 --memory 64g --disk 100g --served-model-name user158-adapted \
+            --tokenizer microsoft/UserLM-8b@ce576a239996496f13d100df0d987ae6a30f5629 \
+            --description 'Measure user-only SFT and DPO on matched clarification tasks' "${@:2}"
+        ;;
+    *) echo "Usage: $0 {qwen|flipped|adapted} [--dry-run]" >&2; exit 2 ;;
 esac
