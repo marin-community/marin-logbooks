@@ -11,7 +11,7 @@ TP8 replicas on `cw-rno2a`.
 
 import argparse
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from fray.iris_backend import convert_constraints, convert_environment, convert_resources
@@ -237,12 +237,17 @@ def main() -> None:
     parser.add_argument("--endpoint", default=None)
     parser.add_argument("--name", default=None)
     parser.add_argument("--host-memory", default=None)
+    parser.add_argument("--broker", action="store_true", help="Force a broker even for one instance")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     spec = SPECS[args.model]()
     endpoint = args.endpoint or f"/serve/{spec.name}-phase2"
     name = args.name or f"{spec.name}-phase2"
     service = _service(spec, args.instances, endpoint, args.host_memory)
+    if args.broker:
+        from marin.inference.config import BrokerConfig
+
+        service = replace(service, broker=BrokerConfig())
     summary = {
         "model": spec.name,
         "api_model": spec.api_model,
