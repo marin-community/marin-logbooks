@@ -149,3 +149,25 @@ status: active
 - Remaining uncertainty: store rebuild decision; cross-repo license policy; whether
   `PleIAs/English-PD` survives deduplication against `common_corpus/english`; whether a synthetic
   MRCR-style generator transfers to the real MRCR distribution.
+
+### 2026-12-19 23:05 UTC - Mix proposal drafted
+
+- Question or hypothesis and reason for trying it: turn the three surveys and the supply
+  measurement into a concrete recipe with shares, curriculum, budgets, decontamination and an
+  evaluation plan.
+- Published source revision: this commit.
+- Command or material configuration: no compute; synthesis of the entries above.
+- External inputs and artifact references: `hf-natural-long-survey.md`,
+  `synthetic-long-instructions.md`, `eval-and-decon-audit.md`, issue #162 status, and the #161
+  lane's schema/license report.
+- Result, including failure or restart: `mix-proposal.md` proposes 55% natural long documents,
+  15% cross-repo contexts, 15% synthetic long instructions and 15% short-data replay, over a
+  32k/64k/128k/256k curriculum at 25/30/30/15 of the LCE budget, with 100B/200B/500B options and
+  a 100B small-model diagnostic first. It lists five decisions for the user (store rebuild,
+  cross-repo licensing, budget, languages, eval prerequisites).
+- Evidence: `mix-proposal.md` in this directory.
+- Interpretation and limitations: the shares depend on the #161 census, which is still running, and
+  on the user's licensing decision. The proposal explicitly refuses to claim any gain above 64k
+  until the MRCR protocol window is extended.
+- Decision and next action: send the coordinator a summary and post a milestone comment; hold all
+  builds pending approval.
