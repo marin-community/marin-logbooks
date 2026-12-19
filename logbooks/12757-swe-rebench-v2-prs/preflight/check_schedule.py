@@ -9,7 +9,7 @@ from pathlib import Path
 
 from common import RESERVE, ROOT, save
 from native import diagnose
-from queue_plan import digest
+from queue_plan import FAILED_KEY, HELD_IMAGE, REMAINING_IMAGES, digest, hold_image
 from schedule import Schedule
 
 
@@ -78,14 +78,26 @@ def run():
         r.update(status="isolation_error", phase="open", seconds=10, finished=now + 10)
         save(out / "receipt.json", r)
         assert new("isolation").stop == "isolation_error"
-        probes = [dict(sandbox=str(i), before="OPEN", after="CLOSED", deleted=True) for i in range(3)]
-        proof = dict(at=now + 100, inventory_empty=True, probes=probes, receipt_sha=digest(out / "receipt.json"))
+        probes = [
+            dict(sandbox=str(i), image=image, before="OPEN", after="CLOSED", deleted=True)
+            for i, image in enumerate(sorted(REMAINING_IMAGES))
+        ]
+        proof = dict(
+            at=now + 100,
+            inventory_empty=True,
+            probes=probes,
+            receipt_sha=digest(out / "receipt.json"),
+            held_image=HELD_IMAGE,
+        )
         for changes in (
             {"receipt_sha": "other"},
-            {"probes": probes[:2]},
+            {"probes": probes[:3]},
             {"inventory_empty": False},
-            {"probes": [*probes[:2], {**probes[2], "after": "OPEN"}]},
-            {"probes": probes[:1] * 3},
+            {"probes": [*probes[:3], {**probes[3], "after": "OPEN"}]},
+            {"probes": [*probes[:3], {**probes[3], "before": "CLOSED"}]},
+            {"probes": [*probes[:3], {**probes[3], "deleted": False}]},
+            {"probes": [*probes[:3], {**probes[3], "image": HELD_IMAGE}]},
+            {"probes": [*probes[:3], {**probes[3], "sandbox": "0"}]},
         ):
             save(out / "quarantine.json", {**proof, **changes})
             try:
@@ -99,6 +111,12 @@ def run():
         assert next(s.pending(now))[0] == "1"
         finish(s, "isolation_error")
         assert s.stop == new("isolation").stop == "isolation_error" and not reserve(s)
+        cohort = {key: dict(image=HELD_IMAGE) for key in (FAILED_KEY, "unstarted")}
+        cohort["safe"] = dict(image=probes[0]["image"])
+        holds = []
+        hold_image(cohort, holds)
+        assert set(cohort) == {FAILED_KEY, "safe"}
+        assert holds == [dict(key="unstarted", reason="quarantined_image")]
         s = new("uncertain")
         _, _, out, _, r = reserve(s)
         r.update(

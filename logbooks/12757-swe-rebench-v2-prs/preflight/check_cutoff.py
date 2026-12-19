@@ -1,35 +1,64 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Check the December 19 cutoff failure once on three new Data sandboxes, without running a task."""
+"""Hold the affected image and independently check each remaining image before resuming."""
 
 import argparse
 import asyncio
 import base64
 import fcntl
+import json
 import time
 import zipfile
 
 import native
 from common import CONTROL_SECONDS, RESERVE, ROOT, read, save
-from queue_plan import LABEL, PREP_BUDGET, digest, limits
-from queue_run import admit, stage_cost, stop
+from queue_plan import (
+    FAILED_KEY,
+    HELD_IMAGE,
+    LABEL,
+    PREP_BUDGET,
+    RECEIPT_SHA,
+    RECOVERY_BLOCK,
+    REMAINING_IMAGES,
+    blocks,
+    check_probes,
+    digest,
+    hold_image,
+    limits,
+)
+from queue_run import admit, probe_cost, stage_cost, stop
 from schedule import Schedule
 from shellbox.backends.daytona.machine import (
     EGRESS_PROBE_TARGETS,
-    PROBE_CLOSED,
-    PROBE_OPEN,
     DaytonaImageBuild,
     DaytonaMachineFactory,
     egress_probe,
 )
+from shellbox.machine import MachineOperationFailed
 from taskcompendium.pipeline.controls import control_machine_spec
 
-BLOCK = ROOT / "blocks/5792"
+BLOCK = ROOT / "blocks" / str(RECOVERY_BLOCK)
 ATTEMPT = BLOCK / "attempts/1e41e2f707aac2bb/reference-1"
-RECEIPT_SHA = "85896dd7cdca5e7a376a3d2b913489739c178ee159a946e19ee72fdd03bc0fd1"
 CHECKS = ROOT / "cutoff-checks"
-COUNT = 3
+
+
+def image_holds():
+    held = {}
+    packaged = 0
+    for pos in blocks():
+        with zipfile.ZipFile(ROOT / "packages" / f"{pos}.zip") as archive:
+            rows = json.loads(archive.read("converted.json"))
+        packaged += len(rows)
+        for row in rows:
+            if row["image"] == HELD_IMAGE:
+                assert pos >= RECOVERY_BLOCK
+                held[row["key"]] = dict(block=pos, recipe=row["recipe"], result="unresolved")
+            else:
+                assert row["image"] in REMAINING_IMAGES
+    assert packaged == read(ROOT / "inventory.json")["packaged"]
+    assert len(held) == 25 and FAILED_KEY in held
+    return held
 
 
 def inspect():
@@ -40,14 +69,8 @@ def inspect():
     assert digest(ATTEMPT / "receipt.json") == RECEIPT_SHA
     receipt = read(ATTEMPT / "receipt.json")
     rows = {row["key"]: row for row in read(BLOCK / "converted.json")}
-    row = rows[receipt["key"]]
-    assert row["spec_sha"] == receipt["spec_sha"]
-    with zipfile.ZipFile(ROOT / "packages/5792.zip") as archive:
-        task = native.decode_task(row, archive.read(f"converted/{row['key']}.json"))
-    spec = control_machine_spec(task.environment_requirements, 4096)
-    dockerfile = next(item for item in spec.source.files if item.path == "Dockerfile")
-    assert spec.offline_after_setup
-    assert base64.b64decode(dockerfile.source.content_base64).decode().splitlines()[0] == "FROM " + row["image"]
+    assert receipt["key"] == FAILED_KEY and rows[FAILED_KEY]["image"] == HELD_IMAGE
+    hold_image(rows, [])
     # Do not let recovery synthesize receipts for interrupted work in this checkpoint.
     starts = list((BLOCK / "attempts").glob("*/*/start.json"))
     assert len(starts) == progress["attempts"] and all(p.with_name("receipt.json").is_file() for p in starts)
@@ -63,7 +86,20 @@ def inspect():
     else:
         assert schedule.stop == "isolation_error"
     print("Replayed", replay["attempts"], "controls.", receipt["key"], schedule.done[receipt["key"]], flush=True)
-    return spec, row["image"]
+    assert all(rows[key]["image"] in REMAINING_IMAGES for key, _, _ in schedule.pending(time.time()))
+    specs = {}
+    package = ROOT / "packages" / f"{RECOVERY_BLOCK}.zip"
+    assert digest(package) == read(BLOCK / "limits.json")["sha"]
+    with zipfile.ZipFile(package) as archive:
+        for image in sorted(REMAINING_IMAGES):
+            row = next(row for row in rows.values() if row["image"] == image)
+            task = native.decode_task(row, archive.read(f"converted/{row['key']}.json"))
+            spec = control_machine_spec(task.environment_requirements, 4096)
+            dockerfile = next(item for item in spec.source.files if item.path == "Dockerfile")
+            assert spec.offline_after_setup
+            assert base64.b64decode(dockerfile.source.content_base64).decode().splitlines()[0] == "FROM " + image
+            specs[image] = spec
+    return specs
 
 
 async def probe(spec, image, number):
@@ -78,6 +114,7 @@ async def probe(spec, image, number):
         image_build=DaytonaImageBuild.DECLARATIVE,
     )
     path = CHECKS / f"probe-{number}.json"
+    assert not path.exists()
     result = dict(start=time.time(), seconds=RESERVE + 5, deleted=False, image=image)
     save(path, result)
     script = egress_probe(EGRESS_PROBE_TARGETS)
@@ -90,12 +127,16 @@ async def probe(spec, image, number):
             before = await native.cmd(machine, script, "root")
             result["before"] = before.stdout.decode().strip()
             save(path, result)
-            assert before.exit_code == 0 and result["before"] == PROBE_OPEN
-            await machine.block_network()
-            after = await native.cmd(machine, script, "root")
-            result["after"] = after.stdout.decode().strip()
+            if before.exit_code != 0:
+                result["before"] = "NO_PROBE"
+            try:
+                await machine.block_network()
+            except MachineOperationFailed as error:
+                result["after"] = "OPEN" if str(error).endswith("'OPEN'") else "NO_PROBE"
+            else:
+                after = await native.cmd(machine, script, "root")
+                result["after"] = after.stdout.decode().strip() if after.exit_code == 0 else "NO_PROBE"
             save(path, result)
-            assert after.exit_code == 0 and result["after"] == PROBE_CLOSED
         finally:
             await machine.close()
     assert await native.absent(result["sandbox"]) and not await native.live(LABEL)
@@ -105,15 +146,23 @@ async def probe(spec, image, number):
     return result
 
 
-async def verify(spec, image):
-    assert stage_cost(ROOT) + COUNT * (RESERVE + 5) <= PREP_BUDGET
+async def verify(specs):
+    assert set(specs) == REMAINING_IMAGES
+    assert stage_cost(ROOT) + probe_cost(ROOT) + len(specs) * (RESERVE + 5) <= PREP_BUDGET
+    prior = read(CHECKS / "confirmation-1.json")
+    assert prior["path_sha256"] == digest(CHECKS / "probe-1.json") and prior["after"] == "OPEN"
+    assert prior["absent"] == read(CHECKS / "probe-1.json")["sandbox"]
+    assert await native.absent(prior["absent"]) and not await native.live(LABEL)
+    assert not (CHECKS / "recovery.json").exists() and not (ATTEMPT / "quarantine.json").exists()
+    save(CHECKS / "holds.json", image_holds())
+    probes = [await probe(spec, image, i) for i, (image, spec) in enumerate(specs.items(), 2)]
     assert not await native.live(LABEL)
-    CHECKS.mkdir()
-    probes = [await probe(spec, image, number) for number in range(1, COUNT + 1)]
-    assert len({p["sandbox"] for p in probes}) == COUNT and not await native.live(LABEL)
     assert digest(ATTEMPT / "receipt.json") == RECEIPT_SHA
-    save(ATTEMPT / "quarantine.json", dict(receipt_sha=RECEIPT_SHA, at=time.time(), inventory_empty=True, probes=probes))
+    proof = dict(receipt_sha=RECEIPT_SHA, at=time.time(), inventory_empty=True, probes=probes, held_image=HELD_IMAGE)
+    check_probes(proof)
+    save(ATTEMPT / "quarantine.json", proof)
     inspect()
+    save(CHECKS / "recovery.json", proof)
 
 
 if __name__ == "__main__":
@@ -121,6 +170,6 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=("inspect", "verify"))
     with (ROOT / "job.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        request, base_image = inspect()
+        requests = inspect()
         if parser.parse_args().action == "verify":
-            asyncio.run(verify(request, base_image))
+            asyncio.run(verify(requests))

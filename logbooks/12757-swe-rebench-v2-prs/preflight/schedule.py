@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 
 from common import CONCURRENCY, CONTROL_SECONDS, RESERVE, read, save
 from decision import NEXT, QUALIFIED
+from queue_plan import check_probes
 
 MAX_RETRIES = 2
 FATAL = {"isolation_error", "cleanup_uncertain", "controller_error"}
@@ -39,10 +40,8 @@ def effective_receipt(path):
         proof = read(quarantine)
         assert rec["phase"] == "open" and not rec["cutoff"] and "reward" not in rec
         assert proof["receipt_sha"] == hashlib.sha256(path.read_bytes()).hexdigest()
-        assert proof["at"] > rec["finished"] and proof["inventory_empty"]
-        probes = proof["probes"]
-        assert len(probes) == len({p["sandbox"] for p in probes}) == 3
-        assert all(p["before"] == "OPEN" and p["after"] == "CLOSED" and p["deleted"] for p in probes)
+        assert proof["at"] > rec["finished"]
+        check_probes(proof)
         return {**rec, "status": "quarantined_isolation_error"}
     proof = path.with_name("deletion.json")
     if timed_out_grader(rec) and proof.exists():

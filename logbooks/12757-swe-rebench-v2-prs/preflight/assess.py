@@ -158,7 +158,7 @@ def records(plan):
         reason = details["reason"]
         if key in held:
             assert not details["attempts"]
-            result = "deferred"
+            result = "unresolved" if reason == "quarantined_image" else "deferred"
         elif reason in NEXT or reason == "pending":
             result = "pending"
         elif reason in QUALIFIED:

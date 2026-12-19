@@ -25,6 +25,36 @@ TOTAL = 5000 * 3600
 WORKERS = 24
 DEADLINE = datetime(2027, 1, 3, tzinfo=UTC).timestamp()
 RESERVE_BYTES = 6 * 1024**3
+RECOVERY_BLOCK = 5792
+FAILED_KEY = "nvim-lua__plenary.nvim-347"
+RECEIPT_SHA = "85896dd7cdca5e7a376a3d2b913489739c178ee159a946e19ee72fdd03bc0fd1"
+IMAGE_PREFIX = "cr.hf.co/open-athena/rl-data-swe-rebench-v2@sha256:"
+HELD_IMAGE = IMAGE_PREFIX + "848569ed10df7a7e924bfb700cec2dfede6660adafb07cad60ad4be2283e27ab"
+REMAINING_IMAGES = {
+    IMAGE_PREFIX + "1f112d4b64c60429c0a4ec5f4133f27c831445abc3743296ae66ff181964b364",
+    IMAGE_PREFIX + "85282cf21ed3df48bfa5aeef0de280f9a806ffe2e78952a9bfc307dad8644f77",
+    IMAGE_PREFIX + "892470b7c8fab50822cec825ea9e64dec19197e2cd3288afbdc480cb3201facf",
+    IMAGE_PREFIX + "8c9be5b316d9c82d3f40de3fcf1ea07b0f10b8cb990ec819d59a3972f0be36ad",
+}
+
+
+def check_probes(proof):
+    probes = proof["probes"]
+    assert proof["inventory_empty"] and proof["held_image"] == HELD_IMAGE
+    assert len(probes) == len({p["sandbox"] for p in probes}) == len(REMAINING_IMAGES)
+    assert {p["image"] for p in probes} == REMAINING_IMAGES
+    assert all(p["before"] == "OPEN" and p["after"] == "CLOSED" and p["deleted"] for p in probes)
+
+
+def hold_image(rows, holds):
+    # Keep the first failed control in the ledger so replay accounts for its receipt and cost.
+    for key, row in list(rows.items()):
+        if row["image"] == HELD_IMAGE:
+            if key != FAILED_KEY:
+                holds.append(dict(key=key, reason="quarantined_image"))
+                del rows[key]
+        else:
+            assert row["image"] in REMAINING_IMAGES
 
 
 def digest(path):

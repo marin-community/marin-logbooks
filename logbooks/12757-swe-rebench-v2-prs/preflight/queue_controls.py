@@ -16,7 +16,18 @@ import native
 from assess import records, summarize, write_table
 from batch import control
 from common import ROOT, read, save
-from queue_plan import LABEL, blocks, digest, length, limits
+from queue_plan import (
+    LABEL,
+    RECEIPT_SHA,
+    RECOVERY_BLOCK,
+    REMAINING_IMAGES,
+    blocks,
+    check_probes,
+    digest,
+    hold_image,
+    length,
+    limits,
+)
 from queue_plan import rows as queue_rows
 from queue_run import admit, package, stage_cost, stop
 
@@ -91,6 +102,11 @@ class Provider:
 
     def catalog(self):
         by_key, holds = package_contents(self.archive, self.plan)
+        if int(ROOT.name) >= RECOVERY_BLOCK:
+            proof = read(ROOT.parent.parent / "cutoff-checks/recovery.json")
+            check_probes(proof)
+            assert proof["receipt_sha"] == RECEIPT_SHA
+            hold_image(by_key, holds)
         (ROOT / "rows").mkdir(exist_ok=True)
         for key in by_key:
             save(ROOT / "rows" / f"{key}.json", json.loads(self.archive.read(f"rows/{key}.json")))
@@ -105,6 +121,7 @@ class Provider:
         return task
 
     async def execute(self, *args):
+        assert args[0]["image"] in REMAINING_IMAGES
         return await native.execute(*args, label=LABEL, load_task=self.load)
 
 
