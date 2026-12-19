@@ -318,6 +318,8 @@ def _drive_wave(
             env,
             "--base-url",
             args.base_url,
+            "--model",
+            args.api_model,
             "--env-url",
             f"http://127.0.0.1:{server_port}",
             "--episodes",
@@ -377,6 +379,7 @@ def main() -> None:
     parser.add_argument("--max-turns", type=int, default=None)
     parser.add_argument("--max-tokens", type=int, default=8192)
     parser.add_argument("--concurrency-per-gpu", type=int, default=1)
+    parser.add_argument("--api-model", default="glm-5.3", help="Model name sent to the served endpoint")
     parser.add_argument("--hf-repo", default="open-athena/openenv-bringup-glm53-20261218")
     parser.add_argument("--hf-prefix", required=True, help="e.g. phase2/glm-5.3-flash")
     parser.add_argument("--manifest-name", default=None)
