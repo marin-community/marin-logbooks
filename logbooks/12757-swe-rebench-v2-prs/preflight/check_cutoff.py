@@ -102,8 +102,26 @@ def inspect():
     return specs
 
 
+async def confirm_cleanup(path, result):
+    # Close may return before Daytona removes the sandbox from the inventory.
+    for delay in (0, 5, 20, 45):
+        await asyncio.sleep(delay)
+        if await native.absent(result["sandbox"]) and not await native.live(LABEL):
+            if not result["deleted"]:
+                result.update(deleted=True, seconds=round(time.time() - result["start"] + 5, 3))
+                save(path, result)
+            print(path.stem, result["before"], result["after"], "deleted", result["seconds"], flush=True)
+            return result
+    raise RuntimeError("Cannot verify cutoff probe deletion and empty run inventory")
+
+
 async def probe(spec, image, number):
     assert not stop(ROOT) and not (BLOCK / "pause").exists()
+    path = CHECKS / f"probe-{number}.json"
+    if path.exists():
+        saved = read(path)
+        assert saved["image"] == image and "before" in saved and "after" in saved
+        return await confirm_cleanup(path, saved)
     assert await native.capacity() >= 1
     factory = DaytonaMachineFactory(
         native.connection().client_factory(),
@@ -113,8 +131,6 @@ async def probe(spec, image, number):
         labels={"marin-task": LABEL, "preflight-id": f"cutoff-{number}"},
         image_build=DaytonaImageBuild.DECLARATIVE,
     )
-    path = CHECKS / f"probe-{number}.json"
-    assert not path.exists()
     result = dict(start=time.time(), seconds=RESERVE + 5, deleted=False, image=image)
     save(path, result)
     script = egress_probe(EGRESS_PROBE_TARGETS)
@@ -139,16 +155,13 @@ async def probe(spec, image, number):
             save(path, result)
         finally:
             await machine.close()
-    assert await native.absent(result["sandbox"]) and not await native.live(LABEL)
-    result.update(deleted=True, seconds=round(time.time() - result["start"] + 5, 3))
-    save(path, result)
-    print("Probe", number, result["before"], result["after"], "deleted", result["seconds"], flush=True)
-    return result
+    return await confirm_cleanup(path, result)
 
 
 async def verify(specs):
     assert set(specs) == REMAINING_IMAGES
-    assert stage_cost(ROOT) + probe_cost(ROOT) + len(specs) * (RESERVE + 5) <= PREP_BUDGET
+    remaining = sum(not (CHECKS / f"probe-{i}.json").exists() for i in range(2, 2 + len(specs)))
+    assert stage_cost(ROOT) + probe_cost(ROOT) + remaining * (RESERVE + 5) <= PREP_BUDGET
     prior = read(CHECKS / "confirmation-1.json")
     assert prior["path_sha256"] == digest(CHECKS / "probe-1.json") and prior["after"] == "OPEN"
     assert prior["absent"] == read(CHECKS / "probe-1.json")["sandbox"]
