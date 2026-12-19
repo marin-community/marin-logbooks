@@ -146,3 +146,5 @@ The fourth review passed 93 of 100. Six IFEval traces padded the response and on
 The targeted supplemental audit passed 54 of 75. It found 14 IFEval padding cases, six IFEval task failures, and one SWE-rebench repository probe that used a global Git option before the branch command. The final collector removes those 21 confirmed rows without replacements and screens the retained bank for the Git command form before drawing another 100.
 
 Repaircheck reclassified two previously passed SWE-rebench traces as repository probes and confirmed one clean. The final candidate bank excludes both findings. The disjoint 100-trace release sample includes neither reclassified row and preserves the same verified rollout IDs.
+
+The sixth review passed 99 of 100. All 40 text traces passed. One TaskForge trace used a recursive root search with a quoted grep alternation, exposing a command-screen parsing gap. The shell guard now handles quoted arguments, and the final collector revalidates remaining rows before sending a fresh disjoint sample.
