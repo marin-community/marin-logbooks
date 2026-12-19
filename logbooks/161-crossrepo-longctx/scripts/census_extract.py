@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import multiprocessing
 import os
 import sys
 import time
@@ -811,7 +812,10 @@ def main() -> None:
             buf_edges.clear()
         chunk_idx += 1
 
-    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+    with ProcessPoolExecutor(
+        max_workers=args.workers,
+        mp_context=multiprocessing.get_context("spawn"),
+    ) as pool:
         futs = {pool.submit(process_shard, idx, path, args.nonperm_edge_stride): idx for idx, path in my_shards}
         done = 0
         for fut in as_completed(futs):
