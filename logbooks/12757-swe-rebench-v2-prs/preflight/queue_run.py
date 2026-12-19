@@ -81,6 +81,10 @@ def stage_cost(root):
     return total
 
 
+def probe_cost(root):
+    return sum(read(p)["seconds"] for p in (root / "cutoff-checks").glob("probe-*.json"))
+
+
 def check_seal(block, pos, bounds):
     summary = read(block / "sealed.json")
     assert summary["limits"] == bounds and summary["drawn"] == length(pos)
@@ -93,6 +97,8 @@ def check_seal(block, pos, bounds):
 def run(root, dispatch=supervise):
     limits(root)
     staging = stage_cost(root)
+    # Keep the original control allowance unchanged. Probes use only spare setup time.
+    assert staging + probe_cost(root) <= PREP_BUDGET
     inventory = read(root / "inventory.json")
     assert inventory["packaged"] + inventory["deferred"] == LAST - FIRST + 1
     assert inventory["staging_seconds"] == staging
@@ -149,7 +155,10 @@ def run(root, dispatch=supervise):
 def status(root):
     state = read(root / "status.json")
     print("Sealed blocks", state["sealed_counts"], "stop", state["stop"] or "none")
-    debit = state["sealed_control_debit"] + state["staging_seconds"]
+    probes = probe_cost(root)
+    if probes:
+        print("Separate network checks included in ledger (seconds)", round(probes, 3))
+    debit = state["sealed_control_debit"] + state["staging_seconds"] + probes
     done = state["sealed_counts"].get("drawn", 0)
     passed = state["sealed_counts"].get("qualified", 0)
     path = root / "blocks" / str(state["next_position"]) / "progress.json"

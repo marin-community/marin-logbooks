@@ -23,6 +23,7 @@ UNRESOLVED = UNCERTAIN | {
     "controller_error",
     "cleanup_uncertain",
     "isolation_error",
+    "quarantined_isolation_error",
     "image_unavailable",
 }
 BLOCKED = re.compile(

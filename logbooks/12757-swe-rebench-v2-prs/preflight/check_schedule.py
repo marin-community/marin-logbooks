@@ -9,6 +9,7 @@ from pathlib import Path
 
 from common import RESERVE, ROOT, save
 from native import diagnose
+from queue_plan import digest
 from schedule import Schedule
 
 
@@ -72,6 +73,32 @@ def run():
         s = new("cleanup")
         finish(s, diagnose(Exception(), "close")["status"])
         assert s.stop and not reserve(s)
+        s = new("isolation")
+        _, _, out, _, r = reserve(s)
+        r.update(status="isolation_error", phase="open", seconds=10, finished=now + 10)
+        save(out / "receipt.json", r)
+        assert new("isolation").stop == "isolation_error"
+        probes = [dict(sandbox=str(i), before="OPEN", after="CLOSED", deleted=True) for i in range(3)]
+        proof = dict(at=now + 100, inventory_empty=True, probes=probes, receipt_sha=digest(out / "receipt.json"))
+        for changes in (
+            {"receipt_sha": "other"},
+            {"probes": probes[:2]},
+            {"inventory_empty": False},
+            {"probes": [*probes[:2], {**probes[2], "after": "OPEN"}]},
+            {"probes": probes[:1] * 3},
+        ):
+            save(out / "quarantine.json", {**proof, **changes})
+            try:
+                new("isolation")
+            except AssertionError:
+                continue
+            raise AssertionError("Invalid isolation proof accepted")
+        save(out / "quarantine.json", proof)
+        s = new("isolation")
+        assert not s.stop and s.done == {"0": "quarantined_isolation_error"} and s.charged == 115
+        assert next(s.pending(now))[0] == "1"
+        finish(s, "isolation_error")
+        assert s.stop == new("isolation").stop == "isolation_error" and not reserve(s)
         s = new("uncertain")
         _, _, out, _, r = reserve(s)
         r.update(

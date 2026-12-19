@@ -33,6 +33,17 @@ def timed_out_grader(rec):
 
 def effective_receipt(path):
     rec = read(path)
+    quarantine = path.with_name("quarantine.json")
+    if rec["status"] == "isolation_error" and quarantine.exists():
+        # Only replay can acknowledge a particular ungraded failure. New failures always stop dispatch.
+        proof = read(quarantine)
+        assert rec["phase"] == "open" and not rec["cutoff"] and "reward" not in rec
+        assert proof["receipt_sha"] == hashlib.sha256(path.read_bytes()).hexdigest()
+        assert proof["at"] > rec["finished"] and proof["inventory_empty"]
+        probes = proof["probes"]
+        assert len(probes) == len({p["sandbox"] for p in probes}) == 3
+        assert all(p["before"] == "OPEN" and p["after"] == "CLOSED" and p["deleted"] for p in probes)
+        return {**rec, "status": "quarantined_isolation_error"}
     proof = path.with_name("deletion.json")
     if timed_out_grader(rec) and proof.exists():
         check = read(proof)
