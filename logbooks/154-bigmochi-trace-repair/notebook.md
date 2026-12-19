@@ -130,3 +130,7 @@ The 100-trace review includes all 48 new accepted repairs. It fills the remainin
 The harness retry spot check passed 99 of 100. All 48 new harness-only repairs passed. A remaining IFEval defect met the literal keyword count by adding a repetitive paragraph after an otherwise complete answer. The structural guard checks concentrated surplus occurrences and repetitive trailing templates, including the exact-count case. It retains the earlier counting-pattern guards.
 
 The regional re-sweep reviewed 703 saved IFEval candidates. The active Block 1 membership had no hit, and released Block 2 had one. Block 3 collection uses the refreshed guard and excludes all four matched rollout IDs. It freezes only at 1,000 screened rows. TaskForge's separate follow-up accepted nine of 16. SWE-rebench remains a known low-yield family at two of 173 harness-only attempts. The remaining retry planner targets TaskForge.
+
+## December 19 — Final partial block
+
+The last original sandbox wave finished. Block 3 froze at 717 rows under the existing three-per-task cap and full-credit, exact-prefix, replay, and quality checks. Its archive screen excluded two additional CalibForge candidates. The final archive operation binds a clean independent review to the exact sample and frozen membership, verifies the private repository revision, and reads back the row counts for all three blocks.
