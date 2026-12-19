@@ -9,8 +9,11 @@ import json
 import re
 import sys
 import tomllib
+import warnings
 from pathlib import PurePosixPath
 from typing import Any
+
+warnings.filterwarnings("ignore", category=SyntaxWarning)
 
 PYTHON_STDLIB: frozenset[str] = frozenset(sys.stdlib_module_names) | frozenset(
     {"__future__", "builtins", "typing_extensions"}
