@@ -104,3 +104,5 @@ Independent review passed 91 of 100 frozen Block 2 traces. Eight of nine SWE-reb
 The updated screen derives normalized phrases from the original, revised, and active workspace and retry instructions. It checks post-cut assistant reasoning and replies and exempts phrases already visible in the task prompt. The shorter prompt directs the model to apply restrictions silently. Shell filters, base-only Git setup, full grader credit, and prefix checks still apply.
 
 The regional sweep screened 767 saved sandbox candidates and quarantined 234 (139 SWE-rebench and 95 TaskForge). Corrected SWE-rebench acceptance is 14 of 430 before reruns. Block 2 replaced 109 rows from screened reserves and has 1,000 rows under independent-review hold. There was no frozen Block 3 bank. A matched silent-guidance pilot and four targeted reruns use the existing 64-H100 allocation.
+
+The fresh sample sent for review contains 100 traces, including all 14 surviving SWE-rebench repairs. Both direct and ordered block collection enforce the independent-review hold.
