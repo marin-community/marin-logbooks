@@ -477,3 +477,41 @@ and index, before starting a server. The manifest identity is
 `sha256:0df959ace8e8ed556302a8a1e4f212f7d49fe39765a9b1834a7873cf09754003`.
 A local test replaced one shard with different bytes of the same length
 and verified that staging rejected the replacement.
+
+### December 19, 2026 UTC. Compiled vLLM wins with matched admission
+
+On a single eight-H100 host, compiled vLLM finished 87.85 seconds ahead
+of native Levanter after warmup. Native took 17.47% longer. The previous
+24.62% native win used different admission rules. It cannot support a
+claim that native is faster at the same trace admission policy.
+
+| Backend | Seconds | Output tokens/s | 50% complete | 90% complete | 99% complete |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Two native EP4 workers | 590.740 | 2,592.11 | 365.76 s | 530.45 s | 572.34 s |
+| Compiled vLLM DP8 | 502.889 | 3,044.93 | 338.47 s | 457.61 s | 489.95 s |
+
+Completion times start at release and use the last request in the first
+floor(fraction × 2,864) completions. Each arm peaked at 88 requests and
+20 active trace trees in each of two windows. Time-averaged outstanding
+requests were 39.53 native and 39.76 vLLM. Native reused 103,451,904
+of 113,889,568 input tokens (90.84%). Its workers finished 3.86 seconds
+apart. At the first quartile of completed requests, the arms were within
+two seconds. By the third quartile they were 53 seconds apart.
+
+The first command above ran native first at
+[revision b73475b658](https://github.com/marin-community/marin-logbooks/commit/b73475b658ab0e3f4672b8bd889f63316855f957).
+The client audit verified request membership, prerequisites, token budgets,
+outgoing rank hints and ordered trace admission against the frozen archive.
+Both arms completed 128 root traces, 2,864 turns and 1,531,264 output tokens.
+The native workers ran JAX 0.11.1. The vLLM worker verified SM90 release
+`marin-vllm-gpu-20261118-47a8e415bff1` with full and piecewise CUDA graphs.
+The pinned [header reader](https://github.com/marin-community/vllm/blob/47a8e415bff17b9376f02d9b92edcc67e962eaee/vllm/entrypoints/generate/base/serving.py#L238-L250)
+and [engine selection](https://github.com/marin-community/vllm/blob/47a8e415bff17b9376f02d9b92edcc67e962eaee/vllm/v1/engine/core_client.py#L1546-L1588)
+route an explicit rank to its engine. We did not independently trace
+the receiving rank for every request. The seven-day task output archive
+has SHA-256 `d3a98dce01c3d0661dfd85b819a9bc9522990827d2540c18f1a705ef04fcf943`.
+
+A second matched pair at [revision e25cac2250](https://github.com/marin-community/marin-logbooks/commit/e25cac225025740a0e8a3100f9ef87d3f40d7a28)
+uses FIFO order. It replaces `--trace-cost-hints "$hints"` in the first
+command with `--arms vllm-first` and omits the hints when auditing. Between
+pairs, host choice and execution order may also affect the result.
