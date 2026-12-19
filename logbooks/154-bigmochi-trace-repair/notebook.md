@@ -154,3 +154,11 @@ The sixth review passed 99 of 100. All 40 text traces passed. One TaskForge trac
 All 7,029 original dispositions are complete. The [verified private revision](https://huggingface.co/datasets/open-athena/bigmochi-trace-repair/tree/cd45daa17caf002e7b8892eb81f38dd7bf7a1d0a) contains **2,628 released traces**. It includes 957 from Block 1, 993 from Block 2, and 678 from the final partial block. The final 100-trace sample passed 100/100 independently. The sole remaining Block 3 SWE-rebench trace passed its separate independent recheck. The latest revision excludes one flagged Block 1 row and seven flagged Block 2 rows. Earlier revisions remain available.
 
 The final sample passed 61 of 61 sandbox and 39 of 39 text. The independent recheck separately cleared the sole Block 3 SWE-rebench trace. The managed publication job verified the private revision and checked every published Parquet against its row count and SHA-256. Final per-family results and terminal rejection reasons are recorded in [issue #154](https://github.com/marin-community/marin-logbooks/issues/154). The eight-replica pool was released after original work completed.
+
+### Release yield and filtering
+
+![Trace repair flow. Of 9,037 starting attempts, 2,628 were released (29.1%). The later waves screened in 2,118 of 7,029 candidates and rejected 4,911.](trace-repair-flow.png)
+
+The starting pool contains 9,037 below-full-credit attempts from 10,994 original attempts. After 82 infrastructure-only exclusions, the plan assigned 7,029 candidates to later waves, counted 1,581 as covered by earlier work, and excluded 345 at planning. Of the later-wave candidates, 2,118 passed automated screening (30.1%). The 4,911 terminal rejections included 2,044 continuation-validation failures, 1,137 failed continuations, and 910 repairs that fell short of full grader credit. Those three reasons account for 83.3% of the rejections.
+
+The 29.1% release yield uses the full starting pool. It includes releases from earlier work and the later waves after independent review and block caps.
