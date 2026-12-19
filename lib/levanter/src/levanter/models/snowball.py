@@ -51,6 +51,7 @@ from levanter.grug.attention import (
     attention,
     token_validity_from_attention_mask,
 )
+from levanter.grug.attention._token_local import token_local_paged_decode, token_local_paged_prefill
 from levanter.grug.grug_moe import MoEExpertMlpPspecs, MoeImplementation, MoEExpertMlp
 from levanter.grug.sharding import (
     Pembed_vocab,
@@ -62,7 +63,7 @@ from levanter.grug.sharding import (
 )
 from levanter.inference.page_table import PageBatchInfo, PageTableSpec
 from levanter.layers.attention import AttentionMask as LmHeadAttentionMask
-from levanter.layers.kv_cache import KvPageCache, StackedKvPageCache
+from levanter.layers.kv_cache import KvPageCache, ListCache, PageCache, StackedKvPageCache
 from levanter.layers.paged_attention import PagedAttentionImplementation, ragged_paged_attention_append
 from levanter.metrics import Metric, ReductionType
 from levanter.models.lm_model import LmConfig, LmExample, LmHeadModel
@@ -227,6 +228,7 @@ class SnowballConfig(HFCompatConfig):
     qk_mult: float = _DEFAULT_QK_MULT
     rope: RotaryConfig = dataclasses.field(default_factory=RotaryConfig)
     attention_implementation: Optional[GrugAttentionImplementation] = None
+    inference_kv_sharding: Literal["model", "expert_local"] = "model"
     # Runtime knob, not an architectural switch: selects the MoE dispatch backend (None -> "ring").
     # The June H100 golden was produced with "sonic"; match it for exact-tolerance parity there.
     moe_implementation: Optional[MoeImplementation] = None
@@ -247,6 +249,16 @@ class SnowballConfig(HFCompatConfig):
 
     reference_checkpoint: Optional[str] = None
     tokenizer: Optional[str] = None
+
+    def inference_kv_ranks(self) -> int:
+        """Validate GPU-local KV and return the number of independent page pools."""
+        if self.inference_kv_sharding != "expert_local":
+            return 1
+        mesh = _current_mesh()
+        ranks = _mesh_axis_size(mesh, "expert")
+        if ranks < 2 or any(_mesh_axis_size(mesh, axis) != 1 for axis in ("replica_dcn", "data", "model", "context")):
+            raise ValueError("Token-local Snowball KV requires an expert mesh with a single token shard per rank")
+        return ranks
 
     def __post_init__(self) -> None:
         if self.num_heads % self.num_kv_heads != 0:
@@ -560,6 +572,9 @@ class SnowballAttention(eqx.Module):
         cfg = self.cfg
         head_dim = cfg.inferred_head_dim
         q, k, v = self._project_qkv(x, disable_rope=mode == "long", position_ids=pos_ids[:, None])
+        if cfg.inference_kv_sharding == "expert_local":
+            out, cache = self._attend_local_pages(q, k[:, 0], v[:, 0], cache, batch_info, mode == "long")
+            return self._project_output(x, out.reshape(x.shape[0], 1, cfg.num_heads, head_dim), v), cache
         cache_k = reshard(k[:, 0], P(None, "model", None))
         cache_v = reshard(v[:, 0], P(None, "model", None))
         q = q.reshape(x.shape[0], cfg.num_kv_heads, cfg.num_heads // cfg.num_kv_heads, head_dim)
@@ -578,6 +593,40 @@ class SnowballAttention(eqx.Module):
         )
         out = out.reshape(x.shape[0], 1, cfg.num_heads, head_dim)
         return self._project_output(x, out, v), KvPageCache(hax.named(pages, cache.kv_pages.axes))
+
+    def _attend_local_pages(self, q, k, v, cache, batch, use_long):
+        heads = self.cfg.num_kv_heads
+        head_dim = self.cfg.inferred_head_dim
+        q = q.reshape(q.shape[0], heads, self.cfg.num_heads // heads, head_dim)
+        pages = cache.kv_pages.array
+        window = None if use_long else self.cfg.sliding_window
+        scale = head_dim**-0.5
+        if not batch.is_decode:
+            out, pages = token_local_paged_prefill(
+                reshard(q, P()),
+                reshard(k, P()),
+                reshard(v, P()),
+                pages,
+                batch,
+                scale=scale,
+                sliding_window=window,
+                row_axes=_BATCH_AXES,
+            )
+        else:
+            rows = P(_BATCH_AXES)
+            out, pages = token_local_paged_decode(
+                reshard(q, rows),
+                reshard(k, rows),
+                reshard(v, rows),
+                pages,
+                reshard(batch.page_indices.array, rows),
+                reshard(batch.seq_lens.array, rows),
+                reshard(batch.new_token_dests.array, rows),
+                scale=scale,
+                sliding_window=window,
+                row_axes=_BATCH_AXES,
+            )
+        return out, KvPageCache(hax.named(pages, cache.kv_pages.axes))
 
 
 def _partition_match(aligned_v: jax.Array, attn_out: jax.Array) -> jax.Array:
@@ -711,6 +760,7 @@ class SnowballMoEMLP(eqx.Module):
         token_valid: Array | None = None,
         *,
         collect_counts: bool = False,
+        serving: bool = False,
     ) -> MoeForwardOutput:
         """``token_valid`` keeps padding out of expert capacity; ``collect_counts`` also returns the drop counts."""
         b, s, _ = x.shape
@@ -736,6 +786,14 @@ class SnowballMoEMLP(eqx.Module):
         combine_weights = combine_weights_f if self.cfg.router_combine_fp32 else combine_weights_f.astype(x.dtype)
 
         valid_flat = None if token_valid is None else reshard(token_valid.reshape(b * s), P(_token_spec()[0]))
+        if serving and self.cfg.inference_kv_sharding == "expert_local":
+            assert valid_flat is not None
+            routed_flat = self.expert_mlp.serve_ep(
+                x_flat, selected_experts, combine_weights, token_valid=valid_flat, mesh=get_abstract_mesh()
+            )
+            out = jax.lax.reshape(routed_flat, (b, s, routed_flat.shape[-1]), out_sharding=_activation_spec())
+            ids = reshard(selected_experts, P()).reshape(b, s, -1) if return_routes else None
+            return MoeForwardOutput(out, ids, None)
         result = self.expert_mlp(
             x_flat,
             selected_experts.astype(jnp.int32),
@@ -842,23 +900,29 @@ class SnowballBlock(eqx.Module):
         cache: KvPageCache,
         batch_info: PageBatchInfo,
         pos_ids: Array,
-        use_long: Bool[Array, ""],
+        use_long: bool | Bool[Array, ""],
         token_valid: Array,
         *,
         implementation: PagedAttentionImplementation | None = None,
-    ) -> tuple[Array, KvPageCache]:
+        capture_routes: bool = False,
+    ) -> tuple[Array, KvPageCache, Array | None]:
         attn_in = self.attn_gated_norm(self.rms_attn(x))
-        attn_out, cache = jax.lax.cond(
-            use_long,
-            lambda _: self.attn.decode(
-                attn_in, cache, batch_info, pos_ids, mode="long", implementation=implementation
-            ),
-            lambda _: self.attn.decode(
-                attn_in, cache, batch_info, pos_ids, mode="short", implementation=implementation
-            ),
-            operand=None,
-        )
-        return self._after_attention(x, attn_out, return_routes=False, token_valid=token_valid).output, cache
+
+        def attend(mode: Literal["long", "short"]):
+            return self.attn.decode(attn_in, cache, batch_info, pos_ids, mode=mode, implementation=implementation)
+
+        if isinstance(use_long, bool):
+            attn_out, updated = attend("long" if use_long else "short")
+        else:
+            attn_out, updated = jax.lax.cond(use_long, lambda: attend("long"), lambda: attend("short"))
+        x = x + attn_out
+        mlp_in = self.mlp_gated_norm(self.rms_mlp(x))
+        routed = self.mlp._forward(mlp_in, capture_routes, token_valid, serving=True)
+        return x + (routed.output + self.shared(mlp_in)), updated, routed.routes
+
+
+def is_long_attention_layer(index: int, num_layers: int) -> bool:
+    return (index + 1) % _LONG_ATTENTION_INTERVAL == 0 or index == num_layers - 1
 
 
 def long_attention_layer_mask(num_layers: int) -> jnp.ndarray:
@@ -869,11 +933,7 @@ def long_attention_layer_mask(num_layers: int) -> jnp.ndarray:
 
 def num_long_attention_layers(num_layers: int) -> int:
     """Number of layers that run full-causal attention, counted without JAX for FLOP estimates."""
-    return sum(
-        1
-        for i in range(num_layers)
-        if i % _LONG_ATTENTION_INTERVAL == _LONG_ATTENTION_INTERVAL - 1 or i == num_layers - 1
-    )
+    return sum(is_long_attention_layer(i, num_layers) for i in range(num_layers))
 
 
 class SnowballTransformer(eqx.Module):
@@ -1136,6 +1196,24 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
         new_tf = eqx.tree_at(lambda t: (t.token_embed, t.output_proj, t.config), self.transformer, (te, op, new_cfg))
         return dataclasses.replace(self, transformer=new_tf, _config=new_cfg)
 
+    def layer_cache_specs(self, spec: PageTableSpec, window_capacity: int) -> tuple[PageTableSpec, ...]:
+        window = dataclasses.replace(spec, num_pages=window_capacity)
+        layers = len(self.transformer.blocks)
+        return tuple(spec if is_long_attention_layer(i, layers) else window for i in range(layers))
+
+    def initial_layer_cache(self, spec: PageTableSpec, *, dtype: jnp.dtype) -> KvPageCache:
+        """Allocate each layer directly on its serving devices."""
+        cfg = self.config
+        axes = (
+            Axis("page", spec.num_pages),
+            Axis("slot", spec.page_size),
+            Axis("kv_head", 2 * cfg.num_kv_heads),
+            Axis("head_size", cfg.inferred_head_dim),
+        )
+        placement = P("expert") if cfg.inference_kv_sharding == "expert_local" else P(None, None, "model", None)
+        pages = jnp.zeros(tuple(axis.size for axis in axes), dtype=dtype, out_sharding=placement)
+        return KvPageCache(hax.named(pages, axes))
+
     def initial_cache(self, spec: PageTableSpec, *, dtype: jnp.dtype) -> StackedKvPageCache:
         """Allocate paged KV state on a serving mesh with context parallelism disabled."""
         if _context_axis() is not None:
@@ -1164,47 +1242,104 @@ class SnowballLMHeadModel(ModuleWithStateDictSerialization, LmHeadModel[Snowball
         When supplied, logit_positions indexes the flat input array. Its axes
         replace the input position axis in the returned logits.
         """
+        logits, cache, _ = self.decode_paged(input_ids, kv_cache, batch_info, pos_ids, logit_positions=logit_positions)
+        assert isinstance(cache, StackedKvPageCache)
+        return logits, cache
+
+    def decode_paged(
+        self,
+        input_ids: NamedArray,
+        kv_cache: PageCache,
+        batch_info: PageBatchInfo,
+        pos_ids: NamedArray,
+        *,
+        logit_positions: NamedArray | None = None,
+        window_batch: PageBatchInfo | None = None,
+        capture_routes: bool = False,
+    ) -> tuple[NamedArray, PageCache, Array | None]:
+        """Decode all active rows and optionally retain ordered predictor expert IDs for replay."""
         if input_ids.ndim != 1 or pos_ids.axes != input_ids.axes:
             raise ValueError("Snowball decode requires matching flat token and position arrays")
         num_layers = len(self.transformer.blocks)
-        if kv_cache.kv_pages.axis_size(_CACHE_LAYER_AXIS) != num_layers:
-            raise ValueError("Snowball decode requires one KV cache per transformer layer")
         tokens = reshard(input_ids.array[:, None], P(_BATCH_AXES, None))
         hidden = self.transformer.token_embed.at[tokens].get(out_sharding=_activation_spec())
         hidden = self.transformer.embed_gated_norm(self.transformer.embed_norm(hidden))
-        token_valid = jnp.arange(tokens.shape[0]) < batch_info.num_new_tokens
-        stacked = self._stacked_inference_blocks()
-        cache_axes = kv_cache.kv_pages.axes[1:]
-        long_schedule = long_attention_layer_mask(num_layers)
-
-        def layer_step(carry, layer_data):
-            x, pages = carry
-            layer, block, use_long = layer_data
-            layer_pages = jax.lax.dynamic_index_in_dim(pages, layer, keepdims=False)
-            cache = KvPageCache(hax.named(layer_pages, cache_axes))
-            x, cache = block.decode(
-                x, cache, batch_info, pos_ids.array, use_long, token_valid, implementation=self._paged_attention
-            )
-            pages = jax.lax.dynamic_update_index_in_dim(pages, cache.kv_pages.array, layer, axis=0)
-            return (x, pages), None
-
-        (hidden, cache_pages), _ = jax.lax.scan(
-            layer_step, (hidden, kv_cache.kv_pages.array), (jnp.arange(num_layers), stacked, long_schedule)
+        local_decode = batch_info.is_decode and self.config.inference_kv_sharding == "expert_local"
+        token_valid = (
+            batch_info.seq_lens.array > 0 if local_decode else jnp.arange(tokens.shape[0]) < batch_info.num_new_tokens
         )
+        if isinstance(kv_cache, ListCache):
+            updated = []
+            layers = []
+            for index, (block, cache) in enumerate(zip(self.transformer.blocks, kv_cache, strict=True)):
+                use_long = is_long_attention_layer(index, num_layers)
+                batch = window_batch if window_batch is not None and not use_long else batch_info
+                hidden, cache, layer_routes = self._inference_block(block).decode(
+                    hidden,
+                    cache,
+                    batch,
+                    pos_ids.array,
+                    use_long,
+                    token_valid,
+                    implementation=self._paged_attention,
+                    capture_routes=capture_routes,
+                )
+                updated.append(cache)
+                if layer_routes is not None:
+                    layers.append(layer_routes)
+            caches = ListCache(tuple(updated))
+            routes = jnp.stack(layers) if capture_routes else None
+        else:
+            if (
+                not isinstance(kv_cache, StackedKvPageCache)
+                or kv_cache.kv_pages.axis_size(_CACHE_LAYER_AXIS) != num_layers
+            ):
+                raise ValueError("Snowball decode requires one KV cache per transformer layer")
+            stacked = self._stacked_inference_blocks()
+            cache_axes = kv_cache.kv_pages.axes[1:]
+            long_schedule = long_attention_layer_mask(num_layers)
+
+            def layer_step(carry, layer_data):
+                x, pages = carry
+                layer, block, use_long = layer_data
+                layer_pages = jax.lax.dynamic_index_in_dim(pages, layer, keepdims=False)
+                cache = KvPageCache(hax.named(layer_pages, cache_axes))
+                x, cache, layer_routes = block.decode(
+                    x,
+                    cache,
+                    batch_info,
+                    pos_ids.array,
+                    use_long,
+                    token_valid,
+                    implementation=self._paged_attention,
+                    capture_routes=capture_routes,
+                )
+                pages = jax.lax.dynamic_update_index_in_dim(pages, cache.kv_pages.array, layer, axis=0)
+                return (x, pages), layer_routes
+
+            (hidden, cache_pages), routes = jax.lax.scan(
+                layer_step, (hidden, kv_cache.kv_pages.array), (jnp.arange(num_layers), stacked, long_schedule)
+            )
+            caches = StackedKvPageCache(hax.named(cache_pages, kv_cache.kv_pages.axes))
+        if routes is not None:
+            routes = routes[:, :, 0, :]
         hidden = self.transformer.final_gated_norm(self.transformer.final_norm(hidden))
-        caches = StackedKvPageCache(hax.named(cache_pages, kv_cache.kv_pages.axes))
         if logit_positions is not None:
             rows = hidden[:, 0].at[logit_positions.array].get(out_sharding=P())
             logits = jnp.einsum("...d,dv->...v", rows, self.transformer.output_proj, out_sharding=P())
-            return hax.named(logits, (*logit_positions.axes, self.Vocab)), caches
+            return hax.named(logits, (*logit_positions.axes, self.Vocab)), caches, routes
 
         logits = jnp.einsum(
             "bsd,dv->bsv", hidden, self.transformer.output_proj, out_sharding=_activation_spec("model")
         )
-        return hax.named(logits[:, 0], (*input_ids.axes, self.Vocab)), caches
+        return hax.named(logits[:, 0], (*input_ids.axes, self.Vocab)), caches, routes
 
     def _stacked_inference_blocks(self) -> SnowballBlock:
         stacked = jax.tree_util.tree_map(lambda *layers: jnp.stack(layers), *self.transformer.blocks)
+        return self._inference_block(stacked)
+
+    @staticmethod
+    def _inference_block(stacked: SnowballBlock) -> SnowballBlock:
         expert_size = _mesh_axis_size(_current_mesh(), "expert")
         if expert_size <= 1:
             return stacked

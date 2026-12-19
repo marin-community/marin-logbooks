@@ -1390,3 +1390,75 @@ def test_snowball_bf16_tpu_paged_generation_matches_reference(prefill_width, n_g
     assert actual.tokens == expected.tokens
     assert actual.total_generated == 8 * n_generations
     np.testing.assert_allclose(actual.logprobs, expected.logprobs, atol=2e-2, rtol=0)
+
+
+@pytest.mark.multidevice
+@pytest.mark.timeout(180)
+def test_rank_local_routes_follow_live_requests_and_reused_prefixes():
+    cfg = _tiny_config(
+        num_layers=2,
+        head_dim=16,
+        max_seq_len=64,
+        sliding_window=16,
+        inference_kv_sharding="expert_local",
+        router_combine_fp32=True,
+    )
+    service = InferenceEngineConfig(
+        max_seq_len=64,
+        max_prefill_size=64,
+        page_size=16,
+        max_pages=48,
+        window_cache_max_pages=32,
+        max_seqs=4,
+        max_seqs_in_prefill=2,
+        max_queued_tokens=4,
+        max_rounds=2,
+        max_retained_prompts=6,
+        compute_dtype=jnp.bfloat16,
+    )
+    prompts = [[(i + offset) % cfg.vocab_size for i in range(18)] for offset in range(4)]
+    prompts.append(prompts[0][:16] + [11, 12])
+    requests = [
+        Request(prompt, i, replace(SeqDecodingParams.default(), max_num_tokens=jnp.int32(len(prompt) + count)), 1)
+        for i, (prompt, count) in enumerate(zip(prompts, [2, 5, 4, 3, 3], strict=True))
+    ]
+    with use_cpu_devices(2), jax.set_mesh(compact_grug_mesh(expert_axis_size=2)):
+        model = SnowballLMHeadModel.init(Axis("vocab", cfg.vocab_size), cfg, key=random.key(41))
+        model = jax.tree.map(lambda weight: weight.astype(jnp.bfloat16), model)
+        engine = InferenceEngine.from_model_with_config(model, None, service)
+        pending = requests[2:]
+        completed = {}
+
+        def poll(capacity):
+            batch = pending[:capacity]
+            del pending[:capacity]
+            return batch
+
+        engine.generate_continuously(
+            requests[:2],
+            poll_requests=poll,
+            on_complete=completed.__setitem__,
+            capture_routes=True,
+        )
+        assert sorted(completed) == list(range(len(requests)))
+        rows = [request.prompt_tokens + completed[request.request_id].tokens[0][:-1] for request in requests]
+        width = max(map(len, rows))
+        # The teacher-forced pass shards its batch across both experts.
+        batch = jnp.asarray([row + [0] * (width - len(row)) for row in [*rows, rows[0]]])
+        _, reference = hax.named_jit(lambda m, ids: m.activations_with_routes(ids))(
+            model, hax.named(batch, ("batch", "position"))
+        )
+        for request in requests:
+            result = completed[request.request_id]
+            assert result.expert_routes is not None
+            routes = result.expert_routes[0]
+            processed = request.prompt_tokens + result.tokens[0][:-1]
+            assert routes.valid.tolist() == [True] * len(processed) + [False]
+            np.testing.assert_array_equal(
+                routes.expert_ids[:, :-1], np.asarray(reference)[:, request.request_id, : len(processed)]
+            )
+            engine.reset()
+            single = engine.generate([request], capture_routes=True)
+            assert single.tokens == result.tokens
+            assert single.expert_routes is not None
+            np.testing.assert_array_equal(routes.expert_ids, single.expert_routes[0].expert_ids)

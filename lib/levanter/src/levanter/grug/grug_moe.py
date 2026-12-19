@@ -58,6 +58,7 @@ from levanter.grug._moe.ep_ragged_all_to_all import (
     ShadowExperts,
     _moe_mlp_ep_ragged_a2a_local,
 )
+from levanter.grug._moe.ep_inference import _moe_mlp_ep_inference_local
 from levanter.grug._moe.ep_ring import (
     _gather_dispatch_combine,
     _moe_mlp_ep_ring_local,
@@ -473,6 +474,47 @@ class MoEExpertMlp(eqx.Module):
             shadow_experts=self.shadow_experts,
             overflow_rounds=self.overflow_rounds,
         )
+
+    def serve_ep(
+        self,
+        x: Float[Array, "T D"],
+        selected_experts: Int[Array, "T K"],
+        combine_weights: Float[Array, "T K"],
+        *,
+        token_valid: Bool[Array, "T"],
+        mesh: jax.sharding.AbstractMesh,
+    ) -> Float[Array, "T D"]:
+        """Run expert-parallel ring dispatch with separate gate and up weights."""
+        token_spec = _token_spec_from_x(x, mesh)
+        token_axes = _axis_names(token_spec[0])
+        if "expert" not in token_axes or self.implementation != "ring":
+            raise ValueError("Ring dispatch requires disjoint expert token shards")
+        activation = (
+            self.activation.to_jax_fn() if isinstance(self.activation, ActivationFunctionEnum) else self.activation
+        )
+        expert_spec = P("expert", None, None)
+        weights = tuple(
+            _reshard_for_shard_map(weight, mesh, expert_spec) for weight in (self.w_gate, self.w_down, self.w_up)
+        )
+        run = shard_map(
+            partial(
+                _moe_mlp_ep_inference_local,
+                activation_fn=activation,
+                num_experts=self.w_gate.shape[0],
+            ),
+            mesh=mesh,
+            in_specs=(token_spec, token_spec, token_spec, token_spec, expert_spec, expert_spec, expert_spec),
+            out_specs=token_spec,
+            check_vma=False,
+        )
+        out = run(
+            _reshard_for_shard_map(x, mesh, token_spec),
+            _reshard_for_shard_map(selected_experts, mesh, token_spec),
+            _reshard_for_shard_map(combine_weights, mesh, token_spec),
+            _reshard_for_shard_map(token_valid, mesh, token_spec),
+            *weights,
+        )
+        return out
 
 
 @named_call
