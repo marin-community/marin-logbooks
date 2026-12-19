@@ -573,6 +573,12 @@ class LocalMachine(ProcessMachine):
                         "--ro-bind",
                         str(self.root),
                         "/",
+                        *(
+                            ["--ro-bind", str(self.root / "opt" / "lean" / "mathlib"), "/deps/mathlib"]
+                            if (self.root / "opt" / "lean" / "mathlib").is_dir()
+                            and not (self.root / "deps" / "mathlib").exists()
+                            else []
+                        ),
                         "--bind",
                         str(self.layers / "etc"),
                         "/etc",

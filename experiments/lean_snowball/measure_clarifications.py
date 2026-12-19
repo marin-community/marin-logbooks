@@ -32,30 +32,20 @@ PART_B_RUNS = (
 
 
 def _measure_goedel_32k_from_cache() -> dict:
-    """Measure exact Snowball-tokenized lengths of all 7,422 Arm 1 Goedel traces from packed segment_ids."""
+    """Measure exact Snowball-tokenized lengths of all 7,422 Arm 1 Goedel traces from TreeCache."""
     from levanter.store.cache import TreeCache
 
-    cache = TreeCache.load(ARM1_CACHE_URI, exemplar=None)
-    n_packed = len(cache)
-    trace_lengths: list[int] = []
-    for i in range(n_packed):
-        row = cache[i]
-        seg = np.asarray(row["segment_ids"])
-        # Segment id -1 is padding; non-negative ids are distinct traces in this packed row
-        valid = seg[seg >= 0]
-        if valid.size == 0:
-            continue
-        _, counts = np.unique(valid, return_counts=True)
-        trace_lengths.extend(int(c) for c in counts)
+    from experiments.lean_snowball.prepare_sft_data import EXEMPLAR
 
+    cache = TreeCache.load(ARM1_CACHE_URI, EXEMPLAR)
+    n = len(cache)
+    trace_lengths = [len(cache[i]["input_ids"]) for i in range(n)]
     trace_lengths.sort()
-    n = len(trace_lengths)
     le_32k = sum(1 for x in trace_lengths if x <= 32768)
     gt_32k = sum(1 for x in trace_lengths if x > 32768)
     gt_64k = sum(1 for x in trace_lengths if x > 65536)
     gt_131k = sum(1 for x in trace_lengths if x > 131072)
     return {
-        "packed_rows": n_packed,
         "traces": n,
         "sum_tokens": sum(trace_lengths),
         "min": trace_lengths[0],

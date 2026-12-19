@@ -34,8 +34,10 @@ RUN git init -q /opt/lean/mathlib \
     && lake build Mathlib \
     && lake env printenv LEAN_PATH > /opt/lean/lean-path \
     && readlink -f "$(elan which lean)" > /opt/lean/lean-bin \
+    && mkdir -p /deps \
+    && ln -s /opt/lean/mathlib /deps/mathlib \
     && rm -rf .git \
-    && chmod -R a+rX /opt/elan /opt/lean
+    && chmod -R a+rX /opt/elan /opt/lean /deps
 RUN git init -q /tmp/prime-envs \
     && cd /tmp/prime-envs \
     && git fetch -q --depth 1 https://github.com/PrimeIntellect-ai/prime-envs.git "${PRIME_ENVS_COMMIT}" \

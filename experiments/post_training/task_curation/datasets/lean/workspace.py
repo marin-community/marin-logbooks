@@ -64,9 +64,10 @@ INSTRUCTIONS = """Replace the `sorry` in `Main.lean` with a complete Lean 4 proo
 
 Your working directory is `/work`.
 The fixed target file is `/work/Main.lean` (relative path `Main.lean`).
+Mathlib source files are installed at `/opt/lean/mathlib` (also linked at `/deps/mathlib`).
 The protected declaration is `{target}`. Its statement and all declarations above it must remain unchanged when verified.
 {informal_block}
-Check your proof with `lean -j1 Main.lean` (you can also search Mathlib under `/opt/lean/mathlib` and use scratch `.lean` files). Do not use `sorry`, `admit`, `native_decide`, or new axioms. Fix every compiler error and any `sorry` warning before submitting with `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT`."""
+Check your proof with `lean -j1 Main.lean` (you can search Mathlib under `/opt/lean/mathlib` or `/deps/mathlib` and use scratch `.lean` files). Do not use `sorry`, `admit`, `native_decide`, or new axioms. Fix every compiler error and any `sorry` warning before submitting with `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT`."""
 
 BASH_TOOL = FunctionDefinition(
     name="bash",
@@ -87,6 +88,7 @@ def initial_main_lean(contract: Contract) -> bytes:
 
 AGENT_SETUP_COMMANDS = (
     "mkdir -p /work /tmp/lean-shims && "
+    "([ -e /deps/mathlib ] || (mkdir -p /deps && ln -s /opt/lean/mathlib /deps/mathlib)) 2>/dev/null || true && "
     "printf '#!/bin/sh\\nexport LEAN_PATH=\"${LEAN_PATH:-$(cat /opt/lean/lean-path)}\"\\n"
     "exec \"$(cat /opt/lean/lean-bin)\" \"$@\"\\n' > /tmp/lean-shims/lean && "
     "chmod 755 /tmp/lean-shims/lean",

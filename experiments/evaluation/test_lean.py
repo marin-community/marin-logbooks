@@ -283,3 +283,22 @@ def test_compiler_benchmarks_isolate_grader_files_and_bind_bash_tool(tmp_path):
     assert {"grade.py", "lean_grade.py", "config.json"} <= {res.path for res in task.resources.verifier}
     bound = resolve_shell_tool(task, ShellToolConfig())
     assert bound is not None and bound.definition.name == "bash" and bound.command_parameter == "command"
+
+
+def test_lean_workspace_mathlib_path_prompt_and_dockerfile() -> None:
+    from pathlib import Path
+
+    from experiments.post_training.task_curation.datasets.lean.workspace import AGENT_SETUP_COMMANDS, INSTRUCTIONS
+
+    assert "/opt/lean/mathlib" in INSTRUCTIONS
+    assert "/deps/mathlib" in INSTRUCTIONS
+    assert any("/deps/mathlib" in cmd and "/opt/lean/mathlib" in cmd for cmd in AGENT_SETUP_COMMANDS)
+    dockerfile = (
+        Path(__file__).resolve().parents[1]
+        / "post_training"
+        / "task_curation"
+        / "datasets"
+        / "lean"
+        / "lean.Dockerfile"
+    ).read_text()
+    assert "ln -s /opt/lean/mathlib /deps/mathlib" in dockerfile
