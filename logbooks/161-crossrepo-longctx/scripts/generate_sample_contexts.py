@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Generate ~1,000 cross-repo Python & Go dependency-linked contexts (64k-1M) and a quality/dedup report."""
+"""Generate ~1,000 cross-repo Python & Go dependency-linked contexts (64k-1M) and a quality/dedup report.
+
+Uses parallel shard pre-fetching over the full Stack v3 global package index so
+context construction runs entirely in-memory with zero per-hop S3 latency.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +14,7 @@ import json
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -79,57 +84,66 @@ def _line_shingles(text: str, k: int = 5) -> set[bytes]:
     }
 
 
-class ShardIndexedRepoProvider:
-    """Lazy shard-backed permissive repo provider with in-memory cache."""
+class PreloadedRepoProvider:
+    """In-memory provider populated by parallel shard prefetching."""
 
-    def __init__(
-        self,
-        raw_url: str,
-        repo_to_shard: dict[int, int],
-        needed_repos_by_shard: dict[int, set[int]],
-        license_policy: LicensePolicy,
-    ) -> None:
-        self._fs, base_path = filesystem_for(raw_url)
-        data_dir = f"{base_path.rstrip('/')}/data"
-        self._shard_paths = sorted(
-            [e["name"] for e in self._fs.ls(data_dir, detail=True) if e["name"].endswith(".parquet")]
-        )
-        self._repo_to_shard = repo_to_shard
-        self._needed_by_shard = needed_repos_by_shard
-        self._license_policy = license_policy
-        self._loaded_shards: set[tuple[int, str]] = set()
-        self._cache: dict[tuple[int, str], ParsedRepo | None] = {}
-        self.shards_read = 0
+    def __init__(self, repos: dict[tuple[int, str], ParsedRepo]) -> None:
+        self._repos = repos
 
     def get_repo(self, repo_id: int, language: str) -> ParsedRepo | None:
-        key = (repo_id, language)
-        if key in self._cache:
-            return self._cache[key]
-        shard_idx = self._repo_to_shard.get(repo_id)
-        if shard_idx is None or shard_idx >= len(self._shard_paths):
-            self._cache[key] = None
-            return None
-        if (shard_idx, language) not in self._loaded_shards:
-            self._load_shard(shard_idx, language, extra_repo_id=repo_id)
-        return self._cache.get(key)
+        return self._repos.get((repo_id, language))
 
-    def _load_shard(self, shard_idx: int, language: str, extra_repo_id: int) -> None:
-        wanted = set(self._needed_by_shard.get(shard_idx, ()))
-        wanted.add(extra_repo_id)
-        shard_path = self._shard_paths[shard_idx]
-        self.shards_read += 1
-        with self._fs.open(shard_path, "rb") as fh:
+
+def _prefetch_shards(
+    raw_url: str,
+    shard_to_wanted: dict[int, list[tuple[int, str]]],
+    license_policy: LicensePolicy,
+    max_workers: int = 12,
+) -> dict[tuple[int, str], ParsedRepo]:
+    fs, base_path = filesystem_for(raw_url)
+    data_dir = f"{base_path.rstrip('/')}/data"
+    shard_paths = sorted(
+        [e["name"] for e in fs.ls(data_dir, detail=True) if e["name"].endswith(".parquet")]
+    )
+
+    def _read_one(shard_idx: int, wanted_pairs: list[tuple[int, str]]) -> dict[tuple[int, str], ParsedRepo]:
+        if shard_idx >= len(shard_paths):
+            return {}
+        wanted_by_rid: dict[int, set[str]] = collections.defaultdict(set)
+        for rid, lang in wanted_pairs:
+            wanted_by_rid[rid].add(lang)
+        local_fs, _ = filesystem_for("s3://" + shard_paths[shard_idx])
+        out: dict[tuple[int, str], ParsedRepo] = {}
+        with local_fs.open(shard_paths[shard_idx], "rb") as fh:
             pf = pq.ParquetFile(fh)
             for batch in pf.iter_batches(batch_size=256):
                 for row in batch.to_pylist():
                     rid = int(row.get("repo_id") or 0)
-                    if rid in wanted:
-                        self._cache[(rid, language)] = build_parsed_repo(
-                            row, language, license_policy=self._license_policy
-                        )
-        for rid in wanted:
-            self._cache.setdefault((rid, language), None)
-        self._loaded_shards.add((shard_idx, language))
+                    langs = wanted_by_rid.get(rid)
+                    if not langs:
+                        continue
+                    for lang in langs:
+                        parsed = build_parsed_repo(row, lang, license_policy=license_policy)
+                        if parsed is not None:
+                            out[(rid, lang)] = parsed
+        return out
+
+    t0 = time.time()
+    repos: dict[tuple[int, str], ParsedRepo] = {}
+    items = list(shard_to_wanted.items())
+    print(f"Prefetching {len(items)} shards in parallel (workers={max_workers})...", flush=True)
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        futs = {pool.submit(_read_one, sh, pairs): sh for sh, pairs in items}
+        done = 0
+        for fut in as_completed(futs):
+            repos.update(fut.result())
+            done += 1
+            if done % 25 == 0 or done == len(items):
+                print(
+                    f"  prefetched {done}/{len(items)} shards, cached_repos={len(repos)} ({time.time() - t0:.1f}s)",
+                    flush=True,
+                )
+    return repos
 
 
 def _summary_stats(values: list[float]) -> dict[str, float]:
@@ -156,6 +170,7 @@ def main() -> None:
         choices=[p.value for p in LicensePolicy],
         default=LicensePolicy.STACK_V3_PRETRAINING.value,
     )
+    parser.add_argument("--prefetch-workers", type=int, default=12)
     args = parser.parse_args()
     policy = LicensePolicy(args.license_policy)
     require_permissive = policy is LicensePolicy.PERMISSIVE_ONLY
@@ -198,8 +213,12 @@ def main() -> None:
     }
     print(f"Loaded {policy.value} package maps: Python={len(pkg_map['Python'])}, Go={len(pkg_map['Go'])}", flush=True)
 
-    # 2. Load repo_edges and rank seed repos with cross-repo dependencies
+    # 2. Load repo_edges, rank top seed repos, and count popular dependency repos
     seeds: dict[str, list[tuple[tuple[int, ...], int, int, list[int]]]] = {"Python": [], "Go": []}
+    dep_popularity: dict[str, collections.Counter[int]] = {
+        "Python": collections.Counter(),
+        "Go": collections.Counter(),
+    }
     edge_files = sorted([e for e in c_fs.ls(f"{c_base}/repo_edges", detail=False) if e.endswith(".parquet")])
     for ef_path in edge_files:
         with c_fs.open(ef_path, "rb") as fh:
@@ -225,11 +244,15 @@ def main() -> None:
             resolved_targets = list(dict.fromkeys(resolved_targets))
             if not resolved_targets:
                 continue
+            for t in resolved_targets:
+                dep_popularity[lang][t] += 1
+            tot_tok = int(cols["total_tokens"][i])
+            # Prefer non-fork, medium-to-large repos with rich cross-repo deps and stars
             score = (
                 0 if cols["is_fork"][i] else 1,
-                min(10, len(resolved_targets)),
-                int(cols["stars"][i]),
-                int(cols["total_tokens"][i]),
+                min(12, len(resolved_targets)),
+                min(5000, int(cols["stars"][i])),
+                min(500_000, tot_tok),
             )
             seeds[lang].append((score, rid, shard_idx, resolved_targets))
 
@@ -237,19 +260,48 @@ def main() -> None:
         seeds[lang].sort(key=lambda x: x[0], reverse=True)
         print(f"Found {len(seeds[lang])} {policy.value} {lang} seed repos with >=1 cross-repo dep", flush=True)
 
-    # Pre-register top seeds and their direct deps so each shard load caches them in one pass
-    needed_by_shard: dict[int, set[int]] = collections.defaultdict(set)
+    # 3. Select a compact, high-yield working set of shards (~250 shards total) to prefetch in parallel:
+    #    - Top 150 most-imported upstream libraries per language
+    #    - Top 250 diverse high-score seed repos per language whose deps overlap those libraries
+    shard_to_wanted: dict[int, list[tuple[int, str]]] = collections.defaultdict(list)
+    selected_seeds: dict[str, list[int]] = {"Python": [], "Go": []}
+
     for lang in ("Python", "Go"):
-        for _, rid, sh, targets in seeds[lang][:1500]:
-            needed_by_shard[sh].add(rid)
-            for t in targets:
-                t_sh = repo_to_shard.get(t)
-                if t_sh is not None:
-                    needed_by_shard[t_sh].add(t)
+        hot_deps = {rid for rid, _ in dep_popularity[lang].most_common(150)}
+        for rid in hot_deps:
+            sh = repo_to_shard.get(rid)
+            if sh is not None:
+                shard_to_wanted[sh].append((rid, lang))
 
-    provider = ShardIndexedRepoProvider(args.raw_url, repo_to_shard, needed_by_shard, policy)
+        picked = 0
+        for _, rid, sh, targets in seeds[lang]:
+            if picked >= 300:
+                break
+            if any(t in hot_deps for t in targets):
+                selected_seeds[lang].append(rid)
+                shard_to_wanted[sh].append((rid, lang))
+                # Also fetch up to 3 direct deps per seed if within shard budget
+                for t in targets[:3]:
+                    if len(shard_to_wanted) < 420:
+                        t_sh = repo_to_shard.get(t)
+                        if t_sh is not None:
+                            shard_to_wanted[t_sh].append((t, lang))
+                picked += 1
+        print(
+            f"[{lang}] selected {len(selected_seeds[lang])} seeds + {len(hot_deps)} hot deps "
+            f"(cumulative shards={len(shard_to_wanted)})",
+            flush=True,
+        )
 
-    # Target quotas per (language, bucket)
+    repos_cache = _prefetch_shards(
+        args.raw_url,
+        shard_to_wanted,
+        license_policy=policy,
+        max_workers=args.prefetch_workers,
+    )
+    provider = PreloadedRepoProvider(repos_cache)
+
+    # 4. Build ~1,000 contexts in-memory across 64k / 128k / 256k / 1M buckets
     per_lang_target = args.target_total // 2
     bucket_quotas = {
         "64k-128k": int(per_lang_target * 0.35),
@@ -265,27 +317,23 @@ def main() -> None:
 
     for lang in ("Python", "Go"):
         counts_by_bucket: dict[str, int] = {b: 0 for b, _, _ in TARGET_BUCKETS}
-        # Also allow 32k-64k overflow if 1M+ is sparse, while prioritizing 64k-1M
-        for _, rid, _, _ in seeds[lang]:
+        for rid in selected_seeds[lang]:
             if sum(counts_by_bucket.values()) >= per_lang_target:
                 break
             repo = provider.get_repo(rid, lang)
             if repo is None:
                 continue
 
-            # Pick candidate root files in this repo (largest/richest files first, up to 5 per repo)
             cand_files = sorted(
                 repo.files_by_path.keys(),
                 key=lambda fp: repo.files_by_path[fp].est_tokens,
                 reverse=True,
-            )[:6]
+            )[:12]
 
-            # Build plain root-repo shingles once for dedup overlap reporting
             plain_root_text = "\n\n".join(pf.content for pf in repo.files_by_path.values())
             plain_root_shingles = _line_shingles(plain_root_text)
 
             for root_fp in cand_files:
-                # Choose an unfilled bucket cap to target
                 unfilled = [
                     (b, lo, hi)
                     for b, lo, hi in TARGET_BUCKETS
@@ -293,7 +341,6 @@ def main() -> None:
                 ]
                 if not unfilled:
                     break
-                # Try the largest unfilled bucket cap first so we discover natural reachability
                 target_b, target_lo, target_hi = unfilled[-1]
                 ctx: BuiltContext | None = build_dependency_context(
                     root_repo_id=rid,
@@ -310,7 +357,6 @@ def main() -> None:
 
                 b = ctx.length_bucket
                 if b not in counts_by_bucket or counts_by_bucket[b] >= bucket_quotas[b]:
-                    # Check if trimming to a smaller unfilled bucket works
                     smaller = [
                         (sb, slo, shi)
                         for sb, slo, shi in TARGET_BUCKETS
@@ -335,7 +381,6 @@ def main() -> None:
                     if counts_by_bucket[b] >= bucket_quotas[b]:
                         continue
 
-                # Dedup check against already-emitted contexts (Jaccard > 0.5 on content_id set)
                 cset = frozenset(ctx.content_ids)
                 is_dup = False
                 for prev in seen_content_sets[-500:]:
@@ -350,7 +395,6 @@ def main() -> None:
                 seen_content_sets.append(cset)
                 counts_by_bucket[b] += 1
 
-                # Compute shingle containment in plain root repo doc
                 ctx_shingles = _line_shingles(ctx.text)
                 containment = (
                     len(ctx_shingles & plain_root_shingles) / max(1, len(ctx_shingles))
@@ -383,15 +427,15 @@ def main() -> None:
                         "serialization_format": ctx.serialization_format,
                     }
                 )
-                if len(emitted) % 50 == 0:
+                if len(emitted) % 25 == 0:
                     print(
                         f"[{lang}] emitted={len(emitted)}, buckets={counts_by_bucket}, "
-                        f"shards_read={provider.shards_read}, elapsed={time.time() - t0:.1f}s",
+                        f"dedup_rej={dedup_rejected}, elapsed={time.time() - t0:.1f}s",
                         flush=True,
                     )
-        print(f"Finished {lang}: buckets={counts_by_bucket}, total_emitted={len(emitted)}")
+        print(f"Finished {lang}: buckets={counts_by_bucket}, total_emitted={len(emitted)}", flush=True)
 
-    # 3. Write contexts parquet & quality report
+    # 5. Write contexts parquet, quality report, and preview
     out_prefix = args.output_prefix.rstrip("/")
     out_fs, out_base = filesystem_for(out_prefix)
 
@@ -422,7 +466,8 @@ def main() -> None:
         "census_prefix": c_prefix,
         "license_policy": policy.value,
         "elapsed_sec": round(time.time() - t0, 2),
-        "shards_read": provider.shards_read,
+        "shards_prefetched": len(shard_to_wanted),
+        "repos_cached": len(repos_cache),
         "total_contexts": len(emitted),
         "dedup_rejected_candidates": dedup_rejected,
         "overall": _summarize_group(emitted),
@@ -434,7 +479,6 @@ def main() -> None:
     with out_fs.open(f"{out_base}/quality_report.json", "wb") as fh:
         fh.write(json.dumps(report, indent=2).encode("utf-8"))
 
-    # Write human-readable preview of 3 Python + 3 Go contexts for inspection
     preview_lines: list[str] = []
     for lang in ("Python", "Go"):
         lang_rows = [r for r in emitted if r["language"] == lang][:3]
@@ -446,16 +490,16 @@ def main() -> None:
                 f"xrepo_frac={r['cross_repo_token_fraction']:.2%}) ==="
             )
             inc_files = json.loads(r["included_files_json"])
-            for fm in inc_files[:15]:
+            for fm in inc_files[:12]:
                 preview_lines.append(
                     f"  [depth={fm['depth']} {'XREPO' if fm['is_cross_repo'] else 'ROOT '}] "
                     f"{fm['repo_path']}@{fm['commit_id'][:8]} :: {fm['file_path']} "
                     f"({fm['license']}, ~{fm['est_tokens']} tok)"
                 )
-            if len(inc_files) > 15:
-                preview_lines.append(f"  ... ({len(inc_files) - 15} more files)")
-            preview_lines.append("--- text head (first 20 lines) ---")
-            preview_lines.extend(r["text"].splitlines()[:20])
+            if len(inc_files) > 12:
+                preview_lines.append(f"  ... ({len(inc_files) - 12} more files)")
+            preview_lines.append("--- text head (first 15 lines) ---")
+            preview_lines.extend(r["text"].splitlines()[:15])
             preview_lines.append("")
     preview_text = "\n".join(preview_lines)
     with out_fs.open(f"{out_base}/sample_preview.txt", "wb") as fh:
@@ -469,7 +513,7 @@ def main() -> None:
     print("=== SAMPLE CONTEXTS QUALITY REPORT ===")
     print(json.dumps(report, indent=2))
     print("\n=== SAMPLE PREVIEW ===")
-    print(preview_text[:4000])
+    print(preview_text[:3500])
 
 
 if __name__ == "__main__":
