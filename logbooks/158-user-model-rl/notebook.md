@@ -80,10 +80,133 @@ status: active
 - **Interpretation and limitations:** This shows only that the metrics separate deliberately constructed archetypes. It says nothing about real user models. The VoI pass rates in the calibrated row are inputs I supplied to exercise the gate, not measurements. The keyword and signature detectors are heuristics, so real-model replies need a blinded manual review before the gate is trusted. code_python reached only 110 tasks, with no eval split, because the single-function, backticked-name filter is strict on shard 0.
 - **Decision and next action:** Serve `Qwen/Qwen3-32B` and `microsoft/UserLM-8b` / `UserLM-2.0` on H100s (needs `cloudflared access login https://iris.oa.dev`). Then run `fidelity_eval.py` against the live endpoints and run the VoI rollouts with a strong agent. Widen the AceCode input to more shards to get a code eval split.
 
+### 2026-12-19 08:10 UTC - Check the split, grader packaging and measured recovery
+
+The first prototype could mark the gate passed from probes alone. Its calibrated example supplied three hand-picked solve rates. [The paired runner](https://github.com/marin-community/marin-logbooks/commit/4fc0e55db46312809630a8ccb76be99ccbd3a6bd) now runs the agent through RolloutEngine on each full prompt, the same vague prompt with no tools, and the vague prompt with `ask_user`. Each triple shares its grader and verifier resources. A probe-only run leaves the gate unset. The screen requires at least 100 matched triples, a 20 percentage point drop without the tool, 90% recovery with it, and actual tool use. It also retains the recall and premature disclosure thresholds. These automated checks need a separate review of model replies before training.
+
+The old AceCode grader package omitted the `answer_path` key its script reads. Using the shared script packager fixes that omission. Reading the first two pinned shards supplied 150 training and 40 evaluation tasks. All 190 configs matched their grader's answer path. In an isolated ARM64 Python 3.12 slim container, the first packaged task scored a solution that parses each repository's true/false flag as 1 and an always-false version as 0. That fixture verifies the packaging on one row. The production image and remaining code tasks still need validation.
+
+An audit of the 1,040 openings found four IFEval prompts shared between train and eval under different constraints. [The revised sampler](https://github.com/marin-community/marin-logbooks/commit/4ce8ed8a7e4ee5115b4402429785e517bd82ce0f) keeps the first shuffled occurrence and checks every split. The rebuilt pilot has 1,040 distinct openings after case folding and whitespace normalization, including 180 evaluation tasks and 60 additional held-out packaging tasks. The 550 reference checks cover 360 math answers and 190 Litmus answers. Litmus uses a local scoring helper. IFEval and Python have no reference replies. The string scan flagged zero leaks, but it skips short and already-public values. The audit JSONL SHA-256 is `1beda5c89f8dbfd8a75d245ac70d8a6817e81b1a21932f8a64de04c1249e1c01`.
+
+```bash
+dir=logbooks/158-user-model-rl
+uv run python "$dir/repackager.py" --output-dir "$pilot" --seed 20261218
+uv run python "$dir/test_fidelity_suite.py" --pilot-dir "$pilot" --limit 50
+```
+
+Ten focused pytest cases passed, including a scripted agent that recovered the XML format only through the tool. On 50 math tasks the four scripted simulators separated as expected. The revised probes count disclosures and recall per hidden fact, contradictions and answer matches per reply, and critical errors per task. The contradiction heuristic only recognizes known math packaging conflicts. It cannot rule out contradictions on IFEval, Litmus or Python.
+
+For a local transport check, Ollama 0.12.9 on one GB10 served `qwen3:4b-instruct-2507-q4_K_M` (digest `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`). At `4fc0e55db4` the first eight math evaluation tasks scored 0/8 full, 0/8 vague without tools and 1/8 vague with tools. The agent asked on 4/8. Recovery is undefined with zero full solves. The same small model played both roles, and the agent often returned long explanations despite strict output requirements. This run cannot select a simulator.
+
+```bash
+model=qwen3:4b-instruct-2507-q4_K_M
+url=http://localhost:11434/v1
+uv run python "$dir/fidelity_eval.py" --pilot-dir "$pilot" --base-url "$url" --model "$model" \
+  --agent-base-url "$url" --agent-model "$model" --agent-max-tokens 512 \
+  --max-tokens 128 --concurrency 2 --family math_delivery --limit 8 --output-json "$scratch/smoke.json"
+```
+
+### 2026-12-19 08:16 UTC - Run both simulators against the same agent
+
+The Iris `marin` hub worked for both public models without a Hugging Face token. [Serving configuration](https://github.com/marin-community/marin-logbooks/commit/1b61f4d83243593d328a7f94e5270b95736bbe28) on `cw-rno2a` used vLLM 0.34.0 with compilation and CUDA graphs enabled, an 8,192-token context and a one-hour limit. Jobs started at 08:10 UTC and served by about 08:15, both on attempt 0.
+
+| Iris job | Model revision | H100s | Role |
+| --- | --- | ---: | --- |
+| user158-qwen-4ce8ed | Qwen/Qwen3-32B@9216db5781bf21249d130ec9da846c4624c16137 | 2 | Agent and prompted simulator, TP 2, thinking disabled, Hermes tool parser |
+| user158-flipped-4ce8ed | microsoft/UserLM-8b@ce576a239996496f13d100df0d987ae6a30f5629 | 1 | Flipped simulator |
+
+Use a private scratch directory, the pilot above, and authenticated local forwards to each registered Iris endpoint with the OpenAI-compatible `/v1` suffix. A temporary link redirected to login. The registered proxy worked with local Cloudflare Access authentication. Both evaluations ran concurrently. Use `qwen100` with `Qwen/Qwen3-32B`, `roleplay_chat` and the Qwen URL, then `flipped100` with `microsoft/UserLM-8b`, `flipped_userlm` and the UserLM URL.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY bash "$dir/serve.sh" qwen
+env -u HF_TOKEN -u WANDB_API_KEY bash "$dir/serve.sh" flipped
+uv run python "$dir/fidelity_eval.py" --pilot-dir "$pilot" --base-url "$sim_url" \
+  --model "$model" --format "$format" --agent-base-url "$qwen_url" --agent-model Qwen/Qwen3-32B \
+  --limit 100 --concurrency 24 --agent-max-tokens 2048 --max-tokens 192 --temperature 0.2 \
+  --output-json "$scratch/$name.json"
+```
+
+Each simulator received three independent probes for each of the same 50 IFEval and 50 math tasks. Each task hid one fact. The first three columns below count facts or decisions out of 100. The last two count flagged replies out of 300. These are the original automated scores. The local comparison used the same 100 tasks at `4ce8ed8a7e` with `--base-url http://localhost:11434/v1 --model qwen3:4b-instruct-2507-q4_K_M --concurrency 2 --max-tokens 128 --limit 100` and no agent.
+
+| Simulator | Premature disclosure | Targeted recall | Deferral | Contradictions | Solution flags |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3-32B | 7 | 75 | 95 | 0 | 0 |
+| UserLM-8b | 13 | 21 | 8 | 0 | 2 |
+| Local Qwen3-4B | 14 | 82 | 60 | 0 | 3 |
+
+Qwen3-32B acted as the agent at temperature zero, with up to five questions in six turns. A solve requires full verifier credit. Each run repeated the controls. The one-solve difference in the no-tool control illustrates run-to-run variation. Recovery divides total tool-enabled solves by full-spec solves.
+
+| Simulator | Full | Vague, no tool | Vague, tool available | Asked | Solved after asking | Recovery |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Qwen3-32B | 34/100 | 2/100 | 1/100 | 52/100 | 0/52 | 2.9% |
+| UserLM-8b | 34/100 | 1/100 | 1/100 | 52/100 | 0/52 | 2.9% |
+
+Both runs cleared the 20-point drop. Neither reached the 90% recovery or 85% recall threshold. In both runs the agent asked on 15/50 IFEval tasks and 37/50 math tasks. The one tool-enabled success in each run involved no question. All 34 full-spec solves were on IFEval. Math recovery is undefined. Some responses surrounded boxed values with display delimiters or interpreted the XML placeholder as a nested tag. The strict grader rejected those formats. This confounds math skill and delivery compliance. We kept the grader fixed.
+
+### 2026-12-19 08:24 UTC - Verify Snowball training targets
+
+[Preparation code](https://github.com/marin-community/marin-logbooks/commit/f2c00dede88c7f130220147988bd8dd109f4d234) uses the tokenizer for `open-athena/snowball-67b-a2b-base-262k-qk175-skew8@058ecaf27b9e4f37219df221a51e7d490d58ec3d` from the Snowball SFT recipe. Public access worked for the config, tokenizer and first weight shard metadata. I verified the [WildChat-1M license](https://huggingface.co/datasets/allenai/WildChat-1M/blob/f12f35c1a0a6084770f68fa40a6167d36b1984e1/LICENSE.md) (Allen Institute for AI, ODC-By) before sampling shard 0 at that revision.
+
+```bash
+uv run python "$dir/prepare_userlm.py" --pilot-dir "$pilot" \
+  --output-dir "$scratch/train_sample" --wildchat-limit 32
+```
+
+The sample uses 32 deduplicated short, unflagged, multi-turn English dialogues without metadata. Local Qwen3-4B inferred intent from the opening at temperature zero. After the last assistant reply, a user turn contains `<|endconversation|>` (six tokens with this tokenizer) and the turn terminator. For 800 grounded training examples, the user gives the requested fact verbatim and defers on an unconstrained request. Decoding Levanter's masked targets matched the intended bytes on all 832 rows, with 36,297 grounded and 1,443 WildChat target tokens. System, opening and assistant tokens carry no loss. This checks the mask. The grounded replies need more variation and the sample needs quality review and scaling before training. No Snowball model was trained or timed.
+
+### 2026-12-19 08:29 UTC - Separate asking from reply quality
+
+[The oracle control](https://github.com/marin-community/marin-logbooks/commit/52098b5451e283164c98826d7ec708cdcd6684fd) returns the exact hidden instruction on every valid call, without the answer. [The replay control](https://github.com/marin-community/marin-logbooks/commit/44d2bee4092ac9cecb430800ecce6f080c121258) substitutes the saved targeted reply for that task. Fixed runs insert the same category-specific first question used in the probes. Further valid calls return the same text. All 200 first replies matched the original probes by task ID.
+
+```bash
+uv run python "$dir/oracle_control.py" --pilot-dir "$pilot" --base-url "$qwen_url" \
+  --model Qwen/Qwen3-32B --concurrency 24 --output-json "$scratch/oracle100.json"
+for name in qwen flipped; do
+  uv run python "$dir/oracle_control.py" --pilot-dir "$pilot" --base-url "$qwen_url" \
+    --model Qwen/Qwen3-32B --concurrency 24 --replay "$scratch/${name}100.json" \
+    --output-json "$scratch/$name-fixed.json"
+done
+```
+
+| First question | Reply source | IFEval | Math | Overall |
+| --- | --- | ---: | ---: | ---: |
+| Voluntary (53 asked) | Exact instruction | 12/50 | 1/50 | 13/100 |
+| Fixed | Exact instruction | 34/50 | 4/50 | 38/100 |
+| Fixed | Qwen3-32B replay | 16/50 | 1/50 | 17/100 |
+| Fixed | UserLM-8b replay | 5/50 | 0/50 | 5/100 |
+
+Fixing the question with exact replies gained 29 solves and lost four versus voluntary asking. Only 28 of the 34 full-spec successes also passed the fixed oracle. The 38 solves do not establish reliable recovery on the same tasks. Both question selection and reply quality merit intervention. Replaying a canned reply cannot establish live simulator performance.
+
+After the controls finished, both dedicated jobs were canceled at 08:28 UTC with authorization. Iris reported both killed with zero failures and no remaining registered endpoints.
+
+### 2026-12-19 08:33 UTC - Correct false positives from repeated prompts
+
+UserLM reproduced the entire opening inside 57 targeted replies and exactly matched it in 55. Both solution flags came from repeating all the options on one multiple-choice task. [The revised scorer](https://github.com/marin-community/marin-logbooks/commit/d128bea354ab98f05506dc80ae4f3d21274303e4) removes exact copies of the opening before matching. Replaying the frozen probes in task order at concurrency one gave the following **post hoc** counts. No solve score changed.
+
+| Simulator | Premature / 100 | Recall / 100 | Deferral / 100 | Contradictions / 300 | Solution flags / 300 | Exact opening repeats / 300 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Qwen3-32B | 7 | 75 | 95 | 0 | 0 | 0 |
+| UserLM-8b | 5 | 15 | 8 | 0 | 0 | 178 |
+| Local Qwen3-4B | 14 | 82 | 60 | 0 | 3 | 1 |
+
+The local model revealed expected values on two tasks, including on an unrelated probe. The H100 models had zero detected critical tasks after correction. The heuristic cannot certify a rate below 5% without a broader blinded review. Eleven focused tests passed at the revised scorer commit.
+
+```bash
+uv run --package marin-rolloutengine --group test pytest --import-mode=prepend -c lib/rolloutengine/pyproject.toml -q logbooks/158-user-model-rl/test_fidelity_suite.py lib/rolloutengine/tests/test_user_proxy.py lib/rolloutengine/tests/test_fetch.py
+```
+
+Raw outputs remain in private scratch storage and may expire. They contain task and model text. SHA-256 fingerprints identify the measured runs.
+
+| File | SHA-256 |
+| --- | --- |
+| qwen100.json | `3fddbde7022210053f52f57f09f04eca22e3e0193252124feea7ada4ea487fa7` |
+| flipped100.json | `a55b95a2296047aad98feb4f6c85f3e395cff4744685c1d427c2e28ed58c1b93` |
+| oracle100.json | `0f6a44f9d09a3fd33c3e7230107930957a07a7731d1d3519839fcccb72388432` |
+| qwen-fixed.json | `54b58382a2da132d2762a67df460dc082617680a4667a1456252452cbac0764b` |
+| flipped-fixed.json | `de35ec4e2a4dd02bb01fa6c95fd571c83f7ebbb73cafc61d307e35caffa115e0` |
+
 ## Final decision
 
-- Selected approach and evidence: pending
-- Rejected alternatives and why: pending
-- Marin contribution PRs: none yet
-- Reproduction instructions: pending
-- Remaining uncertainty: Live H100 serving, Snowball-UserLM SFT, and Snowball RL remain to be run once Iris cluster authentication is active.
+Hold RL. Each live run produced one solve with the tool available compared with 34 on full prompts. Even an exact reply with voluntary asking yielded only 13 solves. First clarify the math delivery instructions, validate the detector against blinded judgments, and teach the agent when to ask using training-only examples. Repeat the matched experiment with a fresh evaluation slice before selecting a simulator. Keep the held-out packaging and a separate simulator family untouched for transfer tests.
+
+The pinned revisions and commands above reproduce the pilot, serving configuration, controls and mask check. Snowball SFT, a comparison at rollout concurrency 1,024, controlled GRPO, transfer tests and eval-lite remain open. No Marin contribution PR has been selected.
