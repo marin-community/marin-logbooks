@@ -124,3 +124,9 @@ The matched harness-only pilot accepted one of eight SWE-rebench tasks. Independ
 The SWE-rebench shards accepted two of 173 candidates. Probing rejected at least one generated sample on 170 candidates and was the terminal cause on 155. No candidate hit the quote screen. The TaskForge shards accepted 46 of 64. Probing affected 23 candidates and was the terminal cause on eight. Two candidates had intermediate quote rejections, with none terminal.
 
 The 100-trace review includes all 48 new accepted repairs. It fills the remaining places from unreleased screened families and checks exact kept token IDs against the original attempts. Follow-up planning preserves the prior shard assignments and skips candidates with a saved harness-only disposition.
+
+## December 19 — Structural IFEval screening
+
+The harness retry spot check passed 99 of 100. All 48 new harness-only repairs passed. A remaining IFEval defect met the literal keyword count by adding a repetitive paragraph after an otherwise complete answer. The structural guard checks concentrated surplus occurrences and repetitive trailing templates, including the exact-count case. It retains the earlier counting-pattern guards.
+
+The regional re-sweep reviewed 703 saved IFEval candidates. The active Block 1 membership had no hit, and released Block 2 had one. Block 3 collection uses the refreshed guard and excludes all four matched rollout IDs. It freezes only at 1,000 screened rows. TaskForge's separate follow-up accepted nine of 16. SWE-rebench remains a known low-yield family at two of 173 harness-only attempts. The remaining retry planner targets TaskForge.
