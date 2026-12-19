@@ -13,10 +13,17 @@ common=(
 )
 
 case "$1" in
-    qwen)
-        uv run marin-serve iris Qwen/Qwen3-32B "${common[@]}" \
-            --name user158-qwen-4ce8ed --gpu H100x2 --tensor-parallel-size 2 --cpu 16 --memory 144g --disk 200g \
-            --vllm-arg=--revision=9216db5781bf21249d130ec9da846c4624c16137 \
+    qwen|warm)
+        if [[ "$1" == qwen ]]; then
+            model=Qwen/Qwen3-32B
+            agent=(--name user158-qwen-4ce8ed --vllm-arg=--revision=9216db5781bf21249d130ec9da846c4624c16137)
+        else
+            model=s3://marin-us-east-08a/marin/models/user-model-158/user158-warm-7b0392/merged
+            agent=(--name user158-agent-6e244f --served-model-name user158-warm
+                   --tokenizer Qwen/Qwen3-32B@9216db5781bf21249d130ec9da846c4624c16137)
+        fi
+        uv run marin-serve iris "$model" "${common[@]}" "${agent[@]}" \
+            --gpu H100x2 --tensor-parallel-size 2 --cpu 16 --memory 144g --disk 200g \
             --vllm-arg=--enable-auto-tool-choice --vllm-arg=--tool-call-parser=hermes \
             --vllm-arg='--default-chat-template-kwargs={"enable_thinking":false}' \
             --description 'Measure prompted user fidelity and run the same agent on matched clarification tasks' "${@:2}"
@@ -34,5 +41,5 @@ case "$1" in
             --tokenizer microsoft/UserLM-8b@ce576a239996496f13d100df0d987ae6a30f5629 \
             --description 'Measure user-only SFT and DPO on matched clarification tasks' "${@:2}"
         ;;
-    *) echo "Usage: $0 {qwen|flipped|adapted} [--dry-run]" >&2; exit 2 ;;
+    *) echo "Usage: $0 {qwen|warm|flipped|adapted} [--dry-run]" >&2; exit 2 ;;
 esac
