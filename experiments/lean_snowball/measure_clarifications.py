@@ -72,6 +72,17 @@ def _extract_messages(blob_obj: object) -> tuple[list[dict], int]:
         return blob_obj, sum(1 for m in blob_obj if isinstance(m, dict) and m.get("role") == "assistant")
     if not isinstance(blob_obj, dict):
         return [], 0
+    if isinstance(blob_obj.get("conversations"), list):
+        msgs: list[dict] = []
+        for conv in blob_obj["conversations"]:
+            if isinstance(conv, dict):
+                c_msgs = conv.get("messages") or conv.get("turns") or []
+                if isinstance(c_msgs, list):
+                    msgs.extend(m for m in c_msgs if isinstance(m, dict))
+            elif isinstance(conv, list):
+                msgs.extend(m for m in conv if isinstance(m, dict))
+        if msgs:
+            return msgs, sum(1 for m in msgs if m.get("role") == "assistant")
     for key in ("messages", "conversation"):
         if isinstance(blob_obj.get(key), list):
             msgs = blob_obj[key]
