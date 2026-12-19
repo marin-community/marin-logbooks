@@ -379,7 +379,7 @@ def parse_setup_py(content: str) -> PythonManifestInfo:
                                     m = re.match(r"^\s*([A-Za-z0-9_.-]+)", elt.value)
                                     if m:
                                         deps.append(normalize_pypi_name(m.group(1)))
-    except SyntaxError:
+    except (SyntaxError, ValueError, MemoryError, RecursionError):
         m = re.search(r'\bname\s*=\s*["\']([A-Za-z0-9_.-]+)["\']', content)
         if m:
             dist_name = normalize_pypi_name(m.group(1))
@@ -432,8 +432,8 @@ def parse_python_file(content: str, *, extract_symbols: bool = False) -> PythonF
                 elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
                     defined.append(node.target.id)
         return PythonFileInfo(imports=tuple(imports), defined_symbols=tuple(dict.fromkeys(defined)), parse_ok=True)
-    except SyntaxError:
-        # Regex fallback for Python 2 or partial files
+    except (SyntaxError, ValueError, MemoryError, RecursionError):
+        # Regex fallback for Python 2, null-byte, or deeply nested files
         for m in _PY_FALLBACK_IMPORT_RE.finditer(content):
             if m.group(4):
                 for part in m.group(4).split(","):
