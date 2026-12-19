@@ -309,8 +309,15 @@ def parse_pyproject_toml(content: str) -> PythonManifestInfo:
         data = tomllib.loads(content)
     except Exception:
         return PythonManifestInfo(dist_name=None, dependencies=())
-    project = data.get("project") or {}
-    poetry = (data.get("tool") or {}).get("poetry") or {}
+    if not isinstance(data, dict):
+        return PythonManifestInfo(dist_name=None, dependencies=())
+    project = data.get("project")
+    if not isinstance(project, dict):
+        project = {}
+    tool = data.get("tool")
+    poetry = tool.get("poetry") if isinstance(tool, dict) else {}
+    if not isinstance(poetry, dict):
+        poetry = {}
     dist_name = project.get("name") or poetry.get("name")
     if isinstance(dist_name, str):
         dist_name = normalize_pypi_name(dist_name)
@@ -318,14 +325,16 @@ def parse_pyproject_toml(content: str) -> PythonManifestInfo:
         dist_name = None
 
     deps: list[str] = []
-    for raw_dep in project.get("dependencies") or []:
-        if isinstance(raw_dep, str):
-            m = re.match(r"^\s*([A-Za-z0-9_.-]+)", raw_dep)
-            if m:
-                deps.append(normalize_pypi_name(m.group(1)))
+    raw_proj_deps = project.get("dependencies")
+    if isinstance(raw_proj_deps, list):
+        for raw_dep in raw_proj_deps:
+            if isinstance(raw_dep, str):
+                m = re.match(r"^\s*([A-Za-z0-9_.-]+)", raw_dep)
+                if m:
+                    deps.append(normalize_pypi_name(m.group(1)))
     if isinstance(poetry.get("dependencies"), dict):
         for k in poetry["dependencies"]:
-            if k.lower() != "python":
+            if isinstance(k, str) and k.lower() != "python":
                 deps.append(normalize_pypi_name(k))
     return PythonManifestInfo(dist_name=dist_name, dependencies=tuple(dict.fromkeys(deps)))
 
@@ -481,8 +490,14 @@ def parse_cargo_toml(content: str) -> CargoTomlInfo:
         data = tomllib.loads(content)
     except Exception:
         return CargoTomlInfo(crate_name=None, dependencies=())
-    pkg = data.get("package") or {}
-    lib = data.get("lib") or {}
+    if not isinstance(data, dict):
+        return CargoTomlInfo(crate_name=None, dependencies=())
+    pkg = data.get("package")
+    if not isinstance(pkg, dict):
+        pkg = {}
+    lib = data.get("lib")
+    if not isinstance(lib, dict):
+        lib = {}
     raw_name = lib.get("name") or pkg.get("name")
     crate_name = normalize_rust_crate(raw_name) if isinstance(raw_name, str) and raw_name.strip() else None
 
@@ -491,11 +506,13 @@ def parse_cargo_toml(content: str) -> CargoTomlInfo:
         sec = data.get(section)
         if isinstance(sec, dict):
             for k in sec:
-                deps.append(normalize_rust_crate(k))
+                if isinstance(k, str):
+                    deps.append(normalize_rust_crate(k))
     ws = data.get("workspace")
     if isinstance(ws, dict) and isinstance(ws.get("dependencies"), dict):
         for k in ws["dependencies"]:
-            deps.append(normalize_rust_crate(k))
+            if isinstance(k, str):
+                deps.append(normalize_rust_crate(k))
     return CargoTomlInfo(crate_name=crate_name, dependencies=tuple(dict.fromkeys(deps)))
 
 
