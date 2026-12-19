@@ -295,8 +295,93 @@ This is a repeat on a known development slice. The training openings were disjoi
 | followup.json | `ced13e1c18ab1ea67263deb4c4227768b00f8fb5aa10870c7ef46d0a86bdfcd2` |
 | adapted-code.json | `ed02039c622b9ad0516be18752b8e4c3f2b9f3a3471f885bc9b90b1bc7387356` |
 
-## Final decision
+### 2026-12-19 22:17 UTC - Simulator decision
 
 Keep the adapted model as a diagnostic baseline. Hold policy RL because live recovery is 11.4% against a 90% threshold. The next comparison should vary the agent's clarification training while holding this simulator fixed. Include fully specified prompts where asking is unnecessary. Improve simulator selectivity with train-only questions about mathematics, interpretation and implementation choices that deserve a deferral or a grounded reply. Score unsolicited requirements in actual exchanges, validate the math wrappers, then repeat on fresh tasks.
 
 The commands above reproduce the pilot, serving, controls and small adaptation. Snowball training, a throughput check at concurrency 1,024, controlled GRPO, held-out transfer tests and eval-lite remain open. No Marin contribution PR has been selected.
+
+### 2026-12-19 22:31 UTC - Measure calibration before agent training
+
+The adapted simulator answered direct probes reliably. The next question is whether teaching Qwen3-32B when to ask can improve live recovery **without** making it ask on already complete requests. We kept the solver family, tokenizer, non-thinking template, Hermes tool parser, simulator checkpoint, verifier and generation limits fixed. The 100 evaluation tasks are the same development slice used above. The two domain-specific training questions make this a test of a narrow policy. This design does not establish transfer to other domains, packaging or personas.
+
+The [collection and calibration script](https://github.com/marin-community/marin-logbooks/commit/7b03929a3963a4617b9f8490cf916ca70c45e1bb) offers the same tool on all 100 complete prompts. The control returns a fixed reminder that the instructions are complete. This isolates the first call from simulator behavior and keeps subsequent replies identical across agents. The original agent asked on 13/50 complete IFEval and 14/50 complete math requests. It solved 30 and 2 respectively. The separate training pass used no tools. Of 250 IFEval training replies, 165 earned full verifier credit. The serving job `user158-base-22304a` used two H100s on `cw-rno2a` and was released after both runs.
+
+```bash
+dir=logbooks/158-user-model-rl
+env -u HF_TOKEN -u WANDB_API_KEY bash "$dir/serve.sh" qwen --name user158-base-22304a
+uv run python "$dir/agent_control.py" collect --pilot-dir "$pilot" --base-url "$base_url" \
+  --model Qwen/Qwen3-32B --output-json "$scratch/agent_answers.json"
+uv run python "$dir/agent_control.py" calibrate --pilot-dir "$pilot" --base-url "$base_url" \
+  --model Qwen/Qwen3-32B --output-json "$scratch/agent_base_cal.json"
+```
+
+### 2026-12-19 22:43 UTC - Train a matched ask-or-answer policy
+
+[Warm-start recipe](https://github.com/marin-community/marin-logbooks/commit/6e244ffe455ccc365626c90040fe843987114171). The agent learned from 129 filtered full-credit IFEval training completions and 250 training math references. We kept only complete triples with at most 1,280 tokens per sequence and 512 target tokens. The first action asks for formatting or content requirements on a vague request. The second submits the verified answer after a synthetic tool reply containing the exact requirement. The third submits that same answer directly on the fully specified request with the tool still available. Each reply mask starts after Qwen's empty thinking block and ends at its turn terminator. No simulator response receives loss. The 379 triples contained 457,652 tokens, including 53,183 assistant target tokens. A decode audit checked the tool calls and matching answers on all triples. A tiny Qwen3 CPU run checked masked losses against full causal logits and confirmed an adapter update with gradient checkpointing.
+
+```bash
+bash "$dir/adapt.sh" "$pilot" user158-warm-7b0392 "$scratch/agent_answers.json"
+```
+
+Iris job `user158-warm-7b0392` on `cw-rno2a` completed attempt 0 in 9m49s on one H100. The base was `Qwen/Qwen3-32B@9216db5781bf21249d130ec9da846c4624c16137`. One pass used rank-8 LoRA on attention projections (19,922,944 parameters, alpha 16), AdamW at 5e-5 and 143 updates. Each update averaged up to four microbatches of two sequences. The input gzip SHA-256 was `3f4e2a24447096537fe2465e52f882d07e4fd0070efba044dad4c87dca5218e9`. The regional Marin model prefix contains `models/user-model-158/user158-warm-7b0392/manifest.json`. The trainer checked the uploaded adapter and 17 merged BF16 shards against their local sizes.
+
+### 2026-12-19 22:52 UTC - Repeat recovery with the agent adapter
+
+[Serving code](https://github.com/marin-community/marin-logbooks/commit/e158e6da0ec4be8eb0a2f550c1392edbc03ac0a5). Jobs `user158-agent-6e244f` and `user158-sim-6e244f` served the warm agent and unchanged adapted UserLM on two and one H100s respectively. Both ran on `cw-rno2a` with vLLM 0.34.0, compilation and CUDA graphs. Both were released at 22:52 UTC after evaluation, with zero remaining registered endpoints. The control used the earlier saved UserLM replies. I verified all 100 replayed first replies and matched all task IDs across the two agents. Eleven focused rollout and fidelity tests passed.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY bash "$dir/serve.sh" warm
+env -u HF_TOKEN -u WANDB_API_KEY bash "$dir/serve.sh" adapted --name user158-sim-6e244f
+uv run python "$dir/fidelity_eval.py" --pilot-dir "$pilot" --base-url "$sim_url" \
+  --model user158-adapted --format flipped_userlm --agent-base-url "$warm_url" --agent-model user158-warm \
+  --limit 100 --concurrency 24 --agent-max-tokens 2048 --max-tokens 192 --temperature 0.2 \
+  --output-json "$scratch/agent_warm.json"
+uv run python "$dir/agent_control.py" calibrate --pilot-dir "$pilot" --base-url "$warm_url" \
+  --model user158-warm --output-json "$scratch/agent_warm_cal.json"
+uv run python "$dir/oracle_control.py" --pilot-dir "$pilot" --base-url "$warm_url" \
+  --model user158-warm --concurrency 24 --replay "$scratch/adapted100.json" \
+  --output-json "$scratch/agent_warm_fixed.json"
+```
+
+| Measure out of 100 unless stated | Base Qwen3-32B | Warm Qwen3-32B |
+| --- | ---: | ---: |
+| Full, tool unavailable, solved | 35 | 40 |
+| Vague, tool unavailable, solved | 1 | 2 |
+| Vague, tool available, solved | 4 | 35 |
+| Vague, asked at least once | 54 | 92 |
+| Vague, asked exactly once | 35 | 91 |
+| Vague, received the exact fact | 33 | 92 |
+| Full, tool available, solved | 32 | 41 |
+| Full, tool available, asked | 27 | 17 |
+| Fixed question, solved | 37 | 46 |
+| Live solves divided by full solves | 11.4% | 87.5% |
+
+The live agent kept all four prior successes and gained 31. All 35 successes followed a question. On the full no-tool control, 31 tasks passed both agents, four regressed and nine improved. Of the warm agent's 40 full-spec successes, 28 also passed live, so 70% of those specific tasks were recovered. Seven other live successes raised the aggregate ratio. The ratio is one live solve short of the predeclared 90% gate. With only 100 familiar tasks the difference of one solve is a poor basis for choosing a policy.
+
+| Per-family counts out of 50, base → warm | IFEval | Math |
+| --- | ---: | ---: |
+| Full, tool unavailable, solved | 35 → 33 | 0 → 7 |
+| Vague, tool available, solved | 3 → 26 | 1 → 9 |
+| Vague, asked | 15 → 42 | 39 → 50 |
+| Full, tool available, asked | 13 → 17 | 14 → 0 |
+| Full, tool available, solved | 30 → 32 | 2 → 9 |
+| Fixed question, solved | 33 → 36 | 4 → 10 |
+
+The warm policy used a training question word for word on 88 of the 92 first calls. All 50 vague math prompts contained the same explicit request for an unspecified output format. The math result could therefore reflect a learned cue. The aggregate improvement in unnecessary asking hides a regression on complete IFEval prompts. Seven of the eight vague requests where the warm agent skipped asking passed with a fixed question. The other six fixed-only wins came from tasks where it already asked. There were two live-only wins.
+
+On the cycling problem the warm agent asked for the format, received the JSON instruction and submitted `{"result": "6"}`. The expected value is 12. In the dictionary task it asked about constraints and got the lowercase rule, then included Python's `None` twice. The IFEval checker rejected the capitals. These examples distinguish finding the constraint from satisfying it. The training intervention includes answer-format supervision and changes in full-spec performance. It cannot isolate the effect of asking alone.
+
+| Private scratch output | SHA-256 |
+| --- | --- |
+| agent_answers.json | `da9c143b954e7997ae0a4734bbaf30a175c4fa22df215558d5126fafb1979cb5` |
+| agent_base_cal.json | `7cd236907a16965b7eaeda8577022406d0b059582cb5addba0c00339de641367` |
+| agent_warm.json | `97316601df38baf902fb72a81d42885131fd08542d1bb9e2e889fab846aef308` |
+| agent_warm_cal.json | `ce1869c830790c3b0bb5693dd53c7d1145a90abad459cadf95d97016780c3697` |
+| agent_warm_fixed.json | `e37fd0754381c37cb7ea8d525d580f3d54f08f2ee3d79ad0ec7e1f6959c0ff90` |
+
+## Final decision
+
+Keep the warm checkpoint as the agent baseline. Hold policy RL. The next test should use fresh prompts with varied or absent cues, matched complete requests and an independent simulator. Report calibration separately by family and distinguish delivery errors from incorrect values. Include a direct-answer-only training control to estimate the contribution of clarification training.
+
+The larger Snowball run, throughput measurement at 1,024 concurrent tasks, controlled GRPO, transfer tests and eval-lite remain open. No Marin contribution PR has been selected.
