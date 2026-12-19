@@ -280,9 +280,9 @@ def main() -> None:
             hatch="///",
             label="Hatched bar: pass@8 (any of 8)",
         ),
-        Patch(facecolor="#0F766E", edgecolor="#0F172A", linewidth=0.6, label="Arm 1: Goedel-Prover-V3 (multi-turn, 502M tok)"),
+        Patch(facecolor="#0F766E", edgecolor="#0F172A", linewidth=0.6, label="Arm 1: Goedel-Prover-V3 (502M/epoch × 7.26 ≈ 3.65B tok)"),
         Line2D([0], [0], color="#DC2626", linestyle="--", linewidth=1.5, label="Fixed-tactic floor (~25% miniF2F ref, ~13% ProofNet)"),
-        Patch(facecolor="#D97706", edgecolor="#0F172A", linewidth=0.6, label="Arm 2: Nemotron Lean (#11648, single-shot, 502M tok)"),
+        Patch(facecolor="#D97706", edgecolor="#0F172A", linewidth=0.6, label="Arm 2: Nemotron Lean (#11648, 502M/epoch × 7.26 ≈ 3.64B tok)"),
     ]
     fig.legend(
         handles=legend_handles,
@@ -308,8 +308,8 @@ def main() -> None:
     fig.text(
         0.5,
         0.014,
-        "Same Snowball 09-21 SFT base, Phase 2b recipe (bf16, seq_len=262k, batch=64, 7.26 passes, token_weighted_accumulation=False), "
-        "max_tokens=32,768, #12511 fixed Lean v4.34.1 kernel grader (0 grader failures).\n"
+        "Same Snowball 09-21 SFT base, Phase 2b recipe (bf16, seq_len=262k, batch=64, 7.26 epochs, token_weighted_accumulation=False), "
+        "max_tokens=32,768/turn (serving max_model_len=131,072), #12511 fixed Lean v4.34.1 kernel grader (0 grader failures).\n"
         "Error bars show 95% bootstrap CIs over problems. Part B uses identical mini-swe-agent harness across all models; "
         "Part A one-reply is shown alongside as the format-independent check. Arm 3 (combined) SFT in progress.",
         ha="center",
