@@ -11,7 +11,7 @@ from typing import Literal, NamedTuple
 import jax
 import jax.numpy as jnp
 from jax.experimental.pallas import tpu as pltpu
-from jax.sharding import NamedSharding
+from jax.sharding import AxisType, NamedSharding
 from jax.sharding import PartitionSpec as P
 from jax.sharding import reshard
 
@@ -21,7 +21,7 @@ from levanter.kernels.pallas.paged_attention import tpu_paged_attention, tpu_pag
 from levanter.kernels.pallas.ragged_paged_attention_v3 import ragged_paged_attention as tpu_ragged_paged_attention_v3
 from levanter.layers.kv_cache import append_kv_pages
 
-PagedAttentionImplementation = Literal["reference", "tpu", "tpu_rpa_v3"]
+PagedAttentionImplementation = Literal["reference", "tpu", "tpu_rpa_v3", "gpu_prefill", "gpu_decode"]
 _TPU_QUERIES_PER_BLOCK = 128
 _TPU_KV_PAGES_PER_BLOCK = 8
 _RPA_V3_VMEM_LIMIT_BYTES = MappingProxyType(
@@ -39,6 +39,9 @@ _FUSED_KV_PREFILL_LIMITS = MappingProxyType(
     }
 )
 _RPA_V3_ALIGNMENT = 128
+_GPU_PACKED_DECODE_SPLITS = 16
+_GPU_FULL_DECODE_SPLITS = 128
+_H100_PACKED_FULL_DECODE_SPLITS = 64
 
 
 def ragged_paged_attention_append(
@@ -65,7 +68,7 @@ def ragged_paged_attention_append(
         sm_scale: Query/key logit multiplier.
         sliding_window: Visible tokens per query, including the query itself.
         soft_cap: Optional tanh logit cap applied before masking.
-        implementation: Reference, upstream TPU, or TPU RPA revision 3.
+        implementation: Reference, TPU, TPU RPA revision 3, BF16 GPU prefill or split-K GPU decode.
             The default uses RPA v3 on compatible BF16 layouts on TPU v5p and v6e,
             upstream TPU attention for FP32 on supported TPUs, and reference otherwise.
         max_fused_append_tokens: Query width limit for fused RPA v3 writes, capped
@@ -77,7 +80,7 @@ def ragged_paged_attention_append(
     Query positions start at the cached length minus the query count. Padding
     queries produce zero. Only the KV-head axis may be sharded.
     """
-    if implementation not in (None, "tpu", "reference", "tpu_rpa_v3"):
+    if implementation not in (None, "tpu", "reference", "tpu_rpa_v3", "gpu_prefill", "gpu_decode"):
         raise ValueError(f"Unknown paged attention implementation: {implementation}")
     if sliding_window is not None and sliding_window <= 0:
         raise ValueError("sliding_window must be positive")
@@ -108,7 +111,14 @@ def ragged_paged_attention_append(
         raise ValueError("tpu_rpa_v3 paged attention requires TPU v5p or v6e")
 
     backend = _reference_attention
-    if use_v3:
+    if implementation in ("gpu_prefill", "gpu_decode"):
+        # Grug attention imports layers.attention, which imports this dispatcher.
+        from levanter.grug.attention._paged_gpu import gpu_paged_prefill  # noqa: PLC0415
+
+        if jax.default_backend() != "gpu" or q.dtype != jnp.bfloat16 or kv_pages.dtype != jnp.bfloat16:
+            raise ValueError("GPU paged attention requires a GPU with BF16 queries and KV pages")
+        backend = gpu_paged_prefill if implementation == "gpu_prefill" else _gpu_decode
+    elif use_v3:
         device_limit = _FUSED_KV_PREFILL_LIMITS[pltpu.get_tpu_info().chip_version]
         if (
             supports_v3_layout
@@ -146,6 +156,9 @@ def _tpu_v3_available() -> bool:
 def _attention_sharding(q: jax.Array) -> NamedSharding | None:
     q_sharding = named_sharding_of(q)
     if q_sharding is None or q_sharding.mesh.empty:
+        return None
+    if all(axis_type is AxisType.Manual for axis_type in q_sharding.mesh.axis_types):
+        # The caller has already distributed the queries and translated page IDs.
         return None
     q_spec = tuple(q_sharding.spec) + (None,) * (q.ndim - len(q_sharding.spec))
     if any(q_spec[axis] is not None for axis in (0, 2, 3)):
@@ -276,6 +289,29 @@ def _query_metadata(q, kv_lens, cu_q_lens, num_seqs) -> _QueryMetadata:
     valid = jnp.any(belongs, axis=0)
     position = kv_lens[seq] - (cu_q_lens[seq + 1] - cu_q_lens[seq]) + token - cu_q_lens[seq]
     return _QueryMetadata(seq, position, valid)
+
+
+def _gpu_decode(q, kv_pages, kv_lens, page_indices, cu_q_lens, num_seqs, *, sm_scale, sliding_window, soft_cap):
+    from levanter.grug.attention._paged_gpu import gpu_paged_attention  # noqa: PLC0415
+
+    metadata = _query_metadata(q, kv_lens, cu_q_lens, num_seqs)
+    upper = jnp.where(metadata.valid, metadata.position + 1, 0)
+    lower = jnp.zeros_like(upper) if sliding_window is None else jnp.maximum(0, upper - sliding_window)
+    max_splits = _GPU_PACKED_DECODE_SPLITS
+    if sliding_window is None:
+        if q.shape[0] <= _GPU_PACKED_DECODE_SPLITS:
+            max_splits = _GPU_FULL_DECODE_SPLITS
+        elif q.shape[0] in (32, 64) and "H100" in jax.devices()[0].device_kind:
+            max_splits = _H100_PACKED_FULL_DECODE_SPLITS
+    return gpu_paged_attention(
+        q,
+        kv_pages,
+        jnp.maximum(page_indices[metadata.sequence], 0),
+        jnp.stack((lower, upper), axis=-1),
+        sm_scale,
+        max_splits=max_splits,
+        soft_cap=soft_cap,
+    )
 
 
 class _ReferenceState(NamedTuple):

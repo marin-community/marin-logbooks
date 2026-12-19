@@ -11,8 +11,10 @@ import numpy as np
 import pytest
 from jax.sharding import AxisType, Mesh, NamedSharding, PartitionSpec as P
 
+from levanter.grug.attention._paged_gpu import gpu_paged_attention
 from levanter.layers.paged_attention import _tpu_v3_available, ragged_paged_attention_append
 from levanter.inference.page_table import PageBatchInfo
+from levanter.inference.utils import INVALID
 from levanter.testing.devices import use_test_devices
 
 
@@ -115,6 +117,134 @@ def test_grug_paged_attention_explicit_head_sharding_matches_reference(num_devic
             )(*sharded)
         np.testing.assert_allclose(actual, _dense_reference(args, 5, None, _SCALE), atol=1e-5, rtol=1e-5)
         assert actual.sharding == sharded[0].sharding
+
+
+@pytest.mark.parametrize("window", [None, 257])
+def test_grug_gpu_split_decode_matches_reference_in_interpret_mode(window):
+    rng = np.random.default_rng(37)
+    args = _PagedCase(
+        jnp.asarray(rng.normal(size=(4, 1, 4, 128)), jnp.bfloat16),
+        jnp.asarray(rng.normal(size=(8, 128, 2, 128)), jnp.bfloat16),
+        jnp.array([643], jnp.int32),
+        jnp.array([[6, 1, 3, 2, 5, 4, -1]], jnp.int32),
+        jnp.array([0, 1], jnp.int32),
+        jnp.array(1, jnp.int32),
+    )
+    upper = jnp.array([643, 0, 0, 0], jnp.int32)
+    lower = jnp.zeros_like(upper) if window is None else jnp.maximum(0, upper - window)
+    bounds = jnp.stack((lower, upper), axis=-1)
+    pages = jnp.broadcast_to(jnp.maximum(args.page_indices, 0), (args.q.shape[0], args.page_indices.shape[1]))
+    scale = 128**-0.5
+    with jax.default_device(jax.devices("cpu")[0]):
+        actual = jax.jit(partial(gpu_paged_attention, max_splits=16, interpret=True))(
+            args.q, args.kv_pages, pages, bounds, scale
+        )
+    expected = _dense_reference(args, window, None, scale)
+    np.testing.assert_allclose(actual.astype(jnp.float32), expected.astype(np.float32), atol=1e-5, rtol=1e-5)
+
+
+@pytest.mark.skipif(jax.default_backend() != "gpu", reason="CUDA paged attention")
+@pytest.mark.parametrize("window", [None, 129, 101])
+@pytest.mark.parametrize("query_capacity, query_length", [(8, 1), (256, 31)])
+def test_grug_gpu_paged_attention_matches_reordered_cached_prefix(window, query_capacity, query_length):
+    pytest.importorskip("cutlass.jax")
+    rng = np.random.default_rng(37)
+    pages = rng.normal(size=(8, 128, 2, 128))
+    pages[0] = np.nan  # Unallocated page used as a dummy by gathers.
+    pages[4, 3:] = np.nan  # Last allocated page extends past the live sequence.
+    args = _PagedCase(
+        jnp.asarray(rng.normal(size=(query_capacity, 1, 4, 128)), jnp.bfloat16),
+        jnp.asarray(pages, jnp.bfloat16),
+        jnp.array([643], jnp.int32),
+        jnp.array([[6, 1, 3, 2, 5, 4, -1, -1]], jnp.int32),
+        jnp.array([0, query_length], jnp.int32),
+        jnp.array(1, jnp.int32),
+    )
+    scale = 128**-0.5
+    expected = _dense_reference(args, window, None, scale)
+    if window is not None:
+        # A 31-token suffix with a 101-token window starts on the page boundary
+        # at 512. The tile immediately before it has already been evicted.
+        first_page = (643 - query_length + 1 - window) // 128
+        # Pack the remaining physical pages in reverse order. Logical keys above
+        # the size of the compacted pool must still participate in attention.
+        live_pages = args.page_indices[0, first_page:6][::-1]
+        indices = jnp.full_like(args.page_indices, INVALID)
+        indices = indices.at[0, first_page:6].set(jnp.arange(live_pages.size - 1, -1, -1))
+        args = args._replace(kv_pages=args.kv_pages[live_pages], page_indices=indices)
+    implementation = "gpu_decode" if query_length == 1 else "gpu_prefill"
+    actual, _ = jax.jit(partial(_attend_cached, implementation=implementation, sm_scale=scale, sliding_window=window))(
+        *args
+    )
+    np.testing.assert_allclose(actual.astype(jnp.float32), expected.astype(np.float32), atol=2e-4, rtol=8e-3)
+    np.testing.assert_array_equal(actual[query_length:], jnp.zeros_like(actual[query_length:]))
+
+
+@pytest.mark.skipif(jax.default_backend() != "gpu", reason="CUDA paged attention")
+@pytest.mark.parametrize("query_capacity", [128, 256, 1024])
+@pytest.mark.parametrize("window", [None, 129])
+def test_grug_gpu_paged_attention_matches_distinct_packed_prefixes(query_capacity, window):
+    pytest.importorskip("cutlass.jax")
+    rng = np.random.default_rng(12)
+    pages = rng.normal(size=(10, 128, 2, 128))
+    pages[0] = np.nan
+    args = _PagedCase(
+        jnp.asarray(rng.normal(size=(query_capacity, 1, 4, 128)), jnp.bfloat16),
+        jnp.asarray(pages, jnp.bfloat16),
+        jnp.array([385, 262, -1], jnp.int32),
+        jnp.array([[3, 1, 7, 2], [6, 4, 5, -1], [-1, -1, -1, -1]], jnp.int32),
+        jnp.array([0, 16, 49, -1], jnp.int32),
+        jnp.array(2, jnp.int32),
+    )
+    scale = 128**-0.5
+    actual, _ = jax.jit(partial(_attend_cached, implementation="gpu_prefill", sm_scale=scale, sliding_window=window))(
+        *args
+    )
+    expected = _dense_reference(args, window, None, scale)
+    np.testing.assert_allclose(actual.astype(jnp.float32), expected.astype(jnp.float32), atol=2e-4, rtol=8e-3)
+    np.testing.assert_array_equal(actual[49:], jnp.zeros_like(actual[49:]))
+
+
+@pytest.mark.skipif(jax.default_backend() != "gpu", reason="CUDA paged attention")
+@pytest.mark.parametrize("window", [None, 2048])
+def test_gpu_sharded_heads_prefill_and_decode_64k(window):
+    pytest.importorskip("cutlass.jax")
+    page_size, dim, heads, context = 128, 128, 2, 65536
+    target = context - 1
+    page_count = context // page_size
+    # The two heads have different prefix values. A single dominating logit at
+    # the first visible key tests both the left edge and the reversed page map.
+    start = 0 if window is None else target - window
+    physical = page_count - 1 - start // page_size
+    pages = jnp.zeros((page_count, page_size, 2 * heads, dim), jnp.bfloat16)
+    pages = pages.at[physical, start % page_size, 0::2, :].set(16)
+    pages = pages.at[physical, start % page_size, 1::2, :].set(jnp.array([[2], [5]], jnp.bfloat16))
+    pages = pages.at[0, -1].set(jnp.nan)
+    queries = jnp.ones((128, heads, 4, dim), jnp.bfloat16)
+    case = _PagedCase(
+        queries,
+        pages,
+        jnp.array([target], jnp.int32),
+        jnp.arange(page_count - 1, -1, -1, dtype=jnp.int32)[None],
+        jnp.array([0, 1], jnp.int32),
+        jnp.array(1, jnp.int32),
+    )
+    expected = np.zeros(queries.shape, np.float32)
+    expected[0, 0] = 2
+    expected[0, 1] = 5
+    with use_test_devices(2) as devices:
+        mesh = Mesh(np.array(devices), ("model",), axis_types=(AxisType.Explicit,))
+        specs = (P(None, "model"), P(None, None, "model"), P(), P(), P(), P())
+        with jax.set_mesh(mesh):
+            sharded = tuple(
+                jax.device_put(arg, NamedSharding(mesh, spec)) for arg, spec in zip(case, specs, strict=True)
+            )
+            for impl in ("gpu_prefill", "gpu_decode"):
+                actual, _ = jax.jit(
+                    partial(_attend_cached, sm_scale=dim**-0.5, sliding_window=window, implementation=impl)
+                )(*sharded)
+                np.testing.assert_array_equal(actual, expected)
+                assert actual.sharding.is_equivalent_to(sharded[0].sharding, ndim=actual.ndim)
 
 
 @pytest.mark.tpu

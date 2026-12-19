@@ -149,7 +149,7 @@ def append_kv_pages(kv_pages: jax.Array, batch_info: PageBatchInfo, k: jax.Array
 
 
 @named_call
-def _interleave_kv(new_k, new_v):
+def interleave_kv(new_k, new_v):
     # [T, H, D] x2 -> [T, 2H, D] with (k0,v0,k1,v1,...) along heads
     T, H, D = new_k.shape
     return jnp.stack([new_k, new_v], axis=2).reshape(T, 2 * H, D)
@@ -182,7 +182,7 @@ def kv_update_unified_prefix(kv_pages, t_pages, t_slots, new_k, new_v, K):
 
 @functools.partial(jax.jit, donate_argnums=(0,))
 def _write_kv_prefix(kv_pages, t_pages, t_slots, new_k, new_v, K):
-    interleaved_kv = _interleave_kv(new_k.astype(kv_pages.dtype), new_v.astype(kv_pages.dtype))  # [T, 2H, D]
+    interleaved_kv = interleave_kv(new_k.astype(kv_pages.dtype), new_v.astype(kv_pages.dtype))  # [T, 2H, D]
 
     cache_sharding = jax.typeof(kv_pages).sharding
     if cache_sharding.mesh.explicit_axes:
