@@ -11,7 +11,8 @@ TP8 replicas on `cw-rno2a`.
 
 import argparse
 import json
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
+from pathlib import Path
 
 from fray.iris_backend import convert_constraints, convert_environment, convert_resources
 from fray.types import ResourceConfig, create_environment
@@ -259,7 +260,7 @@ def main() -> None:
         print(json.dumps(summary, indent=2))
         return
     with connect_controller(cluster_name="marin") as info:
-        with IrisClient.remote(info.url, workspace=WORKSPACE, credentials=info.credentials) as client:
+        with IrisClient.remote(info.url, workspace=Path(WORKSPACE), credentials=info.credentials) as client:
             root = ResourceConfig.with_cpu(
                 cpu=2,
                 ram="8g",
