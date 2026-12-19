@@ -148,3 +148,9 @@ The targeted supplemental audit passed 54 of 75. It found 14 IFEval padding case
 Repaircheck reclassified two previously passed SWE-rebench traces as repository probes and confirmed one clean. The final candidate bank excludes both findings. The disjoint 100-trace release sample includes neither reclassified row and preserves the same verified rollout IDs.
 
 The sixth review passed 99 of 100. All 40 text traces passed. One TaskForge trace used a recursive root search with a quoted grep alternation, exposing a command-screen parsing gap. The shell guard now handles quoted arguments, and the final collector revalidates remaining rows before sending a fresh disjoint sample.
+
+## December 19 — Final archive
+
+All 7,029 original dispositions are complete. The [verified private revision](https://huggingface.co/datasets/open-athena/bigmochi-trace-repair/tree/cd45daa17caf002e7b8892eb81f38dd7bf7a1d0a) contains **2,628 released traces**. It includes 957 from Block 1, 993 from Block 2, and 678 from the final partial block. The final 100-trace sample passed 100/100 independently. The sole remaining Block 3 SWE-rebench trace passed its separate independent recheck. The latest revision excludes one flagged Block 1 row and seven flagged Block 2 rows. Earlier revisions remain available.
+
+The final sample passed 61 of 61 sandbox and 39 of 39 text. The independent recheck separately cleared the sole Block 3 SWE-rebench trace. The managed publication job verified the private revision and checked every published Parquet against its row count and SHA-256. Final per-family results and terminal rejection reasons are recorded in [issue #154](https://github.com/marin-community/marin-logbooks/issues/154). The eight-replica pool was released after original work completed.
