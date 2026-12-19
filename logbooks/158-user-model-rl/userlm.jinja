@@ -1,0 +1,12 @@
+{{- bos_token }}
+{%- for message in messages %}
+    {{- '<|start_header_id|>' + message.role + '<|end_header_id|>\n\n' }}
+    {%- if message.role == 'user' and not loop.first and messages[loop.index0 - 1].role == 'assistant' %}
+        {%- generation %}{{ message.content | trim + '<|eot_id|>' }}{% endgeneration %}
+    {%- else %}
+        {{- message.content | trim + '<|eot_id|>' }}
+    {%- endif %}
+{%- endfor %}
+{%- if add_generation_prompt %}
+    {{- '<|start_header_id|>user<|end_header_id|>\n\n' }}
+{%- endif %}
