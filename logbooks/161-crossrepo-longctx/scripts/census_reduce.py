@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Global reduce for Stack v3 resolvability census: resolution rates, depth, and token-yield projection."""
+"""Global reduce for Stack v3 resolvability census: exact permissive & full-corpus resolution, depth, and yield."""
 
 from __future__ import annotations
 
@@ -32,7 +32,6 @@ def _bucket_name(tokens: int) -> str:
 
 
 def _resolve_go_module(imp: str, go_pkg_map: dict[str, int]) -> int | None:
-    """Longest-prefix match a Go import path against indexed go.mod module paths."""
     if imp in go_pkg_map:
         return go_pkg_map[imp]
     parts = imp.split("/")
@@ -62,19 +61,26 @@ def _compute_closure_metrics(
     repo_tokens: dict[int, int],
     adj: dict[int, list[int]],
     max_depth_cap: int = 12,
-    max_nodes_cap: int = 200,
-) -> tuple[list[int], list[int], list[int], dict[str, int], dict[str, int]]:
-    """BFS reachable dependency closure per repo; returns depths, repos_count, tokens, and bucket yields."""
+    max_nodes_cap: int = 128,
+) -> dict[str, Any]:
+    """BFS reachable dependency closure per repo; reports both raw closure and capped-1M realistic context yields."""
     depths: list[int] = []
     num_repos_list: list[int] = []
     total_tokens_list: list[int] = []
     bucket_docs: dict[str, int] = {name: 0 for name, _, _ in LENGTH_BUCKETS}
     bucket_tokens: dict[str, int] = {name: 0 for name, _, _ in LENGTH_BUCKETS}
+    # Realistic capped yield: each cross-repo dependency repo contributes min(repo_tokens, 64k)
+    # because file-level AST resolution pulls referenced modules rather than the entire dependency repo.
+    realistic_bucket_docs: dict[str, int] = {name: 0 for name, _, _ in LENGTH_BUCKETS}
+    realistic_bucket_tokens: dict[str, int] = {name: 0 for name, _, _ in LENGTH_BUCKETS}
+    depth_hist: collections.Counter[int] = collections.Counter()
 
     for root in repo_ids:
         visited: dict[int, int] = {root: 0}
         queue = collections.deque([(root, 0)])
-        tot_tok = repo_tokens.get(root, 0)
+        root_tok = repo_tokens.get(root, 0)
+        tot_tok = root_tok
+        real_tok = root_tok
         max_d = 0
         while queue and len(visited) < max_nodes_cap:
             u, d = queue.popleft()
@@ -85,18 +91,35 @@ def _compute_closure_metrics(
                     visited[v] = d + 1
                     if d + 1 > max_d:
                         max_d = d + 1
-                    tot_tok += repo_tokens.get(v, 0)
+                    v_tok = repo_tokens.get(v, 0)
+                    tot_tok += v_tok
+                    real_tok += min(v_tok, 65_536)
                     queue.append((v, d + 1))
                     if len(visited) >= max_nodes_cap:
                         break
         depths.append(max_d)
+        depth_hist[min(max_d, 10)] += 1
         num_repos_list.append(len(visited))
         total_tokens_list.append(tot_tok)
         b = _bucket_name(tot_tok)
         bucket_docs[b] += 1
-        bucket_tokens[b] += tot_tok
+        bucket_tokens[b] += min(tot_tok, 1_048_576)
+        rb = _bucket_name(real_tok)
+        realistic_bucket_docs[rb] += 1
+        realistic_bucket_tokens[rb] += min(real_tok, 1_048_576)
 
-    return depths, num_repos_list, total_tokens_list, bucket_docs, bucket_tokens
+    return {
+        "repos_evaluated": len(repo_ids),
+        "repos_with_cross_repo_dep": sum(1 for d in depths if d >= 1),
+        "depth_percentiles": _percentiles(depths),
+        "depth_histogram_capped10": {str(k): int(v) for k, v in sorted(depth_hist.items())},
+        "repos_per_closure_percentiles": _percentiles(num_repos_list),
+        "tokens_per_closure_percentiles": _percentiles(total_tokens_list),
+        "raw_closure_bucket_docs": bucket_docs,
+        "raw_closure_bucket_tokens_capped1M": bucket_tokens,
+        "file_level_est_bucket_docs": realistic_bucket_docs,
+        "file_level_est_bucket_tokens_capped1M": realistic_bucket_tokens,
+    }
 
 
 def main() -> None:
@@ -116,7 +139,7 @@ def main() -> None:
         with fs.open(sf, "rb") as fh:
             part = json.loads(fh.read().decode("utf-8"))
         for k, v in part.items():
-            if k in ("total_corpus_shards", "selected_shards", "num_tasks"):
+            if k in ("total_corpus_shards", "selected_shards", "num_tasks", "nonperm_edge_stride"):
                 merged_stats[k] = v
             elif k in ("task_idx", "elapsed_sec"):
                 continue
@@ -130,29 +153,48 @@ def main() -> None:
     scale_factor = float(merged_stats.get("total_corpus_shards", 8196)) / max(
         1.0, float(merged_stats.get("shards", 1))
     )
-    print(f"Loaded {len(stat_files)} stat parts. shards={merged_stats.get('shards')}, scale_factor={scale_factor:.2f}")
+    nonperm_stride = int(merged_stats.get("nonperm_edge_stride", 1))
+    print(
+        f"Loaded {len(stat_files)} stat parts. shards={merged_stats.get('shards')}, "
+        f"scale_factor={scale_factor:.3f}, nonperm_stride={nonperm_stride}",
+        flush=True,
+    )
 
     # 2. Load providers and pick canonical best repo per (lang, pkg_name)
-    # Two maps: best_any[(lang, pkg)] and best_permissive[(lang, pkg)]
     prov_files = sorted([e for e in fs.ls(f"{base_path}/providers", detail=False) if e.endswith(".parquet")])
     best_any: dict[str, dict[str, tuple[tuple[int, ...], int]]] = collections.defaultdict(dict)
     best_perm: dict[str, dict[str, tuple[tuple[int, ...], int]]] = collections.defaultdict(dict)
-    provider_meta: dict[tuple[str, int], dict[str, Any]] = {}
+    provider_tokens: dict[tuple[str, int], int] = {}
 
-    for pf_path in prov_files:
+    for idx, pf_path in enumerate(prov_files):
         with fs.open(pf_path, "rb") as fh:
-            tbl = pq.read_table(fh)
-        for row in tbl.to_pylist():
-            lang = row["lang"]
-            pkg = row["pkg_name"]
-            rid = int(row["repo_id"])
-            is_perm = bool(row["is_permissive"])
+            tbl = pq.read_table(
+                fh,
+                columns=[
+                    "lang",
+                    "pkg_name",
+                    "repo_id",
+                    "stars",
+                    "is_fork",
+                    "is_permissive",
+                    "has_manifest",
+                    "total_tokens",
+                ],
+            )
+        cols = tbl.to_pydict()
+        n = tbl.num_rows
+        for i in range(n):
+            lang = cols["lang"][i]
+            pkg = cols["pkg_name"][i]
+            rid = int(cols["repo_id"][i])
+            is_perm = bool(cols["is_permissive"][i])
+            tot_tok = int(cols["total_tokens"][i])
             rank = (
                 1 if is_perm else 0,
-                1 if row["has_manifest"] else 0,
-                0 if row["is_fork"] else 1,
-                int(row["stars"]),
-                int(row["total_tokens"]),
+                1 if cols["has_manifest"][i] else 0,
+                0 if cols["is_fork"][i] else 1,
+                int(cols["stars"][i]),
+                tot_tok,
             )
             cur = best_any[lang].get(pkg)
             if cur is None or rank > cur[0]:
@@ -161,14 +203,9 @@ def main() -> None:
                 cur_p = best_perm[lang].get(pkg)
                 if cur_p is None or rank > cur_p[0]:
                     best_perm[lang][pkg] = (rank, rid)
-            provider_meta[(lang, rid)] = {
-                "repo_path": row["repo_path"],
-                "commit_id": row["commit_id"],
-                "shard_idx": int(row["shard_idx"]),
-                "stars": int(row["stars"]),
-                "is_permissive": is_perm,
-                "total_tokens": int(row["total_tokens"]),
-            }
+            provider_tokens[(lang, rid)] = tot_tok
+        if (idx + 1) % 50 == 0 or (idx + 1) == len(prov_files):
+            print(f"Loaded {idx + 1}/{len(prov_files)} provider files ({time.time() - t0:.1f}s)", flush=True)
 
     pkg_map_any: dict[str, dict[str, int]] = {
         lang: {pkg: val[1] for pkg, val in d.items()} for lang, d in best_any.items()
@@ -176,6 +213,7 @@ def main() -> None:
     pkg_map_perm: dict[str, dict[str, int]] = {
         lang: {pkg: val[1] for pkg, val in d.items()} for lang, d in best_perm.items()
     }
+    del best_any, best_perm
 
     # 3. Load repo_edges and resolve imports per language
     edge_files = sorted([e for e in fs.ls(f"{base_path}/repo_edges", detail=False) if e.endswith(".parquet")])
@@ -184,20 +222,18 @@ def main() -> None:
         lang_summary[lang] = {
             "unique_provided_pkgs_any": len(pkg_map_any.get(lang, {})),
             "unique_provided_pkgs_permissive": len(pkg_map_perm.get(lang, {})),
-            "repos_all": 0,
+            "repos_sampled_nonperm": 0,
             "repos_permissive": 0,
-            "files_all": 0,
             "files_permissive": 0,
-            "tokens_all": 0,
             "tokens_permissive": 0,
-            # Import counts (all repos)
+            # Weighted all-repo imports (perm * 1 + nonperm * nonperm_stride)
             "all_same_repo_imports": 0,
             "all_stdlib_imports": 0,
             "all_cross_repo_resolved_any": 0,
             "all_cross_repo_resolved_perm": 0,
             "all_unresolved_external": 0,
             "all_unresolved_local": 0,
-            # Import counts (permissive repos only)
+            # Exact permissive-only imports
             "perm_same_repo_imports": 0,
             "perm_stdlib_imports": 0,
             "perm_cross_repo_resolved_perm": 0,
@@ -206,32 +242,45 @@ def main() -> None:
             "perm_unresolved_local": 0,
         }
 
-    # Inter-repo graphs for closure depth & yield estimation
     perm_adj: dict[str, dict[int, list[int]]] = {l: {} for l in ("Go", "Rust", "Python", "JS/TS")}
     perm_tokens: dict[str, dict[int, int]] = {l: {} for l in ("Go", "Rust", "Python", "JS/TS")}
-    any_adj: dict[str, dict[int, list[int]]] = {l: {} for l in ("Go", "Rust", "Python", "JS/TS")}
-    any_tokens: dict[str, dict[int, int]] = {l: {} for l in ("Go", "Rust", "Python", "JS/TS")}
 
-    for ef_path in edge_files:
+    for idx, ef_path in enumerate(edge_files):
         with fs.open(ef_path, "rb") as fh:
-            tbl = pq.read_table(fh)
-        for row in tbl.to_pylist():
-            lang = row["lang"]
+            tbl = pq.read_table(
+                fh,
+                columns=[
+                    "lang",
+                    "repo_id",
+                    "is_permissive",
+                    "num_files",
+                    "total_tokens",
+                    "same_repo_imports",
+                    "stdlib_imports",
+                    "unresolved_local_imports",
+                    "external_pkgs",
+                    "external_pkg_counts",
+                ],
+            )
+        cols = tbl.to_pydict()
+        n = tbl.num_rows
+        for i in range(n):
+            lang = cols["lang"][i]
             s = lang_summary[lang]
-            rid = int(row["repo_id"])
-            is_perm = bool(row["is_permissive"])
-            n_files = int(row["num_files"])
-            tot_tok = int(row["total_tokens"])
-            same_r = int(row["same_repo_imports"])
-            std_r = int(row["stdlib_imports"])
-            unres_l = int(row["unresolved_local_imports"])
+            rid = int(cols["repo_id"][i])
+            is_perm = bool(cols["is_permissive"][i])
+            w = 1 if is_perm else nonperm_stride
+            n_files = int(cols["num_files"][i])
+            tot_tok = int(cols["total_tokens"][i])
+            same_r = int(cols["same_repo_imports"][i])
+            std_r = int(cols["stdlib_imports"][i])
+            unres_l = int(cols["unresolved_local_imports"][i])
 
-            s["repos_all"] += 1
-            s["files_all"] += n_files
-            s["tokens_all"] += tot_tok
-            s["all_same_repo_imports"] += same_r
-            s["all_stdlib_imports"] += std_r
-            s["all_unresolved_local"] += unres_l
+            s["all_same_repo_imports"] += same_r * w
+            s["all_stdlib_imports"] += std_r * w
+            s["all_unresolved_local"] += unres_l * w
+            if not is_perm:
+                s["repos_sampled_nonperm"] += 1
 
             if is_perm:
                 s["repos_permissive"] += 1
@@ -243,10 +292,9 @@ def main() -> None:
 
             p_map_any = pkg_map_any.get(lang, {})
             p_map_perm = pkg_map_perm.get(lang, {})
-            ext_pkgs = row["external_pkgs"] or []
-            ext_cnts = row["external_pkg_counts"] or []
+            ext_pkgs = cols["external_pkgs"][i] or []
+            ext_cnts = cols["external_pkg_counts"][i] or []
 
-            targets_any: list[int] = []
             targets_perm: list[int] = []
             for pkg, cnt in zip(ext_pkgs, ext_cnts):
                 cnt = int(cnt)
@@ -258,13 +306,12 @@ def main() -> None:
                     t_perm = p_map_perm.get(pkg)
 
                 if t_any is not None and t_any != rid:
-                    s["all_cross_repo_resolved_any"] += cnt
-                    targets_any.append(t_any)
+                    s["all_cross_repo_resolved_any"] += cnt * w
                 else:
-                    s["all_unresolved_external"] += cnt
+                    s["all_unresolved_external"] += cnt * w
 
                 if t_perm is not None and t_perm != rid:
-                    s["all_cross_repo_resolved_perm"] += cnt
+                    s["all_cross_repo_resolved_perm"] += cnt * w
 
                 if is_perm:
                     if t_perm is not None and t_perm != rid:
@@ -275,18 +322,17 @@ def main() -> None:
                     if t_any is not None and t_any != rid:
                         s["perm_cross_repo_resolved_any"] += cnt
 
-            any_tokens[lang][rid] = tot_tok
-            if targets_any:
-                any_adj[lang][rid] = list(dict.fromkeys(targets_any))
             if is_perm:
                 perm_tokens[lang][rid] = tot_tok
                 if targets_perm:
                     perm_adj[lang][rid] = list(dict.fromkeys(targets_perm))
 
+        if (idx + 1) % 50 == 0 or (idx + 1) == len(edge_files):
+            print(f"Processed {idx + 1}/{len(edge_files)} edge files ({time.time() - t0:.1f}s)", flush=True)
+
     # 4. Compute resolution percentages, closure depth, and projected full-corpus token yields
     for lang in ("Go", "Rust", "Python", "JS/TS"):
         s = lang_summary[lang]
-        # Non-stdlib import denominators
         all_non_std = (
             s["all_same_repo_imports"]
             + s["all_cross_repo_resolved_any"]
@@ -316,44 +362,24 @@ def main() -> None:
             ),
         }
 
-        # Closure metrics on permissive repos (with >=1 cross-repo edge AND all permissive repos)
         perm_rids = list(perm_tokens[lang].keys())
-        p_depths, p_nrepos, p_toks, p_bdocs, p_btoks = _compute_closure_metrics(
-            perm_rids, perm_tokens[lang], perm_adj[lang]
-        )
-        s["permissive_closure"] = {
-            "repos_evaluated": len(perm_rids),
-            "repos_with_cross_repo_dep": sum(1 for d in p_depths if d >= 1),
-            "depth_percentiles": _percentiles(p_depths),
-            "repos_per_closure_percentiles": _percentiles(p_nrepos),
-            "tokens_per_closure_percentiles": _percentiles(p_toks),
-            "sample_bucket_docs": p_bdocs,
-            "sample_bucket_tokens": p_btoks,
-            "projected_full_corpus_bucket_docs": {k: int(round(v * scale_factor)) for k, v in p_bdocs.items()},
-            "projected_full_corpus_bucket_tokens_B": {
-                k: round((v * scale_factor) / 1e9, 3) for k, v in p_btoks.items()
-            },
+        closure = _compute_closure_metrics(perm_rids, perm_tokens[lang], perm_adj[lang])
+        closure["projected_full_corpus_raw_tokens_B"] = {
+            k: round((v * scale_factor) / 1e9, 3) for k, v in closure["raw_closure_bucket_tokens_capped1M"].items()
         }
-
-        # Also report closure metrics on all repos (for upper-bound / no_license comparison)
-        any_rids = list(any_tokens[lang].keys())[:200_000]  # cap at 200k for fast BFS if huge
-        any_scale = scale_factor * (len(any_tokens[lang]) / max(1, len(any_rids)))
-        a_depths, a_nrepos, a_toks, a_bdocs, a_btoks = _compute_closure_metrics(
-            any_rids, any_tokens[lang], any_adj[lang]
-        )
-        s["all_repos_closure"] = {
-            "repos_evaluated": len(any_rids),
-            "repos_with_cross_repo_dep": sum(1 for d in a_depths if d >= 1),
-            "depth_percentiles": _percentiles(a_depths),
-            "tokens_per_closure_percentiles": _percentiles(a_toks),
-            "projected_full_corpus_bucket_tokens_B": {
-                k: round((v * any_scale) / 1e9, 3) for k, v in a_btoks.items()
-            },
+        closure["projected_full_corpus_file_level_est_docs"] = {
+            k: int(round(v * scale_factor)) for k, v in closure["file_level_est_bucket_docs"].items()
         }
+        closure["projected_full_corpus_file_level_est_tokens_B"] = {
+            k: round((v * scale_factor) / 1e9, 3)
+            for k, v in closure["file_level_est_bucket_tokens_capped1M"].items()
+        }
+        s["permissive_closure"] = closure
 
     report = {
         "input_prefix": in_prefix,
         "scale_factor": round(scale_factor, 3),
+        "nonperm_edge_stride": nonperm_stride,
         "elapsed_sec": round(time.time() - t0, 2),
         "corpus_stats": merged_stats,
         "languages": lang_summary,
