@@ -142,3 +142,5 @@ The second disjoint review passed 99 of 100, including all 57 sandbox traces. It
 The third review passed 98 of 100 and passed every sandbox trace. The two remaining IFEval defects were semantic workarounds for letter counts. The final screen rejects long Latin-script stuffing tails in Urdu translations and literal dynamic imports that remove the constrained letter from the module name identified in the reasoning.
 
 The fourth review passed 93 of 100. Six IFEval traces padded the response and one SWE-rebench trace probed repository metadata. The follow-up reviews every as-yet unseen IFEval and SWE-rebench row before the final disjoint draw. The private final revision excludes the eight confirmed defects in earlier blocks while preserving immutable prior revisions.
+
+The targeted supplemental audit passed 54 of 75. It found 14 IFEval padding cases, six IFEval task failures, and one SWE-rebench repository probe that used a global Git option before the branch command. The final collector removes those 21 confirmed rows without replacements and screens the retained bank for the Git command form before drawing another 100.
