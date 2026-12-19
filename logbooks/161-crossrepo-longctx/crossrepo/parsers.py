@@ -211,13 +211,15 @@ def parse_go_mod(content: str) -> GoModInfo | None:
 
 _GO_COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
 _GO_PACKAGE_RE = re.compile(r"^\s*package\s+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE)
-_GO_IMPORT_BLOCK_RE = re.compile(r"\bimport\s*\((.*?)\)", re.DOTALL)
-_GO_IMPORT_SINGLE_RE = re.compile(r'\bimport\s+(?:([A-Za-z_.][A-Za-z0-9_.]*)\s+)?"([^"\n]+)"')
-_GO_IMPORT_ITEM_RE = re.compile(r'(?:([A-Za-z_.][A-Za-z0-9_.]*)\s+)?"([^"\n]+)"')
+_GO_IMPORT_BLOCK_RE = re.compile(r"\bimport\s*\(([^)]{0,65536})\)")
+_GO_IMPORT_SINGLE_RE = re.compile(r'\bimport\s+(?:([A-Za-z_.][A-Za-z0-9_.]*)\s+)?"([^"\n]{1,300})"')
+_GO_IMPORT_ITEM_RE = re.compile(r'(?:([A-Za-z_.][A-Za-z0-9_.]*)\s+)?"([^"\n]{1,300})"')
 _GO_EXPORTED_DECL_RE = re.compile(
     r"^\s*(?:func\s+(?:\([^)]*\)\s*)?|type\s+|const\s+|var\s+)([A-Z][A-Za-z0-9_]*)\b",
     re.MULTILINE,
 )
+
+MAX_PARSE_CHARS = 512_000
 
 
 @dataclasses.dataclass(frozen=True)
@@ -238,6 +240,8 @@ def is_go_stdlib(import_path: str) -> bool:
 
 
 def parse_go_file(content: str, *, extract_symbols: bool = False) -> GoFileInfo:
+    if len(content) > MAX_PARSE_CHARS:
+        content = content[:MAX_PARSE_CHARS]
     stripped = _GO_COMMENT_RE.sub("", content)
     pkg_match = _GO_PACKAGE_RE.search(stripped)
     pkg_name = pkg_match.group(1) if pkg_match else ""
@@ -394,6 +398,8 @@ _PY_FALLBACK_IMPORT_RE = re.compile(
 
 
 def parse_python_file(content: str, *, extract_symbols: bool = False) -> PythonFileInfo:
+    if len(content) > MAX_PARSE_CHARS:
+        return PythonFileInfo(imports=(), defined_symbols=(), parse_ok=False)
     imports: list[PythonImport] = []
     defined: list[str] = []
     try:
@@ -507,6 +513,8 @@ class RustFileInfo:
 
 
 def parse_rust_file(content: str) -> RustFileInfo:
+    if len(content) > MAX_PARSE_CHARS:
+        content = content[:MAX_PARSE_CHARS]
     stripped = _RUST_COMMENT_RE.sub("", content)
     local_refs: list[str] = []
     ext_crates: list[str] = []
@@ -570,8 +578,8 @@ def parse_package_json(content: str) -> PackageJsonInfo:
 
 _JS_COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
 _JS_IMPORT_RE = re.compile(
-    r"""(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"\n]+)['"]|"""
-    r"""\b(?:require|import)\s*\(\s*['"]([^'"\n]+)['"]\s*\)"""
+    r"""\b(?:import|export)\s+(?:[^'"\n;]{0,200}?\s+from\s+)?['"]([^'"\n]{1,200})['"]|"""
+    r"""\b(?:require|import)\s*\(\s*['"]([^'"\n]{1,200})['"]\s*\)"""
 )
 
 
@@ -597,6 +605,12 @@ class JsTsFileInfo:
 
 
 def parse_jsts_file(content: str) -> JsTsFileInfo:
+    if not content or len(content) > MAX_PARSE_CHARS:
+        return JsTsFileInfo(relative_imports=(), package_imports=(), stdlib_imports=())
+    # Skip minified/bundled JS files (avg line length > 500 chars)
+    n_lines = content.count("\n") + 1
+    if len(content) > 4096 and (len(content) / n_lines) > 500:
+        return JsTsFileInfo(relative_imports=(), package_imports=(), stdlib_imports=())
     stripped = _JS_COMMENT_RE.sub("", content)
     rel: list[str] = []
     pkgs: list[str] = []
