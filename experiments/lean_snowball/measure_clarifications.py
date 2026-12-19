@@ -10,7 +10,7 @@ import json
 import logging
 import statistics
 
-from finestore import DataStore
+from finestore.store import DataStore
 from rigging.filesystem.buckets import filesystem_for
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
