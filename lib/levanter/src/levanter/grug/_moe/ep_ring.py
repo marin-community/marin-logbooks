@@ -25,49 +25,19 @@ from levanter.grug._moe.common import (
 from levanter.grug._moe.ep_common import _assignment_sources, _prefix_cap_counts
 
 
-class _GatheredInputs(NamedTuple):
-    activations: jax.Array
-    expert_ids: jax.Array
-    weights: jax.Array
-    valid: jax.Array
-
-
-def _gather_ring_inputs(
-    activations: jax.Array, expert_ids: jax.Array, weights: jax.Array, valid: jax.Array
-) -> _GatheredInputs:
-    return _GatheredInputs(
-        jax.lax.all_gather(activations, "expert", tiled=True),
-        jax.lax.all_gather(expert_ids, "expert", tiled=True),
-        jax.lax.all_gather(weights, "expert", tiled=True),
-        jax.lax.all_gather(valid, "expert", tiled=True),
-    )
-
-
-def _ring_physical_capacity(assignments: int, local_experts: int, ep_size: int, capacity_factor: float) -> int:
-    return min(assignments, max(local_experts, math.ceil(capacity_factor * assignments / ep_size)))
-
-
-class _LocalExpertAssignments(NamedTuple):
-    accepted_counts: Int[Array, "Elocal"]
-    dropped: jax.Array
-    picked: Int[Array, "C"]
-    valid: Bool[Array, "C"]
-
-
-class _ExpertRouteOrder(NamedTuple):
-    counts: jax.Array
-    accepted_counts: jax.Array
-    selection_key: jax.Array
-
-
-def _expert_route_order(
+def _select_local_assignments(
     local_expert: Int[Array, "A"],
     local_mask: Bool[Array, "A"],
     *,
     local_experts: int,
     logical_capacity: jax.Array,
-) -> _ExpertRouteOrder:
-    """Return candidate counts, accepted counts, and order keys for this shard."""
+    physical_capacity: int,
+) -> tuple[Int[Array, "Elocal"], jax.Array, Int[Array, "C"], Bool[Array, "C"]]:
+    """Pick this shard's assignments in (local expert id, flat position) order under ring's capacity rule.
+
+    ``local_expert`` must be zero where ``local_mask`` is false. Returns accepted counts per expert, the dropped
+    assignment count, picked flat positions, and validity for each of the ``physical_capacity`` picks.
+    """
     assignments = local_expert.shape[0]
     # TPU lowers this small-expert count reduction better as a dense compare+sum than as `bincount`.
     expert_ids = jnp.arange(local_experts, dtype=jnp.int32)
@@ -77,69 +47,18 @@ def _expert_route_order(
         dtype=jnp.int32,
     )
     accepted_counts = _prefix_cap_counts(counts, capacity=logical_capacity)
+    accepted_total = jnp.sum(accepted_counts, dtype=jnp.int32)
+    dropped = jnp.sum(counts, dtype=jnp.int32) - accepted_total
+    valid = jnp.arange(physical_capacity, dtype=jnp.int32) < accepted_total
 
     # A top_k over (local expert id, flat position) keys avoids a global argsort while preserving the
     # grouped layout expected by ragged_dot.
     order_key = local_expert * assignments + jnp.arange(assignments, dtype=jnp.int32)
     selection_key = jnp.where(local_mask, local_experts * assignments - order_key, -1)
-    return _ExpertRouteOrder(counts, accepted_counts, selection_key)
-
-
-def _ring_route_order(
-    expert_flat: jax.Array,
-    token_valid: jax.Array,
-    *,
-    topk: int,
-    local_experts: int,
-    ep_size: int,
-    capacity_factor: float,
-    physical_capacity: int,
-) -> _ExpertRouteOrder:
-    assignment_valid = _assignment_validity(token_valid, tokens=token_valid.shape[0], topk=topk)
-    logical_capacity = _scaled_capacity(
-        jnp.sum(assignment_valid, dtype=jnp.int32),
-        capacity_factor=capacity_factor,
-        divisor=ep_size,
-        minimum=local_experts,
-        maximum=physical_capacity,
-    )
-    expert_start = jax.lax.axis_index("expert") * local_experts
-    local_expert = expert_flat - expert_start
-    local_mask = assignment_valid & (local_expert >= 0) & (local_expert < local_experts)
-    local_expert = jnp.where(local_mask, local_expert, 0)
-    return _expert_route_order(
-        local_expert, local_mask, local_experts=local_experts, logical_capacity=logical_capacity
-    )
-
-
-def _select_local_assignments(
-    local_expert: Int[Array, "A"],
-    local_mask: Bool[Array, "A"],
-    *,
-    local_experts: int,
-    logical_capacity: jax.Array,
-    physical_capacity: int,
-) -> _LocalExpertAssignments:
-    """Pick this shard's assignments in (local expert id, flat position) order under ring's capacity rule.
-
-    ``local_expert`` must be zero where ``local_mask`` is false. Returns accepted counts per expert, the dropped
-    assignment count, picked flat positions, and validity for each of the ``physical_capacity`` picks.
-    """
-    order = _expert_route_order(
-        local_expert, local_mask, local_experts=local_experts, logical_capacity=logical_capacity
-    )
-    return _pick_local_routes(order, physical_capacity)
-
-
-def _pick_local_routes(order: _ExpertRouteOrder, physical_capacity: int) -> _LocalExpertAssignments:
-    counts, accepted_counts, selection_key = order
-    accepted_total = jnp.sum(accepted_counts, dtype=jnp.int32)
-    dropped = jnp.sum(counts, dtype=jnp.int32) - accepted_total
-    valid = jnp.arange(physical_capacity, dtype=jnp.int32) < accepted_total
     _, picked = jax.lax.top_k(selection_key, physical_capacity)
     # `picked` pads with invalid rows at the end. They stay outside every group, so ragged_dot skips them and leaves
     # their output unspecified; the dispatch and combine read only the valid rows.
-    return _LocalExpertAssignments(accepted_counts, dropped, picked, valid)
+    return accepted_counts, dropped, picked, valid
 
 
 def _gather_sum_slots(rows: Float[Array, "P H"], slots: Int[Array, "T K"]) -> Float[Array, "T H"]:
@@ -277,7 +196,6 @@ def _moe_mlp_ep_ring_local(
     capacity_factor: float,
     token_sharding_axes: tuple[str, ...],
     combine_in_fp32: bool = False,
-    megablox_tiles: tuple[int, int | None] | None = None,
 ) -> tuple[Float[Array, "Tlocal H"], CapacityDrops]:
     """Ring-style EP routed path: all-gather dispatch + psum-scatter collect.
 
@@ -288,9 +206,10 @@ def _moe_mlp_ep_ring_local(
     # #2710 ring EP strategy: gather tokens and their selected-expert routing
     # assignments across expert shards, then psum-scatter back to local tokens.
     with jax.named_scope("gather"):
-        x_global, selected_experts_global, combine_weights_global, token_valid_global = _gather_ring_inputs(
-            x_local, selected_experts_local, combine_weights_local, token_valid_local
-        )
+        x_global = jax.lax.all_gather(x_local, "expert", tiled=True)
+        selected_experts_global = jax.lax.all_gather(selected_experts_local, "expert", tiled=True)
+        combine_weights_global = jax.lax.all_gather(combine_weights_local, "expert", tiled=True)
+        token_valid_global = jax.lax.all_gather(token_valid_local, "expert", tiled=True)
 
         tokens = x_global.shape[0]
         topk = selected_experts_global.shape[1]
@@ -305,17 +224,30 @@ def _moe_mlp_ep_ring_local(
             )
 
         ep_size = num_experts // local_experts
-        physical_capacity = _ring_physical_capacity(assignments, local_experts, ep_size, capacity_factor)
-        order = _ring_route_order(
-            expert_flat,
-            token_valid_global,
-            topk=topk,
-            local_experts=local_experts,
-            ep_size=ep_size,
+        physical_capacity = int(math.ceil(capacity_factor * assignments / ep_size))
+        physical_capacity = min(assignments, max(local_experts, physical_capacity))
+        assignment_valid = _assignment_validity(token_valid_global, tokens=tokens, topk=topk)
+        valid_assignments = jnp.sum(assignment_valid, dtype=jnp.int32)
+        logical_capacity = _scaled_capacity(
+            valid_assignments,
             capacity_factor=capacity_factor,
+            divisor=ep_size,
+            minimum=local_experts,
+            maximum=physical_capacity,
+        )
+
+        expert_axis = jax.lax.axis_index("expert")
+        expert_start = expert_axis * local_experts
+        local_expert: jax.Array = expert_flat - expert_start
+        local_mask = assignment_valid & jnp.logical_and(local_expert >= 0, local_expert < local_experts)
+        local_expert = jnp.where(local_mask, local_expert, 0)
+        group_sizes, dropped_local, local_idx, valid = _select_local_assignments(
+            local_expert,
+            local_mask,
+            local_experts=local_experts,
+            logical_capacity=logical_capacity,
             physical_capacity=physical_capacity,
         )
-        group_sizes, dropped_local, local_idx, valid = _pick_local_routes(order, physical_capacity)
 
         dispatch_combine = make_dispatch_combine(local_idx, valid, tokens, topk)
         weight_local = jnp.take(weight_flat, local_idx, axis=0)
@@ -325,16 +257,12 @@ def _moe_mlp_ep_ring_local(
         x_dispatch = tree_checkpoint_name(dispatch_combine.dispatch(x_global), _CHECKPOINT_DISPATCH_INPUT)
         weight_dispatch = jnp.where(valid, weight_local, jnp.zeros_like(weight_local))
 
-    dot = ragged_dot if megablox_tiles is None else partial(ragged_dot, megablox_tiles=megablox_tiles)
     with jax.named_scope("moe_up_down"):
-        w13_out = tree_checkpoint_name(
-            dot(x_dispatch, moe_w13_local, group_sizes),
-            _CHECKPOINT_EXPERT_HIDDEN,
-        )
+        w13_out = tree_checkpoint_name(ragged_dot(x_dispatch, moe_w13_local, group_sizes), _CHECKPOINT_EXPERT_HIDDEN)
         moe_dim = moe_w2_local.shape[1]
         gate, up = jnp.split(w13_out, [moe_dim], axis=-1)
         out_dispatch = tree_checkpoint_name(
-            dot(activation_fn(gate) * up, moe_w2_local, group_sizes),
+            ragged_dot(activation_fn(gate) * up, moe_w2_local, group_sizes),
             _CHECKPOINT_DISPATCH_OUTPUT,
         )
 
@@ -347,37 +275,3 @@ def _moe_mlp_ep_ring_local(
             out_local = out_local.astype(x_local.dtype)
         dropped_total = jax.lax.psum(dropped_local, token_sharding_axes)
     return out_local, CapacityDrops(sender_dropped=jnp.zeros_like(dropped_total), receiver_dropped=dropped_total)
-
-
-def _moe_mlp_ep_small_local(
-    x: jax.Array,
-    selected: jax.Array,
-    weights: jax.Array,
-    token_valid: jax.Array,
-    w_gate: jax.Array,
-    w_up: jax.Array,
-    w_down: jax.Array,
-    *,
-    activation: Callable[[jax.Array], jax.Array],
-) -> jax.Array:
-    """Evaluate active routes in a small decode batch with capacity for every assignment."""
-    x, selected, weights, token_valid = _gather_ring_inputs(x, selected, weights, token_valid)
-    tokens, top_k = selected.shape
-    shard_start = jax.lax.axis_index("expert") * w_gate.shape[0]
-    local_experts = selected - shard_start
-    local_mask = token_valid[:, None] & (local_experts >= 0) & (local_experts < w_gate.shape[0])
-    assignments = jnp.nonzero(local_mask.reshape(-1), size=tokens * top_k)[0]
-    assignment_count = jnp.sum(local_mask, dtype=jnp.int32)
-
-    def apply(i, outputs):
-        assignment = assignments[i]
-        token, route = assignment // top_k, assignment % top_k
-        expert = local_experts[token, route]
-        gate = jnp.dot(x[token], w_gate[expert], preferred_element_type=x.dtype)
-        up = jnp.dot(x[token], w_up[expert], preferred_element_type=x.dtype)
-        down = jnp.dot(activation(gate) * up, w_down[expert], preferred_element_type=x.dtype)
-        previous = jax.lax.dynamic_index_in_dim(outputs, token, keepdims=False)
-        return jax.lax.dynamic_update_index_in_dim(outputs, previous + down * weights[token, route], token, axis=0)
-
-    local_output = jax.lax.fori_loop(0, assignment_count, apply, jnp.zeros_like(x))
-    return jax.lax.psum_scatter(local_output, "expert", scatter_dimension=0, tiled=True)

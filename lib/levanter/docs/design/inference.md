@@ -45,85 +45,62 @@ torch, not much interesting here given jetstream. focused on batch inference I t
 
 ## Technical Design
 
-### Service Architecture
-The inference server is built around a `GenerationService` that encapsulates:
-- Model loading and initialization via `HFCheckpointConverter`
-- Tokenizer management
-- JAX device mesh configuration via `TrainerConfig`
-- KV cache management via `PageTable` and `KvPageCache`
-- Generation loop orchestration via `JitScheduler` and `DecodeState`
-- Sampling via `Sampler`
+### Service architecture
 
-### API Design
-- **OpenAI Compatibility**: Follows OpenAI API v1 specification for `/v1/completions` and `/v1/chat/completions`
-- **Request Schema**: Supports `prompt`, `max_tokens`, `temperature`, `stop`, and `seed`. In chat requests, `max_completion_tokens` takes precedence over `max_tokens`.
-- **Response Schema**: Each choice reports `finish_reason` in OpenAI completion responses
-  and as an enum in the gRPC response. A sampled EOS, a chat
-  turn-boundary token, or a matched stop sequence reports `stop`, including on
-  the final allowed token. Budget exhaustion reports `length`.
-- **Cancellation**: Send an `X-Request-ID` header on generation, then post
-  `{"request_ids": ["<id>"]}` to `/abort`. Unfinished choices return `abort` with their
-  sampled tokens and scores so far. Queued choices return zero completion tokens.
-  Disconnecting cancels the same request.
-- **Pause and resume**: Post `{"mode": "abort", "clear_cache": true}` to
-  `/pause_generation` to abort active requests and discard queued work. The
-  server clears its cache state before returning. Requests received while
-  paused return zero completion tokens with reason `abort`. Post to
-  `/resume_generation` to reopen admission. A binary client can append returned
-  token IDs to the prompt and request the rest of its token budget.
-- **Error Handling**: Proper HTTP status codes and error messages
+`InferenceServer` serves the OpenAI endpoints. Its generation worker admits
+queued requests between rounds of `InferenceEngine.generate_continuously`.
+The engine releases a slot once that choice finishes and returns a request
+when all its choices finish. A request that cannot fit in the page pool
+fails before admission.
 
-### Frozen checkpoint publication
+### Paged KV attention
 
-Native Snowball checkpoint publication restores and validates an immutable
-candidate while the current policy serves. Installation rechecks the base
-serving version and policy ID, then drains generation and resets the KV state
-before making the candidate visible. New binary requests can supply
-`expected_policy_id` to reject a stale policy with HTTP 409.
+Use `levanter.layers.paged_attention.ragged_paged_attention_append` to write new keys
+and values and attend to the updated cache. Omit the keys and values to attend
+to an already populated cache. The operation takes the scheduler's
+`PageBatchInfo` and returns attention output and the resulting cache.
 
-### Exact-token gRPC generation
+TPU v5p and v6e use RPA v3 by default for BF16 queries and cache pages with
+128-wide heads, 128-token pages, and a static attention scale. Select
+`tpu_rpa_v3` to request the same kernel explicitly.
 
-Set `InferenceServerConfig.grpc_port` to enable a plaintext gRPC listener on the
-configured serving host. The unary `levanter.inference.v1.Inference/Generate`
-RPC takes prompt token IDs and returns each choice's generated token IDs and
-log probabilities. Exact-token requests default to temperature 1 and
-top-p 1, and draw a seed when the caller omits it. Both listeners submit to the
-same inference queue.
-Run the gRPC listener on the private rollout network.
+Set a maximum fused query width to enable fused writes. The new positions
+must form a contiguous suffix in private writable pages for each sequence.
+The separate write path uses the scheduler's explicit destinations.
 
-The schema at `lib/levanter/src/levanter/inference/inference.proto` defines the
-request and response. Generate Python bindings from the repo root after editing it.
+### Snowball on GPUs
 
-```sh
-uvx --from grpcio-tools==1.76.0 python -m grpc_tools.protoc \
-  -I lib/levanter/src --python_out=lib/levanter/src --pyi_out=lib/levanter/src \
-  --grpc_python_out=lib/levanter/src lib/levanter/src/levanter/inference/inference.proto
-```
+Set `SnowballConfig.inference_kv_sharding="expert_local"` on an explicit
+expert mesh to store each request's KV pages on one GPU. Use BF16 and one
+generation per request. Choose `max_pages`, `window_cache_max_pages`,
+`max_seqs` and prefill capacities divisible by the expert count. Set
+`max_tokens_per_round` to the number of slots and leave decode buckets
+empty. The engine validates the sliding-window budget at startup.
 
-Set `expected_policy_id` to require the installed policy to match when the
-request enters generation. A mismatch returns `FAILED_PRECONDITION`. Each
-choice reports the actual `policy_id` and `model_version` used to generate it.
+The prefill kernel reads compatible 128-token pages directly on Hopper.
+Blackwell gathers the visible KV rows for segmented attention. Decode
+splits the context across blocks on the owning GPU. Set
+`max_retained_prompts` to reuse whole prompt pages across requests.
+The cache can resume a prefix only while its sliding-window tail remains
+resident.
 
-Set `expected_logprob_mode` to require behavior or raw policy log probabilities.
-The response identifies the mode and fills the matching per-choice score field.
+For in-process rollouts, call `engine.generate(requests, capture_routes=True)`.
+Each choice carries expert IDs indexed by layer, position and expert slot.
+Use the validity mask to exclude the last sampled token, which has yet to
+enter the model. To publish a checkpoint, call `publish_snowball_checkpoint`
+with the learner's policy version and the expected serving version. The
+server stages the new model, drains active requests and invalidates cached
+pages and routes before admitting requests on the new version.
 
-To capture Snowball router replay, set `capture_router_replay`. Each choice then
-includes `router_replay`. Both fields use tag 50001 in their respective messages.
-The replay positions index the concatenated prompt and generated tokens. A
-route at position `i` was used to predict token `i + 1`. The validity mask
-marks positions actually processed by the model.
-Expert IDs are a row-major byte buffer of uint8 or little-endian uint16 values.
-Read the element width from `expert_id_dtype`.
+### API design
 
-For long contexts or multiple choices, size the client's
-`grpc.max_receive_message_length` for the expected route payload. Packed expert
-IDs and the validity mask can exceed gRPC's default 4 MiB receive limit.
-
-Clients can set the `x-request-id` metadata header to correlate a gRPC call
-with the existing abort endpoint. A cancelled gRPC call releases its generation
-request. Native Snowball streaming chat can also embed the serialized
-`GenerateResponse` in the final SSE choice event as a base64 string in
-`levanter_generation`.
+`/v1/completions` accepts text, token IDs, or a batch of either. Token
+prompts must leave room for the entire requested output. Send
+`ignore_eos=true` for fixed-length replay and omit explicit stops. Use
+`return_token_ids=true` on non-streaming requests for generated IDs, the
+model version and the policy ID. An unexpected `expected_policy_id` or
+`expected_logprob_mode` returns HTTP 409. For chat requests,
+`max_completion_tokens` takes precedence over `max_tokens`.
 
 ### Performance Considerations
 - **JIT Compilation**: Warmup generation on startup to trigger JIT compilation
@@ -131,13 +108,16 @@ request. Native Snowball streaming chat can also embed the serialized
 - **Batching**: Support for concurrent requests with `JitScheduler`
 - **Streaming**: Server-Sent Events (SSE) for real-time token streaming
 
+After the HTTP serving loop exits, shutdown gives the admission and generation workers a shared deadline. The default is 30 seconds and can be set with `InferenceServerConfig.shutdown_timeout`.
+If a worker is still active at the deadline, shutdown raises `TimeoutError`. If serving already failed, its exception propagates and the shutdown timeout is logged.
+
 ## File/Code References
 - `src/levanter/main/sample_lm.py`: `SampleLmConfig`, `_load_model`, `GenState`, `run_generation_loop`, `_one_round`, `extract_outputs`.
 - `src/levanter/inference/jit_scheduler.py`: `JitScheduler`, `DecodeState`, `SeqDecodingParams`.
 - `levanter.inference.page_table.PageTable`, `levanter.layers.kv_cache.KvPageCache`.
 - `levanter.layers.sampler.Sampler`.
 - `levanter.models.llama.LlamaLMHeadModel` and `levanter.models.lm_model.LmHeadModel`.
-- `levanter.compat.hf_checkpoints.HFCheckpointConverter`, `load_tokenizer`.
+- `levanter.compat.hf_checkpoints.HfLmCheckpointConverter`, `load_tokenizer`.
 - `levanter.trainer.TrainerConfig` and `levanter.utils.jax_utils.use_cpu_device`.
 
 ## Implementation Notes
@@ -156,8 +136,16 @@ request. Native Snowball streaming chat can also embed the serialized
 - **Error Handling**: Comprehensive error reporting with proper HTTP status codes
 - **Logging**: Structured logging with configurable verbosity levels
 
-## Strict Snowball policy replay
+### Short-convolution state
 
-Call `SnowballConfig.with_zero_kl_replay()` on the same model configuration for serving and learning. The qualified TPUv4 fixture uses a four-device explicit data mesh, four sequence slots of 256 positions, eight 128-token pages, FP32 weights and activations, BF16 serving KV, and highest native matmul precision. Set `InferenceEngineConfig.logprob_mode` to `LogprobMode.POLICY` and capture the served expert IDs for replay.
+Each request slot keeps the last `kernel_size - 1` convolution inputs.
+Packed prefill and decode convolve each contiguous chunk in parallel. A tap
+that reaches before the start of a chunk reads from the request's slot. The
+end of each chunk supplies the history for the next step.
+Position-zero inputs clear history on slot reuse. Cloning copies history into
+the new slot, so the two continuations can update it independently. Resetting
+the cache clears every slot.
 
-With the same model snapshot and token history, the v4-8 regression requires each sampled-token log probability to match bitwise. This yields zero KL between the serving and replayed policies at that snapshot. The objective's KL penalty coefficient remains a separate setting. The 67B 64K serving configuration uses a different precision profile.
+The current history describes the processed prefix at one position. Reusing KV
+pages for an earlier prefix requires restoring the convolution history at that
+position, or recomputing it.

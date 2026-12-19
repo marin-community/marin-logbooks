@@ -7,7 +7,6 @@ import contextlib
 import logging
 import time
 from pathlib import Path
-from typing import get_args
 
 import click
 
@@ -15,7 +14,6 @@ from marin.external_dependencies import VLLM_FORK_REQUIREMENT
 from marin.inference.config import (
     DEFAULT_CUDA_VLLM_VERSION,
     LevanterEngineConfig,
-    LevanterServingProfile,
     ServedModelConfig,
     VllmEngineConfig,
     VllmLauncherType,
@@ -24,7 +22,7 @@ from marin.inference.config import (
     load_vllm_metric_family_additions,
 )
 from marin.inference.iris_cli import main as iris
-from marin.inference.iris_cli import reject_backend_options
+from marin.inference.iris_cli import parse_tokenizer_option, reject_backend_options
 from marin.inference.serve import local_inference
 from marin.inference.vllm_release import load_vllm_gpu_release
 
@@ -44,8 +42,6 @@ _LOCAL_LEVANTER_OPTIONS = {
     "max_seqs": "--max-seqs",
     "page_size": "--page-size",
     "hbm_utilization": "--hbm-utilization",
-    "levanter_profile": "--levanter-profile",
-    "grpc_port": "--grpc-port",
 }
 
 
@@ -72,7 +68,12 @@ def main() -> None:
 )
 @click.option("--session-router", is_flag=True, help="Route stable X-Session-ID values to native DP ranks.")
 @click.option("--data-parallel-size", type=click.IntRange(min=1), default=None, help="Native DP ranks (default: 1).")
-@click.option("--tokenizer", default=None)
+@click.option(
+    "--tokenizer",
+    default=None,
+    metavar="ORG/TOKENIZER[@REVISION]",
+    help="Tokenizer to load instead of the weights directory; optionally pinned with @revision.",
+)
 @click.option("--host", default="127.0.0.1")
 @click.option("--port", type=int, default=None)
 @click.option("--dtype", default="bfloat16")
@@ -89,10 +90,8 @@ def main() -> None:
 )
 @click.option("--startup-timeout", type=int, default=1800)
 @click.option("--max-seqs", type=int, default=16)
-@click.option("--grpc-port", type=click.IntRange(1, 65535), help="Enable the Levanter exact-token gRPC listener.")
 @click.option("--page-size", type=int, default=128)
 @click.option("--hbm-utilization", type=float, default=0.8)
-@click.option("--levanter-profile", type=click.Choice(get_args(LevanterServingProfile)), default="standard")
 def local(
     model: str,
     backend: str,
@@ -114,10 +113,8 @@ def local(
     vllm_metrics_config: Path | None,
     startup_timeout: int,
     max_seqs: int,
-    grpc_port: int | None,
     page_size: int,
     hbm_utilization: float,
-    levanter_profile: LevanterServingProfile,
 ) -> None:
     """Start one inference server on the current host."""
 
@@ -138,9 +135,12 @@ def local(
     if source is VllmSource.MARIN_FORK and launcher_type is not VllmLauncherType.CUDA:
         raise click.ClickException("--vllm-source marin-fork requires --launcher cuda")
 
+    tokenizer_source, tokenizer_revision = parse_tokenizer_option(tokenizer)
+
     model_config = ServedModelConfig(
         weights=model,
-        tokenizer=tokenizer,
+        tokenizer=tokenizer_source,
+        tokenizer_revision=tokenizer_revision,
         dtype=dtype,
         max_model_len=max_model_len,
         tensor_parallel_size=tensor_parallel_size,
@@ -165,17 +165,13 @@ def local(
     else:
         engine = LevanterEngineConfig(
             max_seqs=max_seqs,
-            grpc_port=grpc_port,
             page_size=page_size,
             hbm_utilization=hbm_utilization,
-            profile=levanter_profile,
         )
     if backend == "vllm" and launcher_type is VllmLauncherType.TPU:
         click.echo(f"Using pinned TPU vLLM {VLLM_FORK_REQUIREMENT}")
     with local_inference(model_config, engine, host=host, port=port) as session:
         click.echo(f"OpenAI endpoint: {session.model.endpoint.base_url}")
-        if grpc_port is not None:
-            click.echo(f"Exact-token gRPC port: {grpc_port}")
         click.echo("Press Ctrl-C to stop.")
         with contextlib.suppress(KeyboardInterrupt):
             while True:

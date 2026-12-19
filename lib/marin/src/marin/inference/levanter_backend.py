@@ -13,30 +13,18 @@ from typing import Any, Protocol, runtime_checkable
 import jax
 import jax.numpy as jnp
 import jmp
-from levanter.compat.hf_checkpoints import HFCheckpointConverter, RepoRef, load_tokenizer
+from levanter.compat.hf_checkpoints import HfLmCheckpointConverter, RepoRef, load_tokenizer
 from levanter.inference.engine import InferenceEngineConfig
 from levanter.inference.openai import InferenceServer, InferenceServerConfig
-from levanter.inference.snowball_loading import load_snowball_serving_model
 from levanter.models.lm_model import LmHeadModel
-from levanter.models.snowball import SnowballConfig
 from levanter.trainer import TrainerConfig
 from levanter.utils.mesh import MeshConfig
 from transformers import PreTrainedTokenizerBase
 
 from marin.inference.backend import ModelSpec
-from marin.inference.config import (
-    DEFAULT_LEVANTER_EXPERT_PARALLEL_SIZE,
-    LevanterEngineConfig,
-)
+from marin.inference.config import LevanterEngineConfig
 from marin.inference.dashboard_server import BackgroundServer, bind_serving_socket, serve_app_background
 from marin.inference.model_preparation import read_attention_heads, select_tensor_parallel_size, tool_chat_template
-from marin.inference.snowball_agentx import (
-    AGENTX_BATCH_TIMEOUT,
-    AGENTX_CONTEXT,
-    agentx_engine_config,
-    load_agentx_model,
-    require_agentx_devices,
-)
 from marin.inference.vllm_server import (
     JAX_PERSISTENT_CACHE_MIN_COMPILE_TIME_SECONDS,
     JAX_PERSISTENT_CACHE_MIN_ENTRY_SIZE_BYTES,
@@ -57,14 +45,11 @@ LEVANTER_DTYPES = ("bfloat16", "float16", "float32")
 
 @runtime_checkable
 class SupportsPagedGeneration(Protocol):
-    """A Levanter model the paged-decode inference engine can drive.
-
-    :meth:`LevanterBackend.serve` checks for paged generation methods before loading weights.
-    """
+    """Model with a paged KV cache and support for projecting selected input rows."""
 
     def initial_cache(self, spec, *, dtype): ...
 
-    def decode(self, tokens, cache, binfo, pos_ids): ...
+    def decode(self, tokens, cache, binfo, pos_ids, *, logit_positions=None): ...
 
 
 @dataclass(frozen=True)
@@ -105,7 +90,7 @@ class LoadedLevanterModel:
 class LevanterBackend:
     """Serve the model with Levanter's inference engine, in-process on the slice's chips.
 
-    Weights load through :class:`~levanter.compat.hf_checkpoints.HFCheckpointConverter`, which
+    Weights load through :class:`~levanter.compat.hf_checkpoints.HfLmCheckpointConverter`, which
     infers the Levanter model class from the checkpoint's HF architecture and reads config and
     weights over fsspec, so an HF repo id and an object-store HF-format snapshot both work. A
     native Levanter checkpoint tree (not an HF export) is not servable this way.
@@ -116,32 +101,12 @@ class LevanterBackend:
     port: int = 0
     name: str = "levanter"
 
-    @property
-    def _expert_parallel_size(self) -> int:
-        geometry = self.config.snowball_agentx_geometry
-        return geometry.expert_shards if geometry is not None else self.config.expert_parallel_size
-
     def _resolved_spec(self, spec: ModelSpec) -> ModelSpec:
-        if (geometry := self.config.snowball_agentx_geometry) is not None:
-            require_agentx_devices(geometry)
-            if spec.num_chips not in (None, geometry.expert_shards) or spec.tensor_parallel_size not in (None, 1):
-                raise ValueError(
-                    f"{self.config.profile} uses {geometry.expert_shards} expert shards and one tensor shard"
-                )
-            if spec.dtype != "bfloat16" or spec.max_model_len not in (None, AGENTX_CONTEXT):
-                raise ValueError("Native Snowball AgentX uses BF16 weights and a 65536-token context")
-            return replace(spec, num_chips=geometry.expert_shards, tensor_parallel_size=1, max_model_len=AGENTX_CONTEXT)
         num_chips = spec.num_chips or jax.device_count()
         tensor_parallel_size = spec.tensor_parallel_size
-        expert_parallel_size = self._expert_parallel_size
-        chips_per_expert_shard, remainder = divmod(num_chips, expert_parallel_size)
-        if remainder or not chips_per_expert_shard:
-            raise ValueError(f"expert_parallel_size={expert_parallel_size} does not divide the {num_chips}-chip slice.")
         if tensor_parallel_size is None:
             attention_heads, key_value_heads = read_attention_heads(spec.weights, spec.revision)
-            # Only powers of two that divide the remaining slice are valid candidates.
-            tp_limit = chips_per_expert_shard & -chips_per_expert_shard
-            tensor_parallel_size = select_tensor_parallel_size(attention_heads, tp_limit, key_value_heads)
+            tensor_parallel_size = select_tensor_parallel_size(attention_heads, num_chips, key_value_heads)
         return replace(spec, num_chips=num_chips, tensor_parallel_size=tensor_parallel_size)
 
     @contextmanager
@@ -170,13 +135,18 @@ class LevanterBackend:
         dtype = validate_levanter_dtype(spec.dtype)
         checkpoint_ref = RepoRef(spec.weights, spec.revision)
         # Resolve the model class first: whether the mesh needs explicit axes is a model property.
-        converter = HFCheckpointConverter.from_hf(checkpoint_ref)
+        # Give the converter the named tokenizer when there is one: from_hf otherwise loads a
+        # tokenizer from the weights directory, which tokenizer-free exports do not ship.
+        converter = HfLmCheckpointConverter.from_hf(
+            checkpoint_ref,
+            tokenizer=RepoRef(spec.tokenizer, spec.tokenizer_revision) if spec.tokenizer else None,
+        )
         model_config = converter.default_config
         if config_overrides:
             model_config = dataclasses.replace(model_config, **dict(config_overrides))
         trainer = TrainerConfig(
             mp=jmp.get_policy(f"p={dtype},c={dtype}"),
-            mesh=inference_mesh(spec.num_chips, spec.tensor_parallel_size, self._expert_parallel_size),
+            mesh=inference_mesh(spec.num_chips, spec.tensor_parallel_size),
             use_explicit_mesh_axes=model_config.requires_explicit_mesh_axes,
         )
         tokenizer = load_tokenizer(spec.tokenizer_source, revision=spec.tokenizer_revision)
@@ -195,32 +165,14 @@ class LevanterBackend:
             trainer.use_explicit_mesh_axes,
         )
 
-        geometry = self.config.snowball_agentx_geometry
         with trainer.use_device_mesh():
-            if geometry is not None:
-                if not isinstance(model_config, SnowballConfig):
-                    raise ValueError("Native Snowball AgentX requires a Snowball checkpoint")
-                model = load_agentx_model(
-                    converter, checkpoint_ref, model_config, trainer.parameter_axis_mapping, geometry
-                )
-            elif self.config.checkpoint_load_mode == "snowball_layerwise":
-                if not isinstance(model_config, SnowballConfig):
-                    raise ValueError("Layerwise serving load requires a Snowball checkpoint")
-                model = load_snowball_serving_model(
-                    converter,
-                    checkpoint_ref,
-                    model_config,
-                    dtype=trainer.mp.compute_dtype,
-                    axis_mapping=trainer.parameter_axis_mapping,
-                )
-            else:
-                model = converter.load_pretrained(
-                    model_config.model_type,
-                    ref=checkpoint_ref,
-                    config=model_config,
-                    dtype=trainer.mp.compute_dtype,
-                    axis_mapping=trainer.parameter_axis_mapping,
-                )
+            model = converter.load_pretrained(
+                model_config.model_type,
+                ref=checkpoint_ref,
+                config=model_config,
+                dtype=trainer.mp.compute_dtype,
+                axis_mapping=trainer.parameter_axis_mapping,
+            )
             yield LoadedLevanterModel(
                 model=model,
                 trainer=trainer,
@@ -236,7 +188,10 @@ class LevanterBackend:
         # load_model has no such requirement.)
         checkpoint_ref = RepoRef(spec.weights, spec.revision)
         tokenizer_ref = str(RepoRef(spec.tokenizer_source, spec.tokenizer_revision))
-        model_type = HFCheckpointConverter.from_hf(checkpoint_ref).default_config.model_type
+        model_type = HfLmCheckpointConverter.from_hf(
+            checkpoint_ref,
+            tokenizer=RepoRef(spec.tokenizer, spec.tokenizer_revision) if spec.tokenizer else None,
+        ).default_config.model_type
         if not issubclass(model_type, SupportsPagedGeneration):
             raise NotImplementedError(
                 f"{model_type.__name__} implements only the full-forward LmHeadModel interface (no "
@@ -247,39 +202,29 @@ class LevanterBackend:
             chat_template_content = tool_chat_template(loaded.tokenizer)
             # InferenceServer.create must build the engine on-mesh, so it runs inside load_model's
             # device-mesh context; the serve loop below then runs off-mesh, as before.
-            server_config = InferenceServerConfig(
-                trainer=loaded.trainer,
-                tokenizer=tokenizer_ref,
-                model_name=spec.api_model,
-                host=self.host,
-                grpc_port=self.config.grpc_port,
-                service=InferenceEngineConfig(
-                    max_seq_len=loaded.max_seq_len,
-                    max_seqs=self.config.max_seqs,
-                    page_size=self.config.page_size,
-                    hbm_utilization=self.config.hbm_utilization,
-                    max_queued_tokens=max(_MIN_QUEUED_TOKENS, self.config.max_seqs),
-                    compute_dtype=jnp.dtype(loaded.compute_dtype),
-                ),
-            )
-            if (geometry := self.config.snowball_agentx_geometry) is not None:
-                server_config = dataclasses.replace(
-                    server_config,
-                    service=agentx_engine_config(geometry, self.config.max_seqs),
-                    batch_timeout=AGENTX_BATCH_TIMEOUT,
-                    initial_policy_id=str(checkpoint_ref),
-                )
             server = InferenceServer.create(
-                server_config,
+                InferenceServerConfig(
+                    trainer=loaded.trainer,
+                    tokenizer=tokenizer_ref,
+                    model_name=spec.api_model,
+                    service=InferenceEngineConfig(
+                        max_seq_len=loaded.max_seq_len,
+                        max_seqs=self.config.max_seqs,
+                        page_size=self.config.page_size,
+                        hbm_utilization=self.config.hbm_utilization,
+                        max_queued_tokens=max(_MIN_QUEUED_TOKENS, self.config.max_seqs),
+                        compute_dtype=jnp.dtype(loaded.compute_dtype),
+                    ),
+                ),
                 model=loaded.model,
                 tokenizer=loaded.tokenizer,
             )
 
         # Levanter's own InferenceServer.serve() owns a uvicorn it never signals to stop, so serve
         # its app under the same helper the dashboard uses and keep teardown in our hands.
-        sock = bind_serving_socket(self.host, self.port)
-        port = sock.getsockname()[1]
-        try:
+        with server.shutdown_on_exit():
+            sock = bind_serving_socket(self.host, self.port)
+            port = sock.getsockname()[1]
             with serve_app_background(server.app, sock, name="levanter-inference") as background:
                 yield LevanterServedModel(
                     base_url=f"http://{self.host}:{port}",
@@ -287,26 +232,30 @@ class LevanterBackend:
                     chat_template_content=chat_template_content,
                     uvicorn=background,
                 )
-        finally:
-            server.shutdown()
 
 
-def inference_mesh(
-    num_chips: int, tensor_parallel_size: int, expert_parallel_size: int = DEFAULT_LEVANTER_EXPERT_PARALLEL_SIZE
-) -> MeshConfig:
-    """Assign the serving slice to tensor, expert, and data axes."""
-    if min(num_chips, tensor_parallel_size, expert_parallel_size) < 1:
-        raise ValueError("Serving mesh dimensions must be positive")
-    data, remainder = divmod(num_chips, tensor_parallel_size * expert_parallel_size)
+def inference_mesh(num_chips: int, tensor_parallel_size: int) -> MeshConfig:
+    """Build the serving mesh: ``model`` shards the model, ``data`` absorbs the rest of the slice.
+
+    A mesh must cover every chip, and Levanter shards attention heads and MLPs across the ``model``
+    axis, so the model axis is the tensor-parallel width and whatever chips remain land on
+    ``data``. When the chip count divides the model's head count the whole slice goes on the model
+    axis (``data`` is 1); a head count the slice cannot divide leaves chips over, and they
+    replicate the model rather than shard it — correct, but duplicated work.
+    """
+    data, remainder = divmod(num_chips, tensor_parallel_size)
     if remainder:
-        raise ValueError(
-            f"The serving mesh {tensor_parallel_size} x {expert_parallel_size} does not divide {num_chips} chips."
-        )
+        raise ValueError(f"tensor_parallel_size={tensor_parallel_size} does not divide the {num_chips}-chip slice.")
     if data > 1:
-        logger.warning("The serving mesh uses %d model replicas across %d chips.", data, num_chips)
-    return MeshConfig(
-        axes={"replica": 1, "data": data, "model": tensor_parallel_size, "expert": expert_parallel_size, "context": 1}
-    )
+        logger.warning(
+            "tensor_parallel_size=%d does not span all %d chips; the model replicates %d ways.",
+            tensor_parallel_size,
+            num_chips,
+            data,
+        )
+    # Snowball's explicit PartitionSpecs name both axes even when they do not shard this slice.
+    # Keep them on the serving mesh so its forward pass can reshard tokens and expert weights.
+    return MeshConfig(axes={"replica": 1, "data": data, "model": tensor_parallel_size, "expert": 1, "context": 1})
 
 
 def validate_levanter_dtype(dtype: str) -> str:

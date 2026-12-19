@@ -3,7 +3,6 @@
 
 import dataclasses
 from enum import IntEnum, auto
-from typing import Literal
 
 import equinox as eqx
 import haliax as hax
@@ -12,6 +11,7 @@ import jaxtyping
 from haliax import NamedArray
 from haliax import haxtyping as ht
 from jax import numpy as jnp
+from jax.sharding import PartitionSpec
 
 from levanter.inference.page_table import PageBatchInfo, PageTable
 from levanter.inference.utils import (
@@ -25,23 +25,12 @@ from levanter.inference.utils import (
 
 
 class FinishReason(IntEnum):
-    """Per-choice termination state shared by device and host."""
+    """Per-sequence state retained from device termination through host results."""
 
     RUNNING = 0
     STOP = auto()
     LENGTH = auto()
     ABORT = auto()
-
-
-def format_finish_reason(reason: FinishReason) -> Literal["stop", "length", "abort"]:
-    """Format a terminal reason for generation responses."""
-    if reason == FinishReason.STOP:
-        return "stop"
-    if reason == FinishReason.LENGTH:
-        return "length"
-    if reason == FinishReason.ABORT:
-        return "abort"
-    raise ValueError(f"Expected a terminal finish reason, got {reason.name}")
 
 
 class PackedSequence(eqx.Module):
@@ -293,28 +282,18 @@ class SequenceTable(eqx.Module):
         old_num_pages_needed = num_allocated_pages
         old_num_pages_needed = hax.where(valid_updated, old_num_pages_needed["seq", safe_updated], 0)
         new_num_pages_needed = hax.where(valid_updated, new_num_pages_needed["seq", safe_updated], 0)
-
         required = jnp.maximum(new_num_pages_needed.array - old_num_pages_needed.array, 0)
-        offsets = jnp.cumsum(required)
-        total_required = offsets[-1]
+        total_required = jnp.sum(required)
 
         def allocate(state):
             indices, refs = state
-            free = refs.array == 0
-            num_pages = page_table.num_pages
-            available = jnp.nonzero(free, size=num_pages, fill_value=num_pages)[0]
-            available = eqx.error_if(available, total_required > jnp.sum(free), "Out of free pages during allocation")
-
             logical = jnp.arange(page_table.pages_per_seq)[None, :]
             previous = old_num_pages_needed.array[:, None]
             write = (previous <= logical) & (logical < new_num_pages_needed.array[:, None])
-            # Each sequence takes a disjoint run of the ascending free-page list.
-            ranks = (offsets - required)[:, None] + logical - previous
-            physical = available.at[jnp.where(write, ranks, num_pages)].get(mode="fill", fill_value=INVALID)
+            positions = logical - previous
+            physical, updated_refs = page_table.reserve_pages(safe_updated.array, required, positions, write)
             slots = jnp.where(write, safe_updated.array[:, None], self.max_seqs)
             updated = indices.array.at[slots, logical].set(physical, mode="drop")
-            assigned = jnp.where(jnp.arange(num_pages) < total_required, available, num_pages)
-            updated_refs = refs.array.at[assigned].set(1, mode="drop")
             return hax.named(updated, indices.axes), hax.named(updated_refs, refs.axes)
 
         base = (self.page_indices, page_table.page_ref_counts)
@@ -424,6 +403,12 @@ class SequenceTable(eqx.Module):
         dst_seq_id: int,
     ) -> tuple["SequenceTable", "PageTable"]:
         # jax.debug.print("clone {} -> {}", src_seq_id, dst_seq_id)
+        if page_table.ranks > 1:
+            dst_seq_id = eqx.error_if(
+                jnp.asarray(dst_seq_id),
+                src_seq_id // page_table.slots_per_rank != dst_seq_id // page_table.slots_per_rank,
+                "Cannot share KV pages between slots on different ranks",
+            )
         src_pages = self.page_indices["seq", src_seq_id]
         src_len = self.seq_lens["seq", src_seq_id].scalar()
         size = self.page_size
@@ -450,9 +435,12 @@ class SequenceTable(eqx.Module):
 
         def handle_partial(state):
             ref_counts, indices = state
-            has_free = hax.any(ref_counts == 0).scalar()
-            ref_counts = eqx.error_if(ref_counts, ~has_free, "Out of free pages during clone_pages_from")
-            free_idx = hax.argmax(ref_counts == 0, "page")
+            free = ref_counts == 0
+            if page_table.ranks > 1:
+                rank = dst_seq_id // page_table.slots_per_rank
+                free &= hax.arange(ref_counts.resolve_axis("page")) // page_table.pages_per_rank == rank
+            free = eqx.error_if(free, ~hax.any(free).scalar(), "Out of free pages during clone_pages_from")
+            free_idx = hax.argmax(free, "page")
             indices = indices.at["seq", dst_seq_id, "page", last_idx].set(free_idx)
             ref_counts = ref_counts.at["page", free_idx].add(1)
             return ref_counts, indices
@@ -509,8 +497,7 @@ class DecodeState(eqx.Module):
     # Page table for KV page allocation and per-sequence lengths/usage
     page_table: PageTable
 
-    pad_token_id: int
-    generation_stop_ids: tuple[int, ...] = eqx.field(static=True)
+    pad_token_id: int = eqx.field(static=True)
 
     # Per sequence sampling parameters
     max_num_tokens: ht.i32[NamedArray, "seq"]
@@ -540,7 +527,6 @@ class DecodeState(eqx.Module):
         return DecodeState.init(
             page_table=self.page_table.reset(),
             pad_token_id=self.pad_token_id,
-            generation_stop_ids=self.generation_stop_ids,
             max_stop_seqs=self.stop_tokens.shape["stop_seq"] if self.stop_tokens is not None else 0,
             max_stop_tokens=self.stop_tokens.shape["position"] if self.stop_tokens is not None else 0,
             max_queued_tokens=self.tqueue.max_queued_tokens,
@@ -553,8 +539,6 @@ class DecodeState(eqx.Module):
         max_stop_seqs: int = 0,
         max_stop_tokens: int = 16,
         max_queued_tokens: int = 0,
-        *,
-        generation_stop_ids: tuple[int, ...] = (),
     ) -> "DecodeState":
         """
         Initialize a DecodeState with empty buffers.
@@ -566,12 +550,15 @@ class DecodeState(eqx.Module):
 
         sequence_table = SequenceTable.init(max_seqs, pages_per_seq, page_size)
 
+        key = jax.random.PRNGKey(0)
+        # Explicitly replicate the key buffer so a jitted reset retains the same
+        # argument sharding as sequence assignment and sampling.
+        key_sharding = None if jax.sharding.get_abstract_mesh().empty else PartitionSpec(None, None)
         return DecodeState(
             sequences=sequence_table,
             page_size=page_size,
             page_table=page_table,
             pad_token_id=pad_token_id,
-            generation_stop_ids=generation_stop_ids,
             tokens=hax.full({"seq": max_seqs, "position": max_seq_len}, pad_token_id, dtype=jnp.int32),
             logprobs=hax.full({"seq": max_seqs, "position": max_seq_len}, jnp.nan, dtype=jnp.float32),
             max_num_tokens=hax.full({"seq": max_seqs}, 0, dtype=jnp.int32),
@@ -586,7 +573,7 @@ class DecodeState(eqx.Module):
             ),
             temperature=hax.ones({"seq": max_seqs}, dtype=jnp.float32),
             top_p=hax.ones({"seq": max_seqs}, dtype=jnp.float32),
-            prng_keys=jax.vmap(jax.random.PRNGKey, axis_size=max_seqs, in_axes=None)(0),
+            prng_keys=jnp.broadcast_to(key, (max_seqs, *key.shape), out_sharding=key_sharding),
             tqueue=TokenQueue.init(max_queued_tokens),
             finish_reasons=hax.zeros({"seq": max_seqs}, dtype=jnp.int32),
         )
@@ -631,13 +618,6 @@ class DecodeState(eqx.Module):
     def free_pages_for_finished(self, finished_mask: jnp.ndarray) -> "DecodeState":
         sequences, page_table = self.sequences.free_pages_for_finished(self.page_table, finished_mask)
         return dataclasses.replace(self, sequences=sequences, page_table=page_table)
-
-    def abort_slots(self, slot_mask: jax.Array) -> "DecodeState":
-        """Drop queued tokens and release page references for the selected slots."""
-        slots = self.tqueue.queued_slot_ids
-        cancelled = is_valid(slots) & hax.named(slot_mask[jnp.maximum(slots.array, 0)], slots.axes)
-        state = dataclasses.replace(self, tqueue=self.tqueue.purge_tokens(cancelled))
-        return state.free_pages_for_finished(slot_mask)
 
     def bump_seq_len_to_next_page(self, seq_id: int) -> "DecodeState":
         sequences = self.sequences.bump_seq_len_to_next_page(seq_id)
@@ -806,91 +786,70 @@ class DecodeState(eqx.Module):
 
     def update_tokens(
         self,
-        new_tokens: ht.i32[NamedArray, " position"],  # type: ignore
-        local_slot_ids: ht.i32[NamedArray, " position"],  # type: ignore
-        new_log_probs: ht.Float[NamedArray, " position"],  # type: ignore
+        new_tokens: NamedArray,
+        local_slot_ids: NamedArray,
+        new_log_probs: NamedArray,
         num_new_tokens: jnp.ndarray | int,
-    ) -> "DecodeState":  # type: ignore
-        """
-        Update the tokens and (optional) log probabilities for the given local slot IDs,
-        and enqueue these tokens onto the pending TokenQueue.
-        """
-        tokens = self.tokens
+    ) -> "DecodeState":
+        """Commit a batch of sampled tokens with at most one valid row per sequence slot."""
+        slots = local_slot_ids.array
+        valid = (jnp.arange(slots.size) < num_new_tokens) & is_valid(slots) & (slots < self.max_seqs)
+        safe_slots = jnp.where(valid, slots, 0)
+        write_slots = jnp.where(valid, slots, self.max_seqs)
+        positions = self.seq_lens.array[safe_slots]
+        values = new_tokens.array
+        length_done = positions + 1 >= self.max_num_tokens.array[safe_slots]
+        stopped = jnp.zeros_like(valid)
+        if self.stop_tokens is not None:
+            width = self.stop_tokens.axis_size("position")
+            offsets = positions[:, None] + 1 - width + jnp.arange(width)
+            previous = self.tokens.array.at[safe_slots[:, None], offsets].get(
+                mode="fill", fill_value=INVALID, wrap_negative_indices=False
+            )
+            tail = previous.at[:, -1].set(values)
+
+            def matches_stop(tail_row, stop_rows):
+                return is_stop_signal(
+                    hax.named(tail_row, "position"), hax.named(stop_rows, ("stop_seq", "position"))
+                ).array
+
+            stopped |= jax.vmap(matches_stop)(tail, self.stop_tokens.array[safe_slots])
+
+        tokens = self.tokens.array.at[write_slots, positions].set(values, mode="drop")
         logprobs = self.logprobs
-        sequences = self.sequences
-        counts = sequences.seq_lens
-        reasons = self.finish_reasons
-
-        # We'll also compute per-token absolute position ids to feed into the TokenQueue.
-        pos_ids = hax.full_like(new_tokens, INVALID)
-        should_purge = hax.full_like(new_tokens, True, dtype=bool)
-
-        def body(i, state):
-            sid = local_slot_ids["position", i].scalar()
-
-            def update(state):
-                tkns, lps, cnts, pids, f, should_purge = state
-                pos = cnts["seq", sid].scalar()
-                tkns = tkns.at["seq", sid, "position", pos].set(new_tokens["position", i])
-                if lps is not None:
-                    lps = lps.at["seq", sid, "position", pos].set(new_log_probs["position", i])
-                cnts = cnts.at["seq", sid].add(1)
-                # completion checks
-                max_allowed = self.max_num_tokens["seq", sid].scalar()
-                len_done = (pos + 1) >= max_allowed
-                stop_done = (
-                    jnp.any(
-                        new_tokens["position", i].scalar() == jnp.asarray(self.generation_stop_ids, dtype=jnp.int32)
-                    )
-                    if self.generation_stop_ids
-                    else False
-                )
-                if self.stop_tokens is not None:
-                    stop_len = self.stop_tokens.axis_size("position")
-                    row = tkns["seq", sid].array
-                    padded = jnp.concatenate([jnp.full((stop_len,), INVALID, dtype=jnp.int32), row])
-                    tail = jax.lax.dynamic_slice(padded, (pos + 1,), (stop_len,))
-                    stop_done = (
-                        stop_done
-                        | is_stop_signal(hax.named(tail, axis=("position",)), self.stop_tokens["seq", sid]).array
-                    )
-                reason = jnp.where(
-                    stop_done, FinishReason.STOP, jnp.where(len_done, FinishReason.LENGTH, FinishReason.RUNNING)
-                )
-                f = f.at["seq", sid].set(reason)
-                should_purge = should_purge.at["position", i].set(len_done | stop_done)
-
-                # record position id for this token in the outgoing queue payload
-                # pos here is the absolute position of this token in the sequence buffer
-                pids = pids.at["position", i].set(pos)
-                return tkns, lps, cnts, pids, f, should_purge
-
-            return jax.lax.cond(is_valid(sid), update, lambda s: s, state)
-
-        tokens, logprobs, counts, pos_ids, reasons, should_purge = jax.lax.fori_loop(
-            0, num_new_tokens, body, (tokens, logprobs, counts, pos_ids, reasons, should_purge)
+        if logprobs is not None:
+            scores = logprobs.array.at[write_slots, positions].set(new_log_probs.array, mode="drop")
+            logprobs = hax.named(scores, logprobs.axes)
+        lengths = self.seq_lens.array.at[write_slots].set(positions + 1, mode="drop")
+        reason = jnp.where(
+            stopped, FinishReason.STOP, jnp.where(length_done, FinishReason.LENGTH, FinishReason.RUNNING)
         )
-
-        # TODO: we want to purge new_tokens of any sequences that have finished, to avoid re-processing them
-        # easiest is to set the purge mask inside the loop above (based on fins)
-        # jax.debug.print("should_purge: {}", should_purge)
-        # jax.debug.print("before {} {} {} {}", local_slot_ids, new_tokens, pos_ids, num_new_tokens)
-        local_slot_ids = purge(local_slot_ids, should_purge)
-        new_tokens = purge(new_tokens, should_purge)
-        pos_ids = purge(pos_ids, should_purge)
-        num_new_tokens_to_queue = hax.sum((~should_purge).astype(jnp.int32)).scalar()
-
-        # Enqueue tokens and their corresponding position ids into the queue
-        new_tqueue = self.tqueue.enqueue_tokens(new_tokens, local_slot_ids, pos_ids, num_new_tokens_to_queue)
-
-        new_sequences = dataclasses.replace(sequences, seq_lens=counts)
-
+        reasons = self.finish_reasons.array.at[write_slots].set(reason, mode="drop")
+        should_purge = hax.named(~valid | stopped | length_done, "position")
+        queue = self.tqueue.enqueue_tokens(
+            purge(new_tokens, should_purge),
+            purge(local_slot_ids, should_purge),
+            purge(hax.named(positions, "position"), should_purge),
+            hax.sum((~should_purge).astype(jnp.int32)).scalar(),
+        )
         return dataclasses.replace(
-            self, tokens=tokens, logprobs=logprobs, sequences=new_sequences, tqueue=new_tqueue, finish_reasons=reasons
+            self,
+            tokens=hax.named(tokens, self.tokens.axes),
+            logprobs=logprobs,
+            sequences=dataclasses.replace(self.sequences, seq_lens=hax.named(lengths, self.seq_lens.axes)),
+            tqueue=queue,
+            finish_reasons=hax.named(reasons, self.finish_reasons.axes),
         )
 
     def is_finished(self, slot_id: jnp.ndarray) -> jnp.ndarray:
-        """Return whether each slot ended by token limit, EOS, or a stop sequence."""
+        """
+        Check if the sequence or sequences with the given local ID is finished.
+        A sequence is finished if it has reached its maximum number of tokens or hit its stop sequence.
+
+        See is_stop_signal for stop sequence checking.
+
+        Returns jnp.ndarray with the same shape as slot_id, where each entry is True if the sequence is finished.
+        """
 
         if slot_id.ndim == 0:
             slot_id = jnp.expand_dims(slot_id, axis=0)
@@ -1059,12 +1018,9 @@ class TokenQueue(eqx.Module):
             is_slot_id = hax.einsum(" -> position", self.queued_slot_ids.broadcast_axis(slot_id.axes) == slot_id)
         else:
             is_slot_id = self.queued_slot_ids == slot_id
-        return self.purge_tokens(is_slot_id)
-
-    def purge_tokens(self, mask: hax.NamedArray) -> "TokenQueue":
-        new_slot_ids = purge(self.queued_slot_ids, mask)
-        new_tokens = purge(self.queued_tokens, mask)
-        new_pos_ids = purge(self.queued_pos_ids, mask)
+        new_slot_ids = purge(self.queued_slot_ids, is_slot_id)
+        new_tokens = purge(self.queued_tokens, is_slot_id)
+        new_pos_ids = purge(self.queued_pos_ids, is_slot_id)
         new_queued = hax.sum(new_slot_ids != INVALID).scalar()
 
         return dataclasses.replace(
@@ -1129,7 +1085,7 @@ class _DecodeOutputs(eqx.Module):
     A simple queue-like buffer for outputs emitted by the decode generation loop.
 
     Stores the flat stream of sampled token IDs and their corresponding local slot IDs, with an
-    optional logprob stream. Also carries terminal reasons from `DecodeState`.
+    optional logprob stream. Also carries a copy of the latest `finished` flags from `DecodeState`.
 
     This mirrors the behavior of `TokenQueue` but is for host-side consumption of outputs rather than
     feeding work to the device.
@@ -1141,6 +1097,10 @@ class _DecodeOutputs(eqx.Module):
     num_tokens: jax.Array
     finish_reasons: ht.i32[NamedArray, "seq"]
     routes: _CapturedRoutes | None = None
+
+    @property
+    def finished(self) -> NamedArray:
+        return self.finish_reasons != FinishReason.RUNNING
 
     @property
     def max_queued_tokens(self) -> int:
@@ -1166,9 +1126,9 @@ class _DecodeOutputs(eqx.Module):
         new_slot_ids: ht.i32[NamedArray, " position"],  # type: ignore[name-defined]
         new_logprobs: ht.Float[NamedArray, " position"],  # type: ignore[name-defined]
         num_new_tokens: int,
-        finish_reasons: ht.i32[NamedArray, "seq"],  # type: ignore[name-defined]
+        finish_reasons_snapshot: ht.i32[NamedArray, "seq"],  # type: ignore[name-defined]
     ) -> "_DecodeOutputs":
-        """Append outputs and retain each sequence's first terminal reason."""
+        """Append a batch of outputs and update the finished flags snapshot."""
 
         new_tok_buf = masked_set(self.tokens, "position", self.num_tokens, new_tokens, num_new_tokens)
         new_sid_buf = masked_set(self.slot_ids, "position", self.num_tokens, new_slot_ids, num_new_tokens)
@@ -1176,12 +1136,13 @@ class _DecodeOutputs(eqx.Module):
             new_lp_buf = masked_set(self.logprobs, "position", self.num_tokens, new_logprobs, num_new_tokens)
         else:
             new_lp_buf = None
-        reasons = hax.where(self.finish_reasons == FinishReason.RUNNING, finish_reasons, self.finish_reasons)
+        # Keep finished flags monotonic (once finished, always finished)
+        new_reasons = hax.where(self.finished, self.finish_reasons, finish_reasons_snapshot)
         return dataclasses.replace(
             self,
             tokens=new_tok_buf,
             slot_ids=new_sid_buf,
             logprobs=new_lp_buf,
             num_tokens=self.num_tokens + num_new_tokens,
-            finish_reasons=reasons,
+            finish_reasons=new_reasons,
         )

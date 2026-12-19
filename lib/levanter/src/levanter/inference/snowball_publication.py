@@ -5,7 +5,6 @@
 
 import dataclasses
 
-import equinox as eqx
 import jax
 
 from levanter.checkpoint import load_checkpoint, load_checkpoint_metadata
@@ -27,21 +26,13 @@ def publish_snowball_checkpoint(
     def restore(active: LmHeadModel) -> SnowballLMHeadModel:
         if not isinstance(active, SnowballLMHeadModel):
             raise ValueError("Native Snowball checkpoints require a Snowball serving model")
-        packed = active.transformer.blocks[0].mlp.expert_mlp.w_up is None
-        template = active
-        if packed:
-            template = eqx.filter_eval_shape(
-                SnowballLMHeadModel.init, active.Vocab, active.config, key=jax.random.key(0)
-            )
         restored = load_checkpoint(
-            template,
+            active,
             checkpoint_path,
             subpath="model",
-            mesh=context.mesh,
+            mesh=context.config.trainer.device_mesh,
             axis_mapping=context.config.trainer.parameter_axis_mapping,
         )
-        if packed:
-            restored = restored.with_packed_experts()
         candidate = dataclasses.replace(active, transformer=restored.transformer)
 
         def match_array(source, destination):
