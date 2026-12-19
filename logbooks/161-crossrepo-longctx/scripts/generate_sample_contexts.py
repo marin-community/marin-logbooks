@@ -219,7 +219,7 @@ def main() -> None:
     # Pre-register top seeds and their direct deps so each shard load caches them in one pass
     needed_by_shard: dict[int, set[int]] = collections.defaultdict(set)
     for lang in ("Python", "Go"):
-        for _, rid, sh, targets in seeds[lang][:600]:
+        for _, rid, sh, targets in seeds[lang][:1500]:
             needed_by_shard[sh].add(rid)
             for t in targets:
                 t_sh = repo_to_shard.get(t)
@@ -412,12 +412,42 @@ def main() -> None:
     with out_fs.open(f"{out_base}/quality_report.json", "wb") as fh:
         fh.write(json.dumps(report, indent=2).encode("utf-8"))
 
+    # Write human-readable preview of 3 Python + 3 Go contexts for inspection
+    preview_lines: list[str] = []
+    for lang in ("Python", "Go"):
+        lang_rows = [r for r in emitted if r["language"] == lang][:3]
+        for idx, r in enumerate(lang_rows):
+            preview_lines.append(
+                f"=== {lang} SAMPLE {idx + 1}: {r['context_id']} "
+                f"(bucket={r['length_bucket']}, tokens={r['total_tokens']:,}, "
+                f"depth={r['dependency_depth']}, repos={r['num_repos']}, files={r['num_files']}, "
+                f"xrepo_frac={r['cross_repo_token_fraction']:.2%}) ==="
+            )
+            inc_files = json.loads(r["included_files_json"])
+            for fm in inc_files[:15]:
+                preview_lines.append(
+                    f"  [depth={fm['depth']} {'XREPO' if fm['is_cross_repo'] else 'ROOT '}] "
+                    f"{fm['repo_path']}@{fm['commit_id'][:8]} :: {fm['file_path']} "
+                    f"({fm['license']}, ~{fm['est_tokens']} tok)"
+                )
+            if len(inc_files) > 15:
+                preview_lines.append(f"  ... ({len(inc_files) - 15} more files)")
+            preview_lines.append("--- text head (first 20 lines) ---")
+            preview_lines.extend(r["text"].splitlines()[:20])
+            preview_lines.append("")
+    preview_text = "\n".join(preview_lines)
+    with out_fs.open(f"{out_base}/sample_preview.txt", "wb") as fh:
+        fh.write(preview_text.encode("utf-8"))
+
     out_dir = os.environ.get("IRIS_OUTPUT_DIR")
     if out_dir:
         (Path(out_dir) / "quality_report.json").write_text(json.dumps(report, indent=2))
+        (Path(out_dir) / "sample_preview.txt").write_text(preview_text)
 
     print("=== SAMPLE CONTEXTS QUALITY REPORT ===")
     print(json.dumps(report, indent=2))
+    print("\n=== SAMPLE PREVIEW ===")
+    print(preview_text[:4000])
 
 
 if __name__ == "__main__":
