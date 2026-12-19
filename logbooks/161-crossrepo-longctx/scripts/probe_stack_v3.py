@@ -14,8 +14,8 @@ import pyarrow.parquet as pq
 from rigging.filesystem.buckets import filesystem_for
 
 BUCKETS_TO_CHECK = [
-    "s3://marin-us-east-02a",
-    "s3://marin-rno2a",
+    "s3://marin-us-east-02a/marin",
+    "s3://marin-rno2a/marin",
 ]
 
 PREFIXES_TO_CHECK = [
