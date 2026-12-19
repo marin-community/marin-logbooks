@@ -1,8 +1,17 @@
-"""Strict per-file license filtering and provenance helpers for Stack v3."""
+"""Per-file license policy classification and provenance helpers for Stack v3."""
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Any
+
+
+class LicensePolicy(StrEnum):
+    """Supported license filtering policies for Stack v3 cross-repo contexts."""
+
+    STACK_V3_PRETRAINING = "stack_v3_pretraining"
+    PERMISSIVE_ONLY = "permissive_only"
+
 
 PERMISSIVE_SPDX_ALLOWLIST: frozenset[str] = frozenset(
     {
@@ -58,17 +67,30 @@ BANNED_LICENSE_SUBSTRINGS: tuple[str, ...] = (
 )
 
 
-def classify_file_license(file_meta: dict[str, Any]) -> tuple[bool, str]:
-    """Return ``(allowed, normalized_license_label)`` under strict permissive policy.
+def classify_file_license(
+    file_meta: dict[str, Any],
+    policy: LicensePolicy = LicensePolicy.PERMISSIVE_ONLY,
+) -> tuple[bool, str]:
+    """Return ``(allowed, normalized_license_label)`` under the requested ``policy``.
 
-    When in doubt, ban:
-    - ``license_type`` must equal ``"permissive"``.
-    - ``detected_licenses`` must be non-empty.
-    - Every detected license must be in ``PERMISSIVE_SPDX_ALLOWLIST`` and contain
-      no banned copyleft/non-commercial substring.
+    - ``PERMISSIVE_ONLY``: requires ``license_type == "permissive"`` and non-empty
+      ``detected_licenses`` all in ``PERMISSIVE_SPDX_ALLOWLIST``.
+    - ``STACK_V3_PRETRAINING``: matches Marin's existing Stack v3 pretraining policy,
+      allowing ``no_license`` and ``permissive`` files while still banning any file
+      carrying copyleft, non-commercial, or unlisted restrictive licenses.
     """
     license_type = str(file_meta.get("license_type") or "").strip().lower()
     detected = [str(lic).strip() for lic in (file_meta.get("detected_licenses") or []) if str(lic).strip()]
+
+    for lic in detected:
+        low = lic.lower()
+        if any(bad in low for bad in BANNED_LICENSE_SUBSTRINGS):
+            return False, f"banned:{lic}"
+
+    if license_type == "no_license":
+        if policy is LicensePolicy.STACK_V3_PRETRAINING and not detected:
+            return True, "no_license"
+        return False, "no_license"
 
     if license_type != "permissive":
         return False, license_type or "unknown"
@@ -76,9 +98,6 @@ def classify_file_license(file_meta: dict[str, Any]) -> tuple[bool, str]:
         return False, "permissive_empty"
 
     for lic in detected:
-        low = lic.lower()
-        if any(bad in low for bad in BANNED_LICENSE_SUBSTRINGS):
-            return False, f"banned:{lic}"
         if lic not in PERMISSIVE_SPDX_ALLOWLIST:
             return False, f"unlisted:{lic}"
 

@@ -25,6 +25,7 @@ from crossrepo.builder import (
     build_dependency_context,
     build_parsed_repo,
 )
+from crossrepo.licenses import LicensePolicy
 
 OUTPUT_SCHEMA = pa.schema(
     [
@@ -86,6 +87,7 @@ class ShardIndexedRepoProvider:
         raw_url: str,
         repo_to_shard: dict[int, int],
         needed_repos_by_shard: dict[int, set[int]],
+        license_policy: LicensePolicy,
     ) -> None:
         self._fs, base_path = filesystem_for(raw_url)
         data_dir = f"{base_path.rstrip('/')}/data"
@@ -94,6 +96,7 @@ class ShardIndexedRepoProvider:
         )
         self._repo_to_shard = repo_to_shard
         self._needed_by_shard = needed_repos_by_shard
+        self._license_policy = license_policy
         self._loaded_shards: set[tuple[int, str]] = set()
         self._cache: dict[tuple[int, str], ParsedRepo | None] = {}
         self.shards_read = 0
@@ -121,7 +124,9 @@ class ShardIndexedRepoProvider:
                 for row in batch.to_pylist():
                     rid = int(row.get("repo_id") or 0)
                     if rid in wanted:
-                        self._cache[(rid, language)] = build_parsed_repo(row, language)
+                        self._cache[(rid, language)] = build_parsed_repo(
+                            row, language, license_policy=self._license_policy
+                        )
         for rid in wanted:
             self._cache.setdefault((rid, language), None)
         self._loaded_shards.add((shard_idx, language))
@@ -146,55 +151,71 @@ def main() -> None:
     parser.add_argument("--raw-url", default="s3://marin-us-east-02a/marin/raw/stack-v3_a7711e3a")
     parser.add_argument("--output-prefix", required=True)
     parser.add_argument("--target-total", type=int, default=1000)
+    parser.add_argument(
+        "--license-policy",
+        choices=[p.value for p in LicensePolicy],
+        default=LicensePolicy.STACK_V3_PRETRAINING.value,
+    )
     args = parser.parse_args()
+    policy = LicensePolicy(args.license_policy)
+    require_permissive = policy is LicensePolicy.PERMISSIVE_ONLY
 
     t0 = time.time()
     c_prefix = args.census_prefix.rstrip("/")
     c_fs, c_base = filesystem_for(c_prefix)
 
-    # 1. Load permissive providers for Python and Go
-    best_perm: dict[str, dict[str, tuple[tuple[int, ...], int]]] = {"Python": {}, "Go": {}}
+    # 1. Load providers for Python and Go under selected license policy
+    best_prov: dict[str, dict[str, tuple[tuple[int, ...], int]]] = {"Python": {}, "Go": {}}
     repo_to_shard: dict[int, int] = {}
     prov_files = sorted([e for e in c_fs.ls(f"{c_base}/providers", detail=False) if e.endswith(".parquet")])
     for pf_path in prov_files:
         with c_fs.open(pf_path, "rb") as fh:
             tbl = pq.read_table(fh)
-        for row in tbl.to_pylist():
-            lang = row["lang"]
-            if lang not in ("Python", "Go") or not row["is_permissive"]:
+        cols = tbl.to_pydict()
+        for i in range(tbl.num_rows):
+            lang = cols["lang"][i]
+            if lang not in ("Python", "Go"):
                 continue
-            rid = int(row["repo_id"])
-            repo_to_shard[rid] = int(row["shard_idx"])
-            pkg = row["pkg_name"]
+            is_perm = bool(cols["is_permissive"][i])
+            if require_permissive and not is_perm:
+                continue
+            rid = int(cols["repo_id"][i])
+            repo_to_shard[rid] = int(cols["shard_idx"][i])
+            pkg = cols["pkg_name"][i]
             rank = (
-                1 if row["has_manifest"] else 0,
-                0 if row["is_fork"] else 1,
-                int(row["stars"]),
-                int(row["total_tokens"]),
+                1 if is_perm else 0,
+                1 if cols["has_manifest"][i] else 0,
+                0 if cols["is_fork"][i] else 1,
+                int(cols["stars"][i]),
+                int(cols["total_tokens"][i]),
             )
-            cur = best_perm[lang].get(pkg)
+            cur = best_prov[lang].get(pkg)
             if cur is None or rank > cur[0]:
-                best_perm[lang][pkg] = (rank, rid)
+                best_prov[lang][pkg] = (rank, rid)
 
     pkg_map: dict[str, dict[str, int]] = {
-        lang: {pkg: val[1] for pkg, val in d.items()} for lang, d in best_perm.items()
+        lang: {pkg: val[1] for pkg, val in d.items()} for lang, d in best_prov.items()
     }
-    print(f"Loaded permissive package maps: Python={len(pkg_map['Python'])}, Go={len(pkg_map['Go'])}")
+    print(f"Loaded {policy.value} package maps: Python={len(pkg_map['Python'])}, Go={len(pkg_map['Go'])}", flush=True)
 
-    # 2. Load permissive repo_edges and rank seed repos with cross-repo dependencies
+    # 2. Load repo_edges and rank seed repos with cross-repo dependencies
     seeds: dict[str, list[tuple[tuple[int, ...], int, int, list[int]]]] = {"Python": [], "Go": []}
     edge_files = sorted([e for e in c_fs.ls(f"{c_base}/repo_edges", detail=False) if e.endswith(".parquet")])
     for ef_path in edge_files:
         with c_fs.open(ef_path, "rb") as fh:
             tbl = pq.read_table(fh)
-        for row in tbl.to_pylist():
-            lang = row["lang"]
-            if lang not in ("Python", "Go") or not row["is_permissive"]:
+        cols = tbl.to_pydict()
+        for i in range(tbl.num_rows):
+            lang = cols["lang"][i]
+            if lang not in ("Python", "Go"):
                 continue
-            rid = int(row["repo_id"])
-            shard_idx = int(row["shard_idx"])
+            is_perm = bool(cols["is_permissive"][i])
+            if require_permissive and not is_perm:
+                continue
+            rid = int(cols["repo_id"][i])
+            shard_idx = int(cols["shard_idx"][i])
             repo_to_shard[rid] = shard_idx
-            ext_pkgs = row["external_pkgs"] or []
+            ext_pkgs = cols["external_pkgs"][i] or []
             p_map = pkg_map[lang]
             resolved_targets: list[int] = []
             for pkg in ext_pkgs:
@@ -205,16 +226,16 @@ def main() -> None:
             if not resolved_targets:
                 continue
             score = (
-                0 if row["is_fork"] else 1,
+                0 if cols["is_fork"][i] else 1,
                 min(10, len(resolved_targets)),
-                int(row["stars"]),
-                int(row["total_tokens"]),
+                int(cols["stars"][i]),
+                int(cols["total_tokens"][i]),
             )
             seeds[lang].append((score, rid, shard_idx, resolved_targets))
 
     for lang in ("Python", "Go"):
         seeds[lang].sort(key=lambda x: x[0], reverse=True)
-        print(f"Found {len(seeds[lang])} permissive {lang} seed repos with >=1 cross-repo dep")
+        print(f"Found {len(seeds[lang])} {policy.value} {lang} seed repos with >=1 cross-repo dep", flush=True)
 
     # Pre-register top seeds and their direct deps so each shard load caches them in one pass
     needed_by_shard: dict[int, set[int]] = collections.defaultdict(set)
@@ -226,7 +247,7 @@ def main() -> None:
                 if t_sh is not None:
                     needed_by_shard[t_sh].add(t)
 
-    provider = ShardIndexedRepoProvider(args.raw_url, repo_to_shard, needed_by_shard)
+    provider = ShardIndexedRepoProvider(args.raw_url, repo_to_shard, needed_by_shard, policy)
 
     # Target quotas per (language, bucket)
     per_lang_target = args.target_total // 2
@@ -399,6 +420,7 @@ def main() -> None:
     report = {
         "output_prefix": out_prefix,
         "census_prefix": c_prefix,
+        "license_policy": policy.value,
         "elapsed_sec": round(time.time() - t0, 2),
         "shards_read": provider.shards_read,
         "total_contexts": len(emitted),

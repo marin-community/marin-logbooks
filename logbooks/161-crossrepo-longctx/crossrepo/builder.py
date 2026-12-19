@@ -15,7 +15,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Any, Protocol
 
-from crossrepo.licenses import classify_file_license
+from crossrepo.licenses import LicensePolicy, classify_file_license
 from crossrepo.parsers import (
     PYTHON_STDLIB,
     estimate_tokens,
@@ -83,8 +83,13 @@ class RepoProvider(Protocol):
     def get_repo(self, repo_id: int, language: str) -> ParsedRepo | None: ...
 
 
-def build_parsed_repo(raw_row: dict[str, Any], language: str) -> ParsedRepo | None:
-    """Filter a raw Stack v3 repository row to strict-permissive files for ``language``."""
+def build_parsed_repo(
+    raw_row: dict[str, Any],
+    language: str,
+    *,
+    license_policy: LicensePolicy = LicensePolicy.STACK_V3_PRETRAINING,
+) -> ParsedRepo | None:
+    """Filter a raw Stack v3 repository row to files passing ``license_policy`` for ``language``."""
     repo_id = int(raw_row.get("repo_id") or 0)
     repo_path = str(raw_row.get("repo_path") or "")
     commit_id = str(raw_row.get("commit_id") or "")
@@ -119,7 +124,7 @@ def build_parsed_repo(raw_row: dict[str, Any], language: str) -> ParsedRepo | No
             continue
         if language == "Go" and fp.endswith("_test.go"):
             continue
-        allowed, lic_label = classify_file_license(f)
+        allowed, lic_label = classify_file_license(f, policy=license_policy)
         if not allowed:
             continue
         content = f.get("content") or ""

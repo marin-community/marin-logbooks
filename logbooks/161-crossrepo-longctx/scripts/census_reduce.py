@@ -244,6 +244,14 @@ def main() -> None:
 
     perm_adj: dict[str, dict[int, list[int]]] = {l: {} for l in ("Go", "Rust", "Python", "JS/TS")}
     perm_tokens: dict[str, dict[int, int]] = {l: {} for l in ("Go", "Rust", "Python", "JS/TS")}
+    pretrain_adj: dict[str, dict[int, list[int]]] = {l: {} for l in ("Go", "Rust", "Python", "JS/TS")}
+    pretrain_tokens: dict[str, dict[int, int]] = {l: {} for l in ("Go", "Rust", "Python", "JS/TS")}
+    pretrain_nonperm_roots: dict[str, list[int]] = {l: [] for l in ("Go", "Rust", "Python", "JS/TS")}
+
+    # Seed pretrain_tokens with all known provider repos so cross-repo targets have accurate token counts
+    for (lang, rid), tok in provider_tokens.items():
+        if lang in pretrain_tokens:
+            pretrain_tokens[lang][rid] = tok
 
     for idx, ef_path in enumerate(edge_files):
         with fs.open(ef_path, "rb") as fh:
@@ -295,6 +303,7 @@ def main() -> None:
             ext_pkgs = cols["external_pkgs"][i] or []
             ext_cnts = cols["external_pkg_counts"][i] or []
 
+            targets_any: list[int] = []
             targets_perm: list[int] = []
             for pkg, cnt in zip(ext_pkgs, ext_cnts):
                 cnt = int(cnt)
@@ -307,6 +316,7 @@ def main() -> None:
 
                 if t_any is not None and t_any != rid:
                     s["all_cross_repo_resolved_any"] += cnt * w
+                    targets_any.append(t_any)
                 else:
                     s["all_unresolved_external"] += cnt * w
 
@@ -322,10 +332,15 @@ def main() -> None:
                     if t_any is not None and t_any != rid:
                         s["perm_cross_repo_resolved_any"] += cnt
 
+            pretrain_tokens[lang][rid] = tot_tok
+            if targets_any:
+                pretrain_adj[lang][rid] = list(dict.fromkeys(targets_any))
             if is_perm:
                 perm_tokens[lang][rid] = tot_tok
                 if targets_perm:
                     perm_adj[lang][rid] = list(dict.fromkeys(targets_perm))
+            else:
+                pretrain_nonperm_roots[lang].append(rid)
 
         if (idx + 1) % 50 == 0 or (idx + 1) == len(edge_files):
             print(f"Processed {idx + 1}/{len(edge_files)} edge files ({time.time() - t0:.1f}s)", flush=True)
@@ -345,14 +360,14 @@ def main() -> None:
             + s["perm_unresolved_external"]
             + s["perm_unresolved_local"]
         )
-        s["rates_all_non_stdlib"] = {
+        s["rates_pretraining_policy_non_stdlib"] = {
             "same_repo_pct": round(100.0 * s["all_same_repo_imports"] / max(1, all_non_std), 2),
             "cross_repo_in_stack_v3_pct": round(100.0 * s["all_cross_repo_resolved_any"] / max(1, all_non_std), 2),
             "neither_pct": round(
                 100.0 * (s["all_unresolved_external"] + s["all_unresolved_local"]) / max(1, all_non_std), 2
             ),
         }
-        s["rates_permissive_non_stdlib"] = {
+        s["rates_permissive_only_non_stdlib"] = {
             "same_repo_pct": round(100.0 * s["perm_same_repo_imports"] / max(1, perm_non_std), 2),
             "cross_repo_in_stack_v3_perm_pct": round(
                 100.0 * s["perm_cross_repo_resolved_perm"] / max(1, perm_non_std), 2
@@ -362,7 +377,51 @@ def main() -> None:
             ),
         }
 
+        # PRIMARY: Stack v3 pretraining policy (permissive + no_license)
+        # Evaluate closure over up to 250k sampled non-permissive roots (scaled by nonperm_stride * sub_scale)
+        # plus permissive roots (in pretrain_adj)
+        np_roots = pretrain_nonperm_roots[lang]
+        cap_np = min(len(np_roots), 250_000)
+        np_sub_scale = (len(np_roots) / max(1, cap_np)) * nonperm_stride * scale_factor
+        np_closure = _compute_closure_metrics(np_roots[:cap_np], pretrain_tokens[lang], pretrain_adj[lang])
+
         perm_rids = list(perm_tokens[lang].keys())
+        p_in_pretrain = _compute_closure_metrics(perm_rids, pretrain_tokens[lang], pretrain_adj[lang])
+
+        pretrain_docs = {
+            k: int(round(np_closure["file_level_est_bucket_docs"][k] * np_sub_scale + p_in_pretrain["file_level_est_bucket_docs"][k] * scale_factor))
+            for k, _, _ in LENGTH_BUCKETS
+        }
+        pretrain_toks_B = {
+            k: round(
+                (np_closure["file_level_est_bucket_tokens_capped1M"][k] * np_sub_scale
+                 + p_in_pretrain["file_level_est_bucket_tokens_capped1M"][k] * scale_factor) / 1e9,
+                3,
+            )
+            for k, _, _ in LENGTH_BUCKETS
+        }
+        pretrain_raw_toks_B = {
+            k: round(
+                (np_closure["raw_closure_bucket_tokens_capped1M"][k] * np_sub_scale
+                 + p_in_pretrain["raw_closure_bucket_tokens_capped1M"][k] * scale_factor) / 1e9,
+                3,
+            )
+            for k, _, _ in LENGTH_BUCKETS
+        }
+        s["pretraining_policy_closure"] = {
+            "nonperm_roots_evaluated": cap_np,
+            "nonperm_effective_scale": round(np_sub_scale, 3),
+            "nonperm_with_cross_repo_dep_pct": round(100.0 * np_closure["repos_with_cross_repo_dep"] / max(1, cap_np), 2),
+            "depth_percentiles_nonperm": np_closure["depth_percentiles"],
+            "depth_histogram_nonperm": np_closure["depth_histogram_capped10"],
+            "repos_per_closure_percentiles_nonperm": np_closure["repos_per_closure_percentiles"],
+            "tokens_per_closure_percentiles_nonperm": np_closure["tokens_per_closure_percentiles"],
+            "projected_full_corpus_raw_tokens_B": pretrain_raw_toks_B,
+            "projected_full_corpus_file_level_est_docs": pretrain_docs,
+            "projected_full_corpus_file_level_est_tokens_B": pretrain_toks_B,
+        }
+
+        # SECONDARY: Strict permissive-only
         closure = _compute_closure_metrics(perm_rids, perm_tokens[lang], perm_adj[lang])
         closure["projected_full_corpus_raw_tokens_B"] = {
             k: round((v * scale_factor) / 1e9, 3) for k, v in closure["raw_closure_bucket_tokens_capped1M"].items()
@@ -374,7 +433,7 @@ def main() -> None:
             k: round((v * scale_factor) / 1e9, 3)
             for k, v in closure["file_level_est_bucket_tokens_capped1M"].items()
         }
-        s["permissive_closure"] = closure
+        s["permissive_only_closure"] = closure
 
     report = {
         "input_prefix": in_prefix,

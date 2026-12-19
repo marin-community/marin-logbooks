@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from crossrepo.licenses import classify_file_license
+from crossrepo.licenses import LicensePolicy, classify_file_license
 from crossrepo.parsers import (
     is_go_stdlib,
     parse_cargo_toml,
@@ -29,6 +29,17 @@ def test_license_policy() -> None:
         "Apache-2.0+MIT",
     )
     assert classify_file_license({"license_type": "no_license", "detected_licenses": []})[0] is False
+    assert classify_file_license(
+        {"license_type": "no_license", "detected_licenses": []},
+        policy=LicensePolicy.STACK_V3_PRETRAINING,
+    ) == (True, "no_license")
+    assert (
+        classify_file_license(
+            {"license_type": "permissive", "detected_licenses": ["GPL-3.0"]},
+            policy=LicensePolicy.STACK_V3_PRETRAINING,
+        )[0]
+        is False
+    )
     assert classify_file_license({"license_type": "permissive", "detected_licenses": ["GPL-3.0"]})[0] is False
     assert classify_file_license({"license_type": "permissive", "detected_licenses": ["CC-BY-NC-4.0"]})[0] is False
     assert classify_file_license({"license_type": "permissive", "detected_licenses": []})[0] is False
