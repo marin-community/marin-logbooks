@@ -7,6 +7,7 @@ weights_uri=$1
 archive_uri=$2
 copies=${3:-16}
 concurrency=${4:-128}
+cohort_dir=$(cd "$(dirname "$0")" && pwd)
 cd "${IRIS_WORKDIR:-$PWD}"
 stage=$(mktemp -d "$PWD/agentx-stage.XXXXXX")
 export UV_PROJECT_ENVIRONMENT="$PWD/.agentx-benchmark-env"
@@ -77,6 +78,6 @@ export HF_HUB_CACHE="$HF_HOME/hub"
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HUB_DISABLE_PROGRESS_BARS=1
 export TOKENIZERS_PARALLELISM=false VLLM_NO_USAGE_STATS=1 RAY_USAGE_STATS_ENABLED=0
 export PYTHONPATH="$PWD"
-exec "$UV_PROJECT_ENVIRONMENT/bin/python" experiments/evaluation/knotmeter/cohort/run_h100_cohort.py \
+exec "$UV_PROJECT_ENVIRONMENT/bin/python" "$cohort_dir/run_h100_cohort.py" \
     --weights "$stage/weights" --bundle "$stage/bundle" --output "$IRIS_OUTPUT_DIR/agentx-makespan" \
     --copies "$copies" --concurrency "$concurrency" "${@:5}"

@@ -7,6 +7,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import time
 from collections import defaultdict
 from dataclasses import dataclass
@@ -188,8 +189,47 @@ def critical_path_budgets(turns: list[Turn]) -> dict[str, int]:
     return dict(trace_cost)
 
 
+def ordered_turns(turns: list[Turn], hints: Path | None) -> tuple[list[Turn], str | None]:
+    """Order roots by their prior service times, retaining copy order within each family."""
+    if hints is None:
+        return turns, None
+    payload = hints.read_bytes()
+    costs = json.loads(payload)
+    families = {turn.root.split("/", 1)[1] for turn in turns}
+    if not isinstance(costs, dict) or any(
+        type(costs.get(family)) not in (int, float) or not math.isfinite(costs[family]) or costs[family] <= 0
+        for family in families
+    ):
+        raise ValueError("Expected a positive finite cost for each task family")
+    ordered = sorted(turns, key=lambda turn: costs[turn.root.split("/", 1)[1]], reverse=True)
+    return ordered, hashlib.sha256(payload).hexdigest()
+
+
+@dataclass(frozen=True)
+class Ingress:
+    """A trace window owns either one native worker or contiguous vLLM data-parallel ranks."""
+
+    url: str
+    first_rank: int = 0
+    rank_count: int = 0
+
+    def target_rank(self, ordinal: int) -> int | None:
+        return self.first_rank + ordinal % self.rank_count if self.rank_count else None
+
+
+def vllm_ingresses(urls: list[str], dp_size: int, windows: int) -> list[Ingress]:
+    """Split each vLLM endpoint into equally sized admission windows with stable rank affinity."""
+    if not urls or windows < 1 or windows % len(urls):
+        raise ValueError("Distribute the trace windows evenly over the supplied vLLM endpoints")
+    per_endpoint = windows // len(urls)
+    if dp_size < 1 or dp_size % per_endpoint:
+        raise ValueError("Each admission window needs an equal, nonempty block of data-parallel ranks")
+    width = dp_size // per_endpoint
+    return [Ingress(url, i * width, width) for url in urls for i in range(per_endpoint)]
+
+
 async def replay(
-    urls: list[str],
+    ingresses: list[Ingress],
     model: str,
     turns: list[Turn],
     concurrency: int,
@@ -205,7 +245,8 @@ async def replay(
     completed = []
     trace_times = defaultdict(float)
 
-    endpoints = [url.rstrip("/") + "/v1/completions" for url in urls]
+    endpoints = [slot.url.rstrip("/") + "/v1/completions" for slot in ingresses]
+    admissions: list[list[str]] = [[] for _ in endpoints]
     trace_windows: list[asyncio.Semaphore] = []
     trace_turns: dict[str, list[Turn]] = defaultdict(list)
     if active_traces_per_replica is not None:
@@ -226,15 +267,18 @@ async def replay(
     async with httpx.AsyncClient(timeout=600, limits=limits, trust_env=False) as client:
         start = time.monotonic()
 
-        async def dispatch(turn: Turn) -> None:
+        async def dispatch(turn: Turn, target_rank: int | None = None) -> None:
             for parent in turn.predecessors:
                 await done[parent].wait()
             async with occupied:
                 sent = time.monotonic() - start
                 replica = routing.replica(turn, len(endpoints))
+                headers = {"X-Session-ID": turn.affinity, "X-Request-ID": turn.request_id}
+                if target_rank is not None:
+                    headers["X-Data-Parallel-Rank"] = str(target_rank)
                 response = await client.post(
                     endpoints[replica],
-                    headers={"X-Session-ID": turn.affinity, "X-Request-ID": turn.request_id},
+                    headers=headers,
                     json={
                         "model": model,
                         "prompt": turn.prompt,
@@ -261,6 +305,8 @@ async def replay(
                         "request_id": turn.request_id,
                         "trace": turn.affinity,
                         "replica": replica,
+                        "target_rank": target_rank,
+                        "input_tokens": len(turn.prompt),
                         "sent_seconds": sent,
                         "completed_seconds": finished,
                         "output_tokens": turn.output_tokens,
@@ -274,8 +320,10 @@ async def replay(
         async def dispatch_trace(root_turns: list[Turn]) -> None:
             replica = routing.replica(root_turns[0], len(endpoints))
             async with trace_windows[replica], asyncio.TaskGroup() as trace_group:
+                rank = ingresses[replica].target_rank(len(admissions[replica]))
+                admissions[replica].append(root_turns[0].affinity)
                 for turn in root_turns:
-                    trace_group.create_task(dispatch(turn))
+                    trace_group.create_task(dispatch(turn, rank))
 
         async with asyncio.TaskGroup() as group:
             if trace_windows:
@@ -292,6 +340,7 @@ async def replay(
         "completed_turns": len(completed),
         "output_tokens": output_tokens,
         "output_tokens_per_second": output_tokens / makespan,
+        "admissions": admissions,
         "requests": completed,
     }
 
@@ -301,6 +350,11 @@ def main() -> None:
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--url", action="append", help="Repeat for multiple trace-affine replicas")
     parser.add_argument("--model", default=MODEL)
+    parser.add_argument("--routing", type=TraceRouting, choices=list(TraceRouting), default=TraceRouting.HASH)
+    parser.add_argument("--active-traces-per-replica", type=int)
+    parser.add_argument("--trace-cost-hints", type=Path)
+    parser.add_argument("--vllm-dp-size", type=int, help="Data-parallel ranks behind each vLLM URL")
+    parser.add_argument("--windows", type=int, help="Logical trace windows across the vLLM endpoints")
     parser.add_argument("--copies", type=int, default=1)
     parser.add_argument("--concurrency", type=int, default=128)
     parser.add_argument("--namespace", default="makespan-1")
@@ -311,7 +365,38 @@ def main() -> None:
     turns, result = freeze_turns(args.bundle, args.copies, args.namespace)
     result.update(concurrency=args.concurrency, namespace=args.namespace, model=args.model)
     if args.url:
-        result.update(asyncio.run(replay(args.url, args.model, turns, args.concurrency)))
+        if (args.windows is None) != (args.vllm_dp_size is None):
+            parser.error("Specify --vllm-dp-size and --windows together")
+        if (args.trace_cost_hints or args.windows is not None) and args.active_traces_per_replica is None:
+            parser.error("Bounded trace windows are required with timing hints or explicit vLLM routing")
+        ingresses = (
+            vllm_ingresses(args.url, args.vllm_dp_size, args.windows)
+            if args.windows is not None
+            else [Ingress(url) for url in args.url]
+        )
+        ordered, cost_pin = ordered_turns(turns, args.trace_cost_hints)
+        result.update(
+            routing=args.routing.value,
+            active_traces_per_replica=args.active_traces_per_replica,
+            trace_priority="historical-cost" if cost_pin else "fifo",
+            trace_cost_hints_sha256=cost_pin,
+            model_revision=MODEL_REVISION,
+            vllm_dp_size=args.vllm_dp_size,
+            endpoint_count=len(args.url),
+        )
+        result.update(
+            asyncio.run(
+                replay(
+                    ingresses,
+                    args.model,
+                    ordered,
+                    args.concurrency,
+                    routing=args.routing,
+                    active_traces_per_replica=args.active_traces_per_replica,
+                    progress=True,
+                )
+            )
+        )
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps({key: value for key, value in result.items() if key != "requests"}, sort_keys=True))
 

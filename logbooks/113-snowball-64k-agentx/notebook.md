@@ -330,3 +330,60 @@ Every replay returned exactly the captured ordered IDs. Even the full scan chang
 | FP32 | Unrolled | 2.023438 | 0.00001526 |
 
 The result supports a numerical explanation. Holding the expert IDs fixed brings FP32 scores within 0.000016 nats. BF16 still changes scores even with identical experts. Independent natural scans in the two jobs differed by up to 0.108 nats in BF16 and 0.00692 in FP32. These runs cannot attribute the change to a particular reduction or establish a model-quality difference. The runs also cannot certify bitwise replay or rule out a cache bug in the separate EP4 serving path.
+
+## December 19, 2026 UTC. Match GPU admission before comparing backends
+
+The [December 10 pair](h100-makespan.md#final-same-host-h100-comparison)
+used different admission policies. Reconstructing that pair from the saved
+receipts gave 651.539 s for native and 864.362 s for compiled vLLM.
+Native peaked at 64 outstanding requests and 20 trace trees per EP4 replica.
+vLLM peaked at 128 requests and 128 trees on one ingress. Both completed
+the same 2,864 requests and 1,531,264 output tokens.
+
+The next comparison gives both backends two windows of 20 active trace trees.
+The native server owns one window per EP4 worker. The client assigns each
+window four consecutive vLLM data-parallel ranks, rotating the rank on
+each new trace and keeping the same rank hint for all its descendants.
+The audit checks the outgoing rank hints. Confirm that vLLM honors them
+using server-side telemetry. Service time determines when the next trace
+enters each window. The two arms match admission order within each
+window, with independent completion times.
+
+Use the [frozen archive](workload.json) and the
+[historical cost sidecar](h100-makespan.md#critical-path-result-and-task-family-timing-hints).
+The sidecar regenerated from the first four copies of the 12-tree FIFO
+native receipt matched SHA-256
+`7d5e10f492b9aa22c5c52cca4e2021304eb0f6b3f2a1978df186437e529b6754`.
+Run the scripts from a checkout with the native GPU serving port based on
+[Marin main](https://github.com/marin-community/marin/commit/27aef8fe570184f97748a5da5446d9f11137d3c2).
+Set `cohort` to the directory containing this notebook, `archive` and
+`hints` to the two input paths, and `IRIS_OUTPUT_DIR` to a fresh folder
+per pair. The launcher stages the weights once per pair.
+
+```bash
+weights=hf://open-athena/Marin-Snowball-67B-A2B-v0.1@adc0078a19a4383bc998fcdb43867b3360baf5f3
+bash "$cohort/launch_h100_cohort.sh" "$weights" "$archive" 16 128 \
+  --accelerator h100 --routing striped --active-traces-per-replica 20 \
+  --matched-scheduling --trace-cost-hints "$hints"
+
+uv run --no-sync python "$cohort/audit_h100_cohort.py" \
+  --bundle "$bundle" --result "$IRIS_OUTPUT_DIR/agentx-makespan" \
+  --cohort-sha256 a32d56e827cc41c35e1c485eb7ed70f234ceb18417fec5726596455bbe80bb6b \
+  --vllm-release marin-vllm-gpu-20261118-47a8e415bff1 \
+  --matched-scheduling --trace-cost-hints "$hints"
+```
+
+Here `bundle` is the extracted archive directory. Omit `--trace-cost-hints`
+from both commands for FIFO. To check the historical scheduling difference,
+keep the sidecar and omit `--matched-scheduling` from both. Reverse arm
+order with `--arms vllm-first`. For x86 B200, use `--accelerator b200`
+with a verified SM100 `--vllm-manifest` or a pinned `--upstream-vllm-version`
+and pass that control's release name to the audit. The November x86
+wheel targets SM90. The single-tray GB200 comparison uses four GPUs
+with `--accelerator gb200` and the November aarch64 wheel.
+
+A CPU loopback test replayed both matched schedules through two native
+HTTP endpoints and one vLLM endpoint. All 11,456 HTTP request bodies
+matched by request ID across the four arms. Both windows reached 20
+active trees in every arm. This checks client scheduling and accounting.
+The loopback server returned token counts without running a model.

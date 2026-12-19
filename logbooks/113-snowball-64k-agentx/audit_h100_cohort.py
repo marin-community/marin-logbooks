@@ -10,7 +10,7 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
-from cohort_makespan import MODEL_REVISION, TraceRouting, Turn, freeze_turns
+from cohort_makespan import MODEL_REVISION, TraceRouting, Turn, critical_path_budgets, freeze_turns, ordered_turns
 
 
 def peak_overlap(intervals: list[tuple[float, float]]) -> int:
@@ -67,6 +67,37 @@ def audit_arm(result: dict, turns: list[Turn], cohort: dict, replicas: int) -> d
     }
 
 
+def audit_matched(native: dict, vllm: dict, turns: list[Turn], replicas: int, width: int, hints: Path | None) -> None:
+    """Reconstruct ordered windows, including the rank hint of every vLLM request."""
+    for key in ("routing", "active_traces_per_replica", "trace_priority", "trace_cost_hints_sha256", "admissions"):
+        assert native[key] == vllm[key], f"Mismatched scheduling for {key}"
+    assert native["active_traces_per_replica"] is not None
+    ordered, digest = ordered_turns(turns, hints)
+    assert digest == native["trace_cost_hints_sha256"], "Unexpected timing hints"
+    if native["trace_priority"] == "critical-path":
+        assert hints is None
+        budgets = critical_path_budgets(turns)
+        ordered = sorted(turns, key=lambda turn: budgets[turn.root], reverse=True)
+    else:
+        assert native["trace_priority"] == ("historical-cost" if digest else "fifo")
+    routing = TraceRouting(native["routing"])
+    expected = [[] for _ in range(replicas)]
+    ranks = {}
+    windows_per_endpoint = replicas // vllm.get("endpoint_count", 1)
+    for turn in ordered:
+        slot = routing.replica(turn, replicas)
+        if turn.root not in ranks:
+            ranks[turn.root] = slot % windows_per_endpoint * width + len(expected[slot]) % width
+            expected[slot].append(turn.affinity)
+    assert native["admissions"] == expected, "Unexpected trace order"
+    payloads = {turn.request_id: turn for turn in turns}
+    for result in (native, vllm):
+        for row in result["requests"]:
+            turn = payloads[row["request_id"]]
+            assert row["input_tokens"] == len(turn.prompt)
+            assert row["target_rank"] == (ranks[turn.root] if result is vllm else None), "Session affinity changed"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True, help="Restored, frozen AgentX bundle")
@@ -74,13 +105,20 @@ def main() -> None:
     parser.add_argument("--cohort-sha256", required=True)
     parser.add_argument("--vllm-release", required=True)
     parser.add_argument("--trace-cost-hints", type=Path)
+    parser.add_argument("--accelerator", choices=("h100", "b200", "gb200"), default="h100")
+    parser.add_argument("--matched-scheduling", action="store_true")
+    parser.add_argument("--concurrency", type=int, default=128)
     args = parser.parse_args()
 
     cohort = json.loads((args.result / "cohort.json").read_text())
     assert cohort["cohort_sha256"] == args.cohort_sha256, "Unexpected cohort pin"
     assert cohort["model_revision"] == MODEL_REVISION
-    assert len(cohort["devices"]) == 8 and all("H100" in device for device in cohort["devices"])
-    assert cohort["concurrency"] == 128
+    size = 4 if args.accelerator == "gb200" else 8
+    assert len(cohort["devices"]) == size and all(
+        args.accelerator.upper() in device.split(",")[0].split() for device in cohort["devices"]
+    )
+    assert cohort["concurrency"] == args.concurrency
+    assert cohort.get("matched_scheduling", False) == args.matched_scheduling, "Unexpected comparison design"
     turns, expected_cohort = freeze_turns(args.bundle, cohort["copies_per_trace"], cohort["namespace"])
     assert all(cohort[key] == value for key, value in expected_cohort.items()), "Frozen cohort metadata mismatch"
 
@@ -92,9 +130,13 @@ def main() -> None:
         assert native.get("trace_priority") == "historical-cost"
         assert hashlib.sha256(args.trace_cost_hints.read_bytes()).hexdigest() == native.get("trace_cost_hints_sha256")
     assert native["gpus_per_native_replica"] in (4, 8)
+    width = native["gpus_per_native_replica"]
+    replicas = size // width
+    if args.matched_scheduling:
+        audit_matched(native, vllm, turns, replicas, width, args.trace_cost_hints)
     summaries = {
-        "native": audit_arm(native, turns, cohort, 8 // native["gpus_per_native_replica"]),
-        "vllm": audit_arm(vllm, turns, cohort, 1),
+        "native": audit_arm(native, turns, cohort, replicas),
+        "vllm": audit_arm(vllm, turns, cohort, replicas if args.matched_scheduling else 1),
     }
 
     comparison = json.loads((args.result / "comparison.json").read_text())
