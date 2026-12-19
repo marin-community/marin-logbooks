@@ -209,7 +209,20 @@ def prepare(pilot: Path, output: Path) -> None:
         sum(len(t) for _, t in examples),
     )
     with gzip.open(output, "xt") as out:
-        json.dump(dict(examples=examples, pairs=pairs, base=BASE, revision=REVISION), out)
+        json.dump(
+            dict(
+                microbatch=8,
+                accumulate=1,
+                learning_rate=1e-4,
+                rank=16,
+                checkpointing=False,
+                examples=examples,
+                pairs=pairs,
+                base=BASE,
+                revision=REVISION,
+            ),
+            out,
+        )
 
 
 if __name__ == "__main__":

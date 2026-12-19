@@ -9,7 +9,7 @@
 # ]
 # ///
 
-"""One H100, one user-only LoRA pass, then DPO against the frozen SFT scores."""
+"""One H100 LoRA pass with optional DPO against frozen SFT scores."""
 
 import argparse
 import gzip
@@ -61,20 +61,32 @@ def fit(model, data: dict) -> None:
     examples = data["examples"]
     rng.shuffle(examples)
     examples.sort(key=lambda pair: sum(map(len, pair)))
-    batches = [examples[i : i + 8] for i in range(0, len(examples), 8)]
+    microbatch = data["microbatch"]
+    batches = [examples[i : i + microbatch] for i in range(0, len(examples), microbatch)]
     rng.shuffle(batches)
     params = [p for p in model.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(params, lr=1e-4)
+    optimizer = torch.optim.AdamW(params, lr=data["learning_rate"])
     model.train()
-    for i, batch in enumerate(batches, 1):
-        logp, count = scores(model, batch)
-        loss = -logp.sum() / count
-        step(model, optimizer, loss)
-        if i == 1 or i % 25 == 0 or i == len(batches):
-            print(f"sft {i}/{len(batches)} token_nll={loss.item():.4f}", flush=True)
+    accumulate = data["accumulate"]
+    updates = (len(batches) + accumulate - 1) // accumulate
+    for i, start in enumerate(range(0, len(batches), accumulate), 1):
+        group = batches[start : start + accumulate]
+        optimizer.zero_grad(set_to_none=True)
+        total = torch.zeros((), device=model.device)
+        for batch in group:
+            logp, count = scores(model, batch)
+            loss = -logp.sum() / (count * len(group))
+            loss.backward()
+            total += loss.detach()
+        torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
+        optimizer.step()
+        if i == 1 or i % 25 == 0 or i == updates:
+            print(f"sft {i}/{updates} mean_microbatch_nll={total.item():.4f}", flush=True)
     model.save_pretrained("sft_adapter", save_embedding_layers=False)
 
     pairs = data["pairs"]
+    if not pairs:
+        return
     groups = [pairs[i : i + 4] for i in range(0, len(pairs), 4)]
 
     def margins(group) -> torch.Tensor:
@@ -97,7 +109,7 @@ def fit(model, data: dict) -> None:
 
 
 def train(source: Path, run: str) -> None:
-    """Export both adapters and a merged BF16 checkpoint for vLLM in the cluster's model bucket."""
+    """Export adapters and a merged BF16 checkpoint for vLLM in the cluster's model bucket."""
     torch.manual_seed(SEED)
     with gzip.open(source, "rt") as stream:
         data = json.load(stream)
@@ -114,13 +126,19 @@ def train(source: Path, run: str) -> None:
         attn_implementation="sdpa",
         use_safetensors=True,
     )
+    if data["checkpointing"]:
+        base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     config = LoraConfig(
-        task_type="CAUSAL_LM", r=16, lora_alpha=32, target_modules=["q_proj", "k_proj", "v_proj", "o_proj"]
+        task_type="CAUSAL_LM",
+        r=data["rank"],
+        lora_alpha=2 * data["rank"],
+        target_modules=["q_proj", "k_proj", "v_proj", "o_proj"],
     )
     model = get_peft_model(base, config)
     model.print_trainable_parameters()
     fit(model, data)
     tokenizer = AutoTokenizer.from_pretrained(data["base"], revision=data["revision"])
+    torch.cuda.empty_cache()
     model.merge_and_unload(safe_merge=True).save_pretrained("merged", max_shard_size="4GB")
     tokenizer.save_pretrained("merged")
     manifest = {
@@ -130,7 +148,10 @@ def train(source: Path, run: str) -> None:
         "data_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
         "files": {},
     }
-    for folder in ("sft_adapter", "dpo_adapter", "merged"):
+    folders = ["sft_adapter", "merged"]
+    if data["pairs"]:
+        folders.append("dpo_adapter")
+    for folder in folders:
         for file in sorted(Path(folder).iterdir()):
             if file.is_file():
                 key = f"{prefix}/{file}"
