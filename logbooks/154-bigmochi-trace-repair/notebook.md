@@ -96,3 +96,11 @@ The revised 1214 guidance passed the current automated collector on eight of eig
 The revised SWE-rebench waves recorded 99 admissible repairs from 246 attempts. Targeted retries contributed 96 repairs from 229 executed retries. The 17 unfinished candidates contributed three. Three candidates had a recorded workspace quote rejection and 52 had a recorded probing rejection. The counts are per candidate with at least one recorded guard event and can overlap with other outcomes.
 
 The original collector last reported 962 eligible repairs in its ordered completed-wave prefix. The next checkpoint audit found 1,153 eligible repairs across saved lanes after deduplication and the per-task and IFEval caps. The collection command can explicitly include saved accepted chunks from active lanes. It still verifies full credit and the retained token join, and freezes only a full block. Subsequent collection resumes from the next block using the frozen membership.
+
+## December 18 — Workspace instruction leak re-audit
+
+Independent review passed 91 of 100 frozen Block 2 traces. Eight of nine SWE-rebench traces and one of five TaskForge traces repeated hidden workspace instructions. The revised instruction wording had outgrown the original phrase list. Automated pilot and rollout acceptance figures above used that earlier screen.
+
+The updated screen derives normalized phrases from the original, revised, and active workspace and retry instructions. It checks post-cut assistant reasoning and replies and exempts phrases already visible in the task prompt. The shorter prompt directs the model to apply restrictions silently. Shell filters, base-only Git setup, full grader credit, and prefix checks still apply.
+
+The regional sweep screened 767 saved sandbox candidates and quarantined 234 (139 SWE-rebench and 95 TaskForge). Corrected SWE-rebench acceptance is 14 of 430 before reruns. Block 2 replaced 109 rows from screened reserves and has 1,000 rows under independent-review hold. There was no frozen Block 3 bank. A matched silent-guidance pilot and four targeted reruns use the existing 64-H100 allocation.
