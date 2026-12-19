@@ -515,3 +515,84 @@ A second matched pair at [revision e25cac2250](https://github.com/marin-communit
 uses FIFO order. It replaces `--trace-cost-hints "$hints"` in the first
 command with `--arms vllm-first` and omits the hints when auditing. Between
 pairs, host choice and execution order may also affect the result.
+
+### December 19, 2026 UTC. The original admission rules reproduce the H100 win
+
+Native finished 30.43% sooner under the historical admission rules. The
+[matched result](#december-19-2026-utc-compiled-vllm-wins-with-matched-admission)
+reversed that ranking. Changing the way we admitted traces mattered enough
+to change the deployment recommendation. Keep the fast compiled control
+when measuring future native improvements.
+
+| H100 pair | Native seconds | Compiled vLLM seconds | Peak requests, native / vLLM |
+| --- | ---: | ---: | ---: |
+| Original, vLLM first | 583.219 | 838.366 | 88 / 128 |
+| Matched with timing hints, native first | 590.740 | 502.889 | 88 / 88 |
+
+Both pairs used [b73475b658](https://github.com/marin-community/marin-logbooks/commit/b73475b658ab0e3f4672b8bd889f63316855f957)
+and the archived cohort. For the original control, replace
+`--matched-scheduling` on the launcher with `--arms vllm-first` and
+remove `--matched-scheduling` from the audit. Native admitted at most
+20 trace trees per replica in historical cost order. The single vLLM
+ingress allowed all 128 trees without that order or explicit rank hints.
+The request audit passed for both arms. Each pair ran on one host.
+The pairs used different hosts and reversed execution order. They do
+not isolate the causal effect of admission, rank affinity or timing hints.
+The original pair's output archive has SHA-256
+`b2d16dbf86d4eb912cabb2e2b3273e620389cd8bb4497820d521b6730629e792`.
+
+### December 19, 2026 UTC. GB200 replica scaling with matched hints
+
+Compiled vLLM finished first on one and two GB200 trays. The two-tray
+audit verified that both arms used the same ordered hosts in one healthy
+NVLink domain. Each arm served the same 128 trace trees, 2,864 turns and
+1,531,264 output tokens, with the same admission order per window.
+
+| GPUs | Backend | Seconds | Output tokens/s | Output tokens/s/GPU | Peak requests |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 4 | Native EP4 | 1,075.584 | 1,423.66 | 355.91 | 68 |
+| 4 | Compiled vLLM DP4 | 756.720 | 2,023.55 | 505.89 | 68 |
+| 8 | Two native EP4 | 558.875 | 2,739.91 | 342.49 | 88 |
+| 8 | Two compiled vLLM DP4 | 419.125 | 3,653.48 | 456.68 | 88 |
+
+The single-tray job used the matched command above at
+[b73475b658](https://github.com/marin-community/marin-logbooks/commit/b73475b658ab0e3f4672b8bd889f63316855f957)
+with the regional GB200 mirror and `--accelerator gb200` for the launcher
+and audit. The two-tray job used the rack procedure at
+[e25cac2250](https://github.com/marin-community/marin-logbooks/commit/e25cac225025740a0e8a3100f9ef87d3f40d7a28)
+with two replicas, `--arms vllm-first` and historical timing hints.
+The GPU wheel was `marin-vllm-gpu-20261118-47a8e415bff1` on SM100. The
+seven-day leader archives have SHA-256
+`19a3b1e1625aab05560492a94c9089aae1f558b638ed25ed703ef97b9cbf5762`
+and `41a570ad5a2d0c56ca87633f99b9c82d7a4fcf2d7daa874cedc4a6f306bbcc8e`
+respectively. After verifying two trays, we selected 16 trays for the
+next pair to measure the largest placement directly.
+
+### December 19, 2026 UTC. Frozen short rollout panel on eight H100s
+
+With 16 concurrent responses, native with expert capture led plain
+compiled vLLM by 4.8% at the median. The first native burst includes
+compilation. The servers had already loaded their weights and vLLM had
+built its graphs before the first burst. These numbers cover generation
+and HTTP collection of tokens and scores. They exclude learner updates,
+route transport to another process, scoring rewards and publishing weights.
+
+| Backend | First burst (s) | Three warm bursts (s) | Median output tokens/s |
+| --- | ---: | --- | ---: |
+| Native EP4 pair, capture enabled | 76.530 | 4.013, 3.917, 3.926 | 2,086.84 |
+| Compiled vLLM DP8 | 5.129 | 4.113, 4.025, 4.114 | 1,991.91 |
+
+At [c5df4b0161](https://github.com/marin-community/marin-logbooks/commit/c5df4b016141f878dc074e4cfad485098c19d4f1),
+use the H100 launcher above with `--accelerator h100 --rollout-panel "$panel"`
+in place of the routing, scheduling and cost arguments. The restricted
+archived MATH-500 panel input has SHA-256
+`26bc23057c02912a10a94dc00b9fd93a77cbf01b9ff1df5922702b01343e9b11`.
+The old policy snapshot was unavailable. Both arms used the same pinned
+public Snowball checkpoint as the AgentX replay. Four prompts of 55, 70,
+89 and 103 tokens each produced four 512-token samples at temperature
+and top-p 1, ignoring EOS. Each burst used new seeds, matched across arms.
+Each arm returned 16 distinct responses with finite selected-token scores
+per burst. Native checked the policy ID, version and raw score mode and
+verified a route at every causal predictor. The seven-day output archive
+has SHA-256 `4700cb0ca84956dce4f101c6eca494e7e763182e13873d4c29a0902cb96af097`.
+This small panel is separate from the 32-group training workload.
