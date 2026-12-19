@@ -393,3 +393,36 @@ uv run --no-project --no-cache --offline --python "$VIRTUAL_ENV/bin/python" pyth
 ```
 
 At 22:16:46 UTC we restarted the same service. Controller session `1797718611569274911` recovered all 508 prior control receipts in the interrupted block, including 325 completed PR decisions and 91 qualifiers. By 22:17:49 UTC, 24 workers were active and four new controls had returned grades. The first was the unchanged checkout of [tornadoweb/tornado#1689](https://github.com/tornadoweb/tornado/pull/1689), which earned zero. One more PR had qualified. All 508 receipt checksums matched the saved checkpoint. No new attempt repeated an old PR and control pair or used a held image. The original deadline and budget are unchanged.
+
+### December 19, 2026 · Git checkout verification stopped dispatch on a Python PR
+
+At 22:18:08 UTC the reference control for [mila-udem/fuel#156](https://github.com/mila-udem/fuel/pull/156) at queue position 6155 passed the network cutoff but stopped at the [Git check](https://github.com/marin-community/marin-logbooks/blob/9c052b69d7a36e402646c4343e891a64033e9c7a/logbooks/12757-swe-rebench-v2-prs/preflight/native.py#L213-L225). The runner [uses `isolation_error` for both failures](https://github.com/marin-community/marin-logbooks/blob/9c052b69d7a36e402646c4343e891a64033e9c7a/logbooks/12757-swe-rebench-v2-prs/preflight/native.py#L156-L159). In this case the receipt records `cutoff=true`, `phase=checkout` and `exception=ValueError`. There is no verified commit ID, ancestry count or grade. The reference patch never ran. No further control started after that receipt. At 22:21 UTC a direct lookup confirmed the sandbox was gone.
+
+The [probe](https://github.com/marin-community/marin-logbooks/blob/9c052b69d7a36e402646c4343e891a64033e9c7a/logbooks/12757-swe-rebench-v2-prs/preflight/native.py#L26-L38) checks that the working directory is writable, there are no Git remotes, all visible commits belong to the history of `HEAD`, and the checkout matches the requested commit. The interval from opening to the final receipt was 35.375 seconds including cleanup, close to the [35-second command limit](https://github.com/marin-community/marin-logbooks/blob/9c052b69d7a36e402646c4343e891a64033e9c7a/logbooks/12757-swe-rebench-v2-prs/preflight/native.py#L96-L97). A timeout is plausible. The receipt lacks the command exit reason and output, so we cannot distinguish a timeout from a failed checkout check. Neither a history leak nor a second network failure is established.
+
+At the same `python_base_37` configuration, both controls on [fuel#315](https://github.com/mila-udem/fuel/pull/315) and [fuel#133](https://github.com/mila-udem/fuel/pull/133) previously passed checkout and returned grades. Compare the receipts in the evidence archives for blocks 672 and 4768. They record the expected commit IDs and 963 and 523 reachable commits, respectively. The unresolved receipt in block 5792 is `attempts/1e536cd055596f3c/reference-1/receipt.json` (SHA-256 `341e6416d9c318c01489c19fff9eb3cbedcdbeeedb75d5620c7239bb8d9fb222`).
+
+All 34 controls that had started finished by 22:26:15 UTC. Of the 33 that returned grades, 11 ran on the same Python image. Five more PRs qualified. At this checkpoint the queue had processed 6,168 of 53,533 PRs including holds and qualified 1,851. The ledger counted 433.805 sandbox-hours with margins and no outstanding reservations. These totals include earlier draws and an incomplete batch.
+
+The [checkout recovery](https://github.com/marin-community/marin-logbooks/blob/db77d9999efa2d1f51730f17f9c51cc0af1dc08d/logbooks/12757-swe-rebench-v2-prs/preflight/check_cutoff.py#L88-L108) confirmed the failed sandbox was absent by ID and the run inventory was empty. It saved the decision alongside the original receipt. [Replay](https://github.com/marin-community/marin-logbooks/blob/db77d9999efa2d1f51730f17f9c51cc0af1dc08d/logbooks/12757-swe-rebench-v2-prs/preflight/schedule.py#L36-L50) accepts the hold only for that exact ungraded receipt with cleanup evidence. Replaying all 542 receipts preserved the charges and all 96 qualifying decisions in the interrupted batch. The only change was to count fuel#156 as an unresolved checkout. [Future attempts record the Git exit code and reason](https://github.com/marin-community/marin-logbooks/blob/db77d9999efa2d1f51730f17f9c51cc0af1dc08d/logbooks/12757-swe-rebench-v2-prs/preflight/native.py#L214-L225). The Git and network checks and their stop conditions are unchanged.
+
+Use the [pinned runner](https://github.com/marin-community/marin-logbooks/tree/db77d9999efa2d1f51730f17f9c51cc0af1dc08d/logbooks/12757-swe-rebench-v2-prs/preflight) with the stopped December 19 queue and its saved image checks. The first command acknowledges the single original receipt and requires an empty inventory. The second resumes paid controls from that checkpoint.
+
+```bash
+uv run --no-project --no-cache --offline --python "$VIRTUAL_ENV/bin/python" python -B "$LOG/check_cutoff.py" hold-checkout
+uv run --no-project --no-cache --offline --python "$VIRTUAL_ENV/bin/python" python -B "$LOG/queue_run.py" run
+```
+
+At 22:29:06 UTC we restarted the same service with 24 workers, session `1797719350757547550`. The first seven new controls returned grades and recorded closure. All 542 checkpoint receipts matched their saved checksums. No new attempt repeated an earlier control or used a held task. At 22:30:06 UTC the 24 live sandboxes for the run included none of the completed controls in the batch or the four successful image probes. Separate lookups confirmed the absence of the fuel#156 sandbox and the first newly graded sandbox ([streamlink#1595](https://github.com/streamlink/streamlink/pull/1595), unchanged, reward 0).
+
+#### PRs to revisit after the two December 19 stops
+
+The first four repositories share the affected base image. Restore and verify the network cutoff before reconsidering those 25 PRs. Only plenary.nvim#347 actually encountered the cutoff failure. The other 24 were held before execution. For fuel#156, check whether Git can verify the pinned checkout and capture the command result before considering a new control. These 26 are the holds from these two stops. Other unresolved tasks have separate reasons in each batch’s outcomes.
+
+| Repository | Held | PR numbers |
+| --- | ---: | --- |
+| [nvim-lua/plenary.nvim](https://github.com/nvim-lua/plenary.nvim) | 18 | 110, 123, 126, 128, 133, 170, 236, 288, 290, 347, 348, 355, 442, 501, 505, 515, 538, 635 |
+| [nvim-lualine/lualine.nvim](https://github.com/nvim-lualine/lualine.nvim) | 2 | 833, 835 |
+| [paleolimbot/rbbt](https://github.com/paleolimbot/rbbt) | 3 | 7, 17, 37 |
+| [r-lib/debugme](https://github.com/r-lib/debugme) | 2 | 21, 44 |
+| [mila-udem/fuel](https://github.com/mila-udem/fuel) | 1 | 156 |
