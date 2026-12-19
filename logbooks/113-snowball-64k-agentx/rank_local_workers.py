@@ -20,7 +20,9 @@ def wait_ready(workers: list[subprocess.Popen], outputs: list[Path]) -> list[str
     while time.monotonic() < deadline:
         for rank, worker in enumerate(workers):
             if worker.poll() is not None:
-                raise RuntimeError(f"Replica {rank} exited with {worker.returncode}. See {outputs[rank] / 'worker.log'}")
+                raise RuntimeError(
+                    f"Replica {rank} exited with {worker.returncode}. See {outputs[rank] / 'worker.log'}"
+                )
         if all(marker.is_file() and marker.stat().st_size for marker in ready):
             return [marker.read_text() for marker in ready]
         time.sleep(1)
@@ -39,6 +41,7 @@ def native_servers(
     retained_prompts: int,
     max_seqs_in_prefill: int,
     kv_cache_contexts: int,
+    rollout: bool = False,
 ):
     folders = [output / f"replica-{rank}" for rank in range(len(devices) // width)]
     workers = []
@@ -70,6 +73,8 @@ def native_servers(
                 "--max-retained-prompts",
                 str(retained_prompts),
             ]
+            if rollout:
+                command.append("--rollout")
             with (folder / "worker.log").open("w") as log:
                 workers.append(subprocess.Popen(command, env=environment, stdout=log, stderr=subprocess.STDOUT))
         yield wait_ready(workers, folders)

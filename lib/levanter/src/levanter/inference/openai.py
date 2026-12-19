@@ -424,6 +424,12 @@ class InferenceContext:
         def responses(req: InferenceRequest, result: GenerationResult) -> list[InferenceResponse]:
             outputs = []
             for index, tokens in enumerate(result.tokens):
+                if self.config.capture_routes:
+                    if result.expert_routes is None:
+                        raise ValueError("Missing expert routes")
+                    valid = result.expert_routes[index].valid
+                    if len(valid) != len(req.prompt_tokens) + len(tokens) or not valid[:-1].all():
+                        raise ValueError("Incomplete route capture at a causal predictor")
                 echo_ids = None
                 echo_scores = None
                 if req.echo_logprobs_top_k is not None:

@@ -23,6 +23,7 @@ from levanter.inference.engine import InferenceEngineConfig, Request
 from levanter.inference.jit_scheduler import SeqDecodingParams
 from levanter.inference.openai import InferenceServer, InferenceServerConfig
 from levanter.inference.snowball_loading import load_snowball_serving_model
+from levanter.layers.sampler import LogprobMode
 from levanter.models.snowball import SnowballConfig
 from levanter.trainer import TrainerConfig
 from levanter.utils.mesh import MeshConfig
@@ -71,6 +72,7 @@ def main() -> None:
     parser.add_argument("--max-retained-prompts", type=int, required=True)
     parser.add_argument("--kv-cache-contexts", type=int, required=True)
     parser.add_argument("--window-cache-pages", type=int, default=4096)
+    parser.add_argument("--rollout", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     accelerator, chips = args.accelerator.split("x")
@@ -98,6 +100,15 @@ def main() -> None:
     )
     service = dataclasses.replace(service, max_pages=service.max_pages_per_seq * args.kv_cache_contexts)
     config = InferenceServerConfig(trainer=trainer, model_name=MODEL, service=service, batch_timeout=0.001)
+    if args.rollout:
+        service = dataclasses.replace(
+            service,
+            max_prefill_size=2048,
+            prefill_bucket_sizes=(512, 1024),
+            max_retained_prompts=0,
+            logprob_mode=LogprobMode.POLICY,
+        )
+        config = dataclasses.replace(config, service=service, capture_routes=True, initial_policy_id=MODEL_REVISION)
     started = time.monotonic()
     converter = HfLmCheckpointConverter.from_hf(args.weights)
     model_config = converter.default_config
@@ -131,7 +142,8 @@ def main() -> None:
         sock = bind_serving_socket(args.host, args.port)
         url = f"http://{args.host}:{sock.getsockname()[1]}"
         with serve_app_background(server.app, sock, name="snowball-native-agentx"):
-            warm_buckets(server, url, tokenizer.encode(" example", add_special_tokens=False)[0])
+            if not args.rollout:
+                warm_buckets(server, url, tokenizer.encode(" example", add_special_tokens=False)[0])
             receipt = {
                 "devices": [d.device_kind for d in devices],
                 "jax_version": jax.__version__,

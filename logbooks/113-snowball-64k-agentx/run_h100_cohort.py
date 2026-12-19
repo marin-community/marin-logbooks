@@ -33,6 +33,7 @@ from marin.inference.config import ServedModelConfig, VllmEngineConfig, VllmLaun
 from marin.inference.serve import local_inference
 from marin.inference.vllm_release import current_vllm_gpu_wheel, load_vllm_gpu_release
 from rank_local_workers import native_servers
+from rollout_panel import run_panel
 
 HOST_SIZE = {"h100": 8, "b200": 8, "gb200": 4}
 
@@ -101,12 +102,15 @@ def main() -> None:
     wheel = parser.add_mutually_exclusive_group()
     wheel.add_argument("--vllm-manifest", type=Path, help="Promoted Marin GPU release manifest")
     wheel.add_argument("--upstream-vllm-version", help="Exact upstream compiled control version")
-    parser.add_argument("--trace-priority", type=TracePriority, choices=list(TracePriority), default=TracePriority.FIFO)
+    parser.add_argument(
+        "--trace-priority", type=TracePriority, choices=list(TracePriority), default=TracePriority.FIFO
+    )
     parser.add_argument("--trace-cost-hints", type=Path, help="JSON mapping task families to prior service seconds")
     parser.add_argument("--rank-local-retained-prompts", type=int, default=128)
     parser.add_argument("--rank-local-prefill-seqs", type=int, choices=(4, 8), default=8)
     parser.add_argument("--rank-local-kv-cache-contexts", type=int, choices=(16, 24), default=24)
     parser.add_argument("--gpus-per-native-replica", type=int, choices=(4, 8), default=4)
+    parser.add_argument("--rollout-panel", type=Path)
     args = parser.parse_args()
     if args.copies < 1 or args.concurrency < 1:
         parser.error("--copies and --concurrency must be positive")
@@ -209,6 +213,7 @@ def main() -> None:
                 retained_prompts=args.rank_local_retained_prompts,
                 max_seqs_in_prefill=args.rank_local_prefill_seqs,
                 kv_cache_contexts=args.rank_local_kv_cache_contexts,
+                rollout=args.rollout_panel is not None,
             )
             if arm == "native"
             else vllm_server(args.weights, size, release, args.upstream_vllm_version, host)
@@ -216,6 +221,9 @@ def main() -> None:
         boot_started = time.monotonic()
         with rack_servers(rack, arm, server) if rack else server as urls:
             if not urls:
+                continue
+            if args.rollout_panel:
+                asyncio.run(run_panel(args.rollout_panel, urls, arm, size, vllm_pin, out))
                 continue
             boot_seconds = time.monotonic() - boot_started
             warm_started = time.monotonic()
