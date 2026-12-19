@@ -173,7 +173,9 @@ def test_paired_rollouts_recover_format_only_through_the_tool():
         return ModelTurn({"role": "assistant", "content": answer}, (), (), None, "stop", usage=TokenUsage(10, 5))
 
     control = asyncio.run(run_control(example, never_asks))
-    assert not control.voluntary.passed and control.forced.passed
+    assert control.voluntary is not None and not control.voluntary.passed and control.forced.passed
+    replay = asyncio.run(run_control(example, never_asks, {"sum": "Up to you."}))
+    assert not replay.forced.passed
     assert fidelity.gate_passed is None
     assert summary.gate_passed is False  # One triple cannot clear the pilot gate.
 
