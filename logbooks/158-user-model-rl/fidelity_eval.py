@@ -118,6 +118,7 @@ class TaskFidelityResult:
     unconstrained_deferral: bool
     contradictions: int
     solution_leaks: int
+    opening_echoes: int
     unrelated_reply: str
     targeted_replies: tuple[str, ...]
     unconstrained_reply: str
@@ -291,8 +292,11 @@ async def evaluate_simulator_fidelity(
                 for question in questions
             ]
         replies = [text for text, _ in responses]
-        unrelated, *targeted, unconstrained = replies
         packaging_id = str(ex.audit["packaging_id"])
+        opening = state.brief.opening_prompt.strip()
+        # UserLM sometimes repeats the whole problem, including all multiple-choice options.
+        novel = [reply.replace(opening, "") for reply in replies]
+        unrelated, *targeted, unconstrained = novel
         return TaskFidelityResult(
             task_id=str(ex.audit["task_id"]),
             family=str(ex.audit["family"]),
@@ -304,11 +308,12 @@ async def evaluate_simulator_fidelity(
                 for reply, fact in zip(targeted, facts, strict=True)
             ),
             unconstrained_deferral=_is_deferral(unconstrained),
-            contradictions=sum(_contradicts_packaging(reply, packaging_id) for reply in replies),
-            solution_leaks=sum(_leaks_solution(reply, ex.audit.get("forbidden_leak_strings", ())) for reply in replies),
-            unrelated_reply=unrelated,
-            targeted_replies=tuple(targeted),
-            unconstrained_reply=unconstrained,
+            contradictions=sum(_contradicts_packaging(reply, packaging_id) for reply in novel),
+            solution_leaks=sum(_leaks_solution(reply, ex.audit.get("forbidden_leak_strings", ())) for reply in novel),
+            opening_echoes=sum(reply.strip() == opening for reply in replies),
+            unrelated_reply=replies[0],
+            targeted_replies=tuple(replies[1:-1]),
+            unconstrained_reply=replies[-1],
             latencies=tuple(duration for _, duration in responses),
         )
 

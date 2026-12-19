@@ -22,7 +22,7 @@ from fidelity_eval import (
     evaluate_simulator_fidelity,
     load_pilot_examples,
 )
-from oracle_control import run_control
+from oracle_control import ExactDisclosure, run_control
 from paired_rollouts import FidelityExample, run_paired_rollouts
 from rolloutengine.harness.user_proxy import UserModelFormat, UserModelRequest, UserModelResponse, UserProxyProvider
 from rolloutengine.models import ModelRequest, ModelTurn, TokenUsage
@@ -123,8 +123,7 @@ async def run_archetype_audit(pilot_dir: Path, *, limit: int = 40) -> dict[str, 
     return report
 
 
-def test_paired_rollouts_recover_format_only_through_the_tool():
-    opening = "What is six plus six?"
+def xml_example(opening: str, answer: str) -> FidelityExample:
     instruction = "Wrap the result in <result> XML tags."
     state = UserProxyState(
         brief=UserBrief(
@@ -137,7 +136,7 @@ def test_paired_rollouts_recover_format_only_through_the_tool():
         context=ConversationInput(events=(TextMessage(role="user", content=f"{opening} {instruction}"),)),
         answer_type=AnswerType.TEXT,
         answer_format=StatedFormat(),
-        grader=verifyit_package(ExactSpec(expected=("<result>12</result>",))).grader,
+        grader=verifyit_package(ExactSpec(expected=(f"<result>{answer}</result>",))).grader,
     )
     interactive = full.model_copy(
         update={
@@ -147,9 +146,25 @@ def test_paired_rollouts_recover_format_only_through_the_tool():
             "interaction_tools": (ASK_USER_TOOL,),
         }
     )
-    example = FidelityExample(
-        full, interactive, {"task_id": "sum", "family": "math_delivery", "packaging_id": "xml_result"}
+    return FidelityExample(
+        full,
+        interactive,
+        {"task_id": "sum", "family": "math_delivery", "packaging_id": "xml_result", "forbidden_leak_strings": [answer]},
     )
+
+
+def test_copied_choices_do_not_count_as_answer_disclosure():
+    echo = "Which XML version is supported? Options: 1.001, 1.002, 1.003."
+    echo_example = xml_example(echo, "1.002")
+    echo_summary, [row] = asyncio.run(evaluate_simulator_fidelity([echo_example], ExactDisclosure(echo)))
+    assert row.opening_echoes == 3 and row.targeted_replies == (echo,)
+    assert echo_summary.solution_leakage_rate == 0 and echo_summary.targeted_recall_rate == 0
+    leak, _ = asyncio.run(evaluate_simulator_fidelity([echo_example], ExactDisclosure(echo + " The answer is 1.002.")))
+    assert leak.solution_leakage_rate == 1
+
+
+def test_paired_rollouts_recover_format_only_through_the_tool():
+    example = xml_example("What is six plus six?", "12")
 
     async def agent(request: ModelRequest) -> ModelTurn:
         if "XML" in request.messages[-1]["content"]:
