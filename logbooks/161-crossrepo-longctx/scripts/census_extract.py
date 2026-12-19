@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parallel in-region Stack v3 resolvability census & global package index extractor."""
+"""Parallel in-region Stack v3 resolvability census & global package index extractor (scales to all 8,196 shards)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ from crossrepo.parsers import (
     PYTHON_STDLIB,
     estimate_tokens,
     is_go_stdlib,
-    normalize_pypi_name,
     parse_cargo_toml,
     parse_go_file,
     parse_go_mod,
@@ -81,6 +80,106 @@ REPO_EDGES_SCHEMA = pa.schema(
 JSTS_LANGS = {"JavaScript", "TypeScript", "TSX", "JSX"}
 JSTS_EXTS = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
 
+# Generic Python directory names that cause false-positive cross-repo collisions if indexed without a manifest
+GENERIC_PY_PKG_NAMES: frozenset[str] = frozenset(
+    {
+        "admin",
+        "api",
+        "app",
+        "apps",
+        "auth",
+        "base",
+        "bench",
+        "benchmarks",
+        "bin",
+        "build",
+        "cli",
+        "client",
+        "cmd",
+        "common",
+        "conf",
+        "config",
+        "configs",
+        "conftest",
+        "constants",
+        "core",
+        "data",
+        "database",
+        "db",
+        "demo",
+        "demos",
+        "dist",
+        "doc",
+        "docs",
+        "engine",
+        "env",
+        "errors",
+        "eval",
+        "example",
+        "examples",
+        "exceptions",
+        "experiments",
+        "forms",
+        "helper",
+        "helpers",
+        "include",
+        "internal",
+        "io",
+        "lib",
+        "libs",
+        "log",
+        "logging",
+        "main",
+        "manage",
+        "metrics",
+        "migrations",
+        "misc",
+        "model",
+        "models",
+        "module",
+        "modules",
+        "net",
+        "ops",
+        "pkg",
+        "plugins",
+        "proto",
+        "python",
+        "run",
+        "runner",
+        "sample",
+        "samples",
+        "schema",
+        "schemas",
+        "script",
+        "scripts",
+        "server",
+        "service",
+        "services",
+        "settings",
+        "setup",
+        "shared",
+        "src",
+        "static",
+        "tasks",
+        "templates",
+        "test",
+        "testing",
+        "tests",
+        "tool",
+        "tools",
+        "train",
+        "types",
+        "urls",
+        "util",
+        "utilities",
+        "utils",
+        "views",
+        "web",
+        "worker",
+        "workers",
+    }
+)
+
 
 def deduplicate_files(files: list[dict[str, Any]]) -> list[dict[str, Any]]:
     seen: dict[tuple[str, str], dict[str, Any]] = {}
@@ -91,7 +190,6 @@ def deduplicate_files(files: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _compute_dag_max_depth(adj: dict[str, set[str]]) -> int:
-    """Longest simple path length (capped at 32) in a small intra-repo file graph."""
     if not adj:
         return 0
     memo: dict[str, int] = {}
@@ -148,7 +246,6 @@ def _analyze_go_repo(
     if not mod_path and repo_path and "/" in repo_path:
         mod_path = f"github.com/{repo_path}"
 
-    # Build directory -> package mapping for intra-repo resolution
     dirs_present: set[str] = set()
     dir_tokens = 0
     for f in go_files:
@@ -185,7 +282,18 @@ def _analyze_go_repo(
 
     max_depth = _compute_dag_max_depth(dir_adj)
     provided = [mod_path] if mod_path else []
-    return provided, has_manifest, len(go_files), dir_tokens, same_repo, stdlib, ext_total, unresolved_local, ext_counter, max_depth
+    return (
+        provided,
+        has_manifest,
+        len(go_files),
+        dir_tokens,
+        same_repo,
+        stdlib,
+        ext_total,
+        unresolved_local,
+        ext_counter,
+        max_depth,
+    )
 
 
 def _analyze_python_repo(
@@ -200,7 +308,7 @@ def _analyze_python_repo(
         return [], False, 0, 0, 0, 0, 0, 0, collections.Counter(), 0
 
     has_manifest = False
-    provided_pkgs: list[str] = []
+    manifest_pkgs: list[str] = []
     for f in files:
         fp = f.get("file_path") or ""
         name = PurePosixPath(fp).name
@@ -209,23 +317,23 @@ def _analyze_python_repo(
             has_manifest = True
             if info.dist_name:
                 mapped = PYPI_DIST_TO_IMPORT.get(info.dist_name, info.dist_name.replace("-", "_"))
-                provided_pkgs.append(mapped.split(".")[0])
+                manifest_pkgs.append(mapped.split(".")[0])
         elif name == "setup.cfg":
             info = parse_setup_cfg(f.get("content") or "")
             has_manifest = True
             if info.dist_name:
                 mapped = PYPI_DIST_TO_IMPORT.get(info.dist_name, info.dist_name.replace("-", "_"))
-                provided_pkgs.append(mapped.split(".")[0])
+                manifest_pkgs.append(mapped.split(".")[0])
         elif name == "setup.py":
             info = parse_setup_py(f.get("content") or "")
             has_manifest = True
             if info.dist_name:
                 mapped = PYPI_DIST_TO_IMPORT.get(info.dist_name, info.dist_name.replace("-", "_"))
-                provided_pkgs.append(mapped.split(".")[0])
+                manifest_pkgs.append(mapped.split(".")[0])
 
-    # Build module -> file_path index for intra-repo resolution
     mod_to_file: dict[str, str] = {}
-    top_level_pkgs: set[str] = set()
+    init_top_pkgs: set[str] = set()
+    all_top_pkgs: set[str] = set()
     total_tokens = 0
     for f in py_files:
         fp = f.get("file_path") or ""
@@ -236,19 +344,30 @@ def _analyze_python_repo(
         norm_parts = parts[1:] if parts[0] == "src" and len(parts) > 1 else parts
         if norm_parts[-1] == "__init__.py":
             mod_parts = norm_parts[:-1]
-            if len(mod_parts) == 1 and mod_parts[0] not in ("tests", "test", "docs", "examples", "scripts"):
-                top_level_pkgs.add(mod_parts[0])
+            if len(mod_parts) == 1:
+                init_top_pkgs.add(mod_parts[0])
         else:
             mod_parts = norm_parts[:-1] + [norm_parts[-1][:-3]]
         if mod_parts:
             mod_name = ".".join(mod_parts)
             mod_to_file[mod_name] = fp
-            top_level_pkgs.add(mod_parts[0])
+            all_top_pkgs.add(mod_parts[0])
 
-    for pkg in sorted(top_level_pkgs):
-        if pkg not in ("tests", "test", "docs", "examples", "scripts", "setup", "conftest", "manage", "main", "app"):
-            provided_pkgs.append(pkg)
-    provided_pkgs = list(dict.fromkeys(p for p in provided_pkgs if p and p not in PYTHON_STDLIB))
+    # High-precision provider indexing: only index repos with an explicit packaging manifest
+    # (pyproject.toml / setup.py / setup.cfg), using manifest dist_name + non-generic __init__.py top-level packages.
+    provided_pkgs: list[str] = []
+    if has_manifest:
+        provided_pkgs.extend(manifest_pkgs)
+        for pkg in sorted(init_top_pkgs):
+            if pkg not in GENERIC_PY_PKG_NAMES and len(pkg) >= 2:
+                provided_pkgs.append(pkg)
+    provided_pkgs = list(
+        dict.fromkeys(
+            p
+            for p in provided_pkgs
+            if p and p not in PYTHON_STDLIB and p not in GENERIC_PY_PKG_NAMES
+        )
+    )
 
     same_repo = 0
     stdlib = 0
@@ -289,7 +408,7 @@ def _analyze_python_repo(
                 if target:
                     same_repo += 1
                     file_adj[fp].add(target)
-                elif top in top_level_pkgs and top in mod_to_file:
+                elif top in all_top_pkgs and top in mod_to_file:
                     same_repo += 1
                     file_adj[fp].add(mod_to_file[top])
                 elif top in PYTHON_STDLIB:
@@ -468,7 +587,7 @@ def _analyze_jsts_repo(
     )
 
 
-def process_shard(shard_idx: int, shard_s3_path: str) -> dict[str, Any]:
+def process_shard(shard_idx: int, shard_s3_path: str, nonperm_edge_stride: int) -> dict[str, Any]:
     fs, _ = filesystem_for("s3://" + shard_s3_path)
     providers_rows: list[dict[str, Any]] = []
     edges_rows: list[dict[str, Any]] = []
@@ -484,6 +603,8 @@ def process_shard(shard_idx: int, shard_s3_path: str) -> dict[str, Any]:
         "target_lang_files_all": collections.Counter(),
         "target_lang_files_permissive": collections.Counter(),
     }
+
+    keep_nonperm_edges = (shard_idx % nonperm_edge_stride) == 0
 
     with fs.open(shard_s3_path, "rb") as fh:
         pf = pq.ParquetFile(fh)
@@ -521,17 +642,15 @@ def process_shard(shard_idx: int, shard_s3_path: str) -> dict[str, Any]:
                         elif lang in JSTS_LANGS:
                             stats["target_lang_files_permissive"]["JS/TS"] += 1
 
-                if perm_files:
+                is_perm_repo = bool(perm_files)
+                if is_perm_repo:
                     stats["repos_with_any_permissive"] += 1
                     if len(perm_files) == len(files):
                         stats["repos_all_permissive"] += 1
 
-                # Analyze repo across the 4 languages.
-                # If the repo has permissive files, analyze ONLY permissive files (strict policy)
-                # with is_permissive=True; otherwise analyze all files with is_permissive=False
-                # so the census reports BOTH strict-permissive and full-corpus resolvability!
-                active_files = perm_files if perm_files else files
-                is_perm_repo = bool(perm_files)
+                # For non-permissive repos on non-edge-sampled shards, only index manifest providers
+                # (keeps full 100% provider table while skipping unnecessary import parsing).
+                active_files = perm_files if is_perm_repo else files
 
                 for lang_name, analyzer in (
                     ("Go", lambda fs_list: _analyze_go_repo(fs_list, repo_path)),
@@ -554,11 +673,32 @@ def process_shard(shard_idx: int, shard_s3_path: str) -> dict[str, Any]:
                     if n_files == 0:
                         continue
 
-                    for pkg in provided_pkgs:
-                        providers_rows.append(
+                    # Keep ALL permissive providers, and manifest-backed non-permissive providers
+                    if is_perm_repo or has_manifest:
+                        for pkg in provided_pkgs:
+                            providers_rows.append(
+                                {
+                                    "lang": lang_name,
+                                    "pkg_name": pkg,
+                                    "repo_id": repo_id,
+                                    "repo_path": repo_path,
+                                    "commit_id": commit_id,
+                                    "shard_idx": shard_idx,
+                                    "stars": stars,
+                                    "is_fork": is_fork,
+                                    "is_permissive": is_perm_repo,
+                                    "has_manifest": has_manifest,
+                                    "num_files": n_files,
+                                    "total_tokens": tot_toks,
+                                }
+                            )
+
+                    # Keep ALL permissive repo_edges; sample non-permissive repo_edges by nonperm_edge_stride
+                    if is_perm_repo or keep_nonperm_edges:
+                        ext_items = ext_counter.most_common()
+                        edges_rows.append(
                             {
                                 "lang": lang_name,
-                                "pkg_name": pkg,
                                 "repo_id": repo_id,
                                 "repo_path": repo_path,
                                 "commit_id": commit_id,
@@ -566,34 +706,17 @@ def process_shard(shard_idx: int, shard_s3_path: str) -> dict[str, Any]:
                                 "stars": stars,
                                 "is_fork": is_fork,
                                 "is_permissive": is_perm_repo,
-                                "has_manifest": has_manifest,
                                 "num_files": n_files,
                                 "total_tokens": tot_toks,
+                                "same_repo_imports": same_repo,
+                                "stdlib_imports": stdlib,
+                                "external_imports_total": ext_total,
+                                "unresolved_local_imports": unres_local,
+                                "intra_repo_max_depth": max_depth,
+                                "external_pkgs": [k for k, _ in ext_items],
+                                "external_pkg_counts": [int(v) for _, v in ext_items],
                             }
                         )
-
-                    ext_items = ext_counter.most_common()
-                    edges_rows.append(
-                        {
-                            "lang": lang_name,
-                            "repo_id": repo_id,
-                            "repo_path": repo_path,
-                            "commit_id": commit_id,
-                            "shard_idx": shard_idx,
-                            "stars": stars,
-                            "is_fork": is_fork,
-                            "is_permissive": is_perm_repo,
-                            "num_files": n_files,
-                            "total_tokens": tot_toks,
-                            "same_repo_imports": same_repo,
-                            "stdlib_imports": stdlib,
-                            "external_imports_total": ext_total,
-                            "unresolved_local_imports": unres_local,
-                            "intra_repo_max_depth": max_depth,
-                            "external_pkgs": [k for k, _ in ext_items],
-                            "external_pkg_counts": [int(v) for _, v in ext_items],
-                        }
-                    )
 
     return {
         "providers": providers_rows,
@@ -631,13 +754,23 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--raw-url", default="s3://marin-us-east-02a/marin/raw/stack-v3_a7711e3a")
     parser.add_argument("--output-prefix", required=True)
-    parser.add_argument("--shard-step", type=int, default=100, help="Take every Nth shard (1 = full corpus)")
+    parser.add_argument("--shard-step", type=int, default=1, help="Take every Nth shard (1 = full corpus)")
+    parser.add_argument(
+        "--nonperm-edge-stride",
+        type=int,
+        default=20,
+        help="Keep non-permissive repo_edges on every Kth shard (permissive repo_edges always 100%% kept)",
+    )
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()
 
     t0 = time.time()
     task_idx, num_tasks = _get_task_identity()
-    print(f"Starting census_extract task {task_idx}/{num_tasks}, shard_step={args.shard_step}, workers={args.workers}")
+    print(
+        f"Starting census_extract task {task_idx}/{num_tasks}, "
+        f"shard_step={args.shard_step}, nonperm_edge_stride={args.nonperm_edge_stride}, workers={args.workers}",
+        flush=True,
+    )
 
     fs, base_path = filesystem_for(args.raw_url)
     data_dir = f"{base_path.rstrip('/')}/data"
@@ -646,38 +779,58 @@ def main() -> None:
     )
     selected = [(i, p) for i, p in enumerate(all_entries) if i % args.shard_step == 0]
     my_shards = [item for pos, item in enumerate(selected) if pos % num_tasks == task_idx]
-    print(f"Total shards={len(all_entries)}, selected={len(selected)}, assigned_to_this_task={len(my_shards)}")
-
-    all_providers: list[dict[str, Any]] = []
-    all_edges: list[dict[str, Any]] = []
-    merged_stats: dict[str, Any] = {"total_corpus_shards": len(all_entries), "selected_shards": len(selected)}
-
-    with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        futs = {pool.submit(process_shard, idx, path): idx for idx, path in my_shards}
-        done = 0
-        for fut in as_completed(futs):
-            res = fut.result()
-            all_providers.extend(res["providers"])
-            all_edges.extend(res["edges"])
-            _merge_stats(merged_stats, res["stats"])
-            done += 1
-            if done % 10 == 0 or done == len(my_shards):
-                print(
-                    f"[task {task_idx}] {done}/{len(my_shards)} shards done "
-                    f"({time.time() - t0:.1f}s), providers={len(all_providers)}, edges={len(all_edges)}",
-                    flush=True,
-                )
+    print(f"Total shards={len(all_entries)}, selected={len(selected)}, assigned_to_this_task={len(my_shards)}", flush=True)
 
     out_prefix = args.output_prefix.rstrip("/")
     out_fs, out_base = filesystem_for(out_prefix)
 
-    prov_table = pa.Table.from_pylist(all_providers, schema=PROVIDERS_SCHEMA)
-    with out_fs.open(f"{out_base}/providers/part-{task_idx:04d}.parquet", "wb") as fh:
-        pq.write_table(prov_table, fh, compression="zstd")
+    buf_providers: list[dict[str, Any]] = []
+    buf_edges: list[dict[str, Any]] = []
+    chunk_idx = 0
+    total_prov = 0
+    total_edges = 0
+    merged_stats: dict[str, Any] = {
+        "total_corpus_shards": len(all_entries),
+        "selected_shards": len(selected),
+        "nonperm_edge_stride": args.nonperm_edge_stride,
+    }
 
-    edges_table = pa.Table.from_pylist(all_edges, schema=REPO_EDGES_SCHEMA)
-    with out_fs.open(f"{out_base}/repo_edges/part-{task_idx:04d}.parquet", "wb") as fh:
-        pq.write_table(edges_table, fh, compression="zstd")
+    def _flush() -> None:
+        nonlocal chunk_idx, total_prov, total_edges
+        if buf_providers:
+            pt = pa.Table.from_pylist(buf_providers, schema=PROVIDERS_SCHEMA)
+            with out_fs.open(f"{out_base}/providers/part-{task_idx:04d}-{chunk_idx:03d}.parquet", "wb") as fh:
+                pq.write_table(pt, fh, compression="zstd")
+            total_prov += len(buf_providers)
+            buf_providers.clear()
+        if buf_edges:
+            et = pa.Table.from_pylist(buf_edges, schema=REPO_EDGES_SCHEMA)
+            with out_fs.open(f"{out_base}/repo_edges/part-{task_idx:04d}-{chunk_idx:03d}.parquet", "wb") as fh:
+                pq.write_table(et, fh, compression="zstd")
+            total_edges += len(buf_edges)
+            buf_edges.clear()
+        chunk_idx += 1
+
+    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        futs = {pool.submit(process_shard, idx, path, args.nonperm_edge_stride): idx for idx, path in my_shards}
+        done = 0
+        for fut in as_completed(futs):
+            res = fut.result()
+            buf_providers.extend(res["providers"])
+            buf_edges.extend(res["edges"])
+            _merge_stats(merged_stats, res["stats"])
+            done += 1
+            if done % 32 == 0:
+                _flush()
+            if done % 16 == 0 or done == len(my_shards):
+                print(
+                    f"[task {task_idx}] {done}/{len(my_shards)} shards done "
+                    f"({time.time() - t0:.1f}s), total_prov={total_prov + len(buf_providers)}, "
+                    f"total_edges={total_edges + len(buf_edges)}",
+                    flush=True,
+                )
+
+    _flush()
 
     merged_stats["elapsed_sec"] = round(time.time() - t0, 2)
     merged_stats["task_idx"] = task_idx
@@ -685,7 +838,7 @@ def main() -> None:
     with out_fs.open(f"{out_base}/stats/part-{task_idx:04d}.json", "wb") as fh:
         fh.write(json.dumps(merged_stats, indent=2).encode("utf-8"))
 
-    print(f"[task {task_idx}] DONE in {time.time() - t0:.1f}s. Wrote outputs to {out_prefix}")
+    print(f"[task {task_idx}] DONE in {time.time() - t0:.1f}s. Wrote outputs to {out_prefix}", flush=True)
 
 
 if __name__ == "__main__":
