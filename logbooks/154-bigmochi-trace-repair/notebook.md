@@ -118,3 +118,9 @@ The SWE-rebench and TaskForge continuation requests now use the recorded convers
 Independent review of the rebuilt Block 2 passed 99 of 100, including all 39 sandbox traces. The one failure was a repeated IFEval keyword with verbal counts after the answer. The release gates exclude that pattern and the known defective row. They prefer screened reserves from the same text family, then use other screened text if that family has too few rows. The archive excludes credential-shaped matches. When the remaining screened text cannot fill the block, the release draws from screened CalibForge reserves. It verifies all 1,000 distinct rows again before upload.
 
 The matched harness-only pilot accepted one of eight SWE-rebench tasks. Independent review passed the accepted trace. Seven tasks triggered the probing guard, and none triggered the quote screen. The remaining SWE-rebench and TaskForge retries use that harness on the existing pool. Campaign collection includes the new checkpoints and waits for them before finalizing a partial last block.
+
+## December 19 — Harness-only retry results
+
+The SWE-rebench shards accepted two of 173 candidates. Probing rejected at least one generated sample on 170 candidates and was the terminal cause on 155. No candidate hit the quote screen. The TaskForge shards accepted 46 of 64. Probing affected 23 candidates and was the terminal cause on eight. Two candidates had intermediate quote rejections, with none terminal.
+
+The 100-trace review includes all 48 new accepted repairs. It fills the remaining places from unreleased screened families and checks exact kept token IDs against the original attempts. Follow-up planning preserves the prior shard assignments and skips candidates with a saved harness-only disposition.
