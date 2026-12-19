@@ -91,7 +91,9 @@ def _client(name: str, base_url: str, message_timeout_s: float = 900.0):
     raise ValueError(f"unknown environment {name}")
 
 
-async def _calendar_rollout(chat: ChatModel, base_url: str, episodes: int, scenario: dict) -> list[dict]:
+async def _calendar_rollout(
+    chat: ChatModel, base_url: str, episodes: int, scenario: dict, max_turns: int = 8
+) -> list[dict]:
     """Drive the calendar scenario and score its SQL verifiers after each episode."""
 
     from calendar_env import CalendarEnv
@@ -117,7 +119,7 @@ async def _calendar_rollout(chat: ChatModel, base_url: str, episodes: int, scena
         ]
         events = []
         rewards = []
-        for turn in range(20):
+        for turn in range(max_turns):
             assistant = await chat.complete(messages, schemas, max_tokens=4096)
             messages.append(assistant)
             events.append({"turn": turn, "assistant": assistant})
@@ -587,7 +589,7 @@ async def _run(
     chat = ChatModel(base_url=model_url, model=model, reasoning_effort=reasoning_effort)
     if env_name == "calendar_env":
         scenario = json.loads((Path(__file__).parent / "calendar_scenario.json").read_text())
-        records = await _calendar_rollout(chat, env_url, episodes, scenario)
+        records = await _calendar_rollout(chat, env_url, episodes, scenario, max_turns=max_turns or 8)
     elif env_name == "sql_optim_env":
         records = await _sql_optim_rollout(chat, env_url, episodes, seed=seed, max_tokens=max_tokens)
     elif env_name == "kernrl":
