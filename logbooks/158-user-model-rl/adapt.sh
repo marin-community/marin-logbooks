@@ -12,6 +12,8 @@ work=$(mktemp -d)
 uv run python "$dir/clarification_data.py" --pilot "${1:?provide a pilot directory}" --output "$work/examples.gz"
 sha256sum "$work/examples.gz"
 cp "$dir/train_userlm.py" "$work/"
+mkdir "$work/config"
+cp config/coreweave.yaml config/marin.yaml "$work/config/"
 root=$PWD
 cd "$work"
 env -u HF_TOKEN -u WANDB_API_KEY uv run --project "$root" iris --config "$root/lib/iris/config/marin.yaml" job run \
