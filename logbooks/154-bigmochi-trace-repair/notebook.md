@@ -112,3 +112,9 @@ The fresh sample sent for review contains 100 traces, including all 14 surviving
 The rebuilt Block 2 sample passed 90 of 100. Eight of the 14 SWE-rebench traces and one of the two TaskForge traces included meta-commentary about the workspace instructions. One IFEval answer used a numbered keyword list as padding. All 43 sampled sandbox traces passed the shell-probing check.
 
 The SWE-rebench and TaskForge continuation requests now use the recorded conversation without added workspace or secrecy prose. The harness denies prohibited commands before execution and returns a normal shell error. Repeated denials stop the candidate, and any denied probe excludes the trace from acceptance. The acceptance screen also checks for meta-commentary about hidden instructions and for numbered keyword lists in IFEval. The same eight SWE-rebench tasks run on the existing 1214 endpoint. Wider deployment waits for the independent pilot review. Block 2 remains held for a fresh review.
+
+## December 18 — Block 2 release and harness-only retries
+
+Independent review of the rebuilt Block 2 passed 99 of 100, including all 39 sandbox traces. The one failure was a repeated IFEval keyword with verbal counts after the answer. The release gates exclude that pattern and the known defective row. They fill the vacated places from screened IFEval reserves, preserve reviewed sandbox membership, and verify the 1,000 distinct rows again during private archive export.
+
+The matched harness-only pilot accepted one of eight SWE-rebench tasks. Independent review passed the accepted trace. Seven tasks triggered the probing guard, and none triggered the quote screen. The remaining SWE-rebench and TaskForge retries use that harness on the existing pool. Campaign collection includes the new checkpoints and waits for them before finalizing a partial last block.
