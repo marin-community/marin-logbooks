@@ -115,6 +115,6 @@ The SWE-rebench and TaskForge continuation requests now use the recorded convers
 
 ## December 18 — Block 2 release and harness-only retries
 
-Independent review of the rebuilt Block 2 passed 99 of 100, including all 39 sandbox traces. The one failure was a repeated IFEval keyword with verbal counts after the answer. The release gates exclude that pattern and the known defective row. They fill IFEval places with screened IFEval reserves. The archive excludes credential-shaped matches and fills any vacated sandbox places with screened text. It verifies all 1,000 distinct rows again before upload.
+Independent review of the rebuilt Block 2 passed 99 of 100, including all 39 sandbox traces. The one failure was a repeated IFEval keyword with verbal counts after the answer. The release gates exclude that pattern and the known defective row. They prefer screened reserves from the same text family, then use other screened text if that family has too few rows. The archive excludes credential-shaped matches and fills vacated sandbox places with screened text. It verifies all 1,000 distinct rows again before upload.
 
 The matched harness-only pilot accepted one of eight SWE-rebench tasks. Independent review passed the accepted trace. Seven tasks triggered the probing guard, and none triggered the quote screen. The remaining SWE-rebench and TaskForge retries use that harness on the existing pool. Campaign collection includes the new checkpoints and waits for them before finalizing a partial last block.
