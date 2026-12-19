@@ -369,3 +369,27 @@ uv run --no-project --no-cache --offline --python "$VIRTUAL_ENV/bin/python" pyth
 ```
 
 Of 50,358 packaged PRs, 25 share base image digest `sha256:848569ed10df7a7e924bfb700cec2dfede6660adafb07cad60ad4be2283e27ab` (20 Lua, five R). Count the `image` and `recipe` fields in each `packages/<position>.zip` archive’s `converted.json` for positions 3 onward. None of those 25 had a result in a completed block. The failed probe narrows the problem beyond the repository setup. It does not establish the cause or prove all 25 fail. [#13595](https://github.com/marin-community/marin/issues/13595) reported a similar symptom at offline startup. [#13547](https://github.com/marin-community/marin/pull/13547) retries that startup case, while [post-setup cutoffs still fail closed](https://github.com/marin-community/marin/blob/71f8cf60b8ff82c76f44f220afc9af446ac6f5f8/lib/shellbox/src/shellbox/backends/daytona/machine.py#L977-L989).
+
+### December 19, 2026 · Resumed after checking the other four images
+
+We kept **25 PRs unresolved** because they share the base image that retained network access. The original failed reference for [plenary.nvim#347](https://github.com/nvim-lua/plenary.nvim/pull/347) keeps its receipt and cost. The [image filter](https://github.com/marin-community/marin-logbooks/blob/205d61b0e1c82c7789ecb25abd4cdbec646a879f/logbooks/12757-swe-rebench-v2-prs/preflight/queue_plan.py#L28-L57) skips the other 24 before dispatch. This accounts for 20 Lua and five R PRs across the 50,358 packaged rows. The 24 unstarted tasks have no grades. Their unresolved status is a precaution. They remain in the yield denominator as their blocks are processed.
+
+We scanned the `converted.json` members of all 106 queued packages, then opened one fresh Daytona Data sandbox for each remaining digest. Each used its pinned TaskCompendium build context and ran only connectivity checks. The standard probe had to reach a public TCP endpoint before the cutoff. Shellbox then had to verify the cutoff, and a second probe had to report `CLOSED`. We checked deletion by ID and confirmed an empty run inventory before continuing.
+
+| Runtime family | Base image SHA-256 prefix | Packaged PRs | Before cutoff | After cutoff | Deleted |
+| --- | --- | ---: | --- | --- | --- |
+| Python | `1f112d4b64` | 15,874 | OPEN | CLOSED | Yes |
+| Java, Clojure, Kotlin | `85282cf21e` | 3,230 | OPEN | CLOSED | Yes |
+| Node.js | `892470b7c8` | 11,219 | OPEN | CLOSED | Yes |
+| Go | `8c9be5b316` | 20,010 | OPEN | CLOSED | Yes |
+
+The [initial check](https://github.com/marin-community/marin-logbooks/blob/ae3fabd2fe6acaaea63becb7405658c32fd1becf/logbooks/12757-swe-rebench-v2-prs/preflight/check_cutoff.py#L108-L166) paused when deletion of the Python sandbox was not immediately verifiable. We confirmed its absence, [reused that observation and allowed time for deletion checks](https://github.com/marin-community/marin-logbooks/blob/205d61b0e1c82c7789ecb25abd4cdbec646a879f/logbooks/12757-swe-rebench-v2-prs/preflight/check_cutoff.py#L105-L178). The four checks debited 117.394 sandbox-seconds, including margins and the wait to confirm cleanup. Including the earlier failed probe’s full reservation brings the separate diagnostic ledger to 2,222.394 seconds within the 48-hour setup allowance. Each new task sandbox still has to pass its own cutoff. One successful probe per image cannot guarantee future isolation or identify the cause of the original failure.
+
+Use the December 18 environment and queue, the [published controller](https://github.com/marin-community/marin-logbooks/tree/205d61b0e1c82c7789ecb25abd4cdbec646a879f/logbooks/12757-swe-rebench-v2-prs/preflight), and the original checkpoint at block 5792. The diagnostic is a one-time operation on a stopped queue. It writes the 25 keys to `cutoff-checks/holds.json` and records `recovery.json` only after [all four results validate](https://github.com/marin-community/marin-logbooks/blob/205d61b0e1c82c7789ecb25abd4cdbec646a879f/logbooks/12757-swe-rebench-v2-prs/preflight/queue_plan.py#L41-L46). The [dispatcher](https://github.com/marin-community/marin-logbooks/blob/205d61b0e1c82c7789ecb25abd4cdbec646a879f/logbooks/12757-swe-rebench-v2-prs/preflight/queue_controls.py#L103-L125) rechecks that evidence on each new block.
+
+```bash
+uv run --no-project --no-cache --offline --python "$VIRTUAL_ENV/bin/python" python -B "$LOG/check_cutoff.py" verify
+uv run --no-project --no-cache --offline --python "$VIRTUAL_ENV/bin/python" python -B "$LOG/queue_run.py" run
+```
+
+At 22:16:46 UTC we restarted the same service. Controller session `1797718611569274911` recovered all 508 prior control receipts in the interrupted block, including 325 completed PR decisions and 91 qualifiers. By 22:17:49 UTC, 24 workers were active and four new controls had returned grades. The first was the unchanged checkout of [tornadoweb/tornado#1689](https://github.com/tornadoweb/tornado/pull/1689), which earned zero. One more PR had qualified. All 508 receipt checksums matched the saved checkpoint. No new attempt repeated an old PR and control pair or used a held image. The original deadline and budget are unchanged.
