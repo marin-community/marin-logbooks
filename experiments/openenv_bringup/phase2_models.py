@@ -252,10 +252,6 @@ def main() -> None:
     endpoint = args.endpoint or f"/serve/{spec.name}-phase2"
     name = args.name or f"{spec.name}-phase2"
     service = _service(spec, args.instances, endpoint, args.host_memory)
-    if args.broker:
-        from marin.inference.config import BrokerConfig
-
-        service = replace(service, broker=BrokerConfig())
     summary = {
         "model": spec.name,
         "api_model": spec.api_model,
