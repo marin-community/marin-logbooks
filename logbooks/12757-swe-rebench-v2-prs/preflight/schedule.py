@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 
 from common import CONCURRENCY, CONTROL_SECONDS, RESERVE, read, save
 from decision import NEXT, QUALIFIED
-from queue_plan import check_probes
+from queue_plan import CHECKOUT_RECEIPT_SHA, check_probes
 
 MAX_RETRIES = 2
 FATAL = {"isolation_error", "cleanup_uncertain", "controller_error"}
@@ -38,9 +38,14 @@ def effective_receipt(path):
     if rec["status"] == "isolation_error" and quarantine.exists():
         # Only replay can acknowledge a particular ungraded failure. New failures always stop dispatch.
         proof = read(quarantine)
-        assert rec["phase"] == "open" and not rec["cutoff"] and "reward" not in rec
+        assert "reward" not in rec
         assert proof["receipt_sha"] == hashlib.sha256(path.read_bytes()).hexdigest()
         assert proof["at"] > rec["finished"]
+        if rec["phase"] == "checkout":
+            assert proof["receipt_sha"] == CHECKOUT_RECEIPT_SHA and rec["cutoff"]
+            assert proof["inventory_empty"] and proof["absent"] == rec["sandbox"]
+            return {**rec, "status": "unverified_checkout"}
+        assert rec["phase"] == "open" and not rec["cutoff"]
         check_probes(proof)
         return {**rec, "status": "quarantined_isolation_error"}
     proof = path.with_name("deletion.json")

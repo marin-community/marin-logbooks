@@ -111,6 +111,22 @@ def run():
         assert next(s.pending(now))[0] == "1"
         finish(s, "isolation_error")
         assert s.stop == new("isolation").stop == "isolation_error" and not reserve(s)
+        s = new("checkout")
+        _, _, out, _, r = reserve(s)
+        r.update(status="isolation_error", phase="checkout", cutoff=True, sandbox="other", seconds=10, finished=now + 10)
+        save(out / "receipt.json", r)
+        assert new("checkout").stop == "isolation_error"
+        # A new failure cannot be acknowledged even with valid cleanup evidence for that sandbox.
+        save(
+            out / "quarantine.json",
+            dict(receipt_sha=digest(out / "receipt.json"), at=now + 20, absent="other", inventory_empty=True),
+        )
+        try:
+            new("checkout")
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("Unrelated checkout failure was skipped")
         cohort = {key: dict(image=HELD_IMAGE) for key in (FAILED_KEY, "unstarted")}
         cohort["safe"] = dict(image=probes[0]["image"])
         holds = []

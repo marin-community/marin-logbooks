@@ -217,6 +217,7 @@ async def execute(row, control, out, ref, rec, *, label=LABEL, tool_check=TOOL_C
                 rec.update(sandbox=machine.sandbox.id, cutoff=True, setup_elapsed=round(clock() - started, 3))
                 save(out / "opened.json", rec)
                 probe = await cmd(machine, GIT_CHECK, tm.environment.execution_user)
+                rec.update(checkout_exit=probe.exit_code, checkout_reason=probe.reason.value)
                 lines = probe.stdout.decode(errors="replace").splitlines()
                 if probe.exit_code != 0 or len(lines) != 2 or lines[0] != row["base"] or int(lines[1]) < 1:
                     raise ValueError("base or ancestry mismatch")

@@ -24,6 +24,7 @@ UNRESOLVED = UNCERTAIN | {
     "cleanup_uncertain",
     "isolation_error",
     "quarantined_isolation_error",
+    "unverified_checkout",
     "image_unavailable",
 }
 BLOCKED = re.compile(

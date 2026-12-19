@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Hold the affected image and independently check each remaining image before resuming."""
+"""Verify the four remaining images and record the two reviewed holds on this queue."""
 
 import argparse
 import asyncio
@@ -14,6 +14,7 @@ import zipfile
 import native
 from common import CONTROL_SECONDS, RESERVE, ROOT, read, save
 from queue_plan import (
+    CHECKOUT_RECEIPT_SHA,
     FAILED_KEY,
     HELD_IMAGE,
     LABEL,
@@ -40,6 +41,7 @@ from taskcompendium.pipeline.controls import control_machine_spec
 
 BLOCK = ROOT / "blocks" / str(RECOVERY_BLOCK)
 ATTEMPT = BLOCK / "attempts/1e41e2f707aac2bb/reference-1"
+CHECKOUT = BLOCK / "attempts/1e536cd055596f3c/reference-1"
 CHECKS = ROOT / "cutoff-checks"
 
 
@@ -61,7 +63,7 @@ def image_holds():
     return held
 
 
-def inspect():
+def replay():
     limits(ROOT)
     assert read(ROOT / "status.json")["next_position"] == int(BLOCK.name)
     progress = read(BLOCK / "progress.json")
@@ -76,17 +78,45 @@ def inspect():
     assert len(starts) == progress["attempts"] and all(p.with_name("receipt.json").is_file() for p in starts)
     schedule = Schedule(BLOCK, rows, admit(BLOCK), 0)
     schedule.recover()
-    replay = schedule.status()
+    replayed = schedule.status()
     for key in ("attempts", "finished", "charged_hours", "cleanup_buffer_hours", "qualified"):
-        assert replay[key] == progress[key]
+        assert replayed[key] == progress[key]
+    assert all(rows[key]["image"] in REMAINING_IMAGES for key, _, _ in schedule.pending(time.time()))
+    return rows, schedule
+
+
+async def hold_checkout():
+    # Only acknowledge this saved reference attempt. Do not create a sandbox or retry the task.
+    rows, schedule = replay()
+    path = CHECKOUT / "receipt.json"
+    assert digest(path) == CHECKOUT_RECEIPT_SHA
+    failure = read(path)
+    key = failure["key"]
+    assert key == "mila-udem__fuel-156" and rows[key]["image"] in REMAINING_IMAGES
+    assert failure["phase"] == "checkout" and failure["cutoff"] and "reward" not in failure
+    assert schedule.done[FAILED_KEY] == "quarantined_isolation_error"
+    assert schedule.done[key] == schedule.stop == "isolation_error"
+    assert schedule.status()["outcomes"]["isolation_error"] == 1
+    check_probes(read(CHECKS / "recovery.json"))
+    assert await native.absent(failure["sandbox"]) and not await native.live(LABEL)
+    proof = dict(receipt_sha=CHECKOUT_RECEIPT_SHA, at=time.time(), absent=failure["sandbox"], inventory_empty=True)
+    save(CHECKOUT / "quarantine.json", proof)
+    _, recovered = replay()
+    assert not recovered.stop and recovered.done[key] == "unverified_checkout"
+    assert recovered.done == {**schedule.done, key: "unverified_checkout"}
+    assert key not in {task for task, _, _ in recovered.pending(time.time())}
+    print("Replayed", len(recovered.results), "controls. Confirmed deletion, empty inventory and one checkout hold.")
+
+
+def inspect():
+    rows, schedule = replay()
     assert sum(r["status"] in {"isolation_error", "quarantined_isolation_error"} for r in schedule.results) == 1
-    assert receipt["key"] not in {key for key, _, _ in schedule.pending(time.time())}
+    assert FAILED_KEY not in {key for key, _, _ in schedule.pending(time.time())}
     if (ATTEMPT / "quarantine.json").exists():
-        assert not schedule.stop and schedule.done[receipt["key"]] == "quarantined_isolation_error"
+        assert not schedule.stop and schedule.done[FAILED_KEY] == "quarantined_isolation_error"
     else:
         assert schedule.stop == "isolation_error"
-    print("Replayed", replay["attempts"], "controls.", receipt["key"], schedule.done[receipt["key"]], flush=True)
-    assert all(rows[key]["image"] in REMAINING_IMAGES for key, _, _ in schedule.pending(time.time()))
+    print("Replayed", len(schedule.results), "controls.", FAILED_KEY, schedule.done[FAILED_KEY], flush=True)
     specs = {}
     package = ROOT / "packages" / f"{RECOVERY_BLOCK}.zip"
     assert digest(package) == read(BLOCK / "limits.json")["sha"]
@@ -180,9 +210,13 @@ async def verify(specs):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("inspect", "verify"))
+    parser.add_argument("action", choices=("inspect", "verify", "hold-checkout"))
+    action = parser.parse_args().action
     with (ROOT / "job.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        requests = inspect()
-        if parser.parse_args().action == "verify":
-            asyncio.run(verify(requests))
+        if action == "hold-checkout":
+            asyncio.run(hold_checkout())
+        else:
+            requests = inspect()
+            if action == "verify":
+                asyncio.run(verify(requests))
