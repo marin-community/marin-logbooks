@@ -94,6 +94,15 @@ def _get_task_identity() -> tuple[int, int]:
     return 0, max(1, num_tasks)
 
 
+def _iter_safe_batches(pf: pq.ParquetFile, columns: list[str], batch_size: int = 64):
+    """Yield RecordBatches row-group by row-group, skipping any pathological >2GiB nested row group."""
+    for rg_idx in range(pf.num_row_groups):
+        try:
+            yield from pf.iter_batches(batch_size=batch_size, row_groups=[rg_idx], columns=columns)
+        except pa.ArrowNotImplementedError:
+            continue
+
+
 def _detect_repo_languages(files: list[dict[str, Any]]) -> set[str]:
     found: set[str] = set()
     for f in files:
@@ -243,9 +252,8 @@ def main() -> None:
         shards_scanned += 1
         with raw_fs.open(shard_path, "rb") as fh:
             pf = pq.ParquetFile(fh)
-            for batch in pf.iter_batches(
-                batch_size=256,
-                columns=["repo_id", "repo_path", "commit_id", "github_metadata", "files"],
+            for batch in _iter_safe_batches(
+                pf, ["repo_id", "repo_path", "commit_id", "github_metadata", "files"], batch_size=64
             ):
                 if _total_emitted_tokens() >= args.target_tokens_per_replica:
                     break

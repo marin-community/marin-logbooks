@@ -61,61 +61,72 @@ def _extract_shard_worker(shard_path: str, wanted_pairs: list[tuple[int, str]]) 
     out: list[dict[str, Any]] = []
     with local_fs.open(shard_path, "rb") as fh:
         pf = pq.ParquetFile(fh)
-        for batch in pf.iter_batches(batch_size=512, columns=["repo_id", "repo_path", "commit_id", "files"]):
-            mask = pc.is_in(batch.column("repo_id"), value_set=wanted_arr)
-            if not pc.any(mask).as_py():
+        for rg_idx in range(pf.num_row_groups):
+            try:
+                batches = list(
+                    pf.iter_batches(
+                        batch_size=64,
+                        row_groups=[rg_idx],
+                        columns=["repo_id", "repo_path", "commit_id", "files"],
+                    )
+                )
+            except pa.ArrowNotImplementedError:
                 continue
-            for row in batch.filter(mask).to_pylist():
-                rid = int(row.get("repo_id") or 0)
-                rpath = str(row.get("repo_path") or "")
-                cid = str(row.get("commit_id") or "")
-                if not cid:
+            for batch in batches:
+                mask = pc.is_in(batch.column("repo_id"), value_set=wanted_arr)
+                if not pc.any(mask).as_py():
                     continue
-                seen: dict[tuple[str, str], dict[str, Any]] = {}
-                for f in row.get("files") or []:
-                    seen.setdefault((f.get("file_path") or "", f.get("content_id") or ""), f)
-                dedup = list(seen.values())
+                for row in batch.filter(mask).to_pylist():
+                    rid = int(row.get("repo_id") or 0)
+                    rpath = str(row.get("repo_path") or "")
+                    cid = str(row.get("commit_id") or "")
+                    if not cid:
+                        continue
+                    seen: dict[tuple[str, str], dict[str, Any]] = {}
+                    for f in row.get("files") or []:
+                        seen.setdefault((f.get("file_path") or "", f.get("content_id") or ""), f)
+                    dedup = list(seen.values())
 
-                for lang in wanted_by_rid.get(rid, ()):
-                    kept_files: list[dict[str, Any]] = []
-                    for f in dedup:
-                        fp = f.get("file_path") or ""
-                        if bool(f.get("is_vendor")):
-                            continue
-                        is_manifest = (
-                            (lang == "Go" and (fp == "go.mod" or fp.endswith("/go.mod")))
-                            or (lang == "Rust" and fp.endswith("Cargo.toml"))
-                        )
-                        if not is_manifest and not _matches_language_ext(fp, lang):
-                            continue
-                        allowed, _ = classify_file_license(f, policy=LicensePolicy.STACK_V3_PRETRAINING)
-                        if not allowed:
-                            continue
-                        content = f.get("content") or ""
-                        if not content.strip() or len(content) > MAX_HOT_FILE_BYTES:
-                            continue
-                        kept_files.append(
-                            {
-                                "file_path": fp,
-                                "content_id": str(f.get("content_id") or ""),
-                                "content": content,
-                                "license_type": str(f.get("license_type") or ""),
-                                "detected_licenses": list(f.get("detected_licenses") or []),
-                                "is_vendor": False,
-                            }
-                        )
-                        if len(kept_files) >= MAX_HOT_REPO_FILES:
-                            break
-                    if kept_files:
-                        out.append(
-                            {
-                                "lang": lang,
-                                "repo_id": rid,
-                                "repo_path": rpath,
-                                "commit_id": cid,
-                                "files": kept_files,
-                            }
-                        )
+                    for lang in wanted_by_rid.get(rid, ()):
+                        kept_files: list[dict[str, Any]] = []
+                        for f in dedup:
+                            fp = f.get("file_path") or ""
+                            if bool(f.get("is_vendor")):
+                                continue
+                            is_manifest = (
+                                (lang == "Go" and (fp == "go.mod" or fp.endswith("/go.mod")))
+                                or (lang == "Rust" and fp.endswith("Cargo.toml"))
+                            )
+                            if not is_manifest and not _matches_language_ext(fp, lang):
+                                continue
+                            allowed, _ = classify_file_license(f, policy=LicensePolicy.STACK_V3_PRETRAINING)
+                            if not allowed:
+                                continue
+                            content = f.get("content") or ""
+                            if not content.strip() or len(content) > MAX_HOT_FILE_BYTES:
+                                continue
+                            kept_files.append(
+                                {
+                                    "file_path": fp,
+                                    "content_id": str(f.get("content_id") or ""),
+                                    "content": content,
+                                    "license_type": str(f.get("license_type") or ""),
+                                    "detected_licenses": list(f.get("detected_licenses") or []),
+                                    "is_vendor": False,
+                                }
+                            )
+                            if len(kept_files) >= MAX_HOT_REPO_FILES:
+                                break
+                        if kept_files:
+                            out.append(
+                                {
+                                    "lang": lang,
+                                    "repo_id": rid,
+                                    "repo_path": rpath,
+                                    "commit_id": cid,
+                                    "files": kept_files,
+                                }
+                            )
     return out
 
 
