@@ -77,17 +77,26 @@ from experiments.post_training.task_curation.datasets.lean.eval_overlap import (
 )
 from experiments.post_training.task_curation.datasets.lean.goedel_prover_v3 import (
     EVAL_OVERLAP as GOEDEL_EVAL_OVERLAP,
+)
+from experiments.post_training.task_curation.datasets.lean.goedel_prover_v3 import (
     REPO as GOEDEL_REPO,
+)
+from experiments.post_training.task_curation.datasets.lean.goedel_prover_v3 import (
     REVISION as GOEDEL_REVISION,
+)
+from experiments.post_training.task_curation.datasets.lean.goedel_prover_v3 import (
     _extract_main_lean as _extract_goedel_main_lean,
+)
+from experiments.post_training.task_curation.datasets.lean.goedel_prover_v3 import (
     _is_initial_segment as _is_goedel_initial_segment,
+)
+from experiments.post_training.task_curation.datasets.lean.goedel_prover_v3 import (
     protected_target as goedel_protected_target,
 )
 from experiments.post_training.task_curation.datasets.lean.lean_grade import Contract, without_comments
 from experiments.post_training.task_curation.datasets.lean.proofs import (
     LEAN_GRADE,
     LEAN_GRADER_MEMORY_MB,
-    LEAN_GRADER_STORAGE_MB,
     LEAN_PROOF_CONTROLS,
     PROOFNET_VERIFIED_REVISION,
     REPEATED_EXERCISES,
@@ -518,7 +527,9 @@ def imo_lean_proof_bench(protocol: str) -> RlDataSource[EvaluationCorpusRecipe]:
     )
 
 
-COMPILER_CONVERSION_REVISION = "2-" + canonical_sha256({r.path: r.source.content_base64 for r in LEAN_WORKSPACE_GRADE})[:16]
+COMPILER_CONVERSION_REVISION = (
+    "2-" + canonical_sha256({r.path: r.source.content_base64 for r in LEAN_WORKSPACE_GRADE})[:16]
+)
 COMPILER_SOURCE_TAGS = ("eval", "lean", "theorem-proving", "agentic", "compiler", "benchmark", "license:apache-2.0")
 COMPILER_AGENT = AgentEpisode(
     harness=MiniSweAgent(command_timeout=120.0),
@@ -586,9 +597,7 @@ def convert_proofnet_compiler(row: RawRow, context: ConversionContext) -> TaskSp
     return task.model_copy(update={"tags": ("eval", "benchmark:ProofNet-Verified-compiler", *task.tags)})
 
 
-def convert_goedel_train_r2_compiler(row: RawRow, context: ConversionContext) -> TaskSpec | ImportRejection:
-    """Convert one segment-0 Goedel-Prover-V3 training row into a compiler-interactive task for Round 2 SFT sampling."""
-    data = row.data
+def _goedel_r2_contract(data: Mapping[str, Any]) -> Contract | ImportRejection:
     if data.get("key") in GOEDEL_EVAL_OVERLAP:
         return source_defect("eval_overlap", "Row overlaps with frozen Lean evaluation benchmarks")
     messages = data.get("messages")
@@ -601,7 +610,19 @@ def convert_goedel_train_r2_compiler(row: RawRow, context: ConversionContext) ->
     if extracted is None:
         return source_defect("missing_input", "Initial unmodified Main.lean not found in pre-edit tool outputs")
     prefix, formal_statement = extracted
-    contract = statement_contract(prefix, formal_statement, target)
+    return statement_contract(prefix, formal_statement, target)
+
+
+def is_kept_goedel_r2_row(data: Mapping[str, Any], context: ConversionContext | None = None) -> bool:
+    if not _is_goedel_initial_segment(data, context):
+        return False
+    return not isinstance(_goedel_r2_contract(data), ImportRejection)
+
+
+def convert_goedel_train_r2_compiler(row: RawRow, context: ConversionContext) -> TaskSpec | ImportRejection:
+    """Convert one segment-0 Goedel-Prover-V3 training row into a compiler-interactive task for Round 2 SFT sampling."""
+    data = row.data
+    contract = _goedel_r2_contract(data)
     if isinstance(contract, ImportRejection):
         return contract
     evidence = {
@@ -739,11 +760,11 @@ def goedel_train_r2_compiler(protocol: str) -> RlDataSource[EvaluationCorpusReci
                 GOEDEL_REVISION,
                 ("iter1/train.parquet", "iter2/train.parquet"),
                 SourceFormat.PARQUET,
-                select=_is_goedel_initial_segment,
+                select=is_kept_goedel_r2_row,
             ),
             convert=convert_goedel_train_r2_compiler,
             version=COMPILER_CONVERSION_REVISION,
-            intended_use=IntendedUse.TRAIN,
+            intended_use=IntendedUse.EVAL,
             controls=LEAN_PROOF_CONTROLS,
             grader=None,
         ),
