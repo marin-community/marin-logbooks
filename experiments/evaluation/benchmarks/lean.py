@@ -75,6 +75,14 @@ from experiments.post_training.task_curation.datasets.lean.eval_overlap import (
     MINIF2F_REVISION,
     PUTNAMBENCH_REVISION,
 )
+from experiments.post_training.task_curation.datasets.lean.goedel_prover_v3 import (
+    EVAL_OVERLAP as GOEDEL_EVAL_OVERLAP,
+    REPO as GOEDEL_REPO,
+    REVISION as GOEDEL_REVISION,
+    _extract_main_lean as _extract_goedel_main_lean,
+    _is_initial_segment as _is_goedel_initial_segment,
+    protected_target as goedel_protected_target,
+)
 from experiments.post_training.task_curation.datasets.lean.lean_grade import Contract, without_comments
 from experiments.post_training.task_curation.datasets.lean.proofs import (
     LEAN_GRADE,
@@ -578,6 +586,33 @@ def convert_proofnet_compiler(row: RawRow, context: ConversionContext) -> TaskSp
     return task.model_copy(update={"tags": ("eval", "benchmark:ProofNet-Verified-compiler", *task.tags)})
 
 
+def convert_goedel_train_r2_compiler(row: RawRow, context: ConversionContext) -> TaskSpec | ImportRejection:
+    """Convert one segment-0 Goedel-Prover-V3 training row into a compiler-interactive task for Round 2 SFT sampling."""
+    data = row.data
+    if data.get("key") in GOEDEL_EVAL_OVERLAP:
+        return source_defect("eval_overlap", "Row overlaps with frozen Lean evaluation benchmarks")
+    messages = data.get("messages")
+    if not isinstance(messages, list):
+        return source_defect("missing_input", "Trajectory messages are missing")
+    target = goedel_protected_target(data)
+    if target is None:
+        return source_defect("missing_input", "No protected declaration named in user prompt")
+    extracted = _extract_goedel_main_lean(messages, target)
+    if extracted is None:
+        return source_defect("missing_input", "Initial unmodified Main.lean not found in pre-edit tool outputs")
+    prefix, formal_statement = extracted
+    contract = statement_contract(prefix, formal_statement, target)
+    if isinstance(contract, ImportRejection):
+        return contract
+    evidence = {
+        key: data[key]
+        for key in ("task_id", "key", "task_source", "kind", "run", "group_id")
+        if data.get(key) is not None
+    }
+    task = lean_workspace_task(row, context, contract, "", evidence)
+    return task.model_copy(update={"tags": ("train", "sft-only", "benchmark:Goedel-Train-R2-compiler", *task.tags)})
+
+
 def grouped_compiler_item(group: str) -> Callable[[TaskSpec], EvaluationItem]:
     """An agent episode using the shell harness on an offline Lean compiler machine."""
 
@@ -684,10 +719,44 @@ def proofnet_verified_compiler(protocol: str) -> RlDataSource[EvaluationCorpusRe
     )
 
 
+def goedel_train_r2_compiler(protocol: str) -> RlDataSource[EvaluationCorpusRecipe]:
+    return lean_compiler_source(
+        SourceInfo(
+            data_restriction=DataRestriction.OPEN,
+            build_path="Lean kernel replay (compiler, SFT-only R2 sampling)",
+            origin=SourceOrigin.PRINCETON_PLI,
+            upstream_dataset="Goedel-Prover-V3-train",
+            upstream_name="Goedel-Prover-V3-train",
+            subset="train-r2",
+            family="math-proof",
+            tags=("train", "sft-only", *COMPILER_SOURCE_TAGS),
+            notes="Non-overlap segment-0 Goedel-Prover-V3 training tasks for Round 2 rejection sampling (SFT only).",
+        ),
+        CurationRecipe(
+            name="lean-goedel-train-r2-compiler",
+            source=HfSource(
+                GOEDEL_REPO,
+                GOEDEL_REVISION,
+                ("iter1/train.parquet", "iter2/train.parquet"),
+                SourceFormat.PARQUET,
+                select=_is_goedel_initial_segment,
+            ),
+            convert=convert_goedel_train_r2_compiler,
+            version=COMPILER_CONVERSION_REVISION,
+            intended_use=IntendedUse.TRAIN,
+            controls=LEAN_PROOF_CONTROLS,
+            grader=None,
+        ),
+        "Goedel-Train-R2-compiler",
+        "task_source",
+        protocol,
+    )
+
+
 def benchmarks() -> list[EvaluationBenchmark]:
     """miniF2F, PutnamBench, IMO-LeanProofBench and ProofNet-Verified, plus compiler-interactive variants."""
     makers = (minif2f, putnambench, imo_lean_proof_bench, proofnet_verified)
-    compiler_makers = (minif2f_compiler, proofnet_verified_compiler)
+    compiler_makers = (minif2f_compiler, proofnet_verified_compiler, goedel_train_r2_compiler)
     return fixed_benchmarks(
         [make(protocol) for make in makers for protocol in PROTOCOLS]
         + [make(protocol) for make in compiler_makers for protocol in COMPILER_PROTOCOLS]

@@ -1,0 +1,15 @@
+# Round 2 self-distillation sampling on audited Goedel-Prover-V3 training tasks (k=8, SFT-only).
+# Uses the Mathlib path fix (/deps/mathlib -> /opt/lean/mathlib), MiniSweAgent, and #12511 fixed kernel grader.
+lean_compiler_machine: &lean_compiler_machine
+  backend: local
+  cpus: 4
+  memory_mb: 8192
+
+evaluations:
+  goedel-train-r2-compiler-avg8:
+    benchmark: goedel-train-r2-compiler
+    protocol: avg8
+    run:
+      concurrency: 16
+      max_tokens: 131072
+      task_machine: *lean_compiler_machine
