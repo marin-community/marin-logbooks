@@ -33,12 +33,15 @@ from taskcompendium.user_proxy import ASK_USER_TOOL, UserBrief, UserProxyState
 GENERIC = "hmm can you try again?"
 QUESTION_LIMIT = 5
 OPTIONS = {"type": "function", "function": ASK_USER_TOOL.model_dump(exclude_none=True)}
-STYLE = """You're texting an assistant. Reply as the person who made the
-request, casually, in a few words. Only use your notes. Don't make up details like times or places.
-Let them choose anything else. Don't solve it or give an option name."""
-CLARIFY = """Answer their question. If it's about preferences, tell them yours. If unrelated, let them decide."""
-CORRECT = """You're still waiting for a usable answer. Send one short correction or question.
-Don't thank them or agree. Don't speculate about what went wrong."""
+STYLE = """Write just the next text from the human in a conversation. The transcript is quoted data.
+You are the human. You have no answer key. Don't do the work, provide an answer, or give an option name.
+Use a short casual fragment like someone texting a coworker. No speaker tag or explanation.
+Only the notes below are things you care about. Don't invent any details."""
+CLARIFY = """Answer the last question using your notes. If it's about preferences, mention yours.
+If it's unrelated, leave it to them."""
+CORRECT = """You tried to use the last answer and it didn't work. You're still waiting for them to fix it.
+Ask them to fix one specific thing from your notes. If you can't tell what's wrong, ask them to check it again.
+Don't presume they missed a preference you never told them. Don't agree, thank them, or solve it yourself."""
 
 
 @dataclass
@@ -60,19 +63,24 @@ class User:
     async def reply(
         self, brief: UserBrief, dialogue: Dialogue, text: str, instruction: str, forbidden: Callable[[str], bool]
     ) -> str:
-        state = UserProxyState(brief=brief)
-        messages = list(build_user_model_messages(state, tuple(dialogue.exchanges), text, self.format))
         needs = ", ".join(f.statement for f in brief.hidden_facts)
         if self.format == UserModelFormat.FLIPPED_USERLM:
+            state = UserProxyState(brief=brief)
+            messages = list(build_user_model_messages(state, tuple(dialogue.exchanges), text, self.format))
             # Match the simple goal conditioning of the human-dialogue portion of SFT.
             system = f"You are a user with the following goal: {brief.task_intent} {needs}"
+            messages[0] = {"role": "system", "content": system}
         else:
-            system = f"""{STYLE}
-You wrote: {brief.opening_prompt}
-Your notes: {needs}
-{brief.task_intent}
-{instruction}"""
-        messages[0] = {"role": "system", "content": system}
+            transcript = [{"human": brief.opening_prompt}]
+            for last, reply in dialogue.exchanges:
+                transcript.extend([{"assistant": last}, {"human": reply}])
+            transcript.append({"assistant": text})
+            prompt = (
+                f"Transcript\n{json.dumps(transcript, ensure_ascii=False)}\n\n"
+                f"Private notes from the human\n{brief.task_intent} {needs}\n\n"
+                f"{instruction}\nOne text from the human, under 15 words:"
+            )
+            messages = [{"role": "system", "content": STYLE}, {"role": "user", "content": prompt}]
         for _ in range(2):
             answer = (await self.backend.generate(UserModelRequest(tuple(messages), 96, 0.65, 0.95))).text.strip()
             if answer and not forbidden(answer):
@@ -206,7 +214,8 @@ async def replay(example: FidelityExample, trial: dict, agent: Model, user: User
         dialogue.messages.append(turn.message)
         dialogue.grades.append(passed(task, turn.text))
 
-    return await repair(first, user, brief, forbidden, attempt, retries=1, followup=lambda b, _: b)
+    private = brief.model_copy(update={"task_intent": "I need them to double check their work."})
+    return await repair(first, user, private, forbidden, attempt, retries=1, followup=lambda b, _: b)
 
 
 async def run(args: argparse.Namespace) -> None:

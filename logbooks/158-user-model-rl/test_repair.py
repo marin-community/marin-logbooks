@@ -39,7 +39,8 @@ def test_repair_keeps_the_question_history_and_forks_only_at_failure():
     assert control.feedback == [GENERIC, GENERIC]
     assert live.messages[:5] == control.messages[:5]
     assert len(requests) == 2
-    assert [m["content"] for m in requests[1][1:]] == ["which phone?", "android", wrong]
+    transcript = json.loads(requests[1][-1]["content"].splitlines()[1])
+    assert transcript[1:] == [{"assistant": "which phone?"}, {"human": "android"}, {"assistant": wrong}]
     assert correct not in str(requests)
     assert "oh, stable please" not in str(control.messages)
 
