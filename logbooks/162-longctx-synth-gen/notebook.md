@@ -81,18 +81,61 @@ status: active
   logs progress every 200 documents; `decon2` was left running because manifest writes are
   deterministic and a duplicate write is identical.
 
-### 2026-12-19 ~20:05 UTC — smoke
+### 2026-12-19 ~20:29 UTC — smoke, first attempt failed on a manifest-loading bug
 
-- Command, counts and observed distributions: see the next entry after the run completes.
+- Question: does the module build 25 shards in region and pass its own verifiers at scale?
+- Commands: `/benfeuer/lcsynth-smoke` and then `/benfeuer/lcsynth-smoke2`, each
+  `python -m experiments.lce_synth generate --prefix s3://marin-us-east-02a/marin/experiments/lcsynth/smoke-2026.12.19 --samples-per-family 1000 --workers 24` on 32 cpu / 96 GB at BATCH priority.
+- Result: the first failed twice inside `DeconChecker.load`, which still unpacked a bare `np.ndarray`
+  after manifests gained a per-file sampling modulus. A round-trip test (`build_manifest` → `load` →
+  `check_ids`, three seconds) now covers that path.
+- Learning: the failure was reachable only in the job because every manifest test bypassed `load`.
+
+### 2026-12-19 ~20:45 UTC — smoke v1 succeeded; previews exposed a unit bug
+
+- Result: 5,005 samples, 534.2M tokens, **0 decon hits** in every shard, 0 duplicate rejects, every
+  shard inside the ±7% length tolerance. Answer lengths p90: 25–223 tokens by family.
+- Evidence: job `/benfeuer/lcsynth-smoke2`, summary printed by `/benfeuer/lcsynth-report`; output
+  under `s3://marin-us-east-02a/marin/experiments/lcsynth/smoke-2026.12.19/`.
+- Defect found in the readable previews: metric names and units were sampled independently, so
+  artifacts read "p99_latency_ms: 988 events/min". Units now follow the metric
+  (`vocab.METRIC_UNITS`, `vocab.unit_for`) with a test that every filler record's unit matches its
+  metric. This is exactly the kind of defect that only a human-readable preview catches.
+
+### 2026-12-19 ~20:48 UTC — smoke v2 (final smoke evidence)
+
+- Command: `/benfeuer/lcsynth-smoke3`, same spec, output moved to
+  `s3://marin-us-east-02a/marin/experiments/lcsynth/smoke-2026.12.19b/`, reusing the frozen decon
+  manifests from the earlier prefix through a new `--decon-prefix` flag.
+- Result: 5,005 samples, 534.0M tokens, 0 decon hits, 0 duplicates, all shards within tolerance.
+- Token-length distribution (p50 per bucket, 32k → 1M):
+  instance_recall 32.7k / 65.2k / 130.1k / 266.9k / 1.08M; state_tracking 32.6k / 65.4k / 130.3k /
+  261.0k / 1.08M; aggregation 32.7k / 65.7k / 129.9k / 261.6k / 1.04M; doc_qa 32.0k / 63.0k /
+  124.7k / 247.7k / 987k; structure_queries 33.6k / 67.0k / 134.8k / 264.0k / 1.04M.
+- Answer-length distribution (p50 / p90 / max): instance_recall 132 / 218 / 252 (quoted artifacts, by
+  design); structure_queries 1 / 35 / 71; aggregation 3 / 25 / 30; doc_qa 2 / 9 / 11;
+  state_tracking 1 / 16 / 19.
+- Decontamination: 0/hit against every frozen manifest — MRCR (568,416 grams over 555.8M tokens),
+  LongBench v2, AA-LCR (questions, answers and the extracted report documents), RULER (366 grams,
+  exhaustive because its literals are short).
+- Out-of-band retries: only `doc_qa` at 32k (137) and 64k (20), from coarse chunk granularity; no
+  sample was lost.
+- Readings of the previews: `aggregation/max_record` asks "which metric record for svc-vatvisk
+  reports the highest p99_latency_ms", answer `TKT-F7C952 p99_latency_ms: 988 ms (record TKT-F7C952)`;
+  `structure_queries/closure_size` at 1M asks for a reachable component count with an integer answer.
+  Both are short, terminated and mechanically derived.
 
 ## Final decision
 
 - Selected approach: procedural generation, five families, no LLM in the loop, mechanical answers,
-  frozen eval shingle manifests as a backstop.
-- Rejected alternatives: vendoring or adapting a public generator (contamination on three of them,
-  no code on the two judge-free ones); relying on released long-context SFT sets (short, several
+  frozen eval shingle manifests plus an eval-phrase denylist as the contamination backstop.
+- Rejected alternatives: vendoring or adapting a public generator (three are evals we run; the two
+  judge-free designs have no public code); released long-context SFT sets (short, several
   unlicensed, and none trains the target skill).
-- Marin contribution PRs: draft PR with `experiments/lce_synth/` (pending smoke).
+- Marin contribution PRs: draft PR with `experiments/lce_synth/`.
+- Reproduction: `python -m experiments.lce_synth decon` then `generate --samples-per-family 1000
+  --workers 24`, both in region on `cw-us-east-02a` at BATCH priority.
 - Remaining uncertainty: whether procedural instance recall transfers to MRCR at 128k+, which is a
-  training question, not a data question; and whether natural haystacks at 256k/1M should come from
-  the Longmino buckets instead of books.
+  training question; and whether 256k/1M haystacks should come from the Longmino buckets rather than
+  books.
+
