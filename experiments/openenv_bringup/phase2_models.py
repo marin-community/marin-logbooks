@@ -72,7 +72,7 @@ def glm_spec() -> ModelSpec:
         tokenizer_revision="46a050bec13002ad29ee795c16e61cf4fa3c4a9c",
         served_by="upstream-vllm-0.34.0",
         max_model_len=262144,
-        max_num_batched_tokens=16384,
+        max_num_batched_tokens=4096,
         max_num_seqs=256,
         host_memory="512g",
         disk="200g",
@@ -81,7 +81,7 @@ def glm_spec() -> ModelSpec:
             launcher=VllmLauncherType.CUDA,
             source=VllmSource.UPSTREAM,
             version="0.34.0",
-            max_num_batched_tokens=16384,
+            max_num_batched_tokens=4096,
             max_num_seqs=256,
             startup_timeout_seconds=3600,
             extra_args=(
@@ -113,7 +113,7 @@ def deepseek_spec() -> ModelSpec:
         tokenizer_revision=DEEPSEEK_REV,
         served_by="marin-fork",
         max_model_len=262144,
-        max_num_batched_tokens=16384,
+        max_num_batched_tokens=4096,
         max_num_seqs=None,
         host_memory="1600g",
         disk="700g",
@@ -121,7 +121,7 @@ def deepseek_spec() -> ModelSpec:
         engine=VllmEngineConfig(
             launcher=VllmLauncherType.CUDA,
             source=VllmSource.MARIN_FORK,
-            max_num_batched_tokens=16384,
+            max_num_batched_tokens=4096,
             max_num_seqs=None,
             startup_timeout_seconds=3600,
             extra_args=(
@@ -154,7 +154,7 @@ def inkling_spec() -> ModelSpec:
         tokenizer_revision=INKLING_REV,
         served_by="upstream-vllm-nightly-0.34.1rc1.dev13",
         max_model_len=131072,
-        max_num_batched_tokens=16384,
+        max_num_batched_tokens=4096,
         max_num_seqs=16,
         host_memory="1024g",
         disk="600g",
@@ -168,7 +168,7 @@ def inkling_spec() -> ModelSpec:
                 torch_backend="cu132",
                 cuda_toolchain_version="13.2.78",
             ),
-            max_num_batched_tokens=16384,
+            max_num_batched_tokens=4096,
             max_num_seqs=16,
             startup_timeout_seconds=3600,
             extra_args=(
