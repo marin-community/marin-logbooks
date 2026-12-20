@@ -550,8 +550,95 @@ The full prompt passed nine tasks. In the final run three of the nine first miss
 | built5.jsonl | `47199c035abb95ad78e0426d9596bccbd75c5c3b19a6af270ee496d0b9807852` |
 | built6.jsonl | `1e048aa2bba52638afcf8e3b1af57393af95cf59c853280a7955b7d7cf4e4d91` |
 
-## Final decision
+### Decision after the AceCode pilot
 
 Keep the original task and grader as the unit of evaluation. Keep the full request private and let the customer respond to the actual submission. The current transform handles a narrow set of English task descriptions and fixed underlying goals. It permits users to clarify and correct preferences while the target remains stable. It does not model genuine changes to the target or identify all grading requirements automatically.
 
 Hold policy RL. First separate mandatory integration details from preferences a customer might reasonably leave implicit. Either show the agent the interface through normal project context or have the user explicitly raise a mismatch when it is observable. Test whether a record of already satisfied requirements prevents repetitive feedback on new tasks with independent user and agent models. Keep a matched generic-retry control and review actual conversations.
+
+### 2026-12-20 09:56 UTC - Move the conversation into a repository
+
+[Marin's SWE-bench Verified ablation](https://github.com/marin-community/marin/issues/10493) reports 0.334 solved for Snowball v0.1 at 131k context, 16k output and no summarization. We selected six small Django tasks from [the fixed test split](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified/tree/c104f840cc67f8b6eec6f759ebc8b2693d585d4a) with distinct symptoms or feature requests. We used patch size and local test feasibility to select tasks. This is a diagnostic sample. It reproduces neither that scaffold nor a representative score.
+
+[Editing harness and selected tests](https://github.com/marin-community/marin-logbooks/commit/da023e770545fb45fe3ea061fe1b5b3f0e2e21fb). Snowball gets literal source search, source reads, exact edits to existing Django Python files, and up to three questions in the interactive arm. A normal assistant response submits its cumulative edits. Each attempt runs the affected upstream regression tests in an isolated Python 3.12 container. Only the evaluator gets the test patch, output and reference fix. We grade one full-issue submission and up to four conversational submissions within 20 model turns per arm. The two arms have unequal revision and information budgets.
+
+The 81 selected tests cover OrderedSet (44), urlize (2), bulk_update (26), json_script (4), makemigrations (1) and escapeseq (4). Every base failed and every reference passed, also on an independent rebuild. We scoped HTML grading to the affected tests because an unrelated strip_tags test failed with the reference fix under this Python version. The migration test is targeted to avoid unrelated writes to the checkout. These are selected upstream tests, not the official full SWE-bench grader.
+
+The previous two viewers showed 899 scripted control replies and 31 live turns with the same stock wording. The most recent small-model run had 30 mentions of double-checking across 43 live corrections. The prompt had encouraged this. Control generation now requires an explicit message via `--retry-control`. An invalid or uninformative correction ends the live attempt without adding a turn. Historical controls and transcripts are unchanged.
+
+The first Iris Snowball job `user158-snow-3863bc` on four H100s failed before inference. With a Hub model path, vLLM selected the auto loader and rejected the distributed option. [The dry-run correction](https://github.com/marin-community/marin-logbooks/commit/bcba0970d25215ecf4fe9274ed46727ad070d993) explicitly selects RunAI. The customer job `user158-customer-da023e` served Qwen3-32B on two H100s. Both targeted cw-rno2a with compilation and CUDA graphs enabled.
+
+[Customer and local inference code](https://github.com/marin-community/marin-logbooks/commit/36715e921d1d1c88392fea10e07e79ef4a0978f8). Qwen3-32B saw the full issue for an initial opening-only probe and often gave away the exact API. We limited the opening writer to a manually shortened goal per issue and kept that second set of six openings. Only subsequent customer turns see the full description. A separate review looks for an outstanding user-visible need. A novelty check compares proposed corrections with previous customer messages. These checks can still mistake a paraphrase for a new detail or suppress useful feedback.
+
+```bash
+dir=logbooks/158-user-model-rl
+uv run --no-sync python "$dir/prepare_django.py" "$scratch/django"
+uv run --no-sync python "$dir/django_grades.py" "$scratch/django"
+env -u HF_TOKEN -u WANDB_API_KEY bash "$dir/serve.sh" qwen --name user158-customer-da023e
+uv run --no-sync python "$dir/django_conversation.py" --root "$scratch/django" \
+    --agent mlx --user user158-customer-da023e --write-openings --output "$scratch/openers2.json"
+```
+
+The last command captures the same sampling procedure used for the six openings. We called the customer function directly before exposing the flag. The sample is stochastic.
+
+The Qwen3-32B server was released after the customer probes at 09:57 UTC. Iris reported no remaining #158 endpoints. The saved opening file SHA-256 is `24404a8d4b6e9aac500e6237e78aa81fdd7c2d29f8a2781a28997965e532bb52`.
+
+### 2026-12-20 11:30 UTC - Snowball editing and clarification pilot
+
+We used the [4-bit MLX build of Snowball v0.1](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.1-MLX-4bit/tree/ecfe5bfacd860e59cc2144c4a0441422e2280ffe) locally on a GB10 after the initial server failed. All eight shards matched the Hub checksums. Qwen3-32B wrote the six openings. Local Qwen3-4B Instruct 2507 Q4_K_M answered questions and reviewed failed submissions with the original issue and visible changes. Snowball used temperature zero and up to 4,096 generated tokens per turn. The full issue and vague request used the same source tree. A source edit that passed ends the episode. Local case selection, tools, quantization, token limits and grading all differ from the published comparison.
+
+- [Repository tools](https://github.com/marin-community/marin-logbooks/commit/36715e921d1d1c88392fea10e07e79ef4a0978f8) exposed Python files to search, read and edit. The first four completed full-prompt cases had no edits. Three produced empty responses with tool parsing errors in the server log. Another emitted a search tag as text. Empty submissions went to the grader as the unchanged base.
+- [Selected source](https://github.com/marin-community/marin-logbooks/commit/811cc30e8affc1234572439d8c4fdfe45b4147dd) gave both arms the same manually selected code regions. The model had to return complete replacements in order, one fenced block per region. This changes both localization and editing. It cannot isolate the effect of tool parsing.
+- [Required questions](https://github.com/marin-community/marin-logbooks/commit/7d3aa259f0204bfbfefdbaef610c8fe0af2aac20) used the two selected-source cases involving a template API. Only the first question used the no-thinking template option. Both replies included extra text after the question. [Recovery](https://github.com/marin-community/marin-logbooks/commit/bc6f825d9a2a4eaf8056ed258a5ae771341589c5) extracted the first question sentence from the final answer and continued with those recorded questions. These are prompted interactions selected after observing problems. We count each once and report them separately.
+
+The initial local server allowed twelve simultaneous decodes. Requests hit the 1,200-second client timeout while queued, and SDK retries overlapped existing work. We stopped the local processes, retained nine completed tool cases and six completed source cases, and ran the nine missing cases in groups of at most two on a fresh server with two decode slots. We did not repeat completed cases. An incomplete generation counts as unsolved even when there is no submitted patch to grade.
+
+```bash
+# Use the same pinned snapshot's JSON, template and safetensors with the implementation from the checkout.
+cp experiments/mlx_export/grug_moe_mlx.py "$scratch/snow/"
+uv venv --python 3.12 "$scratch/mlx"
+uv pip install --python "$scratch/mlx/bin/python" 'mlx[cuda13]==0.33.0' 'mlx-lm==0.32.2'
+"$scratch/mlx/bin/mlx_lm.server" --model "$scratch/snow" --trust-remote-code \
+    --host 127.0.0.1 --port 18158 --max-tokens 4096 --prompt-concurrency 1 --decode-concurrency 2 \
+    --prefill-step-size 512 --prompt-cache-size 16 --prompt-cache-bytes 8000000000
+# Run separately with Ollama serving qwen3:4b-instruct-2507-q4_K_M on port 11434.
+pilot=(uv run --no-sync python logbooks/158-user-model-rl/django_conversation.py
+       --root "$scratch/django" --agent mlx --user ollama --openings "$scratch/openers2.json")
+for approach in tools regions
+do
+    for id in 14089 14539 14559 15103 16116 16877
+    do
+        "${pilot[@]}" --scaffold "$approach" --tasks "django__django-$id" --output "$scratch/$approach-$id.jsonl"
+    done
+done
+"${pilot[@]}" --scaffold ask_first --arms interactive --tasks django__django-15103 django__django-16877 \
+    --output "$scratch/asked-new.jsonl"
+```
+
+These commands reproduce the comparison in small groups. The last command uses the corrected parser directly. The original continuation used `--replay-questions "$scratch/asked.jsonl"` with the recorded failed parses. No weights were updated.
+
+### 2026-12-20 11:43 UTC - What the customer changed
+
+| Snowball input | Tasks | Solved | Hit generation limit | Questions |
+| --- | ---: | ---: | ---: | ---: |
+| Repository tools, full issue | 6 | 1 | 1 | 0 |
+| Repository tools, vague request | 6 | 1 | 4 | 1 |
+| Selected source, full issue | 6 | 3 | 2 | 0 |
+| Selected source, vague request | 6 | 2 | 3 | 0 |
+| Selected source, question required | 2 | 0 | 0 | 3 |
+
+We verified all 26 unique task, arm and scaffold combinations and identical openings across interactive variants. The combined private trace SHA-256 is `1639cd0892ddb0b15cea8050fde914e154c6f110acabb9c7a4386d873f3c0263` over newline-terminated Python `json.dumps(row, sort_keys=True)` records ordered by scaffold, arm and task ID. We count missing edits and truncated responses as unsolved. Ten of 24 main sessions hit the generation limit. Only one conversation yielded a second graded submission. That submission had an unchanged patch and failed again.
+
+- **OrderedSet (14089)** passed in all four main settings. In the interactive tool run the agent edited the class, inspected the file twice and only then asked if the customer wanted anything else. The user confirmed the need for reverse iteration. The edit already implemented it.
+- **Bulk update (14559)** passed both selected-source arms. From the short symptom alone Snowball inferred a zero return on empty inputs and summed the per-batch update counts. Both this and OrderedSet illustrate a useful guess, with no demonstrated effect of a question on the fix.
+- **JSON script (15103)** passed with the full issue and selected source. The vague selected-source run truncated. When instructed to ask, Snowball suggested generating an ID automatically. The customer agreed even though the issue describes not needing an ID. Snowball returned just one of two required code blocks, so we had no complete edit to grade.
+- **Escaping (16877)** failed in every setting. With selected source the vague edit defined `escape_seq` and the customer failed to disclose `escapeseq`. With the full issue the function had the requested name but also escaped values already marked safe. In the required-question case the customer referred to a private brief and agreed the filter should accept a separator. The issue leaves joining to a separate operation. Snowball replaced the existing filter and returned a joined string. All four tests failed.
+- **Links (14539) and migration checks (16116)** hit the generation limit in both selected-source settings. They offer little evidence about the user. In the template probes, telling the customer to resist assumptions still produced agreement about automatic IDs and separators. A separate reading step improved one ID reply but also yielded an empty reply on the separator question. Those exploratory responses were never sent to the agent.
+
+The 20 focused tests passed along with lint and targeted Pyrefly. We inspected the offline viewer at mobile width. The local server stopped after evaluation. No cluster services remain for this pilot.
+
+## Final decision
+
+Keep the original issue and grader fixed. Separately measure whether the agent can edit the repository and whether the customer can correct a misleading suggestion. Count when the agent asks relative to the edit. Here the only spontaneous question came after the successful edit. None of the results establish that clarification improved a patch.
+
+Hold policy RL. Before scaling, replay leading and neutral questions against the same private goal and check whether the user preserves its requirements. Require a working full-issue baseline for each task and enough generation budget for a complete edit. Keep generic retries opt-in for diagnostics.
