@@ -9,9 +9,11 @@ import difflib
 import json
 import subprocess
 from dataclasses import asdict, dataclass, field
+from enum import StrEnum
 from pathlib import Path
 
 from django_grades import SUITES, check
+from django_regions import editor_prompt, regions, replacements
 from openai import AsyncOpenAI, Omit
 from repair import NO_FEEDBACK, actionable
 from rolloutengine.chat import ChatModel
@@ -49,6 +51,11 @@ from the original issue that was NOT already communicated by the customer? A par
 or repeated request is not new. Read the meaning, not just the wording. Answer only YES or NO."""
 MAX_TURNS = 20
 MAX_SUBMISSIONS = 4
+
+
+class Scaffold(StrEnum):
+    TOOLS = "tools"
+    REGIONS = "regions"
 
 
 def tool(name: str, description: str, **fields: str) -> dict:
@@ -171,13 +178,19 @@ async def customer(model: Model, issue: str, chat: list[dict], request: str, ins
     return ""
 
 
-async def episode(tree: Path, arm: Arm, agent: Model, user: Model, *, opening: str | None = None) -> dict:
+async def episode(
+    tree: Path, arm: Arm, agent: Model, user: Model, *, scaffold: Scaffold, opening: str | None = None
+) -> dict:
     issue = json.loads((tree / "row.json").read_text())["problem_statement"]
     ws = Workspace.load(tree / "base")
     opening = issue if arm == Arm.FULL else opening or await customer(user, GISTS[tree.name], [], "", OPEN)
     if not opening:
         raise ValueError(f"Missing opener for {tree.name}")
-    messages: list[dict] = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": opening}]
+    selected = regions(tree.name, ws.source) if scaffold == Scaffold.REGIONS else []
+    system = editor_prompt(selected) if selected else SYSTEM
+    if selected and arm == Arm.INTERACTIVE:
+        system += "\nIf something important is unclear, you can ask the user a short question before editing."
+    messages: list[dict] = [{"role": "system", "content": system}, {"role": "user", "content": opening}]
     chat: list[dict[str, str]] = [{"user": opening}]
     grades = []
     questions: int = 0
@@ -186,7 +199,10 @@ async def episode(tree: Path, arm: Arm, agent: Model, user: Model, *, opening: s
     for _ in range(MAX_TURNS):
         tools = [*TOOLS, ASK] if arm == Arm.INTERACTIVE and questions < ASK_LIMIT else TOOLS
         try:
-            turn = await agent(ModelRequest(tuple(messages), {"temperature": 0, "tools": tools}))
+            options: dict = {"temperature": 0}
+            if not selected:
+                options["tools"] = tools
+            turn = await agent(ModelRequest(tuple(messages), options))
         except ContextRejected:
             stop = "context_limit"
             break
@@ -213,12 +229,25 @@ async def episode(tree: Path, arm: Arm, agent: Model, user: Model, *, opening: s
                     answer = ws.apply(func["name"], args)
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": answer})
             continue
-        if arm == Arm.INTERACTIVE and not ws.changes and turn.text.rstrip().endswith("?") and questions < ASK_LIMIT:
+        if (
+            arm == Arm.INTERACTIVE
+            and not ws.changes
+            and "```" not in turn.text
+            and turn.text.rstrip().endswith("?")
+            and questions < ASK_LIMIT
+        ):
             questions += 1
             reply = await customer(user, issue, chat, turn.text, ANSWER) or "up to you"
             chat.extend([{"question": turn.text}, {"user": reply}])
             messages.append({"role": "user", "content": reply})
             continue
+        if selected:
+            changes = replacements(turn.text, selected, ws.source)
+            if changes is None:
+                stop = "invalid_edit"
+                chat.append({"unsubmitted": turn.text})
+                break
+            ws.changes = changes
         draft = ws.patch()
         chat.append({"agent": turn.text, "patch": draft})
         result = await check(tree, ws.changes)
@@ -280,8 +309,12 @@ async def run(args: argparse.Namespace) -> None:
 
             async def one(key: str, arm: Arm) -> None:
                 first = saved[key] if args.openings and arm == Arm.INTERACTIVE else None
-                row = await episode(args.root.resolve() / key, arm, agent, user, opening=first)
-                row.update(agent=agent_name if args.agent != "mlx" else SNOWBALL + "-MLX-4bit", respondent=user_name)
+                row = await episode(args.root.resolve() / key, arm, agent, user, scaffold=args.scaffold, opening=first)
+                row.update(
+                    scaffold=args.scaffold,
+                    agent=agent_name if args.agent != "mlx" else SNOWBALL + "-MLX-4bit",
+                    respondent=user_name,
+                )
                 out.write(json.dumps(row) + "\n")
                 out.flush()
                 print(key, arm, row["stop"], len(row["messages"]), [g["passed"] for g in row["grades"]], flush=True)
@@ -292,6 +325,7 @@ async def run(args: argparse.Namespace) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--scaffold", type=Scaffold, choices=list(Scaffold), default=Scaffold.TOOLS)
     parser.add_argument("--agent", required=True)
     parser.add_argument("--user", required=True)
     parser.add_argument("--openings", type=Path)

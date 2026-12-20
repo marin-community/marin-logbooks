@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from django_conversation import Workspace
+from django_regions import regions, replacements
 
 
 def test_repository_tools_only_expose_tracked_source_and_apply_edits_in_order(tmp_path):
@@ -21,3 +22,14 @@ def test_repository_tools_only_expose_tracked_source_and_apply_edits_in_order(tm
     assert "-    return 1" in ws.patch()
     assert "+    return 4" in ws.patch()
     assert (src / "feature.py").read_text().endswith("return 1\n")
+
+
+def test_editor_preserves_indentation_and_outside_code():
+    path = "django/db/models/query.py"
+    source = {
+        path: "class QuerySet:\n    def bulk_update(self):\n        pass\n\n    def another(self):\n        pass\n"
+    }
+    target = regions("django__django-14559", source)
+    text = "updated\n```python\ndef bulk_update(self):\n    return 5\n```"
+    assert replacements(text, target, source) == {path: source[path].replace("pass", "return 5", 1)}
+    assert replacements(text + text, target, source) is None
