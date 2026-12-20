@@ -144,6 +144,38 @@ status: active
 | **Go** | 24,614 | **2.748B** | 11.0% | 2.033B | 0.715B |
 | **Total** | **181,082** | **25.042B** | **100%** | **13.177B** (601 files) | **11.865B** (336 files) |
 
+### 2026-12-20 13:35 UTC - Phase 2 Go-weighted top-up (`prod_v1_topup`): +3.470B → 28.512B combined
+
+- Question: Top up `prod_v1` (`25.042B`, Go at 11.0% / `0.715B` in `128k-256k`) toward `~30B` total and `35 / 30 / 20 / 15` language balance, deduplicated against `prod_v1` (exact ID, root key, and exact inverted-index `Jaccard > 0.50`), writing to `prod_v1_topup`.
+- Published source revision: `9f51e6da852547d9101aa4eb4179f4588f7387e8` (tree `cb19dfaf1b51da23da6d4942ef53dda0010ec809`)
+- Go hot-pool diagnosis & fix:
+  - In `prod_v1`, Go only had `800` hot upstream repos covering `800` Go modules (out of `873,245` indexed Go modules), vs. `7,207` JS/TS packages and `4,613` Rust crates. Combined with `max_cross_file_uses=120`, the 800-repo pool saturated before filling Go `128k-256k`.
+  - Widened `--hot-go` **5.6×** (`800` → **`4,500`** canonical Go upstream repos; total `7,700` hot repos across 4 languages, `7,413` materialized), enabled `--dedup-against-prefix prod_v1` + `--seed-cross-file-uses-from-prior` (`--max-cross-file-uses 150`), and set exact per-`(language, bucket)` quotas targeting `+4.957B` (`+3.252B` Go, `+0.747B` Python, `+0.641B` JS/TS, `+0.317B` Rust).
+- Execution (`cw-us-east-02a`, `BATCH`, `--secret-behavior isolate`):
+  1. `/benfeuer/crossrepo-topup-index-v1` (16 CPU / 64GB, **SUCCEEDED 3m06s**) → `7,700` hot repos (`4,500` Go, `18,195` pkg entries across `5,024` shards).
+  2. `/benfeuer/crossrepo-topup-hotdeps-v1` (24×8 CPU / 32GB, **SUCCEEDED 24/24 in ~6m30s, 0 failures**).
+  3. `/benfeuer/crossrepo-topup-build-v1` (48×8 CPU / 32GB / 25GB disk, **SUCCEEDED 48/48 in ~27–31m, 0 failures, 0 retries**).
+  4. `/benfeuer/crossrepo-topup-reduce-v1` (4 CPU / 16GB, **SUCCEEDED ~15s**).
+- Top-up Artifacts (`cw-us-east-02a`):
+  - **`64k-128k` (144 zstd Parquet files, 1.834B tokens):** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1_topup/data/64k-128k/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1_topup%2Fdata%2F64k-128k%2F))
+  - **`128k-256k` (96 zstd Parquet files, 1.635B tokens):** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1_topup/data/128k-256k/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1_topup%2Fdata%2F128k-256k%2F))
+  - **Standalone report:** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1_topup/report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1_topup%2Freport.json))
+  - **Combined (`prod_v1 + prod_v1_topup`) report:** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1_topup/combined_report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1_topup%2Fcombined_report.json))
+- Top-up Standalone Metrics (`prod_v1_topup/report.json`):
+  - **Emitted:** **`26,073`** deduplicated contexts, **`3.470B` tokens** (`3,469,761,467`), after loading all **`181,082`** `prod_v1` contexts and rejecting **`623,015`** overlaps vs. `prod_v1` + `9,633` within-topup overlaps.
+  - **Quality & license:** mean `133,079` tok/ctx, mean depth **`3.85`**, mean **`8.80`** repos/ctx, mean `62.07` files/ctx, **`89.52%`** cross-repo token share, combined cross-file repetition `<=150`/replica, **0 copyleft / banned files**.
+  - **Remaining Go `128k-256k` note:** Python, JS/TS, Rust, and Go `64k-128k` all hit **100%** of their exact top-up quotas; Go `128k-256k` more than doubled (`0.715B` → **`1.482B`**, `+0.767B`), bounded at `1.482B` by Stack v3's smaller total Go corpus (`22.7M` files vs. `159.5M` Python / `372.0M` JS/TS), the 4-file/dir cap in `_select_go_dir_files`, and the `<=150` combined cross-file reuse cap.
+
+#### Combined Production Corpus (`prod_v1` + `prod_v1_topup`, `combined_report.json`)
+
+| Language | Combined Contexts | `prod_v1` Tok | `topup` Tok | **Combined Tok** | **Share** | Combined `64k-128k` | Combined `128k-256k` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Python** | 63,125 | 9.753B | +0.757B | **10.510B** | 36.86% | 5.253B | 5.257B |
+| **JS/TS** | 72,426 | 8.359B | +0.648B | **9.006B** | 31.59% | 4.503B | 4.504B |
+| **Rust** | 32,687 | 4.183B | +0.329B | **4.511B** | 15.82% | 2.254B | 2.258B |
+| **Go** | 38,917 | 2.748B | +1.736B | **4.484B** | 15.73% | 3.002B | 1.482B |
+| **Total** | **207,155** | **25.042B** | **+3.470B** | **28.512B** | **100%** | **15.011B** (52.65%, 745 files) | **13.500B** (47.35%, 432 files) |
+
 ## Final decision (Phase 1 & Phase 2)
 
 - Selected approach and evidence:
