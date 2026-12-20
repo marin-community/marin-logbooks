@@ -172,6 +172,8 @@ def inkling_spec() -> ModelSpec:
             max_num_seqs=None,
             startup_timeout_seconds=3600,
             extra_args=(
+                "--gpu-memory-utilization",
+                "0.95",
                 "--default-chat-template-kwargs",
                 '{"reasoning_effort":"xhigh"}',
                 "--tool-call-parser",
