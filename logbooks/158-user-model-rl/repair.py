@@ -6,10 +6,11 @@
 import argparse
 import asyncio
 import json
+import random
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from casual_requests import Choice, Condition, cases
 from fidelity_eval import load_pilot_examples
@@ -55,6 +56,76 @@ class Dialogue:
     stop: str = ""
 
 
+class Respondent(Protocol):
+    async def reply(
+        self, brief: UserBrief, dialogue: Dialogue, text: str, instruction: str, forbidden: Callable[[str], bool]
+    ) -> str: ...
+
+
+@dataclass(frozen=True)
+class SelectionUser:
+    """Diagnostic control for the two-preference probe. Model chooses disclosure, wording stays grounded."""
+
+    backend: UserModelBackend
+
+    async def reply(
+        self, brief: UserBrief, dialogue: Dialogue, text: str, instruction: str, forbidden: Callable[[str], bool]
+    ) -> str:
+        rng = random.Random(json.dumps([brief.opening_prompt, dialogue.exchanges, text], ensure_ascii=False))
+        facts = [f.statement for f in brief.hidden_facts]
+        if instruction == CORRECT:
+            if facts:
+                reply = rng.choice(
+                    ("oh i meant {}", "wait, {}", "i need {} though", "ah sorry, {}", "can we do {} instead?")
+                ).format(facts[0])
+            else:
+                reply = rng.choice(
+                    (
+                        "which one is that on the list?",
+                        "wait which one",
+                        "what's it called?",
+                        "can you just give me the name?",
+                        "ok but which one do i pick",
+                    )
+                )
+        else:
+            reply = rng.choice(
+                (
+                    "your call",
+                    "whatever you think",
+                    "up to you on that",
+                    "no strong feelings on that",
+                    "you decide",
+                    "don't mind either way",
+                )
+            )
+            if facts:
+                a, b = facts
+                answers = {"A": a, "B": b, "C": rng.choice((f"{a}, {b}", f"{b}, {a}", f"{a} and {b}")), "D": reply}
+                prompt = json.dumps(
+                    {
+                        "request": brief.opening_prompt,
+                        "history": dialogue.exchanges,
+                        "question": text,
+                        "possible replies": answers,
+                    },
+                    ensure_ascii=False,
+                )
+                directive = (
+                    "Choose the human reply that answers the last question. Include both preferences if asked "
+                    "generally, just one for a narrow question. Choose D only for something unrelated. "
+                    "Reply with only the letter A, B, C or D."
+                )
+                messages = ({"role": "system", "content": directive}, {"role": "user", "content": prompt})
+                label = (await self.backend.generate(UserModelRequest(messages, 4, 0, 1))).text.strip()
+                if label not in answers:
+                    raise ValueError(f"Unexpected choice {label!r}")
+                reply = answers[label]
+        if forbidden(reply):
+            raise ValueError("A reply option includes an item name")
+        return reply
+
+
 @dataclass(frozen=True)
 class User:
     backend: UserModelBackend
@@ -89,7 +160,7 @@ class User:
         return GENERIC if instruction == CORRECT else "what do you need to know?"
 
 
-async def submit(agent: Model, user: User, case: Choice, dialogue: Dialogue) -> None:
+async def submit(agent: Model, user: Respondent, case: Choice, dialogue: Dialogue) -> None:
     """Ask until the agent submits or runs out of turns. Only the agent sees the attached list."""
     for _ in range(QUESTION_LIMIT + 1):
         options = {"temperature": 0, "tools": [OPTIONS]} if dialogue.questions < QUESTION_LIMIT else {"temperature": 0}
@@ -125,7 +196,7 @@ async def submit(agent: Model, user: User, case: Choice, dialogue: Dialogue) -> 
 
 async def repair(
     first: Dialogue,
-    user: User,
+    user: Respondent,
     brief: UserBrief,
     forbidden: Callable[[str], bool],
     attempt: Callable[[Dialogue], Awaitable[None]],
@@ -155,7 +226,7 @@ async def repair(
     return results
 
 
-async def conversation(case: Choice, agent: Model, user: User) -> dict[str, Dialogue]:
+async def conversation(case: Choice, agent: Model, user: Respondent) -> dict[str, Dialogue]:
     first = Dialogue(
         [{"role": "system", "content": case.context}, {"role": "user", "content": case.brief.opening_prompt}]
     )
@@ -192,7 +263,7 @@ def passed(task: TaskSpec, text: str) -> bool:
     return result.status == Outcome.GRADED and result.reward == 1.0
 
 
-async def replay(example: FidelityExample, trial: dict, agent: Model, user: User) -> dict[str, Dialogue]:
+async def replay(example: FidelityExample, trial: dict, agent: Model, user: Respondent) -> dict[str, Dialogue]:
     """Resume the saved pilot conversation at its last answer with one tool-free revision."""
     task = example.interactive_spec
     original = trial["with_ask"]
@@ -221,7 +292,9 @@ async def replay(example: FidelityExample, trial: dict, agent: Model, user: User
 async def run(args: argparse.Namespace) -> None:
     sem = asyncio.Semaphore(args.concurrency)
     backend = OpenAIUserModelBackend(OpenAIUserModelConfig(args.base_url, args.model, api_key=args.api_key))
-    user = User(backend, UserModelFormat(args.format))
+    if args.select_replies and args.replay:
+        raise ValueError("Reply selection only supports the preference probe")
+    user = SelectionUser(backend) if args.select_replies else User(backend, UserModelFormat(args.format))
     async with AsyncOpenAI(api_key=args.agent_api_key, base_url=args.agent_base_url) as client:
         agent = ChatModel(client, args.agent_model, max_tokens=2048 if args.replay else 384)
         with args.output_json.open("x") as output:
@@ -269,6 +342,7 @@ if __name__ == "__main__":
     parser.add_argument("--conditions", nargs="+", choices=list(Condition), default=list(Condition))
     parser.add_argument("--pilot-dir", type=Path)
     parser.add_argument("--replay", type=Path)
+    parser.add_argument("--select-replies", action="store_true")
     settings = parser.parse_args()
     if settings.replay and not settings.pilot_dir:
         parser.error("--replay requires --pilot-dir")
