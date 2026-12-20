@@ -43,22 +43,39 @@ MRCR variant is a prerequisite, not a nice-to-have (§7.1).
 ### 2.1 Natural long supply available to us
 
 `dolma3_longmino_pool` is the largest long-document pool we can reach, and it arrives pre-bucketed
-by document length (`experiments/datasets/longmino.py`, citing Olmo 3's token assessments):
+by document length (`experiments/datasets/longmino.py`, citing Olmo 3's token assessments). The
+Marin-tokenizer caches are now built for the five buckets at and above 64k
+(`dolma3_longmino_marin/<bucket>@2026.12.19`, `experiments/datasets/longmino_marin.py`), and their
+lengths are measured exactly from document offsets (job `/benfeuer/lcemix-longmino-stats`,
+`inventory.py caches`):
 
-| Longmino bucket | 32k–64k | 64k–128k | 128k–256k | 256k–512k | 512k–1M | 1M+ |
+| bucket | documents | tokens | above 32k | above 64k | above 128k | above 256k |
 | --- | --- | --- | --- | --- | --- | --- |
-| tokens | 138.9B | 96B | 60.8B | 35.1B | 21.5B | 26.9B |
+| 64k–128k | 539,110 | 48.7B | 48.7B | 48.0B (98.6%) | — | — |
+| 128k–256k | 206,251 | 35.4B | 35.4B | 35.4B | 34.6B (98.0%) | — |
+| 256k–512k | 57,205 | 19.7B | 19.7B | 19.7B | 19.7B | 19.3B (97.9%) |
+| 512k–1M | 18,986 | 13.0B | 13.0B | 13.0B | 13.0B | 13.0B |
+| 1M+ | 6,410 | 11.3B | 11.3B | 11.3B | 11.3B | 11.3B |
+| **total** | **827,962** | **128.1B** | **128.1B** | **126.6B** | **78.6B** | **43.6B** |
 
-That is ~144B tokens in documents above 128k and ~83.5B above 256k **if it is tokenized**. It is
-not in the pretraining corpus today: no `dolma3_longmino` cache exists in `s3://marin-us-east-02a`
-(`/benfeuer/lcemix-longmino` finds no bucket directories), it is absent from the datakit source
-registry, and it is absent from the 292 sources listed in `experiments/datakit/hero_data_paths.json`.
-Adding it is a tokenization build, not a configuration change — it needs the same approval as any
-other store build (§10, step 4).
+So the tokenized Longmino long buckets supply **126.6B tokens in documents above 64k, 78.6B above
+128k and 43.6B above 256k**, all with exact per-document lengths and no packing.
+
+**Discrepancy to resolve before weighting.** The dataset card advertises 239.9B tokens and ~1.53M
+documents across these same five buckets (96B/60.8B/35.1B/21.5B/26.9B), and we measure 128.1B and
+828k — about 54% of both. The download fetched every file in the repo (22,233 files, matching the
+remote tree exactly), and the per-bucket file counts match (`2e16` 2,975, `2e17` 2,972, `2e18`
+2,840, `2e19` 1,784, `2e20` 627), so this is not a missing-download problem. Two candidates remain:
+the card counts the pool before its own filtering, or our tokenize path drops or truncates documents
+above its per-row window. It must be settled by counting documents in a few raw shards and
+comparing with the same shards' cache rows — an in-region check that needs its own registered root.
+Until then, size the mix against the **measured** 128.1B/78.6B/43.6B, which is what the caches
+actually contain, and treat the card numbers as an upper bound.
 
 Per-source sampled measurement (`experiments/lce_mix_natural/inventory.py`, job
 `/benfeuer/lcemix-sources`, 4 shards x up to 4,096 documents per source over 292 sources; 257
-produced measurements, 147 with any long-token supply) changes the picture in an important way:
+produced measurements, 147 with any long-token supply) covers the rest of the corpus. Long text is
+concentrated, not scarce:
 
 | source | category | est. above 64k | above 128k | above 256k |
 | --- | --- | --- | --- | --- |
@@ -165,6 +182,12 @@ measures a 12.6k-token median with ~0% of rows above 64k, and LongAlpaca's media
 nothing off the shelf teaches multi-turn *instance recall* at 128k+. That is the gap our own
 generator fills.
 
+That generator is no longer only a design: `experiments/lce_synth/` (PR #13710) implements five
+procedural families, and its smoke run at
+`s3://marin-us-east-02a/marin/experiments/lcsynth/smoke-2026.12.19c/` produced 5,005 samples /
+534M tokens with zero decontamination hits. The chosen family weights and the resulting generation
+scale are in §5.3.
+
 ### 2.5 Cross-repo code contexts (from the #161 lane)
 
 From the lane's own report (`agy-3351f8936801`): output
@@ -230,7 +253,7 @@ Shares are of LCE-stage tokens *at each length stage*, after packing. Targets ar
 | --- | --- | --- | --- |
 | **A. Natural long documents** | 55% | length-selected existing sources — concentrated in `institutional_books`, `sec-edgar`, `ghalogs/public` (CI diagnostic logs), `dolma4pdfs`, `finepdfs`, `swe-rebench-contree` — plus the tokenized Longmino 64k–1M+ buckets and the license-clean additions of §2.3 after dedup | this is the only component that supplies genuine 128k+ and 256k+ natural text, and it is what MRCR's retrieval substrate looks like |
 | **B. Cross-repo code contexts** | 15% | #161 builder, permissive (or D2 policy), natural length, dependency-linked | teaches long-range *structural* reference across a document boundary; also the one component that is not prose, which protects code competence at length |
-| **C. Synthetic long instructions** | 15% | our procedural MRCR-style generator (10 points) + license-clean sets at their native lengths (5 points) | the eval is a multi-turn instance-recall task; natural documents alone do not teach the request/answer format or "which instance came where" |
+| **C. Synthetic long instructions** | 15% | our procedural generator (`experiments/lce_synth/`, PR #13710) at the weights in §5.3 (0.40 instance recall / 0.15 state tracking / 0.15 aggregation / 0.15 doc QA / 0.15 structure) taking 10 of the 15 points, plus license-clean sets at their native lengths (5 points) | the eval is a multi-turn instance-recall task; natural documents alone do not teach the request/answer format or "which instance came where". The 21:40 smoke run produced 5,005 samples / 534M tokens with 0 decon hits |
 | **D. Short-data replay** | 15% | the ordinary phase-1 / cooldown mixture at short lengths | #134 shows the cost of no replay and of too much replay: replay recovers MRCR but drives length stops to 43%. 15% is the compromise to test, with the GPQA stop rate as the tripwire |
 
 Rules that apply to the whole mix:
@@ -274,7 +297,7 @@ code change the mix requires, and it is independent of any new data.
 | --- | --- | --- | --- | --- |
 | **100B (diagnostic)** | 100B | 25/40/30/5 | enough to see a direction on MRCR-32k and MRCR-65k and to catch a looping regression; ~1 pass over the natural-long slice | the 256k band sees only 5B tokens; conclusion is directional only |
 | **200B (recommended)** | 200B | 25/30/30/15 | full curriculum with a real 256k stage (30B) and ~2 passes at 128k; matches the scale of Mochi's 148B@262k with a better distribution | needs cross-repo supply of ~30B tokens, which D2 governs |
-| **500B (production)** | 500B | 20/30/32/18 | saturation: ~3 passes over tokenized Longmino plus books, real synthetic sampling diversity | only justified after 200B shows the curve is still rising; needs a stream that can serve ~90B tokens at 256k without re-reads |
+| **500B (production)** | 500B | 20/30/32/18 | saturation: repeated passes over the measured 43.6B above 256k and 78.6B above 128k of tokenized Longmino plus books, real synthetic sampling diversity | only justified after 200B shows the curve is still rising; 90B tokens at 256k means ~2 passes over everything above 256k, so unique-document supply becomes the binding constraint |
 
 Reasoning for the numbers: Mochi spent ~835B at 65k and ~148B at 262k, and still failed at length —
 so the problem is distribution, not raw long-token count, which is why the recommended option is
@@ -338,6 +361,38 @@ Full design in `research/synthetic-long-instructions.md`; the load-bearing decis
 - **Answer format:** short, exact span plus a one-line justification; this is the anti-looping
   format and the reason the synthetic share can sit at 15% without teaching "keep writing".
 
+#### Implemented families and chosen weights
+
+The generator is being built in `experiments/lce_synth/` (PR #13710): five families —
+`instance_recall`, `state_tracking`, `aggregation`, `doc_qa`, `structure_queries` — with a
+declared default weight vector of 0.40 / 0.20 / 0.15 / 0.10 / 0.15 and a smoke run at
+`s3://marin-us-east-02a/marin/experiments/lcsynth/smoke-2026.12.19c/` (5,005 samples, 534M tokens,
+0 decontamination hits; ~107k tokens per sample).
+
+**Component C weights chosen here:**
+
+| family | default | **proposed** | why |
+| --- | --- | --- | --- |
+| `instance_recall` | 0.40 | **0.40** | the MRCR-shaped skill and the metric we are failing; keep the mass |
+| `state_tracking` | 0.20 | **0.15** | RULER's tracking tasks are already covered by `aggregation` + `structure_queries` at this share; 20% over-weighted one non-target skill |
+| `aggregation` | 0.15 | **0.15** | RULER aggregation/counting; keep |
+| `doc_qa` | 0.10 | **0.15** | the only family that transfers to LongBench v2 and AA-LCR; raised with the 0.05 taken from state tracking |
+| `structure_queries` | 0.15 | **0.15** | relational queries over natural long text; keep |
+
+These weights are a first-run choice, not a measurement. Arm D of the ablation (§7.3) is the
+place to sweep them; a single smoke run cannot rank families.
+
+**Scale this implies:** at the 200B budget, component C is 30B tokens, of which 20 points (20B
+tokens) is the generator. At ~107k tokens per sample that is roughly 187k samples, with
+`instance_recall` alone ≈ 75k samples (8B tokens). Generation cost is CPU-only and parallel; the
+smoke run's 5,005 samples is ~2.7% of one bucket's worth, so a full build is a batch job of a few
+hours, not a research project.
+
+**Haystack source, per the 21:40 addendum:** at 256k and 1M the smoke used books because Longmino
+had not landed. Longmino now supplies the better haystack — four buckets are built
+(`64k-128k`, `128k-256k`, `256k-512k`, `512k-1M`) and `1M+` is rebuilding — so generators should
+read `dolma3_longmino_marin` for ≥256k targets and keep `institutional_books` as the fallback.
+
 ### 5.4 Short-data replay
 
 The replay component is the existing phase-1 mixture (same tokenizer, same normalizer), sampled at
@@ -356,8 +411,9 @@ Full audit: `research/eval-and-decon-audit.md`.
   scores candidate pairs with two mmBERT seeds at a 0.6 cutoff, writing a `contaminated` attribute
   that the store and SFT builds drop by id.
 - Coverage against our four targets is poor: **MRCR** → only the 10 `micro210` prompts are indexed;
-  **LongBench v2** → nothing; **AA-LCR** → questions only, and the report documents that form the
-  actual long context are explicitly *not* indexed; **RULER** → nothing at all.
+  **LongBench v2** → nothing; **AA-LCR** → questions only (the report documents are published as
+  `extracted_text/AA-LCR_extracted-text.zip` under Apache-2.0 but our loader never fetches them, so
+  this is a build gap we can close); **RULER** → nothing at all.
 - MinHash and exact dedup are intra-store dedup, not benchmark decontamination.
 
 ### 6.2 Recipe for this store
@@ -437,6 +493,7 @@ claim them as evidence.
 | Cross-repo supply collapses under strict licensing | decision D2; census measures both policies before the build |
 | Syntactic/semantic contamination of MRCR by our generator | disjoint sources, templates and namespaces; 13-gram frozen manifests; generator never reads eval files |
 | 256k natural supply is thin (books + Longmino only) | S3 is only 15% of the budget; accept fewer passes on unique material; do not fake length by stitching unrelated books into one "document" |
+| Measured Longmino supply is ~54% of the dataset card's totals (128.1B vs 239.9B across the five buckets) | verify by counting documents in raw shards against cache rows before weighting; size the mix against the measured caches, which is what training actually reads |
 | MRCR gain does not transfer past 64k | prerequisites in §7.1; the 128k/256k variants gate the claim |
 | Long-context data degrades short-context skills | replay share and the GPQA + length-stop guards; compare A/B on short-context evals as well |
 | Duplicate books between `PleIAs/English-PD` and `common_corpus/english` inflate the book share | dedup pass before weighting; if overlap is high, English-PD is a refresh, not an addition |
@@ -450,7 +507,7 @@ claim them as evidence.
 | D3 | Budget: 100B diagnostic → 200B, or commit to 200B directly? | open | 100B diagnostic first |
 | D4 | Languages: English-only, or admit the `PleIAs/*-PD` non-English book sets? | open | English-only for the first run |
 | D5 | Add the >64k MRCR variant, RULER and AA-LCR before the ablation? | **decided in scope** | Add them to the plan as prerequisites; scope only, no builds until approval |
-| D6 | Approve tokenizing Longmino's length buckets in region? | **approved 2026-12-19** | Build running: `dolma3_longmino_marin/{64k-128k,128k-256k,256k-512k,512k-1M,1M+}@2026.12.19` with the Marin tokenizer (`experiments/datasets/longmino_marin.py`, job `/benfeuer/lcemix-longmino-build`). 32k–64k and shorter buckets remain available if the 32k stage needs them. |
+| D6 | Approve tokenizing Longmino's length buckets in region? | **done 2026-12-20** | All five buckets at 64k+ are built with the Marin tokenizer: `dolma3_longmino_marin/{64k-128k,128k-256k,256k-512k,512k-1M,1M+}@2026.12.19` (`experiments/datasets/longmino_marin.py`; jobs `/benfeuer/lcemix-longmino-build`, `-build2`). Measured supply 126.6B tokens above 64k, 78.6B above 128k, 43.6B above 256k. `1M+` needed 32 GiB workers and a batch-8 flush after nine OOM kills. 32k–64k and shorter buckets remain available if the 32k stage needs them. |
 
 ## 10. Immediate next steps on approval
 

@@ -300,3 +300,32 @@ status: active
   prepared but **not submitted**: the rhizome binding for this session dropped mid-run, and the
   program rules require registering a root with the coordinator before waiting on it. Next live turn
   registers and submits it, then runs the stats job.
+
+### 2026-12-20 06:45 UTC - Longmino complete: OOM cause confirmed, 1M+ rebuilt, exact bands measured
+
+- Question or hypothesis and reason for trying it: the coordinator asked for the OOM cause, a lossless
+  1M+ rerun, and the exact length bands; also to apply the 21:40 addendum.
+- Published source revision: this commit.
+- Command or material configuration: rebuild `python -m experiments.datasets.longmino_marin --run
+  --only 1M+ --max-concurrent 1` as `/benfeuer/lcemix-longmino-build2` (32 GiB workers, flush batch 8,
+  batch CPU, cw-us-east-02a); stats `python -m experiments.lce_mix_natural.inventory caches --cases
+  experiments/lce_mix_natural/longmino_caches.json` as `/benfeuer/lcemix-longmino-stats`.
+- External inputs and artifact references: `s3://marin-us-east-02a/marin/dolma3_longmino_marin/`;
+  stats under `s3://marin-us-east-02a/marin/lcemix/inventory/2026.12.19/caches/`.
+- Result, including failure or restart: the cause was **OOM**, confirmed from k8s container events:
+  worker 12 of the 1M+ fanout was `OOMKilled` on attempts 0-8 (nine times) before
+  `JobFinalizedTaskKilled` (failures=11, limit=10). The worker log shows 1,745,939 mean tokens per
+  document with a 16,384-record flush batch, i.e. ~200M tokens (~7 GB) buffered inside a 10 GiB
+  limit. The rebuild finished in 7m35s with no OOM, losslessly. Exact measured supply:
+  64k-128k 539,110 docs / 48.7B tokens (48.0B >64k); 128k-256k 206,251 / 35.4B (34.6B >128k);
+  256k-512k 57,205 / 19.7B (19.3B >256k); 512k-1M 18,986 / 13.0B; 1M+ 6,410 / 11.3B. Totals:
+  128.1B tokens, 827,962 docs, 126.6B above 64k, 78.6B above 128k, 43.6B above 256k.
+- Evidence: job logs, `iris task events` OOMKilled records, cache summary markdown.
+- Interpretation and limitations: the measured totals are ~54% of the dataset card's 239.9B / ~1.53M
+  docs for the same five buckets, while the download (22,233 files) and per-bucket file counts match
+  the remote tree exactly. Either the card counts the pool before its own filtering, or our tokenize
+  drops documents. Unresolved, recorded in the proposal as a risk and as the next check.
+- Decision and next action: size the mix against the measured caches; verify with a raw-shard document
+  count before weighting. Addendum 21:40 applied: component C family weights chosen
+  (0.40/0.15/0.15/0.15/0.15), smoke run cited, haystacks point at Longmino for >=256k, AA-LCR document
+  availability corrected in the audit.

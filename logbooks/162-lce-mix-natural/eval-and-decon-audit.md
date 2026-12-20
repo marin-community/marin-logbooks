@@ -222,13 +222,20 @@ AAEvalConfig(
 ```
 (`prepare_eval_corpus.py:247-259`.)
 
+**Correction (2026-12-19 21:40, coordinator relay):** AA-LCR **does** publish its report documents —
+they are the `extracted_text/AA-LCR_extracted-text.zip` archive in the same Apache-2.0 repo. The
+`coverage_note` above ("are not indexed") describes *our build*, not upstream availability: the
+loader reads only `AA-LCR_Dataset.csv`, so the documents are downloadable and indexable, and simply
+never fetched. The decontamination gap is therefore ours to close, not a licensing or availability
+limit. Read the note as "the current decon build indexes questions only".
+
 Verified facts (HF API): `ArtificialAnalysis/AA-LCR` is **Apache-2.0**, ungated; files are
 `AA-LCR_Dataset.csv` and `extracted_text/AA-LCR_extracted-text.zip`; the card says 100 questions over
 document sets averaging ~100k tokens. The pinned revision `bdae010…` was last modified
 **2025-12-08**; the live repo head is `9a77ef56…` (2026-09-04) and its card announces **Version 1.1**
 with "sixteen corrected answer keys". So the decon corpus indexes the **v1.0** question/answer set.
 The loader reads only the CSV via `load_dataset(..., split="test")`
-(`prepare_eval_corpus.py:487`), i.e. the documents zip is never downloaded.
+(`prepare_eval_corpus.py:487`), i.e. the documents zip is published but never downloaded by our build.
 
 What adding AA-LCR to the *evaluation* catalog needs (all paths named):
 
@@ -470,7 +477,7 @@ in the repo is `marin.datakit.decon`. The task-curation side says the same thing
 | MRCR | **yes, but tiny**: `micro210-mrcr`, 10 records from `open-athena/Marin-Micro-Eval-210` @ `4564ed08…` (`pinned_references.py:54-76, 79-93`, `"mrcr"` at `:71`) | `TextPolicy.TASK_SPEC`: the task's system+user message texts only (`pinned_references.py:164-181`) | 10 of 2,400 published prompts; assistant turns of the multi-turn haystack are **not** extracted (`:173-176` filters `role in {"system","user"}`) |
 | RULER | **no** | — | none; and RULER has no fixed corpus to register (A.2) |
 | LongBench v2 | **no** | — | the 503 `context` documents are not in `AA_EVALS`, not in `task_configs.py`, not in the atlas catalog |
-| AA-LCR | **partially**: `AAEvalConfig(name="AA-LCR")`, 100 rows, `text_fields=("question","answer")` (`prepare_eval_corpus.py:247-259`) | question + answer text as the *question* stream; `passage` stays empty for AA rows (`items.py:383-400`) | the ~100k-token document sets — i.e. almost all of the bytes — are explicitly **not** indexed (the config's own `coverage_note`) |
+| AA-LCR | **partially**: `AAEvalConfig(name="AA-LCR")`, 100 rows, `text_fields=("question","answer")` (`prepare_eval_corpus.py:247-259`) | question + answer text as the *question* stream; `passage` stays empty for AA rows (`items.py:383-400`) | the ~100k-token document sets — almost all of the bytes — are **not indexed by our build**, although upstream publishes them (`extracted_text/AA-LCR_extracted-text.zip`, Apache-2.0). This is a build gap we can close, not a publication gap. |
 
 Also relevant: GPQA Diamond *is* fully indexed (`prepare_eval_corpus.py:288-300`, 198 rows with
 question + all four options) and is also a `micro210` reference (`pinned_references.py:69`).
