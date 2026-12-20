@@ -51,7 +51,7 @@ Do not explain your reasoning. Return just the text you would send."""
 START = """Rewrite the job as one casual text asking someone to make something for you.
 Use the words 'python function' for Python or 'web page' for HTML.
 Keep the deliverable and main operation. Drop all secondary details.
-Example: 'can you write a python function that sorts dates'
+Use your own words. A short direct request or a fragment is fine.
 Write only the message, at most 18 words."""
 ANSWER = """Answer the assistant's latest question in your own words. Give a pertinent detail from the brief.
 If they ask broadly, volunteer one thing you care about. If they ask for an API, use the exact function name.
@@ -63,7 +63,7 @@ If there is a mismatch, quote one short phrase from the original job describing 
 Prefer a new issue to a repeated request for the same change. Do not request an already completed change.
 If everything visible looks right, say unsure. Never write a solution."""
 REVISE = """Send a short change request from the customer. Use the missing requirement from the review.
-Say what you want in first person. For example 'oh can you keep the last partial chunk too?'
+Say what you want in first person. A short fragment about the missing detail is fine.
 If unsure ask for a double check. Do not mention code that has already been fixed. Under 18 words."""
 PYTHON = "You are a coding assistant. Deliver a complete Python solution in one fenced python block."
 WEB = "You are a coding assistant. Deliver the complete page in a single HTML block with inline CSS."
