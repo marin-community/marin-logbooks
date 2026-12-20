@@ -8,15 +8,21 @@ import json
 import logging
 from pathlib import Path
 
+import pyarrow.parquet as pq
 from evalrecords.records import EvaluationSelection
 from fray.types import JobTags
-from huggingface_hub import hf_hub_download
+from huggingface_hub import HfFileSystem, hf_hub_download
 from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.hardware import Platform
 from marin.evaluation.model_config import load_model_config
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
-from experiments.evaluation.benchmarks.lean import PROOFNET_LEFT_OUT
+from experiments.evaluation.benchmarks.lean import (
+    GOEDEL_EVAL_OVERLAP,
+    GOEDEL_REPO,
+    GOEDEL_REVISION,
+    PROOFNET_LEFT_OUT,
+)
 from experiments.evaluation.curated import load_evaluations
 from experiments.evaluation.launch import LaunchSpec, prepare_evaluation_batch, run_evaluation_group
 from experiments.post_training.task_curation.datasets.lean.proofs import PROOFNET_VERIFIED_REVISION
@@ -45,10 +51,27 @@ def _source_rows_for_benchmark(benchmark: str) -> list[str]:
         if len(rows) != 365:
             raise ValueError(f"Expected 365 kept ProofNet-Verified rows, got {len(rows)}")
         return rows
+    if benchmark == "goedel-train-r2-compiler":
+        fs = HfFileSystem()
+        rows = []
+        for filename in ("iter1/train.parquet", "iter2/train.parquet"):
+            path = f"datasets/{GOEDEL_REPO}@{GOEDEL_REVISION}/{filename}"
+            with fs.open(path, "rb") as handle:
+                table = pq.read_table(handle, columns=["segment", "key"])
+            segments = table["segment"].to_pylist()
+            keys = table["key"].to_pylist()
+            for row_idx, (segment, key) in enumerate(zip(segments, keys, strict=True)):
+                if segment == 0 and key not in GOEDEL_EVAL_OVERLAP:
+                    rows.append(f"{filename}:{row_idx}")
+        if not rows:
+            raise ValueError("Expected non-empty Goedel-Prover-V3 segment-0 rows")
+        return rows
     raise ValueError(f"Sharding is not defined for benchmark {benchmark!r}")
 
 
-def _shard_selections(selections: tuple[EvaluationSelection, ...], shards_per_benchmark: int) -> tuple[EvaluationSelection, ...]:
+def _shard_selections(
+    selections: tuple[EvaluationSelection, ...], shards_per_benchmark: int
+) -> tuple[EvaluationSelection, ...]:
     if shards_per_benchmark <= 1:
         return selections
     expanded: list[EvaluationSelection] = []
