@@ -631,7 +631,9 @@ def convert_goedel_train_r2_compiler(row: RawRow, context: ConversionContext) ->
         if data.get(key) is not None
     }
     task = lean_workspace_task(row, context, contract, "", evidence)
-    return task.model_copy(update={"tags": ("train", "sft-only", "benchmark:Goedel-Train-R2-compiler", *task.tags)})
+    return task.model_copy(
+        update={"tags": ("eval", "train", "sft-only", "benchmark:Goedel-Train-R2-compiler", *task.tags)}
+    )
 
 
 def grouped_compiler_item(group: str) -> Callable[[TaskSpec], EvaluationItem]:
