@@ -152,7 +152,8 @@ status: active
   derived-at-revision fix; the other families are unchanged.
 - One job (`/benfeuer/lcsynth-smoke4`) failed because I applied a review finding too literally:
   narrowing `generator_git_sha`'s except to `FileNotFoundError` broke in an Iris workspace, which is a
-  bundle without git metadata, so `git rev-parse` exits 128. The correct handler catches both.
+  bundle without git metadata, so `git rev-parse` exits 128. The correct handler catches both. The fix
+  shipped in commit `8c706049b0` after the first smoke, so the PR branch and the smoke agree.
 - Decision and next action: open the Marin draft PR and the #162 milestone comment.
 
 ### 2026-12-19 ~21:25 UTC — PR and issue comment
