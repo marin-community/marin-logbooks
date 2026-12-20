@@ -119,6 +119,7 @@ def build_parsed_repo(
     language: str,
     *,
     license_policy: LicensePolicy = LicensePolicy.STACK_V3_PRETRAINING,
+    eager_parse: bool = True,
 ) -> ParsedRepo | None:
     """Filter a raw Stack v3 repository row to files passing ``license_policy`` for ``language``."""
     repo_id = int(raw_row.get("repo_id") or 0)
@@ -204,27 +205,31 @@ def build_parsed_repo(
             mod_parts = norm[:-1] if norm[-1] == "__init__.py" else norm[:-1] + [norm[-1][:-3]]
             if mod_parts:
                 parsed.py_mod_to_file[".".join(mod_parts)] = fp
-            pinfo = parse_python_file(pf.content, extract_symbols=True)
-            parsed.py_file_imports[fp] = pinfo.imports
-            syms = frozenset(pinfo.defined_symbols)
-            parsed.py_file_symbols[fp] = syms
-            for s in syms:
-                sym_to_files[s].append(fp)
-        parsed.py_symbol_to_files = dict(sym_to_files)
+            if eager_parse:
+                pinfo = parse_python_file(pf.content, extract_symbols=True)
+                parsed.py_file_imports[fp] = pinfo.imports
+                syms = frozenset(pinfo.defined_symbols)
+                parsed.py_file_symbols[fp] = syms
+                for s in syms:
+                    sym_to_files[s].append(fp)
+        if eager_parse:
+            parsed.py_symbol_to_files = dict(sym_to_files)
     elif language == "Go":
         dir_to_files: dict[str, list[str]] = collections.defaultdict(list)
         for fp, pf in sorted(files_by_path.items()):
             d = str(PurePosixPath(fp).parent)
             d = "" if d == "." else d
             dir_to_files[d].append(fp)
-            ginfo = parse_go_file(pf.content, extract_symbols=True)
-            parsed.go_file_info[fp] = ginfo
-            parsed.go_file_symbols[fp] = frozenset(ginfo.exported_symbols)
+            if eager_parse:
+                ginfo = parse_go_file(pf.content, extract_symbols=True)
+                parsed.go_file_info[fp] = ginfo
+                parsed.go_file_symbols[fp] = frozenset(ginfo.exported_symbols)
         parsed.go_dir_to_files = dict(dir_to_files)
     elif language == "Rust":
         entries: list[str] = []
         for fp, pf in sorted(files_by_path.items()):
-            parsed.rust_file_info[fp] = parse_rust_file(pf.content)
+            if eager_parse:
+                parsed.rust_file_info[fp] = parse_rust_file(pf.content)
             if fp.endswith("src/lib.rs") or fp == "lib.rs" or fp.endswith("/lib.rs"):
                 entries.append(fp)
         if not entries:
@@ -233,7 +238,8 @@ def build_parsed_repo(
     elif language == "JS/TS":
         entries = []
         for fp, pf in sorted(files_by_path.items()):
-            parsed.jsts_file_info[fp] = parse_jsts_file(pf.content)
+            if eager_parse:
+                parsed.jsts_file_info[fp] = parse_jsts_file(pf.content)
             name = PurePosixPath(fp).name
             if name in ("index.ts", "index.js", "index.tsx", "index.mjs", "mod.ts"):
                 entries.append(fp)

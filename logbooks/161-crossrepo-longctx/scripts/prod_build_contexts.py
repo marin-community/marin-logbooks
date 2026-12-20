@@ -173,7 +173,7 @@ def main() -> None:
             htbl = pq.read_table(fh)
         for row in htbl.to_pylist():
             lang = row["lang"]
-            parsed = build_parsed_repo(row, lang, license_policy=LicensePolicy.STACK_V3_PRETRAINING)
+            parsed = build_parsed_repo(row, lang, license_policy=LicensePolicy.STACK_V3_PRETRAINING, eager_parse=False)
             if parsed is not None:
                 hot_repos[(parsed.repo_id, lang)] = parsed
     print(
@@ -269,7 +269,7 @@ def main() -> None:
                     for lang in langs_present:
                         if not _lang_needs_more(lang):
                             continue
-                        parsed = build_parsed_repo(row, lang, license_policy=LicensePolicy.STACK_V3_PRETRAINING)
+                        parsed = build_parsed_repo(row, lang, license_policy=LicensePolicy.STACK_V3_PRETRAINING, eager_parse=False)
                         if parsed is None or len(parsed.files_by_path) < 1:
                             continue
                         provider.set_current(parsed)
