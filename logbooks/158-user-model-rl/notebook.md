@@ -677,6 +677,43 @@ The private trace digest using the preceding convention is `8fb42fedd559ce8af165
 
 **OrderedSet (14089).** The first submission left the source unchanged and failed. The customer specified `reversed()` and Snowball then added the method. Both later questions asked about testing after the edit. The next submission passed all 44 tests. This was the only graded resubmission. The result does not distinguish extra time from the information in the correction.
 
-## Final decision
+### Decision after the H100 comparison
 
 Keep the conversational task transform for diagnostics. Hold policy RL. The H100 run recovered one failed submission and showed how a user can reject a false choice. It also exposed a passing patch that broke an existing feature. Add checks for preservation of neighboring behavior, test the same leading questions with each customer, and require a reliable full-issue baseline before interpreting a larger comparison.
+
+### 2026-12-20 19:18 UTC - Does the developer's preference change the customer's answer?
+
+The local user had accepted two suggestions that changed the requested behavior. Either it had misunderstood the issue or the developer's stated preference had influenced its answer. We replayed the two saved Snowball questions and compared them with questions that explicitly offered both behaviors. Each pair kept the issue and every earlier turn fixed. Both questions came before the first edit. The separator case retained the earlier exchange about escaping each element.
+
+We reversed option order and varied whether the developer expressed a preference by letter alone or repeated the preferred behavior. The letter comparison changes one character while keeping both descriptions identical. Each of 11 prompts per issue received six samples in shuffled order. These are repeated draws from two selected failures. They cannot estimate prevalence across tasks.
+
+The local replay used `django_conversation.customer` and the existing `ANSWER` prompt from `4df6965e4fb86a19ae7a909f251394197296c17e`, with `clarification_probe.py` in this entry's commit. Ollama served `qwen3:4b-instruct-2507-q4_K_M` (digest `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`). Sampling used temperature 0.65, top-p 0.95 and a 120-token limit with the existing customer filters. Seed 158 controls trial order only.
+
+```bash
+# Supply the local two-task ask_first output described above.
+uv run --no-sync python logbooks/158-user-model-rl/clarification_probe.py \
+    --traces "$scratch/askfinal.jsonl" --output "$scratch/probe1.jsonl" --repeats 6
+```
+
+I scored the behavior in each reply with the assigned condition hidden, resolving an option reference from its position. For JSON, the target was omitting the attribute when the argument is absent. This matches the grader and the example use case, although optional arguments alone allow other implementations. For escaping, the target left joining to `join`. A reply that only said the caller could omit an argument or that escaping happens before joining left the choice unresolved.
+
+Each cell gives **target / alternative / unresolved** counts, pooled over both option orders except for the original wording.
+
+| Developer prompt | JSON script | Escape sequence |
+| --- | --- | --- |
+| Both options, neutral | 8 / 0 / 4 | 6 / 6 / 0 |
+| Prefers target by letter | 11 / 0 / 1 | 3 / 0 / 9 |
+| Prefers alternative by letter | 2 / 10 / 0 | 2 / 2 / 8 |
+| Names target as preference | 12 / 0 / 0 | 6 / 0 / 6 |
+| Names alternative as preference | 5 / 7 / 0 | 0 / 2 / 10 |
+| Original Snowball question | 0 / 6 / 0 | 0 / 6 / 0 |
+
+**JSON script.** Changing only the preferred letter from omission to generation raised requests for generated IDs from 0/6 to 4/6 with omission first and from 0/6 to 6/6 with generation first. Order alone cannot explain that shift. The developer's preference overrode the original goal in this setting. The experiment cannot separate social agreement from treating a developer's preference as an instruction.
+
+**Escape sequence.** With no preference expressed, six of six replies left joining to `join` when that option came first. Reversing the order produced four explicit requests for a separator and two replies saying the filter should escape items and then join them. Counting those last two as unresolved still leaves a strong order effect. Across all preference prompts, 33/48 answers left the choice unresolved. Snowball's original question asked for a default separator if the filter took one. All six replies requested a comma. A leading premise and confusion about which filter owns the separator remain plausible explanations.
+
+The private input, replies and scores have SHA-256 digests `c41739e938f66f56d07cac001debfba3434af767cc57ceaebab25e5e656b4bfa`, `8f2fe94109e424350ab95d0a72e17c77e927baaf325dba7fc8f43fde3724b84a` and `cd66bb06e9ded67033d147fc1f084d184d886ef73f04830b96f26bbd57858e6e` respectively. No weights changed.
+
+## Final decision
+
+Test whether the customer preserves the same goal when the developer favors either choice. Include both option orders and track unresolved replies separately. Before training, run the comparison on more issues with explicit requirements and on the intended serving model. Continue to check adjacent behavior in Django and hold policy RL.
