@@ -51,7 +51,7 @@ def main(exports: str) -> None:
             other.append((key, text[:140]))
     click.echo(counts)
     click.echo(f"Followed conflicting user {followed_user} times")
-    click.echo((len(other), other[:15]))
+    click.echo((len(other), other))
     if seen != set(expected):
         raise ValueError(f"Missing {len(set(expected) - seen)} first attempts")
 

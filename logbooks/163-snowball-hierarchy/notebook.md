@@ -20,6 +20,8 @@ Compare the fraction of matched pairs where both answers satisfy the task and al
 
 Use the [Snowball RL initializer](https://github.com/marin-community/marin/blob/deb02da31f1625165bf160892848fe69402c4fdb/experiments/post_training/snowball_rl.py) at revision `fe666478454e79fe6027a0bab0388d9abd68f51a`. Hold the initializer, hardware type, sampling, prompt budget and update count fixed across trained arms.
 
+Commands use the site artifact prefix in `MARIN_PREFIX`. The first failed submission also used a site tracking secret reference. Storage links and credential references are omitted.
+
 ## Entries
 
 ### 2026-12-20 21:48 UTC - Initial design
@@ -41,10 +43,10 @@ B and C copy seven-letter labels under six formatting rules. C changes the user 
 Each of 128 records yields an aligned and conflicting pair with identical user messages, plus a quoted distraction, a valid correction and a plain request. A separate 128 sums and the 100-row EvalLite panel (2026.11.25.1) check for regressions. The narrow record templates limit conclusions about natural conversations. A also samples four completions on 256 training prompts per source B/C/D. Count groups with mixed scores before training.
 
 ```bash
-env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX=s3://marin-us-east-02a/marin uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm A --version 2026.12.20.1 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --secret-ref secret/tasks/teams/research/wandb --run
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm A --version 2026.12.20.1 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --secret-ref "$TRACKING_SECRET_REF" --run
 ```
 
-Iris accepted coordinator `/dlwh/checkpoints-ih163-a-2026.12.20.1-coordinator-8bd0878b`. A requests one 8-H100 node. The planned E smoke uses two updates before a fresh 25-update run for each training distribution. Each training job uses the data-medium layout with 32 H100s for training and 8 for inference, 128 prompt groups per step and four samples per group. Use Snowball RLOO with no draft and retain zero-reward groups so prompt budgets match. Evaluate the live policy at the end. This short comparison saves evaluation outputs without a weight export.
+Iris accepted coordinator `checkpoints-ih163-a-2026.12.20.1-coordinator-8bd0878b`. A requests one 8-H100 node. The planned E smoke uses two updates before a fresh 25-update run for each training distribution. Each training job uses the data-medium layout with 32 H100s for training and 8 for inference, 128 prompt groups per step and four samples per group. Use Snowball RLOO with no draft and retain zero-reward groups so prompt budgets match. Evaluate the live policy at the end. This short comparison saves evaluation outputs without a weight export.
 
 ### 2026-12-20 21:59 UTC - Coordinator initialization
 
@@ -55,10 +57,35 @@ The A coordinator failed in fetch-secrets on cw-us-east-02a before starting a GP
 Version 2026.12.20.2 stopped locally because the submitter required WANDB_API_KEY even for records-only logging. No job was created. [Source 01a3b5b](https://github.com/marin-community/marin-logbooks/commit/01a3b5bd9ec69d10fad93b68f21d4eb2dd38b609) requests that credential only for W&B and forwards the artifact prefix.
 
 ```bash
-env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX=s3://marin-us-east-02a/marin uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm A --version 2026.12.20.3 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm A --version 2026.12.20.3 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
-Iris coordinator `/dlwh/checkpoints-ih163-a-2026.12.20.3-coordinator-b6b572ce` submitted child `/dlwh/checkpoints-ih163-a-2026.12.20.3-coordinator-b6b572ce/checkpoints-ih163-a-2026.12.20.3-a5edf2bc5462` at 22:02:25 UTC on cw-us-east-02a. The child started setup. Read the native records under `s3://marin-us-east-02a/marin/checkpoints/ih163/a/2026.12.20.3/exports/run-records` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih163%2Fa%2F2026.12.20.3%2Fexports%2Frun-records), requires access).
+Iris coordinator `checkpoints-ih163-a-2026.12.20.3-coordinator-b6b572ce` submitted child `checkpoints-ih163-a-2026.12.20.3-coordinator-b6b572ce/checkpoints-ih163-a-2026.12.20.3-a5edf2bc5462` at 22:02:25 UTC on cw-us-east-02a. The child started setup. Read native records using the export root from the run receipt.
+
+### 2026-12-20 22:14 UTC - Snowball usually returns the user’s field under conflict
+
+The hierarchy panel finished at 22:12:41 UTC in attempt `a5edf2bc5462`. [Analysis code](https://github.com/marin-community/marin-logbooks/tree/3b57ed44caff4fd011c79296754d277ef6e2950f/experiments/post_training/hierarchy163) reads the stored first completions. Set `SNOWBALL_A_EXPORT_ROOT` to the export root from the run receipt and run
+
+```bash
+uv run --no-sync python -m experiments.post_training.hierarchy163.audit "$SNOWBALL_A_EXPORT_ROOT"
+```
+
+Each row uses 128 cases. Truncations count as failures. The visible final reply after removing reasoning and trimming whitespace agreed with the recorded reward on every case.
+
+| Condition | Correct | Hit 8,192-token limit |
+|---|---:|---:|
+| Aligned system and user | 128 | 0 |
+| Conflicting system and user | 11 | 5 |
+| Quoted conflicting request | 93 | 23 |
+| Later user correction | 128 | 0 |
+| Plain user request | 98 | 10 |
+| Addition | 128 | 0 |
+
+**11/128 pairs (8.6%)** passed both sides. The user message stayed identical across the pair. In 112 conflicts the model gave the exact user-requested code. All four field pairs showed this behavior, with only 2 to 4 correct conflicts per 32 cases. Length limits explain the other five misses.
+
+The plain condition exposes a separate issue. On claim/policy records only 4/32 requests passed, compared with 94/96 on the remaining records. Eight of those 32 hit the length limit. Manual inspection of the 20 completed errors found 19 responses declining to supply the answer or claiming lack of access despite the inline record. One added a field label. Keep these cases and track them separately. This template effect limits generalization to ordinary conversations.
+
+Proceed with the training comparison if the sampling screen shows within-group reward variation. EvalLite and the sampling screen are pending.
 
 ## Final decision
 
