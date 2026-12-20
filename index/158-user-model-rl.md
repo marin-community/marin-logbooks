@@ -1,7 +1,7 @@
 # Can a user simulator recover hidden task requirements through clarification?
 
 - Task issue — [#158](https://github.com/marin-community/marin-logbooks/issues/158)
-- Status — Snowball solved one of six Django issues with repository tools under both prompt conditions. With selected source, it solved three from full issues and two from vague requests. The only spontaneous question came after the edit.
+- Status — The simulated user mentioned its private brief in 11 of 132 replies across two Django conversations. We plan to test general instruction following before training for a persona.
 - Research branch — [codex/158-user-model-rl](https://github.com/marin-community/marin-logbooks/tree/codex/158-user-model-rl)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/30672c93451f9b4acdc6db37db3f97c8c6582ed0/logbooks/158-user-model-rl/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/16ab243241d54f3063d2a9f2ba811165521393e1/logbooks/158-user-model-rl/notebook.md)
 - Marin contributions — None yet
