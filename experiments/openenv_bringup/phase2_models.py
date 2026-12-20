@@ -153,7 +153,7 @@ def inkling_spec() -> ModelSpec:
         tokenizer="thinkingmachines/Inkling-2-Small",
         tokenizer_revision=INKLING_REV,
         served_by="upstream-vllm-nightly-0.34.1rc1.dev13",
-        max_model_len=120000,
+        max_model_len=100000,
         max_num_batched_tokens=None,
         max_num_seqs=None,
         host_memory="1024g",
