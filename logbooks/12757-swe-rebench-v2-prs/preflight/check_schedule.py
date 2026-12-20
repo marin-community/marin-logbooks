@@ -35,10 +35,22 @@ def run():
             save(out / "receipt.json", r)
             s.record(out, r)
 
+        # Completion order and replay order can differ at a five-decimal hour boundary.
+        s = new("rounding")
+        jobs = [reserve(s) for _ in range(3)]
+        for (_, _, out, _, r), duration in zip(reversed(jobs), (10.001, 8.681, 9.112), strict=True):
+            r.update(status="reference_named_failure", seconds=duration, finished=now + duration)
+            save(out / "receipt.json", r)
+            s.record(out, r)
+        replay = new("rounding", seconds=2247.793)
+        assert replay.status()["charged_hours"] == s.status()["charged_hours"]
+        assert reserve(replay) is None and replay.stop == "budget"
+        assert reserve(new("rounding", seconds=2247.794)) is not None
+
         s = new()
         finish(s, "reference_clean")
         s = new()
-        assert s.charged == 115 and next(s.pending(now))[:2] == ("0", "unchanged")
+        assert s.charged_ms == 115_000 and next(s.pending(now))[:2] == ("0", "unchanged")
         finish(s, "qualified_clean")
         _, _, out, _, r = reserve(s)
         save(out / "evidence.json", {**r, "status": "reference_clean", "reward": 1})
@@ -46,13 +58,13 @@ def run():
         save(out / "grade.json", {**r, "reward": 0})
         reserve(s)
         s = new()
-        assert s.charged == 130 + 3 * (RESERVE + 5)
+        assert s.charged_ms == 1000 * (130 + 3 * (RESERVE + 5))
         assert s.done == {"0": "qualified_clean", "2": "missing_report"}
         assert next(s.pending(now))[:2] == ("1", "unchanged")
-        assert new().charged == s.charged
+        assert new().charged_ms == s.charged_ms
         s = new("budget", seconds=100 + RESERVE + 5)
         assert reserve(s) and reserve(s) is None
-        assert new("budget", seconds=100 + RESERVE + 5).charged == 100 + RESERVE + 5
+        assert new("budget", seconds=100 + RESERVE + 5).charged_ms == 1000 * (100 + RESERVE + 5)
         s = new("budget", seconds=100 + RESERVE + 5)
         assert reserve(s) is None and s.stop == "budget"
         s = new("concurrency")
@@ -66,7 +78,7 @@ def run():
         s = new("429")
         for i in range(3):
             finish(s, status, now + 100 * i)
-        assert s.done == {"0": "provider_error"} and s.charged == 145
+        assert s.done == {"0": "provider_error"} and s.charged_ms == 145_000
         s = new("timeout")
         finish(s, "timeout")
         assert next(s.pending(now))[0] == "1"
@@ -107,7 +119,7 @@ def run():
             raise AssertionError("Invalid isolation proof accepted")
         save(out / "quarantine.json", proof)
         s = new("isolation")
-        assert not s.stop and s.done == {"0": "quarantined_isolation_error"} and s.charged == 115
+        assert not s.stop and s.done == {"0": "quarantined_isolation_error"} and s.charged_ms == 115_000
         assert next(s.pending(now))[0] == "1"
         finish(s, "isolation_error")
         assert s.stop == new("isolation").stop == "isolation_error" and not reserve(s)
@@ -147,7 +159,7 @@ def run():
         assert new("uncertain").stop == "cleanup_uncertain"
         save(out / "deletion.json", dict(at=now + 1800, absent="own"))
         s = new("uncertain", seconds=4200)
-        assert not s.stop and s.done == {"0": "timeout"} and s.cleanup_buffer == 400
+        assert not s.stop and s.done == {"0": "timeout"} and s.cleanup_buffer_ms == 400_000
         assert next(s.pending(now))[0] == "1"
         assert reserve(s) is None and s.stop == "budget"
         s = new("lost")

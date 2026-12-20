@@ -105,7 +105,7 @@ async def run(workers, stop_after, provider, budget, stop_reason):
     refreshed = 0
     next_quota = 0
     limit = 0
-    print("resume", len(s.results), "completed controls", round(s.charged / 3600, 3), "hours charged")
+    print("resume", len(s.results), "completed controls", round(s.charged_ms / 3_600_000, 3), "hours charged")
     while True:
         s.protect()
         if stop_reason is not None:
@@ -178,7 +178,7 @@ async def run(workers, stop_after, provider, budget, stop_reason):
                     "qualified",
                     s.status()["qualified"],
                     "hours",
-                    round(s.charged / 3600, 3),
+                    round(s.charged_ms / 3_600_000, 3),
                 )
     clean = await reconcile(provider)
     if not clean:

@@ -30,6 +30,7 @@ from queue_plan import (
 )
 from queue_plan import rows as queue_rows
 from queue_run import admit, package, stage_cost, stop
+from schedule import hours_for_display, milliseconds
 
 
 def storage_limit():
@@ -156,12 +157,12 @@ def seal(plan, bounds):
     assert not stats["pending"] and not progress["stop"] and not progress["workers"] and progress["inventory_empty"]
     assert len(receipts) == progress["attempts"] and len(receipts) == len(list(ROOT.glob("attempts/*/*/start.json")))
     assert stats["qualified"] == progress["qualified"]
-    total = sum(r["seconds"] + 5 for r in receipts)
-    cleanup = sum(r.get("cleanup_buffer", 0) for r in receipts)
-    assert round(total / 3600, 5) == progress["charged_hours"]
-    assert round(cleanup / 3600, 5) == progress["cleanup_buffer_hours"]
-    debit = round(total + cleanup, 3)
-    assert debit <= bounds["seconds"]
+    total_ms = sum(milliseconds(r["seconds"] + 5) for r in receipts)
+    cleanup_ms = sum(milliseconds(r.get("cleanup_buffer", 0)) for r in receipts)
+    assert hours_for_display(total_ms) == progress["charged_hours"]
+    assert hours_for_display(cleanup_ms) == progress["cleanup_buffer_hours"]
+    assert total_ms + cleanup_ms <= milliseconds(bounds["seconds"])
+    debit = (total_ms + cleanup_ms) / 1000
     for row, output in zip(plan["sample"], rows, strict=True):
         assert output["key"] == row["instance_id"]
         output["queue_position"] = row["queue_position"]

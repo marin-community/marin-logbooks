@@ -13,7 +13,7 @@ from statistics import mean, median, quantiles, stdev
 
 from common import BUDGET, CONCURRENCY, ROOT, manifest, read, save
 from decision import NEXT, QUALIFIED, UNCERTAIN, classify, failures
-from schedule import TOOL_ERROR, effective_receipt
+from schedule import TOOL_ERROR, effective_receipt, hours_for_display, milliseconds
 
 UNRESOLVED = UNCERTAIN | {
     "setup_failed",
@@ -293,19 +293,19 @@ def write_table(name, rows):
 def summarize_run(rows, receipts, plan, progress):
     stages = [read(p) for p in ROOT.glob("stage-*.json")]
     cost = sum(a["seconds"] for a in receipts)
-    debit = sum(a["seconds"] for a in stages) + cost + 5 * len(receipts)
-    buffer = sum(a.get("cleanup_buffer", 0) for a in receipts)
+    debit_ms = sum(milliseconds(a["seconds"]) for a in stages) + sum(milliseconds(a["seconds"] + 5) for a in receipts)
+    buffer_ms = sum(milliseconds(a.get("cleanup_buffer", 0)) for a in receipts)
     changes = [(r["start"], 1) for r in receipts] + [(r["finished"], -1) for r in receipts]
     high = active = 0
     for _, v in sorted(changes):
         active += v
         high = max(active, high)
-    assert high <= CONCURRENCY and debit + buffer <= BUDGET
+    assert high <= CONCURRENCY and debit_ms + buffer_ms <= milliseconds(BUDGET)
     full = all(r["result"] != "pending" for r in rows)
     if full:
         assert all(r["deleted"] for r in stages) and progress["inventory_empty"] and progress["workers"] == 0
-        assert progress["attempts"] == len(receipts) and abs(debit / 3600 - progress["charged_hours"]) < 0.00001
-        assert round(buffer / 3600, 5) == progress.get("cleanup_buffer_hours", 0)
+        assert progress["attempts"] == len(receipts) and hours_for_display(debit_ms) == progress["charged_hours"]
+        assert hours_for_display(buffer_ms) == progress.get("cleanup_buffer_hours", 0)
         assert progress["qualified"] == summarize(rows)["qualified"]
         assert not list(f for f in ROOT.glob("attempts/*/*/start.json") if not f.with_name("receipt.json").is_file())
     sample = [r for r in rows if r["arm"] == "random"]
@@ -339,8 +339,8 @@ def summarize_run(rows, receipts, plan, progress):
         graded=sum(a.get("reward") is not None for a in receipts),
         stage_seconds=sum(r["seconds"] for r in stages),
         control_hours=round(cost / 3600, 4),
-        debited_hours=round(debit / 3600, 5),
-        cleanup_buffer_hours=round(buffer / 3600, 5),
+        debited_hours=hours_for_display(debit_ms),
+        cleanup_buffer_hours=hours_for_display(buffer_ms),
         attempt_bytes=sum(p.stat().st_size for p in files),
         full=full,
         random_prefix=prefix,

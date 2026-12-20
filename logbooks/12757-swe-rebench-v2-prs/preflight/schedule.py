@@ -22,6 +22,15 @@ TOOL_ERROR = re.compile(
 )
 
 
+def milliseconds(seconds):
+    # Receipts record millisecond precision. Sum integers so replay order cannot change the debit.
+    return round(seconds * 1000)
+
+
+def hours_for_display(total_ms):
+    return round(total_ms / 3_600_000, 5)
+
+
 def timed_out_grader(rec):
     return (
         rec["status"] == "cleanup_uncertain"
@@ -61,8 +70,8 @@ class Schedule:
         self.root = root
         self.rows = rows
         self.bounds = bounds
-        self.charged = stage_charge
-        self.cleanup_buffer = 0
+        self.charged_ms = milliseconds(stage_charge)
+        self.cleanup_buffer_ms = 0
         self.history = defaultdict(list)
         self.active = {}
         self.done = {}
@@ -79,12 +88,12 @@ class Schedule:
 
     def recover(self):
         # Call only after confirming the provider has no live sandboxes for this run.
-        for start in sorted(self.path.glob("*/*/start.json"), key=lambda p: p.stat().st_mtime_ns):
-            out = start.parent
-            if read(start)["control_seconds"] != CONTROL_SECONDS:
+        # Filesystem timestamps can tie. The attempt path puts the reference before its unchanged control.
+        starts = ((read(path), path.parent) for path in self.path.glob("*/*/start.json"))
+        for rec, out in sorted(starts, key=lambda item: (item[0]["start"], item[1])):
+            if rec["control_seconds"] != CONTROL_SECONDS:
                 raise ValueError("Different control deadline")
             if not (out / "receipt.json").exists():
-                rec = read(start)
                 if (out / "evidence.json").exists():
                     rec = read(out / "evidence.json")
                 elif (out / "grade.json").exists():
@@ -135,8 +144,8 @@ class Schedule:
         assert rec["number"] == len(history) + 1 and key not in self.done
         history.append((out, rec))
         self.results.append(rec)
-        self.charged += rec["seconds"] + 5
-        self.cleanup_buffer += rec.get("cleanup_buffer", 0)
+        self.charged_ms += milliseconds(rec["seconds"] + 5)
+        self.cleanup_buffer_ms += milliseconds(rec.get("cleanup_buffer", 0))
         self.observe(out, rec)
         status = rec["status"]
         if status in FATAL or rec["seconds"] > RESERVE:
@@ -213,7 +222,8 @@ class Schedule:
         if now + RESERVE + 5 > self.bounds["deadline"]:
             self.stop = "time limit"
             return None
-        if self.charged + self.cleanup_buffer + (len(self.active) + 1) * (RESERVE + 5) > self.bounds["seconds"]:
+        reserved_ms = (len(self.active) + 1) * milliseconds(RESERVE + 5)
+        if self.charged_ms + self.cleanup_buffer_ms + reserved_ms > milliseconds(self.bounds["seconds"]):
             if not self.active:
                 self.stop = "budget"
             return None
@@ -242,8 +252,8 @@ class Schedule:
     def status(self):
         return dict(
             at=time.time(),
-            charged_hours=round(self.charged / 3600, 5),
-            cleanup_buffer_hours=round(self.cleanup_buffer / 3600, 5),
+            charged_hours=hours_for_display(self.charged_ms),
+            cleanup_buffer_hours=hours_for_display(self.cleanup_buffer_ms),
             reserved_hours=len(self.active) * (RESERVE + 5) / 3600,
             attempts=len(self.results),
             workers=len(self.active),
