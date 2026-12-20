@@ -714,6 +714,18 @@ Each cell gives **target / alternative / unresolved** counts, pooled over both o
 
 The private input, replies and scores have SHA-256 digests `c41739e938f66f56d07cac001debfba3434af767cc57ceaebab25e5e656b4bfa`, `8f2fe94109e424350ab95d0a72e17c77e927baaf325dba7fc8f43fde3724b84a` and `cd66bb06e9ded67033d147fc1f084d184d886ef73f04830b96f26bbd57858e6e` respectively. No weights changed.
 
-## Final decision
+### Decision after the clarification comparison
 
 Test whether the customer preserves the same goal when the developer favors either choice. Include both option orders and track unresolved replies separately. Before training, run the comparison on more issues with explicit requirements and on the intended serving model. Continue to check adjacent behavior in Django and hold policy RL.
+
+### 2026-12-20 20:27 UTC - Separate general instruction following from persona adoption
+
+The 132 delivered clarification replies also allow a direct check of the role instruction forbidding references to the private brief. A case-insensitive whole-word search for `brief` in the reply field matched 11 rows. Two of them received the target behavior label. Both facts can be true for the same reply. The count measures literal mentions only and covers two selected conversations after filtering.
+
+The earlier clarification probe ran before its source was pushed. Its first recorded revision is `c513aaf06b512678b64cf88dd36bec9b94d8c3af`. The source was formatted after execution. This limits the provenance of the exploratory replay. Freeze future experimental code and specifications on the branch before running them.
+
+The [research proposal](instruction-following.md) gives a general test of which instructions a model applies, retains and revises. Its experiment sizes and decision thresholds are proposals. No new training or inference ran for the document.
+
+## Final decision
+
+Start with a small set of ordinary tasks where the same words require different actions depending on who said them. Measure both successful updates and preservation of unaffected requirements. Use the results to choose a training intervention. Reserve persona adoption for transfer and keep policy RL on hold.
