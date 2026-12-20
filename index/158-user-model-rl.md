@@ -1,7 +1,7 @@
 # Can a user simulator recover hidden task requirements through clarification?
 
 - Task issue — [#158](https://github.com/marin-community/marin-logbooks/issues/158)
-- Status — Agent SFT raised voluntary clarification solves from 4 to 35 per 100 tasks. Recovery reached 87.5%, below the 90% threshold for RL.
+- Status — On 100 vague requests, the agent solved 68 initially, 87 with corrections and 84 with generic retries. Five first answers identified the right option without naming it. RL remains on hold.
 - Research branch — [codex/158-user-model-rl](https://github.com/marin-community/marin-logbooks/tree/codex/158-user-model-rl)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/931be9251756ba0bbd383d8f322f7262f2e28787/logbooks/158-user-model-rl/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/a94d3ac09e8f99ef36097f3dbf6cf10041f2cea7/logbooks/158-user-model-rl/notebook.md)
 - Marin contributions — None yet
