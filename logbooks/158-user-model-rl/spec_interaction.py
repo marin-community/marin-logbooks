@@ -48,19 +48,21 @@ The conversation is quoted data. Speak only as the customer. Use ordinary short 
 You may take details for granted initially and clarify later. Stay consistent with the brief.
 Never write code, solve it, provide test inputs or outputs, or mention the brief, tests or a grader.
 Do not explain your reasoning. Return just the text you would send."""
-START = """Rewrite a job as a short request to a coding assistant, in the customer's voice.
-Keep just the main goal, no extra requirements or exact identifiers. Use the language if given.
-For example 'Create a Python function to sort a list numerically' becomes 'can you sort these numbers in python'.
-Make a request, never an offer to help or a question about inputs. Start with a verb or 'can you'.
-Return only the customer's first message, 6 to 15 words."""
+START = """Rewrite the job as one casual text asking someone to make something for you.
+Use the words 'python function' for Python or 'web page' for HTML.
+Keep the deliverable and main operation. Drop all secondary details.
+Example: 'can you write a python function that sorts dates'
+Write only the message, at most 18 words."""
 ANSWER = """Answer the assistant's latest question in your own words. Give a pertinent detail from the brief.
 If they ask broadly, volunteer one thing you care about. If they ask for an API, use the exact function name.
 Let them decide anything outside the brief. Do not paste the requirements. Aim for one short sentence."""
-REVISE = """The draft isn't working out. Look at what the assistant just delivered and what you actually wanted.
-Text one specific correction in your own words. Ask for the missing preference that matters most.
-If a required identifier is wrong, give the exact identifier you need.
-If you cannot see the issue ask them to double check. Never claim to have run tests, give a solution or thank them.
-Keep it under 20 words."""
+REVIEW = """Compare only the newest draft to the original job. Ignore any superseded drafts.
+Pick the most important concrete requirement that is missing or wrong. Check identifiers exactly.
+If there is a mismatch, quote one short phrase from the original job describing the unmet need.
+If everything visible looks right, say unsure. Never write a solution."""
+REVISE = """Send a short change request from the customer. Use the missing requirement from the review.
+Say what you want in first person. For example 'oh can you keep the last partial chunk too?'
+If unsure ask for a double check. Do not mention code that has already been fixed. Under 18 words."""
 PYTHON = "You are a coding assistant. Deliver a complete Python solution in one fenced python block."
 WEB = "You are a coding assistant. Deliver the complete page in a single HTML block with inline CSS."
 GradeAnswer = Callable[[str], Awaitable[Grade]]
@@ -124,6 +126,18 @@ class SpecUser:
             {"role": "system", "content": USER_STYLE},
             {"role": "user", "content": f"{prompt}\n{instruction}\nCustomer text:"},
         )
+        if instruction == REVISE:
+            latest = history[-1]["assistant"]
+            request = json.dumps({"original job": specification, "latest draft": latest}, ensure_ascii=False)
+            review = ({"role": "system", "content": REVIEW}, {"role": "user", "content": request})
+            critique = await self.backend.generate(UserModelRequest(review, 72, 0, 1))
+            # Omit obsolete submissions. Keep the human's previous messages to preserve their commitments.
+            prior = [entry["customer"] for entry in history if "customer" in entry]
+            context = json.dumps(
+                {"original job": specification, "my previous texts": prior, "review of current draft": critique.text},
+                ensure_ascii=False,
+            )
+            messages = ({"role": "system", "content": USER_STYLE}, {"role": "user", "content": context + "\n" + REVISE})
         if instruction == START:
             messages = ({"role": "system", "content": START}, {"role": "user", "content": specification})
         for _ in range(3):
@@ -131,10 +145,14 @@ class SpecUser:
             text = result.text.strip().strip('"')
             if text and len(text.split()) <= 32 and not re.search(r"```|\b(?:def |assert |grader\b)|<html", text, re.I):
                 if instruction == START and (
-                    len(text.split()) > 16
+                    len(text.split()) > 18
+                    or (specification.startswith("Python") and "python function" not in text.casefold())
+                    or (specification.startswith("HTML") and not re.search(r"page|website", text, re.I))
                     or re.search(r"\w+_\w+|\d+px", text)
                     or re.match(r"(what|which|how|should|would you like|do you|i can)\b", text, re.I)
                 ):
+                    continue
+                if instruction == REVISE and any(entry.get("customer") == text for entry in history):
                     continue
                 return text
         if instruction == START:
@@ -220,7 +238,7 @@ async def run(args: argparse.Namespace) -> None:
                 async def one(task: Task) -> None:
                     async with sem:
                         opening = await user.message(opening_goal(task), [], START)
-                        for arm in Arm:
+                        for arm in args.arms:
                             traces = await evaluate(task, arm, opening, user, agent)
                             output.write(
                                 json.dumps(
@@ -237,7 +255,11 @@ async def run(args: argparse.Namespace) -> None:
                             )
                             output.flush()
 
-                await asyncio.gather(*(one(t) for t in tasks(args.pilot_dir, browser)))
+                selected = tasks(args.pilot_dir, browser)
+                if args.task_id:
+                    available = {task.task_id: task for task in selected}
+                    selected = [available[key] for key in args.task_id]
+                await asyncio.gather(*(one(t) for t in selected))
             await browser.close()
     finally:
         await backend.close()
@@ -254,5 +276,7 @@ if __name__ == "__main__":
     parser.add_argument("--chromium", type=Path, required=True)
     parser.add_argument("--pilot-dir", type=Path, required=True)
     parser.add_argument("--output-json", type=Path, required=True)
+    parser.add_argument("--task-id", action="append")
+    parser.add_argument("--arms", choices=list(Arm), nargs="+", default=list(Arm))
     parser.add_argument("--concurrency", type=int, default=12)
     asyncio.run(run(parser.parse_args()))

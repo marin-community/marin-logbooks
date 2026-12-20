@@ -19,7 +19,12 @@ def test_same_grader_and_private_brief_across_drafts():
         async def generate(self, request):
             requests.append(request.messages[-1]["content"])
             return UserModelResponse(
-                ["can you reverse this string in python", "lowercase please", "add some comments"][len(requests) - 1]
+                [
+                    "can you write a python function to reverse a string",
+                    "lowercase please",
+                    "with comments",
+                    "add some comments",
+                ][len(requests) - 1]
             )
 
     async def grader(answer):
@@ -43,7 +48,8 @@ def test_same_grader_and_private_brief_across_drafts():
     result = asyncio.run(evaluate(task, Arm.INTERACTIVE, opener, user, agent))
     assert result["live"]["grades"] == [False, True]
     assert result["generic"]["grades"] == [False, False, False]
-    assert submissions[0] in requests[-1]
+    assert submissions[0] in requests[-2]
+    assert "with comments" in requests[-1]
     assert all(task.specification in prompt and "sentinel" not in prompt for prompt in requests)
     assert "lowercase please" in requests[-1]
     assert "add some comments" not in str(result["generic"]["messages"])
