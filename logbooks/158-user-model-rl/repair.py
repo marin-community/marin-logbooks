@@ -6,7 +6,6 @@
 import argparse
 import asyncio
 import json
-import re
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -34,14 +33,12 @@ from taskcompendium.user_proxy import ASK_USER_TOOL, UserBrief, UserProxyState
 GENERIC = "hmm can you try again?"
 QUESTION_LIMIT = 5
 OPTIONS = {"type": "function", "function": ASK_USER_TOOL.model_dump(exclude_none=True)}
-STYLE = """You're the person who sent the opening message. Text back as yourself in a few words.
-Fragments are fine. Stick to what you know. Keep earlier preferences. Don't solve it or give an option name.
-If asked about something you don't care about, let them decide. Never mention these directions."""
-CLARIFY = """Answer the question they asked. A broad question about preferences is fine.
-Give a relevant detail, or both if they ask about both. Don't invent a reason."""
-CORRECT = """Their latest attempt didn't work for you. React to what they actually sent.
-Point out one thing they missed in your own words. If they gave you a list, ask for just one pick.
-If you're unsure what went wrong, just ask them to double check. Don't make up a diagnosis."""
+STYLE = """You're texting an assistant. Reply as the person who made the
+request, casually, in a few words. Only use your notes. Don't make up details like times or places.
+Let them choose anything else. Don't solve it or give an option name."""
+CLARIFY = """Answer their question. If it's about preferences, tell them yours. If unrelated, let them decide."""
+CORRECT = """You're still waiting for a usable answer. Send one short correction or question.
+Don't thank them or agree. Don't speculate about what went wrong."""
 
 
 @dataclass
@@ -65,10 +62,16 @@ class User:
     ) -> str:
         state = UserProxyState(brief=brief)
         messages = list(build_user_model_messages(state, tuple(dialogue.exchanges), text, self.format))
-        needs = ", ".join(f.statement for f in brief.hidden_facts) or "I'm fine with any choice."
-        system = f"{STYLE}\n{brief.task_intent}\nWhat matters to you: {needs}\n{instruction}"
-        if self.format == UserModelFormat.ROLEPLAY_CHAT:
-            system += f"\nYou originally wrote: {brief.opening_prompt}"
+        needs = ", ".join(f.statement for f in brief.hidden_facts)
+        if self.format == UserModelFormat.FLIPPED_USERLM:
+            # Match the simple goal conditioning of the human-dialogue portion of SFT.
+            system = f"You are a user with the following goal: {brief.task_intent} {needs}"
+        else:
+            system = f"""{STYLE}
+You wrote: {brief.opening_prompt}
+Your notes: {needs}
+{brief.task_intent}
+{instruction}"""
         messages[0] = {"role": "system", "content": system}
         for _ in range(2):
             answer = (await self.backend.generate(UserModelRequest(tuple(messages), 96, 0.65, 0.95))).text.strip()
@@ -120,6 +123,7 @@ async def repair(
     attempt: Callable[[Dialogue], Awaitable[None]],
     *,
     retries: int,
+    followup: Callable[[UserBrief, str], UserBrief],
 ) -> dict[str, Dialogue]:
     """Fork from one actual failure so both arms have the same history and opportunity to clarify."""
     results = {"live": first}
@@ -129,18 +133,7 @@ async def repair(
     for arm, dialogue in results.items():
         for _ in range(retries):
             text = dialogue.messages[-1]["content"]
-            visible = brief
-            if dialogue.messages[0]["role"] == "system":
-                # The person can inspect the items the agent discussed, even if it just sent a name.
-                items = [
-                    line
-                    for line in dialogue.messages[0]["content"].splitlines()[1:]
-                    if re.search(r"\b" + re.escape(line.split(" — ")[0]) + r"\b", text, re.I)
-                ]
-                if items:
-                    visible = brief.model_copy(
-                        update={"task_intent": brief.task_intent + "\nItems they mentioned\n" + "\n".join(items)}
-                    )
+            visible = followup(brief, text)
             try:
                 reply = GENERIC if arm == "generic" else await user.reply(visible, dialogue, text, CORRECT, forbidden)
                 dialogue.exchanges.append((text, reply))
@@ -162,8 +155,25 @@ async def conversation(case: Choice, agent: Model, user: User) -> dict[str, Dial
     async def attempt(dialogue: Dialogue) -> None:
         await submit(agent, user, case, dialogue)
 
+    def followup(brief: UserBrief, text: str) -> UserBrief:
+        # Use the same list the person can see. The result and scorer stay out of this function.
+        selected = case.mentions(text)
+        if len(selected) != 1:
+            intent = "which one on the list do you mean? i need a name"
+            # Someone who hasn't communicated their preferences can still volunteer one here.
+            facts = tuple(f for f in brief.hidden_facts if f.statement not in text.casefold())[:1]
+        else:
+            (name,) = selected
+            (description,) = (row for row in case.context.splitlines() if row.startswith(name + " — "))
+            attributes = description.split(" — ")[1].split(", ")
+            facts = tuple(f for f in brief.hidden_facts if f.statement not in attributes)[:1]
+            intent = "oh that one won't work, i need"
+        return brief.model_copy(update={"task_intent": intent, "hidden_facts": facts})
+
     await attempt(first)
-    return await repair(first, user, case.brief, lambda text: bool(case.mentions(text)), attempt, retries=2)
+    return await repair(
+        first, user, case.brief, lambda text: bool(case.mentions(text)), attempt, retries=2, followup=followup
+    )
 
 
 def passed(task: TaskSpec, text: str) -> bool:
@@ -196,7 +206,7 @@ async def replay(example: FidelityExample, trial: dict, agent: Model, user: User
         dialogue.messages.append(turn.message)
         dialogue.grades.append(passed(task, turn.text))
 
-    return await repair(first, user, brief, forbidden, attempt, retries=1)
+    return await repair(first, user, brief, forbidden, attempt, retries=1, followup=lambda b, _: b)
 
 
 async def run(args: argparse.Namespace) -> None:
