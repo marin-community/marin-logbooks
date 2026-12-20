@@ -207,8 +207,8 @@ def cmd_delete(args: argparse.Namespace) -> None:
     total_bytes = 0
     total_files = 0
     for uri in args.paths:
-        if "arm3" in uri:
-            raise ValueError(f"Refusing to delete Arm 3 path while evals are running: {uri}")
+        if "arm3" in uri and not args.allow_arm3:
+            raise ValueError(f"Refusing to delete Arm 3 path without --allow-arm3: {uri}")
         fs, path = filesystem_for(uri)
         files = _list_tree(uri)
         n_files = len(files)
@@ -253,8 +253,9 @@ def main() -> None:
     pub.add_argument("--commit-message", required=True)
     pub.add_argument("--workers", type=int, default=4)
 
-    rm = sub.add_parser("delete", help="Delete specified S3 checkpoint prefixes (never Arm 3).")
+    rm = sub.add_parser("delete", help="Delete specified S3 checkpoint prefixes.")
     rm.add_argument("--paths", nargs="+", required=True)
+    rm.add_argument("--allow-arm3", action="store_true", help="Allow deleting Arm 3 checkpoints after HF verification.")
 
     args = parser.parse_args()
     configure_coreweave_s3()
