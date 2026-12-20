@@ -37,6 +37,7 @@ from rigging.filesystem.storage_path import StoragePath, prefix_join
 from rigging.log_setup import configure_logging
 from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 
+from experiments.post_training.sft_mixes import SFT_MIX_TOKENIZER
 from experiments.sft_new_mix.decontaminate_1005 import read_drop_rows
 from experiments.sft_new_mix.scan_packed_snowball import DEFAULT_INDEX, DEFAULT_REFERENCE, TOKENIZER
 from experiments.sft_new_mix.scan_sft_stores import all_chunks, collect, read_manifest_stores, scan_chunks, write_drop_list
@@ -458,7 +459,7 @@ def run(output_root: str, tb_ref_path: str, *, workers: int = 16) -> dict[str, A
         "components": data_components,
         "mixture_block_size": 64000,
         "stop_strategy": "restart",
-        "tokenizer": TOKENIZER,
+        "tokenizer": SFT_MIX_TOKENIZER,
         "train_weights": train_weights,
     }
     data_json_path = prefix_join(manifest_dir, "data.json")
