@@ -50,6 +50,7 @@ class Dialogue:
     messages: list[dict[str, Any]]
     exchanges: list[tuple[str, str]] = field(default_factory=list)
     grades: list[bool] = field(default_factory=list)
+    measurements: list[dict] = field(default_factory=list)
     feedback: list[str] = field(default_factory=list)
     questions: int = 0
     blocked_replies: list[str] = field(default_factory=list)
