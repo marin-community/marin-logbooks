@@ -1,7 +1,8 @@
 # MIX-PROPOSAL — a new long-context-extension mix for Snowball and Mochi
 
-Status: draft for coordinator and user review, 2026-12-19. **Proposal only.** No store is built and
-no run is launched until the coordinator relays the user's approval.
+Status: **final mix, approved decisions 2026-12-20.** 200B tokens, all languages, 30% code
+(15% natural long code + 15% cross-repo), 15% synthetic (30B / ≈280k samples). **Proposal only:** no
+training run is launched until the coordinator relays the user's approval for the ablation.
 
 Program issue: [marin-logbooks#162](https://github.com/marin-community/marin-logbooks/issues/162).
 Cross-repo component: [#161](https://github.com/marin-community/marin-logbooks/issues/161).
@@ -250,17 +251,39 @@ Mean cross-repo token share is 81.1% and mean 5-line shingle overlap against pla
 Stack v3 documents is 9.7%, so these are genuinely cross-repository contexts rather than re-serialized
 repository dumps. Production build ETA is 1–2 hours on 32–48 batch CPU replicas for 25B–150B tokens.
 
-## 3. Mix composition
+## 3. Final mix: 200B tokens (user decision 2026-12-20)
 
-Shares are of LCE-stage tokens *at each length stage*, after packing. Targets are per band, because
-"10% long data" is meaningless without saying *which* long.
+| Component | Share | Tokens | What it is | Sources and licenses |
+| --- | --- | --- | --- | --- |
+| **A. Natural long prose** | 45% | 90.0B | books, full-text PDFs, filings, CI diagnostic logs, Longmino buckets | public-domain books (`institutional_books`, `cp/project_gutenberg`, `cp/pre_1929_books`, `cp/doab`, `cp/library_of_congress`), `dolma4pdfs`/`finepdfs`/`sec-edgar`/`ghalogs` as already licensed in pretraining, Longmino `odc-by`, new `PleIAs/*-PD` public domain, `HFforLegal/case-law` and EUR-Lex `CC-BY-4.0` |
+| **B1. Natural long code** | 15% | 30.0B | long code documents at natural length: repository files and file groups, `swe-rebench-contree`, `starcoder2/*`, `eai-taxonomy-code-w-dclm`, `dolma_code_prose` | Stack v3 pretraining license policy (permissive + no-license, zero copyleft/non-commercial, per-file license fields retained) |
+| **B2. Cross-repo code contexts** | 15% | 30.0B | dependency-linked, definition-before-use contexts from #161 (OctoLong style) | same Stack v3 pretraining policy, with `included_files_json` carrying every file's license |
+| **C. Synthetic long instructions** | 15% | 30.0B | procedural generators (`experiments/lce_synth/`, PR #13710) at fixed family weights, plus license-clean sets | self-generated; `LongCite-45k`, `LongWriter-6k`, `LongReward-10k` (Apache-2.0), Nemotron transduction (OpenMDW-1.1) |
+| **D. Short-data replay** | 10% | 20.0B | the ordinary phase-1/cooldown mixture at short lengths | unchanged pretraining mixture |
+| **total** | 100% | **200.0B** | | |
 
-| Component | Share | What it is | Why this share |
-| --- | --- | --- | --- |
-| **A. Natural long documents** | 55% | length-selected existing sources — concentrated in `institutional_books`, `sec-edgar`, `ghalogs/public` (CI diagnostic logs), `dolma4pdfs`, `finepdfs`, `swe-rebench-contree` — plus the tokenized Longmino 64k–1M+ buckets and the license-clean additions of §2.3 after dedup | this is the only component that supplies genuine 128k+ and 256k+ natural text, and it is what MRCR's retrieval substrate looks like |
-| **B. Cross-repo code contexts** | 15% | #161 builder, permissive (or D2 policy), natural length, dependency-linked | teaches long-range *structural* reference across a document boundary; also the one component that is not prose, which protects code competence at length |
-| **C. Synthetic long instructions** | 15% | our procedural generator (`experiments/lce_synth/`, PR #13710) at the weights in §5.3 (0.40 instance recall / 0.15 state tracking / 0.15 aggregation / 0.15 doc QA / 0.15 structure) taking 10 of the 15 points, plus license-clean sets at their native lengths (5 points) | the eval is a multi-turn instance-recall task; natural documents alone do not teach the request/answer format or "which instance came where". The 21:40 smoke run produced 5,005 samples / 534M tokens with 0 decon hits |
-| **D. Short-data replay** | 15% | the ordinary phase-1 / cooldown mixture at short lengths | #134 shows the cost of no replay and of too much replay: replay recovers MRCR but drives length stops to 43%. 15% is the compromise to test, with the GPQA stop rate as the tripwire |
+**Code is 30% of the mix (60.0B): 15% natural long code plus 15% cross-repo contexts.** Snowball's
+64k stage used the ordinary phase-1 mix with no long-code emphasis, and Mochi's cooldown weights did
+not privilege code at length; 30% is roughly triple what those stages spent on long code and is the
+decision this program takes explicitly.
+
+**Multilingual: 22.5B (11.3% of the mix), all inside component A**, from public-domain and
+`CC-BY-4.0` sources: the non-English `PleIAs/*-PD` book sets (French, German, Spanish, Italian,
+Latin), EUR-Lex and `dennlinger/eur-lex-sum` (24 languages), and the 18 language subsets already in
+`finepdfs`. English stays the majority because the current evaluation suite is English-only; this is
+a first-run share to grow, not a ceiling.
+
+### Length bands
+
+| band (stage) | A prose | B1 natural code | B2 cross-repo | C synthetic | D replay | band total | code share |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 32k (S0) | 20.0 | 9.0 | 6.0 | 5.0 | 10.0 | 50.0 | 30% |
+| 64k (S1) | 27.0 | 9.0 | 9.0 | 9.0 | 6.0 | 60.0 | 30% |
+| 128k (S2) | 30.0 | 8.0 | 10.0 | 10.0 | 2.0 | 60.0 | 30% |
+| 256k (S3) | 13.0 | 4.0 | 5.0 | 6.0 | 2.0 | 30.0 | 30% |
+| **total** | **90.0** | **30.0** | **30.0** | **30.0** | **20.0** | **200.0** | **30%** |
+
+Band split of the multilingual share: 5.0 / 6.0 / 7.0 / 4.5 across 32k / 64k / 128k / 256k.
 
 Rules that apply to the whole mix:
 
@@ -269,51 +292,49 @@ Rules that apply to the whole mix:
    sequences with at least half their tokens from one document; at 256k, ≥80%.
 2. **No cross-band leakage.** A document above 256k must not be consumed by the 32k stage. Bands
    read disjoint cursors so the 32k stage cannot silently exhaust the long pool.
-3. **Cap re-reads.** Any component above 2 epochs of its own material at a stage triggers a build
-   warning; Mochi's 4x skew repeatedly re-read the same long books.
+3. **Cap re-reads.** Cross-repo contexts are the one component that may need more than one pass: at
+   30B tokens against 191B/176B/140B available at 64k–128k/128k–256k/256k–1M, it stays well under
+   one epoch of unique material. Any component above 2 epochs triggers a build warning.
 4. **Replay is the phase-1 mixture, not a fresh sample** — it preserves the short-context
-   distribution the model already learned.
+   distribution the model already learned, and its 10% share is the looping-risk compromise.
 5. **Synthetic share is fixed across bands**, so a stage never becomes "all synthetic" at the
    longest length.
 
 ### Length curriculum
 
-| Stage | seq len | share of LCE budget | component emphasis | notes |
-| --- | --- | --- | --- | --- |
-| S0 | 32k | 25% | A 45 / B 15 / C 10 / D 30 | the cheapest stage; also where most of the rehearsal of short skills happens |
-| S1 | 64k | 30% | A 55 / B 15 / C 12 / D 18 | matches Snowball's stage length, so it is comparable to the 3.9% baseline |
-| S2 | 128k | 30% | A 60 / B 15 / C 15 / D 10 | the first stage that exercises the band MRCR currently cannot measure |
-| S3 | 256k | 15% | A 65 / B 15 / C 15 / D 5 | expensive per token; keep it short and rely on S2 for most of the long-range learning |
+| Stage | seq len | tokens | why this length |
+| --- | --- | --- | --- |
+| S0 | 32k | 50.0B | cheapest stage; positions warm up and short-context skills are rehearsed |
+| S1 | 64k | 60.0B | matches Snowball's stage length, so it is comparable to the 3.9% MRCR baseline |
+| S2 | 128k | 60.0B | the first band MRCR cannot currently measure; the main long-range learning happens here |
+| S3 | 256k | 30.0B | most expensive per token; kept short, drawing on 43.6B measured Longmino material above 256k plus books |
 
 Rationale for the shape: attention cost per token grows with sequence length, so the 256k stage is
-the most expensive and the least data-efficient per token; 25/30/30/15 spends most compute where
-learning per FLOP is highest while still exposing the model to 256k. The Grug/Hero stack already
-supports staged context via `ContextPhaseConfig` and `prior_context_phases`
-(`harrier_mix_2026_08_18.py`), so the *schedule* is a configuration, not a new mechanism. Band
-selection needs a small library addition: `levanter.data.text.length_bucket` already exposes
-`LengthBucketIndex` and `LengthBucketTokenSeqDataset`, which yield sequences drawn only from
-documents above a threshold, so a band is a threshold plus a phase. The gap is a component that
-mixes several banded streams under one per-stage weight vector (today
-`LengthSkewDatasetComponent` supports only a short/long split with a skew factor). That is the one
-code change the mix requires, and it is independent of any new data.
+the least data-efficient per token; 25/30/30/15 spends compute where learning per FLOP is highest
+while still reaching 256k. The Grug/Hero stack already supports staged context via
+`ContextPhaseConfig` and `prior_context_phases` (`harrier_mix_2026_08_18.py`), so the *schedule* is
+a configuration, not a new mechanism. Band selection needs a small library addition:
+`levanter.data.text.length_bucket` already exposes `LengthBucketIndex` and
+`LengthBucketTokenSeqDataset`, which yield sequences drawn only from documents above a threshold, so
+a band is a threshold plus a phase. The gap is a component that mixes several banded streams under
+one per-stage weight vector (today `LengthSkewDatasetComponent` supports only a short/long split
+with a skew factor). That is the one code change the mix requires, and it is independent of any new
+data.
 
 ## 4. Token-budget options
 
+**Decided: 200B tokens** (user, 2026-12-20). The alternatives remain documented because they bound
+the decision:
+
 | Option | LCE tokens | S0/S1/S2/S3 | What it buys | Cost/risk |
 | --- | --- | --- | --- | --- |
-| **100B (diagnostic)** | 100B | 25/40/30/5 | enough to see a direction on MRCR-32k and MRCR-65k and to catch a looping regression; ~1 pass over the natural-long slice | the 256k band sees only 5B tokens; conclusion is directional only |
-| **200B (recommended)** | 200B | 25/30/30/15 | full curriculum with a real 256k stage (30B) and ~2 passes at 128k; matches the scale of Mochi's 148B@262k with a better distribution | needs cross-repo supply of ~30B tokens, which D2 governs |
-| **500B (production)** | 500B | 20/30/32/18 | saturation: repeated passes over the measured 43.6B above 256k and 78.6B above 128k of tokenized Longmino plus books, real synthetic sampling diversity | only justified after 200B shows the curve is still rising; 90B tokens at 256k means ~2 passes over everything above 256k, so unique-document supply becomes the binding constraint |
+| 100B (not chosen) | 100B | 25/40/30/5 | a direction on MRCR-32k and MRCR-65k and a looping check; ~1 pass over the natural-long slice | the 256k band would see only 5B tokens; directional only |
+| **200B (chosen)** | **200B** | **25/30/30/15** | full curriculum with a real 256k stage (30B) and ~2 passes at 128k; matches Mochi's 148B@262k in scale with a better distribution, and funds 30B of cross-repo code | needs the #161 Phase 2 build of 30B tokens |
+| 500B (deferred) | 500B | 20/30/32/18 | saturation: repeated passes over 43.6B above 256k and 78.6B above 128k of tokenized Longmino plus books | only after 200B shows the curve still rising; unique-document supply becomes binding |
 
-Reasoning for the numbers: Mochi spent ~835B at 65k and ~148B at 262k, and still failed at length —
-so the problem is distribution, not raw long-token count, which is why the recommended option is
-smaller than Mochi's total and reallocated. 100B is the smallest budget that can distinguish "the
-mix works" from "the curriculum is wrong" on the two bins we can measure today; 200B is the
-smallest that exercises the 256k band meaningfully; 500B is only worth its cost after 200B.
-
-**Recommended sequence:** 100B diagnostic on a small model from the materialized
-`harrier-oss-v1-0.6b-50m-k40-q5-v1` ladder → 200B on the target model if the diagnostic holds →
-revisit 500B.
+Why 200B: Mochi spent ~835B at 65k and ~148B at 262k and still failed at length, so the problem is
+distribution, not raw long-token count. 200B is the smallest budget that exercises the 256k band
+meaningfully (30B) while funding the new code and synthetic components at the shares decided above.
 
 ## 5. Data construction details
 
@@ -335,10 +356,26 @@ revisit 500B.
   token totals above 32k/64k/128k/256k are measured from the resulting caches' document offsets
   (`inventory.py caches`, output `…/lcemix/inventory/2026.12.19/caches/`). The existing
   llama3-tokenizer handles in `experiments/datasets/longmino.py` keep their identities unchanged.
-- Non-English books: hold until the English/other ratio is an explicit decision; a sudden 10%
-  German share is a distribution change the current run is not set up to attribute.
+- Non-English documents: **decided in** at 22.5B tokens (11.3% of the mix, inside component A), from
+  the non-English `PleIAs/*-PD` book sets, EUR-Lex and `dennlinger/eur-lex-sum` (24 languages), and
+  the 18 `finepdfs` language subsets. They are read at their natural lengths, so the language mix
+  differs by band (5.0 / 6.0 / 7.0 / 4.5B across 32k / 64k / 128k / 256k).
 
-### 5.2 Cross-repo contexts
+### 5.2 Cross-repo contexts — what Phase 2 must build
+
+**Sizing: 30.0B tokens of cross-repo contexts**, split by band 6.0 / 9.0 / 10.0 / 5.0B across
+32k / 64k / 128k / 256k.
+
+The lane's pilot implies the unit cost: 531 deduplicated contexts carried 157.6M tokens, i.e. ~297k
+tokens per context. At that density, 30B tokens is **≈101,000 contexts** (≈20,000 at 32k, ≈30,000 in
+64k–128k, ≈34,000 in 128k–256k, ≈17,000 in the 256k+ remainder). For reference, the pilot produced
+531 contexts in one build attempt, so Phase 2 is two orders of magnitude larger and should be
+staged: a 1B-token slice first to validate throughput, then the remaining 29B.
+
+Supply check against the census: 191B tokens at 64k–128k, 176B at 128k–256k and 140B at 256k–1M
+under the pretraining policy, so 30B is well under one epoch of unique material and needs no
+re-reading. Language scope stays Python/Go/JS-TS/Rust; if the multilingual decision is extended to
+code later, that is a new decision, not part of this build.
 
 - Consume the #161 output as a tokenized cache over its text column with the Marin tokenizer.
 - Require `included_files_json` at build time so decontamination can run per-file (§6).
@@ -377,7 +414,7 @@ declared default weight vector of 0.40 / 0.20 / 0.15 / 0.10 / 0.15 and a smoke r
 
 **Component C weights chosen here:**
 
-| family | default | **proposed** | why |
+| family | default | **chosen** | why |
 | --- | --- | --- | --- |
 | `instance_recall` | 0.40 | **0.40** | the MRCR-shaped skill and the metric we are failing; keep the mass |
 | `state_tracking` | 0.20 | **0.15** | RULER's tracking tasks are already covered by `aggregation` + `structure_queries` at this share; 20% over-weighted one non-target skill |
@@ -388,11 +425,38 @@ declared default weight vector of 0.40 / 0.20 / 0.15 / 0.10 / 0.15 and a smoke r
 These weights are a first-run choice, not a measurement. Arm D of the ablation (§7.3) is the
 place to sweep them; a single smoke run cannot rank families.
 
-**Scale this implies:** at the 200B budget, component C is 30B tokens, of which 20 points (20B
-tokens) is the generator. At ~107k tokens per sample that is roughly 187k samples, with
-`instance_recall` alone ≈ 75k samples (8B tokens). Generation cost is CPU-only and parallel; the
-smoke run's 5,005 samples is ~2.7% of one bucket's worth, so a full build is a batch job of a few
-hours, not a research project.
+**Scale this implies:** at the decided 200B budget, component C is **30.0B tokens**
+(15%), all from the generator (the license-clean off-the-shelf sets stay as a fallback, not as a
+separate allocation). At the smoke run's ~107k tokens per sample that is **≈280,000 samples**
+(280,374 to be exact).
+
+| family | weight | tokens | samples (≈107k tokens each) |
+| --- | --- | --- | --- |
+| `instance_recall` | 0.40 | 12.0B | 112,000 |
+| `state_tracking` | 0.15 | 4.5B | 42,000 |
+| `aggregation` | 0.15 | 4.5B | 42,000 |
+| `doc_qa` | 0.15 | 4.5B | 42,000 |
+| `structure_queries` | 0.15 | 4.5B | 42,000 |
+| **total** | 1.00 | **30.0B** | **≈280,000** |
+
+By band the samples split 5.0 / 9.0 / 10.0 / 6.0B across 32k / 64k / 128k / 256k.
+
+**Generation budget.** The unit of work is text assembly plus tokenization for stats and
+decontamination; 30B tokens is ~120 GB of text (4 chars/token), which lands as tens of GB of
+parquet. Cost is CPU-only and embarrassingly parallel, so the honest form is a core-hour figure at a
+measured rate:
+
+| per-core throughput | core-hours for 30B tokens | wall clock at 1,000 cores | at 2,000 cores |
+| --- | --- | --- | --- |
+| 1,000 tokens/s | 8,300 | 8.3 h | 4.2 h |
+| 2,000 tokens/s | 4,200 | 4.2 h | 2.1 h |
+| 5,000 tokens/s | 1,700 | 1.7 h | 0.8 h |
+
+The smoke run (5,005 samples, 534M tokens) is the calibration point: its wall clock and worker count
+give the real rate, and the row that matches should replace this table before the build is sized.
+Generation is cheaper than tokenizing the same volume, because the payloads are assembled rather
+than read and parsed; the decontamination pass over 30B tokens is the larger downstream cost and is
+budgeted with the rest of component decontamination (§6).
 
 **Haystack source, per the 21:40 addendum:** at 256k and 1M the smoke used books because Longmino
 had not landed. Longmino now supplies the better haystack — four buckets are built
@@ -475,15 +539,16 @@ disjoint from `openai/mrcr` rather than merely deduplicated against it.
 
 | Arm | What it is | Purpose |
 | --- | --- | --- |
-| A (baseline) | Mochi recipe: cooldown weights, `>65,536` upweighted 4x, at matched tokens | reproduces the current stage at the same budget |
-| B (proposal) | §3 mix at the same total tokens, same model, same schedule | the effect of the mix |
-| C (B without cross-repo) | B minus component B, mass redistributed to A and C | isolates the #161 contribution |
-| D (B without synthetic) | B minus the generator | isolates procedural-instance teaching |
-| E (replay sweep) | B at replay 10/15/25% | picks the replay share on MRCR + length stops together |
+| A (baseline) | Mochi recipe: cooldown weights, `>65,536` upweighted 4x, at matched 200B tokens | reproduces the current stage at the same budget |
+| B (proposal) | the §3 200B table, same model, same schedule | the effect of the mix |
+| C (B without cross-repo) | B minus B2's 30B, mass redistributed to A and B1 | isolates the #161 contribution |
+| D (B without synthetic) | B minus C's 30B, mass redistributed to A and B1 | isolates procedural-instance teaching |
+| E (replay sweep) | B at replay 10% / 15% / 25% (mass to/from A) | picks the replay share on MRCR + length stops together |
 
-Run order: small model on the materialized OSS store first (A/B at 100B, then C/D/E at the winning
-share) → full model at 200B only if the small-model direction is positive. Every arm evaluates
-through §7.2, including the guards. A single-arm, single-seed result is a direction, not a decision.
+Run order: small model on the materialized OSS store first (A/B at a scaled-down budget, then C/D/E
+at the winning replay share) → full model at 200B only if the small-model direction is positive.
+Every arm evaluates through §7.2, including the guards. A single-arm, single-seed result is a
+direction, not a decision.
 
 An existing `mix25` long-context ablation already exists under
 `s3://marin-us-east-02a/marin/experiments/longctx-ablation/` (`control` vs `lctx50`, three seeds at
@@ -510,8 +575,8 @@ claim them as evidence.
 | --- | --- | --- | --- |
 | D1 | Rebuild the 23T Harrier store, or express LCE mixing over per-source caches + length buckets? | **decided** | Do not rebuild. Per-source caches with length bands; surviving-copy search already run and documented in §2.2. |
 | D2 | Cross-repo licensing: permissive-only, or the pretraining policy? | **decided** | Pretraining policy for Stack v3; per-file license fields retained for a permissive-only variant. New external data still excludes non-commercial or unclear licenses. |
-| D3 | Budget: 100B diagnostic → 200B, or commit to 200B directly? | open | 100B diagnostic first |
-| D4 | Languages: English-only, or admit the `PleIAs/*-PD` non-English book sets? | open | English-only for the first run |
+| D3 | Budget | **decided 2026-12-20** | **200B tokens.** 100B would give the 256k band only 5B tokens; 500B is deferred until 200B shows the curve still rising. |
+| D4 | Languages | **decided 2026-12-20** | **All languages.** 22.5B tokens (11.3% of the mix) of non-English material inside component A, from public-domain and CC-BY sources. |
 | D5 | Add the >64k MRCR variant, RULER and AA-LCR before the ablation? | **decided in scope** | Add them to the plan as prerequisites; scope only, no builds until approval |
 | D6 | Approve tokenizing Longmino's length buckets in region? | **done 2026-12-20** | All five buckets at 64k+ are built with the Marin tokenizer: `dolma3_longmino_marin/{64k-128k,128k-256k,256k-512k,512k-1M,1M+}@2026.12.19` (`experiments/datasets/longmino_marin.py`; jobs `/benfeuer/lcemix-longmino-build`, `-build2`). Measured supply 126.6B tokens above 64k, 78.6B above 128k, 43.6B above 256k. `1M+` needed 32 GiB workers and a batch-8 flush after nine OOM kills. 32k–64k and shorter buckets remain available if the 32k stage needs them. |
 
@@ -520,7 +585,10 @@ claim them as evidence.
 1. Add MRCR-128k/256k variants, RULER, and AA-LCR to the evaluation catalog (§7.1).
 2. Extend the decontamination corpus (MRCR full prompts, LongBench v2 contexts, AA-LCR documents,
    RULER set) and rebuild items/keys in-region.
-3. Approve the #161 full census + pilot so cross-repo supply is known before shares are frozen.
-4. Build the length-selected natural component and the procedural generator as tokenized caches.
-5. Run the 100B small-model ablation (A/B, then C/D/E).
-6. Decide 200B vs stop from those results.
+3. Commission the #161 Phase 2 build for **30B cross-repo tokens** (≈101k contexts; 1B-token slice
+   first, then the remainder).
+4. Build the length-selected natural component (90B prose incl. 22.5B multilingual, 30B natural
+   long code) and the **30B-token / ≈280k-sample** generator run.
+5. Run the ablation at 200B (A/B first, then C/D/E); the small-model arms can run on the
+   `harrier-oss-v1-0.6b-50m-k40-q5-v1` ladder as the cheap preliminary.
+6. Add the eval prerequisites (§7.1) before judging anything past 64k.

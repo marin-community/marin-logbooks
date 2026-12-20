@@ -355,3 +355,30 @@ status: active
   tokenize path drops documents, so no rebuild is needed.
 - Decision and next action: MIX-PROPOSAL 2.1 and the risk table record the resolution with this table as
   evidence; mix shares stay sized against the measured caches (126.6B/78.6B/43.6B above 64k/128k/256k).
+
+### 2026-12-20 09:00 UTC - Final 200B mix: D3/D4 decided, code raised to 30%, synthetic budget computed
+
+- Question or hypothesis and reason for trying it: the user fixed the budget at 200B, opened all
+  languages, asked for a clearly larger code share than Snowball/Mochi, and kept component C at 15%
+  with the existing family weights. The proposal had to become a single final table with tokens,
+  bands, sources and licenses, plus a generation budget and a cross-repo sizing figure.
+- Published source revision: this commit (`mix-proposal.md`).
+- Command or material configuration: no compute; arithmetic over the measured supplies in §2.1 and the
+  cross-repo pilot's ~297k tokens per context.
+- External inputs and artifact references: Longmino caches (measured), cross-repo census and pilot,
+  generator smoke run (`lcsynth/smoke-2026.12.19c`).
+- Result, including failure or restart: final mix is 45% natural long prose (90B), 15% natural long
+  code (30B), 15% cross-repo code contexts (30B), 15% synthetic (30B), 10% short replay (20B). Code is
+  30% of the mix in every band (60B total), roughly triple the long-code emphasis of the prior LCE
+  stages. Multilingual is 22.5B (11.3%) inside component A. Bands 32k/64k/128k/256k take 50/60/60/30B.
+  Component C is 30B tokens ≈ 280,374 samples at the smoke's ~107k tokens/sample, split by family
+  12.0/4.5/4.5/4.5/4.5B and by band 5/9/10/6B. Cross-repo Phase 2 must deliver 30B tokens ≈ 101k
+  contexts (~297k tokens each), staged 1B then 29B.
+- Evidence: `mix-proposal.md` §3 (final table), §4 (budget), §5.2 (cross-repo sizing), §5.3 (family
+  weights and generation budget), §9 (D3/D4 decided).
+- Interpretation and limitations: the generation wall-clock table is expressed per core-hour at
+  1,000/2,000/5,000 tokens/s and must be recalibrated from the smoke run's measured rate; the
+  multilingual share is a first-run choice because the eval suite is English-only; the code share
+  assumes the pretraining license policy holds for both code components.
+- Decision and next action: publish the table, report to the coordinator, and wait for approval before
+  any build or training launch.
