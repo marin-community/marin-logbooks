@@ -61,16 +61,22 @@ lengths are measured exactly from document offsets (job `/benfeuer/lcemix-longmi
 So the tokenized Longmino long buckets supply **126.6B tokens in documents above 64k, 78.6B above
 128k and 43.6B above 256k**, all with exact per-document lengths and no packing.
 
-**Discrepancy to resolve before weighting.** The dataset card advertises 239.9B tokens and ~1.53M
-documents across these same five buckets (96B/60.8B/35.1B/21.5B/26.9B), and we measure 128.1B and
-828k — about 54% of both. The download fetched every file in the repo (22,233 files, matching the
-remote tree exactly), and the per-bucket file counts match (`2e16` 2,975, `2e17` 2,972, `2e18`
-2,840, `2e19` 1,784, `2e20` 627), so this is not a missing-download problem. Two candidates remain:
-the card counts the pool before its own filtering, or our tokenize path drops or truncates documents
-above its per-row window. It must be settled by counting documents in a few raw shards and
-comparing with the same shards' cache rows — an in-region check that needs its own registered root.
-Until then, size the mix against the **measured** 128.1B/78.6B/43.6B, which is what the caches
-actually contain, and treat the card numbers as an upper bound.
+**Resolved: the card counts a pre-filter pool; our tokenize is faithful.** Exact counts over every
+shard of two buckets settled it (job `/benfeuer/lcemix-raw-audit --exact`, no sampling, no
+tokenization):
+
+| bucket | raw shards | raw documents | cache documents | cache/raw | card documents | raw/card | empty text | parse errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 512k–1M | 1,784 | 18,986 | 18,986 | **1.0000** | 30,200 | 0.629 | 0 | 0 |
+| 1M+ | 627 | 6,408 | 6,410 | **1.0003** | 12,200 | 0.525 | 0 | 0 |
+
+The cache *is* the raw corpus: same document count to within two documents, no empty texts, no parse
+errors. The dataset card advertises 1.6x and 1.9x those counts for the same buckets, so its totals
+describe a pre-filter pool rather than what the published files contain. The 12-shard sample over all
+five buckets agrees: cache/raw never falls materially below 1 (0.93–2.79, with shard-size variance
+dominating), while raw/card runs 0.50 / 0.65 / 0.54 / 0.40 / 0.19 for
+64k–128k / 128k–256k / 256k–512k / 512k–1M / 1M+. The mix is therefore sized against the measured
+caches, which is what training actually reads.
 
 Per-source sampled measurement (`experiments/lce_mix_natural/inventory.py`, job
 `/benfeuer/lcemix-sources`, 4 shards x up to 4,096 documents per source over 292 sources; 257
@@ -493,7 +499,7 @@ claim them as evidence.
 | Cross-repo supply collapses under strict licensing | decision D2; census measures both policies before the build |
 | Syntactic/semantic contamination of MRCR by our generator | disjoint sources, templates and namespaces; 13-gram frozen manifests; generator never reads eval files |
 | 256k natural supply is thin (books + Longmino only) | S3 is only 15% of the budget; accept fewer passes on unique material; do not fake length by stitching unrelated books into one "document" |
-| Measured Longmino supply is ~54% of the dataset card's totals (128.1B vs 239.9B across the five buckets) | verify by counting documents in raw shards against cache rows before weighting; size the mix against the measured caches, which is what training actually reads |
+| Measured Longmino supply is ~54% of the dataset card's totals (128.1B vs 239.9B across the five buckets) | **resolved**: exact counts show the cache equals the raw corpus (18,986 vs 18,986 and 6,408 vs 6,410 documents in the two buckets checked over every shard), so the card counts a pre-filter pool. Size against the measured caches. |
 | MRCR gain does not transfer past 64k | prerequisites in §7.1; the 128k/256k variants gate the claim |
 | Long-context data degrades short-context skills | replay share and the GPQA + length-stop guards; compare A/B on short-context evals as well |
 | Duplicate books between `PleIAs/English-PD` and `common_corpus/english` inflate the book share | dedup pass before weighting; if overlap is high, English-PD is a refresh, not an addition |

@@ -329,3 +329,29 @@ status: active
   count before weighting. Addendum 21:40 applied: component C family weights chosen
   (0.40/0.15/0.15/0.15/0.15), smoke run cited, haystacks point at Longmino for >=256k, AA-LCR document
   availability corrected in the audit.
+
+### 2026-12-20 08:10 UTC - Raw-shard audit: the card counts a pre-filter pool, our tokenize is faithful
+
+- Question or hypothesis and reason for trying it: the coordinator required the 46% shortfall against
+  the dataset card (128.1B measured vs 239.9B) to be explained before the mix is final, and asked
+  whether our tokenize drops documents or the card counts a pre-filter pool.
+- Published source revision: this commit (`experiments/lce_mix_natural/longmino_audit.py`).
+- Command or material configuration: `/benfeuer/lcemix-raw-audit`, three passes: 3 shards/bucket, then
+  12 shards/bucket with per-shard detail, then `--exact` over every shard of `512k-1M` and `1M+`.
+  Batch CPU, cw-us-east-02a; tokenizer `marin-community/marin-tokenizer`, chunk ceiling imported from
+  `marin.processing.tokenize._core.MAX_TOKENS_PER_RECORD`.
+- External inputs and artifact references: `s3://marin-us-east-02a/marin/dolma3_longmino_pool/data/*-2eXX/*.jsonl.zst`;
+  outputs under `s3://marin-us-east-02a/marin/lcemix/inventory/2026.12.19/raw_audit/`.
+- Result, including failure or restart: 12-shard cache/raw ratios 1.04 / 0.93 / 1.10 / 1.56 / 2.79
+  (documents) for 64k-128k / 128k-256k / 256k-512k / 512k-1M / 1M+, with zero empty texts and zero
+  parse errors everywhere. The exact pass over every shard: `512k-1M` 1,784 shards -> 18,986 raw docs
+  and 18,986 cache docs (1.0000); `1M+` 627 shards -> 6,408 raw vs 6,410 cache (1.0003). Cache is the
+  raw corpus. Card documents for those buckets are 30,200 and 12,200 (raw/card 0.629 and 0.525).
+- Evidence: `raw_audit/SUMMARY.md`, `raw_audit/exact_counts.json`, `raw_audit/EXACT.md`.
+- Interpretation and limitations: one earlier pass failed on `io.UnsupportedOperation` iterating the
+  zstd stream reader; the fix reads the stream in 8 MiB blocks and splits lines manually. The 2-document
+  excess in the 1M+ cache is a boundary artifact of line counting, not a filter. Conclusion: the release
+  holds ~half the card's per-bucket totals because the card sums a pre-filter pool; nothing in the
+  tokenize path drops documents, so no rebuild is needed.
+- Decision and next action: MIX-PROPOSAL 2.1 and the risk table record the resolution with this table as
+  evidence; mix shares stay sized against the measured caches (126.6B/78.6B/43.6B above 64k/128k/256k).
