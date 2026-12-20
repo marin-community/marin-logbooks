@@ -9,6 +9,7 @@ above 64k tokens, tokenized with the tokenizer the pretraining runs use, so thei
 can be mixed directly into a long-context stage.
 """
 
+from fray.types import ResourceConfig
 from marin.execution.lazy import ArtifactStep
 from marin.experiment.data import dataset_main, hf_download, tokenized
 from marin.processing.tokenize.tokenize import TokenizedCache
@@ -20,6 +21,19 @@ LONGMINO_REVISION = "bb7828777019d4a2a0bfd81412a11395d09f705f"
 LONGMINO_RAW_VERSION = "2026.06.28"
 LONGMINO_MARIN_VERSION = "2026.12.19"
 LONGMINO_LONG_BUCKETS = ("64k-128k", "128k-256k", "256k-512k", "512k-1M", "1M+")
+
+# The 1M+ bucket holds single documents of up to millions of tokens, which exceed the default
+# tokenize worker footprint (10 GiB, 16,384 buffered records). It needs a larger worker and a much
+# smaller flush batch; the shorter buckets keep the defaults they were first built with.
+HUGE_DOCUMENT_WORKER = ResourceConfig(ram="48g", disk="20g")
+HUGE_DOCUMENT_BATCH = 128
+HUGE_DOCUMENT_BUCKETS = frozenset({"1M+"})
+
+
+def _bucket_tokenize_kwargs(name: str) -> dict[str, object]:
+    if name in HUGE_DOCUMENT_BUCKETS:
+        return {"worker_resources": HUGE_DOCUMENT_WORKER, "levanter_batch_size": HUGE_DOCUMENT_BATCH}
+    return {}
 
 
 def longmino_marin_datasets() -> dict[str, ArtifactStep[TokenizedCache]]:
@@ -38,6 +52,7 @@ def longmino_marin_datasets() -> dict[str, ArtifactStep[TokenizedCache]]:
             raw=raw,
             glob=f"data/*-{_LONGMINO_BUCKET_DESCS[name]}/*.jsonl.zst",
             version=LONGMINO_MARIN_VERSION,
+            **_bucket_tokenize_kwargs(name),
         )
         for name in LONGMINO_LONG_BUCKETS
     }

@@ -274,3 +274,29 @@ status: active
 - Decision and next action: when the build completes, run `/benfeuer/lcemix-longmino-stats`
   (`inventory.py caches`) for exact per-bucket totals above 32k/64k/128k/256k and update proposal
   §2.1; coordinate generator-family sizing with `longctx-synth-gen` rather than duplicating it.
+
+### 2026-12-20 06:00 UTC - Four Longmino buckets built, 1M+ failed on worker preemption
+
+- Question or hypothesis and reason for trying it: complete the approved Longmino build and measure
+  the exact length bands.
+- Published source revision: this commit (`experiments/datasets/longmino_marin.py`,
+  `lib/marin/src/marin/experiment/data.py`).
+- Command or material configuration: `python -m experiments.datasets.longmino_marin --run
+  --max-concurrent 2`, job `/benfeuer/lcemix-longmino-build`, batch CPU on `cw-us-east-02a`.
+- External inputs and artifact references: `s3://marin-us-east-02a/marin/dolma3_longmino_marin/`.
+- Result, including failure or restart: the raw download finished (22,233 shards, ~3h45m), and four
+  buckets built with records and `train/` shards: `64k-128k`, `128k-256k`, `256k-512k`, `512k-1M`.
+  The job failed after 5h26m on the fifth step, `dolma3_longmino_marin/1M+_3e819810`, with
+  `ZephyrWorkerError: Worker job terminated permanently (all retries exhausted)`. The logs show
+  shards 72 and 53 requeued six times for worker heartbeat/preemption before that, so the fanout's
+  worker job died of infra churn rather than a single shard exhausting its retries.
+- Evidence: job logs; bucket listings with `.artifact.json` and `train/`.
+- Interpretation and limitations: the 1M+ bucket holds single documents of millions of tokens, which
+  is exactly where the default 10 GiB tokenize worker and 16,384-record flush batch are weakest. I
+  added optional `worker_resources`/`levanter_batch_size` passthroughs to
+  `marin.experiment.data.tokenized()` (defaults untouched, so the four finished buckets keep their
+  fingerprints) and gave the 1M+ bucket 48 GiB workers with a 128-record batch.
+- Decision and next action: rebuild only `1M+` as `/benfeuer/lcemix-longmino-build2`. The rebuild is
+  prepared but **not submitted**: the rhizome binding for this session dropped mid-run, and the
+  program rules require registering a root with the coordinator before waiting on it. Next live turn
+  registers and submits it, then runs the stats job.
