@@ -196,7 +196,7 @@ async def submit(agent: Model, user: Respondent, case: Choice, dialogue: Dialogu
 
 
 async def repair(
-    first: Dialogue,
+    results: dict[str, Dialogue],
     user: Respondent,
     brief: UserBrief,
     forbidden: Callable[[str], bool],
@@ -206,12 +206,15 @@ async def repair(
     followup: Callable[[UserBrief, str], UserBrief],
 ) -> dict[str, Dialogue]:
     """Fork from one actual failure so both arms have the same history and opportunity to clarify."""
-    results = {"live": first}
-    if first.stop or first.grades[-1]:
-        return results
-    results["generic"] = Dialogue(**asdict(first))
+    first = results["live"]
+    if "generic" not in results and not first.stop and not first.grades[-1]:
+        if first.feedback:
+            raise ValueError("Missing paired branch for resumed failure")
+        results["generic"] = Dialogue(**asdict(first))
     for arm, dialogue in results.items():
-        for _ in range(retries):
+        if dialogue.stop or dialogue.grades[-1]:
+            continue
+        for _ in range(len(dialogue.feedback), retries):
             text = dialogue.messages[-1]["content"]
             visible = followup(brief, text)
             try:
@@ -252,7 +255,7 @@ async def conversation(case: Choice, agent: Model, user: Respondent) -> dict[str
 
     await attempt(first)
     return await repair(
-        first, user, case.brief, lambda text: bool(case.mentions(text)), attempt, retries=2, followup=followup
+        {"live": first}, user, case.brief, lambda text: bool(case.mentions(text)), attempt, retries=2, followup=followup
     )
 
 
@@ -287,7 +290,7 @@ async def replay(example: FidelityExample, trial: dict, agent: Model, user: Resp
         dialogue.grades.append(passed(task, turn.text))
 
     private = brief.model_copy(update={"task_intent": "I need them to double check their work."})
-    return await repair(first, user, private, forbidden, attempt, retries=1, followup=lambda b, _: b)
+    return await repair({"live": first}, user, private, forbidden, attempt, retries=1, followup=lambda b, _: b)
 
 
 async def run(args: argparse.Namespace) -> None:

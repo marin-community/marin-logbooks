@@ -5,6 +5,7 @@ import asyncio
 import json
 
 from artifact_grades import REVERSE_SPEC, Grade, missing_facts
+from repair import Dialogue
 from rolloutengine.harness.user_proxy import UserModelResponse
 from rolloutengine.models import ModelTurn
 from rolloutengine.test_support import tool_call
@@ -45,7 +46,7 @@ def test_same_grader_and_private_brief_across_drafts():
     user = SpecUser(Backend())
     task = Task("reverse", "Reverse in lowercase with comments", "Python", grader)
     opener = asyncio.run(user.message(task.specification, [], START))
-    result = asyncio.run(evaluate(task, Arm.INTERACTIVE, opener, user, agent))
+    result = asyncio.run(evaluate(task, Arm.INTERACTIVE, opener, user, agent, retries=2))
     assert result["live"]["grades"] == [False, True]
     assert result["generic"]["grades"] == [False, False, False]
     assert submissions[0] in requests[-2]
@@ -53,6 +54,11 @@ def test_same_grader_and_private_brief_across_drafts():
     assert all(task.specification in prompt and "sentinel" not in prompt for prompt in requests)
     assert "lowercase please" in requests[-1]
     assert "add some comments" not in str(result["generic"]["messages"])
+    previous = {k: Dialogue(**v) for k, v in result.items()}
+    extended = asyncio.run(evaluate(task, Arm.INTERACTIVE, opener, user, agent, retries=3, previous=previous))
+    assert extended["live"] == result["live"]
+    assert extended["generic"]["grades"] == [False] * 4
+    assert len(submissions) == 5
 
 
 def test_private_preferences_are_unavailable_to_the_opening_writer():

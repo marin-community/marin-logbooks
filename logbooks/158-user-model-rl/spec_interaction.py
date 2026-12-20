@@ -58,7 +58,9 @@ If they ask broadly, volunteer one thing you care about. If they ask for an API,
 Let them decide anything outside the brief. Do not paste the requirements. Aim for one short sentence."""
 REVIEW = """Compare only the newest draft to the original job. Ignore any superseded drafts.
 Pick the most important concrete requirement that is missing or wrong. Check identifiers exactly.
+Check each requirement, including those the customer has not mentioned yet.
 If there is a mismatch, quote one short phrase from the original job describing the unmet need.
+Prefer a new issue to a repeated request for the same change. Do not request an already completed change.
 If everything visible looks right, say unsure. Never write a solution."""
 REVISE = """Send a short change request from the customer. Use the missing requirement from the review.
 Say what you want in first person. For example 'oh can you keep the last partial chunk too?'
@@ -128,11 +130,13 @@ class SpecUser:
         )
         if instruction == REVISE:
             latest = history[-1]["assistant"]
-            request = json.dumps({"original job": specification, "latest draft": latest}, ensure_ascii=False)
+            prior = [entry["customer"] for entry in history if "customer" in entry]
+            request = json.dumps(
+                {"original job": specification, "prior requests": prior, "latest draft": latest}, ensure_ascii=False
+            )
             review = ({"role": "system", "content": REVIEW}, {"role": "user", "content": request})
             critique = await self.backend.generate(UserModelRequest(review, 72, 0, 1))
             # Omit obsolete submissions. Keep the human's previous messages to preserve their commitments.
-            prior = [entry["customer"] for entry in history if "customer" in entry]
             context = json.dumps(
                 {"original job": specification, "my previous texts": prior, "review of current draft": critique.text},
                 ensure_ascii=False,
@@ -172,13 +176,21 @@ class SpecUser:
         return reply
 
 
-async def evaluate(task: Task, arm: Arm, opening: str, user: SpecUser, agent: Model) -> dict:
+async def evaluate(
+    task: Task,
+    arm: Arm,
+    opening: str,
+    user: SpecUser,
+    agent: Model,
+    *,
+    retries: int,
+    previous: dict[str, Dialogue] | None = None,
+) -> dict:
     """Only the environment and the user's visible messages go into the agent context."""
     first = (task.original or task.specification) if arm == Arm.FULL else opening
     if task.attachment:
         first += "\n\n" + task.attachment
     brief = UserBrief(task_intent=task.specification, opening_prompt=first)
-    dialogue = Dialogue([{"role": "system", "content": task.environment}, {"role": "user", "content": first}])
 
     async def attempt(d: Dialogue) -> None:
         while True:
@@ -215,10 +227,13 @@ async def evaluate(task: Task, arm: Arm, opening: str, user: SpecUser, agent: Mo
                     )
                     d.messages.append({"role": "tool", "tool_call_id": call_id, "content": content})
 
-    await attempt(dialogue)
-    if arm == Arm.FULL:
-        return {"live": asdict(dialogue)}
-    branches = await repair(dialogue, user, brief, lambda _: False, attempt, retries=2, followup=lambda b, _: b)
+    branches = previous
+    if branches is None:
+        dialogue = Dialogue([{"role": "system", "content": task.environment}, {"role": "user", "content": first}])
+        await attempt(dialogue)
+        branches = {"live": dialogue}
+    if arm != Arm.FULL:
+        await repair(branches, user, brief, lambda _: False, attempt, retries=retries, followup=lambda b, _: b)
     return {key: asdict(branch) for key, branch in branches.items()}
 
 
@@ -226,6 +241,14 @@ async def run(args: argparse.Namespace) -> None:
     backend = OpenAIUserModelBackend(OpenAIUserModelConfig(args.base_url, args.model, api_key=args.api_key))
     user = SpecUser(backend)
     sem = asyncio.Semaphore(args.concurrency)
+    saved = {}
+    if args.resume:
+        for line in args.resume.read_text().splitlines():
+            row = json.loads(line)
+            key = (row["task_id"], row["arm"])
+            if key in saved:
+                raise ValueError(f"Repeated input {key}")
+            saved[key] = row
     try:
         async with (
             AsyncOpenAI(base_url=args.agent_base_url, api_key=args.agent_api_key) as client,
@@ -237,9 +260,22 @@ async def run(args: argparse.Namespace) -> None:
 
                 async def one(task: Task) -> None:
                     async with sem:
-                        opening = await user.message(opening_goal(task), [], START)
+                        opening = "" if args.resume else await user.message(opening_goal(task), [], START)
                         for arm in args.arms:
-                            traces = await evaluate(task, arm, opening, user, agent)
+                            previous = None
+                            if args.resume:
+                                row = saved[task.task_id, arm]
+                                if row["specification"] != task.specification or row["source"] != (
+                                    task.original or task.specification
+                                ):
+                                    raise ValueError(f"Changed task {task.task_id}")
+                                previous = {k: Dialogue(**row[k]) for k in ("live", "generic") if k in row}
+                                opening = previous["live"].messages[1]["content"]
+                                if task.attachment:
+                                    opening = opening.removesuffix("\n\n" + task.attachment)
+                            traces = await evaluate(
+                                task, arm, opening, user, agent, retries=args.retries, previous=previous
+                            )
                             output.write(
                                 json.dumps(
                                     dict(
@@ -277,6 +313,8 @@ if __name__ == "__main__":
     parser.add_argument("--pilot-dir", type=Path, required=True)
     parser.add_argument("--output-json", type=Path, required=True)
     parser.add_argument("--task-id", action="append")
+    parser.add_argument("--retries", type=int, default=5)
+    parser.add_argument("--resume", type=Path, help="Extend recorded branches up to the total retry limit")
     parser.add_argument("--arms", choices=list(Arm), nargs="+", default=list(Arm))
     parser.add_argument("--concurrency", type=int, default=12)
     asyncio.run(run(parser.parse_args()))
