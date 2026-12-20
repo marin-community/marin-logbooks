@@ -7,6 +7,7 @@ in, rewrite what the grader's Mathlib rejects, and resolve to corpora recorded u
 import io
 import json
 import tarfile
+from pathlib import Path
 
 import pytest
 from evalrecords.records import EvaluationSelection, PromptFormat
@@ -25,6 +26,7 @@ from zephyr.context import ZephyrContext
 from experiments.evaluation.benchmarks import lean
 from experiments.evaluation.catalog import evaluation_benchmarks
 from experiments.evaluation.curated import resolve_selection
+from experiments.post_training.task_curation.datasets.lean.workspace import AGENT_SETUP_COMMANDS, INSTRUCTIONS
 from experiments.post_training.task_curation.pipeline import source_recipe
 from experiments.post_training.task_curation.tests.conversion import convert_row
 from experiments.post_training.task_curation.tests.lean_rows import (
@@ -260,7 +262,16 @@ def test_compiler_benchmarks_isolate_grader_files_and_bind_bash_tool(tmp_path):
 
     assert isinstance(case.item.operation, AgentEpisode)
     assert case.item.operation.kind == OperationKind.AGENT_EPISODE
-    assert case.item.operation.harness == MiniSweAgent(command_timeout=120.0)
+    assert case.item.operation.harness == MiniSweAgent(
+        command_timeout=120.0,
+        max_consecutive_format_errors=3,
+        submission_check_command=lean.LEAN_SUBMISSION_CHECK_COMMAND,
+        compaction_trigger_tokens=180_000,
+        max_compactions=4,
+    )
+    assert case.item.operation.limits.total_turn_timeout is None
+    assert case.item.operation.limits.max_turns == 128
+    assert case.item.operation.max_input_tokens == 262_144
     assert len(case.task.context.events) == 1 and case.task.context.events[0].role == "user"
     assert case.item.episode is not None
     assert case.item.episode.network == NetworkPolicy.DENY
@@ -286,19 +297,19 @@ def test_compiler_benchmarks_isolate_grader_files_and_bind_bash_tool(tmp_path):
 
 
 def test_lean_workspace_mathlib_path_prompt_and_dockerfile() -> None:
-    from pathlib import Path
-
-    from experiments.post_training.task_curation.datasets.lean.workspace import AGENT_SETUP_COMMANDS, INSTRUCTIONS
-
     assert "/opt/lean/mathlib" in INSTRUCTIONS
     assert "/deps/mathlib" in INSTRUCTIONS
     assert any("/deps/mathlib" in cmd and "/opt/lean/mathlib" in cmd for cmd in AGENT_SETUP_COMMANDS)
     dockerfile = (
-        Path(__file__).resolve().parents[1]
-        / "post_training"
-        / "task_curation"
-        / "datasets"
-        / "lean"
-        / "lean.Dockerfile"
+        Path(__file__).resolve().parents[1] / "post_training" / "task_curation" / "datasets" / "lean" / "lean.Dockerfile"
     ).read_text()
     assert "ln -s /opt/lean/mathlib /deps/mathlib" in dockerfile
+
+
+def test_putnambench_compiler_pass4_registers_with_goedel_v3_protocol(tmp_path) -> None:
+    files = [(f"{PUTNAM_DIRECTORY}/putnam_2024_a1.lean", putnam_file("putnam_2024_a1"))]
+    [case] = published("putnambench-compiler", "pass4", archive(files), tmp_path)
+    assert case.item.operation == lean.COMPILER_AGENT
+    assert "benchmark:PutnamBench-compiler" in case.task.tags
+    assert case.task.output_paths == ("/work/Main.lean",)
+    assert case.item.groups == {"setting": "proof only"}

@@ -232,11 +232,16 @@ class MiniSweAgent(EvaluationModel):
     """mini-swe-agent 2.1.0 as Harbor runs it: one ``bash`` tool, each command in a fresh subshell.
 
     Like Pi, it sends its own requests, so the protocol's sampling does not apply to them; the protocol's
-    ``max_tokens`` is the largest reply it asks for.
+    ``max_tokens`` is the largest reply it asks for. Optional fields enable Goedel-V3-style termination on
+    repeated format errors, submission validation before ending an episode, and context compaction.
     """
 
     kind: Literal["mini-swe-agent"] = "mini-swe-agent"
     command_timeout: float | None = Field(default=None, gt=0)
+    max_consecutive_format_errors: int | None = Field(default=None, gt=0)
+    submission_check_command: str | None = Field(default=None, min_length=1)
+    compaction_trigger_tokens: int | None = Field(default=None, gt=0)
+    max_compactions: int = Field(default=0, ge=0)
 
 
 EpisodeAgent = Annotated[ShellAgent | TerminusAgent | PiAgent | MiniSweAgent, Field(discriminator="kind")]

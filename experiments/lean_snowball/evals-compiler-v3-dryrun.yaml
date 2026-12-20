@@ -1,0 +1,24 @@
+# Small dry-run (2 problems each on miniF2F-compiler and PutnamBench-compiler, greedy) to verify
+# the Goedel-V3 harness protocol (submission check, 3 format-error stop, 180k compaction, no 30m cap).
+lean_compiler_machine: &lean_compiler_machine
+  backend: local
+  cpus: 4
+  memory_mb: 8192
+
+evaluations:
+  minif2f-compiler-greedy:
+    benchmark: minif2f-compiler
+    protocol: greedy
+    run:
+      limit: 2
+      concurrency: 4
+      max_tokens: 32768
+      task_machine: *lean_compiler_machine
+  putnambench-compiler-greedy:
+    benchmark: putnambench-compiler
+    protocol: greedy
+    run:
+      limit: 2
+      concurrency: 4
+      max_tokens: 32768
+      task_machine: *lean_compiler_machine

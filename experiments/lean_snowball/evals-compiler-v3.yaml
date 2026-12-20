@@ -1,0 +1,32 @@
+# Part B compiler-interactive Lean evaluations under the Goedel-V3 protocol (2026.12.20):
+# - No 30-min wall-clock cap (token/turn budget, 3 consecutive format errors, or valid submission)
+# - Invalid submission (sorry / compile error) appends error and continues
+# - Context compaction at 180k tokens (up to 4 compactions, 262k context window)
+# - Includes PutnamBench pass@4 (672 problems) alongside miniF2F-compiler (avg8) and ProofNet-Verified-compiler (avg8)
+lean_compiler_machine: &lean_compiler_machine
+  backend: local
+  cpus: 4
+  memory_mb: 8192
+
+evaluations:
+  minif2f-compiler-avg8:
+    benchmark: minif2f-compiler
+    protocol: avg8
+    run:
+      concurrency: 16
+      max_tokens: 32768
+      task_machine: *lean_compiler_machine
+  proofnet-verified-compiler-avg8:
+    benchmark: proofnet-verified-compiler
+    protocol: avg8
+    run:
+      concurrency: 16
+      max_tokens: 32768
+      task_machine: *lean_compiler_machine
+  putnambench-compiler-pass4:
+    benchmark: putnambench-compiler
+    protocol: pass4
+    run:
+      concurrency: 16
+      max_tokens: 32768
+      task_machine: *lean_compiler_machine

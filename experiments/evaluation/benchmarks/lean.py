@@ -528,20 +528,34 @@ def imo_lean_proof_bench(protocol: str) -> RlDataSource[EvaluationCorpusRecipe]:
 
 
 COMPILER_CONVERSION_REVISION = (
-    "2-" + canonical_sha256({r.path: r.source.content_base64 for r in LEAN_WORKSPACE_GRADE})[:16]
+    "3-" + canonical_sha256({r.path: r.source.content_base64 for r in LEAN_WORKSPACE_GRADE})[:16]
+)
+COMPILER_PROTOCOL_VERSION = "2026.12.20"
+LEAN_SUBMISSION_CHECK_COMMAND = (
+    'test -s /work/Main.lean || { echo "Submission rejected: /work/Main.lean is missing or empty."; exit 1; }; '
+    "out=$(lean -j1 /work/Main.lean 2>&1); rc=$?; "
+    'if [ "$rc" -ne 0 ]; then printf "%s\\n" "$out"; exit "$rc"; fi; '
+    'if printf "%s\\n" "$out" | grep -qE "declaration uses \'sorry\'|sorryAx"; then '
+    'printf "Submission rejected: /work/Main.lean still uses sorry.\\n%s\\n" "$out"; exit 1; fi'
 )
 COMPILER_SOURCE_TAGS = ("eval", "lean", "theorem-proving", "agentic", "compiler", "benchmark", "license:apache-2.0")
 COMPILER_AGENT = AgentEpisode(
-    harness=MiniSweAgent(command_timeout=120.0),
+    harness=MiniSweAgent(
+        command_timeout=120.0,
+        max_consecutive_format_errors=3,
+        submission_check_command=LEAN_SUBMISSION_CHECK_COMMAND,
+        compaction_trigger_tokens=180_000,
+        max_compactions=4,
+    ),
     limits=EpisodeLimits(
-        max_turns=64,
+        max_turns=128,
         max_total_tokens=None,
         model_turn_timeout=600.0,
-        total_turn_timeout=1800.0,
+        total_turn_timeout=None,
         verifier_timeout=600.0,
-        attempt_timeout=3000.0,
+        attempt_timeout=21600.0,
     ),
-    max_input_tokens=131072,
+    max_input_tokens=262_144,
 )
 COMPILER_EPISODE_INPUTS = EpisodeInputs(
     cpus=4,
@@ -560,6 +574,17 @@ COMPILER_PROTOCOLS = {
             chat_template_kwargs={"enable_thinking": True},
         ),
         TrialPolicy(count=1, seed=None),
+    ),
+    "pass4": (
+        Sampling(
+            temperature=1.0,
+            top_p=None,
+            top_k=None,
+            max_tokens=32768,
+            stop=(),
+            chat_template_kwargs={"enable_thinking": True},
+        ),
+        TrialPolicy(count=4, seed=0),
     ),
     "avg8": (
         Sampling(
@@ -595,6 +620,20 @@ def convert_proofnet_compiler(row: RawRow, context: ConversionContext) -> TaskSp
     evidence = {key: row.data[key] for key in ("index", "name", "textbook", "informal_proof") if key in row.data}
     task = lean_workspace_task(row, context, contract, informal, evidence)
     return task.model_copy(update={"tags": ("eval", "benchmark:ProofNet-Verified-compiler", *task.tags)})
+
+
+def convert_putnam_compiler(row: RawRow, context: ConversionContext) -> TaskSpec | ImportRejection:
+    contract = putnam_contract(row.data)
+    if isinstance(contract, ImportRejection):
+        return contract
+    text = row.data["text"]
+    parts = putnam_parts(row.data["name"], text)
+    docstring = PUTNAMBENCH_DOCSTRING.search(parts[0]) if parts else None
+    informal = docstring["informal"].strip() if docstring else ""
+    setting = "answer given" if PUTNAMBENCH_ANSWER_SLOT.search(text) else "proof only"
+    evidence = {"name": contract.target, "setting": setting}
+    task = lean_workspace_task(row, context, contract, informal, evidence)
+    return task.model_copy(update={"tags": ("eval", "benchmark:PutnamBench-compiler", *task.tags)})
 
 
 def _goedel_r2_contract(data: Mapping[str, Any]) -> Contract | ImportRejection:
@@ -662,7 +701,7 @@ def lean_compiler_source(
             recipe=recipe,
             protocol=EvaluationProtocol(
                 benchmark=benchmark,
-                version=PROTOCOL_VERSION,
+                version=COMPILER_PROTOCOL_VERSION,
                 operation=OperationKind.AGENT_EPISODE,
                 sampling=sampling,
                 trials=trials,
@@ -742,6 +781,40 @@ def proofnet_verified_compiler(protocol: str) -> RlDataSource[EvaluationCorpusRe
     )
 
 
+def putnambench_compiler(protocol: str) -> RlDataSource[EvaluationCorpusRecipe]:
+    return lean_compiler_source(
+        SourceInfo(
+            data_restriction=DataRestriction.OPEN,
+            build_path="Lean kernel replay (compiler)",
+            origin=SourceOrigin.TRISHULLAB,
+            upstream_dataset="PutnamBench",
+            upstream_name="PutnamBench",
+            variant="answers-given",
+            family="math-proof",
+            tags=COMPILER_SOURCE_TAGS,
+            notes="All 672 PutnamBench problems as compiler-interactive /work/Main.lean workspace tasks.",
+        ),
+        CurationRecipe(
+            name="lean-putnambench-compiler",
+            source=UrlSource(
+                PUTNAMBENCH_ARCHIVE_URL,
+                PUTNAMBENCH_ARCHIVE_SHA256,
+                "PutnamBench.tar.gz",
+                SourceFormat.GENERATED,
+                read=putnam_rows,
+            ),
+            convert=convert_putnam_compiler,
+            version=COMPILER_CONVERSION_REVISION,
+            intended_use=IntendedUse.EVAL,
+            controls=LEAN_PROOF_CONTROLS,
+            grader=None,
+        ),
+        "PutnamBench-compiler",
+        "setting",
+        protocol,
+    )
+
+
 def goedel_train_r2_compiler(protocol: str) -> RlDataSource[EvaluationCorpusRecipe]:
     return lean_compiler_source(
         SourceInfo(
@@ -779,7 +852,7 @@ def goedel_train_r2_compiler(protocol: str) -> RlDataSource[EvaluationCorpusReci
 def benchmarks() -> list[EvaluationBenchmark]:
     """miniF2F, PutnamBench, IMO-LeanProofBench and ProofNet-Verified, plus compiler-interactive variants."""
     makers = (minif2f, putnambench, imo_lean_proof_bench, proofnet_verified)
-    compiler_makers = (minif2f_compiler, proofnet_verified_compiler, goedel_train_r2_compiler)
+    compiler_makers = (minif2f_compiler, proofnet_verified_compiler, putnambench_compiler, goedel_train_r2_compiler)
     return fixed_benchmarks(
         [make(protocol) for make in makers for protocol in PROTOCOLS]
         + [make(protocol) for make in compiler_makers for protocol in COMPILER_PROTOCOLS]

@@ -3,14 +3,16 @@
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from shellbox.machine import ExitReason, Result
+from taskcompendium.models import ConversationInput, TaskSpec, TextMessage
 
-from rolloutengine.agents.mini_swe.agent import MiniSweModelFormat, MiniSweOptions, mini_swe_harness
+from rolloutengine.agents.mini_swe.agent import MiniSweModelFormat, MiniSweOptions, mini_swe_harness, run_mini_swe
 from rolloutengine.agents.model_relay import VllmTokenizer
-from rolloutengine.models import Rollout
+from rolloutengine.models import ModelTurn, Rollout
 from rolloutengine.test_support import (
     REPLAY_MODEL,
     ReplayEndpoint,
@@ -98,3 +100,149 @@ async def test_a_bash_call_without_a_string_command_gets_the_format_error_prompt
     assert f"<error>\n{error}\n</error>" in model.requests[2]["request"]["messages"][-1]["content"]
     assert [command["command"] for command in machine.commands] == [recorded["machine"][0]["command"]]
     assert rollout.failure is None
+
+
+class _FakeMachine:
+    def __init__(self, outputs: list[Result]):
+        self._outputs = list(outputs)
+        self.commands: list[str] = []
+
+    async def run(self, command) -> Result:
+        if command.argv == UNAME_ARGV:
+            return Result(0, b"Linux\n6.1\n#1\nx86_64\n", b"", False, False, ExitReason.EXITED)
+        self.commands.append(command.argv[-1])
+        return self._outputs.pop(0)
+
+
+def _tool_turn(call_id: str, command: str) -> ModelTurn:
+    return ModelTurn(
+        message={
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": call_id,
+                    "type": "function",
+                    "function": {"name": "bash", "arguments": json.dumps({"command": command})},
+                }
+            ],
+        },
+        stop_reason="tool_calls",
+        prompt_token_ids=(),
+        response_token_ids=(),
+        logprobs=(),
+    )
+
+
+def _text_turn(content: str) -> ModelTurn:
+    return ModelTurn(
+        message={"role": "assistant", "content": content},
+        stop_reason="stop",
+        prompt_token_ids=(),
+        response_token_ids=(),
+        logprobs=(),
+    )
+
+
+async def _run_direct(options: MiniSweOptions, turns: list[Any], token_counts: list[int], outputs: list[Result]):
+    machine = _FakeMachine(outputs)
+    prompts: list[Any] = []
+    counts = list(token_counts)
+    replies = list(turns)
+
+    async def tokenize(_payload: dict[str, Any]) -> dict[str, int]:
+        return {"count": counts.pop(0) if counts else 100, "max_model_len": 262_144}
+
+    async def complete(prompt: Any) -> Any:
+        prompts.append(prompt)
+        return replies.pop(0)
+
+    task = TaskSpec.model_construct(
+        id="t1",
+        context=ConversationInput(events=(TextMessage(role="user", content="Prove Main.lean"),)),
+    )
+    ctx = SimpleNamespace(task=task, machine=machine, rollout_id="r1")
+    await run_mini_swe(options, tokenize, ctx, complete)  # type: ignore[arg-type]
+    return prompts, machine
+
+
+async def test_stops_after_three_consecutive_format_errors():
+    options = MiniSweOptions(
+        max_input_tokens=262_144,
+        max_output_tokens=4096,
+        model_format=MiniSweModelFormat.OPENAI,
+        max_consecutive_format_errors=3,
+    )
+    prompts, machine = await _run_direct(
+        options,
+        turns=[_text_turn("no tool 1"), _text_turn("no tool 2"), _text_turn("no tool 3"), _text_turn("unreachable")],
+        token_counts=[100, 200, 300, 400],
+        outputs=[],
+    )
+    assert len(prompts) == 3
+    assert machine.commands == []
+
+
+async def test_invalid_submission_appends_error_and_continues_until_valid():
+    check_cmd = "lean -j1 /work/Main.lean"
+    options = MiniSweOptions(
+        max_input_tokens=262_144,
+        max_output_tokens=4096,
+        model_format=MiniSweModelFormat.OPENAI,
+        submission_check_command=check_cmd,
+    )
+    prompts, machine = await _run_direct(
+        options,
+        turns=[
+            _tool_turn("c1", "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"),
+            _tool_turn("c2", "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"),
+        ],
+        token_counts=[100, 200],
+        outputs=[
+            Result(0, b"COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\n", b"", False, False, ExitReason.EXITED),
+            Result(1, b"Main.lean:4:2: error: declaration uses 'sorry'\n", b"", False, False, ExitReason.EXITED),
+            Result(0, b"COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\n", b"", False, False, ExitReason.EXITED),
+            Result(0, b"", b"", False, False, ExitReason.EXITED),
+        ],
+    )
+    assert len(prompts) == 2
+    assert machine.commands == [
+        "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",
+        check_cmd,
+        "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",
+        check_cmd,
+    ]
+    obs = json.loads(prompts[1].messages[-1]["content"])
+    assert obs["returncode"] == 1
+    assert "Submission rejected" in obs["output"]
+    assert "declaration uses 'sorry'" in obs["output"]
+
+
+async def test_compacts_context_at_threshold_and_continues():
+    options = MiniSweOptions(
+        max_input_tokens=262_144,
+        max_output_tokens=4096,
+        model_format=MiniSweModelFormat.OPENAI,
+        compaction_trigger_tokens=180_000,
+        max_compactions=2,
+    )
+    prompts, machine = await _run_direct(
+        options,
+        turns=[
+            _tool_turn("c1", "lean -j1 Main.lean"),
+            _text_turn("Tried simp; next try omega on Main.lean."),
+            _tool_turn("c2", "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"),
+        ],
+        # query1 (1000) -> maybe_compact check (185_000 >= 180_000) -> comp_tok (185_200) -> query2 (1200)
+        token_counts=[1000, 185_000, 185_200, 1200],
+        outputs=[
+            Result(0, b"ok\n", b"", False, False, ExitReason.EXITED),
+            Result(0, b"COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\n", b"", False, False, ExitReason.EXITED),
+        ],
+    )
+    assert len(prompts) == 3
+    # Second prompt is the compaction summary request (tools=[]); third is the compacted fresh context.
+    assert prompts[1].options["tools"] == []
+    assert len(prompts[2].messages) == 3
+    assert "Tried simp; next try omega on Main.lean." in prompts[2].messages[2]["content"]
+    assert machine.commands == ["lean -j1 Main.lean", "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"]

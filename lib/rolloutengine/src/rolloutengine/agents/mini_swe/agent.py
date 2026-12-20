@@ -48,6 +48,21 @@ COMMAND_ENV: dict[str, str] = CONFIG["environment"]["env"]
 COMMAND_TIMEOUT = 30
 """mini-swe-agent's default ``LocalEnvironment`` timeout, in seconds."""
 SUBMIT_MARKER = "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"
+COMPACTION_MAX_TOKENS = 8192
+COMPACTION_MIN_HEADROOM = 512
+COMPACTION_PROMPT = (
+    "Your conversation context is approaching its limit. Write a concise, self-contained handoff summary "
+    "so you can continue in a fresh context without losing progress. Include:\n"
+    "1. Approaches, lemmas, and tactics tried so far (what worked and what failed, with exact error causes).\n"
+    "2. Current state of the workspace files (especially `/work/Main.lean` and any helper files).\n"
+    "3. Concrete next steps to finish and verify the proof.\n"
+    "Do not call any tools; reply with the summary text only."
+)
+COMPACTION_HANDOFF_TEMPLATE = (
+    "Previous context was compacted to stay within the context window. Your workspace files on disk are intact.\n\n"
+    "Summary of progress so far:\n{summary}\n\n"
+    "Inspect the current workspace (e.g., `/work/Main.lean`) if needed and continue proving."
+)
 BASH_TOOL = {
     "type": "function",
     "function": {
@@ -96,12 +111,22 @@ class MiniSweOptions:
     max_output_tokens: int
     model_format: MiniSweModelFormat
     command_timeout: float = COMMAND_TIMEOUT
+    max_consecutive_format_errors: int | None = None
+    submission_check_command: str | None = None
+    compaction_trigger_tokens: int | None = None
+    max_compactions: int = 0
 
     def __post_init__(self) -> None:
         if self.max_input_tokens < 1 or self.max_output_tokens < 1:
             raise ValueError("mini-swe-agent token limits must be positive")
         if self.command_timeout <= 0:
             raise ValueError("mini-swe-agent command timeout must be positive")
+        if self.max_consecutive_format_errors is not None and self.max_consecutive_format_errors < 1:
+            raise ValueError("max_consecutive_format_errors must be positive")
+        if self.compaction_trigger_tokens is not None and self.compaction_trigger_tokens < 1:
+            raise ValueError("compaction_trigger_tokens must be positive")
+        if self.max_compactions < 0:
+            raise ValueError("max_compactions must be non-negative")
 
 
 @dataclass(frozen=True)
@@ -156,7 +181,15 @@ async def run_mini_swe(
             "content": INSTANCE_TEMPLATE.render(task=events[0].content, **await system_information(machine)),
         },
     ]
+    consecutive_format_errors = 0
+    compactions = 0
     while True:
+        if options.compaction_trigger_tokens is not None and compactions < options.max_compactions and len(messages) > 2:
+            compacted = await maybe_compact(options, tokenize, complete, messages, context.rollout_id)
+            if compacted is not None:
+                messages = compacted
+                compactions += 1
+                consecutive_format_errors = 0
         turn = await query(options, tokenize, complete, messages)
         if turn is None:
             logger.warning("mini-swe-agent ran out of context in attempt %s; grading its work", context.rollout_id)
@@ -165,13 +198,42 @@ async def run_mini_swe(
         try:
             actions = toolcall_actions(message.get("tool_calls") or [])
         except FormatError as error:
+            consecutive_format_errors += 1
+            if (
+                options.max_consecutive_format_errors is not None
+                and consecutive_format_errors >= options.max_consecutive_format_errors
+            ):
+                logger.info(
+                    "mini-swe-agent reached %d consecutive format errors in attempt %s; ending episode",
+                    consecutive_format_errors,
+                    context.rollout_id,
+                )
+                return
             messages.append(error.message)
             continue
+        consecutive_format_errors = 0
         messages.append(message)
         for tool_call_id, command in actions:
             output = await execute(machine, command, timeout=options.command_timeout)
             if submitted(output):
-                return
+                if options.submission_check_command is None:
+                    return
+                check = await execute(machine, options.submission_check_command, timeout=options.command_timeout)
+                if check.returncode == 0:
+                    return
+                rejection = CommandOutput(
+                    output=f"Submission rejected: verification failed.\n{check.output}".strip(),
+                    returncode=check.returncode,
+                    exception_info=check.exception_info,
+                )
+                messages.append(
+                    {
+                        "content": OBSERVATION_TEMPLATE.render(output=rejection),
+                        "tool_call_id": tool_call_id,
+                        "role": "tool",
+                    }
+                )
+                continue
             messages.append(
                 {
                     "content": OBSERVATION_TEMPLATE.render(output=output),
@@ -190,12 +252,9 @@ async def system_information(machine: Machine) -> dict[str, str]:
     return {"system": system, "release": release, "version": version, "machine": uname_machine}
 
 
-async def query(
-    options: MiniSweOptions, tokenize: PromptTokenizer, complete: AgentCompletion, messages: list[dict[str, Any]]
-) -> ModelTurn | None:
-    """Ask the model for the next step within the context left, or return ``None`` when no reply fits."""
+def _formatted_messages(options: MiniSweOptions, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if options.model_format is MiniSweModelFormat.K2_HORIZON:
-        messages = [
+        return [
             (
                 {**message, "reasoning": message.get("reasoning") or message.get("reasoning_content") or ""}
                 if message["role"] == "assistant"
@@ -203,15 +262,80 @@ async def query(
             )
             for message in messages
         ]
+    return messages
+
+
+async def maybe_compact(
+    options: MiniSweOptions,
+    tokenize: PromptTokenizer,
+    complete: AgentCompletion,
+    messages: list[dict[str, Any]],
+    rollout_id: str,
+) -> list[dict[str, Any]] | None:
+    """Summarize and reset ``messages`` when its prompt token count reaches ``compaction_trigger_tokens``."""
+    assert options.compaction_trigger_tokens is not None
+    formatted = _formatted_messages(options, messages)
     tokenization = await tokenize(
-        {"messages": messages, "tools": [BASH_TOOL], "add_generation_prompt": True, "chat_template_kwargs": {}}
+        {"messages": formatted, "tools": [BASH_TOOL], "add_generation_prompt": True, "chat_template_kwargs": {}}
+    )
+    if tokenization["count"] < options.compaction_trigger_tokens:
+        return None
+    context_limit = min(options.max_input_tokens, tokenization["max_model_len"])
+    compaction_messages = [*formatted, {"role": "user", "content": COMPACTION_PROMPT}]
+    # Trim oldest middle turns if a single huge tool output left too little headroom for the summary reply.
+    while len(compaction_messages) > 3:
+        comp_tok = await tokenize(
+            {"messages": compaction_messages, "tools": [], "add_generation_prompt": True, "chat_template_kwargs": {}}
+        )
+        remaining = context_limit - comp_tok["count"]
+        if remaining >= COMPACTION_MIN_HEADROOM:
+            break
+        del compaction_messages[2]
+    else:
+        comp_tok = await tokenize(
+            {"messages": compaction_messages, "tools": [], "add_generation_prompt": True, "chat_template_kwargs": {}}
+        )
+        remaining = context_limit - comp_tok["count"]
+    summary = ""
+    if remaining >= 64:
+        try:
+            turn = await complete(
+                Prompt(
+                    tuple(compaction_messages),
+                    {"tools": [], "max_tokens": min(COMPACTION_MAX_TOKENS, options.max_output_tokens, remaining)},
+                )
+            )
+            summary = str(turn.message.get("content") or "").strip()
+        except ContextWindowExceeded:
+            summary = ""
+    if not summary:
+        summary = "(Context compacted after reaching token threshold; inspect /work/Main.lean for current state.)"
+    logger.info(
+        "mini-swe-agent compacted context at %d tokens in attempt %s",
+        tokenization["count"],
+        rollout_id,
+    )
+    return [
+        messages[0],
+        messages[1],
+        {"role": "user", "content": COMPACTION_HANDOFF_TEMPLATE.format(summary=summary)},
+    ]
+
+
+async def query(
+    options: MiniSweOptions, tokenize: PromptTokenizer, complete: AgentCompletion, messages: list[dict[str, Any]]
+) -> ModelTurn | None:
+    """Ask the model for the next step within the context left, or return ``None`` when no reply fits."""
+    formatted = _formatted_messages(options, messages)
+    tokenization = await tokenize(
+        {"messages": formatted, "tools": [BASH_TOOL], "add_generation_prompt": True, "chat_template_kwargs": {}}
     )
     remaining = min(options.max_input_tokens, tokenization["max_model_len"]) - tokenization["count"]
     if remaining < 1:
         return None
     try:
         return await complete(
-            Prompt(tuple(messages), {"tools": [BASH_TOOL], "max_tokens": min(options.max_output_tokens, remaining)})
+            Prompt(tuple(formatted), {"tools": [BASH_TOOL], "max_tokens": min(options.max_output_tokens, remaining)})
         )
     except ContextWindowExceeded:
         return None
@@ -272,8 +396,7 @@ async def execute(machine: Machine, command: str, *, timeout: float = COMMAND_TI
         return CommandOutput(
             result.stdout.decode(errors="replace"),
             -1,
-            "An error occurred while executing the command: "
-            f"Command '{command}' timed out after {timeout:g} seconds",
+            "An error occurred while executing the command: " f"Command '{command}' timed out after {timeout:g} seconds",
         )
     assert result.exit_code is not None
     # Text-mode subprocess output has universal newlines.

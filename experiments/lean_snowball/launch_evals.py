@@ -30,6 +30,8 @@ def _source_rows_for_selection(selection: EvaluationSelection) -> list[str]:
     benchmark = selection.benchmark
     if benchmark in ("minif2f", "minif2f-compiler"):
         return [f"Test.lean:{i}" for i in range(244)]
+    if benchmark in ("putnambench", "putnambench-compiler"):
+        return [f"PutnamBench.tar.gz:{i}" for i in range(672)]
     if benchmark in ("proofnet-verified", "proofnet-verified-compiler"):
         path = hf_hub_download(
             repo_id="marcusm117/ProofNet-Verified",

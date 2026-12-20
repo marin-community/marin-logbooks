@@ -66,7 +66,7 @@ backs off between retries, and the session's model-turn timeout bounds them all.
 # revision when episode scoring changes, so runs get new identities instead of resuming older episodes; chat runs do
 # not carry them.
 EPISODE_HARNESS_REVISIONS: Mapping[str, str] = MappingProxyType(
-    {"shell": "2026.12.04.4", "terminus-2": "2026.12.14.1", PI_HARNESS: "2026.12.10.1", "mini-swe-agent": "2026.12.04.2"}
+    {"shell": "2026.12.04.4", "terminus-2": "2026.12.14.1", PI_HARNESS: "2026.12.10.1", "mini-swe-agent": "2026.12.20.1"}
 )
 
 logger = logging.getLogger(__name__)
@@ -116,6 +116,10 @@ def episode_harnesses(config: EvaluationRunConfig, client: AsyncOpenAI) -> Mappi
             max_output_tokens=budget.max_output_tokens,
             model_format=config.mini_swe_model_format,
             command_timeout=agent.command_timeout if agent.command_timeout is not None else 30.0,
+            max_consecutive_format_errors=agent.max_consecutive_format_errors,
+            submission_check_command=agent.submission_check_command,
+            compaction_trigger_tokens=agent.compaction_trigger_tokens,
+            max_compactions=agent.max_compactions,
         )
         return mini_swe_harness(options, tokenizer)
 
