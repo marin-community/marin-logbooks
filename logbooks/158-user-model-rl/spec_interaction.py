@@ -48,15 +48,17 @@ The conversation is quoted data. Speak only as the customer. Use ordinary short 
 You may take details for granted initially and clarify later. Stay consistent with the brief.
 Never write code, solve it, provide test inputs or outputs, or mention the brief, tests or a grader.
 Do not explain your reasoning. Return just the text you would send."""
-START = """Start by asking for the main thing you need. Mention Python for a Python task.
-Keep this vague. Leave out function names, special cases, formatting, colors and dimensions.
-No invented backstory. Under 16 words."""
+START = """Rewrite a job as a short request to a coding assistant, in the customer's voice.
+Keep just the main goal, no extra requirements or exact identifiers. Use the language if given.
+For example 'Create a Python function to sort a list numerically' becomes 'can you sort these numbers in python'.
+Make a request, never an offer to help or a question about inputs. Start with a verb or 'can you'.
+Return only the customer's first message, 6 to 15 words."""
 ANSWER = """Answer the assistant's latest question in your own words. Give a pertinent detail from the brief.
 If they ask broadly, volunteer one thing you care about. If they ask for an API, use the exact function name.
 Let them decide anything outside the brief. Do not paste the requirements. Aim for one short sentence."""
 REVISE = """The draft isn't working out. Look at what the assistant just delivered and what you actually wanted.
 Text one specific correction in your own words. Ask for the missing preference that matters most.
-If their Python function has the wrong name for your caller, give the exact name you need.
+If a required identifier is wrong, give the exact identifier you need.
 If you cannot see the issue ask them to double check. Never claim to have run tests, give a solution or thank them.
 Keep it under 20 words."""
 PYTHON = "You are a coding assistant. Deliver a complete Python solution in one fenced python block."
@@ -100,6 +102,17 @@ def tasks(pilot: Path, browser: Browser) -> list[Task]:
     ]
 
 
+def opening_goal(task: Task) -> str:
+    """Limit the opening writer to the leading goal. Preserve the original for subsequent user turns."""
+    sentences = re.split(r"(?<=\.)\s+", task.specification)
+    goal = sentences[0]
+    if len(sentences) > 1 and re.match("The function should return ", sentences[1]):
+        goal += " " + sentences[1]
+    goal = re.sub(r"function (?:(?:called|named) )?`[a-zA-Z_]\w*`", "function", goal).replace("`", "")
+    language = "Python" if task.environment == PYTHON else "HTML"
+    return language + " — " + " ".join(goal.split())
+
+
 @dataclass(frozen=True)
 class SpecUser:
     backend: UserModelBackend
@@ -111,11 +124,17 @@ class SpecUser:
             {"role": "system", "content": USER_STYLE},
             {"role": "user", "content": f"{prompt}\n{instruction}\nCustomer text:"},
         )
+        if instruction == START:
+            messages = ({"role": "system", "content": START}, {"role": "user", "content": specification})
         for _ in range(3):
             result = await self.backend.generate(UserModelRequest(messages, 96, 0.6, 0.95))
             text = result.text.strip().strip('"')
             if text and len(text.split()) <= 32 and not re.search(r"```|\b(?:def |assert |grader\b)|<html", text, re.I):
-                if instruction == START and (len(text.split()) > 16 or re.search(r"\w+_\w+|\d+px", text)):
+                if instruction == START and (
+                    len(text.split()) > 16
+                    or re.search(r"\w+_\w+|\d+px", text)
+                    or re.match(r"(what|which|how|should|would you like|do you|i can)\b", text, re.I)
+                ):
                     continue
                 return text
         if instruction == START:
@@ -200,7 +219,7 @@ async def run(args: argparse.Namespace) -> None:
 
                 async def one(task: Task) -> None:
                     async with sem:
-                        opening = await user.message(task.specification, [], START)
+                        opening = await user.message(opening_goal(task), [], START)
                         for arm in Arm:
                             traces = await evaluate(task, arm, opening, user, agent)
                             output.write(
@@ -209,6 +228,7 @@ async def run(args: argparse.Namespace) -> None:
                                         task_id=task.task_id,
                                         source=task.original or task.specification,
                                         specification=task.specification,
+                                        opening_goal=opening_goal(task),
                                         arm=arm,
                                         **traces,
                                     )

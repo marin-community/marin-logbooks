@@ -4,11 +4,11 @@
 import asyncio
 import json
 
-from artifact_grades import Grade
+from artifact_grades import REVERSE_SPEC, Grade, missing_facts
 from rolloutengine.harness.user_proxy import UserModelResponse
 from rolloutengine.models import ModelTurn
 from rolloutengine.test_support import tool_call
-from spec_interaction import START, Arm, SpecUser, Task, evaluate
+from spec_interaction import PYTHON, START, Arm, SpecUser, Task, evaluate, opening_goal
 
 
 def test_same_grader_and_private_brief_across_drafts():
@@ -47,3 +47,19 @@ def test_same_grader_and_private_brief_across_drafts():
     assert all(task.specification in prompt and "sentinel" not in prompt for prompt in requests)
     assert "lowercase please" in requests[-1]
     assert "add some comments" not in str(result["generic"]["messages"])
+
+
+def test_private_preferences_are_unavailable_to_the_opening_writer():
+    async def grade(answer):
+        return Grade(False, {})
+
+    task = Task("reverse", REVERSE_SPEC, PYTHON, grade)
+    goal = opening_goal(task)
+    assert "reverse a string" in goal and "lowercase" not in goal and "comment" not in goal
+
+
+def test_equivalent_event_times():
+    text = "Lantern Press Print Night June 12 Studio 4 Free"
+    assert missing_facts(text + " 7:00 PM") == []
+    assert missing_facts(text + " 19:00") == []
+    assert missing_facts(text + " 7:30 pm") == ["7 pm"]

@@ -164,6 +164,13 @@ def page_source(answer: str) -> str:
     return page + f"<style>{css}</style>"
 
 
+def missing_facts(text: str) -> list[str]:
+    """Accept equivalent time renderings of the supplied event data."""
+    visible = re.sub(r"(?<!\d)(?:0?7(?::00)?\s*p\.?m\.?|19:00)(?!\w)", "7 pm", text.casefold())
+    compact = re.sub(r"\s+", "", visible)
+    return [fact for fact in PAGE_FACTS if fact.lower().replace(" ", "") not in compact]
+
+
 async def page_grade(browser: Browser, answer: str) -> Grade:
     """Check visible facts, the page background and the rendered column on two desktop viewports."""
     context = await browser.new_context(java_script_enabled=False, offline=True, service_workers="block")
@@ -178,8 +185,7 @@ async def page_grade(browser: Browser, answer: str) -> Grade:
             result = await page.evaluate(MEASURE)
             rgb = [int(c) for c in re.findall(r"\d+", result["bg"])]
             offwhite = len(rgb) == 3 and min(rgb) >= 230 and min(rgb) < 255 and max(rgb) - min(rgb) <= 25
-            visible = re.sub(r"\s+", "", result["text"].casefold())
-            missing = [f for f in PAGE_FACTS if f.lower().replace(" ", "") not in visible]
+            missing = missing_facts(result["text"])
             samples.append(
                 dict(viewport=width, background=result["bg"], offwhite=offwhite, width=result["width"], missing=missing)
             )
