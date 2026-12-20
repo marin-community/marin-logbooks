@@ -87,6 +87,30 @@ The plain condition exposes a separate issue. On claim/policy records only 4/32 
 
 Proceed with the training comparison if the sampling screen shows within-group reward variation. EvalLite and the sampling screen are pending.
 
+### 2026-12-20 22:23 UTC - Completed baseline and sampling screen
+
+Iris marked the coordinator and eight-H100 child successful, and the native receipt for `a5edf2bc5462` reports success. EvalLite scored 60/100 with a 56.71% family mean. Five submission failures count in the denominator. Run `uv run --no-sync python -m experiments.post_training.hierarchy163.report "$SNOWBALL_A_EXPORT_ROOT"` to reproduce the panel and screen summaries.
+
+Each training source contributed 256 prompts with four completions at temperature 1. The screen draws from the training pool, so use it only to assess reward variation.
+
+| Training source | Mean reward | Mixed groups | All four failed | Submission failures / 1,024 |
+|---|---:|---:|---:|---:|
+| B ordinary | 96.29% | 32/256 | 0/256 | 5 |
+| C synthetic conflict split | 55.86% | 43/256 | 93/256 | 5 |
+| D adapted IH-Challenge | 65.72% | 97/256 | 38/256 | 19 |
+
+Every source yielded groups with both passes and failures. D offers the most within-prompt variation on this sample. B is near saturation. Differences in learning could reflect reward variation, task difficulty and format as well as authority. B and C isolate the effect of changing the user instruction on half of the same underlying label tasks.
+
+### 2026-12-20 22:23 UTC - E training smoke
+
+[Source 89e8030](https://github.com/marin-community/marin-logbooks/tree/89e8030446fe79d7b0939a479158bead78a4e270/experiments/post_training/hierarchy163) uses the same model, role plan and evaluation settings as the planned 25-update training runs. Start a separate two-update job with no resume or weight export. Use the same site prefix as A. The E data mix is equal over the file. Shuffling can change the proportions in the sampled batches.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm E --smoke --version 2026.12.20.3 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+Coordinator `checkpoints-ih163-e-smoke-2026.12.20.3-coordinator-c131c2dd` requested 32 training and 8 generation H100s. Check both optimizer steps, finite losses and gradients, final evaluations and the native receipt before submitting trained arms. Iris started child `checkpoints-ih163-e-smoke-2026.12.20.3-a36a2da24584` at 22:23:58 UTC on cw-rno2a.
+
 ## Final decision
 
 Pending the H100 comparison.
