@@ -199,3 +199,32 @@ status: active
   decision), use the pretraining license policy for Stack v3 in the cross-repo build (user
   decision), record the reproducibility gap in #162, and scope the three eval prerequisites without
   building them.
+
+### 2026-12-20 00:15 UTC - Longmino tokenization approved and started; cross-repo census folded in
+
+- Question or hypothesis and reason for trying it: the user approved tokenizing Longmino in region
+  as an LCE component (decision D6), and the cross-repo lane published its full Stack v3 census.
+  Both change what the proposal can commit to.
+- Published source revision: this commit (`experiments/datasets/longmino_marin.py`,
+  `experiments/lce_mix_natural/inventory.py`, `mix-proposal.md`).
+- Command or material configuration: `python -m experiments.datasets.longmino_marin --run
+  --max-concurrent 2`, submitted as batch CPU job `/benfeuer/lcemix-longmino-build` on
+  `cw-us-east-02a`; five buckets, Marin tokenizer, raw pin
+  `allenai/dolma3_longmino_pool@bb7828777019d4a2a0bfd81412a11395d09f705f` (license tag `odc-by`,
+  verified through the HF API). Existing llama3-tokenizer handles are untouched; the Marin family
+  is a separate module with version `2026.12.19`.
+- External inputs and artifact references: output root
+  `s3://marin-us-east-02a/marin/dolma3_longmino_marin/<bucket>/2026.12.19`; raw download artifact
+  `dolma3_longmino_pool/2026.06.28`; cross-repo census report
+  `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/census_full_v5/report.json`.
+- Result, including failure or restart: the build is downloading the pinned dataset (22,233 shards)
+  and has started the tokenize stages. Cross-repo census: under the pretraining license policy the
+  addressable supply is ~28.4B tokens at 32k–64k, ~191B at 64k–128k, ~176B at 128k–256k and ~140B at
+  256k–1M, with resolvability Go 76.5%, Rust 96.4%, Python 87.6%, JS/TS 79.1%; permissive-only
+  falls to ~10–30B tokens.
+- Evidence: logs for `/benfeuer/lcemix-longmino-build`; proposal §2.5 and §5.1.
+- Interpretation and limitations: the census counts popular libraries repeatedly, so unique
+  deduplicated tokens are lower; even so the 15% cross-repo share (~30B tokens at the 200B budget)
+  fits inside one bucket at well under an epoch.
+- Decision and next action: after the build completes, measure exact per-bucket totals above
+  32k/64k/128k/256k from document offsets and fold them into the proposal's supply table.

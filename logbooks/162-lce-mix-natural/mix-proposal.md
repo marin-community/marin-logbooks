@@ -157,9 +157,30 @@ CPU once approved.
 **User decision (2026-12-19):** the cross-repo contexts follow the same license policy as our
 existing Stack v3 pretraining use, so repositories with no detected license are included, and each
 file's license fields stay in `included_files_json` so a permissive-only variant remains
-buildable. New external data still excludes non-commercial or unclear licenses. This decision is
-what makes a 15% share plausible; under a strict permissive-only filter the lane's supply would put
-the component well below it.
+buildable. New external data still excludes non-commercial or unclear licenses.
+
+The lane's completed full census of all 8,196 Stack v3 shards (2.58 TiB) gives the supply the
+shares depend on. Under the primary (pretraining-policy) filter, file-level addressable tokens by
+length bucket:
+
+| Bucket | Go | Rust | Python | JS/TS | Total |
+| --- | --- | --- | --- | --- | --- |
+| 32k–64k | 5.7B | 0.3B | 9.0B | 13.4B | **~28.4B** |
+| 64k–128k | 30.3B | 1.9B | 86.9B | 72.1B | **~191B** |
+| 128k–256k | 49.9B | 0.8B | 68.9B | 56.6B | **~176B** |
+| 256k–1M | 75.5B | 0.2B | 13.7B | 50.9B | **~140B** |
+| 1M+ | cap-packable into 256k/512k/1M; raw sums overlap on popular upstream libraries | | | | hundreds of B, deduplicated |
+
+Cross-repo import resolvability (primary | permissive-only): Go 76.5% | 48.9%, Rust 96.4% | 87.6%,
+Python 87.6% | 55.3%, JS/TS 79.1% | 59.7%. Under permissive-only, supply drops to ~1.11M repos /
+14.3M files and ~10–30B deduplicated tokens across 64k–1M+.
+
+That settles the question the shares hinge on: the 15% component is ~30B tokens at the 200B budget,
+which fits inside the 64k–128k bucket alone at well under one epoch, with the 128k–256k bucket
+carrying the 128k stage's code share independently. A 1,000-context Python+Go pilot
+(`/benfeuer/crossrepo-sample-1000-v1`) is calibrating exact cross-repo token share, dependency depth
+and dedup overlap against plain repository documents; its quality report will refine the effective
+share but is not needed to size the component.
 
 ## 3. Mix composition
 
@@ -235,9 +256,14 @@ revisit 500B.
   `cp/library_of_congress` and institutional books; add `PleIAs/English-PD` **only after** a
   dedup pass against `common_corpus/english` (same provenance family, high duplicate risk).
 - Longmino: consume the 64k–128k, 128k–256k, 256k–512k, 512k–1M and 1M+ buckets as the backbone
-  of the 128k and 256k stages, **after** tokenizing them in region with the Marin tokenizer. This is
-  the largest single build in the proposal and the one that decides whether the 256k stage has
-  unique material to read.
+  of the 128k and 256k stages. **Approved and in progress (2026-12-19):** the user approved
+  tokenizing them in region, so `experiments/datasets/longmino_marin.py` defines a Marin-tokenizer
+  family (`dolma3_longmino_marin/<bucket>@2026.12.19`, raw pin
+  `allenai/dolma3_longmino_pool@bb7828777019d4a2a0bfd81412a11395d09f705f`, license `odc-by`),
+  built by job `/benfeuer/lcemix-longmino-build` at batch priority on `cw-us-east-02a`. Per-bucket
+  token totals above 32k/64k/128k/256k are measured from the resulting caches' document offsets
+  (`inventory.py caches`, output `…/lcemix/inventory/2026.12.19/caches/`). The existing
+  llama3-tokenizer handles in `experiments/datasets/longmino.py` keep their identities unchanged.
 - Non-English books: hold until the English/other ratio is an explicit decision; a sudden 10%
   German share is a distribution change the current run is not set up to attribute.
 
@@ -382,7 +408,7 @@ claim them as evidence.
 | D3 | Budget: 100B diagnostic → 200B, or commit to 200B directly? | open | 100B diagnostic first |
 | D4 | Languages: English-only, or admit the `PleIAs/*-PD` non-English book sets? | open | English-only for the first run |
 | D5 | Add the >64k MRCR variant, RULER and AA-LCR before the ablation? | **decided in scope** | Add them to the plan as prerequisites; scope only, no builds until approval |
-| D6 | Approve tokenizing Longmino's length buckets in region? | open | yes if the 128k/256k stages are to have unique long material |
+| D6 | Approve tokenizing Longmino's length buckets in region? | **approved 2026-12-19** | Build running: `dolma3_longmino_marin/{64k-128k,128k-256k,256k-512k,512k-1M,1M+}@2026.12.19` with the Marin tokenizer (`experiments/datasets/longmino_marin.py`, job `/benfeuer/lcemix-longmino-build`). 32k–64k and shorter buckets remain available if the 32k stage needs them. |
 
 ## 10. Immediate next steps on approval
 

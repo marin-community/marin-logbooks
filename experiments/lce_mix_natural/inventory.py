@@ -151,6 +151,21 @@ def cell_length_stats(store: str, cells: Sequence[tuple[int, int, str, int]], th
     return {name: stats.model_dump() for name, stats in measured.items()}
 
 
+def named_cache_length_stats(
+    caches: Sequence[tuple[str, str]], thresholds: Sequence[int]
+) -> dict[str, dict]:
+    """Exact length totals for named tokenized caches, reading document offsets only."""
+
+    def measure(item: tuple[str, str]) -> tuple[str, dict]:
+        name, path = item
+        cache = TreeCache.load(path, {"input_ids": np.empty(0, dtype=np.int32)})
+        stats = asyncio.run(document_length_stats(cache, thresholds=thresholds, chunk_rows=DOCUMENT_CHUNK_ROWS))
+        return name, stats.model_dump()
+
+    with ThreadPoolExecutor(max_workers=min(DEFAULT_THREADS, max(1, len(caches)))) as pool:
+        return dict(pool.map(measure, caches))
+
+
 def reuse_published_stats(published_dir: str, thresholds: Sequence[int]) -> dict | None:
     """Load published per-cell stats when they cover every requested threshold."""
     raw = BucketLengthStats.model_validate_json(
@@ -370,7 +385,7 @@ def main() -> None:
     thresholds = tuple(int(value) for value in args.thresholds.split(",") if value)
     configure_coreweave_s3()
 
-    if args.mode != "sources":
+    if args.mode in ("probe", "cells"):
         artifact = load_store_artifact(args.store)
         cells = cell_list(artifact, args.prefix)
 
@@ -410,6 +425,24 @@ def main() -> None:
             ]
         )
         write_outputs(args.output_prefix, "cells", payload, summary)
+        print(summary)
+        return
+
+    if args.mode == "caches":
+        cases = json.loads(StoragePath(args.cases).read_text())
+        caches = [(name, path if "://" in path else prefix_join(args.prefix, path)) for name, path in cases.items()]
+        buckets = named_cache_length_stats(caches, thresholds)
+        payload = {"chunk_rows": DOCUMENT_CHUNK_ROWS, "buckets": buckets, "cases": args.cases}
+        summary = "\n".join(
+            [
+                "# Long-token supply of named tokenized caches",
+                "",
+                f"cases: `{args.cases}`",
+                "",
+                _markdown_table_cells(buckets, thresholds),
+            ]
+        )
+        write_outputs(args.output_prefix, "caches", payload, summary)
         print(summary)
         return
 
