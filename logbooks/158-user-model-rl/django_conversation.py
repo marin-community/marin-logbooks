@@ -7,6 +7,7 @@ import argparse
 import asyncio
 import difflib
 import json
+import re
 import subprocess
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
@@ -179,8 +180,26 @@ async def customer(model: Model, issue: str, chat: list[dict], request: str, ins
     return ""
 
 
+def first_question(text: str) -> str:
+    """Take the first question sentence after any closing reasoning marker."""
+    final = text.rpartition("<|end_think|>")[2].strip()
+    if "<|start_think|>" in final or "```" in final:
+        return ""
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", final):
+        if sentence.endswith("?"):
+            return sentence
+    return ""
+
+
 async def episode(
-    tree: Path, arm: Arm, agent: Model, user: Model, *, scaffold: Scaffold, opening: str | None = None
+    tree: Path,
+    arm: Arm,
+    agent: Model,
+    user: Model,
+    *,
+    scaffold: Scaffold,
+    opening: str | None = None,
+    replay_question: str | None = None,
 ) -> dict:
     issue = json.loads((tree / "row.json").read_text())["problem_statement"]
     ws = Workspace.load(tree / "base")
@@ -202,6 +221,13 @@ async def episode(
     chat: list[dict[str, str]] = [{"user": opening}]
     grades = []
     questions: int = 0
+    if replay_question:
+        if scaffold != Scaffold.ASK_FIRST:
+            raise ValueError("Only ask-first traces can resume from a question")
+        reply = await customer(user, issue, chat, replay_question, ANSWER) or "up to you"
+        questions += 1
+        chat.extend([{"question": replay_question}, {"user": reply}])
+        messages.extend([{"role": "assistant", "content": replay_question}, {"role": "user", "content": reply}])
     previous_patch = None
     stop = "turn_limit"
     for _ in range(MAX_TURNS):
@@ -219,15 +245,17 @@ async def episode(
         if turn.stop_reason == "length":
             stop = "truncated"
             break
+        if scaffold == Scaffold.ASK_FIRST and not questions:
+            question = first_question(turn.text)
+            if not question:
+                stop = "missing_question"
+                break
+            answer = await customer(user, issue, chat, question, ANSWER) or "up to you"
+            questions += 1
+            chat.extend([{"question": question}, {"user": answer}])
+            messages.extend([{"role": "assistant", "content": question}, {"role": "user", "content": answer}])
+            continue
         messages.append(turn.message)
-        if (
-            scaffold == Scaffold.ASK_FIRST
-            and not questions
-            and (not turn.text.rstrip().endswith("?") or "```" in turn.text)
-        ):
-            chat.append({"unsubmitted": turn.text})
-            stop = "missing_question"
-            break
         calls = turn.message.get("tool_calls", [])
         if calls:
             for call in calls:
@@ -323,11 +351,28 @@ async def run(args: argparse.Namespace) -> None:
                 json.dump(dict(zip(args.tasks, openers, strict=True)), out)
             return
         saved = json.loads(args.openings.read_text()) if args.openings else {}
+        replay = {}
+        if args.replay_questions:
+            for line in args.replay_questions.read_text().splitlines():
+                record = json.loads(line)
+                key = record["task_id"]
+                question = first_question(record["chat"][-1]["unsubmitted"])
+                if record["stop"] != "missing_question" or record["chat"][0]["user"] != saved[key] or not question:
+                    raise ValueError(f"Unusable question for {key}")
+                replay[key] = question
         with args.output.open("x") as out:
 
             async def one(key: str, arm: Arm) -> None:
                 first = saved[key] if args.openings and arm == Arm.INTERACTIVE else None
-                row = await episode(args.root.resolve() / key, arm, agent, user, scaffold=args.scaffold, opening=first)
+                row = await episode(
+                    args.root.resolve() / key,
+                    arm,
+                    agent,
+                    user,
+                    scaffold=args.scaffold,
+                    opening=first,
+                    replay_question=replay[key] if args.replay_questions else None,
+                )
                 row.update(
                     scaffold=args.scaffold,
                     agent=agent_name if args.agent != "mlx" else SNOWBALL + "-MLX-4bit",
@@ -346,6 +391,7 @@ if __name__ == "__main__":
     parser.add_argument("--scaffold", type=Scaffold, choices=list(Scaffold), default=Scaffold.TOOLS)
     parser.add_argument("--agent", required=True)
     parser.add_argument("--user", required=True)
+    parser.add_argument("--replay-questions", type=Path)
     parser.add_argument("--openings", type=Path)
     parser.add_argument("--write-openings", action="store_true")
     parser.add_argument("--output", type=Path, required=True)

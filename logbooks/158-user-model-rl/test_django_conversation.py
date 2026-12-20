@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-from django_conversation import Workspace
+from django_conversation import Workspace, first_question
 from django_regions import regions, replacements
 
 
@@ -33,3 +33,9 @@ def test_editor_preserves_indentation_and_outside_code():
     text = "updated\n```python\ndef bulk_update(self):\n    return 5\n```"
     assert replacements(text, target, source) == {path: source[path].replace("pass", "return 5", 1)}
     assert replacements(text + text, target, source) is None
+
+
+def test_only_the_customer_question_is_forwarded():
+    text = "Private draft? <|end_think|>I see. Should I generate an ID?\n\nI'll inspect the source."
+    assert first_question(text) == "Should I generate an ID?"
+    assert not first_question("Private draft? <|end_think|>No question.")
