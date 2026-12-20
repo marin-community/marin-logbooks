@@ -13,6 +13,17 @@ common=(
 )
 
 case "$1" in
+    snowball)
+        uv run marin-serve iris open-athena/Marin-Snowball-67B-A2B-v0.1 "${common[@]}" \
+            --name user158-snow-3863bc --gpu H100x4 --cpu 32 --memory 256g --disk 320g \
+            --tensor-parallel-size 1 --data-parallel-size 4 --vllm-source marin-fork \
+            --max-model-len 32768 --max-num-batched-tokens 7168 \
+            --vllm-arg=--revision=adc0078a19a4383bc998fcdb43867b3360baf5f3 \
+            --vllm-arg=--enable-auto-tool-choice --vllm-arg=--tool-call-parser=hermes \
+            --vllm-arg=--reasoning-parser=grug --vllm-arg=--enable-expert-parallel \
+            --vllm-arg='--model-loader-extra-config={"distributed":true}' \
+            --description 'Evaluate Snowball on full and conversational Django issues with repository tools' "${@:2}"
+        ;;
     qwen|warm)
         if [[ "$1" == qwen ]]; then
             model=Qwen/Qwen3-32B
@@ -41,5 +52,5 @@ case "$1" in
             --tokenizer microsoft/UserLM-8b@ce576a239996496f13d100df0d987ae6a30f5629 \
             --description 'Measure user-only SFT and DPO on matched clarification tasks' "${@:2}"
         ;;
-    *) echo "Usage: $0 {qwen|warm|flipped|adapted} [--dry-run]" >&2; exit 2 ;;
+    *) echo "Usage: $0 {snowball|qwen|warm|flipped|adapted} [--dry-run]" >&2; exit 2 ;;
 esac

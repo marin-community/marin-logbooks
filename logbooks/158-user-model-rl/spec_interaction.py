@@ -17,7 +17,7 @@ from artifact_grades import PAGE_FACTS, PAGE_SPEC, REVERSE_SPEC, Grade, ace_grad
 from fidelity_eval import load_pilot_examples
 from openai import AsyncOpenAI
 from playwright.async_api import Browser, async_playwright
-from repair import CLARIFY, CORRECT, GENERIC, OPTIONS, Dialogue, repair
+from repair import CLARIFY, CORRECT, OPTIONS, Dialogue, actionable, repair
 from rolloutengine.chat import ChatModel
 from rolloutengine.harness.user_proxy import (
     OpenAIUserModelBackend,
@@ -64,7 +64,7 @@ Prefer a new issue to a repeated request for the same change. Do not request an 
 If everything visible looks right, say unsure. Never write a solution."""
 REVISE = """Send a short change request from the customer. Use the missing requirement from the review.
 Say what you want in first person. A short fragment about the missing detail is fine.
-If unsure ask for a double check. Do not mention code that has already been fixed. Under 18 words."""
+State a concrete preference. No generic requests for review or questions about your own requirements. Under 18 words."""
 PYTHON = "You are a coding assistant. Deliver a complete Python solution in one fenced python block."
 WEB = "You are a coding assistant. Deliver the complete page in a single HTML block with inline CSS."
 GradeAnswer = Callable[[str], Awaitable[Grade]]
@@ -136,6 +136,8 @@ class SpecUser:
             )
             review = ({"role": "system", "content": REVIEW}, {"role": "user", "content": request})
             critique = await self.backend.generate(UserModelRequest(review, 72, 0, 1))
+            if not actionable(critique.text, prior):
+                return ""
             # Omit obsolete submissions. Keep the human's previous messages to preserve their commitments.
             context = json.dumps(
                 {"original job": specification, "my previous texts": prior, "review of current draft": critique.text},
@@ -156,12 +158,12 @@ class SpecUser:
                     or re.match(r"(what|which|how|should|would you like|do you|i can)\b", text, re.I)
                 ):
                     continue
-                if instruction == REVISE and any(entry.get("customer") == text for entry in history):
+                if instruction == REVISE and not actionable(text, [e["customer"] for e in history if "customer" in e]):
                     continue
                 return text
         if instruction == START:
             raise ValueError("User model could not produce a short opening")
-        return GENERIC if instruction == REVISE else "up to you"
+        return "" if instruction == REVISE else "up to you"
 
     async def reply(
         self, brief: UserBrief, dialogue: Dialogue, text: str, instruction: str, forbidden: Callable[[str], bool]
@@ -185,6 +187,7 @@ async def evaluate(
     *,
     retries: int,
     previous: dict[str, Dialogue] | None = None,
+    retry_control: str | None = None,
 ) -> dict:
     """Only the environment and the user's visible messages go into the agent context."""
     first = (task.original or task.specification) if arm == Arm.FULL else opening
@@ -233,7 +236,16 @@ async def evaluate(
         await attempt(dialogue)
         branches = {"live": dialogue}
     if arm != Arm.FULL:
-        await repair(branches, user, brief, lambda _: False, attempt, retries=retries, followup=lambda b, _: b)
+        await repair(
+            branches,
+            user,
+            brief,
+            lambda _: False,
+            attempt,
+            retries=retries,
+            followup=lambda b, _: b,
+            retry_control=retry_control,
+        )
     return {key: asdict(branch) for key, branch in branches.items()}
 
 
@@ -274,7 +286,14 @@ async def run(args: argparse.Namespace) -> None:
                                 if task.attachment:
                                     opening = opening.removesuffix("\n\n" + task.attachment)
                             traces = await evaluate(
-                                task, arm, opening, user, agent, retries=args.retries, previous=previous
+                                task,
+                                arm,
+                                opening,
+                                user,
+                                agent,
+                                retries=args.retries,
+                                previous=previous,
+                                retry_control=args.retry_control,
                             )
                             output.write(
                                 json.dumps(
@@ -303,6 +322,7 @@ async def run(args: argparse.Namespace) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--retry-control", help="Opt in to a paired control with this exact retry message")
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--api-key", default="unused")

@@ -41,6 +41,9 @@ async def summarize(rows: list[dict], tasks: dict[str, TaskSpec]) -> None:
         if len({r["task_id"] for r in group}) != len(group):
             raise ValueError("Repeated task in arm")
         branches = [r["live"] for r in group]
+        paired = any("generic" in r for r in group) and all(
+            "generic" in r or not r["live"]["grades"] or r["live"]["grades"][0] for r in group
+        )
         controls = [r["generic"] if "generic" in r else r["live"] for r in group]
         print(
             arm,
@@ -51,7 +54,7 @@ async def summarize(rows: list[dict], tasks: dict[str, TaskSpec]) -> None:
             max(len(d["exchanges"]) + 1 for d in branches),
         )
         for label, ds in (("live", branches), ("generic", controls)):
-            if label == "generic" and arm == Arm.FULL:
+            if label == "generic" and not paired:
                 continue
             print(label, [sum(any(d["grades"][:i]) for d in ds) for i in range(1, 7)])
         if arm != Arm.INTERACTIVE:
@@ -64,7 +67,7 @@ async def summarize(rows: list[dict], tasks: dict[str, TaskSpec]) -> None:
         print("example wording", sum("oh can you" in text.lower() for text in feedback), len(feedback))
         for row in group:
             d = row["live"]
-            if d["stop"] or any(d["grades"]):
+            if d["stop"] not in ("", "no_actionable_feedback") or any(d["grades"]):
                 continue
             name = re.search(r"function (?:called |named )?`(\w+)`", row["source"])
             if not name:

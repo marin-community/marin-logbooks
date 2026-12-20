@@ -46,7 +46,7 @@ def test_same_grader_and_private_brief_across_drafts():
     user = SpecUser(Backend())
     task = Task("reverse", "Reverse in lowercase with comments", "Python", grader)
     opener = asyncio.run(user.message(task.specification, [], START))
-    result = asyncio.run(evaluate(task, Arm.INTERACTIVE, opener, user, agent, retries=2))
+    result = asyncio.run(evaluate(task, Arm.INTERACTIVE, opener, user, agent, retries=2, retry_control="redo"))
     assert result["live"]["grades"] == [False, True]
     assert result["generic"]["grades"] == [False, False, False]
     assert submissions[0] in requests[-2]
@@ -55,7 +55,9 @@ def test_same_grader_and_private_brief_across_drafts():
     assert "lowercase please" in requests[-1]
     assert "add some comments" not in str(result["generic"]["messages"])
     previous = {k: Dialogue(**v) for k, v in result.items()}
-    extended = asyncio.run(evaluate(task, Arm.INTERACTIVE, opener, user, agent, retries=3, previous=previous))
+    extended = asyncio.run(
+        evaluate(task, Arm.INTERACTIVE, opener, user, agent, retries=3, previous=previous, retry_control="redo")
+    )
     assert extended["live"] == result["live"]
     assert extended["generic"]["grades"] == [False] * 4
     assert len(submissions) == 5
@@ -75,3 +77,35 @@ def test_equivalent_event_times():
     assert missing_facts(text + " 7:00 PM") == []
     assert missing_facts(text + " 19:00") == []
     assert missing_facts(text + " 7:30 pm") == ["7 pm"]
+
+
+def test_unsure_or_repeated_feedback_does_not_trigger_another_submission():
+    async def grade(text):
+        return Grade(False, {})
+
+    async def agent(request):
+        text = "def reverse(x): return x[::-1]"
+        return ModelTurn({"role": "assistant", "content": text}, (), (), None, "stop", text=text)
+
+    for responses in (["unsure"], ["comments", "double-check?", "try again", "REVERSE PLEASE!"]):
+
+        class Backend:
+            samples = responses
+
+            async def generate(self, request):
+                return UserModelResponse(self.samples.pop(0))
+
+        result = asyncio.run(
+            evaluate(
+                Task("reverse", REVERSE_SPEC, PYTHON, grade),
+                Arm.DRAFT,
+                "reverse please",
+                SpecUser(Backend()),
+                agent,
+                retries=3,
+            )
+        )
+        assert set(result) == {"live"}
+        assert result["live"]["stop"] == "no_actionable_feedback"
+        assert result["live"]["grades"] == [False]
+        assert result["live"]["feedback"] == []

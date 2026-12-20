@@ -27,6 +27,9 @@ def summary(path: Path) -> None:
         live = [row["live"] for row in group.values()]
         control = [row.get("generic", row["live"]) for row in group.values()]
         scores = [sum(any(x["grades"][:k]) for x in live) for k in (1, 2, 3)]
+        paired = any("generic" in r for r in group.values()) and all(
+            "generic" in r or not r["live"]["grades"] or r["live"]["grades"][0] for r in group.values()
+        )
         generic = sum(any(x["grades"]) for x in control)
         won = sum(any(x["grades"]) and not any(y["grades"]) for x, y in zip(live, control, strict=True))
         print(
@@ -34,9 +37,7 @@ def summary(path: Path) -> None:
             condition,
             len(live),
             *scores,
-            generic,
-            won,
-            won + generic - scores[-1],
+            *((generic, won, won + generic - scores[-1]) if paired else ("-", "-", "-")),
             sum(x["questions"] > 0 for x in live),
             max(len(x["exchanges"]) + 1 for x in live),
         )
@@ -54,10 +55,17 @@ def summary(path: Path) -> None:
                 )
                 task = tasks[key]
                 if not task.mentions(first) and all(f.statement in first.casefold() for f in task.brief.hidden_facts):
-                    print("  inspect", key, any(trace["grades"]), any(row["generic"]["grades"]))
+                    print(
+                        "  inspect",
+                        key,
+                        any(trace["grades"]),
+                        any(row["generic"]["grades"]) if "generic" in row else "-",
+                    )
         if condition == "pilot":
             feedback = [
-                x["live"]["feedback"][0] for k, x in group.items() if k.startswith("math_delivery:") and "generic" in x
+                x["live"]["feedback"][0]
+                for k, x in group.items()
+                if k.startswith("math_delivery:") and x["live"]["feedback"]
             ]
             print(
                 "  math format mentions",

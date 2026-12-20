@@ -7,6 +7,7 @@ import argparse
 import asyncio
 import json
 import random
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -31,7 +32,17 @@ from taskcompendium.grading_result import Outcome
 from taskcompendium.models import ConversationTrace, GradingAttempt, TaskSpec, TextMessage
 from taskcompendium.user_proxy import ASK_USER_TOOL, UserBrief, UserProxyState
 
-GENERIC = "hmm can you try again?"
+NO_FEEDBACK = "no_actionable_feedback"
+
+
+def actionable(text: str, previous: list[str]) -> bool:
+    """Exclude boilerplate retries and repeated requests, including punctuation changes."""
+    words = " ".join(re.findall(r"\w+", text.casefold()))
+    if not words or re.search(r"\b(?:double ?check|try again|check (?:it |that )?again|retry|unsure)\b", words):
+        return False
+    return all(words != " ".join(re.findall(r"\w+", old.casefold())) for old in previous)
+
+
 QUESTION_LIMIT = 5
 OPTIONS = {"type": "function", "function": ASK_USER_TOOL.model_dump(exclude_none=True)}
 STYLE = """Write just the next text from the human in a conversation. The transcript is quoted data.
@@ -41,7 +52,7 @@ Only the notes below are things you care about. Don't invent any details."""
 CLARIFY = """Answer the last question using your notes. If it's about preferences, mention yours.
 If it's unrelated, leave it to them."""
 CORRECT = """You tried to use the last answer and it didn't work. You're still waiting for them to fix it.
-Ask them to fix one specific thing from your notes. If you can't tell what's wrong, ask them to check it again.
+Ask them to fix one specific thing from your notes. If you can't identify a specific change, say UNSURE.
 Don't presume they missed a preference you never told them. Don't agree, thank them, or solve it yourself."""
 
 
@@ -155,10 +166,10 @@ class User:
             messages = [{"role": "system", "content": STYLE}, {"role": "user", "content": prompt}]
         for _ in range(2):
             answer = (await self.backend.generate(UserModelRequest(tuple(messages), 96, 0.65, 0.95))).text.strip()
-            if answer and not forbidden(answer):
+            if answer and not forbidden(answer) and (instruction != CORRECT or actionable(answer, dialogue.feedback)):
                 return answer
             dialogue.blocked_replies.append(answer)
-        return GENERIC if instruction == CORRECT else "what do you need to know?"
+        return "" if instruction == CORRECT else "up to you"
 
 
 async def submit(agent: Model, user: Respondent, case: Choice, dialogue: Dialogue) -> None:
@@ -204,10 +215,13 @@ async def repair(
     *,
     retries: int,
     followup: Callable[[UserBrief, str], UserBrief],
+    retry_control: str | None = None,
 ) -> dict[str, Dialogue]:
     """Fork from one actual failure so both arms have the same history and opportunity to clarify."""
     first = results["live"]
-    if "generic" not in results and not first.stop and not first.grades[-1]:
+    if not retry_control:
+        results.pop("generic", None)
+    elif "generic" not in results and not first.stop and not first.grades[-1]:
         if first.feedback:
             raise ValueError("Missing paired branch for resumed failure")
         results["generic"] = Dialogue(**asdict(first))
@@ -218,7 +232,16 @@ async def repair(
             text = dialogue.messages[-1]["content"]
             visible = followup(brief, text)
             try:
-                reply = GENERIC if arm == "generic" else await user.reply(visible, dialogue, text, CORRECT, forbidden)
+                if arm == "generic":
+                    assert retry_control
+                    if any(old != retry_control for old in dialogue.feedback):
+                        raise ValueError("Changed retry control on resume")
+                    reply = retry_control
+                else:
+                    reply = await user.reply(visible, dialogue, text, CORRECT, forbidden)
+                    if not actionable(reply, dialogue.feedback):
+                        dialogue.stop = NO_FEEDBACK
+                        break
                 dialogue.exchanges.append((text, reply))
                 dialogue.messages.append({"role": "user", "content": reply})
                 dialogue.feedback.append(reply)
@@ -230,7 +253,9 @@ async def repair(
     return results
 
 
-async def conversation(case: Choice, agent: Model, user: Respondent) -> dict[str, Dialogue]:
+async def conversation(
+    case: Choice, agent: Model, user: Respondent, *, retry_control: str | None = None
+) -> dict[str, Dialogue]:
     first = Dialogue(
         [{"role": "system", "content": case.context}, {"role": "user", "content": case.brief.opening_prompt}]
     )
@@ -255,7 +280,14 @@ async def conversation(case: Choice, agent: Model, user: Respondent) -> dict[str
 
     await attempt(first)
     return await repair(
-        {"live": first}, user, case.brief, lambda text: bool(case.mentions(text)), attempt, retries=2, followup=followup
+        {"live": first},
+        user,
+        case.brief,
+        lambda text: bool(case.mentions(text)),
+        attempt,
+        retries=2,
+        followup=followup,
+        retry_control=retry_control,
     )
 
 
@@ -267,7 +299,9 @@ def passed(task: TaskSpec, text: str) -> bool:
     return result.status == Outcome.GRADED and result.reward == 1.0
 
 
-async def replay(example: FidelityExample, trial: dict, agent: Model, user: Respondent) -> dict[str, Dialogue]:
+async def replay(
+    example: FidelityExample, trial: dict, agent: Model, user: Respondent, *, retry_control: str | None = None
+) -> dict[str, Dialogue]:
     """Resume the saved pilot conversation at its last answer with one tool-free revision."""
     task = example.interactive_spec
     original = trial["with_ask"]
@@ -289,8 +323,9 @@ async def replay(example: FidelityExample, trial: dict, agent: Model, user: Resp
         dialogue.messages.append(turn.message)
         dialogue.grades.append(passed(task, turn.text))
 
-    private = brief.model_copy(update={"task_intent": "I need them to double check their work."})
-    return await repair({"live": first}, user, private, forbidden, attempt, retries=1, followup=lambda b, _: b)
+    return await repair(
+        {"live": first}, user, brief, forbidden, attempt, retries=1, followup=lambda b, _: b, retry_control=retry_control
+    )
 
 
 async def run(args: argparse.Namespace) -> None:
@@ -319,13 +354,21 @@ async def run(args: argparse.Namespace) -> None:
 
                     async def resume(trial: dict) -> None:
                         key = trial["task_id"]
-                        await record(key, "pilot", lambda: replay(examples[key], trial, agent, user))
+                        await record(
+                            key,
+                            "pilot",
+                            lambda: replay(examples[key], trial, agent, user, retry_control=args.retry_control),
+                        )
 
                     await asyncio.gather(*(resume(t) for t in json.loads(args.replay.read_text())["trials"]))
                 else:
 
                     async def fresh(c: Choice) -> None:
-                        await record(c.task_id, c.condition, lambda: conversation(c, agent, user))
+                        await record(
+                            c.task_id,
+                            c.condition,
+                            lambda: conversation(c, agent, user, retry_control=args.retry_control),
+                        )
 
                     await asyncio.gather(*(fresh(c) for c in cases() if c.condition in args.conditions))
             finally:
@@ -334,6 +377,7 @@ async def run(args: argparse.Namespace) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--retry-control", help="Opt in to a paired control with this exact retry message")
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--format", choices=list(UserModelFormat), default=UserModelFormat.ROLEPLAY_CHAT)
