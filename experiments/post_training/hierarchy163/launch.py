@@ -80,7 +80,7 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
         retention=preset.retention,
         seed=preset.seed,
     )
-    return run_step(preset, spec)
+    return run_step(preset, spec, forward_env=("MARIN_PREFIX",))
 
 
 if __name__ == "__main__":
