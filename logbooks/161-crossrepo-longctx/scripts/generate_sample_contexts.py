@@ -197,10 +197,13 @@ def main() -> None:
     c_prefix = args.census_prefix.rstrip("/")
     c_fs, c_base = filesystem_for(c_prefix)
 
-    # 1. Load providers for Python and Go under selected license policy
-    best_prov: dict[str, dict[str, tuple[tuple[int, ...], int]]] = {"Python": {}, "Go": {}}
-    repo_to_shard: dict[int, int] = {}
+    # 1. Load providers for Python and Go under selected license policy.
+    #    First count how many distinct packages each repo claims (to penalize vendored site-packages bundles).
     prov_files = sorted([e for e in c_fs.ls(f"{c_base}/providers", detail=False) if e.endswith(".parquet")])
+    repo_pkg_count: collections.Counter[tuple[str, int]] = collections.Counter()
+    prov_records: list[tuple[str, str, int, str, int, int, bool, bool, bool, int]] = []
+    repo_to_shard: dict[int, int] = {}
+
     for pf_path in prov_files:
         with c_fs.open(pf_path, "rb") as fh:
             tbl = pq.read_table(fh)
@@ -213,18 +216,47 @@ def main() -> None:
             if require_permissive and not is_perm:
                 continue
             rid = int(cols["repo_id"][i])
-            repo_to_shard[rid] = int(cols["shard_idx"][i])
+            sh = int(cols["shard_idx"][i])
             pkg = cols["pkg_name"][i]
-            rank = (
-                1 if is_perm else 0,
-                1 if cols["has_manifest"][i] else 0,
-                0 if cols["is_fork"][i] else 1,
-                int(cols["stars"][i]),
-                int(cols["total_tokens"][i]),
+            repo_to_shard[rid] = sh
+            repo_pkg_count[(lang, rid)] += 1
+            prov_records.append(
+                (
+                    lang,
+                    pkg,
+                    rid,
+                    str(cols["repo_path"][i] or ""),
+                    sh,
+                    int(cols["stars"][i]),
+                    bool(cols["is_fork"][i]),
+                    is_perm,
+                    bool(cols["has_manifest"][i]),
+                    int(cols["total_tokens"][i]),
+                )
             )
-            cur = best_prov[lang].get(pkg)
-            if cur is None or rank > cur[0]:
-                best_prov[lang][pkg] = (rank, rid)
+
+    best_prov: dict[str, dict[str, tuple[tuple[int, ...], int]]] = {"Python": {}, "Go": {}}
+    for lang, pkg, rid, rpath, sh, stars, is_fork, is_perm, has_manifest, tot_tok in prov_records:
+        # Canonical-repo ranking: strongly prefer repos that aren't vendored bundles (<=5 pkgs),
+        # whose repo name matches the package name, non-fork, high stars.
+        n_claimed = repo_pkg_count[(lang, rid)]
+        not_bundle = 1 if n_claimed <= 5 else 0
+        repo_tail = rpath.lower().rsplit("/", 1)[-1].replace("-", "_")
+        pkg_norm = pkg.lower().rsplit("/", 1)[-1].replace("-", "_")
+        name_match = 1 if (pkg_norm and (pkg_norm == repo_tail or pkg_norm in rpath.lower())) else 0
+        rank = (
+            not_bundle,
+            name_match,
+            0 if is_fork else 1,
+            stars,
+            1 if has_manifest else 0,
+            1 if is_perm else 0,
+            min(5_000_000, tot_tok),
+        )
+        cur = best_prov[lang].get(pkg)
+        if cur is None or rank > cur[0]:
+            best_prov[lang][pkg] = (rank, rid)
+    del prov_records
 
     pkg_map: dict[str, dict[str, int]] = {
         lang: {pkg: val[1] for pkg, val in d.items()} for lang, d in best_prov.items()
@@ -285,29 +317,31 @@ def main() -> None:
     selected_seeds: dict[str, list[int]] = {"Python": [], "Go": []}
 
     for lang in ("Python", "Go"):
-        hot_deps = {rid for rid, _ in dep_popularity[lang].most_common(100)}
+        hot_limit = 120 if lang == "Python" else 200
+        hot_deps = {rid for rid, _ in dep_popularity[lang].most_common(hot_limit)}
         for rid in hot_deps:
             sh = repo_to_shard.get(rid)
             if sh is not None:
                 shard_to_wanted[sh].append((rid, lang))
 
     # First pass: grab high-score seeds whose shard is ALREADY in shard_to_wanted (zero extra shard reads!)
-    # Second pass: add up to 40 extra dense shards for seeds if needed
+    # Second pass: add extra shards for seeds (more for Go since Go repos are sparser per shard)
     for lang in ("Python", "Go"):
-        hot_deps = {rid for rid, _ in dep_popularity[lang].most_common(100)}
+        hot_limit = 120 if lang == "Python" else 200
+        hot_deps = {rid for rid, _ in dep_popularity[lang].most_common(hot_limit)}
+        max_extra = 40 if lang == "Python" else 140
         chosen_set: set[int] = set()
         for _, rid, sh, targets in seeds[lang]:
-            if len(selected_seeds[lang]) >= 800:
+            if len(selected_seeds[lang]) >= 1200:
                 break
             if sh in shard_to_wanted and any(t in hot_deps for t in targets):
                 selected_seeds[lang].append(rid)
                 chosen_set.add(rid)
                 shard_to_wanted[sh].append((rid, lang))
 
-        # Top up with highest-star seeds across a bounded number of extra shards
         extra_shards = 0
         for _, rid, sh, targets in seeds[lang]:
-            if len(selected_seeds[lang]) >= 800 or extra_shards >= 40:
+            if len(selected_seeds[lang]) >= 1200 or extra_shards >= max_extra:
                 break
             if rid in chosen_set or not any(t in hot_deps for t in targets):
                 continue
