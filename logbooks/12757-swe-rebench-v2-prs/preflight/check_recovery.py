@@ -14,6 +14,8 @@ from batch import control
 from common import CONTROL_SECONDS, DRAW_SHA, RESERVE, ROOT, read, save
 from supervise import supervise
 
+SETUP_ID = "01234567-89ab-4cde-8f01-23456789abcd"
+
 
 class LocalProvider:
     """Only simulate the provider boundary. Keep the real controller, ledger, stop rules and backoff."""
@@ -39,7 +41,7 @@ class LocalProvider:
         return []
 
     async def absent(self, sandbox):
-        if self.case == "unconfirmed":
+        if self.case in ("unconfirmed", "setup-visible"):
             return False
         (ROOT / ("absent-" + sandbox)).touch()
         return True
@@ -50,6 +52,21 @@ class LocalProvider:
         name = f"{key}-{kind}-{rec['number']}"
         with (ROOT / "submitted").open("a") as stream:
             stream.write(name + "\n")
+        if key == "slow" and self.case.startswith("setup-"):
+            sandbox = "unknown" if self.case == "setup-unknown" else SETUP_ID
+            rec.update(
+                status="cleanup_uncertain",
+                phase="open",
+                exception="ConnectionError",
+                detail=(
+                    f"Daytona cannot reach sandbox {sandbox}: Failed to execute command: bad request: "
+                    "failed to resolve container IP after 3 attempts: no IP address found. Is the Sandbox started?"
+                ),
+                finished=time.time(),
+                seconds=81,
+            )
+            save(out / "receipt.json", rec)
+            return rec
         rec.update(cutoff=True, sandbox=name)
         save(out / "opened.json", rec)
         if self.case == "isolation":
@@ -65,7 +82,8 @@ class LocalProvider:
             status = "cleanup_uncertain"
             rec.update(phase="grade", exception="TimeoutError")
         elif key == "next":
-            assert (ROOT / "absent-slow-reference-1").is_file()
+            deleted = SETUP_ID if self.case.startswith("setup-") else "slow-reference-1"
+            assert (ROOT / ("absent-" + deleted)).is_file()
             status = "reference_named_failure"
         elif kind == "reference":
             status = "reference_clean"
@@ -118,7 +136,16 @@ def rehearse(case):
         elif case == "budget":
             assert result == 2 and issued == prefix and state["stop"] == "budget"
             assert state["charged_hours"] == round(allowance / 3600, 5)
-        elif case == "unconfirmed":
+        elif case == "setup-absent":
+            assert result == 0 and issued == [*prefix, "slow-reference-1", "next-reference-1"]
+            assert restarts == [os.EX_TEMPFAIL] and state["inventory_empty"]
+            assert state["outcomes"] == {"qualified_clean": 1, "setup_interrupted": 1, "reference_named_failure": 1}
+            assert state["cleanup_buffer_hours"] == round((RESERVE - 81) / 3600, 5)
+            assert read(root / "attempts/slow/reference-1/deletion.json")["absent"] == SETUP_ID
+        elif case == "setup-unknown":
+            assert result == 2 and issued == [*prefix, "slow-reference-1"]
+            assert state["stop"] == "cleanup_uncertain" and not restarts
+        elif case in ("unconfirmed", "setup-visible"):
             assert result != 0 and issued == [*prefix, "slow-reference-1"]
             assert state["stop"] == "cleanup_uncertain" and restarts == [os.EX_TEMPFAIL]
         elif case == "isolation":
@@ -149,4 +176,6 @@ if __name__ == "__main__":
         raise SystemExit(control(1, 0, LocalProvider(sys.argv[1])))
     check_restart_budget()
     for scenario in ("resume", "saved-grade", "budget", "unconfirmed", "isolation"):
+        rehearse(scenario)
+    for scenario in ("setup-absent", "setup-visible", "setup-unknown"):
         rehearse(scenario)

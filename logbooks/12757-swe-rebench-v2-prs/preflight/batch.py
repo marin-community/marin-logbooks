@@ -13,7 +13,7 @@ import time
 
 import native
 from common import CONCURRENCY, RESERVE, ROOT, admission, read, save
-from schedule import FATAL, Schedule, timed_out_grader
+from schedule import FATAL, Schedule, cleanup_sandbox
 
 
 async def reconcile(provider, waits=(0, 5, 20, 45)):
@@ -33,14 +33,13 @@ async def verify_deletions(provider):
         receipt = start.with_name("receipt.json")
         opened = start.with_name("opened.json")
         if receipt.exists():
-            rec = read(receipt)
-            if not timed_out_grader(rec):
+            sandbox = cleanup_sandbox(read(receipt))
+            if not sandbox:
                 continue
         elif opened.exists():
-            rec = read(opened)
+            sandbox = read(opened)["sandbox"]
         else:
             continue
-        sandbox = rec["sandbox"]
         proof = start.with_name("deletion.json")
         if not await provider.absent(sandbox):
             raise SystemExit("Sandbox still visible by ID, no dispatch")
@@ -189,7 +188,7 @@ async def run(workers, stop_after, provider, budget, stop_reason):
     save(ROOT / "progress.json", stats)
     print(stats)
     fatal = [r for r in s.results if r["status"] in FATAL]
-    if clean and s.stop == "cleanup_uncertain" and fatal and all(map(timed_out_grader, fatal)):
+    if clean and s.stop == "cleanup_uncertain" and fatal and all(map(cleanup_sandbox, fatal)):
         return os.EX_TEMPFAIL
     return 0 if clean and s.stop in ("", "planned drain") else 2
 

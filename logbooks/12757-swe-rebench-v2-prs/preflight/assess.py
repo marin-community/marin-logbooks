@@ -17,6 +17,7 @@ from schedule import TOOL_ERROR, effective_receipt, hours_for_display, milliseco
 
 UNRESOLVED = UNCERTAIN | {
     "setup_failed",
+    "setup_interrupted",
     "patch_failed",
     "error",
     "no_test_evidence",

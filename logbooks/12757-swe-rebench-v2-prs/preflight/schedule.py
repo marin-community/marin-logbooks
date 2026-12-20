@@ -15,6 +15,11 @@ from queue_plan import CHECKOUT_RECEIPT_SHA, check_probes
 MAX_RETRIES = 2
 FATAL = {"isolation_error", "cleanup_uncertain", "controller_error"}
 RETRY = {"provider_error", "interrupted", "disconnected"}
+MISSING_IP = re.compile(
+    r"Daytona cannot reach sandbox ([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}): "
+    r"Failed to execute command: bad request: failed to resolve container IP after \d+ attempts: "
+    r"no IP address found\. Is the Sandbox started\?"
+)
 TOOL_ERROR = re.compile(
     r"(?:^|\s)(go|cargo|node|npm|mvn|java|sbt|mix|julia|php|Rscript|R|swift|dart|opam|nvim|lein)"
     r": (?:command )?not found",
@@ -31,14 +36,18 @@ def hours_for_display(total_ms):
     return round(total_ms / 3_600_000, 5)
 
 
-def timed_out_grader(rec):
-    return (
-        rec["status"] == "cleanup_uncertain"
-        and rec.get("phase") == "grade"
-        and rec.get("exception") == "TimeoutError"
-        and "reward" not in rec
-        and bool(rec.get("sandbox"))
-    )
+def cleanup_sandbox(rec):
+    """Return the sandbox to check for a recognized, ungraded cleanup failure."""
+    if rec["status"] != "cleanup_uncertain" or "reward" in rec:
+        return None
+    if rec.get("phase") == "grade" and rec.get("exception") == "TimeoutError":
+        return rec.get("sandbox")
+    if rec.get("phase") == "open" and rec.get("exception") == "ConnectionError" and not rec["cutoff"]:
+        # Shellbox failed before opened.json. Only its specific provider error identifies this sandbox.
+        match = MISSING_IP.fullmatch(rec.get("detail", ""))
+        if match and "sandbox" not in rec:
+            return match.group(1)
+    return None
 
 
 def effective_receipt(path):
@@ -58,10 +67,12 @@ def effective_receipt(path):
         check_probes(proof)
         return {**rec, "status": "quarantined_isolation_error"}
     proof = path.with_name("deletion.json")
-    if timed_out_grader(rec) and proof.exists():
+    sandbox = cleanup_sandbox(rec)
+    if sandbox and proof.exists():
         check = read(proof)
-        assert check["absent"] == rec["sandbox"] and check["at"] >= rec["finished"]
-        return {**rec, "status": "timeout", "cleanup_buffer": max(0, RESERVE - rec["seconds"])}
+        assert check["absent"] == sandbox and check["at"] >= rec["finished"]
+        status = "timeout" if rec["phase"] == "grade" else "setup_interrupted"
+        return {**rec, "status": status, "cleanup_buffer": max(0, RESERVE - rec["seconds"])}
     return rec
 
 
