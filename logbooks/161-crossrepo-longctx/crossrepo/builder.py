@@ -18,6 +18,8 @@ from typing import Any, Protocol
 from crossrepo.licenses import LicensePolicy, classify_file_license
 from crossrepo.parsers import (
     PYTHON_STDLIB,
+    GoFileInfo,
+    PythonImport,
     estimate_tokens,
     is_go_stdlib,
     parse_go_file,
@@ -71,10 +73,12 @@ class ParsedRepo:
     py_mod_to_file: dict[str, str] = dataclasses.field(default_factory=dict)
     py_file_symbols: dict[str, frozenset[str]] = dataclasses.field(default_factory=dict)
     py_symbol_to_files: dict[str, list[str]] = dataclasses.field(default_factory=dict)
+    py_file_imports: dict[str, tuple[PythonImport, ...]] = dataclasses.field(default_factory=dict)
     # Go-specific indices
     go_module_path: str = ""
     go_dir_to_files: dict[str, list[str]] = dataclasses.field(default_factory=dict)
     go_file_symbols: dict[str, frozenset[str]] = dataclasses.field(default_factory=dict)
+    go_file_info: dict[str, GoFileInfo] = dataclasses.field(default_factory=dict)
 
 
 class RepoProvider(Protocol):
@@ -164,6 +168,7 @@ def build_parsed_repo(
             if mod_parts:
                 parsed.py_mod_to_file[".".join(mod_parts)] = fp
             pinfo = parse_python_file(pf.content, extract_symbols=True)
+            parsed.py_file_imports[fp] = pinfo.imports
             syms = frozenset(pinfo.defined_symbols)
             parsed.py_file_symbols[fp] = syms
             for s in syms:
@@ -176,6 +181,7 @@ def build_parsed_repo(
             d = "" if d == "." else d
             dir_to_files[d].append(fp)
             ginfo = parse_go_file(pf.content, extract_symbols=True)
+            parsed.go_file_info[fp] = ginfo
             parsed.go_file_symbols[fp] = frozenset(ginfo.exported_symbols)
         parsed.go_dir_to_files = dict(dir_to_files)
 
@@ -273,7 +279,10 @@ def _python_resolve_neighbors(
     provider: RepoProvider,
 ) -> list[tuple[int, str]]:
     """Resolve Python AST imports from ``cur_file`` to target ``(repo_id, file_path)`` nodes."""
-    pinfo = parse_python_file(cur_file.content, extract_symbols=False)
+    cached_imports = cur_repo.py_file_imports.get(cur_file.file_path)
+    if cached_imports is None:
+        cached_imports = parse_python_file(cur_file.content, extract_symbols=False).imports
+        cur_repo.py_file_imports[cur_file.file_path] = cached_imports
     targets: list[tuple[int, str]] = []
     seen: set[tuple[int, str]] = set()
 
@@ -283,7 +292,7 @@ def _python_resolve_neighbors(
             seen.add(key)
             targets.append(key)
 
-    for imp in pinfo.imports:
+    for imp in cached_imports:
         if imp.level > 0:
             resolved_mod = resolve_python_relative_module(cur_file.file_path, imp.level, imp.module)
             if resolved_mod in cur_repo.py_mod_to_file:
@@ -350,7 +359,10 @@ def _go_resolve_neighbors(
     provider: RepoProvider,
 ) -> list[tuple[int, str]]:
     """Resolve Go imports and qualified exported symbols to target ``(repo_id, file_path)`` nodes."""
-    ginfo = parse_go_file(cur_file.content, extract_symbols=True)
+    ginfo = cur_repo.go_file_info.get(cur_file.file_path)
+    if ginfo is None:
+        ginfo = parse_go_file(cur_file.content, extract_symbols=True)
+        cur_repo.go_file_info[cur_file.file_path] = ginfo
     refs_by_ident: dict[str, set[str]] = collections.defaultdict(set)
     for ident, sym in ginfo.referenced_qualified:
         refs_by_ident[ident].add(sym)

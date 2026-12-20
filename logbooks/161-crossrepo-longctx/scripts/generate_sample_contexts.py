@@ -297,7 +297,7 @@ def main() -> None:
         hot_deps = {rid for rid, _ in dep_popularity[lang].most_common(100)}
         chosen_set: set[int] = set()
         for _, rid, sh, targets in seeds[lang]:
-            if len(selected_seeds[lang]) >= 500:
+            if len(selected_seeds[lang]) >= 800:
                 break
             if sh in shard_to_wanted and any(t in hot_deps for t in targets):
                 selected_seeds[lang].append(rid)
@@ -307,7 +307,7 @@ def main() -> None:
         # Top up with highest-star seeds across a bounded number of extra shards
         extra_shards = 0
         for _, rid, sh, targets in seeds[lang]:
-            if len(selected_seeds[lang]) >= 500 or extra_shards >= 40:
+            if len(selected_seeds[lang]) >= 800 or extra_shards >= 40:
                 break
             if rid in chosen_set or not any(t in hot_deps for t in targets):
                 continue
@@ -358,12 +358,12 @@ def main() -> None:
                 repo.files_by_path.keys(),
                 key=lambda fp: repo.files_by_path[fp].est_tokens,
                 reverse=True,
-            )[:12]
+            )[:4]
 
             plain_root_text = "\n\n".join(pf.content for pf in repo.files_by_path.values())
             plain_root_shingles = _line_shingles(plain_root_text)
 
-            for root_fp in cand_files:
+            for f_idx, root_fp in enumerate(cand_files):
                 unfilled = [
                     (b, lo, hi)
                     for b, lo, hi in TARGET_BUCKETS
@@ -371,7 +371,7 @@ def main() -> None:
                 ]
                 if not unfilled:
                     break
-                target_b, target_lo, target_hi = unfilled[-1]
+                target_b, target_lo, target_hi = unfilled[(len(emitted) + f_idx) % len(unfilled)]
                 ctx: BuiltContext | None = build_dependency_context(
                     root_repo_id=rid,
                     root_file_path=root_fp,
