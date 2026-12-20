@@ -380,8 +380,93 @@ On the cycling problem the warm agent asked for the format, received the JSON in
 | agent_warm_cal.json | `ce1869c830790c3b0bb5693dd53c7d1145a90abad459cadf95d97016780c3697` |
 | agent_warm_fixed.json | `e37fd0754381c37cb7ea8d525d580f3d54f08f2ee3d79ad0ec7e1f6959c0ff90` |
 
-## Final decision
+### 2026-12-19 22:55 UTC - Agent decision
 
 Keep the warm checkpoint as the agent baseline. Hold policy RL. The next test should use fresh prompts with varied or absent cues, matched complete requests and an independent simulator. Report calibration separately by family and distinguish delivery errors from incorrect values. Include a direct-answer-only training control to estimate the contribution of clarification training.
 
 The larger Snowball run, throughput measurement at 1,024 concurrent tasks, controlled GRPO, transfer tests and eval-lite remain open. No Marin contribution PR has been selected.
+
+### 2026-12-20 01:04 UTC - What happens after a bad answer?
+
+The earlier experiment ended on the first submission. This hid a common interaction. A person sees a plausible answer and mentions something they assumed the assistant knew. The new evaluation lets a user respond when the grader rejects the answer. The user sees the conversation, their preferences and the submitted work. Only the controller sees the grade. It passes neither a reference solution nor grader diagnostics to the models. A failed grade still conveys one bit of information, so each failed attempt branches from the identical transcript into a user correction and a generic “hmm can you try again?” control. Success ends the conversation immediately.
+
+Published source `841868c3114f12ce7e2249a1587e417f1278212a`. The warm Qwen3-32B agent used greedy decoding. The prompted Qwen3-32B and adapted UserLM-8b users sampled at temperature 0.65 and top-p 0.95 with up to 96 tokens. These are the same checkpoints as above. The Qwen user and agent share a base model. We used vLLM 0.34.0 with compilation and CUDA graphs enabled on cw-rno2a. In order, the services used two, two and one H100s. Iris job IDs use the names below under `/dlwh/`.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY bash logbooks/158-user-model-rl/serve.sh warm --name user158-repair-warm-841868
+env -u HF_TOKEN -u WANDB_API_KEY bash logbooks/158-user-model-rl/serve.sh qwen --name user158-repair-qwen-841868
+env -u HF_TOKEN -u WANDB_API_KEY bash logbooks/158-user-model-rl/serve.sh adapted --name user158-repair-adapted-841868
+```
+
+Run from the Marin root with authenticated endpoint routes. The replay uses the private pilot and the saved warm traces identified by checksum above. The scratch proxy handled authentication locally.
+
+```bash
+run_repair() {
+    uv run --no-sync python logbooks/158-user-model-rl/repair.py \
+        --agent-base-url "$AGENT_URL" --agent-model user158-warm --concurrency 24 "$@"
+}
+run_repair --base-url "$QWEN_URL" --model Qwen/Qwen3-32B --output-json rfresh.jsonl
+run_repair --base-url "$ADAPTED_URL" --model user158-adapted --format flipped_userlm \
+    --conditions vague --output-json radapt.jsonl
+run_repair --base-url "$QWEN_URL" --model Qwen/Qwen3-32B --replay agent_warm.json \
+    --pilot-dir pilot3 --output-json rpilot.jsonl
+```
+
+The fresh probe has 25 short, hand-written openers with four combinations of two preferences each. Each attached list maps four names to attributes. The agent sees the list separately. On a correction the simulator can inspect the attributes of items mentioned in the submission. It can answer clarifications or point out one missed need. We block replies containing option names, sample once more and use a generic fallback if still blocked. The agent gets up to five clarifications across the conversation and up to two revisions of up to 384 tokens each. Both branches allow subsequent questions.
+
+For complete prompts we added both facts, and for discretionary prompts we explicitly delegated the choice and accepted any single name. The scorer checks for a single distinct listed name in the answer. It can reject sound comparisons or accept a single name in a negation. The four variants per opener share a template, so these are correlated synthetic probes. They isolate interaction behavior and do not estimate performance on a population of real users.
+
+The pilot replay uses the original TaskCompendium graders. We rechecked every original grade before allowing one tool-free revision of up to 2,048 tokens. The 35 original passes stay fixed. For this comparison Qwen follows up on an earlier dialogue with the adapted simulator. A different model now voices the user, so style can change between turns.
+
+### 2026-12-20 01:12 UTC - Does a short reply mean a faithful user?
+
+The first adapted UserLM run quoted its role instructions, including “Never mention these directions.” In the first Qwen run the user invented travel details or thanked the agent for a failed submission. We kept those runs and changed the prompts using these same development cases. Each comparison below reuses the same agent checkpoint. User sampling, the histories after the first agent turn and the distribution of errors differ between runs.
+
+- At `ff266189701016bb35541ff5374da96975646b5e` we repeated the two fresh commands with `--conditions vague`, writing `rfresh2.jsonl` and `radapt2.jsonl`. We gave UserLM a first-person goal in its human-dialogue training format. For both users the follow-up brief now selects one unmet preference by comparing the stated preferences to the public description of the proposed item. If the submission omits a unique name the brief can ask which item the agent meant. This scaffolding uses the public list. The user model does not receive the correct name.
+- At `b58f823604e9c9d9f9f0c48555cda8558891aeb4` we repeated the Qwen fresh and pilot commands as `rfresh3.jsonl` and `rpilot3.jsonl`. We quoted the transcript and asked for the human's next text. Quoting reduced role switches on the pilot but Qwen invented new options on the fresh prompts. In one iOS conversation it introduced a nonexistent build “Sparkle 2.1.” That error created its own repair opportunity. The large improvement after feedback on this version has a poor starting point.
+- At `504a5fe9b1e567fe789617781b6d37a1c6ab9aa1` we repeated the Qwen fresh command with `--select-replies --output-json rmenu.jsonl`. Qwen selected one preference, the other, both, or deferral at temperature zero. We supplied the phrasing and rendered corrections from the visible mismatch or a request for the name. This is a partially scripted control. It limits factual invention but still permits inappropriate deferrals. No new training occurred.
+- At `d03ffcf351c82bac80b5134b3c4d5c85f88156ba` we ran `uv run --no-sync python logbooks/158-user-model-rl/repair_report.py "$scratch"/{radapt,rfresh,rpilot,radapt2,rfresh2,rfresh3,rpilot3,rmenu}.jsonl`. The local provider, fetch, fidelity and repair tests passed (13 tests). We released the UserLM server at 01:14 UTC and the two Qwen servers at 01:20 UTC after their evaluations. Iris reported zero remaining endpoints for those jobs.
+
+Each row covers 100 cases. The last two columns count discordant pairs. The generic branch gets the same revision budget. An exhausted question budget without a successful submission counts as a miss.
+
+| Simulator and prompts | First | After one | Final | Generic final | Feedback only | Generic only |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| UserLM, vague | 64 | 77 | 84 | 80 | 10 | 6 |
+| Qwen, vague | 73 | 81 | 83 | 80 | 5 | 2 |
+| Qwen, complete | 90 | 91 | 91 | 91 | 1 | 1 |
+| Qwen, discretionary | 73 | 86 | 86 | 82 | 5 | 1 |
+| Qwen, pilot | 35 | 39 | 39 | 39 | 3 | 3 |
+| UserLM with short goal, vague | 96 | 97 | 98 | 97 | 1 | 0 |
+| Qwen with revised notes, vague | 77 | 80 | 81 | 81 | 2 | 2 |
+| Qwen with quoted transcript, vague | 50 | 69 | 76 | 52 | 25 | 1 |
+| Qwen with quoted transcript, complete | 42 | 62 | 68 | 48 | 21 | 1 |
+| Qwen with quoted transcript, discretionary | 27 | 57 | 67 | 34 | 33 | 0 |
+| Qwen with quoted transcript, pilot | 35 | 38 | 38 | 39 | 1 | 2 |
+| Selection control, vague | 68 | 84 | 87 | 84 | 9 | 6 |
+| Selection control, complete | 87 | 94 | 95 | 90 | 6 | 1 |
+| Selection control, discretionary | 78 | 89 | 94 | 90 | 6 | 2 |
+
+### 2026-12-20 01:22 UTC - Inspect the conversations and grader
+
+**What worked.** In case 0-1 of the selection control, the user asked “which build should i send sam?” and answered “android” when asked for constraints. The agent recommended Birch, the stable Android build. The user replied “wait, beta”. The agent asked again about the version, heard “beta” and selected Jade, retaining Android. The generic branch failed both revisions. The median user reply on vague cases was three words. The longest exchanges reached eight user turns including the opener, five questions and two corrections. One such installer dialogue kept asking which software to install. More turns can reflect a loop.
+
+**What the scores hide.** Short-goal UserLM repeated “I want one recommendation by name.” on 68 first replies. A 96% first pass rate here rewards copying the brief. The agent called the tool first on all 300 selection cases, including all 100 discretionary requests. On 30 complete cases it asked about formatting and length. The selection model deferred 24 times on the first question in the vague condition, sometimes even when asked about a real preference.
+
+**False rejections.** Five of the 32 first misses in the vague selection control already specified both right attributes and omitted the item name. Cases 5-0 through 5-3 named the day and time window, and 6-2 named the day and destination. The user did not explicitly ask for a name in the opener. Counting just those five as immediate passes gives 73 first passes, 90 after feedback and 89 after generic retry. This is a post hoc sensitivity check on the first submission. We did not rescore later submissions. An agent claiming to have made a reservation without any booking tool is a separate quality error.
+
+**Bad diagnoses.** On the pilot, 38 of the 41 Qwen transcript follow-ups to failed math submissions mentioned formatting (the pattern in `repair_report.py`). All 41 original answers matched the outer shape of their assigned JSON, CSV, XML or boxed format. The user knew the requested format but lacked an independent signal about the value. Neither branch repaired any math task in that comparison. A real user may be unable to diagnose a failure and may only ask for a second look.
+
+| Private trace file | SHA-256 |
+| --- | --- |
+| radapt.jsonl | `2e1abc9a539b440144b39f32d2fc4ec974916b7b0cdc87c0e932623f8e5e2fa3` |
+| rfresh.jsonl | `c830626b4da9aadc6bd1345da2bd15db6bf6cbdc04885369a85f83b0255d9828` |
+| rpilot.jsonl | `e6fc5580fa54aaa61d368bb9cb93dafd97e66aaa347e4818994f73bfada2e716` |
+| radapt2.jsonl | `c6737dd082b4ab6bc809e29a437838cddb4c238af2916bfcc40fa9b2c53ca057` |
+| rfresh2.jsonl | `a7be8d419d84d4ecef5c41aefe87c236187489adcea42cc92368c0ea097d5d66` |
+| rfresh3.jsonl | `3413335140fd382a03c25ae63932583e853b46fc05290772d2271a1a3c827e64` |
+| rpilot3.jsonl | `b024d4267a80b6baa33d70a99f3333e665e26dd434d5deff4049c3c19864dcbe` |
+| rmenu.jsonl | `5d65c84d795e3ee165abbd6b6987bf821c19fe8ced889590f7743f90d634c13a` |
+
+## Final decision
+
+Keep the failed-grade continuation and paired generic retry as research tools. Hold policy RL. These repetitions on synthetic development cases have not established a reliable benefit from specific feedback. First accept unambiguous selections and separate observable user dissatisfaction from an opaque verifier failure. For the next training comparison, use real short follow-ups, examples of acting when discretion is explicit and examples of revising while retaining earlier details. Test on fresh tasks with a separate simulator and audit user turns for unsupported facts and unnecessary questions before scaling.
