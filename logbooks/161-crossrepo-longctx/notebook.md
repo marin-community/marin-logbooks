@@ -114,11 +114,41 @@ status: active
   - **License audit:** `23,180` `no_license` + `7,484` explicit permissive SPDX files (`Apache-2.0`: 7,066, `CC0-1.0`: 218, `MIT`: 84, `Unlicense`: 56, etc.); **0 copyleft / banned files**.
   - **Preview verification:** `pydantic/pydantic@d156ba08` cleanly resolved to canonical upstream repos `python/typing_extensions@9471a44f`, `Textualize/rich@9c9b0111`, `numpy/numpy@d02611ad`, and `pytest-dev/pytest@81b6451d`, ordered leaf definitions before uses.
 
-## Final decision (Phase 1)
+### 2026-12-20 11:01 UTC - Phase 2 production build: 25.04B tokens across 64k–256k and 4 languages
+
+- Question: Build the production cross-repository dependency-linked code corpus (~20–30B tokens across `64k-128k` and `128k-256k`) over all 8,196 shards of Stack v3 (`172.9M` repos) under `stack_v3_pretraining` for the new 200B LCE mix (all languages, code emphasis).
+- Published source revision: `c951dc4147a45fe0a01f603510b686bcd834ea14` (tree `3ef3642079df2250d2e3580344107ed21c6ce3d7`)
+- Unit tests: `uv run pytest -o addopts="" logbooks/161-crossrepo-longctx/crossrepo/ -v` → **8/8 PASSED** (`test_parsers.py`, `test_builder.py`, extended to Python, Go, Rust, JS/TS with `max_cross_file_uses` repetition capping and lazy on-demand AST parsing).
+- Execution (4-stage pipeline on `cw-us-east-02a`, `BATCH`, `--secret-behavior isolate`):
+  1. **Stage 1 — Canonical 4-language index & hot upstream selection:** `/benfeuer/crossrepo-prod-index-v1` (16 CPU / 64GB, **SUCCEEDED 3m38s**, `9f62a8e49c`) → selected 4,000 canonical hot upstream repos (`1,200` Python, `1,200` JS/TS, `800` Go, `800` Rust covering `14,495` packages across `3,184` shards).
+  2. **Stage 2 — Parallel hot-dep extraction:** `/benfeuer/crossrepo-prod-hotdeps-v2` (16×8 CPU / 32GB, **SUCCEEDED 16/16 in ~3m22s**, `9ab85c0e80`; fixed `v1` PyArrow nested chunked array error via `batch_size=64` safe row-group iteration) → materialized `3,930` hot upstream repos to `prod_v1/hot_deps_v2/`.
+  3. **Smoke validation:** `/benfeuer/crossrepo-prod-smoke-v2` (4×8 CPU, **SUCCEEDED 4/4 in 1m09s–1m26s**, `c951dc4147`) + `/benfeuer/crossrepo-prod-smoke-reduce-v2` (**SUCCEEDED 11.5s**) → verified lazy on-demand AST parsing (19.3s load time), 50/50 bucket split, and 4-language split (`421` contexts, `60.6M` tokens).
+  4. **Stage 3 — 48-replica full-corpus streaming build:** `/benfeuer/crossrepo-prod-build-v1` (48×8 CPU / 32GB / 25GB disk, `--max-retries 1`, **SUCCEEDED 48/48 in ~30–34m, 0 failures, 0 retries**, `c951dc4147`).
+  5. **Stage 4 — Manifest aggregation:** `/benfeuer/crossrepo-prod-reduce-v1` (4 CPU / 16GB, **SUCCEEDED ~20s**).
+- Production Artifacts (in-region CoreWeave `cw-us-east-02a`):
+  - **64k–128k Parquet shards (601 zstd files, 13.177B tokens):** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1/data/64k-128k/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1%2Fdata%2F64k-128k%2F))
+  - **128k–256k Parquet shards (336 zstd files, 11.865B tokens):** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1/data/128k-256k/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1%2Fdata%2F128k-256k%2F))
+  - **Aggregated manifest & quality report:** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1/report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1%2Freport.json))
+- Parquet schema (ready for direct Marin tokenization with `text_key="text"`, `id_field="id"`):
+  `id`, `text`, `source`, `language`, `length_bucket`, `est_tokens`, `root_repo_id`, `root_repo_path`, `root_commit_id`, `root_file_path`, `dependency_depth`, `num_repos`, `num_files`, `cross_repo_tokens`, `cross_repo_token_fraction`, `included_repos_json`, `included_files_json`, `serialization_format`.
+- Production Metrics (`prod_v1/report.json`, 48/48 replicas, 8,196/8,196 shards, `172,898,790` repos scanned):
+  - **Total emitted:** **`181,082`** deduplicated contexts, **`25,041,966,934` tokens (`25.042B`)**, with **`998,560`** overlapping candidates rejected (`Jaccard > 0.50` on `content_id` sets) and upstream cross-file repetition strictly capped at `<=120` uses/replica.
+  - **Context structure:** mean `138,291` tokens/context, mean dependency depth **`4.57`**, mean **`10.35`** repos/context, mean `69.39` files/context, mean **`92.07%` cross-repo token share**.
+  - **License audit:** `11,260,525` `no_license` + `1,304,357` explicit permissive SPDX file inclusions (`Apache-2.0`: 842,477, `Unlicense`: 228,308, `Apache-2.0+MIT`: 120,384, `MIT`: 67,994, `CC0-1.0+MIT`: 15,537, `MIT+Unlicense`: 12,220, `CC0-1.0`: 6,673, `WTFPL`: 6,191, etc.); **0 copyleft / banned files**; per-file licenses preserved in `included_files_json`.
+
+| Language | Contexts | Total Tokens | Share | `64k-128k` Tokens | `128k-256k` Tokens |
+|---|---:|---:|---:|---:|---:|
+| **Python** | 58,629 | **9.753B** | 38.9% | 4.875B | 4.878B |
+| **JS/TS** | 67,414 | **8.359B** | 33.4% | 4.179B | 4.180B |
+| **Rust** | 30,425 | **4.183B** | 16.7% | 2.091B | 2.092B |
+| **Go** | 24,614 | **2.748B** | 11.0% | 2.033B | 0.715B |
+| **Total** | **181,082** | **25.042B** | **100%** | **13.177B** (601 files) | **11.865B** (336 files) |
+
+## Final decision (Phase 1 & Phase 2)
 
 - Selected approach and evidence:
-  Cross-repository dependency-linked code contexts from Stack v3 are **highly feasible and high-yield** at full-corpus scale (`76.5%–96.4%` total non-stdlib import resolution across Go, Rust, Python, and JS/TS under `stack_v3_pretraining`). Our shard-indexed 3-stage architecture (parallel shard extract → global canonical provider reduce → shard-colocated parallel prefetch + memoized in-memory AST/symbol BFS + Kahn topological sort) scales cleanly to the entire 2.58 TiB corpus (~16m full index + ~1–2h on 32–48 CPU replicas for 25B–150B tokens of production contexts).
-- Next steps (pending user/coordinator approval):
-  1. Extend builder prototype to Rust and JS/TS (parsers already exist in `crossrepo/parsers.py`).
-  2. Add per-upstream-file repetition budget (cap how many contexts include any single popular library file) and eval-repo blocklist hook for production LCE build.
-  3. Extract `crossrepo` into a clean Marin contribution PR (`lib/marin/src/marin/datakit/`) once LCE mix shares are approved with `lce-mix-natural`.
+  Phase 1 proved full-corpus cross-repo resolvability (`76.5%–96.4%` non-stdlib import resolution across Go, Rust, Python, JS/TS). Phase 2 materialized **`25.042B` tokens** (`181,082` deduplicated contexts across `64k-128k` and `128k-256k`, 4 languages, `92.07%` cross-repo token share, mean depth `4.57`, 0 copyleft files) in ~40 minutes total wall-clock across 4 in-region `BATCH` stages on `cw-us-east-02a`.
+- Next steps (pending coordinator / user LCE mix sign-off):
+  1. Wire `prod_v1/data/{64k-128k,128k-256k}/` into the 200B LCE tokenization & mix pipeline once `lce-mix-natural` finalizes target bucket/language weights in `MIX-PROPOSAL.md` / `#162`.
+  2. If more Go `128k-256k` volume or `256k-1M` contexts are needed later, widen the hot Go pool from 800 to 2,000 repos (adds ~15s to Stage 2).
+  3. Upstream `crossrepo` into a clean Marin PR (`lib/marin/src/marin/datakit/`) if the LCE ablation confirms MRCR / AA-LCR gains.
