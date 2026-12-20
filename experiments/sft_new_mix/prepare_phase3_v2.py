@@ -124,13 +124,18 @@ class TbScience01Matcher:
         self.tag = ref_data["tag"]
         self.sha = ref_data["sha"]
         self.slugs: dict[str, str] = {}
-        self.shingle_index: dict[tuple[str, ...], set[str]] = collections.defaultdict(set)
+        raw_index: dict[tuple[str, ...], set[str]] = collections.defaultdict(set)
         for task in ref_data["tasks"]:
             slug = task["slug"]
             self.slugs[_norm_slug(slug)] = slug
             ws = _words(task["instruction"])
             for i in range(0, max(0, len(ws) - SHINGLE_LEN + 1)):
-                self.shingle_index[tuple(ws[i : i + SHINGLE_LEN])].add(slug)
+                raw_index[tuple(ws[i : i + SHINGLE_LEN])].add(slug)
+        # Drop boilerplate shingles shared across >2 TB-Science 0.1 tasks (e.g. Harbor anti-cheat header)
+        self.boilerplate_shingles = sum(1 for slugs in raw_index.values() if len(slugs) > 2)
+        self.shingle_index: dict[tuple[str, ...], set[str]] = {
+            sh: slugs for sh, slugs in raw_index.items() if len(slugs) <= 2
+        }
 
     def match_row(self, task_id: str, messages: list[dict[str, Any]]) -> tuple[str, str, str] | None:
         """Return (matched_slug, match_type, detail) if row overlaps any TB-Science 0.1 task."""
@@ -341,6 +346,11 @@ def run(output_root: str, tb_ref_path: str, *, workers: int = 16) -> dict[str, A
                 "staged_traces": len(kept_traces),
             }
 
+            if not staged_paths or written_rows == 0:
+                raise ValueError(
+                    f"Split {split} has 0 staged rows after filtering "
+                    f"(source_pos_rows={pos_rows}, tb01_dropped_rows={tb01_dropped_rows})"
+                )
             if not (StoragePath(prefix_join(raw_dir, "train")) / "ledger.json").exists():
                 tokenize(
                     TokenizeConfig(
