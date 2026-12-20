@@ -573,12 +573,6 @@ class LocalMachine(ProcessMachine):
                         "--ro-bind",
                         str(self.root),
                         "/",
-                        *(
-                            ["--ro-bind", str(self.root / "opt" / "lean" / "mathlib"), "/deps/mathlib"]
-                            if (self.root / "opt" / "lean" / "mathlib").is_dir()
-                            and not (self.root / "deps" / "mathlib").exists()
-                            else []
-                        ),
                         "--bind",
                         str(self.layers / "etc"),
                         "/etc",
@@ -1523,9 +1517,7 @@ class LocalMachineFactory(MachineFactory):
     async def _shared_unpacked_image(self, source: PreparedImage | RegistryImage) -> PreparedLocalImage:
         """Unpack an OCI image once per factory so concurrent sandboxes share it read-only via private overlays."""
         prepared = (
-            source
-            if isinstance(source, PreparedImage)
-            else await asyncio.to_thread(self.image_cache.prepare, source)
+            source if isinstance(source, PreparedImage) else await asyncio.to_thread(self.image_cache.prepare, source)
         )
         key = prepared.manifest_digest.replace(":", "-")
         existing = self._unpacked_images.get(key)
@@ -1537,6 +1529,11 @@ class LocalMachineFactory(MachineFactory):
                     unpacked = await asyncio.to_thread(prepare_local_image, prepared, shared_bundle, umoci=self.umoci)
                     for subdir in ("etc", "tmp", "var/tmp", "run", "root", "work", "tests", "app"):
                         (unpacked.root / subdir).mkdir(parents=True, exist_ok=True)
+                    if (unpacked.root / "opt" / "lean" / "mathlib").is_dir() and not (
+                        unpacked.root / "deps" / "mathlib"
+                    ).exists():
+                        (unpacked.root / "deps").mkdir(parents=True, exist_ok=True)
+                        (unpacked.root / "deps" / "mathlib").symlink_to("/opt/lean/mathlib")
                     return unpacked
                 except BaseException:
                     self._unpacked_images.pop(key, None)
@@ -1599,6 +1596,7 @@ class LocalMachineFactory(MachineFactory):
             await _prepare_image_guest(machine, aliases)
             return machine
         except BaseException as error:
+
             async def cleanup() -> None:
                 if machine is not None:
                     await machine._close_local()
