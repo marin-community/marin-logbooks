@@ -56,7 +56,10 @@ async def summarize(rows: list[dict], tasks: dict[str, TaskSpec]) -> None:
             print(label, [sum(any(d["grades"][:i]) for d in ds) for i in range(1, 7)])
         if arm != Arm.INTERACTIVE:
             continue
-        count = rescued = missing = unspoken = 0
+        count: int = 0
+        rescued: int = 0
+        missing: int = 0
+        unspoken: int = 0
         feedback = [message for d in branches for message in d["feedback"]]
         print("example wording", sum("oh can you" in text.lower() for text in feedback), len(feedback))
         for row in group:

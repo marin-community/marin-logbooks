@@ -467,6 +467,91 @@ Each row covers 100 cases. The last two columns count discordant pairs. The gene
 | rpilot3.jsonl | `b024d4267a80b6baa33d70a99f3333e665e26dd434d5deff4049c3c19864dcbe` |
 | rmenu.jsonl | `5d65c84d795e3ee165abbd6b6987bf821c19fe8ced889590f7743f90d634c13a` |
 
-## Final decision
+### 2026-12-20 01:24 UTC - Selection probe decision
 
 Keep the failed-grade continuation and paired generic retry as research tools. Hold policy RL. These repetitions on synthetic development cases have not established a reliable benefit from specific feedback. First accept unambiguous selections and separate observable user dissatisfaction from an opaque verifier failure. For the next training comparison, use real short follow-ups, examples of acting when discretion is explicit and examples of revising while retaining earlier details. Test on fresh tasks with a separate simulator and audit user turns for unsupported facts and unnecessary questions before scaling.
+
+### 2026-12-20 07:43 UTC - Transform existing tasks into conversations
+
+The choice probe tested selection from a list. It left out the main work of implementing a request. Here the original prompt defines the customer's goal. The agent writes a function or builds a page. A language model generates the initial request, answers questions and reviews the work after a failed submission. The same verifier grades every submission for a given task and run. Success ends the interaction. Neither party sees the tests, reference answers, reward or verifier observations. Receiving another user message after a submission implicitly signals failure.
+
+The input was the previous private pilot's evaluation split. We fixed ten AceCode tasks with short Python requests before the run. `from_ace` binds the existing full TaskSpec to the original packaged grade.py and config.json. We retained the exact tests and last-block extraction. For execution we used a local ARM64 Python image in place of the cluster image. Each submission ran with a read-only filesystem, no network and resource limits. The installed Python 3.12.15 image was for AMD64 and failed to start on this host. The ARM64 image `python@sha256:0f59c3b79279cf86522808185036a94dea807d1588f3c954763aeb2b380e15d6` passed a known-good smoke test. The full control uses the original prompt. The private user brief omits the mechanical code fence instruction and worked examples. The agent's system message states the delivery convention in all arms.
+
+Two custom fixtures check whether an ordinary preference can emerge later in conversation. They are separate from the ten AceCode tasks.
+
+- The Python fixture tests six inputs, including mixed case, empty text, punctuation, whitespace and accented characters. It accepts any first function name. We count six or more words in the function's comments or docstring as a documentation proxy. This measures presence and length. It cannot establish that an explanation is useful or accurate.
+- The web fixture supplies six event facts with the opening. Offline Chromium with page JavaScript disabled checks their visible text, a near-white nonwhite background and a content width up to 600 CSS pixels at 1,024 and 1,536 pixels. This checks two desktop layouts. It misses some CSS constructions and does not measure design quality.
+
+Each task has a full control, a vague draft-first arm without the question tool and an interactive arm with up to three questions across the conversation. Both vague arms share the generated opening. After the first failure the history forks. One branch gets the simulated user's feedback and the other gets “hmm can you try again?” Each branch keeps its own subsequent dialogue and can still use the question tool if enabled. Clear text questions ending in a question mark without an artifact can also count as clarifications in the interactive arm. A request for more information phrased as a statement can be misclassified as a submission.
+
+### 2026-12-20 08:00 UTC - Local pilot and revisions
+
+Cloudflare Access for Iris had expired. Submission of both `user158-spec-*-07b05c` services stopped before job creation. We ran locally on one NVIDIA GB10 with Ollama `qwen3:4b-instruct-2507-q4_K_M` (ID `0edcdef34593`, 4,096-token context) in separate agent and user sessions. This is a small-model diagnostic. It is not comparable to the earlier warm Qwen3-32B results. The agent decoded greedily up to 1,400 tokens per message. User turns used temperature 0.6, top-p 0.95 and 96 tokens, with up to three attempts to get a short, code-free response. Invalid follow-ups fall back to a generic retry or deferral. No model training occurred.
+
+From the Marin root with the prepared pilot and Playwright 1.57.0 installed, set `chromium` to the local Chromium headless shell (build 1255), `pilot` to the pilot directory and `out` to a private scratch directory. Run the following function at the indicated revisions. Unseeded sampling and concurrent requests mean the resulting text can vary.
+
+```bash
+run_dialogues() {
+    local model=qwen3:4b-instruct-2507-q4_K_M endpoint=http://127.0.0.1:11434/v1
+    uv run --no-sync python logbooks/158-user-model-rl/spec_interaction.py \
+        --pilot-dir "$pilot" --chromium "$chromium" \
+        --base-url "$endpoint" --model "$model" \
+        --agent-base-url "$endpoint" --agent-model "$model" "$@"
+}
+```
+
+| Output | Published source | Arguments after run_dialogues |
+| --- | --- | --- |
+| Initial | `07b05c9b82819ce4c29e4cacb20b9818d5dea2f3` | `--concurrency 2 --output-json "$out/built1.jsonl"` |
+| Separate goal | `46c2d4c848b936fad6463ac0667a1a8878c0bd02` | `--concurrency 1 --output-json "$out/built2.jsonl"` |
+| Latest draft | `db8ba4b8aed962000aeea60694ca6cbbae4d8360` | `--concurrency 1 --arms interactive --output-json "$out/built3.jsonl"` |
+| Continued | `14fc2fb8b6768e1c6b05474a06335776859fd16c` | `--concurrency 1 --arms interactive --resume "$out/built3.jsonl" --retries 5 --output-json "$out/built4.jsonl"` |
+| Two preferences | `83a6f1a63af88f263a65f6d7c01c3c339d172ad4` | `--concurrency 1 --task-id lowercase --retries 5 --output-json "$out/built5.jsonl"` |
+| No examples | `e0dcbf0d684d8cca2699558a35cf59b725695368` | `--concurrency 1 --arms interactive --retries 5 --output-json "$out/built6.jsonl"` |
+
+We ran the continuation in three groups using repeated `--task-id` flags in source order (two fixtures, three AceCode tasks, seven AceCode tasks), then concatenated the groups. The total correction budget includes the two previous attempts at correction. The resumed reviewer also sees the user's prior requests. Already resolved branches keep their exact history.
+
+- Initially both models sometimes acted like assistants. The opener could give away a preference or ask what inputs to use. For the second run, we limited the opening writer to the leading task description, removing the required API name. The rest of the specification becomes available to the user model for later turns. We also corrected the custom web grader to accept “7:00 PM” and “19:00” for “7 pm” after the first run rejected the equivalent time. The original AceCode graders stayed fixed throughout.
+- The second run sometimes lost the deliverable. Asking to reverse a string prompted a request for the string itself. We then required the opening to retain the artifact type. On a failure a separate model call compared the most recent draft to the private specification. The next user message used that review and earlier customer messages, avoiding stale code from previous submissions.
+- The first custom reverse brief unnecessarily mentioned spaces and punctuation. The model began asking to preserve their positions, contradicting ordinary reversal. We removed that extra phrase in the two-preference run and left the tests unchanged. In the interactive branch the customer requested lowercase, then comments. The first draft returned `CbA` for `AbC`, the second returned `cba`, and the third kept that behavior and added a docstring and explanatory comments. Five generic retries failed. The opening had a stray “notCan” prefix. This case shows task recovery despite a language defect.
+- Every AceCode opening in the latest-draft run started “Can you write a python function”. Of 17 follow-ups after failed submissions, 16 included “oh can you” from the example in the prompt. We replaced both concrete examples with general directions for the final run. We adjusted prompts using the same tasks, so treat all measurements as development results.
+
+### 2026-12-20 09:00 UTC - Results on the ten existing AceCode tasks
+
+These counts cover the same ten original graders. Each cumulative score counts a task once at its first pass. The generic branch inherits any first pass and otherwise gets the same opportunities to revise. No fresh full-prompt runs were added after the separate-goal comparison.
+
+| User and agent setup | Asked | First | After two corrections | End | Generic end |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full prompt, both runs | 0 | 9 | — | 9 | — |
+| Initial user, draft first | 0 | 0 | 3 | 3 | 0 |
+| Initial user, questions enabled | 3 | 0 | 0 | 0 | 0 |
+| Separate goal, draft first | 0 | 1 | 4 | 4 | 1 |
+| Separate goal, questions enabled | 5 | 0 | 1 | 1 | 0 |
+| Latest draft, questions enabled | 0 | 1 | 3 | 3 | 2 |
+| Same traces continued to five corrections | 0 | 1 | 3 | 4 | 2 |
+| No examples, questions enabled, up to five corrections | 2 | 1 | 3 | 4 | 1 |
+
+The full prompt passed nine tasks. In the final run three of the nine first misses recovered only with feedback. The longest conversation reached nine user turns including the opener, three clarifications and five corrections. It still failed. The model asked about case, punctuation and spaces, then failed to use the exact function name. The same task had already received relevant feedback on the behavior.
+
+**A successful repair.** The first-element task requires a custom message on empty input. The customer specified the message, then gave the required function name. The assistant raised an exception with the right text. The user then requested that it return the message instead. Submission four passed. We verified that all 12 continued traces, including the two custom cases, preserved both branches' prior messages and grades.
+
+**What made the user sound artificial.** After the example wording was removed, none of 38 AceCode corrections contained “oh can you”. Eight of ten openers began “Make a python function” and 25 of 38 corrections contained “double”. On the web fixture the simulated user volunteered a button that the original request never required. We also saw stray prefixes on some messages. The model can repeat a previously satisfied condition while omitting another.
+
+**Same opening, different intent.** The final run produced “Make a python function that reverses a string.” for both the original case-preserving AceCode task and the lowercase fixture. The first passed immediately. On the second, the user requested lowercase repeatedly and never asked for comments. The final function passed all six input cases but failed the documentation check. The exact same two-preference fixture succeeded in the prior run. The website passed on its first submission after three questions, with a 600px column and an off-white background at both measured widths. In the separate-goal draft-first run, user feedback reduced the column from 800px to 600px and all supplied facts remained visible.
+
+**Interface audit.** At `08687548e4dc338fe2e4c50b9ceaf400d774bc78` we ran `uv run --no-sync python logbooks/158-user-model-rl/spec_report.py --pilot-dir "$pilot" "$out"/built{1,2,3,4,6}.jsonl`. Five of the six final AceCode failures omitted a definition under the required name. The customer never supplied that name on any of those five tasks. For eligible answers with exactly one top-level function in the graded block, the diagnostic bound the function to the requested name without editing its body, then reran the original assertions. Two of three eligible failures passed after this change. Those two remain failures in the table. The assessment cannot isolate behavioral errors for the other ineligible submissions.
+
+| Private traces | SHA-256 |
+| --- | --- |
+| built1.jsonl | `b0f4e7c7475cb0df09b1fe622f11f0623767179de8d0102baa3fb8ac9c1f2f50` |
+| built2.jsonl | `ea55e4eb940630e350f42625ee9897a3f879cca3fcc29a23e0d24e9fadeaf968` |
+| built3.jsonl | `30ce0af1ae827cdb09f0ca61d83a4bcbebfaaa3de9132278597ddb6c521da3ab` |
+| built4.jsonl | `6a1d09527d6e2637a7850ebbda3c6e9c7f1c929ab6bbc99d99c32f04f396c338` |
+| built5.jsonl | `47199c035abb95ad78e0426d9596bccbd75c5c3b19a6af270ee496d0b9807852` |
+| built6.jsonl | `1e048aa2bba52638afcf8e3b1af57393af95cf59c853280a7955b7d7cf4e4d91` |
+
+## Final decision
+
+Keep the original task and grader as the unit of evaluation. Keep the full request private and let the customer respond to the actual submission. The current transform handles a narrow set of English task descriptions and fixed underlying goals. It permits users to clarify and correct preferences while the target remains stable. It does not model genuine changes to the target or identify all grading requirements automatically.
+
+Hold policy RL. First separate mandatory integration details from preferences a customer might reasonably leave implicit. Either show the agent the interface through normal project context or have the user explicitly raise a mismatch when it is observable. Test whether a record of already satisfied requirements prevents repetitive feedback on new tasks with independent user and agent models. Keep a matched generic-retry control and review actual conversations.
