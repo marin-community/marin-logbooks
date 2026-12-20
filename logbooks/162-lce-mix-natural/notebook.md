@@ -228,3 +228,27 @@ status: active
   fits inside one bucket at well under an epoch.
 - Decision and next action: after the build completes, measure exact per-bucket totals above
   32k/64k/128k/256k from document offsets and fold them into the proposal's supply table.
+
+### 2026-12-20 00:35 UTC - Per-source supply measured; supply is concentrated, not scarce
+
+- Question or hypothesis and reason for trying it: which pretraining sources actually contain long
+  documents, so the mix can select sources instead of upweighting by length over everything.
+- Published source revision: `experiments/lce_mix_natural/inventory.py` in this commit.
+- Command or material configuration: `python -m experiments.lce_mix_natural.inventory sources
+  --shards-per-source 4 --documents-per-shard 4096`; job `/benfeuer/lcemix-sources`, batch CPU
+  16 CPU / 64 GB on `cw-us-east-02a`; 1h46m.
+- External inputs and artifact references: `experiments/datakit/hero_data_paths.json`;
+  output `s3://marin-us-east-02a/marin/lcemix/inventory/2026.12.19/sources/`. Full table archived as
+  `per-source-long-supply.md`.
+- Result, including failure or restart: 257 of 292 sources produced measurements, 147 with any
+  supply above 32k. Estimates above 128k tokens: `institutional_books` 222B, `ghalogs/public` 147B,
+  `sec-edgar` 138B, `dolma4pdfs` 133B, `swe-rebench-contree` 108B, `finepdfs` 54B, then a long tail.
+  By category above 128k: "other" 485B, books 231B, code 112B, legal 4.5B, papers 0.6B, web 0.2B.
+- Evidence: job logs and `per-source-long-supply.md`; proposal §2.1.
+- Interpretation and limitations: this reverses the early smoke-test impression that only books
+  carry long text. It also shows the sampling error plainly — `common_corpus/english` estimated
+  104.7B from one shard and 221B from four — so totals are ±2x and only band shares per source are
+  trustworthy.
+- Decision and next action: components select these sources explicitly; papers and web enter for
+  diversity only. Re-run with more shards only if a specific source's weight depends on its exact
+  total.

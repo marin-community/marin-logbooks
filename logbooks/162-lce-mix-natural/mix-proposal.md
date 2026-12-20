@@ -57,13 +57,40 @@ Adding it is a tokenization build, not a configuration change — it needs the s
 other store build (§10, step 4).
 
 Per-source sampled measurement (`experiments/lce_mix_natural/inventory.py`, job
-`/benfeuer/lcemix-sources`) confirms the shape of what is already in the per-source caches:
+`/benfeuer/lcemix-sources`, 4 shards x up to 4,096 documents per source over 292 sources; 257
+produced measurements, 147 with any long-token supply) changes the picture in an important way:
 
-- books are the only large natural source with a real 128k+ band: `cp/project_gutenberg` measures
-  5.1B estimated tokens with 4.30B above 64k, 2.78B above 128k and 1.10B above 256k;
-- `cp/arxiv_papers` measures 0.9B total with 0.35B above 32k and almost nothing above 64k;
-- `common_corpus/english` measures 104.7B estimated total but only ~1.4B above 64k and essentially
-  **zero above 128k** — it is a mass source, not a length source.
+| source | category | est. above 64k | above 128k | above 256k |
+| --- | --- | --- | --- | --- |
+| `institutional_books` | book | 240B | 222B | 178B |
+| `ghalogs/public` | other | 162B | 147B | 130B |
+| `sec-edgar` | other | 144B | 138B | 125B |
+| `dolma4pdfs` | other | 211B | 133B | 59B |
+| `swe-rebench-contree` | code | 118B | 108B | 94B |
+| `finepdfs` | other | 82B | 54B | 31B |
+| `cp/biodiversity` | other | 8B | 6B | 4B |
+| `cp/pre_1929_books` | book | 9B | 6B | 3B |
+| `common_corpus/english` | other | 7B | 5B | 4B |
+| `cp/library_of_congress` | legal | 6B | 4B | 2B |
+
+By category over the 147 measured sources: books 253B above 64k / 231B above 128k / 182B above 256k;
+"other" (books-adjacent collections, PDFs, filings, logs) 619B / 485B / 355B; code 126B / 112B /
+96B; legal 8B / 4.5B / 2B; papers 1.4B / 0.6B / 0.3B; web 0.6B / 0.2B / 0.0B.
+
+Two conclusions follow, and they are not the ones the early smoke test suggested:
+
+- **Long supply is not scarce; it is concentrated.** A handful of sources (institutional books, SEC
+  filings, GitHub event logs, full-text PDFs, SWE-rebench repositories) hold nearly all of it, while
+  general web and papers are effectively short. The mix should therefore *select* these sources
+  rather than upweight by length over everything.
+- **Papers and web contribute diversity, not length.** Their 128k+ bands are negligible, so the
+  long stages cannot be built from a "uniform sample of everything with a long tail".
+
+Sampling caveat, stated because it bounds the numbers: each source is measured from a contiguous
+prefix of a few shards and scaled by shard count. Shards are heterogeneous — `common_corpus/english`
+estimated 104.7B from one shard and 221B from four — so treat these as band shares per source
+(±2x on totals), not as an accounting of exact tokens. The per-cell inventory the brief asked for
+cannot be produced at all (§2.2).
 
 The full per-source table, with the sampling caveat, is in
 `research/eval-and-decon-audit.md`'s companion output and in the job's `SUMMARY.md`
@@ -177,10 +204,22 @@ Python 87.6% | 55.3%, JS/TS 79.1% | 59.7%. Under permissive-only, supply drops t
 
 That settles the question the shares hinge on: the 15% component is ~30B tokens at the 200B budget,
 which fits inside the 64k–128k bucket alone at well under one epoch, with the 128k–256k bucket
-carrying the 128k stage's code share independently. A 1,000-context Python+Go pilot
-(`/benfeuer/crossrepo-sample-1000-v1`) is calibrating exact cross-repo token share, dependency depth
-and dedup overlap against plain repository documents; its quality report will refine the effective
-share but is not needed to size the component.
+carrying the 128k stage's code share independently.
+
+The lane's 1,000-context pilot (`s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/sample_1000_v5/`)
+confirms the shape survives contact with real contexts. It deduplicated 1,309 candidates down to 531
+contexts (157.6M tokens; 395 Python, 136 Go), rejecting 778 at Jaccard > 0.50:
+
+| bucket | contexts | tokens | mean dependency depth | repos/context | cross-repo token share |
+| --- | --- | --- | --- | --- | --- |
+| 64k–128k | 275 | 31.7M | 2.74 | 4.0 | 77.8% |
+| 128k–256k | 174 | 42.8M | 2.88 | 4.6 | 83.9% |
+| 256k–1M | 30 | 15.6M | 4.63 | 5.9 | 81.4% |
+| 1M+ | 52 | 67.4M | 3.98 | 7.9 | 89.6% |
+
+Mean cross-repo token share is 81.1% and mean 5-line shingle overlap against plain single-repository
+Stack v3 documents is 9.7%, so these are genuinely cross-repository contexts rather than re-serialized
+repository dumps. Production build ETA is 1–2 hours on 32–48 batch CPU replicas for 25B–150B tokens.
 
 ## 3. Mix composition
 
@@ -189,7 +228,7 @@ Shares are of LCE-stage tokens *at each length stage*, after packing. Targets ar
 
 | Component | Share | What it is | Why this share |
 | --- | --- | --- | --- |
-| **A. Natural long documents** | 55% | length-selected existing sources (books, `pre_1929_books`, `doab`, library of congress, institutional books) plus the tokenized Longmino 64k–1M+ buckets and the license-clean additions of §2.3 after dedup | this is the only component that supplies genuine 128k+ and 256k+ natural text, and it is what MRCR's retrieval substrate looks like |
+| **A. Natural long documents** | 55% | length-selected existing sources — concentrated in `institutional_books`, `sec-edgar`, `ghalogs/public` (CI diagnostic logs), `dolma4pdfs`, `finepdfs`, `swe-rebench-contree` — plus the tokenized Longmino 64k–1M+ buckets and the license-clean additions of §2.3 after dedup | this is the only component that supplies genuine 128k+ and 256k+ natural text, and it is what MRCR's retrieval substrate looks like |
 | **B. Cross-repo code contexts** | 15% | #161 builder, permissive (or D2 policy), natural length, dependency-linked | teaches long-range *structural* reference across a document boundary; also the one component that is not prose, which protects code competence at length |
 | **C. Synthetic long instructions** | 15% | our procedural MRCR-style generator (10 points) + license-clean sets at their native lengths (5 points) | the eval is a multi-turn instance-recall task; natural documents alone do not teach the request/answer format or "which instance came where" |
 | **D. Short-data replay** | 15% | the ordinary phase-1 / cooldown mixture at short lengths | #134 shows the cost of no replay and of too much replay: replay recovers MRCR but drives length stops to 43%. 15% is the compromise to test, with the GPQA stop rate as the tripwire |
@@ -251,7 +290,10 @@ revisit 500B.
 
 ### 5.1 Natural long documents
 
-- Selection is by measured document length in Marin tokens, not by source reputation.
+- Selection is by measured document length in Marin tokens, not by source reputation. The supply is
+  concentrated (§2.1), so this is a selection problem: institutional books, SEC filings, CI
+  diagnostic logs, full-text PDFs and SWE-rebench repositories carry the 128k+ mass; general web and
+  papers do not.
 - Books: keep the existing `cp/project_gutenberg`, `cp/pre_1929_books`, `cp/doab`,
   `cp/library_of_congress` and institutional books; add `PleIAs/English-PD` **only after** a
   dedup pass against `common_corpus/english` (same provenance family, high duplicate risk).
