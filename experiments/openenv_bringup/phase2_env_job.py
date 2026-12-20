@@ -300,6 +300,7 @@ def _drive_wave(
     workers: int,
 ) -> list[dict]:
     python = str(VENV / "bin" / "python")
+    base_urls = args.base_urls.split(",") if args.base_urls else [args.base_url]
     chunk = math.ceil(wave_count / workers)
     processes = []
     outputs = []
@@ -311,13 +312,14 @@ def _drive_wave(
         out = work / f"wave-{wave_start}-worker-{worker}.jsonl"
         log = (work / f"wave-{wave_start}-worker-{worker}.log").open("w")
         server_port = servers[worker % len(servers)]
+        worker_base_url = base_urls[worker % len(base_urls)]
         command = [
             python,
             "-m",
             "experiments.openenv_bringup.run_env",
             env,
             "--base-url",
-            args.base_url,
+            worker_base_url,
             "--model",
             args.api_model,
             "--env-url",
@@ -369,6 +371,7 @@ def main() -> None:
     parser.add_argument("--model", required=True, help="repo@revision")
     parser.add_argument("--serving-config", required=True)
     parser.add_argument("--base-url", required=True, help="In-cluster OpenAI-compatible endpoint")
+    parser.add_argument("--base-urls", default=None, help="Comma-separated endpoints distributed across workers")
     parser.add_argument("--episodes", type=int, default=5000)
     parser.add_argument("--start", type=int, default=0)
     parser.add_argument("--workers", type=int, default=24)
