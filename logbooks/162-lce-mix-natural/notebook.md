@@ -252,3 +252,25 @@ status: active
 - Decision and next action: components select these sources explicitly; papers and web enter for
   diversity only. Re-run with more shards only if a specific source's weight depends on its exact
   total.
+
+### 2026-12-20 01:10 UTC - Longmino build progress; a new generator lane takes component C
+
+- Question or hypothesis and reason for trying it: track the approved Longmino build and hand the
+  procedural-generator implementation to the lane that was started for it.
+- Published source revision: this commit.
+- Command or material configuration: `iris --cluster=marin job describe /benfeuer/lcemix-longmino-build`.
+- External inputs and artifact references: `dolma3_longmino_pool` is a 639B-token pool
+  (card: 22.3M docs; 128k-256k 60.8B, 256k-512k 35.1B, 512k-1M 21.5B, 1M+ 26.9B).
+- Result, including failure or restart: the download stage reached 4,917/22,233 shards after 51
+  minutes (~22%), so the whole job will run for hours before the tokenize stages finish. A new
+  OpenCode lane, `longctx-synth-gen` (`ses_d6f188b4fffeTsEH80UCRNV0pz`), now owns implementation of
+  component C from `MIX-PROPOSAL.md` §5.3; I answered its four coordination questions (haystack
+  source, cache registry, frozen eval manifests, Iris submission path).
+- Evidence: build logs; proposal §5.1/§5.3.
+- Interpretation and limitations: the raw download is the whole pool rather than the five buckets,
+  because the shared `dolma3_longmino_pool` download artifact is unfiltered; it is in-region and was
+  already the artifact the llama3 family references, so the alternative would have been a second
+  download with a different identity.
+- Decision and next action: when the build completes, run `/benfeuer/lcemix-longmino-stats`
+  (`inventory.py caches`) for exact per-bucket totals above 32k/64k/128k/256k and update proposal
+  §2.1; coordinate generator-family sizing with `longctx-synth-gen` rather than duplicating it.
