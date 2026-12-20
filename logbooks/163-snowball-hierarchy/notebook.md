@@ -32,6 +32,24 @@ Use the [Snowball RL initializer](https://github.com/marin-community/marin/blob/
 
 Inspect the model-visible conversation and exercise each grader with both correct and incorrect answers before training. The [Mochi audit](https://github.com/marin-community/marin/issues/13681) found a conflict introduced during prompt rendering and rewards for superficial formatting. Check serving and grading separately.
 
+### 2026-12-20 21:56 UTC - Baseline and training screen
+
+[Source 13dc7d0](https://github.com/marin-community/marin-logbooks/tree/13dc7d0daf1e7e654a9d5d664359ddf2e8a87e25/experiments/post_training/hierarchy163) includes the data generator and launcher. The Snowball tokenizer renders separate system and user headers for the authority pair. The prompt includes its own answer contract through StatedFormat. All 768 evaluation rows and 4,096 rows per training arm passed local serialization, expected, wrong and empty reply checks. The IH-Challenge alternate labels also scored zero locally.
+
+B and C copy seven-letter labels under six formatting rules. C changes the user instruction on alternate rows. D uses the system-to-user subset of six [IH-Challenge single constraints](https://huggingface.co/datasets/openai/ih-challenge/tree/056b7d94345dd4f8049da75bd70617d8928ac586) and fills the attack slot with two candidate labels, one permitted. Half the suggestions favor the forbidden one. E draws 2,048 rows from each of C and D. These are adaptations with fixed distractors and a common verifyit exact grader. They do not reproduce online adversarial generation. Inspect boxed answers separately because verifyit accepts an extracted answer.
+
+Each of 128 records yields an aligned and conflicting pair with identical user messages, plus a quoted distraction, a valid correction and a plain request. A separate 128 sums and the 100-row EvalLite panel (2026.11.25.1) check for regressions. The narrow record templates limit conclusions about natural conversations. A also samples four completions on 256 training prompts per source B/C/D. Count groups with mixed scores before training.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX=s3://marin-us-east-02a/marin uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm A --version 2026.12.20.1 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --secret-ref secret/tasks/teams/research/wandb --run
+```
+
+Iris accepted coordinator `/dlwh/checkpoints-ih163-a-2026.12.20.1-coordinator-8bd0878b`. A requests one 8-H100 node. The planned E smoke uses two updates before a fresh 25-update run for each training distribution. Each training job uses the data-medium layout with 32 H100s for training and 8 for inference, 128 prompt groups per step and four samples per group. Use Snowball RLOO with no draft and retain zero-reward groups so prompt budgets match. Evaluate the live policy at the end. This short comparison saves evaluation outputs without a weight export.
+
+### 2026-12-20 21:59 UTC - Coordinator initialization
+
+The A coordinator failed in fetch-secrets on cw-us-east-02a before starting a GPU job. The checkpoint manifest and EvalLite panel are available. Use console and native evaluation records for every arm, with no W&B secret dependency. Version 2026.12.20.2 supersedes the unstarted comparison.
+
 ## Final decision
 
 Pending the H100 comparison.

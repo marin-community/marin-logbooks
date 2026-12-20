@@ -54,6 +54,7 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
         RecipePatch(
             trainer=sections.Trainer(
                 project_name="marin-snowball-rl",
+                logger=("console", "records"),
                 rollout_buffer=sections.RolloutBuffer(max_in_flight=in_flight),
                 eval_num_prompts=None,
                 dump_eval_results=True,
