@@ -103,6 +103,99 @@ def _iter_safe_batches(pf: pq.ParquetFile, columns: list[str], batch_size: int =
             continue
 
 
+class JaccardDedupIndex:
+    """Exact Jaccard > threshold deduplicator backed by an inverted index over content_ids."""
+
+    def __init__(self, threshold: float = 0.50) -> None:
+        self._threshold = threshold
+        self._sizes: list[int] = []
+        self._posting: dict[str, list[int]] = collections.defaultdict(list)
+
+    def __len__(self) -> int:
+        return len(self._sizes)
+
+    def has_near_duplicate(self, cset: frozenset[str]) -> bool:
+        n = len(cset)
+        if n == 0 or not self._sizes:
+            return False
+        overlap: dict[int, int] = {}
+        posting = self._posting
+        for cid in cset:
+            ids = posting.get(cid)
+            if not ids:
+                continue
+            for idx in ids:
+                overlap[idx] = overlap.get(idx, 0) + 1
+        thresh = self._threshold
+        sizes = self._sizes
+        for idx, inter in overlap.items():
+            union = n + sizes[idx] - inter
+            if union > 0 and (inter / union) > thresh:
+                return True
+        return False
+
+    def add(self, cset: frozenset[str]) -> None:
+        idx = len(self._sizes)
+        self._sizes.append(len(cset))
+        posting = self._posting
+        for cid in cset:
+            posting[cid].append(idx)
+
+
+def _load_prior_dedup_state(
+    prior_prefix: str,
+    task_idx: int,
+) -> tuple[
+    set[str],
+    set[tuple[int, str, str]],
+    dict[str, JaccardDedupIndex],
+    collections.Counter[str],
+    int,
+]:
+    """Load exact IDs, root keys, content_id sets, and cross-file use counts from prior prod build for this replica."""
+    prior_ids: set[str] = set()
+    prior_roots: set[tuple[int, str, str]] = set()
+    prior_jaccard: dict[str, JaccardDedupIndex] = {l: JaccardDedupIndex(0.50) for l in LANGS}
+    prior_cross_uses: collections.Counter[str] = collections.Counter()
+    loaded_rows = 0
+
+    p_fs, p_base = filesystem_for(prior_prefix.rstrip("/"))
+    part_prefix = f"part-{task_idx:04d}-"
+    for bucket, _, _ in BUCKETS:
+        bdir = f"{p_base}/data/{bucket}"
+        try:
+            entries = sorted([e for e in p_fs.ls(bdir, detail=False) if e.endswith(".parquet")])
+        except FileNotFoundError:
+            continue
+        for ep in entries:
+            fname = ep.rsplit("/", 1)[-1]
+            if not fname.startswith(part_prefix):
+                continue
+            with p_fs.open(ep, "rb") as fh:
+                tbl = pq.read_table(
+                    fh,
+                    columns=["id", "language", "root_repo_id", "root_file_path", "included_files_json"],
+                )
+            cols = tbl.to_pydict()
+            for i in range(tbl.num_rows):
+                cid = str(cols["id"][i])
+                lang = str(cols["language"][i])
+                rid = int(cols["root_repo_id"][i])
+                rfp = str(cols["root_file_path"][i])
+                prior_ids.add(cid)
+                prior_roots.add((rid, rfp, lang))
+                files_meta = json.loads(cols["included_files_json"][i])
+                cids = frozenset(str(fm["content_id"]) for fm in files_meta if fm.get("content_id"))
+                if lang in prior_jaccard and cids:
+                    prior_jaccard[lang].add(cids)
+                for fm in files_meta:
+                    if fm.get("is_cross_repo") and fm.get("content_id"):
+                        prior_cross_uses[str(fm["content_id"])] += 1
+                loaded_rows += 1
+
+    return prior_ids, prior_roots, prior_jaccard, prior_cross_uses, loaded_rows
+
+
 def _detect_repo_languages(files: list[dict[str, Any]]) -> set[str]:
     found: set[str] = set()
     for f in files:
@@ -138,6 +231,22 @@ def main() -> None:
     parser.add_argument("--max-cross-file-uses", type=int, default=25)
     parser.add_argument("--flush-every", type=int, default=150)
     parser.add_argument("--max-shards-per-replica", type=int, default=0, help="0 = all assigned shards")
+    parser.add_argument("--max-root-files-per-repo", type=int, default=2)
+    parser.add_argument(
+        "--lang-bucket-targets-json",
+        default="",
+        help='Optional JSON mapping "Lang:bucket" -> exact token target per replica',
+    )
+    parser.add_argument(
+        "--dedup-against-prefix",
+        default="",
+        help="Optional prior prod_v1 prefix to deduplicate against (exact ID, root key, and Jaccard > 0.50)",
+    )
+    parser.add_argument(
+        "--seed-cross-file-uses-from-prior",
+        action="store_true",
+        help="Seed cross_file_uses counter from prior build so hot files respect combined repetition cap",
+    )
     args = parser.parse_args()
 
     t0 = time.time()
@@ -185,12 +294,25 @@ def main() -> None:
     provider = CompositeRepoProvider(hot_repos)
 
     # 3. Compute per-(language, bucket) token quotas for this replica
-    #    50% 64k-128k, 50% 128k-256k
     quotas: dict[tuple[str, str], int] = {}
-    for lang in LANGS:
-        lang_tok = int(args.target_tokens_per_replica * LANG_SHARES[lang])
-        quotas[(lang, "64k-128k")] = lang_tok // 2
-        quotas[(lang, "128k-256k")] = lang_tok - (lang_tok // 2)
+    if args.lang_bucket_targets_json:
+        raw_targets = json.loads(args.lang_bucket_targets_json)
+        for lang in LANGS:
+            for b, _, _ in BUCKETS:
+                quotas[(lang, b)] = int(raw_targets.get(f"{lang}:{b}", 0))
+        effective_target_tokens = sum(quotas.values())
+    else:
+        for lang in LANGS:
+            lang_tok = int(args.target_tokens_per_replica * LANG_SHARES[lang])
+            quotas[(lang, "64k-128k")] = lang_tok // 2
+            quotas[(lang, "128k-256k")] = lang_tok - (lang_tok // 2)
+        effective_target_tokens = args.target_tokens_per_replica
+
+    print(
+        f"[task {task_idx}] Effective target={effective_target_tokens:,} tok, quotas="
+        + json.dumps({f"{l}:{b}": q for (l, b), q in quotas.items() if q > 0}),
+        flush=True,
+    )
 
     emitted_tokens: dict[tuple[str, str], int] = {k: 0 for k in quotas}
     emitted_counts: dict[tuple[str, str], int] = {k: 0 for k in quotas}
@@ -232,11 +354,31 @@ def main() -> None:
         my_shards = my_shards[: args.max_shards_per_replica]
 
     # Dedup & repetition tracking per language
-    seen_csets: dict[str, collections.deque[frozenset[str]]] = {
-        l: collections.deque(maxlen=600) for l in LANGS
-    }
-    cross_file_uses: dict[str, int] = collections.Counter()
+    prior_context_ids: set[str] = set()
+    prior_root_keys: set[tuple[int, str, str]] = set()
+    seen_jaccard: dict[str, JaccardDedupIndex] = {l: JaccardDedupIndex(0.50) for l in LANGS}
+    prior_jaccard: dict[str, JaccardDedupIndex] = {l: JaccardDedupIndex(0.50) for l in LANGS}
+    cross_file_uses: collections.Counter[str] = collections.Counter()
+    prior_contexts_loaded = 0
+
+    if args.dedup_against_prefix:
+        (
+            prior_context_ids,
+            prior_root_keys,
+            prior_jaccard,
+            prior_cross_uses,
+            prior_contexts_loaded,
+        ) = _load_prior_dedup_state(args.dedup_against_prefix, task_idx)
+        if args.seed_cross_file_uses_from_prior:
+            cross_file_uses.update(prior_cross_uses)
+        print(
+            f"[task {task_idx}] Loaded {prior_contexts_loaded} prior contexts from {args.dedup_against_prefix} "
+            f"(seeded_cross_files={len(cross_file_uses)}, elapsed={time.time() - t0:.1f}s)",
+            flush=True,
+        )
+
     dedup_rejected = 0
+    dedup_rejected_vs_prior = 0
     shards_scanned = 0
     repos_scanned = 0
     sum_depth = 0
@@ -247,7 +389,7 @@ def main() -> None:
 
     # 5. Stream sequentially through assigned Stack v3 shards
     for shard_idx, shard_path in my_shards:
-        if _total_emitted_tokens() >= args.target_tokens_per_replica:
+        if _total_emitted_tokens() >= effective_target_tokens:
             break
         shards_scanned += 1
         with raw_fs.open(shard_path, "rb") as fh:
@@ -255,7 +397,7 @@ def main() -> None:
             for batch in _iter_safe_batches(
                 pf, ["repo_id", "repo_path", "commit_id", "github_metadata", "files"], batch_size=64
             ):
-                if _total_emitted_tokens() >= args.target_tokens_per_replica:
+                if _total_emitted_tokens() >= effective_target_tokens:
                     break
                 for row in batch.to_pylist():
                     repos_scanned += 1
@@ -274,14 +416,17 @@ def main() -> None:
                             continue
                         provider.set_current(parsed)
 
-                        # Pick up to 2 largest non-trivial root files in this repo for high repo diversity
+                        # Pick up to max_root_files_per_repo largest non-trivial root files for high repo diversity
                         cand_files = sorted(
                             parsed.files_by_path.keys(),
                             key=lambda fp: parsed.files_by_path[fp].est_tokens,
                             reverse=True,
-                        )[:2]
+                        )[: args.max_root_files_per_repo]
 
                         for f_idx, root_fp in enumerate(cand_files):
+                            if (parsed.repo_id, root_fp, lang) in prior_root_keys:
+                                dedup_rejected_vs_prior += 1
+                                continue
                             unfilled = [
                                 (b, lo, hi)
                                 for b, lo, hi in BUCKETS
@@ -304,25 +449,25 @@ def main() -> None:
                             )
                             if ctx is None or ctx.num_repos < 2:
                                 continue
+                            if ctx.context_id in prior_context_ids:
+                                dedup_rejected_vs_prior += 1
+                                continue
                             b = ctx.length_bucket
                             if b not in ("64k-128k", "128k-256k"):
                                 continue
                             if emitted_tokens[(lang, b)] >= quotas[(lang, b)]:
                                 continue
 
-                            # Context-level dedup (Jaccard > 0.50 against recent contexts of same language)
+                            # Exact Jaccard > 0.50 dedup against ALL prior build contexts + all emitted top-up contexts
                             cset = frozenset(ctx.content_ids)
-                            is_dup = False
-                            for prev in seen_csets[lang]:
-                                inter = len(cset & prev)
-                                if inter > 0 and (inter / len(cset | prev)) > 0.50:
-                                    is_dup = True
-                                    break
-                            if is_dup:
+                            if prior_jaccard[lang].has_near_duplicate(cset):
+                                dedup_rejected_vs_prior += 1
+                                continue
+                            if seen_jaccard[lang].has_near_duplicate(cset):
                                 dedup_rejected += 1
                                 continue
 
-                            seen_csets[lang].append(cset)
+                            seen_jaccard[lang].add(cset)
                             for fm in ctx.included_files:
                                 license_counts[fm["license"]] += 1
                                 if fm["is_cross_repo"]:
@@ -360,13 +505,13 @@ def main() -> None:
                             if len(buffers[b]) >= args.flush_every:
                                 _flush_bucket(b)
 
-        if shards_scanned % 10 == 0 or _total_emitted_tokens() >= args.target_tokens_per_replica:
+        if shards_scanned % 10 == 0 or _total_emitted_tokens() >= effective_target_tokens:
             tot_c = sum(emitted_counts.values())
             tot_t = _total_emitted_tokens()
             print(
                 f"[task {task_idx}] shards={shards_scanned}/{len(my_shards)}, "
-                f"emitted={tot_c} ({tot_t / 1e6:.1f}M/{args.target_tokens_per_replica / 1e6:.1f}M tok), "
-                f"dedup_rej={dedup_rejected}, elapsed={time.time() - t0:.1f}s",
+                f"emitted={tot_c} ({tot_t / 1e6:.1f}M/{effective_target_tokens / 1e6:.1f}M tok), "
+                f"dedup_rej={dedup_rejected}, dedup_prior={dedup_rejected_vs_prior}, elapsed={time.time() - t0:.1f}s",
                 flush=True,
             )
 
@@ -383,6 +528,8 @@ def main() -> None:
         "total_contexts": tot_c,
         "total_tokens": _total_emitted_tokens(),
         "dedup_rejected": dedup_rejected,
+        "dedup_rejected_vs_prior": dedup_rejected_vs_prior,
+        "prior_contexts_loaded": prior_contexts_loaded,
         "unique_cross_files_used": len(cross_file_uses),
         "max_single_cross_file_uses": max(cross_file_uses.values()) if cross_file_uses else 0,
         "sum_depth": sum_depth,
