@@ -8,29 +8,26 @@ import json
 import logging
 from pathlib import Path
 
-import pyarrow.parquet as pq
 from evalrecords.records import EvaluationSelection
 from fray.types import JobTags
-from huggingface_hub import HfFileSystem, hf_hub_download
+from huggingface_hub import hf_hub_download
 from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.hardware import Platform
 from marin.evaluation.model_config import load_model_config
 from rigging.filesystem.s3_compat import configure_coreweave_s3
+from taskcompendium.evaluation.corpus import EvaluationCorpus
 
-from experiments.evaluation.benchmarks.lean import (
-    GOEDEL_EVAL_OVERLAP,
-    GOEDEL_REPO,
-    GOEDEL_REVISION,
-    PROOFNET_LEFT_OUT,
-)
-from experiments.evaluation.curated import load_evaluations
+from experiments.evaluation.benchmarks.lean import PROOFNET_LEFT_OUT
+from experiments.evaluation.curated import corpus_steps, load_evaluations, resolve_selection
 from experiments.evaluation.launch import LaunchSpec, prepare_evaluation_batch, run_evaluation_group
+from experiments.post_training.task_curation.campaign import CampaignRuntime
 from experiments.post_training.task_curation.datasets.lean.proofs import PROOFNET_VERIFIED_REVISION
 
 DEFAULT_RECORDS_PREFIX = "s3://marin-rno2a/marin/experiments/lean-snowball/evals"
 
 
-def _source_rows_for_benchmark(benchmark: str) -> list[str]:
+def _source_rows_for_selection(selection: EvaluationSelection) -> list[str]:
+    benchmark = selection.benchmark
     if benchmark in ("minif2f", "minif2f-compiler"):
         return [f"Test.lean:{i}" for i in range(244)]
     if benchmark in ("proofnet-verified", "proofnet-verified-compiler"):
@@ -52,19 +49,13 @@ def _source_rows_for_benchmark(benchmark: str) -> list[str]:
             raise ValueError(f"Expected 365 kept ProofNet-Verified rows, got {len(rows)}")
         return rows
     if benchmark == "goedel-train-r2-compiler":
-        fs = HfFileSystem()
+        resolved = resolve_selection(selection, None)
         rows = []
-        for filename in ("iter1/train.parquet", "iter2/train.parquet"):
-            path = f"datasets/{GOEDEL_REPO}@{GOEDEL_REVISION}/{filename}"
-            with fs.open(path, "rb") as handle:
-                table = pq.read_table(handle, columns=["segment", "key"])
-            segments = table["segment"].to_pylist()
-            keys = table["key"].to_pylist()
-            for row_idx, (segment, key) in enumerate(zip(segments, keys, strict=True)):
-                if segment == 0 and key not in GOEDEL_EVAL_OVERLAP:
-                    rows.append(f"{filename}:{row_idx}")
+        for step in corpus_steps(resolved, CampaignRuntime()):
+            corpus = EvaluationCorpus(step.lower().output_path)
+            rows.extend(row.source_row for row in corpus.rows())
         if not rows:
-            raise ValueError("Expected non-empty Goedel-Prover-V3 segment-0 rows")
+            raise ValueError("Expected non-empty published Goedel-Prover-V3 corpus")
         return rows
     raise ValueError(f"Sharding is not defined for benchmark {benchmark!r}")
 
@@ -76,7 +67,7 @@ def _shard_selections(
         return selections
     expanded: list[EvaluationSelection] = []
     for selection in selections:
-        all_rows = _source_rows_for_benchmark(selection.benchmark)
+        all_rows = _source_rows_for_selection(selection)
         for shard_idx in range(shards_per_benchmark):
             shard_rows = tuple(row for idx, row in enumerate(all_rows) if idx % shards_per_benchmark == shard_idx)
             expanded.append(
