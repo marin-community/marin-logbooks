@@ -149,7 +149,7 @@ async def episode(tree: Path, arm: Arm, agent: Model, user: Model) -> dict:
     messages: list[dict] = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": opening}]
     chat: list[dict[str, str]] = [{"user": opening}]
     grades = []
-    questions = 0
+    questions: int = 0
     previous_patch = None
     stop = "turn_limit"
     for _ in range(MAX_TURNS):
