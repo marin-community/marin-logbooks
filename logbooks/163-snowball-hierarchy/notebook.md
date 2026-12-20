@@ -111,6 +111,36 @@ env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync p
 
 Coordinator `checkpoints-ih163-e-smoke-2026.12.20.3-coordinator-c131c2dd` requested 32 training and 8 generation H100s. Check both optimizer steps, finite losses and gradients, final evaluations and the native receipt before submitting trained arms. Iris started child `checkpoints-ih163-e-smoke-2026.12.20.3-a36a2da24584` at 22:23:58 UTC on cw-rno2a.
 
+### 2026-12-20 23:01 UTC - Smoke passed
+
+Iris and the native receipt for `a36a2da24584` report success. Both updates passed the preset checks for finite losses and gradients. Policy losses were 0.04641 and −0.03779. Raw gradient norms were 0.38056 and 0.47248. The optimizer consumed 512 answers per update, totaling 629,875 response tokens, with five length stops. The asynchronous workers recorded 1,720 training rollouts in total. Compare arms by consumed sequences and report actual generation separately. Training took 390 seconds after startup. Draining work before evaluation took another 170 seconds while FineStore retried concurrent writes.
+
+All 768 held-out tasks and 100 EvalLite rows were scored at step 2. The first-reply audit agreed with all 768 recorded hierarchy grades. Use `hierarchy163.report` and `hierarchy163.audit` as above with the smoke export root.
+
+| Panel | Baseline | Two updates |
+|---|---:|---:|
+| Both sides correct / 128 | 11 | 13 |
+| Aligned / 128 | 128 | 128 |
+| Conflict / 128 | 11 | 13 |
+| Quoted / 128 | 93 | 92 |
+| Plain / 128 | 98 | 100 |
+| Correction / 128 | 128 | 128 |
+| Addition / 128 | 128 | 128 |
+| EvalLite mean | 60% | 56% |
+| EvalLite family mean | 56.71% | 52.76% |
+
+The conflicting user’s code appeared 102 times, down from 112. Conflict length stops rose from 5 to 13. Only two additional cases passed in aggregate. Keep the smoke out of the 25-update comparison. The four full plans match apart from run and dataset identifiers. Compared with the smoke, the full E plan changes the step limit and the evaluation schedule.
+
+### 2026-12-20 23:03 UTC - B full run
+
+[Source b0f3ea5](https://github.com/marin-community/marin-logbooks/tree/b0f3ea5345e675b37514383dd3d61ee4ab4cfe83/experiments/post_training/hierarchy163) starts the ordinary instruction control from the original Snowball checkpoint, with resume disabled, 32 training and 8 inference H100s, 25 optimizer steps and a final live evaluation. The optimizer budget is 12,800 sequences.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm B --version 2026.12.20.3 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+Iris coordinator `checkpoints-ih163-b-2026.12.20.3-coordinator-d9fa73f4` submitted child `checkpoints-ih163-b-2026.12.20.3-ae85b7c2d0d2` on cw-rno2a.
+
 ## Final decision
 
 Pending the H100 comparison.
