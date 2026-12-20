@@ -50,6 +50,16 @@ Iris accepted coordinator `/dlwh/checkpoints-ih163-a-2026.12.20.1-coordinator-8b
 
 The A coordinator failed in fetch-secrets on cw-us-east-02a before starting a GPU job. The checkpoint manifest and EvalLite panel are available. Use console and native evaluation records for every arm, with no W&B secret dependency. Version 2026.12.20.2 supersedes the unstarted comparison.
 
+### 2026-12-20 22:03 UTC - Eight-H100 baseline
+
+Version 2026.12.20.2 stopped locally because the submitter required WANDB_API_KEY even for records-only logging. No job was created. [Source 01a3b5b](https://github.com/marin-community/marin-logbooks/commit/01a3b5bd9ec69d10fad93b68f21d4eb2dd38b609) requests that credential only for W&B and forwards the artifact prefix.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX=s3://marin-us-east-02a/marin uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm A --version 2026.12.20.3 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+Iris coordinator `/dlwh/checkpoints-ih163-a-2026.12.20.3-coordinator-b6b572ce` submitted child `/dlwh/checkpoints-ih163-a-2026.12.20.3-coordinator-b6b572ce/checkpoints-ih163-a-2026.12.20.3-a5edf2bc5462` at 22:02:25 UTC on cw-us-east-02a. The child started setup. Read the native records under `s3://marin-us-east-02a/marin/checkpoints/ih163/a/2026.12.20.3/exports/run-records` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih163%2Fa%2F2026.12.20.3%2Fexports%2Frun-records), requires access).
+
 ## Final decision
 
 Pending the H100 comparison.
