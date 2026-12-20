@@ -125,6 +125,21 @@ status: active
   `structure_queries/closure_size` at 1M asks for a reachable component count with an integer answer.
   Both are short, terminated and mechanically derived.
 
+### 2026-12-19 ~21:20 UTC — advisory lint review, fixes applied
+
+- Question: does an independent review of this open-source diff find anything the tests miss?
+- Command: `./infra/pre-commit.py --review --calling-agent=codex`.
+- Result: about seventy advisory findings, mostly small. Substantive ones fixed: per-family
+  `SUBFAMILIES` was a second registry that could disagree with `SUBFAMILY_WEIGHTS` (now derived);
+  metric names duplicated the keys of the metric-to-unit table (now derived); the tokenizer name
+  was duplicated in two modules (now one constant); eval corpus metadata and loaders were two
+  registries (now one `EvalCorpus.loader`); storage paths were string-concatenated (now
+  `prefix_join`); worker state was a module dict with three type suppressions (now a dataclass).
+  Also deleted unused helpers, and corrected docstrings that contradicted their code.
+- Declined: converting the derivation records from JSON-ready dicts to dataclasses. They are the
+  serialized manifest, and a second representation would be a translation layer with no consumer.
+- Evidence: commit `fad4ecb0fd` in the Marin branch, 38 tests still green.
+
 ## Final decision
 
 - Selected approach: procedural generation, five families, no LLM in the loop, mechanical answers,
