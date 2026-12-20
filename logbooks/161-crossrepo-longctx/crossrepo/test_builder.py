@@ -182,3 +182,134 @@ def test_go_crossrepo_topological() -> None:
     order = [f["file_path"] for f in ctx.included_files]
     assert order == ["log/logger.go", "cmd/main.go"]
     assert "Repository: oss/kit@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" in ctx.text
+
+
+def test_rust_and_jsts_crossrepo_and_repetition_cap() -> None:
+    rust_rows = [
+        {
+            "repo_id": 100,
+            "repo_path": "acme/rs_app",
+            "commit_id": "1" * 40,
+            "files": [
+                {
+                    "file_path": "src/main.rs",
+                    "content_id": "r1",
+                    "license_type": "no_license",
+                    "detected_licenses": [],
+                    "is_vendor": False,
+                    "content": "mod cfg;\nuse my_serde::Deserialize;\nfn main() {}\n",
+                },
+                {
+                    "file_path": "src/cfg.rs",
+                    "content_id": "r2",
+                    "license_type": "no_license",
+                    "detected_licenses": [],
+                    "is_vendor": False,
+                    "content": "pub struct Cfg {}\n",
+                },
+            ],
+        },
+        {
+            "repo_id": 101,
+            "repo_path": "oss/my-serde",
+            "commit_id": "2" * 40,
+            "files": [
+                {
+                    "file_path": "Cargo.toml",
+                    "content_id": "r3",
+                    "license_type": "permissive",
+                    "detected_licenses": ["MIT"],
+                    "is_vendor": False,
+                    "content": '[package]\nname = "my-serde"\n',
+                },
+                {
+                    "file_path": "src/lib.rs",
+                    "content_id": "r4",
+                    "license_type": "permissive",
+                    "detected_licenses": ["MIT"],
+                    "is_vendor": False,
+                    "content": "pub trait Deserialize {}\n",
+                },
+            ],
+        },
+    ]
+    r_prov = InMemoryRepoProvider(rust_rows, "Rust")
+    r_ctx = build_dependency_context(
+        root_repo_id=100,
+        root_file_path="src/main.rs",
+        language="Rust",
+        pkg_to_repo={"my_serde": 101},
+        provider=r_prov,
+    )
+    assert r_ctx is not None
+    assert r_ctx.num_repos == 2
+    r_order = [f["file_path"] for f in r_ctx.included_files]
+    assert r_order.index("src/lib.rs") < r_order.index("src/main.rs")
+    assert r_order.index("src/cfg.rs") < r_order.index("src/main.rs")
+
+    # Test repetition cap: if r4 already hit max_cross_file_uses=1, it is skipped
+    r_ctx_capped = build_dependency_context(
+        root_repo_id=100,
+        root_file_path="src/main.rs",
+        language="Rust",
+        pkg_to_repo={"my_serde": 101},
+        provider=r_prov,
+        cross_file_use_counts={"r4": 1},
+        max_cross_file_uses=1,
+    )
+    assert r_ctx_capped is not None
+    assert r_ctx_capped.num_repos == 1
+
+    js_rows = [
+        {
+            "repo_id": 200,
+            "repo_path": "acme/web",
+            "commit_id": "3" * 40,
+            "files": [
+                {
+                    "file_path": "src/app.ts",
+                    "content_id": "j1",
+                    "license_type": "no_license",
+                    "detected_licenses": [],
+                    "is_vendor": False,
+                    "content": "import { Button } from '@acme/ui';\nimport { fmt } from './fmt';\nexport const x = fmt(Button);\n",
+                },
+                {
+                    "file_path": "src/fmt.ts",
+                    "content_id": "j2",
+                    "license_type": "no_license",
+                    "detected_licenses": [],
+                    "is_vendor": False,
+                    "content": "export const fmt = (v: any) => String(v);\n",
+                },
+            ],
+        },
+        {
+            "repo_id": 201,
+            "repo_path": "acme/ui",
+            "commit_id": "4" * 40,
+            "files": [
+                {
+                    "file_path": "src/index.ts",
+                    "content_id": "j3",
+                    "license_type": "permissive",
+                    "detected_licenses": ["Apache-2.0"],
+                    "is_vendor": False,
+                    "content": "export const Button = () => '<button/>';\n",
+                },
+            ],
+        },
+    ]
+    j_prov = InMemoryRepoProvider(js_rows, "JS/TS")
+    j_ctx = build_dependency_context(
+        root_repo_id=200,
+        root_file_path="src/app.ts",
+        language="JS/TS",
+        pkg_to_repo={"@acme/ui": 201},
+        provider=j_prov,
+    )
+    assert j_ctx is not None
+    assert j_ctx.num_repos == 2
+    j_order = [f["file_path"] for f in j_ctx.included_files]
+    assert j_order.index("src/index.ts") < j_order.index("src/app.ts")
+    assert j_order.index("src/fmt.ts") < j_order.index("src/app.ts")

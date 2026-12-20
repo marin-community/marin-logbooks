@@ -1,9 +1,9 @@
-"""Cross-repository dependency-linked code context builder for Python and Go.
+"""Cross-repository dependency-linked code context builder for Python, Go, Rust, and JS/TS.
 
-Resolves intra-repo and cross-repo dependencies recursively at the AST / symbol level,
-enforces strict per-file permissive license filtering, pins every source repo by
-``commit_id``, and orders files topologically (definitions before uses) across repos
-in Stack v3 header style.
+Resolves intra-repo and cross-repo dependencies recursively at the AST / syntax level,
+enforces configurable license filtering (``stack_v3_pretraining`` or ``permissive_only``),
+pins every source repo by ``commit_id``, caps cross-repo file repetition, and orders files
+topologically (definitions before uses) across repos in Stack v3 header style.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from __future__ import annotations
 import collections
 import dataclasses
 import heapq
+import os
 import re
 from pathlib import PurePosixPath
 from typing import Any, Protocol
@@ -19,18 +20,25 @@ from crossrepo.licenses import LicensePolicy, classify_file_license
 from crossrepo.parsers import (
     PYTHON_STDLIB,
     GoFileInfo,
+    JsTsFileInfo,
     PythonImport,
+    RustFileInfo,
     estimate_tokens,
     is_go_stdlib,
+    parse_cargo_toml,
     parse_go_file,
     parse_go_mod,
+    parse_jsts_file,
     parse_python_file,
+    parse_rust_file,
     resolve_python_relative_module,
 )
 
 REPOSITORY_HEADER = "Repository:"
 FILE_HEADER = "File:"
 SERIALIZATION_FORMAT = "crossrepo_topological_defs_before_uses_v1"
+
+JSTS_EXTS: tuple[str, ...] = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
 
 LENGTH_BUCKETS: tuple[tuple[str, int, int], ...] = (
     ("32k-64k", 32_768, 65_536),
@@ -67,7 +75,7 @@ class ParsedRepo:
     repo_id: int
     repo_path: str
     commit_id: str
-    language: str  # "Python" or "Go"
+    language: str  # "Python", "Go", "Rust", or "JS/TS"
     files_by_path: dict[str, PermissiveFile]
     # Python-specific indices
     py_mod_to_file: dict[str, str] = dataclasses.field(default_factory=dict)
@@ -79,12 +87,31 @@ class ParsedRepo:
     go_dir_to_files: dict[str, list[str]] = dataclasses.field(default_factory=dict)
     go_file_symbols: dict[str, frozenset[str]] = dataclasses.field(default_factory=dict)
     go_file_info: dict[str, GoFileInfo] = dataclasses.field(default_factory=dict)
+    # Rust-specific indices
+    rust_crate_names: tuple[str, ...] = ()
+    rust_entry_files: tuple[str, ...] = ()
+    rust_file_info: dict[str, RustFileInfo] = dataclasses.field(default_factory=dict)
+    # JS/TS-specific indices
+    jsts_entry_files: tuple[str, ...] = ()
+    jsts_file_info: dict[str, JsTsFileInfo] = dataclasses.field(default_factory=dict)
 
 
 class RepoProvider(Protocol):
-    """Protocol for fetching parsed permissive repos by repo_id."""
+    """Protocol for fetching parsed repos by (repo_id, language)."""
 
     def get_repo(self, repo_id: int, language: str) -> ParsedRepo | None: ...
+
+
+def _matches_language_ext(file_path: str, language: str) -> bool:
+    if language == "Python":
+        return file_path.endswith(".py")
+    if language == "Go":
+        return file_path.endswith(".go") and not file_path.endswith("_test.go")
+    if language == "Rust":
+        return file_path.endswith(".rs")
+    if language == "JS/TS":
+        return file_path.endswith(JSTS_EXTS) and "node_modules/" not in file_path
+    return False
 
 
 def build_parsed_repo(
@@ -100,15 +127,14 @@ def build_parsed_repo(
     if not commit_id:
         return None
 
-    # Deduplicate (file_path, content_id)
     seen: dict[tuple[str, str], dict[str, Any]] = {}
     for f in raw_row.get("files") or []:
         seen.setdefault((f.get("file_path") or "", f.get("content_id") or ""), f)
     dedup_files = list(seen.values())
 
-    ext = ".py" if language == "Python" else ".go"
     files_by_path: dict[str, PermissiveFile] = {}
     go_mod_path = ""
+    rust_crates: list[str] = []
 
     if language == "Go":
         for f in dedup_files:
@@ -121,12 +147,17 @@ def build_parsed_repo(
                         break
         if not go_mod_path and repo_path and "/" in repo_path:
             go_mod_path = f"github.com/{repo_path}"
+    elif language == "Rust":
+        for f in dedup_files:
+            fp = f.get("file_path") or ""
+            if PurePosixPath(fp).name == "Cargo.toml":
+                cinfo = parse_cargo_toml(f.get("content") or "")
+                if cinfo.crate_name:
+                    rust_crates.append(cinfo.crate_name)
 
     for f in dedup_files:
         fp = f.get("file_path") or ""
-        if not fp.endswith(ext) or bool(f.get("is_vendor")):
-            continue
-        if language == "Go" and fp.endswith("_test.go"):
+        if bool(f.get("is_vendor")) or not _matches_language_ext(fp, language):
             continue
         allowed, lic_label = classify_file_license(f, policy=license_policy)
         if not allowed:
@@ -134,6 +165,11 @@ def build_parsed_repo(
         content = f.get("content") or ""
         if not content.strip():
             continue
+        # Skip minified JS/TS bundles in context assembly
+        if language == "JS/TS" and len(content) > 4096:
+            n_lines = content.count("\n") + 1
+            if (len(content) / n_lines) > 400:
+                continue
         files_by_path[fp] = PermissiveFile(
             repo_id=repo_id,
             repo_path=repo_path,
@@ -155,6 +191,7 @@ def build_parsed_repo(
         language=language,
         files_by_path=files_by_path,
         go_module_path=go_mod_path,
+        rust_crate_names=tuple(dict.fromkeys(rust_crates)),
     )
 
     if language == "Python":
@@ -174,7 +211,7 @@ def build_parsed_repo(
             for s in syms:
                 sym_to_files[s].append(fp)
         parsed.py_symbol_to_files = dict(sym_to_files)
-    else:
+    elif language == "Go":
         dir_to_files: dict[str, list[str]] = collections.defaultdict(list)
         for fp, pf in sorted(files_by_path.items()):
             d = str(PurePosixPath(fp).parent)
@@ -184,6 +221,26 @@ def build_parsed_repo(
             parsed.go_file_info[fp] = ginfo
             parsed.go_file_symbols[fp] = frozenset(ginfo.exported_symbols)
         parsed.go_dir_to_files = dict(dir_to_files)
+    elif language == "Rust":
+        entries: list[str] = []
+        for fp, pf in sorted(files_by_path.items()):
+            parsed.rust_file_info[fp] = parse_rust_file(pf.content)
+            if fp.endswith("src/lib.rs") or fp == "lib.rs" or fp.endswith("/lib.rs"):
+                entries.append(fp)
+        if not entries:
+            entries = sorted(files_by_path.keys(), key=lambda p: (p.count("/"), p))[:4]
+        parsed.rust_entry_files = tuple(entries[:4])
+    elif language == "JS/TS":
+        entries = []
+        for fp, pf in sorted(files_by_path.items()):
+            parsed.jsts_file_info[fp] = parse_jsts_file(pf.content)
+            name = PurePosixPath(fp).name
+            if name in ("index.ts", "index.js", "index.tsx", "index.mjs", "mod.ts"):
+                entries.append(fp)
+        entries.sort(key=lambda p: (p.count("/"), p))
+        if not entries:
+            entries = sorted(files_by_path.keys(), key=lambda p: (p.count("/"), p))[:4]
+        parsed.jsts_entry_files = tuple(entries[:4])
 
     return parsed
 
@@ -205,12 +262,8 @@ def topological_order_defs_before_uses(
     depths: dict[tuple[int, str], int],
     node_sort_key: dict[tuple[int, str], tuple[str, str]],
 ) -> list[tuple[int, str]]:
-    """Order ``nodes`` so definitions precede their uses (Kahn's algorithm with deterministic cycle breaking).
-
-    An edge ``u -> v`` in ``uses_edges`` means ``u`` imports ``v``, so ``v`` must come before ``u``.
-    """
+    """Order ``nodes`` so definitions precede their uses (Kahn's algorithm with deterministic cycle breaking)."""
     node_set = set(nodes)
-    # Transposed graph: def_node -> set of dependent user nodes
     dependents: dict[tuple[int, str], set[tuple[int, str]]] = {n: set() for n in nodes}
     in_degree: dict[tuple[int, str], int] = {n: 0 for n in nodes}
 
@@ -223,7 +276,6 @@ def topological_order_defs_before_uses(
                     dependents[v].add(u)
                     in_degree[u] += 1
 
-    # Min-heap: deeper dependency definitions first (-depth), then deterministic (repo_path, file_path)
     ready: list[tuple[int, str, str, tuple[int, str]]] = []
     for n in nodes:
         if in_degree[n] == 0:
@@ -247,7 +299,6 @@ def topological_order_defs_before_uses(
                     heapq.heappush(ready, (-depths.get(user, 0), rp, fp, user))
 
         if len(ordered) < len(nodes):
-            # Cycle breaker: pick remaining node with smallest in_degree, deepest depth, deterministic path
             remaining = [n for n in nodes if n not in emitted]
             best = min(
                 remaining,
@@ -278,7 +329,6 @@ def _python_resolve_neighbors(
     pkg_to_repo: dict[str, int],
     provider: RepoProvider,
 ) -> list[tuple[int, str]]:
-    """Resolve Python AST imports from ``cur_file`` to target ``(repo_id, file_path)`` nodes."""
     cached_imports = cur_repo.py_file_imports.get(cur_file.file_path)
     if cached_imports is None:
         cached_imports = parse_python_file(cur_file.content, extract_symbols=False).imports
@@ -312,7 +362,6 @@ def _python_resolve_neighbors(
         if top in PYTHON_STDLIB:
             continue
 
-        # 1. Try same-repo resolution first
         matched_local = False
         if imp.module in cur_repo.py_mod_to_file:
             _add(cur_repo.repo_id, cur_repo.py_mod_to_file[imp.module])
@@ -325,7 +374,6 @@ def _python_resolve_neighbors(
         if matched_local:
             continue
 
-        # 2. Try cross-repo resolution via Stack v3 global package index
         target_rid = pkg_to_repo.get(top)
         if target_rid is None or target_rid == cur_repo.repo_id:
             continue
@@ -358,7 +406,6 @@ def _go_resolve_neighbors(
     pkg_to_repo: dict[str, int],
     provider: RepoProvider,
 ) -> list[tuple[int, str]]:
-    """Resolve Go imports and qualified exported symbols to target ``(repo_id, file_path)`` nodes."""
     ginfo = cur_repo.go_file_info.get(cur_file.file_path)
     if ginfo is None:
         ginfo = parse_go_file(cur_file.content, extract_symbols=True)
@@ -395,7 +442,6 @@ def _go_resolve_neighbors(
         ident = ident.replace("-", "_")
         wanted = refs_by_ident.get(ident, set())
 
-        # 1. Same-repo resolution
         mod = cur_repo.go_module_path
         if mod and (imp == mod or imp.startswith(mod + "/")):
             sub = "" if imp == mod else imp[len(mod) + 1 :]
@@ -403,7 +449,6 @@ def _go_resolve_neighbors(
                 _add(cur_repo.repo_id, fp)
             continue
 
-        # 2. Cross-repo resolution via longest-prefix match on go.mod module index
         res = _resolve_go_module_prefix(imp, pkg_to_repo)
         if res is None:
             continue
@@ -419,6 +464,111 @@ def _go_resolve_neighbors(
             picked = _select_go_dir_files(target_repo, "", wanted)
         for fp in picked:
             _add(target_rid, fp)
+
+    return targets
+
+
+def _rust_resolve_neighbors(
+    cur_repo: ParsedRepo,
+    cur_file: PermissiveFile,
+    pkg_to_repo: dict[str, int],
+    provider: RepoProvider,
+) -> list[tuple[int, str]]:
+    rinfo = cur_repo.rust_file_info.get(cur_file.file_path)
+    if rinfo is None:
+        rinfo = parse_rust_file(cur_file.content)
+        cur_repo.rust_file_info[cur_file.file_path] = rinfo
+
+    targets: list[tuple[int, str]] = []
+    seen: set[tuple[int, str]] = set()
+
+    def _add(rid: int, fp: str) -> None:
+        key = (rid, fp)
+        if key not in seen and key != (cur_repo.repo_id, cur_file.file_path):
+            seen.add(key)
+            targets.append(key)
+
+    parent = str(PurePosixPath(cur_file.file_path).parent)
+    parent = "" if parent == "." else parent
+    for lref in rinfo.local_refs:
+        if lref.startswith("mod:"):
+            mname = lref[4:]
+            for cand in (
+                f"{parent}/{mname}.rs" if parent else f"{mname}.rs",
+                f"{parent}/{mname}/mod.rs" if parent else f"{mname}/mod.rs",
+            ):
+                if cand in cur_repo.files_by_path:
+                    _add(cur_repo.repo_id, cand)
+                    break
+        elif lref == "crate":
+            for ep in cur_repo.rust_entry_files[:2]:
+                _add(cur_repo.repo_id, ep)
+
+    local_crates = set(cur_repo.rust_crate_names)
+    for crate in rinfo.external_crates:
+        if crate in local_crates:
+            for ep in cur_repo.rust_entry_files[:2]:
+                _add(cur_repo.repo_id, ep)
+            continue
+        target_rid = pkg_to_repo.get(crate)
+        if target_rid is None or target_rid == cur_repo.repo_id:
+            continue
+        target_repo = provider.get_repo(target_rid, "Rust")
+        if target_repo is None:
+            continue
+        for ep in target_repo.rust_entry_files[:2]:
+            _add(target_rid, ep)
+
+    return targets
+
+
+def _resolve_js_relative_path(cur_file: str, rel_spec: str, files_by_path: dict[str, PermissiveFile]) -> str | None:
+    cur_dir = PurePosixPath(cur_file).parent
+    base = str(PurePosixPath(os.path.normpath(str(cur_dir / rel_spec)))).lstrip("./")
+    if base in files_by_path:
+        return base
+    for ext in JSTS_EXTS:
+        if base + ext in files_by_path:
+            return base + ext
+        if f"{base}/index{ext}" in files_by_path:
+            return f"{base}/index{ext}"
+    return None
+
+
+def _jsts_resolve_neighbors(
+    cur_repo: ParsedRepo,
+    cur_file: PermissiveFile,
+    pkg_to_repo: dict[str, int],
+    provider: RepoProvider,
+) -> list[tuple[int, str]]:
+    jinfo = cur_repo.jsts_file_info.get(cur_file.file_path)
+    if jinfo is None:
+        jinfo = parse_jsts_file(cur_file.content)
+        cur_repo.jsts_file_info[cur_file.file_path] = jinfo
+
+    targets: list[tuple[int, str]] = []
+    seen: set[tuple[int, str]] = set()
+
+    def _add(rid: int, fp: str) -> None:
+        key = (rid, fp)
+        if key not in seen and key != (cur_repo.repo_id, cur_file.file_path):
+            seen.add(key)
+            targets.append(key)
+
+    for rel in jinfo.relative_imports:
+        target = _resolve_js_relative_path(cur_file.file_path, rel, cur_repo.files_by_path)
+        if target:
+            _add(cur_repo.repo_id, target)
+
+    for pkg in jinfo.package_imports:
+        target_rid = pkg_to_repo.get(pkg)
+        if target_rid is None or target_rid == cur_repo.repo_id:
+            continue
+        target_repo = provider.get_repo(target_rid, "JS/TS")
+        if target_repo is None:
+            continue
+        for ep in target_repo.jsts_entry_files[:2]:
+            _add(target_rid, ep)
 
     return targets
 
@@ -455,6 +605,8 @@ def build_dependency_context(
     max_tokens: int = 262_144,
     max_depth: int = 12,
     max_files: int = 400,
+    cross_file_use_counts: dict[str, int] | None = None,
+    max_cross_file_uses: int | None = None,
 ) -> BuiltContext | None:
     """Recursively resolve dependencies from ``(root_repo_id, root_file_path)`` and emit a topologically ordered context."""
     root_repo = provider.get_repo(root_repo_id, language)
@@ -486,8 +638,14 @@ def build_dependency_context(
 
         if language == "Python":
             neighbors = _python_resolve_neighbors(cur_repo, cur_pf, pkg_to_repo, provider)
-        else:
+        elif language == "Go":
             neighbors = _go_resolve_neighbors(cur_repo, cur_pf, pkg_to_repo, provider)
+        elif language == "Rust":
+            neighbors = _rust_resolve_neighbors(cur_repo, cur_pf, pkg_to_repo, provider)
+        elif language == "JS/TS":
+            neighbors = _jsts_resolve_neighbors(cur_repo, cur_pf, pkg_to_repo, provider)
+        else:
+            neighbors = []
 
         for n_rid, n_fp in neighbors:
             n_key = (n_rid, n_fp)
@@ -498,6 +656,14 @@ def build_dependency_context(
             if n_repo is None or n_fp not in n_repo.files_by_path:
                 continue
             n_pf = n_repo.files_by_path[n_fp]
+            # Enforce optional cross-repo file repetition cap to prevent oversampling popular library files
+            if (
+                n_rid != root_repo_id
+                and cross_file_use_counts is not None
+                and max_cross_file_uses is not None
+                and cross_file_use_counts.get(n_pf.content_id, 0) >= max_cross_file_uses
+            ):
+                continue
             if total_tokens + n_pf.est_tokens > max_tokens:
                 continue
             included[n_key] = n_pf
@@ -540,7 +706,7 @@ def build_dependency_context(
         )
 
     return BuiltContext(
-        context_id=f"{language.lower()}:{root_repo_id}:{root_repo.commit_id[:12]}:{root_file_path}",
+        context_id=f"{language.lower().replace('/', '_')}:{root_repo_id}:{root_repo.commit_id[:12]}:{root_file_path}",
         language=language,
         root_repo_id=root_repo_id,
         root_repo_path=root_repo.repo_path,
