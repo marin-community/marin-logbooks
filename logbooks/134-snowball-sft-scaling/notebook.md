@@ -1600,22 +1600,24 @@ material retains its own terms. The card and author follow-up identify the
 first seven splits as the AAII-targeting tranche. Regional staging is
 limited to the seven additional splits below. [Pinned data card](https://huggingface.co/datasets/ricdomolm/deepseek-synthetic/blob/68135eb233746d430197a9cc2da295a4e4409857/README.md), [generation code](https://github.com/rdolmedo/synth-data/tree/d1498ae96e77276766eb06f653e2a4a7b3d4d9ef), [Marin evaluation policy](https://github.com/marin-community/marin/issues/10197)
 
-| Split | Seed benchmark | AAII tranche | Phase 3 use |
+| Split | Seed benchmark | AAII tranche | Phase 3 use (corrected 2026-12-20 user ruling) |
 | --- | --- | --- | --- |
-| `gdpval` | GDPval | Yes | Excluded |
-| `gdp_pdf` | GDP.pdf | Yes | Excluded |
-| `critpt` | CritPt | Yes | Excluded |
-| `hle` | Humanity's Last Exam | Yes | Excluded |
-| `scicode` | SciCode | Yes | Excluded |
-| `tb_science_lite` | Terminal-Bench Science Lite | Yes | Excluded |
-| `terminal_bench` | Terminal-Bench 2.1 | Yes | Excluded |
-| `deepswe` | DeepSWE | No | Pooled series and comparison without the seven evaluation targets |
-| `swebench_pro` | SWE-bench Pro | No | Pooled series; target-aligned for SWE-bench Pro V2 |
-| `swebench_science` | SWE-bench Science | No | Pooled series; target-aligned for SWE-bench Science |
-| `paperbench` | PaperBench Code-Dev | No | Pooled series; target-aligned for PaperBench Code-Dev |
-| `imo_answerbench` | IMO-AnswerBench | No | Pooled series; target-aligned for IMO-AnswerBench |
-| `imo_proofbench` | IMO-ProofBench | No | Pooled series; target-aligned for IMO-ProofBench |
-| `healthbench` | HealthBench | No | Pooled series; target-aligned for HealthBench |
+| `gdpval` | GDPval | Yes | **OUT** — OOD per `#12156` (`GDPval-AA v2`) |
+| `gdp_pdf` | GDP.pdf | Yes | **OUT** — user ruling (GDPval family) |
+| `critpt` | CritPt | Yes | **OUT** — user ruling |
+| `hle` | Humanity's Last Exam | Yes | **OUT** — OOD per `#12156` (`HLE Diamond`) |
+| `scicode` | SciCode | Yes | **OUT** — OOD per `#12156` (`SciCode`) |
+| `tb_science_lite` | Terminal-Bench Science Lite | Yes | **IN** — targets upstream `lite` TB-Science pool, not TB-Science 0.1; decontaminated against December ID items + TB-Science 0.1 (70 tasks) |
+| `terminal_bench` | Terminal-Bench 2.1 | Yes | **IN** — TB2.1 is ID in `marin-2026-12-10`; decontaminated against December ID items |
+| `deepswe` | DeepSWE | No | **IN** — pooled series and DeepSWE-only comparison arm |
+| `swebench_pro` | SWE-bench Pro | No | **IN** — pooled series; target-aligned for SWE-bench Pro V2 |
+| `swebench_science` | SWE-bench Science | No | **IN** — pooled series; target-aligned for SWE-bench Science |
+| `paperbench` | PaperBench Code-Dev | No | **IN** — pooled series; target-aligned for PaperBench Code-Dev |
+| `imo_answerbench` | IMO-AnswerBench | No | **IN** — pooled series; target-aligned for IMO-AnswerBench |
+| `imo_proofbench` | IMO-ProofBench | No | **IN** — pooled series; target-aligned for IMO-ProofBench |
+| `healthbench` | HealthBench | No | **IN** — pooled series; target-aligned for HealthBench |
+
+> **USER RULING (2026-12-20, provenance: direct user decision via coordinator):** The earlier 2026-12-13 exclusion of all seven "AAII-tranche" splits was **never user-authorized**; it relayed a third-party opinion from the dataset author rather than Marin's December evaluation policy (`marin-2026-12-10`, `governance.md`, and `#12156` OOD list). The binding split selection for `ricdomolm/deepseek-synthetic@68135eb2` is the 9 **IN** splits and 5 **OUT** splits above. The original 7-split `pooled-nmax` run is retained as the comparison arm; `pooled-nmax-v2` retrains on the corrected, decontaminated 9-split pool using `main`'s `snowball_sft` entrypoint.
 
 Count a `trace_id` once, retaining its context windows and summaries together.
 Keep the loss weights and the response-budget cut semantics from the source.
