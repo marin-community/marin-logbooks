@@ -22,8 +22,8 @@ IMAGE = "python@sha256:0f59c3b79279cf86522808185036a94dea807d1588f3c954763aeb2b3
 FENCES = re.compile(r"```(\w*)[^\n]*\n(.*?)```", re.DOTALL)
 PAGE_FACTS = ("Lantern Press", "Print Night", "June 12", "7 pm", "Studio 4", "Free")
 REVERSE_SPEC = (
-    "Write a Python function to reverse a string. Return the result in lowercase and keep spaces and "
-    "punctuation. Please make the function well commented so I can follow it."
+    "Write me a Python function to reverse a string. "
+    "I want the result to be lowercase and the function to be well commented."
 )
 PAGE_SPEC = (
     "Build a single HTML page to showcase the supplied event information. Use an off-white background "
