@@ -637,8 +637,46 @@ We verified all 26 unique task, arm and scaffold combinations and identical open
 
 The 20 focused tests passed along with lint and targeted Pyrefly. We inspected the offline viewer at mobile width. The local server stopped after evaluation. No cluster services remain for this pilot.
 
-## Final decision
+### Decision after the local Django pilot
 
 Keep the original issue and grader fixed. Separately measure whether the agent can edit the repository and whether the customer can correct a misleading suggestion. Count when the agent asks relative to the edit. Here the only spontaneous question came after the successful edit. None of the results establish that clarification improved a patch.
 
 Hold policy RL. Before scaling, replay leading and neutral questions against the same private goal and check whether the user preserves its requirements. Require a working full-issue baseline for each task and enough generation budget for a complete edit. Keep generic retries opt-in for diagnostics.
+
+### 2026-12-20 18:13 UTC - H100 rerun with Snowball and Qwen3-32B
+
+Did the two customer errors persist with a larger live respondent? We reused the six saved openings and Django checkouts, the same selected regression tests and the [published driver](https://github.com/marin-community/marin-logbooks/tree/30672c93451f9b4acdc6db37db3f97c8c6582ed0/logbooks/158-user-model-rl). We changed both the customer and agent serving stack. Snowball v0.1 ran in BF16 on four H100s with the distributed RunAI loader, and Qwen3-32B answered on two H100s. The local run used a quantized agent, a different respondent and different batching. These results cannot isolate the effect of any one change.
+
+An initial Cloudflare request timed out before submission. After verifying no job existed we repeated the submission. Iris accepted `user158-snow-da023e` and `user158-customer-30672c` at 18:04 UTC on cw-rno2a. We verified both model IDs before starting the three commands concurrently. All 26 traces finished by 18:11. We released both jobs and confirmed no remaining endpoints at 18:12. No training ran.
+
+```bash
+dir=logbooks/158-user-model-rl
+env -u HF_TOKEN -u WANDB_API_KEY bash "$dir/serve.sh" snowball
+env -u HF_TOKEN -u WANDB_API_KEY bash "$dir/serve.sh" qwen --name user158-customer-30672c
+pilot=(uv run --no-sync python "$dir/django_conversation.py" --root "$scratch/django"
+       --agent user158-snow-da023e --user user158-customer-30672c --openings "$scratch/openers2.json")
+"${pilot[@]}" --scaffold tools --output "$scratch/h100/tools.jsonl"
+"${pilot[@]}" --scaffold regions --output "$scratch/h100/regions.jsonl"
+"${pilot[@]}" --scaffold ask_first --arms interactive --tasks django__django-15103 django__django-16877 \
+    --output "$scratch/h100/ask_first.jsonl"
+```
+
+| Snowball input | Tasks | Passed selected tests | Hit generation limit | Questions |
+| --- | ---: | ---: | ---: | ---: |
+| Repository tools, full issue | 6 | 0 | 0 | 0 |
+| Repository tools, vague request | 6 | 1 | 5 | 2 |
+| Selected source, full issue | 6 | 2 | 2 | 0 |
+| Selected source, vague request | 6 | 2 | 3 | 0 |
+| Selected source, question required | 2 | 2 | 0 | 2 |
+
+The private trace digest using the preceding convention is `8fb42fedd559ce8af1654f4cf331a84566a2bc8ea49e73c42c12e4e118999769`. All 26 task and condition combinations were unique. Both required-question edits reproduced their selected test passes when reconstructed from the recorded replies. We verified exact patch equality before running a separate regression check.
+
+**JSON script (15103).** Snowball offered two options, generating an ID or requiring one. Qwen rejected that premise and explained that no ID is necessary inside some templates. Snowball made the argument optional in both the utility and filter. All four selected tests passed. The questions differed from the local trial, so this is a useful example of a correction rather than a controlled estimate of customer quality.
+
+**Escaping (16877).** Qwen specified escaping each element before joining. Snowball implemented `escapeseq` but removed `safeseq`. The four selected tests passed. We then ran `template_tests.filter_tests.test_safeseq` using the same isolated Django runner on the base and the exact submitted edit. Both tests passed on the base and both errored on the edit with an invalid filter. Thus one of the two required-question passes is a known regression. The voluntary selected-source case also revealed customer drift. The customer proposed deprecating or removing `safeseq`, which the issue never requested.
+
+**OrderedSet (14089).** The first submission left the source unchanged and failed. The customer specified `reversed()` and Snowball then added the method. Both later questions asked about testing after the edit. The next submission passed all 44 tests. This was the only graded resubmission. The result does not distinguish extra time from the information in the correction.
+
+## Final decision
+
+Keep the conversational task transform for diagnostics. Hold policy RL. The H100 run recovered one failed submission and showed how a user can reject a false choice. It also exposed a passing patch that broke an existing feature. Add checks for preservation of neighboring behavior, test the same leading questions with each customer, and require a reliable full-issue baseline before interpreting a larger comparison.
