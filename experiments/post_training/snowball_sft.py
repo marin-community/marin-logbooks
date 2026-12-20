@@ -367,6 +367,26 @@ PHASE1_N10000_REPRO_LR435_SPEC = replace(
 PHASE1_N10000_REPRO_LR435 = SFTPreset(
     "phase1-n10000-repro-lr435", PHASE1_N10000_REPRO_LR435_SPEC, PACKED_SNOWBALL_RESOURCES
 )
+# Phase 3 pooled-nmax-v2 (2026-12-20 user ruling): corrected 9-split decontaminated pool
+# (7 existing non-AAI splits + terminal_bench + tb_science_lite = 127,217 rows, 4.732B tokens,
+# 112,788 traces -> ceil(112788/200) = 564 steps), 10-05 Snowball base, Exp1 MuonH bf16 recipe.
+_PHASE3_POOLED_NMAX_V2_DATA = ArtifactStep.adopt(
+    "documents/snowball/phase3-pooled-nmax-v2",
+    "2026.12.20.1",
+    "s3://marin-rno2a/marin/experiments/sftscale134/phase3-v2/manifest",
+    kind=Artifact,
+    read_only=True,
+)
+PHASE3_POOLED_NMAX_V2_SPEC = replace(
+    PHASE1_N10000_REPRO_BF16_SPEC,
+    name="checkpoints/snowball/phase3-pooled-nmax-v2",
+    version="2026.12.20.1",
+    prepared_data=PreparedData(_PHASE3_POOLED_NMAX_V2_DATA, "data.json", SFT_MIX_TOKENIZER),
+    num_train_steps=564,
+)
+PHASE3_POOLED_NMAX_V2 = SFTPreset(
+    "phase3-pooled-nmax-v2", PHASE3_POOLED_NMAX_V2_SPEC, PACKED_SNOWBALL_RESOURCES
+)
 SNOWBALL_SFT = (
     OPENTHOUGHTS_32K_4NODE,
     MIXTURE_262K_32NODE,
@@ -379,6 +399,7 @@ SNOWBALL_SFT = (
     PHASE1_N10000_REPRO_BF16_6STEP,
     PHASE1_N10000_REPRO_BF16,
     PHASE1_N10000_REPRO_LR435,
+    PHASE3_POOLED_NMAX_V2,
 )
 
 
