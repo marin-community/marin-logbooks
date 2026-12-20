@@ -56,6 +56,7 @@ MAX_SUBMISSIONS = 4
 class Scaffold(StrEnum):
     TOOLS = "tools"
     REGIONS = "regions"
+    ASK_FIRST = "ask_first"
 
 
 def tool(name: str, description: str, **fields: str) -> dict:
@@ -186,9 +187,16 @@ async def episode(
     opening = issue if arm == Arm.FULL else opening or await customer(user, GISTS[tree.name], [], "", OPEN)
     if not opening:
         raise ValueError(f"Missing opener for {tree.name}")
-    selected = regions(tree.name, ws.source) if scaffold == Scaffold.REGIONS else []
+    selected = regions(tree.name, ws.source) if scaffold != Scaffold.TOOLS else []
     system = editor_prompt(selected) if selected else SYSTEM
-    if selected and arm == Arm.INTERACTIVE:
+    if scaffold == Scaffold.ASK_FIRST:
+        if arm != Arm.INTERACTIVE:
+            raise ValueError("Ask-first needs an interactive customer")
+        system += (
+            "\nFor your first response, ask the user one short question to clarify the desired behavior or interface. "
+            "Return only the question, no code. After the answer, provide the replacement blocks."
+        )
+    elif selected and arm == Arm.INTERACTIVE:
         system += "\nIf something important is unclear, you can ask the user a short question before editing."
     messages: list[dict] = [{"role": "system", "content": system}, {"role": "user", "content": opening}]
     chat: list[dict[str, str]] = [{"user": opening}]
@@ -200,6 +208,8 @@ async def episode(
         tools = [*TOOLS, ASK] if arm == Arm.INTERACTIVE and questions < ASK_LIMIT else TOOLS
         try:
             options: dict = {"temperature": 0}
+            if scaffold == Scaffold.ASK_FIRST and not questions:
+                options["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
             if not selected:
                 options["tools"] = tools
             turn = await agent(ModelRequest(tuple(messages), options))
@@ -210,6 +220,14 @@ async def episode(
             stop = "truncated"
             break
         messages.append(turn.message)
+        if (
+            scaffold == Scaffold.ASK_FIRST
+            and not questions
+            and (not turn.text.rstrip().endswith("?") or "```" in turn.text)
+        ):
+            chat.append({"unsubmitted": turn.text})
+            stop = "missing_question"
+            break
         calls = turn.message.get("tool_calls", [])
         if calls:
             for call in calls:
