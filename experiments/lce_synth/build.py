@@ -4,8 +4,9 @@
 """Shard builder: deterministic seeds in, verified samples and a manifest out.
 
 One shard is one ``(family, length bucket)`` cell. Every sample's seed is derived
-from the shard key and its index, so a rerun reproduces the same data on any
-machine, and every sample carries the full spec-level manifest it was built from.
+from the shard key and its index, so a rerun reproduces the same text and answer
+on any machine. The sample id hashes the plan manifest alone; run metadata such as
+the timestamp is added afterwards, so ids are stable across reruns.
 """
 
 from __future__ import annotations
@@ -70,12 +71,16 @@ class ShardResult:
 
 
 def generator_git_sha() -> str:
-    """The commit of the tree the job bundled; ``unknown`` for a bare checkout."""
+    """The commit of the tree the job bundled; ``unknown`` for a bare checkout.
+
+    An Iris task workspace is a bundle without git metadata, so ``git rev-parse``
+    exits non-zero there; a host without git raises ``FileNotFoundError``.
+    """
     try:
         return subprocess.run(
             ["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10, check=True
         ).stdout.strip()
-    except FileNotFoundError:
+    except (FileNotFoundError, subprocess.CalledProcessError):
         return "unknown"
 
 
@@ -179,6 +184,7 @@ def _row(
     generated_at: str,
 ) -> dict[str, Any]:
     manifest = plan.manifest()
+    identifier = sample_id(manifest)
     manifest.update(
         {
             "actual_tokens": actual_tokens,
@@ -192,7 +198,7 @@ def _row(
         }
     )
     return {
-        "id": sample_id(manifest),
+        "id": identifier,
         "family": plan.family,
         "subfamily": plan.subfamily,
         "split": plan.split,

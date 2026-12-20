@@ -140,6 +140,28 @@ status: active
   serialized manifest, and a second representation would be a translation layer with no consumer.
 - Evidence: commit `fad4ecb0fd` in the Marin branch, 38 tests still green.
 
+### 2026-12-19 ~21:15 UTC — final smoke on the reviewed code
+
+- Question: do the smoke numbers still hold after two review passes changed RNG consumption, the
+  distractor pools and the derived-at-revision derivation?
+- Command: `/benfeuer/lcsynth-smoke5` (same 25-shard spec, output
+  `s3://marin-us-east-02a/marin/experiments/lcsynth/smoke-2026.12.19c/`), summary printed by
+  `/benfeuer/lcsynth-report3`.
+- Result: 5,005 samples, 534,031,217 tokens, 0 decon hits, 0 duplicate rejects, all shards inside the
+  ±7% length tolerance. `state_tracking` answers became 1 / 11 / 12 (p50/p90/max) after the
+  derived-at-revision fix; the other families are unchanged.
+- One job (`/benfeuer/lcsynth-smoke4`) failed because I applied a review finding too literally:
+  narrowing `generator_git_sha`'s except to `FileNotFoundError` broke in an Iris workspace, which is a
+  bundle without git metadata, so `git rev-parse` exits 128. The correct handler catches both.
+- Decision and next action: open the Marin draft PR and the #162 milestone comment.
+
+### 2026-12-19 ~21:25 UTC — PR and issue comment
+
+- Marin draft PR: https://github.com/marin-community/marin/pull/13710 (`agent-generated`, draft).
+- Milestone comment on #162: https://github.com/marin-community/marin-logbooks/issues/162#issuecomment-7878898442
+- The lce-mix-natural lane was told the output path, the frozen decon prefix, the untested family
+  weights, and the AA-LCR document-indexing correction.
+
 ## Final decision
 
 - Selected approach: procedural generation, five families, no LLM in the loop, mechanical answers,
