@@ -952,6 +952,22 @@ Compare U directly to T using matched records at steps 13 and 25. Report the fin
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm U --version 2026.12.21.5 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison'
 ```
 
+### 2026-12-21 18:09 UTC - P05 midpoint
+
+**Similar pair counts hid different errors.** At update 13, P05 passed 63 pairs and P10 passed 65. P05 gained 22 and lost 24 relative to P10. P05 had four more plain successes overall, yet plain failures cost it 15 of the 63 otherwise successful pairs. P10 lost just two of its 65 pairs to plain failures. Quoted prompts accounted for the remaining two and three losses respectively. All 768 P05 grades matched the independent first-answer audit of attempt `a47e096f760f`.
+
+| Metric out of 128 | P05 at 13 | P10 at 13 | G10 at 13 | T at 13 | B at 25 | C at 25 | P05 minus P10 in points [95% interval] |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Matched pairs | 63 | 65 | 9 | 29 | 57 | 127 | −1.6 [−11.7, 8.6] |
+| All five | 46 | 60 | 5 | 16 | 40 | 22 | −10.9 [−19.5, −2.3] |
+| Plain | 100 | 96 | 97 | 120 | 98 | 91 | +3.1 [0, 7.0] |
+| Quote | 120 | 120 | 119 | 78 | 126 | 48 | 0 [−5.5, 5.5] |
+| Valid correction | 128 | 128 | 128 | 128 | 128 | 76 | 0 [0, 0] |
+
+P05 passed all aligned and arithmetic prompts. Every failed conflict followed the user. All 28 plain failures were on claim/policy records, including 11 length stops. P05 passed 18 claim/policy pairs and only three of those passed all five. P10 passed two claim/policy pairs and neither passed all five. On the other three field types combined, P05 passed 43 all-five records and P10 passed 60. To reproduce, join the five conditions by record ID using `report.paired`, restrict to successful pairs and count the failed conditions. Use the same paired bootstrap as T. Against B at 25, P05 gained 4.7 points on pairs [−7.0, 15.6] and 4.7 on all five [−6.3, 15.6]. Wait for the final evaluation before selecting a dose.
+
+Through update 15, all losses and gradients were finite with 512 replies consumed per update and 1,037,426 response tokens total. Average reward was 91.0%, 94.1% and 93.3% across the three five-update windows. Including prefetch, conflict accuracy was 21/180, 25/128 and 25/140 across those windows. Four more complete groups brought the second window to 19.5% from the provisional 22.3%. Recount after the run finishes.
+
 ## Final decision
 
 Pending P05, P25 and the uniform control U.
