@@ -16,8 +16,9 @@ steps=${keep##*,}
 : "${MARIN_PREFIX:?Set the regional artifact prefix}"
 recipe=$(uv run --no-sync python "$here/recipe.py")
 args=(--length "$length" --rate "$rate" --mode "$mode" --waves "$waves" --variant "$variant" --keep-steps "$keep" --steps "$steps" --name "$name" --depth 24 --seed "$seed" --recipe "$recipe" --version dev)
+args+=(--transport "${11:-original}")
 if [[ "${10:-}" != --submit ]]; then
-  PYTHONPATH="$PWD" uv run --no-sync python "$here/fast.py" "${args[@]}"
+  PYTHONPATH="$PWD:$PWD/lib/levanter/src" uv run --no-sync python "$here/fast.py" "${args[@]}"
   exit
 fi
 uv run --no-sync iris --cluster=marin job run --no-wait --enable-extra-resources \

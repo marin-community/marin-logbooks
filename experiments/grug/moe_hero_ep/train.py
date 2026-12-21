@@ -655,7 +655,9 @@ def _to_dropless_local(
     mesh: the local backend raises when the mesh expert axis is larger than one.
     """
     expert_mlp = model.stacked_blocks.stacked.mlp.expert_mlp
-    dropless = dataclasses.replace(expert_mlp, implementation=implementation, expert_chunks=1, shadow_experts=None)
+    dropless = dataclasses.replace(
+        expert_mlp, implementation=implementation, expert_chunks=1, shadow_experts=None, overflow_rounds=None
+    )
     return eqx.tree_at(lambda m: m.stacked_blocks.stacked.mlp.expert_mlp, model, dropless)
 
 
@@ -1931,6 +1933,21 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                             num_layers=config.model.num_layers,
                         )
                         levanter.tracker.log(drop_metrics, step=step)
+                        if run_id.startswith("mdp-"):
+                            if (
+                                config.model.capacity_factor is None or config.model.overflow_rounds is not None
+                            ) and drop_metrics[MOE_DROPPED_ASSIGNMENTS_METRIC]:
+                                raise RuntimeError(f"Dropped valid assignments on step {current_step}")
+                            if jax.process_index() == 0 and (current_step <= 128 or current_step % 128 == 0):
+                                logger.info(
+                                    "MDP step=%d sec=%.6f peak=%d loss=%.6f drops=%d rounds=%d",
+                                    current_step,
+                                    duration,
+                                    jax.local_devices()[0].memory_stats()["peak_bytes_in_use"],
+                                    float(metrics["train/loss"]),
+                                    drop_metrics[MOE_DROPPED_ASSIGNMENTS_METRIC],
+                                    int(metrics.get("train/router/overflow_rounds_max", 0)),
+                                )
 
                     if watch_stats is not None:
                         levanter.tracker.log(watch_stats, step=step)

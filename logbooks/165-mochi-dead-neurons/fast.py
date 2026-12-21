@@ -13,6 +13,7 @@ import click
 import draccus
 import jmp
 from fray.cluster import ResourceConfig
+from levanter.grug.grug_moe import OverflowRounds, ShadowExperts
 from marin.experiment.cli import build_options
 
 from experiments.grug.moe_hero_ep.hero_recipe import (
@@ -64,6 +65,7 @@ def build(
     mode,
     waves,
     keep_steps,
+    transport,
     gpus=4,
     latent=256,
     batch=8,
@@ -87,9 +89,21 @@ def build(
             num_expert_waves=waves,
             half_bias_layers=3 if variant == "bias" else 0,
             shallow_loss_steps=256 if variant == "aux" else 0,
-            local_warmup_steps=256 if variant in ("local16", "both") else 0,
+            local_warmup_steps=256 if variant in ("local16", "both", "adamh16") else 0,
             unit_gain_layers=3 if variant in ("gain", "both") else 0,
         )
+        if transport not in ("original", "fixed"):
+            model = replace(
+                model,
+                moe_implementation="ragged_all_to_all",
+                capacity_factor=None if transport == "pooled" else 1.15,
+                pooled_transport_capacity_factor=None,
+                num_expert_waves=1,
+                shadow_experts=ShadowExperts(count=6, rows_per_token=1) if transport == "shadow" else None,
+                overflow_rounds=OverflowRounds(rows_per_token=2) if transport in ("rounds", "shadow") else None,
+            )
+        if transport != "original":
+            assert model.report_capacity_overflow
         if variant in set(NeuronTreatment):
             model = replace(model, neuron_treatment=NeuronTreatment(variant))
         if variant == "capacity":
@@ -99,6 +113,8 @@ def build(
         )
         if variant in ("muon", "adam", "adamh"):
             optimizer = replace(optimizer, bank_optimizer=BankOptimizer("relative_" + variant))
+        if variant == "adamh16":
+            optimizer = replace(optimizer, bank_optimizer=BankOptimizer.RELATIVE_ADAMH)
         if variant == "ns10":
             optimizer = replace(optimizer, backend_steps=10)
         if variant == "per":
@@ -127,7 +143,12 @@ def build(
             source = f"{os.environ['MARIN_PREFIX']}/users/marin/grug/ml5-base-s{seed}-1221/dev/checkpoints/step-5120"
             trainer = replace(trainer, load_checkpoint=True, load_checkpoint_path=[*t.load_checkpoint_path, source])
         outer = replace(
-            c.trainer, trainer=trainer, offload_opt_state=False, expert_axis_size=gpus, master_param_mode=master
+            c.trainer,
+            trainer=trainer,
+            save_checkpoints=transport == "original",
+            offload_opt_state=False,
+            expert_axis_size=gpus,
+            master_param_mode=master,
         )
         assert (
             outer.expert_axis_size == gpus
@@ -175,6 +196,7 @@ def build(
             "muon",
             "adam",
             "adamh",
+            "adamh16",
             "bias",
             "aux",
             "wide",
@@ -186,6 +208,9 @@ def build(
 @click.option("--mode", type=click.Choice(["device", "host"]), required=True)
 @click.option("--waves", type=int, required=True)
 @click.option("--keep-steps", required=True)
+@click.option(
+    "--transport", type=click.Choice(["original", "fixed", "capped", "pooled", "rounds", "shadow"]), default="original"
+)
 @build_options
 def main(**kwargs):
     return build(**kwargs)

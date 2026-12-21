@@ -433,3 +433,12 @@ The temporary window moved the rise earlier across thresholds. At N = 9 its pena
 AdamH had lower intact loss in both seeds. Its two-seed mean was slightly higher at N = 15 and 16. The increase from N = 18 to 24 was 0.00701 and 0.01491 under AdamH versus 0.05437 and 0.07284 under MuonH. Averaging the six per-layer gain RMS values in layers 18–23 from [measure.py](measure.py) at 5,120 gave 0.092 and 0.162 versus 1.086 and 1.163. The corresponding fractions above or at 0.3 were 9.2% and 15.7% versus 97.6% and 97.5%.
 
 **Next check.** Mute just the last six routed outputs with the preceding 18 active, then move a fixed-width mask across depth. This separates a weak tail from one that needs earlier routed features. Keep the unprojected relative updates out of quality comparisons because their step lengths grew with their bank norms.
+
+### 2026-12-21 — Choose a dropless transport for the replication
+
+Port the ragged transport and tests from Marin [#13408](https://github.com/marin-community/marin/pull/13408) and [#13563](https://github.com/marin-community/marin/pull/13563) onto the experiment revision without changing attention. Compare the old fixed pooled wave path with pooled ragged dispatch, two extra rows per token per overflow round, and the same rounds plus six shadow experts with one row per token. Use the original host master schedule and four GB200s per trial. The three ragged paths also get a half-bias trial. Compare step times after compilation, peak allocation on rank zero, and dropped assignments. Abort if any dropless step drops a valid assignment. Use the same transport across treatments and keep a paired capped control. Save no training checkpoints for this sweep.
+
+```bash
+# Set transport to fixed, pooled, rounds or shadow. Variant is base or bias.
+bash "$book/fast.sh" "$name" 0 4096 1 host 3 "$variant" 128 "$port" --submit "$transport"
+```
