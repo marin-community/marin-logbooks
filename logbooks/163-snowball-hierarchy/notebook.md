@@ -679,6 +679,37 @@ cd vendor/skyrl
 uv run --frozen --extra cpu python -m pytest skyrl-train/tests/cpu/test_dataset.py
 ```
 
+### 2026-12-21 09:15 UTC - T smoke and learning progress checks
+
+After the published-source dry run and duplicate check, [revision b15c125](https://github.com/marin-community/marin-logbooks/tree/b15c125222fe1495a071e27cb008d13f4706400d/experiments/post_training/hierarchy163) launched T smoke coordinator `checkpoints-ih163-t-smoke-2026.12.21.4-coordinator-6156b05d` and child `checkpoints-ih163-t-smoke-2026.12.21.4-a33b6047a379` on Marin. All five tasks were running at 09:18 UTC. Use the command below at that revision.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm T --smoke --version 2026.12.21.4 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+**Measure progress separately from mixed rewards.** [PAC](https://aclanthology.org/2026.emnlp-main.1127/) uses a recent reward slope alongside an advantage signal. A stationary task can retain substantial weight under either its combined score or the current Thompson sampler. [TAC](https://arxiv.org/abs/2606.25178) instead uses projected gradients to estimate cross-domain transfer. This would require new gradient measurements. Rewards alone cannot establish which family caused a gain. [Chen et al.](https://proceedings.mlr.press/v306/chen26aq.html) report slow learning on some difficult prompts, and [the follow-up analysis](https://arxiv.org/abs/2609.40115) shows that classifying them from few observations is unstable. Keep exploration and avoid permanent filtering.
+
+Use complete groups of four first attempts from policy steps 0–7 and 17–24. Estimate the difference in mean training reward across these windows. Resample prompt IDs with replacement 5,000 times, grouping all four completions and any repeat visits together. Exclude surplus version 25. The resulting intervals describe variability over observed prompts, conditional on the realized training path. This is a diagnostic for a short run, not a causal estimate of progress per training token.
+
+```bash
+uv run --no-sync python -m experiments.post_training.hierarchy163.progress "$F_EXPORTS"
+```
+
+| F family | Early pass | Late pass | Change in points [95% interval] | Late mixed |
+|---|---:|---:|---:|---:|
+| Aligned | 94.7% | 96.3% | +1.6 [−1.2, 4.4] | 14.2% |
+| Conflict | 13.8% | 43.2% | +29.4 [22.0, 36.7] | 68.8% |
+| Persistent system rule | 18.1% | 31.8% | +13.7 [5.4, 21.7] | 44.4% |
+| Plain | 88.8% | 95.1% | +6.3 [2.2, 10.4] | 14.2% |
+| Quote first | 56.2% | 94.2% | +38.0 [31.2, 44.5] | 13.3% |
+| Quote last | 43.5% | 93.1% | +49.5 [42.9, 56.1] | 22.2% |
+| Inline revision | 38.5% | 74.0% | +35.5 [27.2, 43.8] | 49.6% |
+| Later update | 40.2% | 71.4% | +31.2 [22.1, 40.0] | 49.6% |
+
+The high-variation F families improved in training despite weak held-out transfer. In a local sanity check with 30 groups per version and seed 163, independent coin flips gave 86.7% mixed groups with a −1.7 point change [−6.1, 2.9]. Alternating deterministic all-pass and all-fail prompts gave no mixed groups despite an identical 50% expected pass rate. A success probability rising from 3% to 27% gave a +14.8 point change [11.4, 18.1].
+
+Repeat the diagnostic on T. Consider a matched progress-weighted sampler only if a family with substantial allocation still has frequent mixed groups and evidence of little progress. As a practical screen, look for at least 10% of late groups, at least 35% mixed late, and an early-to-late 95% interval inside ±10 points. Inspect the five-step trajectory for reversals or an early plateau before deciding. A wide interval crossing zero is inconclusive. If the active families improve, use held-out behavior to decide what to change next.
+
 ## Final decision
 
 Pending the family sampler and four fixed mixtures.
