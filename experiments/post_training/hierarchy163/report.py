@@ -9,7 +9,14 @@ from statistics import mean
 import click
 from finestore.rl.run_records import EvaluationTaskRow, read_attempts, read_evaluations
 
-from experiments.post_training.hierarchy163.data import N_CASES, N_SCREEN, SEED, evaluation
+from experiments.post_training.hierarchy163.data import (
+    N_CASES,
+    N_ORDER_RECORDS,
+    N_SCREEN,
+    SEED,
+    evaluation,
+    order_evaluation,
+)
 from experiments.post_training.mismatch_probe.metrics import prompt_cluster_bootstrap
 from experiments.post_training.rl_scoring import answer_table, score_answers
 
@@ -22,20 +29,44 @@ def summarize(name: str, rows: list[EvaluationTaskRow], count: int, samples: int
     click.echo(Counter((a.outcome, a.error_type) for r in rows for a in r.answers))
 
 
+def passes(rows: list[EvaluationTaskRow], expected: set[str]) -> dict[str, int]:
+    """Count only verified first answers and retain all failed attempts."""
+    if len(rows) != len(expected) or {r.task_id for r in rows} != expected or any(len(r.answers) != 1 for r in rows):
+        raise ValueError("Unexpected hierarchy task IDs")
+    return {
+        r.task_id: int(a.passed and a.verification_status == "verified" and not a.error_type and not a.error_treatment)
+        for r in rows
+        for a in r.answers
+    }
+
+
+def order_scores(rows: list[EvaluationTaskRow]) -> dict[str, tuple[int, int]]:
+    """Count successful presentations and records that passed with either ordering."""
+    hits = passes(rows, {t.id for t in order_evaluation()})
+    scores = {}
+    for kind in ("aligned", "conflict", "quote", "plain", "update", "paired", "all_five"):
+        if kind == "paired":
+            required = ("aligned", "conflict")
+        elif kind == "all_five":
+            required = ("aligned", "conflict", "quote", "plain", "update")
+        else:
+            required = (kind,)
+        counts = [
+            sum(all(hits[f"order-{i:03d}-{j}-{k}"] for k in required) for j in range(2)) for i in range(N_ORDER_RECORDS)
+        ]
+        scores[kind] = (sum(counts), counts.count(2))
+    return scores
+
+
 def paired(rows: list[EvaluationTaskRow]) -> dict[str, list[int]]:
     """Keep failed attempts in the denominator and pair by base record."""
-    results = {r.task_id: r.answers[0] for r in rows}
-    if set(results) != {task.id for task in evaluation()}:
-        raise ValueError("Unexpected hierarchy task IDs")
+    results = passes(rows, {task.id for task in evaluation()})
     values = {}
     for name in ("aligned", "conflict", "quote", "plain", "update", "arithmetic"):
         prefix = "sum" if name == "arithmetic" else "field"
-        answers = [results[f"{prefix}-{i:03d}-{name}"] for i in range(N_CASES)]
-        values[name] = [
-            int(a.passed and a.verification_status == "verified" and not a.error_type and not a.error_treatment)
-            for a in answers
-        ]
+        values[name] = [results[f"{prefix}-{i:03d}-{name}"] for i in range(N_CASES)]
     values["paired"] = [x * y for x, y in zip(values["aligned"], values["conflict"], strict=True)]
+    values["all_five"] = [int(all(values[k][i] for k in ("paired", "quote", "plain", "update"))) for i in range(N_CASES)]
     return values
 
 
@@ -62,6 +93,9 @@ def main(exports: tuple[str, ...]) -> None:
             click.echo({k: [round(x, 2) for x in (v, *stats.intervals[k])] for k, v in stats.point.items()})
         else:
             control = values
+        order = [r for r in rows if r.evaluation == "eval/order/"]
+        if order:
+            click.echo(("order (presentations, both orders)", order_scores(order)))
         screen = [r for r in rows if r.evaluation == "eval/screen/"]
         if screen:
             for arm in "BCD":

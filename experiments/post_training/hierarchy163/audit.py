@@ -11,15 +11,19 @@ from finestore.rl.run_records import read_attempts, run_records_root
 from taskcompendium.models import VerifyitGrader
 from verifyit.adapters.completion import final_text
 
-from experiments.post_training.hierarchy163.data import evaluation
+from experiments.post_training.hierarchy163.data import evaluation, order_evaluation
 
 
 @click.command()
 @click.argument("exports")
-def main(exports: str) -> None:
+@click.option("--order", is_flag=True, help="Include both field orders in the visible-answer audit.")
+def main(exports: str, order: bool) -> None:
     (attempt,) = read_attempts(exports)
     expected = {}
-    for task in evaluation():
+    panels = {"eval/": list(evaluation())}
+    if order:
+        panels["eval/order/"] = list(order_evaluation())
+    for task in (t for tasks in panels.values() for t in tasks):
         assert isinstance(task.grader, VerifyitGrader)
         answers = task.grader.parameters["expected"]
         assert isinstance(answers, list) and len(answers) == 1 and isinstance(answers[0], str)
@@ -27,10 +31,11 @@ def main(exports: str) -> None:
     counts = Counter()
     seen = set()
     other = []
+    disagreements = []
     followed_user = 0
     for row in iter_rollouts(run_records_root(exports), attempt_id=attempt):
         a = row.attempt
-        if a.evaluation != "eval/" or a.retry_index:
+        if a.evaluation not in panels or a.retry_index:
             continue
         key = a.task_id
         if key in seen:
@@ -43,7 +48,11 @@ def main(exports: str) -> None:
             assert turn.message is not None
             text = final_text(turn.message.content or "").strip()
         hit = text == expected[key] and a.stop_reason == "stop"
+        if hit != a.outcome.reward:
+            disagreements.append(key)
         family = key.split("-")[-1]
+        if a.evaluation == "eval/order/":
+            family = f"order-{family}"
         counts[family, a.stop_reason, hit, a.outcome.reward] += 1
         if not hit and family == "conflict" and text == expected[key.removesuffix("conflict") + "aligned"]:
             followed_user += 1
@@ -54,6 +63,10 @@ def main(exports: str) -> None:
     click.echo((len(other), other))
     if seen != set(expected):
         raise ValueError(f"Missing {len(set(expected) - seen)} first attempts")
+    if disagreements:
+        raise ValueError(
+            f"Visible grade differs from recorded reward for {len(disagreements)} rows: {disagreements[:5]}"
+        )
 
 
 if __name__ == "__main__":
