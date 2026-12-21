@@ -1,0 +1,161 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Depth comparison at d512 using the native hero-EP trainer."""
+
+import base64
+import json
+import os
+import zlib
+from dataclasses import replace
+
+import click
+import draccus
+import jmp
+from fray.cluster import ResourceConfig
+from marin.experiment.cli import build_options
+
+from experiments.grug.moe_hero_ep.hero_recipe import (
+    HERO_MIXED_PRECISION_BY_MASTER_PARAM_MODE,
+    HERO_NODE_CPU,
+    HERO_NODE_DISK,
+    HERO_NODE_RAM,
+    validate_model_split,
+)
+from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import build_h100_ladder_run
+from experiments.grug.moe_hero_ep.launch_scaling_ladder import HERO_TERMINATION_GRACE_SECONDS
+from experiments.grug.moe_hero_ep.optimizer import ExpertNormalization
+from experiments.grug.moe_hero_ep.train import MasterParamMode
+
+STORE = os.environ["REPLAY_ROOT"]
+
+
+def sample_data(template, recipe):
+    data = draccus.decode(type(template), json.loads(zlib.decompress(base64.b64decode(recipe)))["data"])
+    weights = data.train_weights[0][1]
+    assert weights["c22q0"] < 5e-8
+    cells = {
+        name: replace(c, cache_dir=STORE + "/cluster=" + c.cache_dir.split("/cluster=")[1])
+        for name, c in data.components.items()
+        if c.flat_cache and name != "c22q0"
+    }
+    assert len(cells) == 199
+    total = sum(weights[k] for k in cells)
+    # Use phase one only and the full regional sample, avoiding sub-sequence-sized slices in rare cells.
+    return replace(
+        data,
+        components=cells,
+        train_weights={k: weights[k] / total for k in cells},
+        target_budget=None,
+        experiment_budget=None,
+    )
+
+
+def build(
+    name,
+    depth,
+    seed,
+    recipe,
+    length,
+    rate,
+    steps,
+    variant,
+    mode,
+    waves,
+    keep_steps,
+    gpus=4,
+    latent=256,
+    batch=8,
+    window=2048,
+):
+    base = build_h100_ladder_run(
+        size="d512", run_id=name, num_steps=6144, batch_size=32, seed=seed, checkpoint_every=1024, version="dev"
+    )
+    resources = ResourceConfig.with_gpu(
+        "GB200", count=4, cpu=HERO_NODE_CPU, ram=HERO_NODE_RAM, disk=HERO_NODE_DISK, replicas=gpus // 4
+    )
+
+    def config(ctx):
+        c = base.build_config(replace(ctx, is_fingerprint=True, _deps=base.deps))
+        model = replace(
+            c.model,
+            num_layers=depth,
+            latent_dim=latent,
+            sliding_window=min(window, length),
+            max_seq_len=length,
+            num_expert_waves=waves,
+        )
+        if variant == "capacity":
+            model = replace(model, capacity_factor=4.0, pooled_transport_capacity_factor=2.0)
+        optimizer = replace(
+            c.optimizer, learning_rate=c.optimizer.learning_rate * rate, adam_lr=c.optimizer.adam_lr * rate
+        )
+        if variant == "ns10":
+            optimizer = replace(optimizer, backend_steps=10)
+        if variant == "per":
+            optimizer = replace(optimizer, expert_normalization=ExpertNormalization.PER_EXPERT)
+        validate_model_split(model, context_axis_size=1, expert_axis_size=gpus)
+        t = c.trainer.trainer
+        tracker = replace(
+            t.tracker, tags=["grug", "moe", "gb200", "proxy", f"depth-{depth}"], group="mochi-proxy", mode="offline"
+        )
+        saves = list(map(int, keep_steps.split(",")))
+        assert sorted(set(saves)) == saves and saves[-1] == steps
+        keep = [dict(every=n, until=n) for n in saves[:-1]] + [dict(every=steps, until=None)]
+        master = MasterParamMode.DEVICE if mode == "device" else MasterParamMode.FP32_PINNED_HOST
+        policy = jmp.get_policy(HERO_MIXED_PRECISION_BY_MASTER_PARAM_MODE[master])
+        trainer = replace(
+            t,
+            mp=policy,
+            checkpointer=replace(t.checkpointer, keep=keep),
+            num_train_steps=12288,
+            train_batch_size=batch,
+            tracker=tracker,
+            watch=replace(t.watch, interval=50),
+        )
+        outer = replace(
+            c.trainer, trainer=trainer, offload_opt_state=False, expert_axis_size=gpus, master_param_mode=master
+        )
+        assert (
+            outer.expert_axis_size == gpus
+            and trainer.train_batch_size == batch
+            and model.latent_dim == latent
+            and model.intermediate_dim == 256
+        )
+        assert c.optimizer.backend_steps == 5 and c.optimizer.gate_router_weight_decay == 0.0
+        return replace(
+            c,
+            optimizer=optimizer,
+            termination_grace_seconds=None if ctx.is_fingerprint else HERO_TERMINATION_GRACE_SECONDS,
+            model=model,
+            trainer=outer,
+            data=sample_data(c.data, recipe),
+            processes_per_task=4,
+            stop_after_steps=steps,
+            eval=None,
+            max_retries_failure=1,
+            max_task_failures=1,
+        )
+
+    return replace(base, deps=(), build_config=config, runtime_args={"train_resources": resources})
+
+
+@click.command()
+@click.option("--name", required=True)
+@click.option("--depth", type=int, required=True)
+@click.option("--seed", type=int, required=True)
+@click.option("--recipe", required=True)
+@click.option("--length", type=int, required=True)
+@click.option("--rate", type=float, required=True)
+@click.option("--steps", type=int, required=True)
+@click.option("--variant", type=click.Choice(["base", "ns10", "per", "capacity"]), required=True)
+@click.option("--mode", type=click.Choice(["device", "host"]), required=True)
+@click.option("--waves", type=int, required=True)
+@click.option("--keep-steps", required=True)
+@build_options
+def main(**kwargs):
+    return build(**kwargs)
+
+
+if __name__ == "__main__":
+    main()
