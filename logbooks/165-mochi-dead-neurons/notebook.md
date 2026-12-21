@@ -710,3 +710,13 @@ bash logbooks/165-mochi-dead-neurons/comparison/full_prefix.sh full-prefix-39349
 Muting the last routed output after all earlier outputs are already absent lowers loss relative to N = 47. This conditional effect says little about the final layer with its usual inputs. Use isolated ablations for that question. The short-context base result leaves pruning during SFT, RL and long-context inference open.
 
 The offline report passed browser checks at desktop and mobile widths. The export contains 17,979 rows including 147 for full Mochi. Every full-model mean, change and paired error matched the per-document results to the displayed CSV precision.
+
+### 2026-12-21 — Dense controls in the prefix report
+
+Open [the report](prefix-loss.html) locally and select Dense proxy. Prefix, Leave one out and Leave three out use the saved ablations for all three width allocations, four steps and two seeds. Each isolated window starts at the zero-based layer on the x axis. Earlier layers stay intact. Reference curves use uniform width at the same step, seed selection and sample.
+
+Compare includes the uniform dense proxy as a dashed line. MoE curves retain shared experts while the dense intervention removes the entire MLP output. Relative depth and loss normalization leave this difference in place.
+
+On the matched 64 excerpts at 5,120 steps, muting the first three dense MLPs raised loss by 0.02202 nats/token for uniform width, 0.09718 for narrower early layers and 0.03053 for wider early layers. The +0.01 crossing occurred at N = 3, 1 and 2 respectively. The MoE proxy crossed at N = 8. Switching to Full 128 recovers the [architecture study](architecture.md) means. These are two subsets of the same experiment.
+
+The prefix CSV contains 21,579 rows. Either isolated view exports all 6,624 dense window rows with the start and width specified. The original 17,979 prefix rows were unchanged. We checked all 10,224 added rows against the per-document losses and tested the controls in offline Chromium at desktop and mobile widths. No retraining or checkpoint reads were needed.
