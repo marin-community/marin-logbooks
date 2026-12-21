@@ -47,6 +47,30 @@ async def verify_deletions(provider):
             save(proof, dict(at=time.time(), absent=sandbox))
 
 
+async def grading_recovered(provider, results):
+    """Require a later offline grade and proof that each interrupted sandbox is gone."""
+    failed = [r for r in results if r["status"] == "provider_error"]
+    if not failed or not all(
+        r.get("phase") == "grade"
+        and r.get("exception") == "ConnectionError"
+        and r.get("cutoff")
+        and r.get("sandbox")
+        and "reward" not in r
+        for r in failed
+    ):
+        return False
+    last_error = max(r["finished"] for r in failed)
+    if not any(
+        r["finished"] > last_error and r.get("closed") and r.get("cutoff") and r.get("reward") is not None
+        for r in results
+    ):
+        return False
+    for rec in failed:
+        if not await provider.absent(rec["sandbox"]):
+            return False
+    return True
+
+
 async def slots(provider):
     for wait in (0, 10, 30, 90):
         await asyncio.sleep(wait)
@@ -190,6 +214,11 @@ async def run(workers, stop_after, provider, budget, stop_reason):
     fatal = [r for r in s.results if r["status"] in FATAL]
     if clean and s.stop in ("cleanup_uncertain", "isolation_error") and fatal and all(map(cleanup_sandbox, fatal)):
         return os.EX_TEMPFAIL
+    # A draining worker can demonstrate that grading resumed. Never retry a stop from replay alone.
+    if clean and s.stop == "provider failures" and not fatal and s.issued:
+        if await grading_recovered(provider, s.results[-s.issued :]):
+            print("Grading recovered and interrupted sandboxes are absent. Requesting a bounded restart.")
+            return os.EX_TEMPFAIL
     return 0 if clean and s.stop in ("", "planned drain") else 2
 
 

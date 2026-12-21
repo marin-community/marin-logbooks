@@ -3,6 +3,7 @@
 
 """Run actual controller subprocesses against a local provider. No credentials or sandboxes."""
 
+import asyncio
 import os
 import signal
 import sys
@@ -10,7 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from batch import control
+from batch import control, grading_recovered
 from common import CONTROL_SECONDS, DRAW_SHA, RESERVE, ROOT, read, save
 from supervise import supervise
 
@@ -167,6 +168,37 @@ def rehearse(case):
         print("PASS", case, "restarts", restarts, "dispatch", issued, "stop", state["stop"] or "complete")
 
 
+async def check_grading_recovery():
+    class Inventory:
+        def __init__(self):
+            self.remaining = {"box-3"}
+
+        async def absent(self, sandbox):
+            return sandbox not in self.remaining
+
+    provider = Inventory()
+    failed = [
+        dict(
+            status="provider_error",
+            phase="grade",
+            exception="ConnectionError",
+            cutoff=True,
+            sandbox=f"box-{i}",
+            finished=i,
+        )
+        for i in range(5)
+    ]
+    grade = dict(status="qualified_clean", cutoff=True, closed=True, reward=0, finished=5)
+    assert not await grading_recovered(provider, [*failed, grade])
+    provider.remaining.clear()
+    assert await grading_recovered(provider, [*failed, grade])
+    assert not await grading_recovered(provider, [*failed, {**grade, "finished": 3}])
+    assert not await grading_recovered(provider, [*failed, {**grade, "closed": False}])
+    for mismatch in (dict(cutoff=False), dict(phase="open"), dict(reward=0), dict(sandbox=None)):
+        assert not await grading_recovered(provider, [*failed[:-1], {**failed[-1], **mismatch}, grade])
+    print("PASS interrupted grading requires a later closed grade and every sandbox absent")
+
+
 def check_restart_budget():
     with tempfile.TemporaryDirectory(prefix="preflight-restarts-") as tmp:
         root = Path(tmp)
@@ -188,6 +220,7 @@ if __name__ == "__main__":
         if not ROOT.name.startswith("preflight-restart-"):
             raise ValueError("Expected an isolated rehearsal directory")
         raise SystemExit(control(1, 0, LocalProvider(sys.argv[1])))
+    asyncio.run(check_grading_recovery())
     check_restart_budget()
     for scenario in ("resume", "saved-grade", "budget", "unconfirmed", "isolation"):
         rehearse(scenario)
