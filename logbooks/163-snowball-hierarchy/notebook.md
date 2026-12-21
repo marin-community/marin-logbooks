@@ -449,6 +449,14 @@ Select [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B/tree/995ad9
 
 Use the generation entrypoint on one eight-H100 node with four tensor-parallel pairs. The dry run selected no training data, no draft and no checkpoint export. Use F’s validation and order files, the same EvalLite selection, one greedy answer per task and the original 8,192-token generation cap. The different tokenizers mean this cap need not represent equal amounts of text.
 
+### 2026-12-21 06:09 UTC - Qwen submission
+
+[Published source](https://github.com/marin-community/marin-logbooks/tree/026e685da98a9ebb769232b03a6c4a43bc7fe7d8/experiments/post_training/hierarchy163) adds the generation-only Q arm. Iris accepted coordinator `checkpoints-ih163-q-2026.12.21.1-coordinator-3636f059`. It can run independently of the F smoke using the same input files.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm Q --version 2026.12.21.1 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
 Pending F and the Qwen comparison.
