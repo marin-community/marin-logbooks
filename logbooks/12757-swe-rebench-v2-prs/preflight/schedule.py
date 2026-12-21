@@ -37,8 +37,21 @@ def hours_for_display(total_ms):
 
 
 def cleanup_sandbox(rec):
-    """Return the sandbox to check for a recognized, ungraded cleanup failure."""
-    if rec["status"] != "cleanup_uncertain" or "reward" in rec:
+    """Return the sandbox to verify before setting aside an ungraded attempt."""
+    if "reward" in rec:
+        return None
+    # A probe timeout leaves the checkout unverified. A completed probe reporting a mismatch still stops the run.
+    if (
+        rec["status"] == "isolation_error"
+        and rec.get("phase") == "checkout"
+        and rec.get("cutoff") is True
+        and rec.get("checkout_reason") == "timed_out"
+        and "checkout_exit" in rec
+        and rec["checkout_exit"] is None
+        and rec.get("exception") == "ValueError"
+    ):
+        return rec.get("sandbox")
+    if rec["status"] != "cleanup_uncertain":
         return None
     if rec.get("phase") == "grade" and rec.get("exception") == "TimeoutError":
         return rec.get("sandbox")
@@ -71,7 +84,7 @@ def effective_receipt(path):
     if sandbox and proof.exists():
         check = read(proof)
         assert check["absent"] == sandbox and check["at"] >= rec["finished"]
-        status = "timeout" if rec["phase"] == "grade" else "setup_interrupted"
+        status = {"grade": "timeout", "open": "setup_interrupted", "checkout": "unverified_checkout"}[rec["phase"]]
         return {**rec, "status": status, "cleanup_buffer": max(0, RESERVE - rec["seconds"])}
     return rec
 

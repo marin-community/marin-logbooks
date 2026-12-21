@@ -41,7 +41,7 @@ class LocalProvider:
         return []
 
     async def absent(self, sandbox):
-        if self.case in ("unconfirmed", "setup-visible"):
+        if self.case in ("unconfirmed", "setup-visible", "checkout-visible"):
             return False
         (ROOT / ("absent-" + sandbox)).touch()
         return True
@@ -71,6 +71,11 @@ class LocalProvider:
         save(out / "opened.json", rec)
         if self.case == "isolation":
             status = "isolation_error"
+        elif key == "slow" and self.case.startswith("checkout-"):
+            status = "isolation_error"
+            rec.update(phase="checkout", exception="ValueError", checkout_reason="timed_out", checkout_exit=None)
+            if self.case == "checkout-mismatch":
+                rec.update(checkout_reason="exited", checkout_exit=0)
         elif name == "pair-unchanged-1" and self.case in ("resume", "budget", "saved-grade"):
             assert ref.name == "reference-1"
             if self.case == "saved-grade":
@@ -145,6 +150,15 @@ def rehearse(case):
         elif case == "setup-unknown":
             assert result == 2 and issued == [*prefix, "slow-reference-1"]
             assert state["stop"] == "cleanup_uncertain" and not restarts
+        elif case == "checkout-timeout":
+            assert result == 0 and issued == [*prefix, "slow-reference-1", "next-reference-1"]
+            assert restarts == [os.EX_TEMPFAIL] and state["inventory_empty"]
+            assert state["outcomes"] == {"qualified_clean": 1, "unverified_checkout": 1, "reference_named_failure": 1}
+            assert state["cleanup_buffer_hours"] == round((RESERVE - 900) / 3600, 5)
+        elif case in ("checkout-visible", "checkout-mismatch"):
+            assert result != 0 and issued == [*prefix, "slow-reference-1"]
+            assert state["stop"] == "isolation_error"
+            assert restarts == ([os.EX_TEMPFAIL] if case == "checkout-visible" else [])
         elif case in ("unconfirmed", "setup-visible"):
             assert result != 0 and issued == [*prefix, "slow-reference-1"]
             assert state["stop"] == "cleanup_uncertain" and restarts == [os.EX_TEMPFAIL]
@@ -178,4 +192,6 @@ if __name__ == "__main__":
     for scenario in ("resume", "saved-grade", "budget", "unconfirmed", "isolation"):
         rehearse(scenario)
     for scenario in ("setup-absent", "setup-visible", "setup-unknown"):
+        rehearse(scenario)
+    for scenario in ("checkout-timeout", "checkout-visible", "checkout-mismatch"):
         rehearse(scenario)

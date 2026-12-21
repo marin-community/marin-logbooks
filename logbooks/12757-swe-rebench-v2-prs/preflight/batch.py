@@ -188,7 +188,7 @@ async def run(workers, stop_after, provider, budget, stop_reason):
     save(ROOT / "progress.json", stats)
     print(stats)
     fatal = [r for r in s.results if r["status"] in FATAL]
-    if clean and s.stop == "cleanup_uncertain" and fatal and all(map(cleanup_sandbox, fatal)):
+    if clean and s.stop in ("cleanup_uncertain", "isolation_error") and fatal and all(map(cleanup_sandbox, fatal)):
         return os.EX_TEMPFAIL
     return 0 if clean and s.stop in ("", "planned drain") else 2
 
