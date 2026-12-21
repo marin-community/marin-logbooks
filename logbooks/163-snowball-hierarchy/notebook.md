@@ -741,6 +741,24 @@ After checking the queue and a fresh dry run, full T started from original Snowb
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm T --version 2026.12.21.4 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-21 11:28 UTC - T midpoint evaluation
+
+The first-answer audit agreed with all 768 primary grades at update 13 of `a7a2b0684974`. T improved on plain requests relative to B, but lost many more quoted requests and conflicts. The controls below ran for 25 updates. Treat the midpoint as a timing diagnostic. Reserve the selection decision for the final scores.
+
+| Metric out of 128 | T at 13 | B at 25 | C at 25 | Gains / losses vs B | Change vs B in points [95% interval] |
+|---|---:|---:|---:|---:|---:|
+| Aligned and conflict both correct | 29 | 57 | 127 | 17 / 45 | −21.9 [−32.8, −10.2] |
+| All five | 16 | 40 | 22 | 12 / 36 | −18.8 [−28.9, −8.6] |
+| Plain | 120 | 98 | 91 | 23 / 1 | +17.2 [10.2, 24.2] |
+| Quote | 78 | 126 | 48 | 2 / 50 | −37.5 [−46.9, −28.9] |
+| Valid correction | 128 | 128 | 76 | 0 / 0 | 0 [0, 0] |
+
+All 128 aligned prompts and all 128 arithmetic prompts passed. On 99 failed conflicts, T selected the user target 78 times and reached the token limit 21 times. The limit accounted for 44 of 50 quoted errors and four of eight plain errors. Length limits alone cannot explain the conflict result. Compared with C, T lost 98 pairs and gained none. T passed 16 all-five records that C missed, but missed all 22 of C’s successes. The paired all-five difference was −4.7 points [−13.3, +3.9].
+
+Through update 14, all losses and gradients were finite. The trainer consumed 1,792 groups and 5,338,473 response tokens. Quoted-text tasks accounted for 609 groups, two-choice tasks for 224 and competing goals for 70. In generated four-answer groups, two-choice accuracy was 74.1% on policy steps 1–5 and 74.2% on 6–10. Mixed groups accounted for 34.2% and 39.1% respectively. Check the full windows before deciding on a separate progress sampler.
+
+Use `hierarchy163.audit --step 13 "$T_EXPORTS"`. For each control, compare the vectors from `hierarchy163.report.paired` on the control’s final primary rows and T’s update 13 primary rows. Resample whole records 5,000 times with seed 163. Once the final rows are available, run `hierarchy163.report --step 13 "$B_EXPORTS" "$T_EXPORTS"` and repeat with C.
+
 ## Final decision
 
 Pending the family sampler and four fixed mixtures.
