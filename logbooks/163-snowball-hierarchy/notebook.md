@@ -354,6 +354,24 @@ def record_scores(root):
     return sum(four), sum(five), sum(p for i, p in enumerate(v["plain"]) if i % 4 != 2)
 ```
 
+### 2026-12-21 05:31 UTC - E finishes training with most remaining errors on formatting conflicts
+
+Attempt `ac466771c802` completed 25 updates in 4,285 seconds, with finite losses and gradients. Final evaluation started at 05:29 UTC. Each row covers 640 consumed groups with four samples each.
+
+| Steps | Mean training reward | All pass | Mixed | All fail |
+|---|---:|---:|---:|---:|
+| 1–5 | 62.62% | 305 | 184 | 151 |
+| 6–10 | 64.73% | 326 | 165 | 149 |
+| 11–15 | 72.42% | 401 | 121 | 118 |
+| 16–20 | 80.66% | 457 | 116 | 67 |
+| 21–25 | 86.52% | 498 | 99 | 43 |
+
+Of 3,200 consumed groups, 1,987 passed all four samples, 685 (21.4%) had mixed scores and 528 failed all four. The overall mean reward was 73.39%. The 12,800 consumed sequences used 8,618,804 response tokens with 70 length stops. Prompt counts were equal across arms, but E used 5.76 times B’s response tokens.
+
+The workers generated 3,435 groups including surplus samples. Group first attempts by policy step, task source and group ID, with C and D conflicts defined as in the single-source runs. In steps 20–24, each source had 174 conflicting groups. For C, 54.60% of answers passed and 42 groups failed all four. For D, 98.85% passed and no group failed all four. Compatible requests passed 97.40% and 99.55%, respectively. These windows exclude the extra generations at policy step 25.
+
+E sees roughly half as many prompts per source at a given step. Compare generated conflict groups for E at policy steps 10–19 with the single-source runs at steps 5–9. On formatting conflicts, E passed 27.12% of replies across 318 groups versus 22.36% across 284 groups in C. On two-choice conflicts, E passed 85.10% across 302 groups versus 64.38% across 306 groups in D. The corresponding cumulative group counts through these windows were 657 vs 671 and 645 vs 688. These are different samples and update counts. The lower accuracy of E on formatting conflicts at equal updates could reflect fewer examples from C.
+
 ## Final decision
 
 Pending the H100 comparison.
