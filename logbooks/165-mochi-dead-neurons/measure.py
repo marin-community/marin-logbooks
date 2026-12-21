@@ -63,6 +63,12 @@ for arg in sys.argv[1:]:
                 "gain_abs_mean",
                 "persistent_strict",
                 "first_strict_retained",
+                "rms_norm",
+                "p10_over_rms",
+                "relative_small",
+                "bank_gate",
+                "bank_up",
+                "bank_down",
             ]
         )
         for step in map(int, steps.split(",")):
@@ -97,6 +103,7 @@ for arg in sys.argv[1:]:
                 first_strict = strict.copy()
             for l in range(L):
                 per = dead[l].sum(axis=1)
+                rms = np.sqrt(np.mean(joint[l] ** 2, dtype=np.float64))
                 table.writerow(
                     [
                         step,
@@ -113,6 +120,10 @@ for arg in sys.argv[1:]:
                         np.abs(gain[l]).mean(),
                         (strict[l] & old_strict[l]).sum() if old_strict is not None else "",
                         (strict[l] & first_strict[l]).sum() if first_strict is not None else "",
+                        rms,
+                        np.quantile(joint[l], 0.1) / rms,
+                        np.mean(joint[l] < 0.1 * rms),
+                        *np.sqrt(norms[:, l].sum(axis=(1, 2), dtype=np.float64)),
                     ]
                 )
             print(

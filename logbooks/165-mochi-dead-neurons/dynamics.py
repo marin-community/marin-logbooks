@@ -9,6 +9,7 @@ Use the direction from the saved buffers to pick a root, then test the reconstru
 """
 
 import csv
+import itertools
 import json
 import os
 import sys
@@ -124,7 +125,11 @@ def analyze(run, layer, lr, details, table):
     within = np.median(grad, axis=1, keepdims=True)
     rel_update = update / np.maximum(np.median(update, axis=1, keepdims=True), 1e-30)
     rel_grad = grad / np.maximum(within, 1e-30)
-    for lower, upper in [(0, 0.03), (0.03, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.5), (0.5, 2), (2, np.inf)]:
+    final = f"{os.environ['RUN_ROOT']}/{run}/dev/checkpoints/step-1792"
+    end_norm = np.sqrt(sum(row_square(read(final, AUTH, p, layer), p) for p in ["gate", "up", "down"]))
+    thresholds = np.quantile(r, np.arange(1, 10) / 10)
+    edges = [0.0, *thresholds, np.inf]
+    for decile, (lower, upper) in enumerate(itertools.pairwise(edges), start=1):
         mask = (r >= lower) & (r < upper)
         if not mask.any():
             continue
@@ -152,6 +157,9 @@ def analyze(run, layer, lr, details, table):
                 med(d_raw / (r * r) + d_proj / (r * r)),
                 np.mean(t[mask] < r[mask]),
                 np.mean((t[mask] < r[mask]) & (d_raw[mask] >= 0)),
+                decile,
+                med(end_norm),
+                med(end_norm / r),
             ]
         )
 
@@ -198,11 +206,14 @@ def main():
                 "total_delta_sq",
                 "shrink_fraction",
                 "projection_tipped_fraction",
+                "decile",
+                "final_median",
+                "median_final_ratio",
             ]
         )
         for run in sys.argv[1:]:
             assert "per-" not in run
-            for layer in (0, 12):
+            for layer in (0, 1, 2, 12):
                 analyze(run, layer, lr, details, table)
                 f.flush()
                 h.flush()

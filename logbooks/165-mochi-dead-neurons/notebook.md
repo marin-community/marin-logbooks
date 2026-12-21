@@ -211,3 +211,17 @@ done
 ```
 
 This previews both waves. Use fresh run names, append `--submit` to the training command and wait for each wave of four jobs to finish before launching the next.
+
+#### First round probes
+
+Training source [5600f0b](https://github.com/marin-community/marin-logbooks/commit/5600f0ba2ee). Run the probes on each pair of runs after saving all four checkpoints. [Ablation](ablate.py) scores the intact and jointly or individually muted outputs per document, reconstructs the fraction of layer-0 attention on the last 16 positions including self, and measures the mean head gate and latent input RMS. The gate scales the attention output after exclusive self attention. A local attention pattern can coexist with little contribution. The [discussion on Marin #8818](https://github.com/marin-community/marin/issues/8818#issuecomment-5520889983) suggests early MLP weakness could precede loss of attention. Checkpoints after removing the intervention cannot establish the order of events inside the first 256 steps.
+
+[Weights](measure.py) include raw norms and a layer-relative lower tail. [Dynamics](dynamics.py) groups neurons by joint norm at step 1,536 in layers 0, 1, 2 and 12 and follows the same groups through 1,537 and 1,792. Set the environment variables in the timing recipe above.
+
+```bash
+a=mr1-base-s0-1221
+b=mr1-local16-s0-1221
+bash "$book/probe.sh" mr1-eval-s0-a ablate "$a:24:256:2048:512,1536,1792" "$b:24:256:2048:512,1536,1792"
+bash "$book/probe.sh" mr1-count-s0-a measure "$a:512,1536,1792" "$b:512,1536,1792"
+bash "$book/probe.sh" mr1-dyn-s0-a dynamics "$a" "$b"
+```

@@ -24,6 +24,14 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
 from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import _h100_ladder_model, _h100_ladder_rung
+from experiments.grug.moe_hero_ep.model import (
+    AttentionMask,
+    _apply_rotary_embedding_fused,
+    _embedding_gather,
+    _flatten_tokens,
+    _token_spec,
+    rms_norm,
+)
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
 from experiments.grug.moe_hero_ep.train import DEFAULT_DROPLESS_MOE_IMPLEMENTATION
 from experiments.grug.moe_hero_ep.weights import restore_weights
@@ -55,6 +63,48 @@ def score(model, tokens):
     return losses[:, :-1].mean(axis=-1)
 
 
+@eqx.filter_jit
+def attention_stats(model, tokens):
+    """Reconstruct local head probabilities and actual gates on the one-KV-head d512 proxy."""
+    layer = model.stacked_blocks.get_layer(0)
+    cfg = model.config
+    a = layer.attn
+    assert cfg.rope_fused and cfg.stored_kv_heads == 1 and cfg.sliding_window >= tokens.shape[1]
+    hidden = model.embed_gated_norm(model.embed_norm(_embedding_gather(model.token_embed, tokens)))
+    x = layer.attn_gated_norm(layer.rms_attn(hidden))
+    q = jnp.einsum("bsh,hd->bsd", x, a.w_q)
+    k = jnp.einsum("bsh,hd->bsd", x, a.w_k)
+    if a.sconv_k is not None:
+        k = a.sconv_k(k, None)
+    h = cfg.inferred_head_dim
+    q = rms_norm(q.reshape((*tokens.shape, cfg.num_heads, h)))
+    k = rms_norm(k.reshape((*tokens.shape, 1, h)))
+    q, k = _apply_rotary_embedding_fused(
+        q, k, seq_len=tokens.shape[1], head_dim=h, rotary_dim=h // 2, rope=cfg.rope, disable_rope=False
+    )
+    logits = jnp.einsum("bshd,btd->bsht", (q * cfg.qk_mult).astype(jnp.float32), k[:, :, 0].astype(jnp.float32))
+    positions = jnp.arange(tokens.shape[1])
+    distance = positions[:, None] - positions[None, :]
+    probabilities = jax.nn.softmax(jnp.where(distance[:, None, :] >= 0, logits / h**0.5, -jnp.inf), axis=-1)
+    local = jnp.sum(probabilities * (distance[:, None, :] < 16), axis=-1)
+    gate = 2 * jax.nn.sigmoid(jnp.einsum("bsd,dn->bsn", x, a.attn_gate))
+    return local.mean(axis=1), gate.astype(jnp.float32).mean(axis=1)
+
+
+@eqx.filter_jit
+def latent_rms(model, tokens):
+    """Measure the RMS after the learned latent scales on actual layer-zero inputs."""
+    layer = model.stacked_blocks.get_layer(0)
+    hidden = model.embed_gated_norm(model.embed_norm(_embedding_gather(model.token_embed, tokens)))
+    x = layer.attn_gated_norm(layer.rms_attn(hidden))
+    attn = layer.attn(x, AttentionMask.causal(), disable_rope=jnp.array(False), is_global=jnp.array(False))
+    if layer.sconv_attn is not None:
+        attn = layer.sconv_attn(attn, None)
+    x = _flatten_tokens(layer.mlp_gated_norm(layer.rms_mlp(hidden + attn)))
+    z = layer.mlp.latent_norm(jnp.einsum("td,dl->tl", x, layer.mlp.w_latent_down, out_sharding=_token_spec()))
+    return jnp.sqrt(jnp.mean(z.astype(jnp.float32).reshape((*tokens.shape, -1)) ** 2, axis=(1, 2)))
+
+
 def mlp(m):
     return m.stacked_blocks.stacked.mlp
 
@@ -62,20 +112,12 @@ def mlp(m):
 def altered(model, arm):
     if arm == "base":
         return model
-    if arm == "gain1":
-
-        def select_gain(m):
-            return mlp(m).latent_norm.weight
-
-        g = select_gain(model)
-        g0 = g[0].astype(jnp.float32)
-        return eqx.tree_at(select_gain, model, g.at[0].set((g0 / jnp.sqrt(jnp.mean(g0**2))).astype(g.dtype)))
 
     def select(m):
         return mlp(m).w_latent_up
 
     p = select(model)
-    layer = 0 if arm == "l0" else model.config.num_layers // 2
+    layer = {"l0": 0, "l1": 1, "l2": 2, "early": slice(3), "middle": model.config.num_layers // 2}[arm]
     return eqx.tree_at(select, model, p.at[layer].set(0))
 
 
@@ -90,7 +132,9 @@ def main():
     policy = jmp.get_policy("params=float32,compute=bfloat16,output=bfloat16")
     with jax.set_mesh(mesh), (Path(os.environ["IRIS_OUTPUT_DIR"]) / "ablation.csv").open("w") as f:
         table = csv.writer(f)
-        table.writerow(["run", "step", "domain", "doc", "base", "l0", "middle", "gain1"])
+        arms = ["base", "early", "l0", "l1", "l2", "middle"]
+        heads = [f"{key}{i}" for key in ("mass", "gate") for i in range(4)]
+        table.writerow(["run", "step", "domain", "doc", *arms, *heads, "input_rms"])
         spec = NamedSharding(mesh, P(("replica_dcn", "data", "expert"), None))
         for arg in sys.argv[1:]:
             run, depth, latent, window, steps = arg.split(":")
@@ -110,15 +154,20 @@ def main():
                 print("restored", run, step, flush=True)
                 for domain, data in batches.items():
                     results = []
-                    for arm in ["base", "l0", "middle", "gain1"]:
+                    blocks = [jax.device_put(x, spec) for x in data.reshape(-1, B, S)]
+                    diagnostics = []
+                    for block in blocks:
+                        mass, gate = attention_stats(model, block)
+                        diagnostics.append(np.column_stack((mass, gate, latent_rms(model, block))))
+                    stats = np.concatenate(diagnostics)
+                    assert stats.shape == (N, 9) and np.isfinite(stats).all()
+                    for arm in arms:
                         modified = altered(model, arm)
-                        values = np.concatenate(
-                            [np.asarray(score(modified, jax.device_put(x, spec))) for x in data.reshape(-1, B, S)]
-                        )
+                        values = np.concatenate([np.asarray(score(modified, x)) for x in blocks])
                         assert np.isfinite(values).all()
                         results.append(values)
                     res = np.stack(results, axis=1)
-                    table.writerows([run, step, domain, i, *v] for i, v in enumerate(res))
+                    table.writerows([run, step, domain, i, *v, *stats[i]] for i, v in enumerate(res))
                     f.flush()
                     print(
                         run,
