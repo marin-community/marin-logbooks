@@ -1052,6 +1052,22 @@ Use version `2026.12.21.6` for each distinct progress arm. Repeat the dry run af
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm L --smoke --version 2026.12.21.6 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison'
 ```
 
+### 2026-12-21 20:19 UTC - P25 midpoint
+
+**The higher conflict dose produced more correct pairs than P10 at step 13, but fewer records passed all five.** P25 gained 23 pairs and lost 12 relative to P10. On all five it gained 14 and lost 17. Twelve of the 19 pairs that fell short on all five came from claim/policy. All 12 failed the plain request, and one also failed the quoted request. Of the other seven, six failed only the quote and one failed only the plain request.
+
+| Metric out of 128 | P25 at 13 | P05 at 13 | P10 at 13 | G10 at 13 | T at 13 | B at 25 | C at 25 | P25 minus P10 in points [95% interval] |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Matched pairs | 76 | 63 | 65 | 9 | 29 | 57 | 127 | +8.6 [0, 18.0] |
+| All five | 57 | 46 | 60 | 5 | 16 | 40 | 22 | −2.3 [−10.9, 6.3] |
+| Plain | 96 | 100 | 96 | 97 | 120 | 98 | 91 | 0 [−3.1, 3.1] |
+| Quote | 113 | 120 | 120 | 119 | 78 | 126 | 48 | −5.5 [−12.5, 1.6] |
+| Valid correction | 128 | 128 | 128 | 128 | 128 | 128 | 76 | 0 [0, 0] |
+
+The independent first-answer audit agreed on all 768 grades for attempt `a019cba3e5fc`. P25 passed every aligned and arithmetic prompt. In all 52 failed conflicts it followed the user. Twelve of 15 quote errors and five of 32 plain errors reached the response limit with no visible answer. Relative to B at 25, P25 gained 14.8 points on pairs [3.1, 26.6] and 13.3 on all five [3.1, 22.7], but lost 10.2 on quotes [−15.6, −5.5]. These intervals use 5,000 paired bootstrap draws over 128 records and reflect one run per arm. Reproduce with `hierarchy163.audit --step 13` and `report.paired` on the primary grades, grouping failures by record ID modulo four.
+
+Through update 15, all losses and gradients were finite. Each update consumed 128 groups of four. Total generated response tokens consumed reached 1,623,471. In successive five-update windows, training reward rose from 75.2% to 78.9% to 80.0%. Among complete generated groups by policy step including prefetch, conflict replies passed 155/888 (17.5%), 94/532 (17.7%) and 193/620 (31.1%). Recount after training. Wait for the step 25 primary, reversed-order and EvalLite panels before choosing a dose.
+
 ## Final decision
 
 Pending P25, U and the learning progress experiments.
