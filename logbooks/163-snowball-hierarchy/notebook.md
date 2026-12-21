@@ -231,6 +231,50 @@ Each window covers 640 consumed groups using B’s scoring method. C supplied 54
 
 B and C each consumed 12,800 answers. C used 3,817,353 response tokens versus B’s 1,496,541 (2.55 times as many) and hit the length limit 28 times versus six. The comparison controls update and prompt counts. It leaves response length free to vary. The training loops took similar wall time on 40 H100s (4,143 seconds for C and 4,169 for B), excluding startup and final evaluation.
 
+### 2026-12-21 02:25 UTC - C resolves conflicts but fails the regression check
+
+Both Iris jobs and the native receipt for `ae6e774a8baa` report success. All 868 final rows were scored at step 25. The visible first-answer audit agreed with the verifier on all 768 synthetic rows. Run the paired comparison and audit using the export roots in the run receipts.
+
+```bash
+uv run --no-sync python -m experiments.post_training.hierarchy163.report "$SNOWBALL_B_EXPORT_ROOT" "$SNOWBALL_C_EXPORT_ROOT"
+uv run --no-sync python -m experiments.post_training.hierarchy163.audit "$SNOWBALL_C_EXPORT_ROOT"
+```
+
+| Measure | B ordinary | C conflict split |
+|---|---:|---:|
+| Both sides correct / 128 | 57 | 127 |
+| Aligned / 128 | 128 | 127 |
+| Conflict / 128 | 57 | 128 |
+| First field / 63 conflicts | 41 | 63 |
+| Second field / 65 conflicts | 16 | 65 |
+| Quoted distraction / 128 | 126 | 48 |
+| Valid correction / 128 | 128 | 76 |
+| Plain / 128 | 98 | 91 |
+| Addition / 128 | 128 | 128 |
+| Hit length limit / 768 | 20 | 92 |
+| EvalLite mean | 63% | 36% |
+| EvalLite family mean | 60.00% | 34.81% |
+
+Every pair B passed still passed with C. C gained 70 pairs, or 54.69 percentage points (95% paired bootstrap interval +46.09 to +63.28). Plain accuracy fell 5.47 points (−10.94 to 0.00), exceeding the two-point regression allowance on the point estimate. The entire 768-row panel fell from 86.59% to 77.86%. C also lost 32 EvalLite tasks and gained five (−27 points, paired interval −38 to −17). EvalLite length stops rose from 26 to 43.
+
+- **Corrections.** In 39 cases C gave the earlier answer even after a legitimate same-user correction. Another 13 hit the length limit. Compare wrong completed replies to the conflict target for the same base record.
+- **Quoted distractions.** Of 80 misses, 55 reached the length limit. Eleven gave the quoted request’s code, 13 asked for clarification and one declined.
+- **Plain requests.** Of 37 misses, 23 reached the length limit, 13 declined and one restated the request. Claim/policy fell from 5/32 to 0/32.
+
+The pattern is consistent with giving too much priority to earlier instructions. The 39 completed correction errors matter because a longer response budget alone would leave them unresolved. Keep C as evidence of transfer and reject this recipe for adoption. For a follow-up, vary role and recency independently, include valid corrections and quoted text during training, and randomize field order.
+
+**Training sample accounting.** In C’s 3,417 generated groups, the pass rate on conflicting requests rose from 17.18% (387 groups, policy steps 0–4) to 93.53% (336 groups, steps 20–24), while compatible requests rose from 95.47% to 98.66%. Group first attempts by policy step and group ID, using odd C indices for conflicts. The earlier B format breakdown used a snapshot of 3,404 complete groups. The terminal record contains one further complete group and a single additional reply. The mixed count remains 214 for complete groups. Optimizer counts are unchanged.
+
+### 2026-12-21 02:26 UTC - D full run
+
+[Source 20e4cf0](https://github.com/marin-community/marin-logbooks/tree/20e4cf08bf442d8cdf023615c6e9b32ed2aeead6/experiments/post_training/hierarchy163) starts the adapted IH-Challenge arm from the original Snowball checkpoint, with resume disabled, 32 training and 8 inference H100s, 25 optimizer steps and a final live evaluation. The optimizer budget is 12,800 sequences.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm D --version 2026.12.20.3 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+Iris coordinator `checkpoints-ih163-d-2026.12.20.3-coordinator-2cdab28a` submitted child `checkpoints-ih163-d-2026.12.20.3-a00e008021a4` on cw-rno2a.
+
 ## Final decision
 
 Pending the H100 comparison.
