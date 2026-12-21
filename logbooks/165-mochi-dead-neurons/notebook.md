@@ -97,3 +97,29 @@ Next compare a gain constraint from initialization and a shorter early attention
 ### 2026-12-21 — A faster screen
 
 Target at most ten minutes from submission through checkpoint completion on a single four-GB200 node. Keep 24 layers, 384 routed experts, top eight, two shared experts and the same schedule. Compare FP32 masters on device, one wave, 4,096 or 2,048 tokens and a moderate increase in both peak rates. Check the layer contrast, held-out effect, optimizer response and stability against the longer controls. Time the training recipe separately from follow-up analysis. A falling gain alone fails the test.
+
+### 2026-12-21 03:35 UTC — Shorter sequences expose a confound
+
+![First and middle layer gain, strict fraction and paired ablation loss for two 5,120-step seeds](proxy.png)
+
+The figure above shows the longer baseline. Early gain and contribution separate from the middle before the strict counts do. Points are measured saves, lines connect them, and bars cover ±1.96 document-level standard errors. To regenerate it, collect per-run measure CSVs and name the ablation files `mp-fn-*.csv` in a local directory. Run [figure.py](figure.py) with that directory, the two baseline run IDs in seed order and an output PNG path.
+
+We used [the published launcher](https://github.com/marin-community/marin-logbooks/blob/9da2f83ee8a2fe3b1e5462dca14677ed5ebc370d/logbooks/165-mochi-dead-neurons/fast.sh) on four GB200s per run. Timings below run from Iris coordinator submission to successful exit, including scheduling, compilation, checkpoint writes and teardown. Validation probes are separate. Each row is seed 0. Host uses three expert waves and device uses one, so that comparison changes both. Trial identifiers take the form `mf-<ID>-1221`. For 2k19 save at 384, 1,152 and 1,664. For the other rows save at 512, 1,536 and 2,048.
+
+| ID | Tokens/sequence | Rate | Master | Seconds | Joint % L0 / L12 | Strict count L0 / L12 / L23 |
+| --- | ---: | ---: | --- | ---: | --- | --- |
+| 2k10 | 2,048 | 1× | Device | 568.5 | 4.22 / 2.08 | 88 / 0 / 7 |
+| 2k16 | 2,048 | 1.6× | Device | 566.9 | 33.32 / 5.94 | 6,539 / 3,752 / 8,588 |
+| 2k19 | 2,048 | 1.9× | Device | 502.6 | 31.14 / 16.06 | 7,733 / 7,091 / 10,804 |
+| 4k16 | 4,096 | 1.6× | Device | 609.6 | 55.47 / 7.38 | 8,831 / 3,802 / 6,258 |
+| h416 | 4,096 | 1.6× | Host | 682.0 | 43.22 / 7.37 | 6,687 / 3,750 / 6,580 |
+
+Shortening to 2,048 makes local and global attention span the same effective context. At higher rates the last layer had more strict cases than the first. At 1.9× the first and middle strict counts were similar. These runs meet the time target, but they give weaker evidence of an early-layer problem.
+
+At 4,096 and 1.6×, all 4,092 strict L0 cases at 1,536 remained strict at 2,048. The L0 muting cost at 1,536 was +0.000012 ± 0.000169 versus +0.003319 ± 0.001164 in L12. The run missed ten minutes by 9.6 seconds. Try stopping at 1,792, repeat across seeds and check an adjacent step. Also compare 1.4× and the ten-iteration controls. We have not isolated the individual effects of the MuonH and Adam rate changes.
+
+### 2026-12-21 — Evidence boundary for the larger models
+
+The original 535B analysis reports 48 layer fractions that average 16.5075% below 0.3. The first three are 96.90%, 84.12% and 65.76%. We could recompute that mean and a log momentum versus log up-norm slope of 1.93 from its plotted values. Momentum versus one vector and our proxy gradient versus the joint norm are different regressions. The reported 65K-context ablations on two evaluations lack the per-document observations needed for a paired reanalysis. We have not independently established their effect at full scale.
+
+The independent scan sampled six of 384 experts per layer at 27 saves. It found 53,904 positions strict at all of 96k, 108k and 120k. We observed no exits from the strict set between sampled saves through 390,251. Seven positions left it by 393,491. Persistent weakness is measurable, and absolute irreversibility remains unproven. The sampling issue matters even at small scale. In d2048 at 15k the first two sampled experts in L0 had seven of 2,048 joint crossings. Extending to eight gave 166 of 8,192, with 152 of those in just two experts.
