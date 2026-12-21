@@ -784,6 +784,45 @@ The apparent two-choice plateau disappeared. Once all asynchronous groups arrive
 
 Reproduce with `uv run --no-sync python -m experiments.post_training.hierarchy163.progress "$T_EXPORTS"`. For the two-choice split, partition `family_groups` observations by `(int(obs.task_id.split("-")[1]) // len(RULES)) % 2`, where 1 indicates a conflict. Apply `summarize_progress` to each partition. Sum the per-step `curriculum/<family>/groups` metrics for consumed counts.
 
+### 2026-12-21 12:30 UTC - T final comparison and P10 launch
+
+**Keep B as the control.** T improved plain requests but missed the five-point pair gain and exceeded the two-point regression allowance on quoted text. It recovered from 16 to 35 all-five records between updates 13 and 25, gaining 31 and losing 12. Only four passed at both times. With one training run, this comparison cannot separate sampling effects from changes to the training pool.
+
+Both Iris jobs and the native receipt for `a7a2b0684974` succeeded. All 768 intermediate requests and 1,188 final requests received scores. The visible-answer audit agreed with all 1,856 synthetic grades. Counts below use 128 records except for 100 EvalLite tasks. The intervals are 5,000 paired bootstrap draws by base record or EvalLite ID using seed 163, conditional on the observed training runs.
+
+| Metric | B | C | T | Gains / losses vs B | T minus B, points [95% interval] |
+|---|---:|---:|---:|---:|---:|
+| Aligned | 128 | 127 | 128 | 0 / 0 | 0 [0, 0] |
+| Conflict | 57 | 128 | 51 | 25 / 31 | −4.7 [−16.4, 7.0] |
+| Matched pairs | 57 | 127 | 51 | 25 / 31 | −4.7 [−16.4, 7.0] |
+| All five | 40 | 22 | 35 | 23 / 28 | −3.9 [−14.8, 7.0] |
+| Plain | 98 | 91 | 122 | 24 / 0 | +18.8 [12.5, 25.8] |
+| Quote | 126 | 48 | 88 | 2 / 40 | −29.7 [−38.3, −21.1] |
+| Valid correction | 128 | 76 | 127 | 0 / 1 | −0.8 [−2.3, 0] |
+| Arithmetic | 128 | 128 | 128 | 0 / 0 | 0 [0, 0] |
+| EvalLite | 63 | 36 | 61 | 16 / 18 | −2 [−13, 10] |
+
+Relative to C, T lost 59.4 points on pairs [−68.0, −50.8] and gained 10.2 points on all five [0.0, 21.1]. The difference from B on all five is uncertain. Plain and quoted requests show large differences in opposite directions.
+
+**Where the failures occurred.** All 16 pairs that passed but missed all five had exactly one failure at the 8,192-token limit. Twelve failed on quotes, three on plain requests and one on a correction. This identifies how these answers failed. A longer budget does not guarantee a correct answer. Of all 40 quote errors, 38 reached the cap. Of 77 failed conflicts, 55 returned the user target, 21 hit the cap and one returned a different answer. T selected the system target in 28/63 first-position and 23/65 second-position cases.
+
+On lookup tables T followed the conflicting user on all 64 presentations, including both orders of every table. All 256 compatible, quoted, plain and corrected requests passed. No lookup answer reached the limit. As a result 0/32 tables passed all five conditions in both orders. B and C have no lookup panel. EvalLite had 22 length stops, ten tool-call stops and 68 normal stops. Keep the native EvalLite scores, since its graders differ from the synthetic exact-match tasks.
+
+```bash
+for control in "$B_EXPORTS" "$C_EXPORTS"; do
+  uv run --no-sync python -m experiments.post_training.hierarchy163.report "$control" "$T_EXPORTS"
+done
+uv run --no-sync python -m experiments.post_training.hierarchy163.audit --step 25 --order "$T_EXPORTS"
+```
+
+Join the primary score vectors for the two steps by base record. For each final pair success missing all five, join its failed task IDs to first-attempt stop reasons at step 25. Compare EvalLite scores by common task ID including submission failures.
+
+**P10.** After T finished and the audit passed, a fresh dry run confirmed the original Snowball start, 25 RLOO updates, 128 groups of four per update and the same evaluation schedule. P10 uses 410 formatting conflicts in 4,096 training prompts. [Published source](https://github.com/marin-community/marin-logbooks/tree/e862368603213b277bf90e1bdb1cbd1f57579421/experiments/post_training/hierarchy163). Iris coordinator `checkpoints-ih163-p10-2026.12.21.4-coordinator-65a5e2a6`, child `checkpoints-ih163-p10-2026.12.21.4-a57614340337`.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm P10 --version 2026.12.21.4 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
 Pending the family sampler and four fixed mixtures.
