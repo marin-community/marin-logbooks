@@ -288,3 +288,13 @@ Repeat the two-seed attention × gain comparison from scratch at 1× rates with 
 bash "$book/fast.sh" "ml5-$arm-s$seed-1221" "$seed" 4096 1 host 3 "$arm" 512,1536,3072,3073,5120 "$port" --submit
 export PARAMS_KEY=master_params COHORT_STEP=3072 RATE=1
 ```
+
+### 2026-12-21 — AdamH also shrinks neurons, across depth
+
+All six optimizer arms completed. The [paired comparisons](round-2.md) reuse the fresh round-one MuonH controls. Training source [6f38166](https://github.com/marin-community/marin-logbooks/commit/6f381660129), jobs `mr2-{muon,adam,adamh}-s{0,1}-1221-coord` and `mr2-{ablate,measure,dynamics}-s{0,1}-p{0,1}-1221`. These are matched relative updates on the routed weights. The Adam direction uses an unusually small epsilon and the same relative rate as Muon. This test cannot predict how an independently tuned Adam run would do.
+
+- With AdamH, 99.34% and 99.54% of layer 0 fell below 0.3. The fraction below one tenth of layer RMS was 89.6% and 94.4%. Strict counts differed sharply (0 vs 27,006). Layer 12 also showed severe shrinkage. Muting layers 12–14 gave −0.00060 and −0.00045 nats/token versus +0.01139 and +0.00903 in repeated MuonH controls. Intact loss rose by 0.013 and 0.045. This resembles loss of routed contribution across depth.
+- At step 1,536→1,537 the median raw change in squared norm for the bottom layer-0 decile was within 0.00001% of zero under AdamH. Projection took away 0.16% and 0.45%. Every neuron in this decile shrank. Its median final norm ratio was 0.762 and 0.654. The Adam direction replay error was below 0.000005 across the sampled matrices. Projection can sustain shrinkage without Newton–Schulz.
+- Both unprojected arms kept every neuron above 0.3, but the layer-0 gate bank norm grew from about 109 to over ten million with Muon and over 15,000 with Adam. Intact losses worsened by about 1 and 4.2 nats/token respectively. Large muting effects in these unstable models do not imply useful recovery. Removing projection leaves a step proportional to a growing radius.
+
+**Decision.** The experiment identifies a contribution from projection once a neuron is quiet. It leaves the trigger of early weakness unresolved. Repeat at the original rates, checking for growth before interpreting either relative tails or muting. Training source [c745f62](https://github.com/marin-community/marin-logbooks/commit/c745f62b58e), same command as above for `muon`, `adam` and `adamh` with saves at `3072,3073,5120`.
