@@ -117,7 +117,15 @@ def altered(model, arm):
         return mlp(m).w_latent_up
 
     p = select(model)
-    layer = {"l0": 0, "l1": 1, "l2": 2, "early": slice(3), "middle": model.config.num_layers // 2}[arm]
+    middle = model.config.num_layers // 2
+    layer = {
+        "l0": 0,
+        "l1": 1,
+        "l2": 2,
+        "early": slice(3),
+        "middle": middle,
+        "middle3": slice(middle, middle + 3),
+    }[arm]
     return eqx.tree_at(select, model, p.at[layer].set(0))
 
 
@@ -132,7 +140,7 @@ def main():
     policy = jmp.get_policy("params=float32,compute=bfloat16,output=bfloat16")
     with jax.set_mesh(mesh), (Path(os.environ["IRIS_OUTPUT_DIR"]) / "ablation.csv").open("w") as f:
         table = csv.writer(f)
-        arms = ["base", "early", "l0", "l1", "l2", "middle"]
+        arms = ["base", "early", "l0", "l1", "l2", "middle", "middle3"]
         heads = [f"{key}{i}" for key in ("mass", "gate") for i in range(4)]
         table.writerow(["run", "step", "domain", "doc", *arms, *heads, "input_rms"])
         spec = NamedSharding(mesh, P(("replica_dcn", "data", "expert"), None))

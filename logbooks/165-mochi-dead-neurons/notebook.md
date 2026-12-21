@@ -248,3 +248,9 @@ Use fresh names and append `--submit` to launch. Repeat the first-round ablation
 #### Checking the proposed step in each optimizer arm
 
 For layer 0 and layer 12 at updates 1,536 and 1,537 use the same [dynamics probe](dynamics.py) with the new run names. Reconstruct the Adam direction from its stored first and second moments, including the second moment bias correction before adding ε. The first moment correction cancels when normalizing the step. For either direction the unprojected arms give the actual step directly. For projected arms use the saved moments to select the radial factor consistent with the update. Compare the reconstruction error with the alternative root before interpreting the result.
+
+#### Additional sensitivity check
+
+After seeing the first seed’s weak joint penalty and uncertain layer-12 control, compare a matched three-layer ablation. At 1,792 rerun the same documents for each first-round checkpoint, adding a pass that mutes only routed outputs in layers 12–14. Like layers 0–2, all three are local attention layers. Compare the penalties within document and within checkpoint. Check that the original joint penalty reproduces. This exploratory control tests whether the sample detects reliance elsewhere. A detectable middle penalty cannot rule out a smaller early effect.
+
+Use the same ablation command with only 1,792 in each step list. The optimizer comparison includes this control directly.
