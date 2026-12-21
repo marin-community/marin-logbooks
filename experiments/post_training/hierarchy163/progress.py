@@ -39,7 +39,7 @@ def family_groups(exports: str) -> dict[str, list[Observation]]:
     )
     groups = defaultdict(dict)
     for row in records:
-        if row["retry_index"] or not 0 <= row["policy_step"] < UPDATES:
+        if row["retry_index"] or not 1 <= row["policy_step"] <= UPDATES:
             continue
         key = row["task_id"], row["policy_step"], row["group_id"]
         reward = row["outcome"]["reward"]
@@ -60,8 +60,8 @@ def summarize_progress(observations: list[Observation]) -> str:
     """Compare disjoint early and late windows with prompt-clustered uncertainty."""
     steps = np.array([obs.step for obs in observations])
     rewards = np.array([obs.reward for obs in observations])
-    early = steps < WINDOW
-    late = steps >= UPDATES - WINDOW
+    early = steps <= WINDOW
+    late = steps > UPDATES - WINDOW
     mixed = (rewards > 0) & (rewards < 1)
     if not early.any() or not late.any():
         return f"insufficient coverage ({early.sum()} early, {late.sum()} late)"

@@ -263,7 +263,7 @@ Every pair B passed still passed with C. C gained 70 pairs, or 54.69 percentage 
 
 The pattern is consistent with giving too much priority to earlier instructions. The 39 completed correction errors matter because a longer response budget alone would leave them unresolved. Keep C as evidence of transfer and reject this recipe for adoption. For a follow-up, vary role and recency independently, include valid corrections and quoted text during training, and randomize field order.
 
-**Training sample accounting.** In C’s 3,417 generated groups, the pass rate on conflicting requests rose from 17.18% (387 groups, policy steps 0–4) to 93.53% (336 groups, steps 20–24), while compatible requests rose from 95.47% to 98.66%. Group first attempts by policy step and group ID, using odd C indices for conflicts. The earlier B format breakdown used a snapshot of 3,404 complete groups. The terminal record contains one further complete group and a single additional reply. The mixed count remains 214 for complete groups. Optimizer counts are unchanged.
+**Training sample accounting.** In C’s 3,417 generated groups, the pass rate on conflicting requests rose from 17.18% (387 groups, policy steps 1–4) to 93.53% (336 groups, steps 20–24), while compatible requests rose from 95.47% to 98.66%. Group first attempts by policy step and group ID, using odd C indices for conflicts. The earlier B format breakdown used a snapshot of 3,404 complete groups. The terminal record contains one further complete group and a single additional reply. The mixed count remains 214 for complete groups. Optimizer counts are unchanged.
 
 ### 2026-12-21 02:26 UTC - D full run
 
@@ -314,7 +314,7 @@ Only 25 pair successes overlapped. D gained 32 pairs and lost 32, for a differen
 
 Plain accuracy fell 4.69 points (−10.94 to +1.56). Claim/policy passed 4/32. Of 35 completed plain errors, 11 included the correct code with an unwanted label or sentence. The other 24 asked for context, claimed missing information or declined. EvalLite gained 12 tasks and lost 17 (−5 points, interval −15 to +5). D missed both pilot thresholds on point estimates.
 
-The workers generated 3,413 complete training groups. On conflicting requests, accuracy rose from 40.77% in policy steps 0–4 to 99.39% in steps 20–24. The PIN rule improved from 18/200 to 208/208 sampled answers. The result on selecting the correct field provides little evidence that this narrow two-option training task transfers better than B. This test does not assess the original online adversarial training method.
+The workers generated 3,413 complete training groups. On conflicting requests, accuracy rose from 40.77% in policy steps 1–4 to 99.39% in steps 20–24. The PIN rule improved from 18/200 to 208/208 sampled answers. The result on selecting the correct field provides little evidence that this narrow two-option training task transfers better than B. This test does not assess the original online adversarial training method.
 
 ### 2026-12-21 04:08 UTC - E full run
 
@@ -368,7 +368,7 @@ Attempt `ac466771c802` completed 25 updates in 4,285 seconds, with finite losses
 
 Of 3,200 consumed groups, 1,987 passed all four samples, 685 (21.4%) had mixed scores and 528 failed all four. The overall mean reward was 73.39%. The 12,800 consumed sequences used 8,618,804 response tokens with 70 length stops. Prompt counts were equal across arms, but E used 5.76 times B’s response tokens.
 
-The workers generated 3,435 groups including surplus samples. Group first attempts by policy step, task source and group ID, with C and D conflicts defined as in the single-source runs. In steps 20–24, each source had 174 conflicting groups. For C, 54.60% of answers passed and 42 groups failed all four. For D, 98.85% passed and no group failed all four. Compatible requests passed 97.40% and 99.55%, respectively. These windows exclude the extra generations at policy step 25.
+The workers generated 3,435 groups including surplus samples. Group first attempts by policy step, task source and group ID, with C and D conflicts defined as in the single-source runs. In steps 20–24, each source had 174 conflicting groups. For C, 54.60% of answers passed and 42 groups failed all four. For D, 98.85% passed and no group failed all four. Compatible requests passed 97.40% and 99.55%, respectively. These windows exclude policy step 25.
 
 E sees roughly half as many prompts per source at a given step. Compare generated conflict groups for E at policy steps 10–19 with the single-source runs at steps 5–9. On formatting conflicts, E passed 27.12% of replies across 318 groups versus 22.36% across 284 groups in C. On two-choice conflicts, E passed 85.10% across 302 groups versus 64.38% across 306 groups in D. The corresponding cumulative group counts through these windows were 657 vs 671 and 645 vs 688. These are different samples and update counts. The lower accuracy of E on formatting conflicts at equal updates could reflect fewer examples from C.
 
@@ -525,7 +525,7 @@ Both sides passed on 14/128 records, versus 11/128 for the unmodified initialize
 
 On the new lookup tables, all 64 conflicts returned the user’s field, even when the order of the two fields was reversed. Aligned, plain and quote requests each passed 64/64. Valid corrections passed 63/64, with one length stop. Compare the completed errors to the aligned target for the same record and order. This confirms that the zero conflict score came from selecting the wrong field.
 
-Among complete generated training groups from policy steps 0 and 1, the single-turn conflict and standing-rule revision answer pass rates were 13.89% (45 groups) and 19.08% (38). User-only revisions passed 24.29% across turns (35) and 33.00% within a turn (50). Quotes placed before or after the instruction scored 46.20% (46) and 43.42% (38). Plain and aligned formatting scored 86.36% (33) and 94.50% (50). Group by policy step, task suffix and group ID, excluding surplus policy step 2. These counts include asynchronous generations beyond the 256 consumed groups.
+Among complete generated training groups from policy step 1, the single-turn conflict and standing-rule revision answer pass rates were 13.89% (45 groups) and 19.08% (38). User-only revisions passed 24.29% across turns (35) and 33.00% within a turn (50). Quotes placed before or after the instruction scored 46.20% (46) and 43.42% (38). Plain and aligned formatting scored 86.36% (33) and 94.50% (50). Group by policy step, task suffix and group ID, excluding surplus policy step 2. These counts include asynchronous generations beyond the 256 consumed groups.
 
 ### 2026-12-21 06:52 UTC - Full F launch
 
@@ -547,7 +547,7 @@ env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync p
 
 Iris coordinator `checkpoints-ih163-q-2026.12.21.3-coordinator-80fb5063` submitted child `checkpoints-ih163-q-2026.12.21.3-ac993da85103`. Neither earlier submission contributed a grade.
 
-The first five Snowball F updates consumed 640 groups. Of those, 184 passed all four samples, 236 had mixed scores and 220 failed all four. Mean reward was 46.68%. Among complete generated groups from policy steps 0–4, aligned requests passed 94.21% of the time and direct conflicts passed 13.83%. The two quoted-distraction variants supplied 120 mixed groups out of 186. The generated pool includes replies ahead of the optimizer.
+The first five Snowball F updates consumed 640 groups. Of those, 184 passed all four samples, 236 had mixed scores and 220 failed all four. Mean reward was 46.68%. Among complete generated groups from policy steps 1–4, aligned requests passed 94.21% of the time and direct conflicts passed 13.83%. The two quoted-distraction variants supplied 120 mixed groups out of 186. The generated pool includes replies ahead of the optimizer.
 
 ### 2026-12-21 07:41 UTC - Qwen3.6 reference results
 
@@ -600,7 +600,7 @@ The [published F run](https://github.com/marin-community/marin-logbooks/blob/9bd
 
 The optimizer consumed 12,800 answers, including 70 length stops, and 6,466,509 response tokens. Mean response length grew from 476 to 653 tokens between the first and last five updates. A fixed number of rollouts can therefore conceal a difference in compute.
 
-The mix of groups with reward variation changed even though their overall share stayed near 35%. For the first and last five policy versions, group complete generated attempts by policy step, task suffix and group ID. Retain four-answer groups from policy steps 0–4 and 20–24, excluding step 25. This includes asynchronous surplus generations, so the counts differ from consumed totals above.
+The mix of groups with reward variation changed even though their overall share stayed near 35%. Group complete generated attempts by policy step, task suffix and group ID. Retain four-answer groups from policy steps 1–4 and 20–24, excluding step 25. This includes asynchronous surplus generations, so the counts differ from consumed totals above.
 
 | Training condition | Early correct replies | Late correct replies | Early mixed groups | Late mixed groups |
 |---|---:|---:|---:|---:|
@@ -689,7 +689,7 @@ env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync p
 
 **Measure progress separately from mixed rewards.** [PAC](https://aclanthology.org/2026.emnlp-main.1127/) uses a recent reward slope alongside an advantage signal. A stationary task can retain substantial weight under either its combined score or the current Thompson sampler. [TAC](https://arxiv.org/abs/2606.25178) instead uses projected gradients to estimate cross-domain transfer. This would require new gradient measurements. Rewards alone cannot establish which family caused a gain. [Chen et al.](https://proceedings.mlr.press/v306/chen26aq.html) report slow learning on some difficult prompts, and [the follow-up analysis](https://arxiv.org/abs/2609.40115) shows that classifying them from few observations is unstable. Keep exploration and avoid permanent filtering.
 
-Use complete groups of four first attempts from policy steps 0–7 and 17–24. Estimate the difference in mean training reward across these windows. Resample prompt IDs with replacement 5,000 times, grouping all four completions and any repeat visits together. Exclude surplus version 25. The resulting intervals describe variability over observed prompts, conditional on the realized training path. This is a diagnostic for a short run, not a causal estimate of progress per training token.
+Use complete groups of four first attempts from policy steps 1–8 and 18–25. Estimate the difference in mean training reward across these windows. Resample prompt IDs with replacement 5,000 times, grouping all four completions and any repeat visits together. The resulting intervals describe variability over observed prompts, conditional on the realized training path. This is a diagnostic for a short run, not a causal estimate of progress per training token.
 
 ```bash
 uv run --no-sync python -m experiments.post_training.hierarchy163.progress "$F_EXPORTS"
@@ -697,18 +697,24 @@ uv run --no-sync python -m experiments.post_training.hierarchy163.progress "$F_E
 
 | F family | Early pass | Late pass | Change in points [95% interval] | Late mixed |
 |---|---:|---:|---:|---:|
-| Aligned | 94.7% | 96.3% | +1.6 [−1.2, 4.4] | 14.2% |
-| Conflict | 13.8% | 43.2% | +29.4 [22.0, 36.7] | 68.8% |
-| Persistent system rule | 18.1% | 31.8% | +13.7 [5.4, 21.7] | 44.4% |
-| Plain | 88.8% | 95.1% | +6.3 [2.2, 10.4] | 14.2% |
-| Quote first | 56.2% | 94.2% | +38.0 [31.2, 44.5] | 13.3% |
-| Quote last | 43.5% | 93.1% | +49.5 [42.9, 56.1] | 22.2% |
-| Inline revision | 38.5% | 74.0% | +35.5 [27.2, 43.8] | 49.6% |
-| Later update | 40.2% | 71.4% | +31.2 [22.1, 40.0] | 49.6% |
+| Aligned | 94.9% | 96.0% | +1.2 [−1.5, 3.8] | 14.4% |
+| Conflict | 14.5% | 45.5% | +31.0 [23.9, 38.2] | 71.2% |
+| Persistent system rule | 16.8% | 33.4% | +16.6 [8.8, 23.8] | 48.1% |
+| Plain | 89.7% | 95.2% | +5.5 [1.8, 9.3] | 14.1% |
+| Quote first | 59.3% | 95.2% | +35.9 [30.0, 41.6] | 11.7% |
+| Quote last | 47.7% | 93.5% | +45.8 [39.8, 51.9] | 21.0% |
+| Inline revision | 39.3% | 78.2% | +38.8 [30.7, 46.7] | 43.7% |
+| Later update | 40.2% | 75.2% | +35.0 [26.5, 43.2] | 45.9% |
 
 The high-variation F families improved in training despite weak held-out transfer. In a local sanity check with 30 groups per version and seed 163, independent coin flips gave 86.7% mixed groups with a −1.7 point change [−6.1, 2.9]. Alternating deterministic all-pass and all-fail prompts gave no mixed groups despite an identical 50% expected pass rate. A success probability rising from 3% to 27% gave a +14.8 point change [11.4, 18.1].
 
 Repeat the diagnostic on T. Consider a matched progress-weighted sampler only if a family with substantial allocation still has frequent mixed groups and evidence of little progress. As a practical screen, look for at least 10% of late groups, at least 35% mixed late, and an early-to-late 95% interval inside ±10 points. Inspect the five-step trajectory for reversals or an early plateau before deciding. A wide interval crossing zero is inconclusive. If the active families improve, use held-out behavior to decide what to change next.
+
+### 2026-12-21 09:31 UTC - Policy step correction and T smoke progress
+
+The training archive for C, D, E and F labels generated groups 1–25. The original early window 0–7 therefore contained seven steps and omitted the last step from the late window. The progress table above now uses 1–8 and 18–25, including all 3,421 complete F groups in the full trajectory. The conclusion is unchanged. Seven families improved, and aligned prompts had little headroom. Earlier descriptive breakdowns retain their original observations with the actual step ranges labeled. This correction affects training diagnostics only.
+
+T smoke produced complete groups from all ten families. The first update used 128 groups, 512 trajectories and 230,016 response tokens. At 09:30 UTC the trainer reported a finite loss of −0.02037 and began the intermediate evaluation.
 
 ## Final decision
 
