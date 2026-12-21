@@ -1178,6 +1178,45 @@ All 768 recorded U grades agreed with the first visible answer audit for attempt
 
 **Count trained groups separately from generated draws.** Through update 13 the optimizer consumed 1,664 prompt groups per arm, 128 groups of four per update. All ten U family probabilities stayed at 10% each step. Summing `curriculum/goal/groups` gives **181 competing-goal groups for U and 63 for T**. The earlier generated counts of 196 and 74 include prefetch. U consumed 173 formatting-conflict groups versus 130 for T. Overall U had 533 mixed groups and 4,382,395 response tokens versus T's 642 mixed groups and 5,028,351 tokens. Wait for the final evaluation before choosing a sampler.
 
+### 2026-12-21 22:44 UTC - Delayed learning and practice schedules
+
+**A flat local slope can precede a rise.** Keep the three published progress arms as a prospective test with their existing stopping rule. Judge them on held-out transfer and report whether they actually give each family sustained practice. A family that receives too little practice to test for delayed learning remains unresolved. Mixed rewards alone also give no assurance of progress.
+
+#### Competing goals through 250 generated draws
+
+In the 22:42 UTC snapshot, G10 scored 72/1,000 (7.2%) and U scored 75/1,000 (7.5%) over their first 250 draws. U minus G10 was +0.3 points [−2.4, 2.9] using the prompt bootstrap above. On draws 197–250 the counts were 32/216 for G10 and 30/216 for U. One more U group arrived from policy step 13 after the previous snapshot, leaving the first 196 unchanged.
+
+G10 reached 250 draws at policy step 19 with 250 distinct prompts. U reached 250 at step 17 with 194 distinct prompts. Restricting both arms to the first appearance of each of the 124 common prompt IDs gives 29/496 for G10 versus 34/496 for U, a difference of +1.0 points [−2.4, 4.4] over 10,000 paired prompt bootstrap draws. These measurements give no clear evidence for an early benefit of the broader mixture. Exposure, spacing, repetition and training age still covary. The larger increase in G10 after 250 draws is a useful comparison window. We have yet to establish a threshold.
+
+#### What the allocation rule would have done
+
+Replay the L rule on the optimizer batches U actually consumed. At update 15, L would have given competing goals the minimum 5% share about half the time. U kept its probability at 10%. In updates 16–19, 28/184 competing-goal replies passed (15.2%), up from 14/248 (5.6%) in updates 11–15. U had consumed 250 competing-goal groups by update 19. T consumed 118 in its entire run. These counts exclude prefetch. G10 did not log a separate consumed count for this family.
+
+| Uniform history | Goal groups | Passing replies | Mean next L share | Probability of 5% floor | Probability of at least 10% |
+|---|---:|---:|---:|---:|---:|
+| Updates 1–10 | 142 | 33/568 | 8.4% | 39.7% | 25.7% |
+| Updates 6–15 | 133 | 31/532 | 8.6% | 50.9% | 25.8% |
+
+These are conditional allocation calculations. They cannot predict the training trajectory if the model actually followed L. To reproduce, sort the ten families by name. For each family initialize decayed sample and success counts to zero. At each update set samples to 0.95 times previous samples plus four times the logged group count. Multiply by the logged family pass rate to recover decayed successes. Subtract 0.95 times previous decayed successes and verify that the result is an integer within 0.0001 and lies between zero and four times the groups. Divide by four for fractional prompt successes. Apply the [published progress rule](https://github.com/marin-community/marin-logbooks/blob/f11f9991784617a1a9fd46ea3011f63ccacde385/vendor/skyrl/skyrl-train/skyrl_train/curriculum.py#L360) to the resulting ten-update window. For each window initialize NumPy's default RNG with seed 163 and draw 50,000 gains per family from the same grid, normalizing the positive scores across families for each draw.
+
+**Probability floors leave substantial uncertainty.** Suppose the family gets zero adaptive share at every decision and draws are independent. Convolve a binomial for 1,280 draws at 10% with a second for 1,920 draws at the later weight. This approximation ignores in-flight batches and duplicate rejection. Under LA the figures apply specifically to competing goals.
+
+| Later weight | Expected draws | Central 95% range | Chance of 250+ | Chance of 300+ |
+|---|---:|---:|---:|---:|
+| 5% in L or LC | 224 | 196–253 | 4.0% | <0.001% |
+| 8% in LA | 281.6 | 251–313 | 97.9% | 13.2% |
+| 10% in U | 320 | 287–354 | >99.9% | 88.7% |
+
+#### How to separate amount, spacing and training age
+
+Proposed follow-up outside the current queue. Fix 312 competing-goal prompts in the same order, 2,760 background groups in the same relative order, and the same initialization. Over 24 updates of 128 groups, allocate 13 goals per update, or 26 per active update under one of three schedules. Use the first 12 updates, the last 12, or alternating three-update blocks starting with practice. Add the same background-only update 25 for the existing endpoint. Enforce quotas on groups consumed by each update and log the generating policy version. Sampling probabilities alone cannot ensure this with asynchronous rollouts.
+
+Measure a disjoint fixed panel before training and at every policy version, including updates with zero practice. Compare the first and last schedules at 156 and 312 consumed goals to test whether delayed practice helps. Compare a continuous early block to spaced practice at the same cumulative count and report time since the last practice as well. Include the immediate endpoint of each block to measure retention. A rise during the initial zero-practice period would support transfer from the background. Model age, intervening practice and learning-rate changes can still interact.
+
+For the probe, score the known system answer and user answer under the same fixed answer prefix, with the same stop token and matched token lengths. Report their log-probability difference alongside free-generation exact match. In a reasoning model this forced-prefix measurement is conditional on that prefix. G10 disabled periodic checkpoints and model export. All 1,348 examined training replies had log probabilities for sampled tokens, but those do not score both candidate answers. The aggregate gradient norm cannot establish within-family gradient coherence. A future run should collect the probe online and keep it out of sampling decisions.
+
+Until the schedules are compared, use the progress arms to test short-term allocation. Before inferring long-term value from fitted sigmoid curves, check whether plausible priors on delay and no improvement would change the decision to fund another block.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. The uniform control U is running. The learning progress comparison follows.
