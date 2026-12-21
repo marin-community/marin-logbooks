@@ -585,6 +585,33 @@ uv run --no-sync python -m experiments.post_training.hierarchy163.audit --order 
 
 F completed 13 of 25 updates with finite loss and gradients at the 07:40 UTC check. Mean training reward rose from 46.68% in updates 1–5 to 52.70% in 6–10 and 56.50% in 11–13. Await the full evaluation.
 
+### 2026-12-21 08:10 UTC - Full F completed training
+
+The [published F run](https://github.com/marin-community/marin-logbooks/blob/9bda6232bc848e0d4532141cba7a5b024dde9747/logbooks/163-snowball-hierarchy/notebook.md#2026-12-21-0652-utc---full-f-launch) passed the native checks for 25 planned updates and finite losses and gradients. Training took 4,237 seconds from step zero. Final evaluation started at 08:10:39 UTC. Hold the decision until the receipt, all three panels and the first-answer audit are available.
+
+| Updates | Mean reward | All four pass | Mixed | All four fail |
+|---|---:|---:|---:|---:|
+| 1–5 | 46.68% | 184 | 236 | 220 |
+| 6–10 | 52.70% | 222 | 215 | 203 |
+| 11–15 | 59.80% | 262 | 227 | 151 |
+| 16–20 | 69.30% | 326 | 224 | 90 |
+| 21–25 | 76.09% | 364 | 225 | 51 |
+| Total | 60.91% | 1,358 | 1,127 | 715 |
+
+The optimizer consumed 12,800 answers, including 70 length stops, and 6,466,509 response tokens. Mean response length grew from 476 to 653 tokens between the first and last five updates. A fixed number of rollouts can therefore conceal a difference in compute.
+
+The mix of groups with reward variation changed even though their overall share stayed near 35%. For the first and last five policy versions, group complete generated attempts by policy step, task suffix and group ID. Retain four-answer groups from policy steps 0–4 and 20–24, excluding step 25. This includes asynchronous surplus generations, so the counts differ from consumed totals above.
+
+| Training condition | Early correct replies | Late correct replies | Early mixed groups | Late mixed groups |
+|---|---:|---:|---:|---:|
+| Direct conflict | 52/376 | 140/308 | 23/94 | 56/77 |
+| Standing system rule across turns | 70/392 | 99/304 | 27/98 | 36/76 |
+| Valid correction across turns | 119/344 | 224/300 | 30/86 | 38/75 |
+| Valid correction within one turn | 163/412 | 254/316 | 35/103 | 36/79 |
+| Quoted distraction, both positions | 331/744 | 610/648 | 120/186 | 28/162 |
+
+The direct conflict gain extends beyond requests to use lowercase, the easiest competing format early in training. Excluding that format, correct responses rose from 18/304 (5.9%) to 112/268 (41.8%). The sampled tasks differ between windows. These are training diagnostics, and the matched held-out comparisons will determine transfer.
+
 ## Final decision
 
 Pending the full Snowball F evaluation. Qwen completed both panels and EvalLite.
