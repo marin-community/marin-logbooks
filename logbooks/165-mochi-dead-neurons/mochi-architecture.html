@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Mochi · Architecture explorer</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#18263a;--muted:#506278;--line:#dce2e7;--wash:#f4f6f8;--teal:#006c68;--mint:#def3ed;--purple:#6043ae;--lilac:#eee9ff;--amber:#965216;--cream:#fff1d9;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;--accent:var(--teal);--tint:var(--mint)}
+body{margin:0;color:var(--ink);font:14px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:#f3f5f7}
+button,input{font:inherit;color:inherit;cursor:pointer}
+button{border:1px solid transparent;border-radius:7px;background:none;transition:background .12s,border-color .12s,box-shadow .12s}
+button:hover:not(:disabled){border-color:currentColor}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #1d8df7;outline-offset:3px}
+button:disabled{opacity:.4;cursor:default}
+a,.link{color:#056764;text-underline-offset:3px;font-weight:500}
+a:hover,.link:hover{text-decoration:underline}
+a{text-decoration:none}
+a:after{content:" ↗";font-size:.92em}
+h1,h2,h3,p,dl,dd{margin:0}
+h2{font-size:18px;letter-spacing:-.55px}
+h3{font-size:15px}
+p{color:var(--muted)}
+small,.small{font-size:12px;color:var(--muted)}
+svg{display:block}
+code,.mono,dd,.tag,.step,.number{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.row,.spread,.middle,.brand,.tabs,.metrics,.legend,.ph,.node,.edge,.step{display:flex;align-items:center;gap:10px}
+.spread,.ph,.node,.edge{justify-content:space-between}
+.middle,.step{justify-content:center}
+.wrap{flex-wrap:wrap}
+.shell{width:min(1416px,96%);margin:auto}
+header{background:#142336;color:white}
+header .shell{min-height:80px}
+.brand{gap:14px}
+h1{font-size:27px;letter-spacing:-1.1px;font-weight:680}
+.brand span{font-size:15px;color:#c5d1df;padding-left:15px;border-left:1px solid #465364}
+.tabs{background:#0b1726;padding:5px;border-radius:11px;gap:4px}
+.tabs button{color:#ccdae9;font-weight:630;padding:8px 17px}
+.tabs span{font:12px var(--mono);margin-left:7px;color:#aabbd2}
+.tabs [aria-selected=true]{background:white;color:var(--ink)}
+.tabs [aria-selected=true] span{color:var(--muted)}
+.metrics{gap:clamp(15px,2.35vw,42px)}
+.summary{padding:17px 4px;gap:16px;flex-wrap:wrap}
+.summary b{font-size:20px;font-weight:620;letter-spacing:-.5px;display:block;font-variant-numeric:tabular-nums}
+.eyebrow,.metrics small,.tag{font-size:11px;font-weight:680;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.stages{display:flex;gap:3px;padding:3px;border-radius:8px;background:#dfe5ea}
+.stages button{padding:4px 10px;font:600 13px/1.6 var(--mono);color:var(--muted);border-radius:6px}
+.stages [aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #15233620}
+.link{font-size:13px;padding:5px}
+.workspace{display:grid;grid-template-columns:minmax(255px,.81fr) minmax(365px,1.16fr) minmax(350px,1.18fr);border:1px solid #d5dde5;border-radius:15px;box-shadow:0 4px 18px #18334b06;background:white;overflow:hidden}
+section{padding:20px clamp(16px,1.65vw,28px);min-width:0;scroll-margin-top:6px}
+.ph{min-height:34px;margin-bottom:12px}
+.step{font-size:11px;background:#eaf0f4;width:25px;height:25px;border-radius:50%;color:#475973;font-weight:bold}
+.legend{font-size:12px;font-weight:540;gap:14px;margin-bottom:16px}
+.legend span,.tag{display:inline-flex;align-items:center;gap:5px}
+.local{--accent:var(--teal);--tint:var(--mint)}
+.global{--accent:var(--purple);--tint:var(--lilac)}
+.routed{--accent:var(--amber);--tint:var(--cream)}
+.shared{--accent:#2758a5;--tint:#e6efff}
+.neutral{--accent:#334862;--tint:#f0f4f8}
+.legend span,.layer,.tag{color:var(--accent)}
+#layers{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.layer{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--tint);font:600 14px var(--mono);min-height:31px;padding:3px}
+.layer[aria-pressed=true],.edge[aria-pressed=true]{background:var(--accent);color:white;box-shadow:0 0 0 2px white,0 0 0 3px var(--accent)}
+.edge{font-size:13px;font-weight:600;background:#f9fafb;border-color:var(--line);width:100%;padding:9px 12px}
+.edge span{font:12px var(--mono);white-space:nowrap}
+.arrow{height:17px;display:grid;justify-items:center;align-items:center;color:#7f91a2}
+.hint{margin-top:15px;font-size:12px}
+#block{background:radial-gradient(#cbd5df80 .8px,transparent 1px) 0 0/13px 13px,#f8fafc;border-inline:1px solid var(--line)}
+.arrows{display:flex;gap:5px}
+.arrows button{background:white;border-color:var(--line);padding:5px 9px;font-size:16px;line-height:19px}
+.tag{background:var(--tint);padding:4px 7px;border-radius:5px;letter-spacing:.45px}
+.flow{margin:0 auto;max-width:460px}
+.node{background:var(--tint);border:1px solid color-mix(in srgb,var(--accent) 28%,white);color:var(--accent);width:100%;font-size:13px;font-weight:650;padding:8px 11px;gap:5px;box-shadow:0 2px 2px #18263a06}
+.node.neutral{background:white;color:var(--ink);border-color:#cdd7df}
+.node span{font:12px var(--mono);font-weight:500}
+.node[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px white,0 0 0 4px var(--accent)}
+.track{position:relative;padding:13px 0 0;margin-inline:26px}
+.track:after{content:"";position:absolute;left:50%;top:0;height:13px;border-left:1px solid #8a9bad}.track:before{content:"";position:absolute;top:0;left:-23px;bottom:14px;width:calc(50% + 22px);border:1.5px solid #8a9bad;border-right:0;border-radius:9px 0 0 9px;pointer-events:none}
+.skip{position:absolute;top:50%;left:-24px;transform:translate(-50%,-50%) rotate(-90deg);font:11px var(--mono);color:var(--muted);background:#f8fafc;padding:0 5px}
+.add{width:28px;height:28px;border:1px solid #8a9bad;border-radius:50%;margin:auto;position:relative;background:white;font-size:20px;line-height:24px;text-align:center}
+.end{text-align:center;font:12px var(--mono);color:var(--muted);padding:2px 0 7px}
+.end:last-child{padding:6px 0 0}
+.fork{display:grid;grid-template-columns:1.16fr 1fr;gap:12px}
+.fork .node{flex-direction:column;justify-content:center;padding:7px 4px;gap:3px}
+.fork .node span{font-size:11.5px}
+.fork>div{position:relative}
+.fork>div:before{content:"";position:absolute;left:1px;top:-10px;width:50%;height:calc(100% - 6px);border:1px solid #8698aa;border-right:none;border-bottom:none;border-radius:6px 0 0 0;pointer-events:none}
+.fork>div:after{content:"";position:absolute;left:1px;top:calc(100% - 16px);width:11px;height:1px;background:#8698aa;pointer-events:none}
+.fork>div .node{margin-left:11px;width:calc(100% - 11px);position:relative}
+
+.fork .node+ .node{margin-top:17px;position:relative}
+.fork .node+ .node:before{content:"";position:absolute;width:1px;height:17px;top:-18px;left:calc(50% - 6px);background:#8295a7}
+.branch{width:100%;height:19px;color:#8698aa}
+.dots{margin:4px 0;width:76%;max-width:126px}
+#inspect .ph{border-bottom:1px solid var(--line);padding-bottom:13px;margin-bottom:15px}
+#inspect h2.name{font-size:23px;line-height:1.25;letter-spacing:-.75px;margin:3px 0 8px;color:var(--accent)}
+.description{line-height:1.52;font-size:13.5px}
+.figure{background:var(--tint);color:var(--accent);padding:13px;border-radius:9px;margin:14px 0;font-size:13px}
+.figure code{display:block;font-size:12px;line-height:1.75;overflow-wrap:anywhere}
+.mask{display:grid;grid-template-columns:95px 1fr;gap:16px;align-items:center}
+.mask svg{width:100%}
+.mask b{font-size:18px}
+.mask label{font-size:12px;font-weight:600}
+input[type=range]{accent-color:var(--accent);width:100%;display:block;margin:8px 0}
+.fields>div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:6px 0;border-bottom:1px solid #e9edf1;font-size:13px}
+dt{color:var(--muted)}
+dd{text-align:right;font-size:12.5px;font-weight:500}
+.list{list-style:none;padding:0;counter-reset:ops;margin:14px 0}
+.list li{counter-increment:ops;display:flex;gap:9px;font-size:13px;line-height:1.45;margin-bottom:7px}
+.list li:before{content:counter(ops,decimal-leading-zero);font:11px/1.85 var(--mono);color:var(--accent);font-weight:bold}
+.refs{font-size:12px;display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:15px}
+footer{padding:17px 3px 28px;gap:8px 20px!important}
+footer .refs{margin:0}
+dialog{padding:24px;width:min(690px,95vw);max-height:90dvh;border:0;border-radius:14px;color:inherit}
+dialog::backdrop{background:#09162c80}
+dialog p,dialog h3{margin:13px 0}
+dialog button{font-size:22px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line)}
+tr.current{background:var(--mint)}
+.back{display:none}
+@media(min-width:1450px){.layer{min-height:34px}.node{padding-block:10px}.list li,.fields>div,.description{font-size:14px}}
+@media(max-width:1160px){.edge{padding-inline:8px;gap:5px;font-size:12px}.edge span{font-size:11px}.fork .node span{font-size:10px}.shell{width:98%}section{padding:16px 12px}.metrics{gap:16px}.brand span{display:none}.track{margin-inline:22px}.summary{gap:8px}.metrics small{letter-spacing:.3px}.layer{gap:4px}.workspace{grid-template-columns:240px 1fr 1fr}.ph{gap:5px}.node{font-size:12px}.node span{font-size:11px}}
+@media(max-width:960px){.shell{width:95%}.workspace{grid-template-columns: .82fr 1.18fr}#inspect{grid-column:1/-1;border-top:1px solid var(--line);padding:22px}#block{border-right:0}#inspect .back{display:block}.summary{flex-wrap:wrap;justify-content:space-between}.metrics{width:100%;justify-content:space-between}.mask{grid-template-columns:120px auto}.node{font-size:13px}.tabs button{padding:8px 10px}.summary{padding:12px 0}.track{margin-inline:26px}.details-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.fields{margin-top:12px}}
+@media(max-width:680px){header .shell{flex-direction:column;align-items:stretch;padding:12px 0}.brand span{display:block;font-size:14px}.brand svg{width:33px;height:33px}h1{font-size:23px}.tabs button{flex:1;font-size:13px;padding:7px 2px}.tabs span{font-size:11px;margin-left:2px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.metrics b{font-size:16px}.metrics small{font-size:10px}.summary>.row{flex-wrap:wrap}.summary .link{padding-left:0}.workspace,.details-grid{display:block}section,#inspect{padding:16px}#block{border:0;border-top:1px solid var(--line)}.back{display:block}#layers{grid-template-columns:repeat(8,1fr);gap:5px}.layer svg{display:none}.layer{font-size:13px;min-height:35px}.mask{grid-template-columns:80px 1fr}.ph{flex-wrap:wrap}.legend{margin-bottom:10px}footer{flex-direction:column;align-items:flex-start!important}dialog{padding:15px}table{font-size:11px}.node span{font-size:11px}.fork{gap:8px}.node{font-size:12px}.node,.fork .node{flex-wrap:wrap}.fork .node span{font-size:10px}}
+@media(max-width:390px){.fork .node span{font-size:9px}.node{padding-inline:7px}.fork .node{padding-inline:2px}.edge{font-size:12px}.mask{gap:10px}.tag{font-size:10px}.fields>div{gap:8px}.fields dd{overflow-wrap:anywhere}.legend{gap:10px}}
+@media(max-width:380px){.tabs span{display:block}.layer{font-size:12px}.track{margin-right:5px}.ph h2{font-size:16px}.metrics{gap:3px}.metrics small{letter-spacing:0}.stages button{padding:4px 7px}}
+</style>
+</head>
+<body>
+<header><div class="shell spread">
+<div class="brand"><svg width="43" height="43" viewBox="0 0 44 44" aria-hidden="true"><g stroke="#142336" stroke-width="2"><path fill="#ae9cef" d="M1 30 22 18 43 30 22 42Z"/><path fill="#56bcb4" d="M1 22 22 10 43 22 22 34Z"/><path fill="#b6f5db" d="M1 14 22 2 43 14 22 26Z"/></g></svg><h1>Mochi</h1><span>Architecture explorer</span></div>
+<div class="tabs" role="tablist" aria-label="Model">
+<button id="full" role="tab" aria-controls="model" aria-selected="true">Full <span>535B-A23B</span></button>
+<button id="proxy" role="tab" aria-controls="model" aria-selected="false">Proxy <span>d512 · #165</span></button>
+</div></div></header>
+<main class="shell" id="model" role="tabpanel" aria-labelledby="full">
+<div class="summary spread" id="summary"></div>
+<div class="workspace">
+<section id="stack" tabindex="-1" aria-label="Decoder stack"></section>
+<section id="block" aria-label="Block diagram" tabindex="-1"></section>
+<section id="inspect" aria-label="Operation details" tabindex="-1"></section>
+</div>
+<footer class="spread wrap small" id="footer"></footer>
+</main>
+<dialog id="recipe" aria-labelledby="recipeTitle"></dialog>
+<noscript>Enable JavaScript to explore Mochi. All data and diagrams are included in this file.</noscript>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString('en-US');
+const pad=i=>String(i).padStart(2,'0');
+const stages=[
+  {label:"4K",length:4096,q:"1.30",batch:11264,end:257553,cap:"1.15"},
+  {label:"16K",length:16384,q:"1.48",batch:2816,end:372000,cap:"1.15"},
+  {label:"65K",length:65536,q:"1.66",batch:704,end:390251,cap:"1.50"},
+  {label:"262K",length:262144,q:"1.66",batch:176,end:393491,cap:"1.50"}
+];
+const marin='https://github.com/marin-community/marin';
+const logs=marin+'-logbooks';
+const fullSHA='90c6c75da5c3e9c8047e90fd4e9b19353302da14';
+const proxySHA='36fdb41e5593ef09719babac550456c87c69a251';
+const path='/experiments/grug/moe_hero_ep/';
+const hero=marin+'/blob/'+fullSHA+path;
+const companion=logs+'/blob/'+proxySHA;
+const book=companion+'/logbooks/165-mochi-dead-neurons/';
+const link=(name,url)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a>`;
+const refs=items=>`<div class="refs">${items.map(pair=>link(...pair)).join('')}</div>`;
+const fields=rows=>`<dl class="fields">${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+const symbols=global=>`<svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><path fill="currentColor" opacity=".85" d="${global?'M1 1h3v3h3v3h3v3h3v3H1Z':'M1 1h3v3h3v3h3v3h3v3H7v-3H4V7H1Z'}"/></svg>`;
+const arrow='<div class="arrow"><svg width="12" height="17" viewBox="0 0 12 17" aria-hidden="true"><path stroke="currentColor" d="M6 0V14"/><path fill="currentColor" d="M2 10H10L6 16Z"/></svg></div>';
+const fork=join=>`<svg class="branch" viewBox="0 0 300 19" preserveAspectRatio="none" aria-hidden="true"><path d="M150 0V9M79 19V9H235V19" fill="none" stroke="currentColor" ${join?'transform="translate(0 19)scale(1 -1)"':''}/></svg>`;
+const bank=`<svg class="dots" viewBox="0 0 160 60" aria-hidden="true">${Array.from({length:384},(_,i)=>`<circle cx="${3+i%32*5}" cy="${3+Math.floor(i/32)*5}" r="${[18,36,98,142,185,263,309,363].includes(i)?2.4:1.55}" opacity="${[18,36,98,142,185,263,309,363].includes(i)?1:.28}" fill="currentColor"/>`).join('')}</svg>`;
+const heading=(n,title,extra='')=>`<div class="ph"><div class="row"><span class="step">0${n}</span><h2>${title}</h2></div>${extra}</div>`;
+let proxy=false,stage=3,layer=0,op='attn',position=1;
+let d,m,n,h,kv,globalLayer,kind,phase;
+function configure(){
+  d=proxy?512:6144; m=d/2; n=proxy?24:48; h=d/128;
+  globalLayer=layer%4===3;
+  kv=proxy?1:globalLayer?6:12;
+  kind=globalLayer?'global':'local';
+  phase=stages[proxy?0:stage];
+}
+function source(label,fullLines,proxyLines){
+  return [label,(proxy?companion+path:hero)+'model.py#L'+(proxy?proxyLines:fullLines)];
+}
+function summary(){
+  const metrics=[['Layers',n],['Width',fmt(d)],['Q heads',h+' × 128'],['Routed / token','8 of 384'],['Shared',2],['Latent',fmt(m)]];
+  $('summary').innerHTML=`<div class="metrics">${metrics.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+  <div class="row">${proxy?'<b style="font-size:14px">Dropless pooled · 4K · 5,120 steps</b>':`<span class="small">Context</span><div class="stages" role="group" aria-label="Training context">${stages.map((s,i)=>`<button data-stage="${i}" aria-pressed="${stage===i}">${s.label}</button>`).join('')}</div>`}
+  <button class="link" data-recipe>Run details +</button></div>`;
+  $('footer').innerHTML=`<span>${proxy?'Logbooks #165 · pooled base · 36fdb41e55':'Marin · Mochi 535B-A23B · 90c6c75da5'} &nbsp; / &nbsp; References open online</span>`+
+  refs(proxy?[['Issue #165',logs+'/issues/165'],['Experiment log',book+'notebook.md?plain=1#L446-L457'],['Launcher',book+'fast.sh#L14-L19'],['Overrides',book+'fast.py#L74-L105']]:
+  [['Architecture decisions','https://openathena.ai/blog/marin-535b-architecture/'],['Model config',hero+'heuristic.py#L85-L118'],['Training recipe',hero+'README.md#configuration']]);
+}
+function drawStack(){
+  const edge=(key,label,shape)=>`<button class="edge neutral" data-op="${key}" aria-pressed="${op===key}">${label}<span>${shape}</span></button>`;
+  $('stack').innerHTML=heading(1,'Decoder stack',`<span class="small">${n} layers</span>`)+
+  `<div class="legend"><span class="local">${symbols(false)}${n*3/4} local</span><span class="global">${symbols(true)}${n/4} global</span></div>`+
+  edge('embed','Token embedding',`IDs→${d}`)+arrow+
+  `<div id="layers" role="group" aria-label="Layers in execution order">${Array.from({length:n},(_,i)=>{
+    const g=i%4===3;
+    return `<button data-layer="${i}" aria-label="Layer ${i}, ${g?'global':'local'} attention" aria-pressed="${i===layer&&!endpoint()}" tabindex="${i===layer?0:-1}" class="layer ${g?'global':'local'}">${symbols(g)}${pad(i)}</button>`;
+  }).join('')}</div>`+arrow+edge('head','LM head',`${d} → 128256`)+
+  `<p class="hint">Read left to right from layer 0. Select a layer or use the arrow keys, then choose an operation.</p>`+
+  (proxy?`<div class="figure neutral"><b>Control · pooled base</b><p class="hint" style="margin-top:5px">The launcher sets depth to 24 and removes both capacity limits. The two seeds each see 167.8M tokens.</p></div>`:'');
+}
+function endpoint(){return op==='head'||op==='embed'}
+const node=(key,title,value,cls='neutral',graphic='')=>`<button data-op="${key}" aria-pressed="${op===key}" class="node ${cls}">${title}${graphic}<span>${value}</span></button>`;
+const back=(id,text)=>`<button class="link back" data-back="${id}">↑ ${text}</button>`;
+function drawBlock(){
+  const controls=`<div class="arrows"><button aria-label="Previous layer" data-move="-1" ${!layer?'disabled':''}>←</button><button aria-label="Next layer" data-move="1" ${layer===n-1?'disabled':''}>→</button></div>`;
+  const label=`Layer ${pad(layer)} <span class="tag ${kind}">${symbols(globalLayer)} ${kind}</span>`;
+  const start=`<div class="end">${!layer?'Embedding':'L'+pad(layer-1)} ↓ &nbsp;[B, T, ${d}]</div>`;
+  const finish=`<div class="end">[B, T, ${d}] &nbsp;↓ ${layer===n-1?'LM head':'L'+pad(layer+1)}</div>`;
+  const add='<div class="add" aria-label="Residual add">+</div>';
+  const track=content=>`<div class="track"><span class="skip">residual</span>${content}${arrow}${add}</div>`;
+  const norm=key=>node(key,'RMSNorm + GatedNorm','rank 128');
+  const conv=key=>node(key,'Short convolution','4 taps');
+  $('block').innerHTML=back('stack','Stack')+heading(2,label,controls)+`<div class="flow">${start}`+
+    track(norm('preA')+arrow+node('attn',globalLayer?'Global attention':'Local attention',`${h} Q · ${kv} KV`,kind)+arrow+conv('convA'))+arrow+
+    track(norm('preM')+fork(false)+`<div class="fork"><div>${node('router','Router','top 8 of 384','routed')}${node('experts','Routed experts',`${d}→${m}→${d}`,'routed',bank)}</div>
+    ${node('shared','Shared experts','2 × SwiGLU','shared',`<svg width="74" height="62" viewBox="0 0 74 62" aria-hidden="true"><path stroke="currentColor" fill="none" d="M37 0V7H17V55H57V7H37M37 55V62"/><g fill="white" stroke="currentColor"><rect x="2" y="16" width="30" height="30" rx="5"/><rect x="42" y="16" width="30" height="30" rx="5"/></g><g fill="currentColor" text-anchor="middle" font-size="11"><text x="17" y="35">S₁</text><text x="57" y="35">S₂</text></g></svg>`)}</div>`+
+    fork(true)+node('convM','Sum + short convolution','4 taps'))+finish+'</div>';
+}
+function maskDemo(){
+  return `<div class="figure mask"><svg viewBox="0 0 100 100" role="img" aria-label="Causal mask. Queries run down, keys run right. The dot marks the selected query.">
+  <defs><pattern id="grid" width="6.25" height="6.25" patternUnits="userSpaceOnUse"><path stroke="white" stroke-width=".9" d="M0 6.25V0H6.25" fill="none"/></pattern></defs>
+  <rect width="100" height="100" fill="white" opacity=".65"/><path fill="currentColor" opacity=".55" id="allowed"/>
+  <rect width="100" height="100" fill="url(#grid)"/><path id="row" stroke="currentColor" stroke-width="3"/><circle id="cursor" fill="currentColor" r="3.5" stroke="white" stroke-width="1"/></svg>
+  <div><label for="query">Token <output id="token"></output> / ${fmt(phase.length)}</label><input type="range" id="query" min="1" max="${phase.length}" value="${Math.round(1+position*(phase.length-1))}">
+  <div><b id="keys"></b> visible keys</div><div id="qscale" class="mono"></div></div></div>`;
+}
+function scale(t){return (Number(phase.q)*(globalLayer&&phase===stages[3]?(1+.1*Math.log(Math.max(t/65536,1)))**2:1)).toFixed(2)}
+function updateMask(){
+  const t=Number($('query').value),len=phase.length;
+  position=(t-1)/(len-1);
+  const count=globalLayer?t:Math.min(t,2048);
+  $('token').textContent=fmt(t);
+  $('keys').textContent=fmt(count);
+  $('qscale').textContent='Q × '+scale(t);
+  const w=globalLayer?100:2048/len*100;
+  $('allowed').setAttribute('d',`M0 0L100 100H${100-w}L0 ${w}Z`);
+  const y=1.5+97*position;
+  $('cursor').setAttribute('cx',Math.min(97,Math.max(3,position*100)));
+  $('cursor').setAttribute('cy',Math.min(97,Math.max(3,y)));
+  $('allowed').setAttribute('stroke',w<2?'currentColor':'none');
+  $('row').setAttribute('d',`M${(t-count)*100/len} ${y}H${Math.max(1,t*100/len)}`);
+}
+const formula=(...lines)=>`<div class="figure">${lines.map(line=>`<code>${line}</code>`).join('')}</div>`;
+function details(){
+  const A=op==='preA'||op==='convA';
+  const blockRef=source('Block order','1357-L1373','1388-L1404');
+  const normRef=source('Normalization','821-L861','850-L890');
+  const convRef=source('Short convolution','622-L650','642-L670');
+  const moeRef=source('Latent MoE','1245-L1296','1274-L1327');
+  const gate='g = σ(SiLU(u W↓) W↑)';
+  const units=fmt(384*m);
+  const cap=proxy?'Uncapped':phase.cap+'×';
+  const shape=`[B, T, ${d}]`;
+  const swiglu='SwiGLU(x) = (SiLU(x Wg) ⊙ x Wu) Wd';
+  const log=globalLayer&&phase===stages[3];
+  switch(op){
+  case 'attn':return [kind,globalLayer?'Global attention':'Local attention',
+    globalLayer?'Each query sees its entire document prefix, including itself. Move the slider to inspect one query in a single document.':'Each query sees itself and up to 2,047 prior tokens in its document. Move the slider to inspect one query in a single document.',
+    maskDemo(),
+    [['Context limit',fmt(phase.length)+' tokens'],['Q / K / V heads',`${h} / ${kv} / ${kv}`],['Queries per KV head',h/kv],['Position encoding',globalLayer?'No RoPE':'64 of 128 · θ 10,000'],['Q multiplier',log?'1.66 → 2.15':phase.q]],
+    [`Project Q, K and V. Apply a four-tap causal convolution to K. ${!proxy&&globalLayer?'Use 6 of 12 stored KV heads.':''}`,
+     `RMS-normalize each Q and K head (ε = 10⁻⁶). ${globalLayer?'Skip rotation.':'Rotate the first half of each head with RoPE.'}`,
+     log?'Scale Q by 1.66 × [1 + 0.1 ln(max(1, n / 65,536))]² for n visible keys. Apply causal attention.':`Scale Q by ${phase.q} and compute masked ${proxy?'multi-query':'grouped-query'} attention.`,
+     'Exclusive self-attention removes the output component parallel to the current value. Multiply each head by 2σ(xW), merge heads and project back to width '+fmt(d)+'.'],
+     [source('Attention','689-L818','709-L847'),source('Layer schedule','1376-L1380','1407-L1411'),...(log?[['Query scaling',hero+'model.py#L250-L280']]:[])]];
+  case 'router':return ['routed','Top-8 router','The router reads the full-width MLP input. A balancing bias affects expert selection. The combine weights use the original logits.',
+    formula('s = x Wrouter','I = top8(s + bias)','wᵢ = 2.5 σ(sᵢ) / (Σⱼ∈I σ(sⱼ) + 10⁻⁹)'),
+    [['Router matrix',`${d} × 384`],['Selected / token','8 of 384 · 2.08%'],['Logits','FP32'],['Quantile histogram','10,000 bins'],['Auxiliary balancing loss','None']],
+    ['Rank the biased scores. Send the first eight expert IDs to dispatch and keep the ninth score as a threshold.',
+    'Apply sigmoid to the selected unbiased logits and normalize their weights to sum to 2.5.',
+    'During training, estimate per-expert thresholds from score margins across tokens. Update the stop-gradient biases for the next step.'],
+    [source('Routing weights','1166-L1185','1195-L1214'),source('Quantile balancing','1197-L1211','1226-L1240'),source('Constants','80-L83','79-L82')]];
+  case 'experts':return ['routed','Routed experts','The router supplies IDs and weights. A separate projection compresses the MLP input for dispatch. The dots illustrate one top-8 selection.',
+    formula('z = RMSNorm(x W↓)','r = (Σᵢ∈I wᵢ SwiGLUᵢ(z)) W↑',swiglu),
+    [['Compress / expand',`${d} → ${m} → ${d}`],['Latent gain',`${m} channels · ε 10⁻⁵`],['Gate, up and down',`3 × [${m}, ${m}] each`],['Routed neurons / layer',units],['Across '+n+' layers',fmt(384*m*n)],['Training capacity',cap]],
+    ['Normalize the compressed input with a learned gain per channel. Send latent vectors to the selected experts.',
+    proxy?'Pooled ragged all-to-all uses one wave with no capacity cap, overflow rounds or shadow experts.':`Ragged all-to-all uses a ${phase.cap}× receiver cap.${stage===0?' The run used fixed pooled waves through step 81,716.':''}`,
+    'Each expert applies a SiLU gate to its up projection, then projects down. Weight and sum in latent space before expanding once.'],
+    [moeRef,source('Expert shapes','1119-L1148','1148-L1177'),proxy?['Pooled dispatch',book+'fast.py#L96-L105']:['Training dispatch',hero+'README.md#configuration']]];
+  case 'shared':return ['shared','Shared experts','Every token runs through both shared experts in parallel with the routed branch. Each shared MLP reads the full hidden vector.',
+    formula(swiglu,'shared = SwiGLU₁(x) + SwiGLU₂(x)'),
+    [['Always active','2 per layer'],['Each gate and up matrix',`${d} × ${m}`],['Each down matrix',`${m} × ${d}`],['Combined inner units',fmt(2*m)],['Output',shape]],
+    ['Project the normalized, gated input into separate gate and up vectors for each expert.',
+    'Multiply the SiLU gate elementwise by the up vector. Project back to the residual width.',
+    'Add both outputs to the expanded routed result with unit weights. The router has no role in the shared path.'],
+    [source('Dense MLP','864-L899','893-L928'),blockRef]];
+  case 'convA':case 'convM':return ['neutral',A?'Attention residual':'Expert sum and residual',
+    A?'A short convolution mixes the projected attention output over time, independently for each channel.':'The two shared outputs and the expanded routed output meet here. A single short convolution processes their sum.',
+    formula(A?'u = Attention(GatedNorm(RMSNorm(x)))':'u = routed + shared₁ + shared₂','yₜ = xₜ + Σⱼ₌₀…₃ kⱼ ⊙ uₜ₋ⱼ'),
+    [['Kernel',`4 × ${d}`],['Axis','Time · causal'],['Channel mixing','Depthwise'],['Initialization','[1, 0, 0, 0]'],['Residual shape',shape]],
+    ['Use the current token and up to three predecessors. Ignore taps beyond the document boundary.',
+    'Add the filtered branch back to the residual stream.',
+    A?'The next gated pre-norm feeds both expert paths.':layer===n-1?'The final residual feeds the LM head.':`Pass the result to layer ${layer+1}.`],
+    [convRef,blockRef]];
+  case 'preA':case 'preM':return ['neutral',A?'Attention pre-norm':'MLP pre-norm',
+    A?'The attention branch reads a gated copy of the residual stream. The skip connection preserves the original input.':'A second normalization and gate operate on the updated residual. The router, latent projection and both shared experts read this same vector.',
+    formula('u = RMSNorm(x)',gate,'out = u ⊙ g'),
+    [['Input and output',shape],['RMSNorm ε','10⁻⁵'],['Gate projections',`${d} → 128 → ${d}`],['Gate activation','SiLU → sigmoid']],
+    ['Compute the mean square across hidden channels in FP32. Normalize and apply learned per-channel weights.',
+    'Project down to rank 128, apply SiLU and project back up. Sigmoid produces one gate per hidden channel.',
+    'Multiply the normalized vector by the gate. Each branch has its own weights.'],
+    [normRef,blockRef]];
+  case 'embed':case 'head':{
+    const head=op==='head';
+    return ['neutral',head?'Language model head':'Token embedding',
+      head?`After layer ${n-1}, normalize and gate the residual stream, then compute next-token logits with a separate output matrix.`:'The input table maps each token ID to a dense vector. Normalization and a learned gate prepare the first residual stream.',
+      formula(...(head?['u = RMSNorm(x)',gate,'logits = (u ⊙ g) Wout']:['u = RMSNorm(E[token IDs])',gate,'x₀ = u ⊙ g'])),
+      [['Vocabulary','128,256'],[head?'Output projection':'Embedding table',head?`${d} × 128256`:`128256 × ${d}`],['Max sequence length',fmt(phase.length)],['RMSNorm ε','10⁻⁵'],['Gate rank','128'],['Output',head?'[B, T, 128256]':shape]],
+      [head?'Apply final RMSNorm and GatedNorm once after the stack.':'Gather one embedding row per token across the batch and sequence.',
+       head?'Project each position to a score for every vocabulary item. The input and output matrices are untied.':'Apply RMSNorm and GatedNorm before layer 0. Each block also has its own pre-norms.',
+       'B is batch size and T is the number of positions per sequence.'],
+      [head?source('Logits','1561-L1571','1632-L1642'):source('Input lookup','1464-L1467','1499-L1502'),normRef]];
+  }}
+}
+function inspect(){
+  const [cls,title,desc,fig,rows,steps,sources]=details();
+  $('inspect').className=cls;
+  $('inspect').innerHTML=back('block','Block')+heading(3,'Operation',`<span class="tag">${endpoint()?(op==='head'?'Output':'Input'):`Layer ${pad(layer)} · ${kind}`}</span>`)+
+  `<h2 class="name" aria-live="polite">${title}</h2><p class="description">${desc}</p>
+  <div class="details-grid"><div>${fig}${fields(rows)}</div><div><ol class="list">${steps.map(s=>`<li>${s}</li>`).join('')}</ol>${refs(sources)}</div></div>`;
+  if(op==='attn'){$('query').oninput=updateMask;updateMask()}
+}
+function recipe(){
+  const fullRows=stages.map((s,i)=>`<tr class="${stage===i?'current':''}"><td>${fmt(s.length)}</td><td>${fmt(s.end)}</td><td>${fmt(s.batch)}</td><td>${i===3?'1.66–2.15':s.q}</td><td>${s.cap}×</td></tr>`).join('');
+  $('recipe').innerHTML=`<div class="spread"><h2 id="recipeTitle">${proxy?'Proxy · pooled base':'Mochi · context stages'}</h2><button data-close aria-label="Close">×</button></div>`+(proxy?
+  `<p>The #165 control uses the d512 H100 recipe as a starting point. The experiment launcher overrides the six-layer template with 24 layers and trains on four GB200s. This is the pooled base arm, separate from the Mochiko ladder.</p>`+
+  fields([['Run IDs','mdp-p-base-s{0,1}-1221'],['Batch × sequence','8 × 4,096'],['Steps / schedule','5,120 / 12,288'],['Tokens per seed','167,772,160'],['Local window','2,048'],['Expert dispatch','Ragged all-to-all · 1 wave'],['Capacity factors','Both unset'],['Peak rates · MuonH / Adam','0.013226 / 0.003052'],['Newton–Schulz iterations','5'],['Master weights','FP32 · pinned host']])+
+  `<p>The control retains learned latent gains, full quantile bias updates and the standard attention schedule from step one. Each expert has square 256 × 256 projections. MuonH applies Newton–Schulz separately to each expert and constrains each projection across the layer’s expert bank.</p>`+
+  refs([['Issue #165',logs+'/issues/165'],['Protocol',book+'notebook.md?plain=1#L446-L457'],['Run IDs',book+'notebook.md?plain=1#L512-L516'],['Launcher',book+'fast.sh#L14-L19'],['Overrides',book+'fast.py#L56-L170'],['Template',companion+path+'launch_h100_scaling_ladder.py#L114-L142'],['Dimensions',companion+path+'small_scale_abl_launch.py#L232-L267']]):
+  `<p>Mochi has approximately 535B parameters, with 23B active per token. The full tab follows pretraining through the final context extension at step 393,491. Each stage keeps 46,137,344 tokens per update.</p>
+  <table><thead><tr><th>Tokens<br>per seq.</th><th>Last<br>step</th><th>Batch<br>size</th><th>Global<br>Q scale</th><th>Receiver<br>cap</th></tr></thead><tbody>${fullRows}</tbody></table>
+  <h3>What changes with context?</h3>
+  <p>All 36 local layers keep a 2,048-token window. The 12 global layers see the full document prefix. The Q multiplier applies to both types until the 262K extension, where local layers stay at 1.66 and global queries scale further after 65,536 visible keys.</p>
+  <p>At 262K, select layer 03 and move the token slider to see the query multiplier change. The extension uses four-way context parallelism and 16 expert shards per rack. Earlier stages use 64 expert shards per rack.</p>
+  <p>Training used fixed pooled waves through step 81,716 and ragged all-to-all thereafter. Capacity limits describe training dispatch. The router still selects eight experts per token.</p>`+
+  refs([['Full config',hero+'heuristic.py#L85-L118'],['Stage history',hero+'launch_scaling_ladder.py#L9-L49'],['Final checkpoint',hero+'README.md?plain=1#L253-L259'],['Scaling function',hero+'model.py#L250-L280']]));
+  $('recipe').showModal();
+}
+function render(){
+  configure();
+  for(const id of ['full','proxy']){
+    const selected=(id==='proxy')===proxy;
+    $(id).setAttribute('aria-selected',String(selected));
+    $(id).tabIndex=selected?0:-1;
+  }
+  $('model').setAttribute('aria-labelledby',proxy?'proxy':'full');
+  summary();drawStack();drawBlock();inspect();
+}
+function selectModel(value){
+  if(proxy===value)return;
+  proxy=value;
+  if(layer>=24&&proxy)layer=23;
+  if(op==='head')layer=proxy?23:47;
+  render();
+}
+function jump(id){$(id).scrollIntoView({block:'start'});$(id).focus({preventScroll:true})}
+function selectLayer(index,reset=true){
+  layer=index;
+  if(reset||endpoint())op='attn';
+  configure();drawStack();drawBlock();inspect();
+}
+function focusControl(selector){document.querySelector(selector)?.focus({preventScroll:true})}
+document.addEventListener('click',event=>{
+  const b=event.target.closest('button');
+  if(!b)return;
+  const data=b.dataset;
+  if(b.getAttribute('role')==='tab')selectModel(b.id==='proxy');
+  else if('stage' in data){
+    stage=Number(data.stage);render();focusControl('[data-stage="'+stage+'"]');
+  }else if('layer' in data){
+    selectLayer(Number(data.layer));
+    if(innerWidth<=680)jump('block');else focusControl('[data-layer="'+layer+'"]');
+  }else if('op' in data){
+    op=data.op;
+    if(endpoint())layer=op==='head'?n-1:0;
+    configure();drawStack();drawBlock();inspect();
+    if(innerWidth<=960)jump('inspect');else focusControl('[data-op="'+op+'"]');
+  }else if('move' in data){
+    selectLayer(layer+Number(data.move),false);
+    focusControl('[data-move="'+(layer===0?1:layer===n-1?-1:data.move)+'"]');
+  }else if('recipe' in data)recipe();
+  else if('close' in data)$('recipe').close();
+  else if('back' in data)jump(data.back);
+});
+document.addEventListener('keydown',event=>{
+  const key=event.key;
+  if(event.target.getAttribute('role')==='tab'&&['ArrowLeft','ArrowRight','Home','End'].includes(key)){
+    event.preventDefault();selectModel(key==='Home'?false:key==='End'?true:!proxy);$(proxy?'proxy':'full').focus();
+  }
+  if(!event.target.matches('[data-layer]'))return;
+  const cols=innerWidth<=680?8:4;
+  const delta={ArrowLeft:-1,ArrowRight:1,ArrowDown:cols,ArrowUp:-cols,Home:-layer,End:n-1-layer}[key];
+  if(delta===undefined)return;
+  event.preventDefault();selectLayer(Math.min(n-1,Math.max(0,Number(event.target.dataset.layer)+delta)));
+  document.querySelector('[data-layer="'+layer+'"]').focus();
+});
+render();
+</script>
+</body>
+</html>

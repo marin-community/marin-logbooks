@@ -602,3 +602,47 @@ To separate concentration within a layer from reliance on a layer, compare match
 [MobileLLM-125M](https://arxiv.org/html/2402.14905v1) is a close dense precedent at 30 layers and residual width 576. The paper reports Adam with weight decay 0.1. Its model-level results cannot tell us what removing individual early MLPs costs. [OLMoE §4.1.3 and Figure 22](https://arxiv.org/html/2409.02060v1) used no shared experts in the main model and observed strong domain specialization in layer zero despite slower stabilization of early routing. Its shared-expert comparison found similar overall performance. Specialization alone gives no measure of how much the model relies on that layer.
 
 For Mochi, the more direct question is whether the shared branch changes what routed experts learn. Compare the normal proxy against one trained without shared outputs in 0–2. Keep all later layers, tokens and the routed bank unchanged in this first test. This reduces total active compute, so also measure intact loss and include a matched-budget control before drawing design conclusions. Increased routed reliance alone could reflect forced substitution. Evidence for improved allocation would require competitive intact quality. A dense width swap addresses a separate question about the value of extra MLP capacity.
+
+### 2026-12-21 — Separating early routing, shared computation and dense width
+
+Test whether the shared path crowds out early routing, whether moving conditional parameters deeper helps, and whether extra dense width has a higher return in the middle. Compare intact loss first. A larger penalty after disabling the only remaining path could reflect forced substitution.
+
+Use the two existing pooled controls at the same seeds. Train d512, 24 blocks, batch 8 × 4,096, 5,120 steps of the 12,288-step schedule, rate multiplier 1, FP32 master weights, MuonH with five Newton–Schulz iterations and the same regional replay recipe. At 512, 1,536, 3,072 and 5,120 steps evaluate 128 paired 1,024-token Paloma excerpts, 64 each from web and code. Keep only per-document losses and diagnostics. No checkpoints.
+
+| Run | Layers 0–2 | Layers 9–11 | Other layers |
+| --- | --- | --- | --- |
+| Pooled control | 384 routed plus two shared | Same | Same |
+| noshare | 384 routed only | Control | Control |
+| sharedonly | Two dense shared experts | Control | Control |
+| realloc | Two dense shared experts | 440 routed plus two shared | 440 routed plus two shared |
+| dense | 1,536 | 1,536 | 1,536 |
+| densemid | 1,024 | 2,048 | 1,536 |
+| denseearly | 2,048 | 1,024 | 1,536 |
+
+The first three interventions mask the omitted branch at the residual sum upstream of short convolution, so it receives zero loss gradient. The scan still computes its tensors. Ignore diagnostics from inactive routes. The reallocation has 21 × 440 = 9,240 participating routed experts versus 24 × 384 = 9,216, within 0.27% in expert count at top-8. Changing the bank shape also changes initialization and load per expert. The early dense layers retain the two existing width-256 shared MLPs. The comparison tests a functional allocation, without estimating deployment speed.
+
+For the dense controls a single SwiGLU replaces both paths in every block. The trainer keeps inactive router bookkeeping but bypasses dispatch. All arms have 36,864 active intermediate units across layers. To keep a static scan shape, pad to 2,048 by zeroing gate, up and down together and verify padding is still zero at each measurement. Exclude padding from norm counts. Width 1,536 matches the three main active MLP matmuls of the unmodified proxy, excluding latent projections, routing and communication. Keep comparisons paired within each family. Device counts differ between the two families.
+
+Use the pooled replay environment from the worktree root. These commands record the launches, including the two failed pilots. Skip the failed pilots for reproduction.
+
+The six MoE arms and the first dense pilot used [d62eb69](https://github.com/marin-community/marin-logbooks/commit/d62eb69734fe9b66a7cb19c583b78675f044ba03). The pilot failed in Newton–Schulz on the singleton mesh. A CPU example reproduced the ambiguous contraction with one logical device and passed with two. [0b948bd](https://github.com/marin-community/marin-logbooks/commit/0b948bd99725425aaa648ded77ef2c704c8314f3) changes only the dense allocation to two GPUs. The second attempt hit a pinned-host parameter buffer mismatch. The dense comparison therefore uses device-resident FP32 parameters and BF16 compute throughout. Treat absolute cross-family differences as descriptive. Neither failed pilot supplies data.
+
+Run IDs correspond to Iris batch coordinators with `-coord` appended and a single training task per coordinator in `cw-us-east-08a`. Results use the existing `$RUN_ROOT/<run>/dev/ablation-<step>.json` convention. Ports below distinguish the actual launches. For each command set up `MARIN_PREFIX`, `REPLAY_ROOT` and `LADDER_CONFIG` as for the pooled controls.
+
+~~~bash
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-noshare-s0-1221 0 4096 1 host 3 noshare 5120 37201 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-dense-s0-1221 0 4096 1 host 3 dense 5120 37202 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-realloc-s0-1221 0 4096 1 host 3 realloc 5120 37203 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-sharedonly-s0-1221 0 4096 1 host 3 sharedonly 5120 37204 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-noshare-s1-1221 1 4096 1 host 3 noshare 5120 37207 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-realloc-s1-1221 1 4096 1 host 3 realloc 5120 37209 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-sharedonly-s1-1221 1 4096 1 host 3 sharedonly 5120 37210 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-dense-s0-1221b 0 4096 1 host 3 dense 5120 37302 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-dense-s0-1221c 0 4096 1 device 3 dense 5120 37402 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-densemid-s0-1221c 0 4096 1 device 3 densemid 5120 37405 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-denseearly-s0-1221c 0 4096 1 device 3 denseearly 5120 37406 --submit pooled
+~~~
+
+[Download the offline architecture explorer](mochi-architecture.html) and open the saved file in a browser. The Full and Proxy tabs use the 48-layer training recipe and the unmodified 24-layer pooled control respectively. The masking interventions above are separate runs.
+
+At step 1,536, both seeds without the early shared branch were worse on intact held-out loss by 0.0108 nats/token. The early routed removal penalty rose from 0.00035 to 0.00250, with a layer-zero fraction below 0.3 of 6.81% versus 4.23% in the baseline. The penalty for removing the remaining shared path in sharedonly was 0.01274. The apparent benefit of reallocating parameters at step 512 had disappeared by step 1,536. Treat these as intermediate observations. See [paired measurements](architecture.md).
