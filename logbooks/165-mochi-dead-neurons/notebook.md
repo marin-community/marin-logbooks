@@ -123,3 +123,51 @@ At 4,096 and 1.6×, all 4,092 strict L0 cases at 1,536 remained strict at 2,048.
 The original 535B analysis reports 48 layer fractions that average 16.5075% below 0.3. The first three are 96.90%, 84.12% and 65.76%. We could recompute that mean and a log momentum versus log up-norm slope of 1.93 from its plotted values. Momentum versus one vector and our proxy gradient versus the joint norm are different regressions. The reported 65K-context ablations on two evaluations lack the per-document observations needed for a paired reanalysis. We have not independently established their effect at full scale.
 
 The independent scan sampled six of 384 experts per layer at 27 saves. It found 53,904 positions strict at all of 96k, 108k and 120k. We observed no exits from the strict set between sampled saves through 390,251. Seven positions left it by 393,491. Persistent weakness is measurable, and absolute irreversibility remains unproven. The sampling issue matters even at small scale. In d2048 at 15k the first two sampled experts in L0 had seven of 2,048 joint crossings. Extending to eight gave 166 of 8,192, with 152 of those in just two experts.
+
+### 2026-12-21 03:44 UTC — A replicated sub-ten-minute screen
+
+**Use 1,792 updates at 4,096 context and 1.6× both peak rates for mechanism screens.** This gives the early contribution and shrinkage signals in two seeds. Confirm promising quality results with the original learning rates. Both timing runs include four saves with optimizer state.
+
+| Measurement | Seed 0 | Seed 1 |
+| --- | ---: | ---: |
+| Submission to successful coordinator exit | 556.295 s | 525.873 s |
+| Including local invocation, rounded up | 561 s | 531 s |
+| L0 gain at 512 → 1,792 | 0.474 → 0.037 | 0.492 → 0.027 |
+| L12 gain at 1,792 | 0.729 | 0.682 |
+| Joint fraction L0 / L12 | 50.31% / 6.84% | 45.54% / 8.31% |
+| Strict count L0 / L12 | 8,162 / 3,047 | 7,433 / 3,453 |
+| Strict at 1,536 and still strict at 1,792 in L0 | 4,569 / 4,569 | 5,734 / 5,734 |
+| Intact loss at 512 → 1,792 | 5.222 → 4.557 | 5.264 → 4.513 |
+| Mute L0 at 1,792 | +0.000002 ± 0.000147 | +0.000101 ± 0.000163 |
+| Mute L12 at 1,792 | +0.001857 ± 0.001027 | +0.001759 ± 0.001019 |
+
+Both layers had zero strict cases at 512 in both seeds. For C4 and code at both subsequent measured steps, all strict L0 neurons with enough routed tokens had activation RMS below 5% of the reference. At the final step the minimum of 32 assignments excluded three experts per seed in C4 and zero and one in code. The activation probe casts to BF16 while the device-master counts use FP32. Borderline cases can differ. Loss units and uncertainty follow the 64-document protocol above.
+
+**Why the mechanism looks similar.** At 1,536 → 1,537 the L12/L0 down-gradient ratios were 31.4 and 88.4. All 5,618 and 6,355 L0 neurons below 0.03 joint norm shrank. Median norm changes were −0.565% and −0.647%. The median squared norm change before projection was below 0.0001% of the starting value. Replay error was below 2.7% for the selected scale and above 49% for the alternative. Within-expert log gradient slopes ranged from 2.03 to 2.14. These runs accelerate a similar feedback loop. They do not establish an identical initiating cause in the full model.
+
+**Control.** At the common step 1,536 with seed 0, ten Newton–Schulz iterations left six L0 joint crossings and no strict cases anywhere, versus 4,569 strict in L0 alone. Muting L0 still changed loss by only −0.000034 ± 0.000188 versus +0.002570 ± 0.000834 for L12. Intact loss differed by −0.00266 ± 0.03311. This control ran to 2,048 steps, so we compare at a shared save. Only the two positive runs above establish the short recipe's timing.
+
+**Sensitivity.** With eight sequences of 2,048, 1.6× increased held-out loss by 0.358 ± 0.046 against 1× at 2,048 steps. Muting L12 cost only 0.00017 ± 0.00065. This is a poor proxy. At 4,096 and 1.4×, 1,984 updates took 606.9 and 579.7 seconds. All 8,862 L0 strict cases from 1,664 persisted. The longer 1.6× trials at 2,048 steps took 609.6 and 581.2 seconds. Repeats of nominally the same seed vary. Across two 1.6× seed-0 launches the L0 joint fraction at 1,536 was 11.45% and 30.26%. Use the full sequence of observations, including the adjacent update and a functional probe, when assessing a change. The last layer also has thousands of strict cases. The proxy exaggerates some effects and is unsuitable for predicting production incidence.
+
+#### Reproduce the timing runs
+
+Use the [source snapshot](https://github.com/marin-community/marin-logbooks/tree/f56e88fa51154526850fc50745e0b8d3851bab81/logbooks/165-mochi-dead-neurons) and the [training configuration from the d512 release](https://huggingface.co/open-athena/Marin-Mochi-Ladder-Base-d512-H100/blob/0c4335e4ce8955be02656f322dc369b6e2632652/training-config.json). Each run saw 58,720,256 tokens and saved about 61.5 GiB. The scheduler measures from submission to successful exit, including queueing, compilation and checkpoint writes. Expect variation with cluster load. Analysis jobs run separately. The example uses fresh names and previews training unless you append `--submit` to each training line.
+
+```bash
+book=logbooks/165-mochi-dead-neurons
+a=mochi-fast-test0
+b=mochi-fast-test1
+bash "$book/fast.sh" "$a" 0 4096 1.6 device 1 base 512,1536,1537,1792 33311
+bash "$book/fast.sh" "$b" 1 4096 1.6 device 1 base 512,1536,1537,1792 33312
+# After both runs finish
+export COHORT_STEP=1536 RATE=1.6 PARAMS_KEY=params
+bash "$book/probe.sh" "$a-count" measure "$a:512,1536,1792" "$b:512,1536,1792"
+bash "$book/probe.sh" "$a-dyn" dynamics "$a" "$b"
+bash "$book/probe.sh" "$a-slope" counterfactual "$a" "$b"
+bash "$book/probe.sh" "$a-loss" ablate "$a:24:256:2048:512,1536,1792" "$b:24:256:2048:512,1536,1792"
+bash "$book/probe.sh" "$a-act" activity "$a:24:1536,1792" "$b:24:1536,1792"
+```
+
+The measured runs were `mf-fast{0,1}-1221`. Comparisons used `mf-{4k14a,4k14b,4k16b,4k14ns10,4k16ns10}-1221`. The 1.4× runs saved at 512, 1,664 and 1,984, adding 1,665 in the five-iteration arms. The 1.6× comparisons saved at 512, 1,536 and 2,048, adding 1,537 in the second five-iteration seed. Probes were `mf-count-{a..e}-1221`, `mf-fn-{a..d}-1221`, `mf-dyn-{a,b}-1221`, `mf-replay-b-1221` and `mf-act-b-1221`. The extra diagnostics took roughly one to two minutes each on CPU or one GB200, sometimes longer while waiting for a checkpoint.
+
+**Next decision.** Compare early gain constraints and shorter local attention windows separately. Require a contribution increase and evaluate paired loss at equal compute. For revival, first test whether donor and clone diverge on a longer continuation. No production changes follow from this screen.
