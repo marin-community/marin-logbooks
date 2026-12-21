@@ -720,3 +720,23 @@ Compare includes the uniform dense proxy as a dashed line. MoE curves retain sha
 On the matched 64 excerpts at 5,120 steps, muting the first three dense MLPs raised loss by 0.02202 nats/token for uniform width, 0.09718 for narrower early layers and 0.03053 for wider early layers. The +0.01 crossing occurred at N = 3, 1 and 2 respectively. The MoE proxy crossed at N = 8. Switching to Full 128 recovers the [architecture study](architecture.md) means. These are two subsets of the same experiment.
 
 The prefix CSV contains 21,579 rows. Either isolated view exports all 6,624 dense window rows with the start and width specified. The original 17,979 prefix rows were unchanged. We checked all 10,224 added rows against the per-document losses and tested the controls in offline Chromium at desktop and mobile widths. No retraining or checkpoint reads were needed.
+
+### 2026-12-21 — Restrict the active comparison to dropless proxy training
+
+**Evidence correction.** The old prefix report combined 64 original proxy checkpoints and four finite-capacity controls with the dropless study. Dropless evaluation leaves training-time assignment drops in their learning histories. Exclude that original sweep and the four controls from current inference, figures and CSV exports. Treat earlier conclusions about treatments measured only with those recipes, including the neuron continuations, as historical until they replicate. The older notebook entries preserve what ran. Retire the timing and accelerated screens. The capacity-only intervention maps to the unlimited pooled baseline. The two newer finite-capacity controls have existing dropless matches. Mochi, Snowball and Mochiko remain frozen references with their own training recipes.
+
+The [prefix report](prefix-loss.html) and [isolated windows](isolated-loss.html) now retain the eight dropless MoE proxy recipes with 64 step evaluations. The dense study and frozen references are unchanged. We checked browser controls and CSV exports offline. The exports contain 14,361 prefix rows and 6,924 isolated comparison rows.
+
+**Five-seed plan.** Use seeds 0–4, at 5,120 steps with pooled dispatch, preserving all existing dropless matches. Add the joint attention and gain intervention, shallow supervision, per-expert radii, Adam and Muon without projection. Carry over the three architecture changes and three dense controls. Start four continuations from a common dropless state per seed. Compare intact loss with paired seeds and report treatment effects by seed. Keep post-training and production models out of this campaign.
+
+The first seven jobs used [5c3b897](https://github.com/marin-community/marin-logbooks/commit/5c3b897f3a90f26c266295e9ccb510fdc3d2a273) and the pooled replay environment above. Each used one four-GB200 worker at batch priority. Only inline evaluation summaries are retained.
+
+~~~bash
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-aux-s0-1221 0 4096 1 host 3 aux 5120 38202 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-aux-s1-1221 1 4096 1 host 3 aux 5120 38205 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-both-s0-1221 0 4096 1 host 3 both 5120 38201 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-both-s1-1221 1 4096 1 host 3 both 5120 38204 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-muon-s0-1221 0 4096 1 host 3 muon 5120 38207 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-per-s0-1221 0 4096 1 host 3 per 5120 38203 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-per-s1-1221 1 4096 1 host 3 per 5120 38206 --submit pooled
+~~~
