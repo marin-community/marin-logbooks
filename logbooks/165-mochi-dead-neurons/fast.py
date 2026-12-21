@@ -79,8 +79,8 @@ def build(
     )
 
     if variant.startswith("dense"):
-        gpus = 1
-        resources = ResourceConfig.with_gpu("GB200", count=1, cpu=28, ram="210g", disk="200g", replicas=1)
+        gpus = 2
+        resources = ResourceConfig.with_gpu("GB200", count=2, cpu=56, ram="420g", disk="400g", replicas=1)
 
     def config(ctx):
         c = base.build_config(replace(ctx, is_fingerprint=True, _deps=base.deps))
