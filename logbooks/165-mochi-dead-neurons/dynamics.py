@@ -73,8 +73,8 @@ def row_square(x, p):
 
 def replay_step(run, roots, projection, layer):
     """Return gradient and proposed direction from the stored FP32 moments."""
-    if run.startswith(("mr2-adam-", "mr2-adamh-")):
-        group = "relative_adamh" if run.startswith("mr2-adamh-") else "relative_adam"
+    if run.startswith(("mr2-adam-", "mr2-adamh-", "ml5-adam-", "ml5-adamh-")):
+        group = "relative_adamh" if "-adamh-" in run else "relative_adam"
         path = f"opt_state/inner_state/inner_states/{group}/inner_state/0"
         m0, m1 = [read(r, path + "/mu", projection, layer) for r in roots]
         g = (m1 - np.float32(0.9) * m0) / np.float32(0.1)
@@ -100,7 +100,7 @@ def analyze(run, layer, lr, details, table):
         g, z, v = replay_step(run, roots, p, layer)
         xx, yy, xy = inner(x, x), inner(y, y), inner(x, y)
         v *= lr * np.sqrt(xx) / norm(v)
-        if run.startswith(("mr2-muon-", "mr2-adam-")):
+        if run.startswith(("mr2-muon-", "mr2-adam-", "ml5-muon-", "ml5-adam-")):
             # The stored step is the raw displacement when there is no final projection.
             b = 1.0
             error = [norm(x - y - v) / norm(v), None]
@@ -148,7 +148,8 @@ def analyze(run, layer, lr, details, table):
     within = np.median(grad, axis=1, keepdims=True)
     rel_update = update / np.maximum(np.median(update, axis=1, keepdims=True), 1e-30)
     rel_grad = grad / np.maximum(within, 1e-30)
-    final = f"{os.environ['RUN_ROOT']}/{run}/dev/checkpoints/step-1792"
+    final_step = 5120 if STEP == 3072 else 1792
+    final = f"{os.environ['RUN_ROOT']}/{run}/dev/checkpoints/step-{final_step}"
     end_norm = np.sqrt(sum(row_square(read(final, AUTH, p, layer), p) for p in ["gate", "up", "down"]))
     thresholds = np.quantile(r, np.arange(1, 10) / 10)
     edges = [0.0, *thresholds, np.inf]

@@ -1284,6 +1284,8 @@ def _make_train_step(
             updates, opt_state = optimizer.update(master_grads, opt_state_in, master_params_in)
             updates = adjust_updates(updates)
             master_params = keep_router_bias(optax.apply_updates(master_params_in, updates), master_params_in)
+            if master_params.config.unit_gain_layers:
+                master_params = _project_latent_gain(master_params, master_params.config.unit_gain_layers)
             params = mp.cast_to_param(master_params)
             master_params = _tree_to_memory_kind(master_params, "pinned_host")
         else:
@@ -1292,9 +1294,8 @@ def _make_train_step(
             params = keep_router_bias(optax.apply_updates(qb_params, updates), qb_params)
             master_params = None
 
-        if params.config.unit_gain_layers:
-            assert master_param_mode == MasterParamMode.DEVICE
-            params = _project_latent_gain(params, params.config.unit_gain_layers)
+            if params.config.unit_gain_layers:
+                params = _project_latent_gain(params, params.config.unit_gain_layers)
 
         if ema_beta is None:
             ema_params = None

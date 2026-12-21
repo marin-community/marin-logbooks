@@ -267,3 +267,24 @@ All eight runs finished in 8m37s–9m30s apiece. Training used [5600f0b](https:/
 **How stable is the proxy?** With identical training settings, the two earlier timing runs had 50.31% and 45.54% below 0.3 in layer 0 at step 1,792. The two fresh controls had 13.44% and 8.96%. All four were between 1.8% and 3.4% at 512. The corresponding strict counts at 1,792 ranged from 5.2% to 8.3%, and all four gains fell below 0.04. The manifests agree on seeds, data, rates, schedule and shape. Both new interventions were off. The new code carries a layer index through the scan. We have not isolated code-path effects from repeat variability. Use contemporaneous controls and avoid treating absolute incidence as a precise estimate.
 
 **Decision.** Neither intervention reliably increased the joint penalty or improved intact loss. This weakens the hypothesis that this particular local window or gain constraint suffices. It leaves open whether direct early supervision helps, whether a longer intervention matters, and what happens at normal rates. The optimizer comparison targets persistence of shrinkage separately.
+
+### 2026-12-21 — Recheck the earlier long controls, then repeat at 5,120 steps
+
+Job `mr1-long-control-1221` evaluated existing checkpoints in 97 seconds. Each entry is the mean change in nats/token ± 1.96 document standard errors on the same 64 documents. The middle minus early contrast is paired. The stronger middle penalty already appears by step 1,536. The measurements cannot tell whether early experts helped before that.
+
+| Run | Step | Intact | Mute 0–2 | Mute 12–14 | Middle minus early | Mute 0 | Mute 12 | L0 input RMS |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| mp-x24-b8-w2048-s0-1220 | 1536 | 4.2908 | +0.00014 ± 0.00023 | +0.02087 ± 0.00424 | +0.02072 ± 0.00421 | +0.00024 ± 0.00019 | +0.00610 ± 0.00174 | 0.11496 |
+| mp-x24-b8-w2048-s0-1220 | 3072 | 4.0319 | -0.00001 ± 0.00020 | +0.02454 ± 0.00426 | +0.02455 ± 0.00429 | +0.00002 ± 0.00018 | +0.00698 ± 0.00167 | 0.04509 |
+| mp-x24-b8-w2048-s0-1220 | 5120 | 3.805 | +0.00005 ± 0.00021 | +0.02544 ± 0.00508 | +0.02539 ± 0.00510 | +0.00003 ± 0.00019 | +0.00850 ± 0.00199 | 0.01613 |
+| mp-x24-b8-w2048-s1-1220 | 1536 | 4.3243 | +0.00005 ± 0.00020 | +0.01454 ± 0.00357 | +0.01449 ± 0.00361 | +0.00011 ± 0.00015 | +0.00337 ± 0.00154 | 0.11919 |
+| mp-x24-b8-w2048-s1-1220 | 3072 | 4.0056 | -0.00002 ± 0.00016 | +0.01661 ± 0.00381 | +0.01663 ± 0.00378 | -0.00007 ± 0.00015 | +0.00516 ± 0.00135 | 0.03454 |
+| mp-x24-b8-w2048-s1-1220 | 5120 | 3.7753 | +0.00037 ± 0.00036 | +0.01754 ± 0.00385 | +0.01717 ± 0.00383 | +0.00038 ± 0.00037 | +0.00436 ± 0.00132 | 0.05318 |
+
+Repeat the two-seed attention × gain comparison from scratch at 1× rates with FP32 host masters and three waves. Apply the gain constraint to the FP32 master before casting to BF16. Keep the local treatment at 256 steps. Compare against fresh controls, with muting and norm checks at 512, 1,536, 3,072 and 5,120 and a replay at 3,072→3,073. This checks robustness across recipes. The longer schedule, lower rates and precision settings change together, so the comparison between recipes cannot isolate duration.
+
+```bash
+# Use the same environment as the short runs. Assign distinct ports to concurrent jobs.
+bash "$book/fast.sh" "ml5-$arm-s$seed-1221" "$seed" 4096 1 host 3 "$arm" 512,1536,3072,3073,5120 "$port" --submit
+export PARAMS_KEY=master_params COHORT_STEP=3072 RATE=1
+```

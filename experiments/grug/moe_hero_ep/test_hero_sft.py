@@ -38,6 +38,7 @@ from experiments.grug.moe_hero_ep.launch_hero_sft import (
 )
 from experiments.grug.moe_hero_ep.optimizer import GrugMoeMuonHConfig
 from experiments.grug.moe_hero_ep.train import (
+    MasterParamMode,
     RouterBiasMode,
     SpecialTokenInit,
     _make_train_step,
@@ -481,3 +482,21 @@ def test_proxy_gain_constraint_preserves_adam_direction_and_deeper_layers():
     assert np.max(np.abs(rms - 1)) > 1e-5
     np.testing.assert_allclose(projected[:3], raw[:3] / rms, atol=2e-6)
     np.testing.assert_allclose(projected[3], raw[3], atol=2e-6)
+
+
+def test_proxy_pinned_gain_step_lowers_with_fp32_master():
+    # CPU backends cannot execute the pinned-host transfer. Trace the same path as GPU training.
+    mode = MasterParamMode.FP32_PINNED_HOST
+    mp = jmp.get_policy("params=bfloat16,compute=bfloat16,output=bfloat16")
+    cfg = dataclasses.replace(_tiny_config(), num_layers=4, latent_dim=16, unit_gain_layers=3)
+    batch = GrugLmExample(tokens=jnp.ones((2, 8), jnp.int32), loss_weight=jnp.ones((2, 8), jnp.float32))
+    optimizer = optax.adam(0.01)
+    with jax.set_mesh(_one_device_mesh()):
+        state = jax.eval_shape(
+            lambda key: initial_state(cfg, optimizer=optimizer, mp=mp, key=key, ema_beta=None, master_param_mode=mode),
+            jax.random.key(0),
+        )
+        step = _make_train_step(optimizer, mp, z_loss_weight=1e-4, ema_beta=None, master_param_mode=mode)
+        updated, _, _ = step.lower(state, batch).out_info
+    assert updated.params.stacked_blocks.stacked.mlp.latent_norm.weight.dtype == jnp.bfloat16
+    assert updated.master_params.stacked_blocks.stacked.mlp.latent_norm.weight.dtype == jnp.float32
