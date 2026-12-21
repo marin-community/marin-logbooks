@@ -412,3 +412,24 @@ Download [the interactive figures](prefix-loss.html) and open the file locally. 
 - At N = 12, the mean penalty was 0.04337 with temporary local attention, 0.04242 with the window and unit gain together and 0.02905 with unit gain alone. Splitting live neurons into low-norm slots gave 0.02703 after 300 steps versus 0.02724 for the unchanged continuation. The strongest reason to follow up on the window is still its intact loss. Include the full curve alongside the three-layer check in further comparisons.
 
 The [evaluation revision](https://github.com/marin-community/marin-logbooks/commit/f6656236eb00db081b6c16c3f3bf60b6b32034fd) ran as 17 single-GB200 batch jobs named `mncurve-00-1221` through `mncurve-16-1221`. They consumed 0.57 GB200-hours from job start to finish and wrote no checkpoints. The first 15 jobs processed four manifest entries each, then three entries and one. All 1,606 checkpoint and mask combinations have 64 document losses. The figures retain aggregate statistics after the seven-day task outputs expire.
+
+### 2026-12-21 — Where does the model rely on routing?
+
+We reanalyzed the [prefix sweep](prefix-loss.html) without further training or inference. The table uses the first integer N at which the two-seed mean penalty reaches each threshold. The last column scales the threshold by each model's own penalty for muting all routed outputs. These are descriptive summaries chosen after seeing the curves.
+
+| 5,120-step arm | 0.005 nats/token | 0.010 | 0.020 | 10% of full penalty |
+| --- | ---: | ---: | ---: | ---: |
+| MuonH | 9 | 11 | 12 | 12 |
+| Temporary window | 7 | 8 | 10 | 10 |
+| Unit gain | 9 | 10 | 12 | 12 |
+| Window and unit gain | 8 | 8 | 10 | 10 |
+| Half bias | 9 | 10 | 12 | 12 |
+| Auxiliary loss | 9 | 10 | 12 | 12 |
+| Wider latent input | 9 | 10 | 12 | 11 |
+| AdamH | 11 | 11 | 12 | 12 |
+
+The temporary window moved the rise earlier across thresholds. At N = 9 its penalty exceeded the baseline by 0.01236 ± 0.00254 nats/token, versus 0.00298 ± 0.00158 for wider routed inputs. For each document we subtracted the baseline penalty from the treatment penalty, then averaged seeds before estimating the paired error as above. In the single-seed 6-, 24- and 48-layer pilots at 3,072 updates the 0.01 crossings were 1, 6 and 16. These comparisons change parameter count and compute. The width intervention changed only the latent dimension at fixed residual width.
+
+AdamH had lower intact loss in both seeds. Its two-seed mean was slightly higher at N = 15 and 16. The increase from N = 18 to 24 was 0.00701 and 0.01491 under AdamH versus 0.05437 and 0.07284 under MuonH. Averaging the six per-layer gain RMS values in layers 18–23 from [measure.py](measure.py) at 5,120 gave 0.092 and 0.162 versus 1.086 and 1.163. The corresponding fractions above or at 0.3 were 9.2% and 15.7% versus 97.6% and 97.5%.
+
+**Next check.** Mute just the last six routed outputs with the preceding 18 active, then move a fixed-width mask across depth. This separates a weak tail from one that needs earlier routed features. Keep the unprojected relative updates out of quality comparisons because their step lengths grew with their bank norms.
