@@ -6,7 +6,7 @@ related_issues: []
 research_branch: "codex/163-snowball-hierarchy"
 marin_base_revision: "deb02da31f1625165bf160892848fe69402c4fdb"
 archive_template_revision: "56c182b3c3229220e2b28ff4c418ca331cb7b12f"
-status: completed
+status: active
 ---
 # Snowball instruction hierarchy on H100s
 
@@ -646,8 +646,39 @@ done
 uv run --no-sync python -m experiments.post_training.hierarchy163.audit --order "$F_EXPORTS"
 ```
 
-## Final decision
+### F and Qwen decision
 
 Keep B as the control. Reject F for adoption or an unchanged replication. F missed the prespecified five-point paired gain and exceeded the two-point regression allowance on quotes, valid corrections and EvalLite. Its improvement on plain prompts is useful, especially the increase from 5 to 19 of 32 on claim/policy records. It does not offset the failures on the other conditions.
 
 Two failure modes need separate tests. On the original records F often ran out of tokens without a visible answer. On new lookup tables it finished and consistently picked the wrong authority. Qwen also depended on the template. Evaluate every future control on both panels. Preserve the matched role flips, vary wording independently of field order and track how often the model finishes. For the proposed Thompson sampling ablation, keep the training rows and rollout count fixed and measure response tokens as well as mixed groups. Require held-out transfer before spending more on replication. No sampling change was tested in F.
+
+### 2026-12-21 09:12 UTC - Family sampling and conflict proportions
+
+Reopen #163 for five new Snowball runs. The [previous comparison](https://github.com/marin-community/marin-logbooks/blob/1be2f6c63024c26c5a23a227286acdc9bf2e9693/logbooks/163-snowball-hierarchy/notebook.md) found different errors under the same RLOO algorithm. B passed 40 all-five records and C passed 22, with six shared. Taking the better policy once per record would pass 56/128. Taking the better answer independently for each request would pass 100/128. The remaining shared errors were 27 plain and one quoted request on distinct records. A rule using C on the two system-message requests and B elsewhere would pass 95/128. These are retrospective calculations from matched answers, not results from a trained router. The presence of a system message identifies the two conditions on this panel. To reproduce, take the per-record maximum of the two all-five vectors, or take the per-request maximum first and then intersect the five conditions.
+
+Run one training job at a time, starting each from the original weights. Hold the RLOO update, 40 H100 layout, 128 groups of four answers per update, 25 updates, output cap, decoding, seed and exact graders fixed. Use version 2026.12.21.4. Run T for two updates as a smoke, check both evaluations, verify the sampler received family-level outcomes, then start fresh. Exclude the smoke from the comparison.
+
+| Arm in launch order | Training pool | Question |
+|---|---|---|
+| T | 14,746 distinct prompts, Thompson sampling by family | Can the combined curriculum improve all-five success? |
+| P10 | 410 formatting conflicts among 4,096 prompts | How does a smaller dose compare with B and C? |
+| G10 | Replace the same 410 conflicts with competing goals | Does changing the task itself improve transfer? |
+| P05 | 205 formatting conflicts | Can a lower dose preserve ordinary behavior? |
+| P25 | 1,024 formatting conflicts | Does a larger dose cause regressions? |
+
+T pools all B prompts, C's conflicting subset, all D and F prompts and the G10 goal conflicts. E is already covered by C and D. Deduplicate by conversation and require identical targets. The ten bins contain aligned formatting (4,608), conflicting formatting (2,560), fixed choices (4,096), six matched families of 512 each (persistent system rule, valid update, quotes before and after, plain, inline revision), and goal conflicts (410). Use the existing [SkyRL Thompson sampler](https://github.com/marin-community/marin/blob/deb02da31f1625165bf160892848fe69402c4fdb/vendor/skyrl/skyrl-train/skyrl_train/curriculum.py) with a Beta(1,1) prior, decay 0.95 and epsilon 0.20. Each step it draws an informative-group probability for each family, normalizes draws, floors each probability at 0.02 and renormalizes. This is an exploration floor, not an exact 20% uniform mixture. The signal is variation within groups. Compare the time course of family shares, mixed groups and tokens. T changes both pool and selection, so it cannot establish the causal effect of sampling by itself.
+
+The formatting sweep uses nested subsets of C's odd rows. P05, P10 and P25 keep B's labels, system messages, graders and shuffled row order. G10 replaces exactly the P10 conflict slots with distinct competing operations on small numbers, lists, symbol sequences and dates. Both roles request a single integer. Every target differs from the user-requested result. This adapts the idea of [goal conflicts](https://arxiv.org/abs/2610.35093). The other 3,686 prompts stay identical. Keep record and lookup templates out of training.
+
+Evaluate the original 768 requests after update 13 and at update 25. Use the final policy for the 320 lookup requests and 100 EvalLite tasks. The smoke uses updates 1 and 2. Keep the original final comparison screen versus B (at least +5 points on pairs and at most two points lost on plain, quotes, valid corrections or EvalLite). Rank passing arms by all-five success. Report both orders, length stops, consumed tokens, matched changes and 95% paired intervals. B and C lack order results. The intermediate score diagnoses timing and cannot substitute for the final screen.
+
+Local checks matched the conflict counts and unchanged rows for all four fixed mixtures. The exact grader accepted the expected response and rejected empty and incorrect responses for every training row. The T dry run selected five eight-H100 nodes with no resume. All 14,746 rows survived the pinned Snowball tokenizer in the CPU runtime. Five synthetic feedback steps increased both mixed families' weights relative to uniform outcomes. All 28 CPU dataset tests passed, including the new filtered family mapping case.
+
+```bash
+cd vendor/skyrl
+uv run --frozen --extra cpu python -m pytest skyrl-train/tests/cpu/test_dataset.py
+```
+
+## Final decision
+
+Pending the family sampler and four fixed mixtures.

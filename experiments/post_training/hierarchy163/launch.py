@@ -14,7 +14,7 @@ from marin.rl.skyrl import ArtifactDataSource, ArtifactHfModel, SkyRLGenerationP
 from skyrlrecipe import RecipePatch, SkyRLRecipe, sections
 
 from experiments.models import ModelConfig, download_model
-from experiments.post_training.hierarchy163.data import N_CASES, build_data
+from experiments.post_training.hierarchy163.data import N_CASES, SWEEP, build_data
 from experiments.post_training.rl_compose import _training_config, run_step, selection_artifact
 from experiments.post_training.rl_presets import NO_DRAFT, Generation, Preset
 from experiments.post_training.snowball_rl import EVALUATIONS, SNOWBALL
@@ -57,7 +57,7 @@ def qwen_evaluation() -> Preset:
 
 
 @click.command()
-@click.option("--arm", required=True, type=click.Choice(list("ABCDEFQ")))
+@click.option("--arm", required=True, type=click.Choice([*"ABCDEFQT", *SWEEP]))
 @click.option("--smoke", is_flag=True)
 @rl_build_options
 def main(arm: str, smoke: bool) -> ArtifactStep:
@@ -76,11 +76,13 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
     data_arm = "F" if arm == "Q" else arm
     data = apply(f"datasets/ih163/{data_arm.lower()}", build_data, version=version, arm=data_arm, output=OUT)
     primary = replace(EVALUATIONS["eval_lite"], name="hierarchy", file="validation")
+    if arm in SWEEP or arm == "T":
+        primary = replace(primary, every=(preset.updates + 1) // 2)
     reference = EVALUATIONS["eval_lite_100"]
     profiles = {reference.name: reference.profile.replace(schedule=workload.additional_schedule)}
     panel = selection_artifact(preset.held_out_tasks)
     additional = [(reference.name, (ArtifactDataSource(panel, relative_path=f"{reference.file}.parquet"),))]
-    if data_arm == "F":
+    if data_arm in ("F", "T") or data_arm in SWEEP:
         profiles["order"] = primary.profile.replace(schedule=workload.additional_schedule)
         additional.append(("order", (ArtifactDataSource(data, relative_path="order.parquet"),)))
     if arm == "A":
@@ -88,6 +90,10 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
         profiles["screen"] = screen.profile.replace(schedule=workload.additional_schedule)
         additional.append(("screen", (ArtifactDataSource(data, relative_path="screen.parquet"),)))
     config = _training_config(preset, (), preset.model, NO_DRAFT)
+    if arm == "T":
+        config = config.merge(
+            RecipePatch(data=sections.Data(sampling=sections.Sampling(kind="thompson", epsilon=0.2, decay=0.95)))
+        )
     _, in_flight = workload.batch_parameters(config)
     config = config.merge(
         RecipePatch(

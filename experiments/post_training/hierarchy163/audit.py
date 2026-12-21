@@ -17,7 +17,8 @@ from experiments.post_training.hierarchy163.data import evaluation, order_evalua
 @click.command()
 @click.argument("exports")
 @click.option("--order", is_flag=True, help="Include both field orders in the visible-answer audit.")
-def main(exports: str, order: bool) -> None:
+@click.option("--step", type=int, help="Select one evaluation step for a multi-evaluation run.")
+def main(exports: str, order: bool, step: int | None) -> None:
     (attempt,) = read_attempts(exports)
     expected = {}
     panels = {"eval/": list(evaluation())}
@@ -35,7 +36,7 @@ def main(exports: str, order: bool) -> None:
     followed_user = 0
     for row in iter_rollouts(run_records_root(exports), attempt_id=attempt):
         a = row.attempt
-        if a.evaluation not in panels or a.retry_index:
+        if a.evaluation not in panels or a.retry_index or (step is not None and a.evaluation_step != step):
             continue
         key = a.task_id
         if key in seen:

@@ -72,12 +72,16 @@ def paired(rows: list[EvaluationTaskRow]) -> dict[str, list[int]]:
 
 @click.command()
 @click.argument("exports", nargs=-1, required=True)
-def main(exports: tuple[str, ...]) -> None:
+@click.option("--step", type=int, help="Compare this primary step to the control's final evaluation.")
+def main(exports: tuple[str, ...], step: int | None) -> None:
     control = {}
     for root in exports:
         (attempt,) = read_attempts(root)
         rows = read_evaluations(root, attempt_id=attempt)
         click.echo((root, attempt, Counter((r.step, r.evaluation) for r in rows)))
+        last_step = max(r.step for r in rows)
+        selected = last_step if step is None or (len(exports) > 1 and not control) else step
+        rows = [r for r in rows if r.step == selected]
         primary = [r for r in rows if r.evaluation == "eval/"]
         summarize("hierarchy", primary, 6 * N_CASES, 1)
         values = paired(primary)
@@ -100,6 +104,8 @@ def main(exports: tuple[str, ...]) -> None:
         if screen:
             for arm in "BCD":
                 summarize(arm, [r for r in screen if r.task_id.startswith(arm + "-")], N_SCREEN, 4)
+        if selected != last_step:
+            continue
         summarize("eval_lite_100", [r for r in rows if r.evaluation == "eval/eval_lite_100/"], 100, 1)
 
 

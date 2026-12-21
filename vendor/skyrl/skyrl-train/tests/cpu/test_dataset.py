@@ -23,7 +23,8 @@ from skyrl_train.dataset.dataset import read_prompt_files
 from skyrl_train.dataset.prepared_tasks import PROMPT_LENGTH_COLUMN
 from skyrl_train.dataset.tasks import TASK_SPEC_COLUMN, SourceTaskDataset, TaskDataset, source_row_task, write_tasks
 from skyrl_train.entrypoints.main_base import BasePPOExp
-from skyrl_train.rollouts.context import TrainingContext
+from skyrl_train.rollouts.context import TrainingContext, prompt_order_from_config
+from skyrl_train.rollouts.loader import JudgedGroup
 from skyrl_train.task_inputs import task_messages
 from taskcompendium.models import (
     AssistantToolCalls,
@@ -194,6 +195,38 @@ def test_training_context_checks_family_pools_on_prepared_rows(tmp_path, monkeyp
         assert list(dataset.dataframe.with_format(None)[FAMILY_COLUMN]) == families[:4] + families[-1:]
     with pytest.raises(ValueError, match=error):
         TrainingContext.from_config(config, dataset, workers=None)
+
+
+def test_thompson_uses_canonical_families_after_prompt_filtering(tmp_path):
+    config = get_default_config()
+    config.data.sampling.kind = "thompson"
+    config.trainer.train_batch_size = 2
+    configs = OmegaConf.to_container(config.environment.task_sessions, resolve=True)
+    tasks = [
+        source_row_task(
+            {
+                "prompt": [{"role": "user", "content": text}],
+                "env_class": "gsm8k",
+                "reward_spec": {"ground_truth": str(index)},
+            },
+            index,
+            source_name="fixture",
+            environment_configs=configs,
+        )
+        for index, text in enumerate(("x" * 200, "What is 1 + 1?", "What is 3 + 4?"))
+    ]
+    path = tmp_path / "training.parquet"
+    columns = {
+        TASK_SPEC_COLUMN: [task.task.model_dump_json() for task in tasks],
+        FAMILY_COLUMN: ["truncated", "mixed", "solved"],
+    }
+    pq.write_table(pa.table(columns), path)
+    data = SourceTaskDataset([str(path)], _StubTokenizer(), 100, environment_configs=configs, num_workers=1)
+    order = prompt_order_from_config(config, data)
+    metrics = order.observe([JudgedGroup(data.uid(0), (1.0, 0.0)), JudgedGroup(data.uid(1), (1.0, 1.0))])
+    assert metrics["curriculum/mixed/informative_frac"] == 1
+    assert metrics["curriculum/solved/informative_frac"] == 0
+    assert "curriculum/truncated/weight" not in metrics
 
 
 def _selection_tokenizer(*, split_punctuation=False, prefix=""):

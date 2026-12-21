@@ -27,6 +27,7 @@ from typing import Any, Callable, Dict, List
 import numpy as np
 from omegaconf import DictConfig
 
+from skyrl_train.config.rollout_validation import FAMILY_COLUMN
 from skyrl_train.dataset import PromptDataset
 from skyrl_train.rollouts.loader import JudgedGroup
 
@@ -114,14 +115,18 @@ class DatasetBins:
     row_to_bin: np.ndarray  # row index -> bin index
 
 
-def dataset_bins(dataset: PromptDataset) -> DatasetBins:
-    """Build per-row bin assignments from the dataset's ``extra_info`` column."""
-    if EXTRA_INFO_KEY not in dataset.dataframe.column_names:
+def dataset_bins(dataset: PromptDataset, kind: SamplingKind) -> DatasetBins:
+    """Use explicit graded bins, or the canonical task family for ungraded Thompson sampling."""
+    rows = dataset.dataframe.with_format(None)
+    if EXTRA_INFO_KEY in rows.column_names:
+        assignments = rows[EXTRA_INFO_KEY]
+    elif kind is SamplingKind.THOMPSON and FAMILY_COLUMN in rows.column_names:
+        assignments = [{DATA_SOURCE_KEY: family, GRADE_KEY: 0} for family in rows[FAMILY_COLUMN]]
+    else:
         raise ValueError(f"Curriculum sampling requires an `{EXTRA_INFO_KEY}` column in the training dataset")
-
     grade_by_name: Dict[str, int] = {}
     name_by_row: List[str] = []
-    for row, info in enumerate(dataset.dataframe[EXTRA_INFO_KEY]):
+    for row, info in enumerate(assignments):
         if not info or info.get(DATA_SOURCE_KEY) is None or info.get(GRADE_KEY) is None:
             raise ValueError(
                 f"Row {row}: curriculum sampling requires `{DATA_SOURCE_KEY}` and `{GRADE_KEY}` in `{EXTRA_INFO_KEY}`"
@@ -483,7 +488,7 @@ class CurriculumOrder:
         if window_size < 1:
             raise ValueError(f"window_size must be positive, got {window_size}")
         self.config = config
-        self.bins = dataset_bins(dataset)
+        self.bins = dataset_bins(dataset, config.kind)
         self.window_size = window_size
         self.rng = np.random.default_rng(seed)
         self.stats = BinStats(self.bins, decay=config.decay, reversion_mass=config.reversion_mass)
