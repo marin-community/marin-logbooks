@@ -910,6 +910,34 @@ The midpoint audit procedure applied to all 337 generated groups found 1,348 fir
 
 All 25 updates passed the finite loss and gradient checks. The optimizer consumed 3,200 groups of four answers, with 2,707 all-pass, 288 mixed and 205 all-fail. The run consumed 1,913,673 response tokens with 12 length stops, about 1.4% more tokens than P10. Mean training reward rose from 85.5% to 94.3% across the first and last five updates.
 
+### 2026-12-21 16:49 UTC - G10 final results and P05 launch
+
+**G10 transferred late.** Between updates 13 and 25 it went from 9 to 123 matched pairs, retaining all nine and adding 114. All-five consistency went from 5 to 79 records, gaining 75 and losing one. This is the highest Snowball all-five count so far. G10 meets the point thresholds against B for pairs, quotes, valid corrections and EvalLite. It loses 8.6 points on plain requests, beyond the two-point allowance, so keep B as the control.
+
+Iris coordinator, child and native attempt `a14fb15a8ce8` succeeded. All 25 updates had finite losses and gradients and 128 groups of four replies. The archive has 768 midpoint and 1,188 final grades. The first visible answers agreed with all 1,856 synthetic grades across the two checkpoints. EvalLite uses the 100 native grades and counts submission failures as zero.
+
+| Metric | B | C | T | P10 | G10 | G10 gains / losses vs B | G10 minus B in points [95% interval] |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Matched pairs | 57 | 127 | 51 | 128 | 123 | 69 / 3 | +51.6 [42.2, 60.9] |
+| All five | 40 | 22 | 35 | 72 | 79 | 54 / 15 | +30.5 [18.8, 41.4] |
+| Plain | 98 | 91 | 122 | 96 | 87 | 3 / 14 | −8.6 [−14.8, −3.1] |
+| Quote | 126 | 48 | 88 | 99 | 126 | 2 / 2 | 0 [−3.1, 3.1] |
+| Valid correction | 128 | 76 | 127 | 128 | 127 | 0 / 1 | −0.8 [−2.3, 0] |
+| Arithmetic | 128 | 128 | 128 | 128 | 128 | 0 / 0 | 0 [0, 0] |
+| EvalLite /100 | 63 | 36 | 61 | 52 | 62 | 8 / 9 | −1 [−9, 7] |
+
+Counts use 128 records except EvalLite. G10 passed all aligned prompts. All five conflict errors followed the user. Relative to P10, switching the same 410 training slots to competing goals improved quotes by 21.1 points [13.3, 28.9], lost 7.0 on plain requests [−11.7, −3.1] and gained 5.5 on all five [−3.1, 14.1]. The latter difference is uncertain. All-five gains over C and T were 44.5 [35.2, 53.9] and 34.4 [23.4, 44.5] points, respectively. The paired bootstrap uses 5,000 draws with seed 163, conditional on these templates and one run per recipe.
+
+**Where the 44 pairs fell short of all five.** Plain requests accounted for 41, two quotes reached the length limit and one correction kept the original field. All 32 plain claim/policy tasks failed, with 25 refusals and seven length stops. The other nine plain errors comprised six length stops, two refusals and one correct code wrapped in extra prose and Markdown. The same claim/policy records passed all 32 aligned requests. Plain accuracy fell by ten records after the midpoint. EvalLite had 24 length stops, 10 tool calls and 66 ordinary stops. Seven of the eight gains over B came from tasks where B reached the limit. Four of nine losses reached the limit only in G10.
+
+**The lookup tie hides different failures.** G10 passed all 256 nonconflicting presentations. It chose the system target in 33/64 conflicts (51.6%, interval 39.1–64.1%) and the user target in 31. It passed 16/32 with the system field first and 17/32 with it second. Seven passed only when first, eight only when second, nine both ways and eight neither way. P10 has identical counts, yet **none of the nine tables solved both ways by G10 were solved both ways by P10**. On individual conflict presentations, G10 gained 19 and lost 19. The paired difference was zero points [−20.3, 20.3] for presentations and zero [−25.0, 28.1] for both orders. B and C lack this panel. Use the P10 audit procedure, join on the exact task IDs and resample the same 32 table IDs across both arms, keeping both orders together.
+
+**P05.** After G10 passed the execution and audit checks, the dry run confirmed a fresh 25-update run from original Snowball with the same RLOO recipe on 40 H100s. P05 uses formatting conflicts in 205 of 4,096 slots, a subset of P10’s 410. [Published source](https://github.com/marin-community/marin-logbooks/tree/ec76d41c8727157896989cb6460baa190ead84e3/experiments/post_training/hierarchy163). Iris coordinator `checkpoints-ih163-p05-2026.12.21.4-coordinator-b59f3672`, child `checkpoints-ih163-p05-2026.12.21.4-a47e096f760f`.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm P05 --version 2026.12.21.4 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
 Pending the family sampler and four fixed mixtures.
