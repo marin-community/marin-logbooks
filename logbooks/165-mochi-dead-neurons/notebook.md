@@ -506,3 +506,48 @@ Use the companion evaluator on the same source revision and mesh as the previous
 ```bash
 bash "$src/submit.sh" "$job" 4 "$checkpoint" --windows --submit
 ```
+
+### 2026-12-21 — Where the proxy uses routed capacity after removing drops
+
+[Isolated windows](isolated-loss.html) · [Results by seed and training step](dropless.md)
+
+The 20-run comparison used [the inline evaluation revision](https://github.com/marin-community/marin-logbooks/commit/1353c7a8e58c6ba8e1ba87c591f0d8abe259f1a2) and the pooled dispatch command above. For each of the ten recipes set seed to 0 and 1. Use the run name `mdp-{p,c}-{variant}-s{seed}-1221` with p for pooled and c for capped. Each job used four GB200s with batch priority in the data region. The first six coordinators used the launcher's default identity. We set and verified the requested identity explicitly for the rest. We retained measurements without new training checkpoints.
+
+For each excerpt average both seeds' paired loss differences, then average the 128 excerpts. Half-widths are 1.96 standard errors across excerpts at fixed weights. A loss advantage that reverses across seeds needs replication regardless of the document interval.
+
+- **AdamH concentrates reliance in the middle.** Muting only routed outputs at 18–23 cost 0.00726 ± 0.00074 with AdamH versus 0.06768 ± 0.00515 with MuonH. The paired difference was −0.06041 ± 0.00483. This isolates the tail from the effects of damaging the early prefix. At 9–11 the corresponding costs were 0.08065 versus 0.02865. At 12–14 they were 0.04792 versus 0.04324. AdamH changed only the routed bank optimizer. Intact loss changed by −0.00352 ± 0.00558, too small to conclude that this redistribution helps.
+- **The weak tail precedes extensive early shrinkage under AdamH.** At step 512 muting the last six already cost just 0.00809 versus 0.04803. At that point fewer than 0.1% of AdamH neurons in the last six layers were below 0.3 in either seed, and its intact loss was 0.24212 higher on average. By step 1,536 the tail fraction reached 66.85% and 66.50%. At step 5,120 the fractions were 88.12% and 87.25% under AdamH versus 3.59% and 3.56% under MuonH. This timing alone cannot identify why the tail is weak.
+- **Temporary local attention moves reliance earlier.** For the first nine positions the penalty increased from 0.02050 to 0.03787, a paired change of +0.01736 ± 0.00316. For the first three the change was small, from 0.00138 to 0.00111. Layer-zero shrinkage fell from 51% and 43% to 14% and 16%. The intact gain was concentrated in seed 0. Widening the latent input improved seed 0 and hurt seed 1.
+- **The effect of drops on half bias remains uncertain.** Halving the bias changed intact loss by +0.00015 ± 0.00588 with pooled dispatch. The change under the cap minus the change under pooled dispatch was +0.00502 ± 0.00823. The two policies also differ in chunking. These runs do not establish how much of the earlier fixed-dispatch effect was caused by dropped assignments.
+- **Unit gain protects norms more than contribution.** The two runs ended with 7.7% and 9.6% below 0.3 at layer zero. Muting layers 0–2 cost −0.00010 on average. The intact difference from baseline was +0.00022 ± 0.00414.
+- **Ten Newton-Schulz iterations nearly eliminate shrinkage.** Only about 0.1% of layer-zero neurons were below 0.3 in either run. Muting 0–2 cost just 0.00026 on average. Intact loss improved in seed 0 and barely changed in seed 1. Keeping neurons above the threshold does not guarantee that the model needs their output.
+
+The 20 training workers used about 31.8 GB200-hours from start to finish, including compilation and inline scoring. The comparison supports retaining isolated masks and direct loss measurements alongside weight norms.
+
+### 2026-12-21 — How much does the Snowball middle contribute in isolation?
+
+[Open the interactive report locally](isolated-loss.html). Muting [11, 15) means zeroing the routed outputs of layers 11, 12, 13 and 14. Each isolated penalty starts with all other routed layers active. The comparison after a prefix starts with 0–10 already muted. Attention, shared experts, residuals and subsequent routing stay active. Each column reports a paired difference in nats/token ±1.96 document standard errors over 64 excerpts. The last column ranks the 11–14 penalty among the 23 isolated windows, smallest first.
+
+| Snowball | 7–10 alone | 11–14 alone | 15–18 alone | 11–14 after 0–10 | Alone minus after | Rank |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base | +0.2097 ± 0.0300 | +0.1023 ± 0.0149 | +0.2255 ± 0.0295 | +0.0399 ± 0.0216 | +0.0624 ± 0.0266 | 1 |
+| Thinking | +0.1219 ± 0.0213 | +0.0859 ± 0.0148 | +0.2289 ± 0.0294 | +0.0657 ± 0.0226 | +0.0203 ± 0.0271 | 1 |
+| Agentic | +0.1161 ± 0.0210 | +0.0805 ± 0.0149 | +0.2338 ± 0.0320 | +0.0696 ± 0.0255 | +0.0109 ± 0.0314 | 1 |
+| Datakit | +0.3070 ± 0.0414 | +0.1374 ± 0.0211 | +0.2832 ± 0.0406 | -0.0305 ± 0.0413 | +0.1679 ± 0.0475 | 1 |
+
+In all four Snowball checkpoints, 11–14 had the smallest isolated four-layer penalty and 11 had the smallest single-layer penalty. The group still mattered. In Base, muting it alone cost 0.102 versus 0.040 after removing 0–10. In Datakit the corresponding penalties were +0.137 and −0.031. The prefix experiment understated reliance in these two checkpoints.
+
+The paired gaps for Thinking and Agentic include zero within their document intervals. The Base gap was larger on web than code (0.093 versus 0.032). The Datakit gap was larger on code (0.222 versus 0.114). Earlier routing changes the marginal effect of this interval, but these measurements cannot tell which upstream features it uses.
+
+The repeated scores differed slightly. Across the 20 repeated masks the largest absolute drift was 0.0172 per excerpt and 0.00079 per mask mean. Each difference uses operands from a single job. The table and plots use the new same-job comparison for 11–14 and for windows starting at zero. Other prefix increments use the original sweep. The four frozen jobs used about 2.8 GB200-hours in total.
+
+The four single-layer penalties in Base sum to 0.0486. Removing all four together costs 0.1023, an excess of 0.0537 ± 0.0074 over the sum. Several branches may compensate for one another, or joint removal may disrupt downstream computation nonlinearly. Use both isolated masks and prefix increments. A prefix plateau alone cannot establish weak marginal reliance. Even a low isolated cost cannot identify neuron death.
+
+These are related checkpoints and a visually selected interval. The neighboring windows overlap heavily in the full sweep, so the exact minimum may move with sampling. The non-overlapping controls at 7–10 and 15–18 are more informative than the rank alone. A focused follow-up would compare the effect of 11–14 under removal of individual earlier four-layer windows. Match upstream damage by loss and compare with independent corruptions to distinguish feature dependence from generally degraded inputs.
+
+**Reproduction.** Four frozen batch jobs named `sm-win-{base,thinking,agentic,datakit}-1221` used four GB200s each. Use the [submitted evaluator](https://github.com/marin-community/marin-logbooks/tree/2230e0e7c1d41e340103f251b07c3e545ebcda98/logbooks/165-mochi-dead-neurons/comparison) with [Marin 6ff93627710](https://github.com/marin-community/marin/tree/6ff93627710d989d02c6f39d5717564158edf46f) and the command above. Each checkpoint produced 52 masks × 64 scores, including five overlaps with the earlier sweep. To rebuild from the same inputs, combine the original Snowball prefix scores, the four task output files and the 80 inline proxy summaries named `{run}-{step}.json` in the proxy directory. The interactive report embeds the aggregate values and exports them as CSV.
+
+```bash
+uv run python "$src/build_windows.py" --prefix out/raw_doc_losses.csv \
+  --windows results/sm-win-*/windows.csv --proxy proxy --output isolated-loss.html
+```
