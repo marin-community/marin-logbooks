@@ -330,3 +330,16 @@ COHORT_STEP=4096 bash "$book/probe.sh" "$job-long" ablate "$base"
 ```
 
 The last probe uses 32 web and 32 code documents long enough to fill 4,096 tokens. Compare intact, all low-norm units removed, and early or middle routed outputs muted. Measure mean loss, last 128 targets and retrieval. For retrieval, repeat the 32 tokens at offsets 64–95 at the end and compare the next-token logit for position 96 with a distractor from position 192, omitting ties in token identity. This is a proxy for sensitivity to distant repetitions. Testing production context lengths, tools and RL rewards requires the corresponding model and tasks.
+
+### 2026-12-21 — Fresh control at 512 and 1,536 steps, seed 0
+
+The first interim probes (`ml5-{ablate,measure}-s0-p9-1221`, [ee33e41](https://github.com/marin-community/marin-logbooks/commit/ee33e419521)) read the new 1× control and temporary-window checkpoints. These measurements precede final training. Penalties are nats/token ±1.96 paired document standard errors. Conditional means the added cost of removing routed outputs after the early shared path was already muted.
+
+| Arm | Step | Below 0.3 in L0–2 | L0 gain RMS | Mute routed 0–2 | Mute shared 0–2 | Conditional routed | Mute routed 12–14 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Base | 512 | 559 / 294,912 | 0.668 | −0.00013 ± 0.00105 | +0.01754 ± 0.00673 | +0.00502 ± 0.00163 | +0.00812 ± 0.00227 |
+| Base | 1,536 | 10,212 / 294,912 | 0.235 | +0.00021 ± 0.00021 | +0.02125 ± 0.00494 | +0.00037 ± 0.00029 | +0.01956 ± 0.00443 |
+| Local16 | 512 | 2 / 294,912 | 0.826 | +0.00117 ± 0.00111 | +0.00713 ± 0.00333 | +0.00514 ± 0.00133 | +0.00618 ± 0.00161 |
+| Local16 | 1,536 | 2,714 / 294,912 | 0.353 | +0.00008 ± 0.00043 | +0.01960 ± 0.00544 | +0.00165 ± 0.00048 | +0.01509 ± 0.00343 |
+
+At 512 the interaction (conditional minus normal routed penalty) is +0.00515 ± 0.00149 in the control. This is consistent with a useful backup path early in training. By 1,536 the interaction is +0.00016 ± 0.00032. Weak ordinary reliance appeared before widespread weight shrinkage. Gain had already declined by the first measurement, so this leaves the order of the gain decline and functional weakness open. Check the independent seed before generalizing.
