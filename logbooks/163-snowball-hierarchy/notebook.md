@@ -1217,6 +1217,36 @@ For the probe, score the known system answer and user answer under the same fixe
 
 Until the schedules are compared, use the progress arms to test short-term allocation. Before inferring long-term value from fitted sigmoid curves, check whether plausible priors on delay and no improvement would change the decision to fund another block.
 
+### 2026-12-21 23:00 UTC - Competing goals and repeated prompts
+
+**G10 learned before it repeated a prompt.** All 337 generated competing-goal groups had different prompts. U reached 300 draws with only 220 distinct prompts. Their pass rates diverged after 250 draws. The gap is still unexplained because U also changes the other 90% of training and reaches the same draw counts at earlier policy steps.
+
+The [generator](https://github.com/marin-community/marin-logbooks/blob/f0945a070f5b051d75fc878324f7fa2ab5f93f68/experiments/post_training/hierarchy163/data.py#L177) provides 410 distinct competing-goal contexts. Comparing the two training files by ID confirmed identical contexts for all 410. G10 shuffles 4,096 examples without replacement. At 128 groups per update a full pass takes 32 updates. U and T sample within each family with replacement across batches. In the generated group ordering above, U first repeated a prompt on draw 46 at step 2, and T on draw 52 at step 6. T stopped after 126 draws covering 114 prompts. Each group contains four replies to one prompt.
+
+| Generated competing-goal draws | G10 | T | U |
+|---|---:|---:|---:|
+| 1–50 | 9/200 (4.5%) | 3/200 (1.5%) | 9/200 (4.5%) |
+| 51–100 | 3/200 (1.5%) | 7/200 (3.5%) | 13/200 (6.5%) |
+| 101–126 | 7/104 (6.7%) | 2/104 (1.9%) | 6/104 (5.8%) |
+| 127–150 | 4/96 (4.2%) | — | 9/96 (9.4%) |
+| 151–196 | 17/184 (9.2%) | — | 8/184 (4.3%) |
+| 197–250 | 32/216 (14.8%) | — | 30/216 (13.9%) |
+| 251–300 | 99/200 (49.5%) | — | 31/200 (15.5%) |
+
+U minus G10 was +0.3 percentage points [−2.4, +2.9] over draws 1–250 and −34.0 [−43.4, −24.5] over 251–300. The latter window spans policy steps 18–22 for U and 19–24 for G10. Of those 50 U draws, 26 were new prompts (14/104 correct) and 24 were repeats (17/96). Repeat attempts alone do not account for the low score on this window.
+
+| Rank among distinct prompts, first attempt only | G10 | U |
+|---|---:|---:|
+| 1–125 | 19/500 (3.8%) | 30/500 (6.0%) |
+| 126–175 | 13/200 (6.5%) | 16/200 (8.0%) |
+| 176–225 | 28/200 (14.0%) | 30/200 (15.0%) |
+
+For distinct prompts 176–225, the difference was +1.0 points [−6.8, +8.9]. This comparison matches counts, with different prompt identities and policy ages. U had yet to reach 250 distinct prompts. All intervals use 10,000 bootstrap draws over the union of prompt IDs in each window, retaining all replies and applying the same multiplicities across arms (NumPy seed 163). They describe prompt variation for these trajectories. A single run per arm leaves training variance unknown.
+
+**Control for repetition before attributing the gap to the background mixture.** A direct test would replay U's family sequence with a shuffled queue of 410 competing-goal prompts, exhausting it before reuse. Keep the background prompts and their positions fixed. Compare both arms on the same disjoint probe and report distinct prompts consumed as well as total draws. This would complement the practice schedules above.
+
+U completed 25 finite updates of 128 groups × 4 replies, with 10% sampling probability for each family throughout. The optimizer consumed 319 competing-goal groups and 9,045,181 response tokens across all families. Overall mean reward rose from 44.3% to 65.6% between the first and last five updates. These training curves include prefetched groups. Final evaluation is pending.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. The uniform control U is running. The learning progress comparison follows.
