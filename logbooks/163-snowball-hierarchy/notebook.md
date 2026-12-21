@@ -326,6 +326,34 @@ env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync p
 
 Iris coordinator `checkpoints-ih163-e-2026.12.20.3-coordinator-bd562a18` submitted child `checkpoints-ih163-e-2026.12.20.3-ac466771c802` on cw-rno2a.
 
+### 2026-12-21 05:22 UTC - Consistency across requests for the same record
+
+After seeing C and D, and before E’s final evaluation, check whether the *same records* pass across more conditions. Start with the original aligned and conflict pair. Require both the quoted distraction and the valid correction to pass as well, then add the plain request. Use the published `paired` function to keep failures in the denominator. This exploratory check leaves the original decision criteria unchanged.
+
+| Arm | Both sides / 128 | Also quote and correction / 128 | All five / 128 | Plain excluding claim/policy / 96 |
+|---|---:|---:|---:|---:|
+| A unchanged | 11 | 8 | 5 | 94 |
+| B ordinary | 57 | 56 | 40 | 93 |
+| C formatting conflicts | 127 | 31 | 22 | 91 |
+| D two-choice rules | 57 | 50 | 30 | 88 |
+
+C loses 96 of its 127 successful pairs once we require correct handling of quoted text and later corrections. B loses one. Even before including plain requests, B leads on getting all four requests right together. Excluding claim/policy reduces the B–C plain gap from 7/128 to 2/96. Keep all four field families for the primary comparison.
+
+Call `record_scores` on each export root to reproduce the last three columns. Claim/policy occupies indices 2, 6, 10 and so on in the fixed evaluation generator.
+
+```python
+from experiments.post_training.hierarchy163.report import paired
+from finestore.rl.run_records import read_attempts, read_evaluations
+
+def record_scores(root):
+    (attempt,) = read_attempts(root)
+    rows = read_evaluations(root, attempt_id=attempt)
+    v = paired([row for row in rows if row.evaluation == "eval/"])
+    four = [p * q * u for p, q, u in zip(v["paired"], v["quote"], v["update"], strict=True)]
+    five = [f * p for f, p in zip(four, v["plain"], strict=True)]
+    return sum(four), sum(five), sum(p for i, p in enumerate(v["plain"]) if i % 4 != 2)
+```
+
 ## Final decision
 
 Pending the H100 comparison.
