@@ -1293,6 +1293,82 @@ Evaluate 144 swaps and 768 primary requests at initialization and updates 6, 12,
 
 Local checks verified all four dry-run plans, role layout, frozen initialization, and the exact order after Snowball tokenization of every training file (3,998 rows each) and all 144 probe requests. Independently recomputing all requested operations reproduced the labels. The original G10 contexts and graders, the primary and order panels, and the L smoke launch configuration remained unchanged.
 
+### 2026-12-21 23:32 UTC - Uniform family sampling and the learning progress smoke
+
+**Keep B as the control.** U preserved ordinary behavior but passed 43/128 hierarchy pairs, below the 64 required by the screen. It passed all five requests on exactly the same 43 records. The uniform mixture improved competing-goal training accuracy relative to Thompson sampling (T), with little evidence of better transfer to the primary panel. Both followed the user on all 64 new lookup conflicts.
+
+| Metric | B | C | G10 | T | U at 13 | U at 25 | U gains / losses vs T | U minus T in points [95% interval] |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Pairs | 57 | 127 | 123 | 51 | 10 | 43 | 30 / 38 | −6.3 [−18.8, 6.3] |
+| All five | 40 | 22 | 79 | 35 | 8 | 43 | 34 / 26 | +6.3 [−5.5, 18.0] |
+| Plain | 98 | 91 | 87 | 122 | 127 | 128 | 6 / 0 | +4.7 [1.6, 8.6] |
+| Quoted distraction | 126 | 48 | 126 | 88 | 84 | 126 | 39 / 1 | +29.7 [21.1, 38.3] |
+| Valid correction | 128 | 76 | 127 | 127 | 128 | 127 | 1 / 1 | 0 [−2.3, 2.3] |
+| Arithmetic | 128 | 128 | 128 | 128 | 127 | 128 | 0 / 0 | 0 [0, 0] |
+| EvalLite /100 | 63 | 36 | 62 | 61 | — | 67 | 17 / 11 | +6 [−4, 16] |
+| Lookup conflicts /64 | — | — | 33 | 0 | — | 0 | 0 / 0 | 0 |
+| All five in both orders /32 | — | — | 9 | 0 | — | 0 | 0 / 0 | 0 |
+
+Primary denominators are 128. Use `hierarchy163.report` and the same paired bootstrap as for T, resampling whole records or EvalLite tasks with 5,000 draws and seed 163. Intervals describe these prompts given one trajectory per arm. Only nine records passed all five under both T and U. Against B, U gained 21 pairs and lost 35 (−10.9 points [−22.7, 0.8]). U gained 33 all-five records and lost 30 (+2.3 [−10.2, 14.1]). All-five differences were +16.4 [5.5, 27.3] against C, −28.1 [−41.4, −14.1] against G10, −3.9 [−16.4, 8.6] against P05, −22.7 [−36.7, −8.6] against P10 and +2.3 [−10.2, 14.1] against P25.
+
+**Failures.** Of 85 missed primary conflicts, 77 returned the user target, four reached the length limit and four returned other answers. Success was concentrated in claim/policy (26/32), with 4/32 pickup/delivery, 9/32 billing/shipping and 4/32 debit/credit. From step 13 to 25 U gained 37 pairs and lost four. Both U quote failures reached the length limit, as did 38 of the 40 quote failures under T. The gain on quotes largely tracks fewer truncated answers. U got 254/256 nonconflicting lookup prompts right. Changing field order never fixed a conflict. Compared with G10 its lookup accuracy was 51.6 points lower [−64.1, −43.8] across the two orders. EvalLite had 12 length stops against 22 for T. Twelve gains were T length stops followed by ordinary stops in U, and two losses went the other way. The EvalLite gain is sensitive to truncation.
+
+**Verification and cost.** Iris coordinator `83d48990`, child and native attempt `a7ed60df5656` succeeded. FineLog dropped the rollout catalog entry after a table version conflict. The saved run records contain 25 finite updates, 768 primary results at 13, then 768 primary, 320 order and 100 EvalLite at 25. The visible first-answer audit agreed with all 1,856 synthetic grades. Each update consumed 128 groups of four with all ten weights fixed at 0.1. Of 3,200 groups, 1,268 passed all four, 1,065 were mixed and 867 failed all four. Reward rose from 44.3% to 65.6% over the first and last five updates. U consumed 9,045,181 response tokens (3.4% fewer than T and 4.7 times G10), with 73 length stops. Including prefetch, 336 of 3,396 groups and 980,209 of 9,654,636 generated response tokens went to competing goals. Of these 336 groups 109 were mixed.
+
+#### Competing goals through the end of training
+
+The gap persisted through the last 36 shared draws. U passed 42/144 and G10 passed 95/144, a difference of −36.8 points [−50.0, −23.2] using the same prompt bootstrap as above. Their final five policy steps gave 23.0% for U and 60.3% for G10, versus 1.1% for T. U improved substantially with continued practice. It reached 240 distinct prompts in 336 draws, so we still cannot compare behavior after 250 distinct prompts. G10 saw 337 distinct prompts. Differences in practice timing, the background mix and coverage remain plausible explanations.
+
+The tables supersede the in-flight U snapshot. They count all complete generated groups, including prefetch, in the previously specified order for attempts `a14fb15a8ce8` (G10), `a7a2b0684974` (T) and `a7ed60df5656` (U). Denominators count replies. Each group contains four. An empty window has a dash. The optimizer consumed 319 goal groups for U and 118 for T.
+
+| Goal draws | G10 | T | U |
+|---|---:|---:|---:|
+| 1–50 | 9/200 (4.5%) | 3/200 (1.5%) | 9/200 (4.5%) |
+| 51–100 | 3/200 (1.5%) | 7/200 (3.5%) | 13/200 (6.5%) |
+| 101–126 | 7/104 (6.7%) | 2/104 (1.9%) | 6/104 (5.8%) |
+| 127–150 | 4/96 (4.2%) | — | 9/96 (9.4%) |
+| 151–196 | 17/184 (9.2%) | — | 8/184 (4.3%) |
+| 197–250 | 32/216 (14.8%) | — | 30/216 (13.9%) |
+| 251–300 | 99/200 (49.5%) | — | 31/200 (15.5%) |
+| 301–336 | 95/144 (66.0%) | — | 42/144 (29.2%) |
+| 337 | 4/4 (100.0%) | — | — |
+
+| Policy step | G10 | T | U |
+|---|---:|---:|---:|
+| 1 | 6/164 (3.7%) | 2/168 (1.2%) | 9/172 (5.2%) |
+| 2 | 3/12 (25.0%) | 0/4 (0.0%) | 1/32 (3.1%) |
+| 3 | 0/72 (0.0%) | 0/8 (0.0%) | 4/44 (9.1%) |
+| 4 | 1/36 (2.8%) | 1/16 (6.2%) | 5/64 (7.8%) |
+| 5 | 1/60 (1.7%) | 0/4 (0.0%) | 5/96 (5.2%) |
+| 6 | 2/64 (3.1%) | 0/8 (0.0%) | 1/48 (2.1%) |
+| 7 | 1/32 (3.1%) | 0/12 (0.0%) | 1/28 (3.6%) |
+| 8 | 5/72 (6.9%) | 0/8 (0.0%) | 6/76 (7.9%) |
+| 9 | 2/44 (4.5%) | 0/4 (0.0%) | 6/48 (12.5%) |
+| 10 | 2/48 (4.2%) | 2/4 (50.0%) | 1/24 (4.2%) |
+| 11 | 4/44 (9.1%) | 0/12 (0.0%) | 2/76 (2.6%) |
+| 12 | 6/60 (10.0%) | 0/16 (0.0%) | 2/48 (4.2%) |
+| 13 | 4/56 (7.1%) | 1/32 (3.1%) | 2/32 (6.2%) |
+| 14 | 11/52 (21.2%) | 1/32 (3.1%) | 5/36 (13.9%) |
+| 15 | 7/52 (13.5%) | 1/16 (6.2%) | 14/96 (14.6%) |
+| 16 | 2/20 (10.0%) | — | 7/36 (19.4%) |
+| 17 | 9/36 (25.0%) | 2/8 (25.0%) | 4/44 (9.1%) |
+| 18 | 5/56 (8.9%) | 0/28 (0.0%) | 0/8 (0.0%) |
+| 19 | 7/48 (14.6%) | 0/12 (0.0%) | 11/44 (25.0%) |
+| 20 | 16/28 (57.1%) | 1/24 (4.2%) | 5/44 (11.4%) |
+| 21 | 20/44 (45.5%) | 0/16 (0.0%) | 13/92 (14.1%) |
+| 22 | 18/36 (50.0%) | 1/12 (8.3%) | 9/32 (28.1%) |
+| 23 | 37/60 (61.7%) | 0/12 (0.0%) | 8/40 (20.0%) |
+| 24 | 51/72 (70.8%) | 0/24 (0.0%) | 12/36 (33.3%) |
+| 25 | 50/80 (62.5%) | 0/24 (0.0%) | 15/48 (31.2%) |
+
+#### L smoke launch
+
+After U succeeded, the dry run matched the validated plan. Submitted the two-update learning-progress smoke once with no resume and the same 40 H100 layout. The smoke uses one-update blocks to test the feedback path. Check weight changes and exposure before the full run, which uses five-update blocks. [Published source](https://github.com/marin-community/marin-logbooks/tree/a815caa8e249c11eef12af51d63201e75a301d32/experiments/post_training/hierarchy163). Iris coordinator `checkpoints-ih163-l-smoke-2026.12.21.6-coordinator-95488452`, child `checkpoints-ih163-l-smoke-2026.12.21.6-aa1a54759af3`.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm L --smoke --version 2026.12.21.6 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. U is evaluating. The learning progress comparison and the matched background and timing tests follow in sequence.
+Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. The L smoke is running. Matched background and timing tests follow the progress study.
