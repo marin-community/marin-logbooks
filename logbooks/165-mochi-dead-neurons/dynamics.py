@@ -233,21 +233,22 @@ def recovery(out: Path, lr: float) -> None:
                     stats = np.zeros((4, 384, 256), np.float64)
                     corr = np.zeros_like(initial)
                     for x, p in zip(orig, ("gate", "up", "down"), strict=True):
-                        g, _, v = replay_step(run, [start, first], p, layer)
-                        stats[0] += row_square(g, p)
-                        # Recreate the FP32 step radius after the initial intervention.
-                        y = x.copy() if p == "down" else x.swapaxes(1, 2).copy()
-                        if arm == "split":
-                            y[:, 1::2] = np.where(
-                                eligible[..., None], y[:, ::2] * (0.49 if p == "down" else 1.0), y[:, 1::2]
-                            )
-                            if p == "down":
-                                y[:, ::2] = np.where(eligible[..., None], 0.51 * y[:, ::2], y[:, ::2])
-                        elif arm in ("shrink", "floor"):
-                            y[:, tag == 0] *= 0.1
-                            y[:, tag == 1] *= 0.3
-                        stats[1] += row_square(v, p) * (lr * norm(y) / norm(v)) ** 2
-                        stats[2] += row_square(read(first, AUTH, p, layer), p)
+                        if arm != "floor":
+                            g, _, v = replay_step(run, [start, first], p, layer)
+                            stats[0] += row_square(g, p)
+                            # Recreate the FP32 step radius after the initial intervention.
+                            y = x.copy() if p == "down" else x.swapaxes(1, 2).copy()
+                            if arm == "split":
+                                y[:, 1::2] = np.where(
+                                    eligible[..., None], y[:, ::2] * (0.49 if p == "down" else 1.0), y[:, 1::2]
+                                )
+                                if p == "down":
+                                    y[:, ::2] = np.where(eligible[..., None], 0.51 * y[:, ::2], y[:, ::2])
+                            elif arm in ("shrink", "floor"):
+                                y[:, tag == 0] *= 0.1
+                                y[:, tag == 1] *= 0.3
+                            stats[1] += row_square(v, p) * (lr * norm(y) / norm(v)) ** 2
+                            stats[2] += row_square(read(first, AUTH, p, layer), p)
                         z = read(end, AUTH, p, layer)
                         stats[3] += row_square(z, p)
                         if p != "down":
@@ -267,7 +268,9 @@ def recovery(out: Path, lr: float) -> None:
                                 layer,
                                 cohort,
                                 mask.sum(),
-                                *[np.median(a[mask]) for a in (initial, grad, update, one, last)],
+                                np.median(initial[mask]),
+                                *([np.median(a[mask]) for a in (grad, update, one)] if arm != "floor" else [""]*3),
+                                np.median(last[mask]),
                                 np.mean(last[mask] >= 0.3),
                                 np.median(last[mask] / initial[mask]),
                                 np.median(corr[mask]) if cohort in ("donor", "copy") else "",

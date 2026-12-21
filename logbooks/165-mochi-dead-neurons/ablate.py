@@ -40,7 +40,7 @@ from experiments.grug.moe_hero_ep.weights import restore_weights
 configure_coreweave_s3()
 B = 4
 S = 4096 if os.environ.get("COHORT_STEP") == "4096" else 1024
-N = 32
+N = 12 if S == 4096 else 32
 DOMAINS = ["c4_en", "dolma_100_programing_languages"]
 
 
@@ -240,7 +240,7 @@ def extra_probes(mesh, policy, batches):
                         + (["donor_0", "copy_0", "donor_12", "copy_12"] if arm == "split" else []),
                     )
                     for arm in ("control", "shrink", "floor", "split")
-                    for step in (5121, 5420)
+                    for step in ((5420,) if arm == "floor" else (5121, 5420))
                 ]
             for run, step, arms in tests:
                 model = policy.cast_to_compute(raw if long_context else restore(run, step))

@@ -343,3 +343,9 @@ The first interim probes (`ml5-{ablate,measure}-s0-p9-1221`, [ee33e41](https://g
 | Local16 | 1,536 | 2,714 / 294,912 | 0.353 | +0.00008 ± 0.00043 | +0.01960 ± 0.00544 | +0.00165 ± 0.00048 | +0.01509 ± 0.00343 |
 
 At 512 the interaction (conditional minus normal routed penalty) is +0.00515 ± 0.00149 in the control. This is consistent with a useful backup path early in training. By 1,536 the interaction is +0.00016 ± 0.00032. Weak ordinary reliance appeared before widespread weight shrinkage. Gain had already declined by the first measurement, so this leaves the order of the gain decline and functional weakness open. Check the independent seed before generalizing.
+
+### 2026-12-21 — Adjust saves and long-document sample before the remaining comparisons
+
+The first 4,096-token probe stopped before scoring because only 13 web documents met the length requirement. Use the first 12 qualifying documents per domain (three complete batches) for both seeds. Keep all 64 documents for the 1,024-token tests.
+
+The two earlier ladder histories occupy 0.390 TB. Counting those alongside the proxy campaign, retain just step 5,120 for bias, auxiliary supervision and width, and just 5,420 for the floor continuation. This preserves both seeds within the storage allocation. Only the unfloored shrink arm measures the initial gradient after induced shrinkage. We lose the intermediate trajectory for the three additional from-scratch arms. Their comparisons measure lasting effects.
