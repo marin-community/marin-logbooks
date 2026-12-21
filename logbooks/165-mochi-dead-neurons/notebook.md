@@ -402,3 +402,13 @@ Use the same regional checkpoint and validation roots as before. The manifest gi
 mapfile -t runs < "$book/prefix-runs.txt"
 COHORT_STEP=3072 bash "$book/probe.sh" "$job" ablate prefix "${runs[@]:0:4}"
 ```
+
+### 2026-12-21 — The temporary window moved the rise in loss earlier
+
+Download [the interactive figures](prefix-loss.html) and open the file locally. Each figure shows loss over the full depth and a close-up of the paired change from the intact model. The file includes seed and domain filters and exports the checkpoint means as CSV. For each seed and N, subtract the intact loss on each document, then average the differences. For a two-seed mean, average the seeds within each document first. Error bars span 1.96 standard errors across documents at fixed weights.
+
+- The 5,120-step baseline had a mean penalty of 0.00010 nats/token at N = 3, 0.00029 at N = 6 and 0.02751 at N = 12. Repeated evaluations at 158 overlapping points across all runs differed by up to 0.00023 in mean loss with norm projection and 0.0161 without it. The tiny early effects are hard to resolve.
+- With temporary local attention, the mean penalty reached 0.01 at N = 8, versus 11 for the baseline. The individual crossings were 8 and 9 versus 10 and 11. This descriptive threshold helps locate where the curves rise. The data do not isolate the effect of any single layer.
+- At N = 12, the mean penalty was 0.04337 with temporary local attention, 0.04242 with the window and unit gain together and 0.02905 with unit gain alone. Splitting live neurons into low-norm slots gave 0.02703 after 300 steps versus 0.02724 for the unchanged continuation. The strongest reason to follow up on the window is still its intact loss. Include the full curve alongside the three-layer check in further comparisons.
+
+The [evaluation revision](https://github.com/marin-community/marin-logbooks/commit/f6656236eb00db081b6c16c3f3bf60b6b32034fd) ran as 17 single-GB200 batch jobs named `mncurve-00-1221` through `mncurve-16-1221`. They consumed 0.57 GB200-hours from job start to finish and wrote no checkpoints. The first 15 jobs processed four manifest entries each, then three entries and one. All 1,606 checkpoint and mask combinations have 64 document losses. The figures retain aggregate statistics after the seven-day task outputs expire.
