@@ -269,7 +269,7 @@ def recovery(out: Path, lr: float) -> None:
                                 cohort,
                                 mask.sum(),
                                 np.median(initial[mask]),
-                                *([np.median(a[mask]) for a in (grad, update, one)] if arm != "floor" else [""]*3),
+                                *([np.median(a[mask]) for a in (grad, update, one)] if arm != "floor" else [""] * 3),
                                 np.median(last[mask]),
                                 np.mean(last[mask] >= 0.3),
                                 np.median(last[mask] / initial[mask]),
