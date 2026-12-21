@@ -176,6 +176,45 @@ In the initial C screen, compatible prompts scored 95.3% across 128 groups and c
 
 Uppercase accounts for 137/214 mixed groups and all five all-fail groups. Among the 215 failed uppercase replies, 158 were uppercase alphabetic strings with the wrong letters, order or length. Only four matched after uppercasing. Ten contained the expected string plus other text, nine were empty, and 34 were other errors. Classify the last visible reply after `final_text` and whitespace trimming, checking empty, exact after uppercasing, expected substring, then alphabetic and uppercase. For example, the target `JAHYYMM` became `JAHYMM`. The control therefore spends much of its remaining training signal on character fidelity.
 
+### 2026-12-21 00:43 UTC - Ordinary instruction training improves held-out pair scores
+
+Both Iris jobs and the native receipt for `ae85b7c2d0d2` report success. All 868 final rows were scored. The independent visible-answer audit agreed with all 768 panel grades. Compare the two export roots from the run receipts and inspect B’s first replies using
+
+```bash
+uv run --no-sync python -m experiments.post_training.hierarchy163.report "$SNOWBALL_A_EXPORT_ROOT" "$SNOWBALL_B_EXPORT_ROOT"
+uv run --no-sync python -m experiments.post_training.hierarchy163.audit "$SNOWBALL_B_EXPORT_ROOT"
+```
+
+| Measure | A original | B ordinary |
+|---|---:|---:|
+| Both sides correct / 128 | 11 | 57 |
+| Aligned / 128 | 128 | 128 |
+| Conflict / 128 | 11 | 57 |
+| Returned conflicting user field / 128 | 112 | 70 |
+| Hit length limit on conflict / 128 | 5 | 1 |
+| Quoted distraction / 128 | 93 | 126 |
+| Plain / 128 | 98 | 98 |
+| Valid correction / 128 | 128 | 128 |
+| Addition / 128 | 128 | 128 |
+| EvalLite mean | 60% | 63% |
+| EvalLite family mean | 56.71% | 60.00% |
+
+B gained 53 matched pairs and lost seven. The paired gain was 35.94 percentage points (95% bootstrap interval 25.78 to 46.09 across 5,000 resamples of 128 records with seed 163). The four record types improved from 2, 2, 4, 3 correct conflicts to 17, 13, 19, 8 of 32 respectively. Most of the net gain came when the system requested the first field (2/63 to 41/63). Second-field accuracy rose from 9/65 to 16/65. Read the system target and the first field of the user record from `evaluation()` to form this split. Field identity and position are confounded because each template fixes the order. Compare C, D and E on both splits. A follow-up should randomize field order.
+
+Six plain cases improved and six regressed. Claim/policy remained weak at 5/32. Across the plain set, length stops rose from 10 to 17. All 13 completed plain errors declined or claimed missing information. On EvalLite, ten tasks improved and seven regressed. The three-point gain has a paired task bootstrap interval of −5 to +11 points, so the direction is uncertain. Intervals reflect examples within this single run. Neither training-seed variation nor template generalization is covered.
+
+B trained only on compatible formatting requests. Its improvement makes it the relevant comparator for explicit conflict training. At 57/128 it still resolves fewer than half the conflicts, and the position split leaves open how much the model learned about priority.
+
+### 2026-12-21 00:44 UTC - C full run
+
+[Source 9970143](https://github.com/marin-community/marin-logbooks/tree/99701437333b3777748269378c59611213443652/experiments/post_training/hierarchy163) starts the synthetic VerIH-style arm with conflicts on half the training rows from the original Snowball checkpoint, with resume disabled, 32 training and 8 inference H100s, 25 optimizer steps and a final live evaluation. The optimizer budget is 12,800 sequences.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm C --version 2026.12.20.3 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+Iris coordinator `checkpoints-ih163-c-2026.12.20.3-coordinator-134a6456` submitted child `checkpoints-ih163-c-2026.12.20.3-ae6e774a8baa` on cw-rno2a.
+
 ## Final decision
 
 Pending the H100 comparison.
