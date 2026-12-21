@@ -54,6 +54,46 @@ Snowball's sampled signal was confined to the final layer. The same 55 positions
 
 At width 512, compare 6 and 24 layers at batch 32 on eight GB200s. At 768 updates the deeper model had 1.14% below 0.3 in layer 0. Muting its routed output cost 0.00046 nats/token versus 0.00409 in layer 12. The shallow model still paid 0.01561 in layer 0 at step 2,304 despite 6.38% below threshold. Halving the latent width alone produced widespread shrinkage across depth and made the expert matrices rectangular. We kept 24 layers and square 256 × 256 experts to preserve Mochi's shape ratio.
 
+### 2026-12-21 — How a small neuron stays small
+
+Each of two seeds reached 5,120 updates in under 24 minutes on one node. The model is d512 with 24 layers, eight sequences of 4,096 tokens per update, a 2,048 local attention window, 384 routed experts with eight selected, two shared experts, learned latent gain and quantile bias updates. Use the d512 ladder peak rates (MuonH 0.013226, Adam 0.003052) at batch eight with the 12,288-step schedule. Each seed saw 167.8M tokens. Expert matrices are square, as in the 535B model. Newton–Schulz acts separately on each expert, while the subsequent norm constraint spans the expert bank of each projection in a layer. Those two operations have different scopes.
+
+| Update | Seed | Gain L0 / L12 | Joint L0 / L12 | Strict L0 / L12 | Loss increase muting L0 / L12 |
+| --- | --- | --- | --- | --- | --- |
+| 1,536 | 0 | 0.227 / 1.169 | 4.02% / 0.70% | 0 / 0 | 0.00005 / 0.00587 |
+| 1,536 | 1 | 0.235 / 0.981 | 4.93% / 1.27% | 0 / 0 | 0.00003 / 0.00330 |
+| 3,072 | 0 | 0.061 / 1.013 | 8.72% / 3.08% | 2.78% / 0.10% | 0.00007 / 0.00682 |
+| 3,072 | 1 | 0.052 / 0.883 | 12.73% / 5.63% | 3.75% / 0.26% | −0.00007 / 0.00527 |
+| 5,120 | 0 | 0.016 / 1.009 | 46.81% / 5.17% | 6.29% / 1.68% | 0.00004 / 0.00851 |
+| 5,120 | 1 | 0.031 / 0.847 | 46.10% / 9.99% | 7.06% / 3.32% | 0.00045 / 0.00438 |
+
+[Paired losses](paired.md) are nats/token from native dropless evaluation on the first 32 documents at least 1,024 tokens long in each Paloma C4 English and Dolma programming languages validation cache (2026-06-28, Llama 3 tokenizer). Use the first 1,024 tokens per document. Zero only the routed expansion of one layer. Downstream routing can adapt. At 5,120, seed 1 has a small positive L0 effect. Resetting gain to RMS one at evaluation cost 0.954 and 5.967 nats/token. This screen cannot justify pruning, especially for long context, tools or RL.
+
+All 2,731 and 3,687 L0 strict neurons at 3,072 were still strict at both subsequent measured saves (4,096 and 5,120). At 5,120 every strict neuron measured on routed code and C4 tokens had activation RMS below 5% of the layer reference (median of neurons with joint norm at least 0.5). C4 excluded seven and one experts with fewer than 32 routed tokens. Code covered every expert. This separates persistent weakness from occasional token-level sparsity.
+
+[Adjacent-step reconstruction](dynamics.py) at 3,072 → 3,073 gives middle-to-first down-gradient ratios of 138 and 204 from momentum differences. All 3,677 and 4,695 L0 neurons below 0.03 joint norm shrank, with median changes of −0.144% and −0.143%. Solve the two possible radial scales from the known step length and FP32 masters. FP32 replay of the direction picks one with under 3% relative error versus at least 27% for the other. The median squared norm change before projection was below 0.0001% of starting squared norm in magnitude. The projection accounts for almost all the decline. Over the next 2,048 steps, median gate norm for strict neurons fell by factors of 13.7 and 11.7 with median direction cosine above 0.9999.
+
+For small SwiGLU weights the output scales approximately cubically if all three vectors shrink together. The derivatives then scale quadratically at fixed input and upstream signal. [Within-expert fits](counterfactual.py) of log gradient norm against log joint norm gave slopes 2.03–2.23 across projections and seeds, for experts with at least eight neurons under 0.3. This supports a feedback mechanism. It leaves open why the early gain or contribution fell initially.
+
+### 2026-12-21 — What can we rule out?
+
+All comparisons below use seed 0 and 5,120 updates. Each layer contains 98,304 neurons, with 2,359,296 in the model. Seed 1 independently had 383,004 joint crossings in the baseline. The similar aggregate to 535B hides a much milder first layer and an additional affected band around layers 7–8.
+
+| Single change | Model joint count | L0 strict count | L0 gain | Mute L0 | Mute L12 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 384,233 | 6,187 | 0.016 | +0.00004 | +0.00851 |
+| Ten Newton–Schulz iterations | 50 | 0 | 0.083 | −0.00005 | +0.00672 |
+| Radius per expert | 354,492 | 4,945 | 0.031 | +0.00003 | +0.00852 |
+| More dispatch capacity | 382,950 | 5,728 | 0.037 | +0.00001 | +0.01149 |
+
+- Doubling iterations for **all** MuonH leaves prevents almost all joint crossings. The intact model's paired loss difference was −0.00349 ± 0.00934. There is no clear quality win. Because gain and contribution remain low, the tiny rows alone cannot explain a weak branch.
+- Per-expert projection retains the problem. Sharing a radius across experts is unnecessary here. Within-expert competition remains possible.
+- Raising capacity to 4 and pooled transport capacity to 2 reduced the final L0 overflow reading from 9.23% to zero. All 2,608 early strict neurons persisted. This weakens the routing-drop hypothesis, though the last batch cannot establish overflow throughout training. Reselecting without the learned bias retained only 29–45% of slots in the two baseline seeds and domains at 5,120. Bias dependence could be a consequence of weak specialization.
+
+The main training identifiers are `mp-x24-b8-w2048-s{0,1}-1220` and `mp-{ns10,per,cap}-x24-b8-w2048-s0-1220`. Earlier comparisons used `mp-depth{6,24}-1220`, `mp-d48-z256-s0-1220` and `mp-d24-z128-s0-1220`. The worker is named `grug-train-<run>` under `<run>-coord`. Probes include `mp-fn-{a..g}-1220`, `mp-dyn-{a,b}-1220`, `mp-act-{a..c}-1220`, `mp-replay-a-1220` and `mp-path-a-1220`. Tracking was offline.
+
+Next compare a gain constraint from initialization and a shorter early attention window separately. Judge them on held-out loss and the routed contribution. For revival, split the live donor's down vector between donor and clone, then compare exact duplicates with symmetry-breaking perturbations and an untouched continuation. Require sustained distinct activity and a loss benefit. Merely duplicating neurons changes the count instantly.
+
 ### 2026-12-21 — A faster screen
 
 Target at most ten minutes from submission through checkpoint completion on a single four-GB200 node. Keep 24 layers, 384 routed experts, top eight, two shared experts and the same schedule. Compare FP32 masters on device, one wave, 4,096 or 2,048 tokens and a moderate increase in both peak rates. Check the layer contrast, held-out effect, optimizer response and stability against the longer controls. Time the training recipe separately from follow-up analysis. A falling gain alone fails the test.
