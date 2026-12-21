@@ -39,6 +39,11 @@
 #live tr[hidden]{display:none}
 @media(max-width:660px){#families{gap:13px}#families button{font-size:13px}#overview .plot{height:245px}#overview h2{font-size:18px}#overview .legend{display:grid;grid-template-columns:1fr 1fr;font-size:12px;gap:8px 4px}#live td,#live th{font-size:11px;padding:6px 5px}#live i{width:9px;margin-right:3px}}
 @media(max-width:368px){#families{gap:8px}#families button{font-size:12px}}
+#axisMode{display:flex;gap:0;border-radius:7px;border:1px solid #cbd7da;padding:2px;background:#f3f6f6}
+#axisMode button{border:0;min-height:29px;background:transparent;color:#496073;padding:3px 11px;border-radius:5px}
+#axisMode button[aria-pressed=true]{background:#006f67;color:white}
+#live .actual{font-size:11px;color:#466079;display:block;font-variant-numeric:tabular-nums}
+@media(max-width:510px){#axisMode button{font-size:12px;padding:3px 8px}}
 </style>
 </head>
 <body>
@@ -54,6 +59,8 @@
 <label class="ctrl" id="samples"><span>Set</span><select id="sample" aria-label="Document set"><option>Full 128</option><option>Shared 64</option></select></label>
 <label class="ctrl"><span>Data</span><select aria-label="Data" id="domain"><option>Web + code</option><option>Web only</option><option>Code only</option></select></label>
 <label class="ctrl" id="seeds"><span>Seeds</span><select id="seed" aria-label="Seed"><option>Mean seeds</option><option>Seed 0</option><option>Seed 1</option></select></label>
+<div role="group" id="axisMode" aria-label="Horizontal axis"><button id="absolute" aria-pressed="true">Layers</button><button id="relative" aria-pressed="false">Fraction</button></div>
+<label class="ctrl" id="compareZoom"><span>Zoom</span><select aria-label="Comparison range" id="compareRange"><option value="26">N = 0–26</option><option value="12">N = 0–12</option><option value="6">N = 0–6</option><option value="3">N = 0–3</option></select></label>
 <label class="ctrl"><span>Zoom</span><select id="limit" aria-label="Early layers shown"><option value="3">N = 0–3</option><option value="6">N = 0–6</option><option value="12" selected>N = 0–12</option><option value="99">All layers</option></select></label>
 <label class="ctrl"><span>Y scale</span><select id="yscale" aria-label="Y scale"><option value="shared">Shared</option><option value="single">Per plot</option></select></label>
 <label class="nctrl"><output id="now" for="slider">N = 3</output><input type="range" min="0" max="24" value="3" step="1" id="slider" aria-label="Number of routed layers muted"></label>
@@ -206,7 +213,11 @@ function draw({el,series,isDelta,max,title},limits){
  el.cursor();
 }
 function setN(v){
- n=v;$('slider').value=v;$('now').textContent='N = '+n;
+ n=v;
+ const frac=g===0&&relative;
+ $('slider').value=frac?percent:n;
+ $('now').textContent=frac?percent+'%':'N = '+n;
+ $('slider').setAttribute('aria-valuetext',$('now').textContent);
  for(const obj of graphs)if(obj.el.cursor)obj.el.cursor();
  if($('live'))updateComparison();
  for(const {a,b,read} of cards){
@@ -219,19 +230,33 @@ const sources=a=>a.ids.map(i=>{
  return r.uri?r.run+' · <a href="https://filer.marina.oa.dev/#'+encodeURIComponent(r.uri)+'">Filer (Marina login)</a><br><code>'+r.uri+'</code>':r.run
 }).join(' · ');
 const hiddenLines=new Set();
-let comparison=[];
+let comparison=[],relative=false,percent=12;
+function switchUnits(flag){
+ if(relative===flag)return;
+ if(flag)percent=Math.round(100*n/26);else n=Math.round(26*percent/100);
+ relative=flag;render()
+}
+$('absolute').onclick=()=>switchUnits(false);
+$('relative').onclick=()=>switchUnits(true);
+$('compareRange').onchange=render;
+const countAt=r=>relative?Math.round(percent*r.depth/100):n;
+const positionAt=(r,i)=>relative?100*i/r.depth:i;
+const fractionText=(r,i)=>(100*i/r.depth).toFixed(1).replace(/\.0$/,'')+'%';
+function selectPoint(x){if(relative)percent=x;else n=x;setN(n)}
+
 function updateComparison(){
- $('currentN').textContent='Δ at N = '+n;
+ $('currentN').textContent=relative?'Δ near '+percent+'%':'Δ at N = '+n;
  for(const [i,r] of comparison.entries()){
   $('row'+i).hidden=hiddenLines.has(i);
-  $('val'+i).textContent=delta(r.d[n]);
-  $('err'+i).textContent=fixed(r.err[n]);
+  const at=countAt(r);
+  $('val'+i).innerHTML=delta(r.d[at])+(relative?'<span class="actual">'+at+' / '+r.depth+' · '+fractionText(r,at)+'</span>':'');
+  $('err'+i).textContent=fixed(r.err[at]);
  }
 }
 function drawComparison(){
  const el=$('overview').querySelector('.plot'),w=el.clientWidth,h=el.clientHeight;
  if(w<10)return;
- const max=Math.min(26,+$('limit').value),L=w>460?62:48,R=w-15,T=16,H=h-27;
+ const max=relative?100:+$('compareRange').value,L=w>460?62:48,R=w-(relative?22:15),T=16,H=h-27;
  const show=comparison.filter((r,i)=>!hiddenLines.has(i));
  const vals=show.flatMap(r=>r.d.slice(0,max+1));
  const low=Math.min(0,...vals),high=Math.max(0.011,...vals);
@@ -243,22 +268,28 @@ function drawComparison(){
   const y=Y(v);
   body+='<line x1="'+L+'" x2="'+R+'" y1="'+y+'" y2="'+y+'" class="'+(v===0?'zero':'tick')+'"/><text x="'+(L-9)+'" y="'+(y+4)+'" text-anchor="end">'+fixed(v,lim.digits)+'</text>';
  }
- const stride=max<=6?1:max<=12?(w>440?1:2):w>600?2:4;
- for(let j=0;j<=max;j=j===max?max+1:Math.min(max,j+stride))body+='<text x="'+X(j)+'" y="'+(h-6)+'" text-anchor="middle">'+j+'</text>';
+ const stride=relative?(w>525?10:25):max<=6?1:max<=12?(w>440?1:2):w>600?2:4;
+ for(let j=0;j<=max;j=j===max?max+1:Math.min(max,j+stride))body+='<text x="'+X(j)+'" y="'+(h-6)+'" text-anchor="middle">'+j+(relative?'%':'')+'</text>';
  body+='<path class="threshold" d="M'+L+' '+Y(threshold)+'H'+R+'"/>';
  for(const r of show){
-  const line=r.d.slice(0,max+1),hit=crossing(r);
-  body+='<polyline points="'+line.map((v,i)=>X(i)+','+Y(v)).join(' ')+'" fill="none" stroke="'+r.color+'" stroke-width="2.6" stroke-linejoin="round"/>';
-  body+=line.map((v,i)=>'<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="2.7" fill="'+r.color+'"><title>'+r.title+' · N = '+i+' · '+delta(v)+'</title></circle>').join('');
-  if(hit>=0&&hit<=max)body+='<circle cx="'+X(hit)+'" cy="'+Y(r.d[hit])+'" r="6" fill="none" stroke="'+r.color+'" stroke-width="2"/>';
+  const line=r.d.slice(0,max+1),hit=crossing(r),at=i=>X(positionAt(r,i));
+  body+='<polyline points="'+line.map((v,i)=>at(i)+','+Y(v)).join(' ')+'" fill="none" stroke="'+r.color+'" stroke-width="2.6" stroke-linejoin="round"/>';
+  body+=line.map((v,i)=>'<circle cx="'+at(i)+'" cy="'+Y(v)+'" r="2.7" fill="'+r.color+'"><title>'+r.title+' · N = '+i+' / '+r.depth+' · '+fractionText(r,i)+' · '+delta(v)+'</title></circle>').join('');
+  if(hit>=0&&hit<=max)body+='<circle cx="'+at(hit)+'" cy="'+Y(r.d[hit])+'" r="6" fill="none" stroke="'+r.color+'" stroke-width="2"/>';
  }
  el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" tabindex="0" role="img" aria-label="Change in loss from muting the first N routed outputs, same Paloma excerpts"><g>'+body+'</g><g class="markN"></g></svg>';
  const svg=el.firstChild;
- el.cursor=()=>{svg.lastChild.innerHTML=n>max?'':'<line class="guide" x1="'+X(n)+'" x2="'+X(n)+'" y1="'+T+'" y2="'+H+'"/>'+show.filter(r=>n<=r.depth).map(r=>'<circle cx="'+X(n)+'" cy="'+Y(r.d[n])+'" r="5" stroke="white" stroke-width="1.7" fill="'+r.color+'"/>').join('')};
- function pick(e){const rect=svg.getBoundingClientRect();setN(Math.max(0,Math.min(max,Math.round(((e.clientX-rect.left)*w/rect.width-L)*max/(R-L)))))}
+ el.cursor=()=>{
+  const cursor=relative?percent:n;
+  svg.lastChild.innerHTML=cursor>max?'':'<line class="guide" x1="'+X(cursor)+'" x2="'+X(cursor)+'" y1="'+T+'" y2="'+H+'"/>'+show.filter(r=>countAt(r)<=r.depth).map(r=>{
+    const j=countAt(r);
+    return '<circle cx="'+X(positionAt(r,j))+'" cy="'+Y(r.d[j])+'" r="5" stroke="white" stroke-width="1.7" fill="'+r.color+'"/>'
+  }).join('')
+ };
+ function pick(e){const rect=svg.getBoundingClientRect();selectPoint(Math.max(0,Math.min(max,Math.round(((e.clientX-rect.left)*w/rect.width-L)*max/(R-L)))))}
  svg.onpointermove=e=>{if(e.pointerType==='mouse'||e.buttons===1)pick(e)};
  svg.onpointerdown=pick;
- svg.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setN(Math.max(0,Math.min(max,n+(e.key==='ArrowRight'?1:-1))))}};
+ svg.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();selectPoint(Math.max(0,Math.min(max,(relative?percent:n)+(e.key==='ArrowRight'?1:-1))))}};
  graphs=[{el}];el.cursor();
 }
 function compare(){
@@ -271,10 +302,12 @@ function compare(){
  const base=comparison[0],others=comparison.slice(1);
  const first=crossing(base);
  $('lead').innerHTML='<p><b>Dropless proxy.</b> The two-seed mean first reaches +0.01 nats/token at '+(first<0?'no measured N':'N = '+first)+'. At N = 3, the change is '+delta(base.d[3])+'.</p><p><b>Snowball and Mochiko.</b> '+(others.every(r=>crossing(r)===1)?'All five':others.filter(r=>crossing(r)===1).length+' of five')+' base checkpoints cross at N = 1. The cost of muting just the first routed output ranges from '+fixed(Math.min(...others.map(r=>r.d[1])),4)+' to '+fixed(Math.max(...others.map(r=>r.d[1])),4)+'.</p>';
- $('slider').max=26;n=Math.min(n,26);
+ $('slider').max=relative?100:+$('compareRange').value;
+ $('absolute').setAttribute('aria-pressed',String(!relative));$('relative').setAttribute('aria-pressed',String(relative));
+ n=Math.min(n,relative?26:+$('compareRange').value);
  const toggles=comparison.map((r,i)=>'<label style="--swatch:'+r.color+'"><input type="checkbox" data-i="'+i+'" '+(hiddenLines.has(i)?'':'checked')+'><i></i>'+r.title+'</label>').join('');
- const rows=comparison.map((r,i)=>'<tr id="row'+i+'"><td><i style="--swatch:'+r.color+'"></i><a href="#'+r.id+'">'+r.title+'</a></td><td class="focus" id="val'+i+'"></td><td id="err'+i+'"></td><td>'+(crossing(r)<0?dash:crossing(r))+'</td><td>'+r.depth+'</td><td>'+fixed(r.y[0],4)+'</td><td>'+delta(r.d[1])+'</td><td>'+delta(r.d[3])+'</td><td>'+delta(r.d[r.depth])+'</td></tr>').join('');
- $('main').innerHTML='<figure id="overview" class="card"><div class="top"><h2>Change from intact · nats per token</h2><span class="meta">'+(dom===0?'64 matched excerpts':'32 matched excerpts')+' · 1,023 targets each</span></div><div class="legend">'+toggles+'</div><div class="plot"></div><div class="xlab">N · routed layers muted from the start</div><div class="table"><table id="live"><thead><tr><th>Model</th><th id="currentN" class="focus"></th><th>±1.96 SE</th><th>First ≥ 0.01</th><th>Layers</th><th>Intact</th><th>Δ 1</th><th>Δ 3</th><th>Full Δ</th></tr></thead><tbody>'+rows+'</tbody></table></div><figcaption>Each ring marks the first measured crossing of +0.01. Toggle lines to rescale. A dash indicates that N exceeds the model’s depth. Select a model name for detailed plots.</figcaption></figure><p class="note">Mochi uses the 5,120-step dropless proxy. Snowball uses the 65K base at step 42,150. Mochiko uses each 4K base. All use the shared Paloma sample. Model sizes, context schedules and training budgets differ. A plateau measures what the next removal costs after earlier removals, so it cannot establish that an individual layer is dispensable.</p>';
+ const rows=comparison.map((r,i)=>'<tr id="row'+i+'"><td><i style="--swatch:'+r.color+'"></i><a href="#'+r.id+'">'+r.title+'</a></td><td class="focus" id="val'+i+'"></td><td id="err'+i+'"></td><td>'+(crossing(r)<0?dash:relative?fractionText(r,crossing(r))+' (N='+crossing(r)+')':crossing(r))+'</td><td>'+r.depth+'</td><td>'+fixed(r.y[0],4)+'</td><td>'+delta(r.d[1])+'</td><td>'+delta(r.d[3])+'</td><td>'+delta(r.d[r.depth])+'</td></tr>').join('');
+ $('main').innerHTML='<figure id="overview" class="card"><div class="top"><h2>Change from intact · nats per token</h2><span class="meta">'+(dom===0?'64 matched excerpts':'32 matched excerpts')+' · 1,023 targets each</span></div><div class="legend">'+toggles+'</div><div class="plot"></div><div class="xlab">'+(relative?'Fraction of routed layers muted · N / model depth':'N · routed layers muted from the start')+'</div><div class="table"><table id="live"><thead><tr><th>Model</th><th id="currentN" class="focus"></th><th>±1.96 SE</th><th>First ≥ 0.01</th><th>Layers</th><th>Intact</th><th>Δ 1</th><th>Δ 3</th><th>Full Δ</th></tr></thead><tbody>'+rows+'</tbody></table></div><figcaption>Each ring marks the first measured crossing of +0.01. Toggle lines to rescale. '+(relative?'Each marker and table entry uses the nearest measured layer count for that model. Ties round up.':'A dash indicates that N exceeds the model’s depth.')+' Select a model name for detailed plots.</figcaption></figure><p class="note">Mochi uses the 5,120-step dropless proxy. Snowball uses the 65K base at step 42,150. Mochiko uses each 4K base. All use the shared Paloma sample. Model sizes, context schedules and training budgets differ. A plateau measures what the next removal costs after earlier removals, so it cannot establish that an individual layer is dispensable.</p>';
  const boxes=[...$('overview').querySelectorAll('input')];
  function sync(){for(const b of boxes)b.disabled=b.checked&&hiddenLines.size===comparison.length-1}
  boxes.forEach(b=>b.onchange=()=>{if(b.checked)hiddenLines.delete(+b.dataset.i);else hiddenLines.add(+b.dataset.i);sync();drawAll();setN(n)});
@@ -287,6 +320,10 @@ function render(){
  $('steps').hidden=$('samples').hidden=!modern;
  $('seeds').hidden=peer||fam===0;
  $('yscale').parentElement.hidden=fam===0;
+ $('axisMode').hidden=fam!==0;
+ $('compareZoom').hidden=fam!==0||relative;
+ $('limit').parentElement.hidden=fam===0;
+ $('slider').setAttribute('aria-label',fam===0&&relative?'Percentage of routed layers muted':'Number of routed layers muted');
  $('families').innerHTML=families.map(([label,id],i)=>'<button data-index="'+groups.findIndex(t=>t.id===id)+'" aria-pressed="'+(i===fam)+'">'+label+'</button>').join('');
  $('nav').innerHTML=fam===0||fam===2?'':groups.map((t,i)=>family(t.id)===fam?'<button data-index="'+i+'" aria-pressed="'+(i===g)+'">'+t.tab+'</button>':'').join('');
  document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>{g=+btn.dataset.index;location.hash=groups[g].id;render();window.scrollTo(0,0)});
@@ -326,7 +363,7 @@ function hashChange(){
  if(index>=0&&index!==g){if(groups[g].id==='compare'&&groups[index].id==='dropless'){$('sample').selectedIndex=1;$('step').value='5120';$('seed').selectedIndex=0}g=index;render();if(location.hash.startsWith('#fig-'))document.getElementById(location.hash.slice(1))?.scrollIntoView();else window.scrollTo(0,0)}
 }
 $('yscale').onchange=$('sample').onchange=$('step').onchange=$('domain').onchange=$('seed').onchange=$('limit').onchange=render;
-$('slider').oninput=e=>setN(+e.target.value);
+$('slider').oninput=e=>g===0?selectPoint(+e.target.value):setN(+e.target.value);
 $('download').onclick=()=>{
  const rows=['run,step,depth,latent_width,domain,n,loss_nats_per_token,delta_loss,delta_1.96se,round,excerpts,family,variant,stage,hidden_dim,num_experts,top_k,num_shared'];
  for(const study of [original,...Object.values(inline)])for(const r of study.runs)r.data.forEach(([a,b],j)=>{
