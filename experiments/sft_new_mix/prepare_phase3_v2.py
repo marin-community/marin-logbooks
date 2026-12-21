@@ -40,7 +40,13 @@ from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 from experiments.post_training.sft_mixes import SFT_MIX_TOKENIZER
 from experiments.sft_new_mix.decontaminate_1005 import read_drop_rows
 from experiments.sft_new_mix.scan_packed_snowball import DEFAULT_INDEX, DEFAULT_REFERENCE, TOKENIZER
-from experiments.sft_new_mix.scan_sft_stores import all_chunks, collect, read_manifest_stores, scan_chunks, write_drop_list
+from experiments.sft_new_mix.scan_sft_stores import (
+    all_chunks,
+    collect,
+    read_manifest_stores,
+    scan_chunks,
+    write_drop_list,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -521,7 +527,9 @@ def main() -> None:
         t0 = ref_data["tasks"][0]
         hit_slug = matcher.match_row(t0["slug"], [])
         hit_text = matcher.match_row("unrelated-task", [{"role": "user", "content": t0["instruction"]}])
-        miss = matcher.match_row("unrelated-task", [{"role": "user", "content": "Write a hello world script in python."}])
+        miss = matcher.match_row(
+            "unrelated-task", [{"role": "user", "content": "Write a hello world script in python."}]
+        )
         assert hit_slug is not None and hit_slug[1] == "exact_slug"
         assert hit_text is not None and hit_text[1] == f"{SHINGLE_LEN}_gram"
         assert miss is None

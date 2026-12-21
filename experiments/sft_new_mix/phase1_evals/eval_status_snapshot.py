@@ -5,7 +5,7 @@
 import argparse
 import json
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
@@ -147,7 +147,7 @@ def run_snapshot() -> dict:
             }
     results["phase2b-forensics"] = p2b_details
 
-    return {"timestamp_utc": datetime.now(timezone.utc).isoformat(), "evals": results}
+    return {"timestamp_utc": datetime.now(UTC).isoformat(), "evals": results}
 
 
 def main() -> None:

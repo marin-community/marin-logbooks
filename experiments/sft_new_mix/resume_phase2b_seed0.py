@@ -1,6 +1,6 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
-"""Resume /benfeuer/sftscale134-phase2b-eval-seed0-v1 from its original revision and tree hash, keeping all 674/800 finished trials."""
+"""Resume /benfeuer/sftscale134-phase2b-eval-seed0-v1 from its original revision and tree hash."""
 
 import argparse
 from dataclasses import replace
@@ -20,10 +20,11 @@ SEED0_TREE_HASH = "b94d9c568f"  # verified against harbor_resume_identity.json i
 
 BOOTSTRAP = """
 export GIT_TERMINAL_PROMPT=0
-if [ -z "${DAYTONA_API_KEY:-}" ] && [ -f "${RIGGING_SECRETS_DIR:-/run/rigging/secrets}/DAYTONA_EVAL_API_KEY" ]; then
-  export DAYTONA_API_KEY="$(cat "${RIGGING_SECRETS_DIR:-/run/rigging/secrets}/DAYTONA_EVAL_API_KEY")"
+SECRETS_DIR="${RIGGING_SECRETS_DIR:-/run/rigging/secrets}"
+if [ -z "${DAYTONA_API_KEY:-}" ] && [ -f "$SECRETS_DIR/DAYTONA_EVAL_API_KEY" ]; then
+  export DAYTONA_API_KEY="$(cat "$SECRETS_DIR/DAYTONA_EVAL_API_KEY")"
 fi
-test -n "${DAYTONA_API_KEY:-}" || { echo "Missing DAYTONA_API_KEY (checked ${RIGGING_SECRETS_DIR:-/run/rigging/secrets}/DAYTONA_EVAL_API_KEY)" >&2; exit 1; }
+test -n "${DAYTONA_API_KEY:-}" || { echo "Missing DAYTONA_API_KEY in $SECRETS_DIR" >&2; exit 1; }
 git init --quiet
 git fetch --quiet --depth=1 --no-tags https://github.com/marin-community/marin-logbooks.git "$MARIN_GIT_SHA"
 git checkout --quiet --detach FETCH_HEAD

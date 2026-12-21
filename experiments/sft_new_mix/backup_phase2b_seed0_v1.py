@@ -7,6 +7,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 import fsspec
+import s3fs
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
@@ -84,8 +85,6 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.dry_run:
-        import s3fs
-
         assert hasattr(s3fs.S3FileSystem, "cp_file")
         print(json.dumps({"dry_run": True, "src": SRC_ROOT, "dst": DST_ROOT, "models": list(MODELS_TO_CHECK)}, indent=2))
         return

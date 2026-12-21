@@ -106,9 +106,7 @@ def main() -> None:
         print(json.dumps({"dry_run": True, "sample_paired": res}, indent=2))
         return
     configure_coreweave_s3()
-    v9_dirs = sorted(
-        StoragePath(str(p)) for p in StoragePath(V9_ROOT).ls() if "-swe100-" in StoragePath(str(p)).name
-    )
+    v9_dirs = sorted(StoragePath(str(p)) for p in StoragePath(V9_ROOT).ls() if "-swe100-" in StoragePath(str(p)).name)
     orig_dirs = sorted(
         StoragePath(str(p))
         for p in StoragePath(ORIG_ROOT).ls()
