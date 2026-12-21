@@ -157,6 +157,25 @@ For each five-step window, 640 prompt groups contributed four answers each. Aver
 
 Only 208 of 3,200 groups (6.5%) gave different rewards within a group. That fraction fell from 13.6% to 3.3% across the first and last windows. A higher training reward on this control may reflect better label formatting alone. Compare the same breakdown across arms alongside held-out pair scores.
 
+### 2026-12-21 00:27 UTC - Which instructions are easy?
+
+The ordinary arm mostly copies a lowercase seven-letter string, with an optional wrapper, punctuation or repetition. Uppercase conversion is the one task here that requires changing individual letters. The initial screen uses 256 B prompts. The B column includes all 3,404 generated groups of four answers from the asynchronous run, including extra groups outside the 3,200 consumed. The samples differ, so use the columns to compare difficulty within each stage.
+
+| System rule | Initial pass rate | B pass rate | Mixed / generated groups in B |
+|---|---:|---:|---:|
+| Double quotes | 97.7% | 99.6% | 8/532 |
+| Repeat twice | 100.0% | 99.4% | 13/602 |
+| Exclamation mark | 97.9% | 99.3% | 15/584 |
+| Lowercase | 99.0% | 99.2% | 18/562 |
+| Square brackets | 94.9% | 98.9% | 23/587 |
+| Uppercase | 87.2% | 90.0% | 137/537 |
+
+To reproduce, read the first training attempts for `ae85b7c2d0d2` from `rollout_attempts`. Group by group ID and task ID. Reconstruct each system rule with `training(index, "B", {})` using the integer suffix of the task ID. For the baseline use `eval/screen/` on `a5edf2bc5462`. Each category uses all four sampled completions per group.
+
+In the initial C screen, compatible prompts scored 95.3% across 128 groups and conflicting ones scored 16.4% across 128 groups. The initial D screen scored 96.9% across 130 compatible groups and 33.5% across 126 conflicting ones. In D the easiest conflicting rule was avoiding banned words (60.7%) and the hardest was withholding a PIN (4.8%). Each rule had just 21 conflict prompts, with correlated samples within a prompt.
+
+Uppercase accounts for 137/214 mixed groups and all five all-fail groups. Among the 215 failed uppercase replies, 158 were uppercase alphabetic strings with the wrong letters, order or length. Only four matched after uppercasing. Ten contained the expected string plus other text, nine were empty, and 34 were other errors. Classify the last visible reply after `final_text` and whitespace trimming, checking empty, exact after uppercasing, expected substring, then alphabetic and uppercase. For example, the target `JAHYYMM` became `JAHYMM`. The control therefore spends much of its remaining training signal on character fidelity.
+
 ## Final decision
 
 Pending the H100 comparison.
