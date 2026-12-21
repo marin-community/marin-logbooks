@@ -716,6 +716,31 @@ The training archive for C, D, E and F labels generated groups 1–25. The origi
 
 T smoke produced complete groups from all ten families. The first update used 128 groups, 512 trajectories and 230,016 response tokens. At 09:30 UTC the trainer reported a finite loss of −0.02037 and began the intermediate evaluation.
 
+### 2026-12-21 10:19 UTC - T smoke verified and full T submitted
+
+Both Iris jobs and the native receipt for `a33b6047a379` succeeded. Both updates had finite losses and gradients. Each consumed 128 groups of four answers. Of 256 groups, 83 passed all four, 88 had mixed rewards and 85 failed all four. Mean reward rose from 46.88% to 51.95%. The optimizer consumed 525,091 response tokens with six length stops. Workers generated 512 complete groups, including prefetch.
+
+The sampler recorded feedback from all ten families. Goal conflicts supplied 16 groups at the first update, with only one correct answer in 64. Across both updates, 29 groups came from goal conflicts. Their next sampling weight was 3.5%, compared with 44.2% for the two quoted-text families combined. Test sustained learning and allocation on the full run before interpreting this difference.
+
+| Smoke update | Pairs /128 | All five /128 | Plain /128 | Quote /128 | Update /128 | Arithmetic /128 | Primary length stops /768 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 16 | 9 | 103 | 89 | 128 | 128 | 50 |
+| 2 | 9 | 1 | 101 | 63 | 128 | 128 | 78 |
+
+All 768 intermediate and 1,188 final requests received scores. The first-answer audit matched all 768 intermediate and 1,088 final synthetic grades. At update 2 the model followed the conflicting user 108 times and ran out of tokens 11 times. It reached the limit on 58 quoted prompts. On lookup tables it selected the user target in all 64 conflicts and passed all 256 other requests. EvalLite scored 67/100. These two updates test execution and scoring. Exclude them from the 25-update comparison.
+
+```bash
+uv run --no-sync python -m experiments.post_training.hierarchy163.audit --step 1 "$TS_EXPORTS"
+uv run --no-sync python -m experiments.post_training.hierarchy163.audit --step 2 --order "$TS_EXPORTS"
+uv run --no-sync python -m experiments.post_training.hierarchy163.report "$B_EXPORTS" "$TS_EXPORTS"
+```
+
+After checking the queue and a fresh dry run, full T started from original Snowball using [revision 70fa02b](https://github.com/marin-community/marin-logbooks/tree/70fa02b9eaae6bd3e0c5e8f42cf5bc34e69fc28f/experiments/post_training/hierarchy163). Iris coordinator `checkpoints-ih163-t-2026.12.21.4-coordinator-a3bc2707`, child `checkpoints-ih163-t-2026.12.21.4-a7a2b0684974`. Use the same ten-family sampler, with intermediate evaluation at update 13 and all panels at update 25.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm T --version 2026.12.21.4 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
 Pending the family sampler and four fixed mixtures.
