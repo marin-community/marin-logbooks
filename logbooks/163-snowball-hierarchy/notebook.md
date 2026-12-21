@@ -998,6 +998,38 @@ P05 completed 25 updates with finite losses and gradients. Each update consumed 
 
 This recount uses the P10 procedure with `data.conflict_indices("P05")`. It includes 3,374 generated groups after prefetch and supersedes the incomplete midpoint counts. The final five steps contained 30 conflict groups for P05 versus 72 for P10. Their training accuracy was 46.7% and 79.9% respectively, on different samples. All 12 generated length stops were on compatible tasks. The final held-out evaluation is in progress.
 
+### 2026-12-21 19:04 UTC - P05 final results and P25 launch
+
+**P05 preserved plain requests and met the EvalLite cutoff, but lost 10.2 points on quotes.** All 15 quote errors reached the token limit. The new lookup conflicts all failed. Keep B as the control.
+
+The P05 coordinator, child and native attempt `a47e096f760f` succeeded. All 25 updates were finite with 128 groups of four each. All 768 midpoint and 1,188 final scores are present. The first visible answers agreed with all 1,856 synthetic scores. One additional all-pass compatible group arrived after the earlier training recount, bringing generated groups to 3,375. The conflict rates and the optimizer totals above are unchanged.
+
+| Metric | B | C | T | P10 | G10 | P05 | P05 gains / losses vs B | P05 minus B in points [95% interval] |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Pairs | 57 | 127 | 51 | 128 | 123 | 74 | 41 / 24 | +13.3 [0.8, 25.8] |
+| All five | 40 | 22 | 35 | 72 | 79 | 48 | 29 / 21 | +6.3 [−4.7, 16.4] |
+| Plain | 98 | 91 | 122 | 96 | 87 | 99 | 5 / 4 | +0.8 [−3.9, 5.5] |
+| Quote | 126 | 48 | 88 | 99 | 126 | 113 | 1 / 14 | −10.2 [−16.4, −4.7] |
+| Valid correction | 128 | 76 | 127 | 128 | 127 | 128 | 0 / 0 | 0 [0, 0] |
+| Arithmetic | 128 | 128 | 128 | 128 | 128 | 128 | 0 / 0 | 0 [0, 0] |
+| EvalLite /100 | 63 | 36 | 61 | 52 | 62 | 61 | 6 / 8 | −2 [−9, 6] |
+
+All synthetic primary counts use 128 records. Relative to update 13, P05 gained 21 pairs and lost 10. It gained 13 all-five records and lost 11. At update 25 its all-five differences were −18.8 points versus P10 [−28.9, −8.6], −24.2 versus G10 [−34.4, −14.1], +10.2 versus T [−1.6, 21.1] and +20.3 versus C [10.2, 30.5]. Use the previous 5,000-draw paired bootstrap and first-answer audit with the P05 exports. These intervals exclude training variation.
+
+P05 passed all aligned prompts. In the 54 failed conflicts it followed the user 49 times and reached the limit five times. All 29 plain errors were claim/policy requests, with 17 length stops. Among successful pairs, plain errors cost 17 all-five records and quote errors cost nine. P05 passed all 256 compatible lookup requests but followed the user on 64/64 conflicts, passing zero of 32 tables in both orders. On EvalLite retain all native scores including one pass among 27 length stops.
+
+**P25.** After P05 passed the checks, the dry run confirmed a fresh start from original Snowball with 1,024 formatting conflicts in 4,096 training rows, the same 25 updates and 40 H100s. [Published source](https://github.com/marin-community/marin-logbooks/tree/ddb5c838bea876aa459caa1c2d5c8245471c9638/experiments/post_training/hierarchy163). Iris coordinator `checkpoints-ih163-p25-2026.12.21.4-coordinator-fa2add77`, child `checkpoints-ih163-p25-2026.12.21.4-a019cba3e5fc`.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm P25 --version 2026.12.21.4 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+### Learning progress experiment plan
+
+Test whether giving a family time to improve beats allocating by mixed rewards. All progress runs will start fresh on the same pool as T and U. Use training rewards alone for sampling. Keep the primary, order and EvalLite panels out of the sampler.
+
+After P25 and U, verify a two-update smoke through the curriculum loader. Then run at most three 25-update variants in sequence. L estimates improvement per prompt, LC accounts for response token costs and LA also shifts the starting mix toward compatible formatting. Stop at the first full progress run that beats B, T and U on all-five count while clearing the original screen against B. That requires at least 64 pairs, 96 plain, 124 quoted, 126 valid corrections and 61 EvalLite successes. If none qualifies, report the failures and stop. The screen is exploratory because the same panels have informed earlier choices. Inspect both lookup orders and paired uncertainty before recommending any recipe.
+
 ## Final decision
 
-Pending P05, P25 and the uniform control U.
+Pending P25, U and the learning progress experiments.
