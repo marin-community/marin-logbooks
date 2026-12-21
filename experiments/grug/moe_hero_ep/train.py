@@ -1333,6 +1333,12 @@ def _make_train_step(
         raw_grads = grads
         if proxy_metrics:
             down = grads.stacked_blocks.stacked.mlp.expert_mlp.w_down
+            metrics["mdp/shared_grad"] = jnp.sqrt(
+                sum(
+                    jnp.square(e.w_down.astype(jnp.float32)).sum(axis=(1, 2))
+                    for e in grads.stacked_blocks.stacked.shared
+                )
+            )
             metrics["mdp/grad_down"] = jnp.sqrt(jnp.square(down.astype(jnp.float32)).sum(axis=(1, 2, 3)))
         if max_grad_norm is None:
             metrics[GRAD_NORM_METRIC] = optax.global_norm(grads)
@@ -1641,8 +1647,15 @@ def _proxy_documents(root: str) -> np.ndarray:
 
 
 @eqx.filter_jit
-def _proxy_score(model, tokens, keep):
-    """Apply a dynamic routed mask to the evaluation copy only."""
+def _proxy_score(model, tokens, keep, keep_shared):
+    """Mute routed and shared MLPs independently on the evaluation copy."""
+
+    def projections(m):
+        return tuple(expert.w_down for expert in m.stacked_blocks.stacked.shared)
+
+    model = eqx.tree_at(
+        projections, model, tuple(w * keep_shared.astype(w.dtype)[:, None, None] for w in projections(model))
+    )
     projection = model.stacked_blocks.stacked.mlp.w_latent_up
     masked = projection * keep.astype(projection.dtype)[:, None, None]
     model = eqx.tree_at(lambda m: m.stacked_blocks.stacked.mlp.w_latent_up, model, masked)
@@ -1668,10 +1681,30 @@ def _proxy_evaluate(params, mesh, mp, metrics, root: str, run_id: str, step: int
     """Save paired losses and per-layer statistics in place of a checkpoint."""
     depth = params.config.num_layers
     spans = [(0, n) for n in range(depth + 1)] + [(i, i + 3) for i in range(1, depth - 2)] + [(depth - 6, depth)]
+    dense_control = params.config.proxy_architecture.startswith("dense")
     stats = _proxy_norms(params.stacked_blocks.stacked.mlp)
+    if dense_control:
+        dense = params.stacked_blocks.stacked.shared[0]
+        square = sum(
+            jnp.square(w.astype(jnp.float32)).sum(axis=axis)
+            for w, axis in ((dense.w_gate, 1), (dense.w_up, 1), (dense.w_down, 2))
+        )
+        widths = params.config.dense_widths()
+        norm = np.sqrt(np.asarray(square))
+        active = np.arange(norm.shape[1])[None, :] < widths[:, None]
+        if np.any(norm[~active] != 0):
+            raise ValueError("Inactive SwiGLU padding acquired nonzero weights")
+        stats = {
+            "widths": widths,
+            "dense_below03": ((norm < 0.3) & active).sum(axis=1),
+            "dense_percentiles": np.stack(
+                [np.percentile(row[:n], [1, 10, 50, 90, 99]) for row, n in zip(norm, widths, strict=True)]
+            ),
+        }
     stats["drops"] = metrics[MOE_DROPPED_ASSIGNMENTS_METRIC]
     stats["counts"] = metrics["train/router/routing_counts_per_layer"]
     stats["grad_down"] = metrics["mdp/grad_down"]
+    stats["shared_grad"] = metrics["mdp/shared_grad"]
     stats["routed_rms"] = metrics["mdp/routed_rms"]
     record = {k: np.asarray(v).tolist() for k, v in stats.items()}
     eval_mesh = expert_collapsed_eval_mesh(mesh)
@@ -1684,14 +1717,27 @@ def _proxy_evaluate(params, mesh, mp, metrics, root: str, run_id: str, step: int
             for block in _proxy_documents(root).reshape(-1, 16, 1024)
         ]
         losses = {}
-        for start, end in spans:
+
+        def mask_for(start, end):
             layers = np.arange(depth)
             keep = (layers < start) | (layers >= end)
-            mask = jax.make_array_from_callback(
+            return jax.make_array_from_callback(
                 (depth,), NamedSharding(eval_mesh, P()), lambda idx, keep=keep: keep[idx]
             )
-            values = [_proxy_score(model, tokens, mask) for tokens in batches]
-            losses[f"{start}:{end}"] = np.concatenate([np.asarray(v) for v in values]).tolist()
+
+        def evaluate(routed, shared):
+            values = [_proxy_score(model, tokens, routed, shared) for tokens in batches]
+            return np.concatenate([np.asarray(v) for v in values]).tolist()
+
+        intact = mask_for(0, 0)
+        for start, end in spans + [(i, i + 1) for i in range(1, depth)]:
+            mask = mask_for(start, end)
+            losses[f"{start}:{end}"] = evaluate(mask, mask if dense_control else intact)
+        if not dense_control:
+            for start in (0, 9, 12):
+                mask = mask_for(start, start + 3)
+                losses[f"shared_{start}"] = evaluate(intact, mask)
+                losses[f"both_{start}"] = evaluate(mask, mask)
     if jax.process_index() == 0:
         result = json.dumps(dict(run=run_id, step=step, stats=record, losses=losses), allow_nan=False)
         target = StoragePath(f"{root}/users/marin/grug/{run_id}/dev/ablation-{step}.json")

@@ -78,6 +78,10 @@ def build(
         "GB200", count=4, cpu=HERO_NODE_CPU, ram=HERO_NODE_RAM, disk=HERO_NODE_DISK, replicas=gpus // 4
     )
 
+    if variant.startswith("dense"):
+        gpus = 1
+        resources = ResourceConfig.with_gpu("GB200", count=1, cpu=28, ram="210g", disk="200g", replicas=1)
+
     def config(ctx):
         c = base.build_config(replace(ctx, is_fingerprint=True, _deps=base.deps))
         model = replace(
@@ -93,6 +97,13 @@ def build(
             local_warmup_steps=256 if variant in ("local16", "both", "adamh16") else 0,
             unit_gain_layers=3 if variant in ("gain", "both") else 0,
         )
+        if variant in ("noshare", "sharedonly", "realloc", "dense", "densemid", "denseearly"):
+            assert transport == "pooled" and depth == 24
+            model = replace(model, proxy_architecture=variant)
+            if variant == "realloc":
+                model = replace(model, num_experts=440)
+            if variant.startswith("dense"):
+                model = replace(model, num_experts=16, num_shared_experts=1, shared_expert_intermediate_dim=2048)
         if transport not in ("original", "fixed"):
             model = replace(
                 model,
@@ -165,7 +176,7 @@ def build(
             model=model,
             trainer=outer,
             data=sample_data(c.data, recipe),
-            processes_per_task=4,
+            processes_per_task=min(gpus, 4),
             stop_after_steps=steps,
             proxy_root=os.environ["MARIN_PREFIX"] if transport != "original" else None,
             eval=None,
@@ -202,6 +213,12 @@ def build(
             "bias",
             "aux",
             "wide",
+            "noshare",
+            "sharedonly",
+            "realloc",
+            "dense",
+            "densemid",
+            "denseearly",
             *[v.value for v in NeuronTreatment],
         ]
     ),

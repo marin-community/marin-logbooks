@@ -383,6 +383,16 @@ class GrugModelConfig:
     """Carry assignments above ragged receiver capacity in additional rounds."""
     report_capacity_overflow: bool = False
     proxy_activations: bool = False
+    proxy_architecture: str = "base"
+
+    def dense_widths(self) -> np.ndarray:
+        """Effective hidden widths of the d512 dense controls, padded for the layer scan."""
+        widths = np.full(self.num_layers, 1536)
+        shift = {"dense": 0, "densemid": -512, "denseearly": 512}[self.proxy_architecture]
+        widths[:3] += shift
+        widths[9:12] -= shift
+        return widths
+
     remat_mode: RematMode = "recompute_all"
     """Per-block gradient checkpointing. "recompute_all" reruns the whole block in
     backward (lowest memory); "save_moe" keeps the tagged MoE dispatch tensors so
@@ -1271,6 +1281,17 @@ class MoEMLP(eqx.Module):
             router_stats["margin_min"] = zero
             router_stats["margin_max"] = zero
 
+        if self.cfg.proxy_architecture.startswith("dense"):
+            # The trainer still collects QB diagnostics. No dispatch or routed term enters the dense network.
+            router_stats["capacity_overflow"] = _zero_dropped_assignments()
+            router_stats["sender_capacity_overflow"] = _zero_dropped_assignments()
+            router_stats["receiver_capacity_overflow"] = _zero_dropped_assignments()
+            router_stats["skipped_assignments"] = padding_skipped_assignments(
+                token_valid_flat, topk=self.cfg.num_experts_per_token
+            )
+            router_stats["routed_rms"] = _zero_dropped_assignments().astype(jnp.float32)
+            return jnp.zeros_like(x), router_stats
+
         # LatentMoE: compress before dispatch so the expert-parallel all-to-all carries
         # `latent_dim`-wide rows in both directions. The router above already read the full-width
         # token, and the shared experts in the enclosing block never see this path.
@@ -1377,6 +1398,7 @@ class Block(eqx.Module):
         is_global: bool | jax.Array = False,
         global_query_scale: Float[Array, "B S"] | None = None,
         replay: _LayerReplay | None = None,
+        layer_index: jax.Array | int = 0,
     ) -> tuple[Float[Array, "B S D"], dict[str, jax.Array]]:
         # A remat policy acts on named intermediates, and a block argument is not one. This
         # reassignment routes every use below through the name, which lets the policy offload it.
@@ -1395,9 +1417,16 @@ class Block(eqx.Module):
         mlp_in = self.mlp_gated_norm(self.rms_mlp(x))
         token_valid = token_validity_from_attention_mask(mask, batch_size=x.shape[0], sequence_length=x.shape[1])
         mlp_out, router_stats = self.mlp(mlp_in, token_valid, replay)
+        architecture = self.mlp.cfg.proxy_architecture
+        if architecture in ("sharedonly", "realloc"):
+            mlp_out = jnp.where(layer_index < 3, 0, mlp_out)
+            router_stats["routed_rms"] = jnp.where(layer_index < 3, 0, router_stats["routed_rms"])
         if self.shared is not None:
             for shared_expert in self.shared:
-                mlp_out = mlp_out + shared_expert(mlp_in, activation=ActivationFunctionEnum.silu)
+                contribution = shared_expert(mlp_in, activation=ActivationFunctionEnum.silu)
+                if architecture == "noshare":
+                    contribution = jnp.where(layer_index < 3, 0, contribution)
+                mlp_out = mlp_out + contribution
         if self.sconv_mlp is not None:
             mlp_out = self.sconv_mlp(mlp_out, sconv_segment_ids)
         x = x + mlp_out
@@ -1449,6 +1478,18 @@ class Transformer(eqx.Module):
             _init_weight(out_key, (cfg.hidden_dim, cfg.vocab_size), cfg.initializer_std), _LM_HEAD_PARTITION_SPEC
         )
         stacked_blocks = ArrayStacked.init(cfg.num_layers, Block)(cfg, key=jnp.stack(block_keys))
+        if cfg.proxy_architecture.startswith("dense"):
+            # Zero all three factors of unused SwiGLU units. Their gradients and MuonH updates then stay zero.
+            active = jnp.asarray(np.arange(cfg.shared_expert_intermediate_dim)[None, :] < cfg.dense_widths()[:, None])
+
+            def matrices(blocks):
+                dense = blocks.stacked.shared[0]
+                return dense.w_gate, dense.w_up, dense.w_down
+
+            gate, up, down = matrices(stacked_blocks)
+            stacked_blocks = eqx.tree_at(
+                matrices, stacked_blocks, (gate * active[:, None, :], up * active[:, None, :], down * active[:, :, None])
+            )
         return Transformer(
             token_embed=token_embed,
             embed_norm=RMSNorm.init(cfg.hidden_dim, cfg.layer_norm_eps),
@@ -1596,6 +1637,7 @@ class Transformer(eqx.Module):
                 use_long,
                 global_query_scale,
                 _LayerReplay(experts, captured) if experts is not None and captured is not None else None,
+                index,
             )
 
         hidden, stacked_router_stats = jax.lax.scan(
