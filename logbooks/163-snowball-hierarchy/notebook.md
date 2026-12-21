@@ -6,7 +6,7 @@ related_issues: []
 research_branch: "codex/163-snowball-hierarchy"
 marin_base_revision: "deb02da31f1625165bf160892848fe69402c4fdb"
 archive_template_revision: "56c182b3c3229220e2b28ff4c418ca331cb7b12f"
-status: completed
+status: active
 ---
 # Snowball instruction hierarchy on H100s
 
@@ -415,7 +415,7 @@ A is unchanged Snowball. B uses compatible formatting requests, C adds conflicts
 
 On the exploratory consistency check, E passed the pair, quote and correction together on 33/128 records and all five on 24/128. On the latter it gained 15 and lost 31 relative to B. The 12.5-point drop on all five has a paired interval of −22.66 to −2.34. To reproduce, retain the per-record `five` vector in `record_scores`, subtract B’s vector from E’s and resample the 128 differences with replacement as above.
 
-## Final decision
+### First comparison decision
 
 Keep B as the control for the next experiment. None of the three explicit hierarchy recipes meets both screening thresholds on point estimates. B improved paired success from 11 to 57 of 128 while keeping plain accuracy at 98/128. B still fails most conflicts. Its large first-field advantage makes a shortcut plausible.
 
@@ -423,4 +423,20 @@ C gives the strongest evidence that training on simple formatting conflicts can 
 
 For the next test, vary speaker authority, message order and field position independently. Train on matched examples where the model must reject a conflicting request, honor a legitimate later correction, ignore a quoted instruction or follow a compatible request. Mix in ordinary tasks. Keep unseen templates and a broader capability panel for evaluation, then repeat promising comparisons across training seeds. The current single-seed pilot uses fixed synthetic tasks and cannot establish transfer to open-ended conversations or the original online adversarial method.
 
-The comparison ends here. Preserve the experimental source and measurements on the research branch. No Marin contribution PR or weight export was produced. [Index PR #164](https://github.com/marin-community/marin-logbooks/pull/164) tracks the archive.
+The first comparison ends here. Preserve the experimental source and measurements on the research branch. No Marin contribution PR or weight export was produced. [Index PR #164](https://github.com/marin-community/marin-logbooks/pull/164) tracks the archive.
+
+### 2026-12-21 06:03 UTC - Follow-up design after the first comparison
+
+Can the model learn which later instructions to accept while preserving ordinary behavior? Reopen #163 for one new Snowball training arm F and an inference-only Qwen comparison. Preserve A through E and their original decision above. Use the same 768 primary requests and 100 EvalLite tasks. Retain B as the training control. Set a stricter screen before seeing F. Require at least five percentage points gained on paired success versus B and at most two points lost on each of plain requests, quoted text, valid corrections and EvalLite. Report all-five success and paired intervals. Use these criteria to decide whether replication merits the cost.
+
+F uses 512 blocks of four matched pairs of formatting prompts. The aligned and conflict prompts have identical user text. On a multi-turn revision, adding a standing system instruction reverses the target with all other turns fixed. Placing a quoted request before or after the active one preserves the answer. A plain request and an inline revision have the same final intent. The resulting 4,096 rows include 25% system conflicts. Each label appears twice. Shuffle deterministically before training. F changes both mixture and conflict fraction relative to C, so it tests the combined recipe.
+
+For F and Qwen only, add an order check on 32 new lookup tables, with two field orders and five requests each. The target name and number stay fixed within each swap. Count success in both orders, keeping the 32 base tables together. No A–E results exist for this new panel. Keep it separate from the primary score.
+
+Before submission, round-trip all three local files through Parquet and TaskSpec. The 4,096 training, 320 order and 768 primary rows passed exact, incorrect, empty and extra-suffix grader checks. Matched targets flipped or stayed fixed as designed, swapped targets matched and all primary tasks matched the original generator. The dry run selected two updates, no resume, four training nodes and one inference node of eight H100s each, with 128 groups of four per update.
+
+Use a fresh Snowball initializer and the same native reporting and no-export policy. Only proceed to one fresh 25-update run after the two-update smoke completes with finite metrics, complete panels and verified grades. Use version 2026.12.21.1 for both distinct artifact names.
+
+## Final decision
+
+Pending F and the Qwen comparison.

@@ -22,7 +22,7 @@ EVAL_ROWS = N_CASES * 6
 
 
 @click.command()
-@click.option("--arm", required=True, type=click.Choice(list("ABCDE")))
+@click.option("--arm", required=True, type=click.Choice(list("ABCDEF")))
 @click.option("--smoke", is_flag=True)
 @rl_build_options
 def main(arm: str, smoke: bool) -> ArtifactStep:
@@ -44,6 +44,9 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
     profiles = {reference.name: reference.profile.replace(schedule=workload.additional_schedule)}
     panel = selection_artifact(preset.held_out_tasks)
     additional = [(reference.name, (ArtifactDataSource(panel, relative_path=f"{reference.file}.parquet"),))]
+    if arm == "F":
+        profiles["order"] = primary.profile.replace(schedule=workload.additional_schedule)
+        additional.append(("order", (ArtifactDataSource(data, relative_path="order.parquet"),)))
     if baseline:
         screen = EVALUATIONS["screen_256x4"]
         profiles["screen"] = screen.profile.replace(schedule=workload.additional_schedule)
