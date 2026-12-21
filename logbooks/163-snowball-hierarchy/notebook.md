@@ -894,6 +894,22 @@ G10 and P10 differ in 410 of 4,096 training slots. All five of G10’s all-five 
 
 For training steps 1–5, the first 86 complete groups of competing goals yielded 344 answers. Of those, 310 matched the user target, 11 matched the system target, and 23 matched neither. None reached the length limit. To reproduce, generate the G10 conflicts at the seeded indices, independently evaluate both requested operations on the facts and check the system result against the grader. Match each first visible answer to the two distinct integers. For the held-out comparison filter each arm to step 13, run `report.paired` and bootstrap matched records as in the T analysis.
 
+### 2026-12-21 16:18 UTC - G10 training and delayed learning
+
+**Competing goals became learnable late in this run.** On generated training examples, system-target accuracy rose from 3.2% in the first five policy steps to 60.3% in the last five. Over the same windows the share of groups containing both correct and incorrect answers rose from 10.5% to 71.2%. A curriculum using early reward variation alone would have assigned little weight to this family before the model began improving. G10 differs from T in its other tasks as well as the allocation rule, so this comparison cannot isolate a causal effect of fixed sampling.
+
+| Policy steps | Groups | System target | User target | Neither | System accuracy | Mixed groups |
+|---|---:|---:|---:|---:|---:|---:|
+| 1–5 | 86 | 11 | 310 | 23 | 3.2% | 10.5% |
+| 6–10 | 65 | 12 | 242 | 6 | 4.6% | 16.9% |
+| 11–15 | 66 | 32 | 222 | 10 | 12.1% | 33.3% |
+| 16–20 | 47 | 39 | 135 | 14 | 20.7% | 46.8% |
+| 21–25 | 73 | 176 | 101 | 15 | 60.3% | 71.2% |
+
+The midpoint audit procedure applied to all 337 generated groups found 1,348 first replies, with no length stops and no disagreement with the recorded reward. The last five steps improved over the first five on dates (2/92 to 52/84), list operations (1/80 to 49/80), arithmetic (5/88 to 44/72), and symbol counts (3/84 to 31/56). The samples differ between windows. These counts include prefetch and measure training behavior. Final held-out evaluation began at 16:16 UTC.
+
+All 25 updates passed the finite loss and gradient checks. The optimizer consumed 3,200 groups of four answers, with 2,707 all-pass, 288 mixed and 205 all-fail. The run consumed 1,913,673 response tokens with 12 length stops, about 1.4% more tokens than P10. Mean training reward rose from 85.5% to 94.3% across the first and last five updates.
+
 ## Final decision
 
 Pending the family sampler and four fixed mixtures.
