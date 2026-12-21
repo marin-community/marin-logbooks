@@ -813,3 +813,9 @@ bash logbooks/165-mochi-dead-neurons/fast.sh mdu-per-s4-1221 4 4096 1 host 3 per
 bash logbooks/165-mochi-dead-neurons/fast.sh mdu-muon-s4-1221 4 4096 1 host 3 muon 5120 38361 --submit pooled
 bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adam-s4-1221 4 4096 1 host 3 adam 5120 38362 --submit pooled
 ~~~
+
+### 2026-12-21 — Five-seed campaign in progress
+
+The [branching revision](https://github.com/marin-community/marin-logbooks/commit/88539b1b953876d158599c418aab167c88fd1a94) contains the exact remaining launch commands. The scheduler counts a queued coordinator against its full worker request until the job ends. It admits at most 30 GPUs, including two-GPU dense workers. The first seven reruns all reported zero drops at steps 512 and 1,536.
+
+The [prefix report](prefix-loss.html) and [isolated windows](isolated-loss.html) now include the earlier two-seed dropless architecture arms. Under Mochi proxy, Architecture shows where disabling a training path forces the first three points to vanish. The reference models and controls are unchanged. Both reports passed offline browser checks, including the matched means and errors for each selected seed. The earlier isolated report retained a stale sentence about finite capacity after those curves were removed. This version corrects the caption.
