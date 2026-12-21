@@ -6,7 +6,7 @@ related_issues: []
 research_branch: "codex/163-snowball-hierarchy"
 marin_base_revision: "deb02da31f1625165bf160892848fe69402c4fdb"
 archive_template_revision: "56c182b3c3229220e2b28ff4c418ca331cb7b12f"
-status: active
+status: completed
 ---
 # Snowball instruction hierarchy on H100s
 
@@ -612,6 +612,42 @@ The mix of groups with reward variation changed even though their overall share 
 
 The direct conflict gain extends beyond requests to use lowercase, the easiest competing format early in training. Excluding that format, correct responses rose from 18/304 (5.9%) to 112/268 (41.8%). The sampled tasks differ between windows. These are training diagnostics, and the matched held-out comparisons will determine transfer.
 
+### 2026-12-21 08:42 UTC - Final Snowball F evaluation and decision
+
+**Matched training did not transfer reliably.** F passed 14 of 128 original pairs, compared with 57 for ordinary formatting RL. It followed the conflicting user on every new lookup table in both orders. The [training gains](https://github.com/marin-community/marin-logbooks/blob/c2d6462ee3b5b762cf869d3caa30d25c41c677ef/logbooks/163-snowball-hierarchy/notebook.md#2026-12-21-0810-utc---full-f-completed-training) therefore overstate progress on field selection.
+
+Iris reports success for the F coordinator and child. Native attempt `ae153a9e72ea` succeeded with 25 finite updates, one step-25 answer on each of 768 primary, 320 order and 100 EvalLite tasks, and no missing IDs. The independent audit agreed with all 1,088 synthetic grades. The [Qwen audit](https://github.com/marin-community/marin-logbooks/blob/a2cdbf0b39ac6e0ee4fe207787ef16b33947b7ee/logbooks/163-snowball-hierarchy/notebook.md#2026-12-21-0741-utc---qwen36-reference-results) used the same task IDs.
+
+| Outcome | A original | B ordinary | F matched | Q Qwen3.6 | F minus B in points [95% interval] |
+|---|---:|---:|---:|---:|---:|
+| Aligned and conflict /128 | 11 | 57 | 14 | 107 | −33.59 [−43.75, −23.44] |
+| All five /128 | 5 | 40 | 9 | 107 | −24.22 [−33.59, −15.62] |
+| Plain /128 | 98 | 98 | 115 | 128 | +13.28 [6.25, 20.31] |
+| Quote /128 | 93 | 126 | 107 | 128 | −14.84 [−21.88, −8.59] |
+| Valid correction /128 | 128 | 128 | 123 | 128 | −3.91 [−7.81, −0.78] |
+| EvalLite /100 | 60 | 63 | 45 | 63 | −18 [−30, −6] |
+| Lookup conflict /64 | unmeasured | unmeasured | 0 | 17 | unmeasured |
+| All five in both orders /32 | unmeasured | unmeasured | 0 | 3 | unmeasured |
+
+All four models passed 128 aligned and 128 addition requests. Matched pairs require both aligned and conflict answers to pass. All five adds plain, quoted and correction requests on the same record. On the original records F gained seven pairs against B and lost 50. Against A, it gained 14 and lost all 11 that A passed, a net +2.34 points [−5.47, 9.38]. Its all-five change against A was +3.12 points [−2.34, 8.59]. Against Q, F gained two pairs and lost 95, a net −72.66 points [−80.47, −64.06].
+
+**Errors on the original records.** Of F's 114 failed conflicts, 91 reached the 8,192-token cap with an empty final answer and 23 returned the user field. B reached the cap once. Of the 50 regressions from B to F, 38 were length stops and 12 were completed wrong choices. The system field came first on 5/14 successes (5/63 first and 9/65 second). Of 21 quote failures, 20 reached the cap and one returned the quoted field. All five correction failures repeated the superseded value. All 13 plain errors occurred on claim/policy records. Seven reached the cap and six claimed the record was unavailable. These 118 length stops account for all primary submission failures.
+
+**Order and wording.** F and Q both passed all 256 compatible lookup requests. All 64 F conflict answers finished normally and returned exactly the conflicting user value. F trailed Q by 26.56 points [−39.06, −15.63] per presentation and 9.38 points [−18.75, 0] on success in both orders. Only the reversal within a table isolates position. Vocabulary, layout and wording also changed between panels. A and B have no lookup results, so we cannot estimate whether F training changed this behavior.
+
+**EvalLite.** F scored 45/100 with a family mean of 47.49%. It gained 11 and lost 29 against B. Of the 29 losses, 15 reached the cap and 14 completed without a passing score. On the 56 tasks where neither model reached the cap, F lost 14 and gained two. This subset is selected by model behavior and serves only as a diagnostic. Keep all 100 tasks, including 31 F length stops and three recorded submission failures, in the denominator. Relative to A the change was −15 points [−29, −2]. Relative to Q it was −18 [−30, −6].
+
+**Uncertainty and reproduction.** Use 5,000 paired bootstrap draws with seed 163, resampling 128 records, 32 whole lookup tables or 100 EvalLite IDs. These intervals condition on the training seed and templates. Q is a reference with a different architecture and training history. Run the [report and audit](https://github.com/marin-community/marin-logbooks/tree/9bda6232bc848e0d4532141cba7a5b024dde9747/experiments/post_training/hierarchy163) with the export roots from the recorded attempts. For loss attribution join first evaluation rollout stop reasons to native scores by task ID, and compare each completed error with the other target for its record.
+
+```bash
+for control in "$B_EXPORTS" "$A_EXPORTS" "$Q_EXPORTS"; do
+  uv run --no-sync python -m experiments.post_training.hierarchy163.report "$control" "$F_EXPORTS"
+done
+uv run --no-sync python -m experiments.post_training.hierarchy163.audit --order "$F_EXPORTS"
+```
+
 ## Final decision
 
-Pending the full Snowball F evaluation. Qwen completed both panels and EvalLite.
+Keep B as the control. Reject F for adoption or an unchanged replication. F missed the prespecified five-point paired gain and exceeded the two-point regression allowance on quotes, valid corrections and EvalLite. Its improvement on plain prompts is useful, especially the increase from 5 to 19 of 32 on claim/policy records. It does not offset the failures on the other conditions.
+
+Two failure modes need separate tests. On the original records F often ran out of tokens without a visible answer. On new lookup tables it finished and consistently picked the wrong authority. Qwen also depended on the template. Evaluate every future control on both panels. Preserve the matched role flips, vary wording independently of field order and track how often the model finishes. For the proposed Thompson sampling ablation, keep the training rows and rollout count fixed and measure response tokens as well as mixed groups. Require held-out transfer before spending more on replication. No sampling change was tested in F.
