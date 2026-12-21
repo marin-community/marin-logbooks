@@ -215,6 +215,22 @@ env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync p
 
 Iris coordinator `checkpoints-ih163-c-2026.12.20.3-coordinator-134a6456` submitted child `checkpoints-ih163-c-2026.12.20.3-ae6e774a8baa` on cw-rno2a.
 
+### 2026-12-21 02:01 UTC - Explicit conflict training changes the reward mix
+
+Attempt `ae6e774a8baa` completed all 25 optimizer updates at 02:00:56 UTC with finite losses and gradients. The stored B and C datasets matched on label, system instruction and grader across all 4,096 training examples. Exactly 2,048 user requests changed and the validation rows were identical.
+
+| Steps | Mean training reward | All pass | Mixed | All fail |
+|---|---:|---:|---:|---:|
+| 1–5 | 55.63% | 296 | 121 | 223 |
+| 6–10 | 59.96% | 332 | 108 | 200 |
+| 11–15 | 71.05% | 364 | 171 | 105 |
+| 16–20 | 89.65% | 520 | 86 | 34 |
+| 21–25 | 96.05% | 577 | 60 | 3 |
+
+Each window covers 640 consumed groups using B’s scoring method. C supplied 546 mixed groups (17.1%) versus 208 (6.5%) in B. All-fail groups fell from 223 to three between the first and last windows. Check held-out accuracy before drawing conclusions about transfer.
+
+B and C each consumed 12,800 answers. C used 3,817,353 response tokens versus B’s 1,496,541 (2.55 times as many) and hit the length limit 28 times versus six. The comparison controls update and prompt counts. It leaves response length free to vary. The training loops took similar wall time on 40 H100s (4,143 seconds for C and 4,169 for B), excluding startup and final evaluation.
+
 ## Final decision
 
 Pending the H100 comparison.
