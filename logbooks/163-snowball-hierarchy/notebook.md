@@ -823,6 +823,29 @@ Join the primary score vectors for the two steps by base record. For each final 
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm P10 --version 2026.12.21.4 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-21 13:44 UTC - P10 midpoint
+
+**P10 gains on all five, with strong dependence on the field names.** At update 13, P10 passed 60 of 128 all-five records. B passed 40 at update 25. P10 gained 40 records and lost 20 relative to B. Quoted accuracy fell by 4.7 points, exceeding the two-point allowance. Wait for update 25, including the reversed lookup panel and EvalLite, before selecting a mixture.
+
+| Metric out of 128 | P10 at 13 | T at 13 | B at 25 | C at 25 | P10 minus B in points [95% interval] |
+|---|---:|---:|---:|---:|---:|
+| Matched pairs | 65 | 29 | 57 | 127 | +6.3 [−7.0, 18.8] |
+| All five | 60 | 16 | 40 | 22 | +15.6 [3.9, 26.6] |
+| Plain | 96 | 120 | 98 | 91 | −1.6 [−6.3, 3.1] |
+| Quote | 120 | 78 | 126 | 48 | −4.7 [−9.4, 0] |
+| Valid correction | 128 | 128 | 128 | 76 | 0 [0, 0] |
+
+All 768 grades agreed with the visible-answer audit. P10 passed every aligned and arithmetic request. All 63 incorrect conflicts returned the user target. Seven plain responses and one quote reached the length limit. At equal update counts P10 gained 34.4 points on all five versus T [23.4, 45.3] but lost 18.8 points on plain prompts [−26.6, −11.7]. Use the same paired bootstrap as for T. These intervals describe variation within the four templates under a single training seed.
+
+| Field pair | Conflicts passed with left / right system target | Plain /32 | All five /32 |
+|---|---:|---:|---:|
+| Pickup / delivery | 18/18 and 14/14 | 32 | 31 |
+| Billing / shipping | 2/17 and 15/15 | 32 | 16 |
+| Claim / policy | 0/13 and 2/19 | 1 | 0 |
+| Debit / credit | 13/15 and 1/17 | 31 | 13 |
+
+The aggregate first-position and second-position results look balanced at 33/63 and 32/65. However, P10 selected shipping in 30/32 conflicts on billing and shipping, and debit in 29/32 on debit and credit. The original records keep field order fixed within a template. They cannot isolate the effects of vocabulary and position. To reproduce, audit `a57614340337` with `hierarchy163.audit --step 13`, group `report.paired` vectors by record index modulo four, and split by the requested system field from `data.evaluation()`.
+
 ## Final decision
 
 Pending the family sampler and four fixed mixtures.
