@@ -24,7 +24,7 @@ from experiments.grug.moe_hero_ep.hero_recipe import (
 )
 from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import build_h100_ladder_run
 from experiments.grug.moe_hero_ep.launch_scaling_ladder import HERO_TERMINATION_GRACE_SECONDS
-from experiments.grug.moe_hero_ep.optimizer import ExpertNormalization
+from experiments.grug.moe_hero_ep.optimizer import BankOptimizer, ExpertNormalization
 from experiments.grug.moe_hero_ep.train import MasterParamMode
 
 STORE = os.environ["REPLAY_ROOT"]
@@ -92,6 +92,8 @@ def build(
         optimizer = replace(
             c.optimizer, learning_rate=c.optimizer.learning_rate * rate, adam_lr=c.optimizer.adam_lr * rate
         )
+        if variant in ("muon", "adam", "adamh"):
+            optimizer = replace(optimizer, bank_optimizer=BankOptimizer("relative_" + variant))
         if variant == "ns10":
             optimizer = replace(optimizer, backend_steps=10)
         if variant == "per":
@@ -151,7 +153,9 @@ def build(
 @click.option("--rate", type=float, required=True)
 @click.option("--steps", type=int, required=True)
 @click.option(
-    "--variant", type=click.Choice(["base", "ns10", "per", "capacity", "local16", "gain", "both"]), required=True
+    "--variant",
+    type=click.Choice(["base", "ns10", "per", "capacity", "local16", "gain", "both", "muon", "adam", "adamh"]),
+    required=True,
 )
 @click.option("--mode", type=click.Choice(["device", "host"]), required=True)
 @click.option("--waves", type=int, required=True)

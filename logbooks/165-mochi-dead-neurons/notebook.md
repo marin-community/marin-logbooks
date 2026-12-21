@@ -225,3 +225,22 @@ bash "$book/probe.sh" mr1-eval-s0-a ablate "$a:24:256:2048:512,1536,1792" "$b:24
 bash "$book/probe.sh" mr1-count-s0-a measure "$a:512,1536,1792" "$b:512,1536,1792"
 bash "$book/probe.sh" mr1-dyn-s0-a dynamics "$a" "$b"
 ```
+
+### 2026-12-21 — Does the final Hyperball projection drive weight shrinkage?
+
+Cross two update directions (five-iteration Muon and Adam) with final norm restoration on or off. Only the scanned routed gate, up and down banks change. Reuse both first-round baselines for MuonH. For each layer and projection, normalize each raw direction to the same scheduled fraction of its current bank norm across all experts. Only the projected variants then restore the previous bank norm. All arms have zero weight decay on these banks. The Adam variants use the recipe’s β₁ = 0.9, β₂ = 0.999 and ε ≈ 7.58 × 10⁻¹⁶. These are Adam directions with matched relative step sizes. A stock Adam learning-rate schedule or a larger ε could behave differently.
+
+Use identical seeds, batches, evaluation samples and saves. Check both absolute weight norms and the 10th percentile divided by the layer RMS because the unprojected bank norm can drift. Report joint muting and intact losses separately. More shrinkage with projection for both directions would implicate the shared rescaling. An effect confined to one direction would suggest an interaction. Neither outcome establishes the cause of low reliance without an accompanying change in the loss penalty.
+
+```bash
+book=logbooks/165-mochi-dead-neurons
+for seed in 0 1; do
+  port=$((34500+10*seed))
+  for arm in muon adam adamh; do
+    bash "$book/fast.sh" "mr2-$arm-s$seed-1221" "$seed" 4096 1.6 device 1 "$arm" 512,1536,1537,1792 "$port"
+    port=$((port+1))
+  done
+done
+```
+
+Use fresh names and append `--submit` to launch. Repeat the first-round ablation and weight probes for the new runs. The MuonH-specific reconstruction in `dynamics.py` assumes a constant radius and Muon momentum.

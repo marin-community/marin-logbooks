@@ -165,3 +165,35 @@ def test_bank_lr_multiplier_rejects_banks_on_adam():
         GrugMoeMuonHConfig(bank_optimizer=BankOptimizer.ADAM, expert_bank_lr_multiplier=10.0)
     # The 1x default stays valid with banks on Adam.
     GrugMoeMuonHConfig(bank_optimizer=BankOptimizer.ADAM)
+
+
+@pytest.mark.parametrize(
+    "unprojected, projected",
+    [(BankOptimizer.RELATIVE_MUON, BankOptimizer.MUONH), (BankOptimizer.RELATIVE_ADAM, BankOptimizer.RELATIVE_ADAMH)],
+)
+def test_bank_projection_matches_radial_rescaling_of_matched_step(unprojected, projected):
+    params, grads = _params_and_grads()
+    lr = 0.02
+    raw, _, _ = _update(lr, "all_experts", bank_optimizer=unprojected)
+    fixed, _, _ = _update(lr, "all_experts", bank_optimizer=projected)
+    baseline, _, _ = _update(lr, "all_experts")
+    for (path, p), u, v, ref, grad in zip(
+        jax.tree_util.tree_flatten_with_path(params)[0],
+        jax.tree.leaves(raw),
+        jax.tree.leaves(fixed),
+        jax.tree.leaves(baseline),
+        jax.tree.leaves(grads),
+        strict=True,
+    ):
+        if p.ndim != 4 or not _is_routed_bank(path, p):
+            np.testing.assert_array_equal(u, ref)
+            np.testing.assert_array_equal(v, ref)
+            continue
+
+        def norm(x):
+            return np.sqrt(np.sum(np.square(x), axis=(-3, -2, -1), keepdims=True))
+
+        np.testing.assert_allclose(norm(u) / norm(p), lr, rtol=2e-6)
+        np.testing.assert_allclose(p + v, (p + u) * norm(p) / norm(p + u), atol=1e-8)
+        if unprojected == BankOptimizer.RELATIVE_ADAM:
+            np.testing.assert_allclose(u, -lr * np.sign(grad) * norm(p) / norm(np.sign(grad)), atol=1e-8)

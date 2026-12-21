@@ -24,6 +24,9 @@ class ExpertNormalization(StrEnum):
 class BankOptimizer(StrEnum):
     MUONH = "muonh"
     ADAM = "adam"
+    RELATIVE_ADAM = "relative_adam"
+    RELATIVE_ADAMH = "relative_adamh"
+    RELATIVE_MUON = "relative_muon"
 
 
 _EXPERT_BANK_SUFFIXES = (".expert_mlp.w_gate", ".expert_mlp.w_up", ".expert_mlp.w_down")
@@ -76,6 +79,8 @@ def _scale_invariant_hyperball_updates(
     learning_rate: float,
     expert_normalization: ExpertNormalization,
     expert_bank_learning_rate: float | None = None,
+    *,
+    project_banks: bool = True,
 ):
     """MuonH hyperball step: move along the orthogonalized direction, then project back to the
     parameter's Frobenius sphere (scale-invariant update).
@@ -114,6 +119,8 @@ def _scale_invariant_hyperball_updates(
         update_norm = jnp.sqrt(jnp.sum(jnp.square(update_f32), axis=axes, keepdims=True))
         raw_step = step_size * update_f32 * param_norm / jnp.maximum(update_norm, _NORM_FLOOR)
         raw_step = _pin_sharding(raw_step, param)  # correct the sharded reduction below (issue #8073)
+        if not project_banks and param.ndim == 4 and path.endswith(_EXPERT_BANK_SUFFIXES):
+            return -raw_step.astype(param.dtype)
         new_param = _pin_sharding(param_f32 - raw_step, param)
         norm_sq_change = -jnp.sum(raw_step * (new_param + param_f32), axis=axes, keepdims=True)
         new_norm_sq = jnp.sum(jnp.square(new_param), axis=axes, keepdims=True)
@@ -193,6 +200,7 @@ def scale_with_grug_muonh(
     use_syrk: bool = True,
     expert_normalization: ExpertNormalization = ExpertNormalization.ALL_EXPERTS,
     expert_bank_learning_rate: float | None = None,
+    project_banks: bool = True,
 ) -> optax.GradientTransformation:
     """MuonH transform for the stacked hero model: Newton-Schulz direction + Frobenius hyperball step."""
     expert_normalization = ExpertNormalization(expert_normalization)
@@ -213,7 +221,12 @@ def scale_with_grug_muonh(
             raise ValueError("scale_with_grug_muonh requires params for norm-preserving updates")
         muon_updates, next_state = muon_transform.update(updates, state, params)
         muonh_updates = _scale_invariant_hyperball_updates(
-            params, muon_updates, learning_rate, expert_normalization, expert_bank_learning_rate
+            params,
+            muon_updates,
+            learning_rate,
+            expert_normalization,
+            expert_bank_learning_rate,
+            project_banks=project_banks,
         )
         return muonh_updates, next_state
 
@@ -321,6 +334,7 @@ class GrugMoeMuonHConfig(OptimizerConfig):
                         learning_rate=learning_rate,
                         coefficient_type=self.coefficient_type,
                         use_syrk=self.use_syrk,
+                        project_banks=self.bank_optimizer != BankOptimizer.RELATIVE_MUON,
                         expert_normalization=self.expert_normalization,
                         # 1x passes None so the compiled step matches a run without the multiplier.
                         expert_bank_learning_rate=(
@@ -360,6 +374,24 @@ class GrugMoeMuonHConfig(OptimizerConfig):
                 "adamh": adamh_transform_at(learning_rate),
                 "adam": adam_transform_at(adam_lr),
             }
+            if self.bank_optimizer in (BankOptimizer.RELATIVE_ADAM, BankOptimizer.RELATIVE_ADAMH):
+                # Match the relative Muon step and projection axes while changing only the direction.
+                def relative_step(direction, state, params):
+                    updates = _scale_invariant_hyperball_updates(
+                        params,
+                        direction,
+                        learning_rate,
+                        self.expert_normalization,
+                        project_banks=self.bank_optimizer == BankOptimizer.RELATIVE_ADAMH,
+                    )
+                    return updates, state
+
+                assert not self.max_grad_norm
+                transforms[self.bank_optimizer.value] = optax.chain(
+                    optax.scale_by_adam(self.beta1, self.beta2, self.epsilon),
+                    optax.GradientTransformation(lambda _: optax.EmptyState(), relative_step),
+                    _match_named_update_sharding(),
+                )
             return optax.multi_transform(transforms, self.create_mask)
 
         return optax.inject_hyperparams(optimizer)(
@@ -385,6 +417,8 @@ class GrugMoeMuonHConfig(OptimizerConfig):
                 return "adam"
             if hasattr(param, "ndim") and param.ndim in (2, 3, 4):
                 if param.ndim == 4 and path_lower.endswith(_EXPERT_BANK_SUFFIXES):
+                    if self.bank_optimizer == BankOptimizer.RELATIVE_MUON:
+                        return "muonh"
                     return self.bank_optimizer.value
                 return "muonh"
             return "adam"
