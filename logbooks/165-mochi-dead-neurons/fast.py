@@ -80,10 +80,12 @@ def build(
         model = replace(
             c.model,
             num_layers=depth,
-            latent_dim=latent,
+            latent_dim=512 if variant == "wide" else latent,
             sliding_window=min(window, length),
             max_seq_len=length,
             num_expert_waves=waves,
+            half_bias_layers=3 if variant == "bias" else 0,
+            shallow_loss_steps=256 if variant == "aux" else 0,
             local_warmup_steps=256 if variant in ("local16", "both") else 0,
             unit_gain_layers=3 if variant in ("gain", "both") else 0,
         )
@@ -123,7 +125,7 @@ def build(
         assert (
             outer.expert_axis_size == gpus
             and trainer.train_batch_size == batch
-            and model.latent_dim == latent
+            and model.latent_dim == (512 if variant == "wide" else latent)
             and model.intermediate_dim == 256
         )
         assert c.optimizer.backend_steps == 5 and c.optimizer.gate_router_weight_decay == 0.0
@@ -154,7 +156,9 @@ def build(
 @click.option("--steps", type=int, required=True)
 @click.option(
     "--variant",
-    type=click.Choice(["base", "ns10", "per", "capacity", "local16", "gain", "both", "muon", "adam", "adamh"]),
+    type=click.Choice(
+        ["base", "ns10", "per", "capacity", "local16", "gain", "both", "muon", "adam", "adamh", "bias", "aux", "wide"]
+    ),
     required=True,
 )
 @click.option("--mode", type=click.Choice(["device", "host"]), required=True)

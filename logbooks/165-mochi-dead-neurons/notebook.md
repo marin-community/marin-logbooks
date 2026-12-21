@@ -298,3 +298,15 @@ All six optimizer arms completed. The [paired comparisons](round-2.md) reuse the
 - Both unprojected arms kept every neuron above 0.3, but the layer-0 gate bank norm grew from about 109 to over ten million with Muon and over 15,000 with Adam. Intact losses worsened by about 1 and 4.2 nats/token respectively. Large muting effects in these unstable models do not imply useful recovery. Removing projection leaves a step proportional to a growing radius.
 
 **Decision.** The experiment identifies a contribution from projection once a neuron is quiet. It leaves the trigger of early weakness unresolved. Repeat at the original rates, checking for growth before interpreting either relative tails or muting. Training source [c745f62](https://github.com/marin-community/marin-logbooks/commit/c745f62b58e), same command as above for `muon`, `adam` and `adamh` with saves at `3072,3073,5120`.
+
+### 2026-12-21 — What competes with the early route?
+
+For the 5,120-step runs measure the loss cost of muting the shared path in layers 0–2 alone and with the routed branch. Subtract the shared-only loss from the double mute. A large incremental penalty despite a tiny routed-only penalty is consistent with redundancy. A large shared-only effect and a small increment would suggest the trained routed path offers little immediate backup. These ablations are off-distribution and cannot establish which path learned first.
+
+Run three further one-factor tests with the same two seeds and 1× settings. Track the same intact and muted loss measures relative to the fresh control. Require a reproducible increase in reliance without worse intact prediction before prioritizing a change.
+
+- `bias` uses half the centered quantile offsets in layers 0–2 throughout training and evaluation. Expert weights still use the unbiased scores. Compare the layer-0 share of top-eight slots also selected without bias and the overlap with the previous occurrence of the same token in a document. Check overflow for displaced traffic.
+- `aux` adds 0.1 times next-token loss through the layer-0 post-attention residual for the first 256 updates. The existing readout, final normalization and input embedding are detached on this path, so the extra gradient reaches only the first attention branch and its input normalization. This tests one specific form of direct supervision. Check local attention and input RMS after removal.
+- `wide` changes latent width from 256 to 512, retaining both latent projections, normalization and 256 hidden units per expert. This changes parameter count and matrix aspect ratio. Use scale-relative tails and layer differences. The proxy cannot establish a production scaling law.
+
+Use the preceding training command with saves `512,3072,5120` for bias and auxiliary supervision and `3072,5120` for width. For evaluation, pass the actual latent width to the ablation probe. The half-bias arm is identified by the `-bias-` substring in its run name.

@@ -29,6 +29,7 @@ from experiments.grug.moe_hero_ep.model import (
     _apply_rotary_embedding_fused,
     _embedding_gather,
     _flatten_tokens,
+    _router_top_k,
     _token_spec,
     rms_norm,
 )
@@ -92,7 +93,7 @@ def attention_stats(model, tokens):
 
 
 @eqx.filter_jit
-def latent_rms(model, tokens):
+def layer_zero(model, tokens):
     """Measure the RMS after the learned latent scales on actual layer-zero inputs."""
     layer = model.stacked_blocks.get_layer(0)
     hidden = model.embed_gated_norm(model.embed_norm(_embedding_gather(model.token_embed, tokens)))
@@ -102,7 +103,21 @@ def latent_rms(model, tokens):
         attn = layer.sconv_attn(attn, None)
     x = _flatten_tokens(layer.mlp_gated_norm(layer.rms_mlp(hidden + attn)))
     z = layer.mlp.latent_norm(jnp.einsum("td,dl->tl", x, layer.mlp.w_latent_down, out_sharding=_token_spec()))
-    return jnp.sqrt(jnp.mean(z.astype(jnp.float32).reshape((*tokens.shape, -1)) ** 2, axis=(1, 2)))
+    rms = jnp.sqrt(jnp.mean(z.astype(jnp.float32).reshape((*tokens.shape, -1)) ** 2, axis=(1, 2)))
+    logits = jnp.einsum("td,de->te", x, layer.mlp.router, out_sharding=_token_spec()).astype(jnp.float32)
+    k = model.config.num_experts_per_token
+    routes = _router_top_k(logits + layer.mlp.router_bias, k + 1)[:, :k]
+    plain = _router_top_k(logits, k + 1)[:, :k]
+    overlap = (routes[:, :, None] == plain[:, None, :]).any(axis=-1)
+    return rms, routes.reshape((*tokens.shape, k)), overlap.reshape((*tokens.shape, k)).mean(axis=(1, 2))
+
+
+def repeat_overlap(tokens, routes):
+    """Fraction of routes shared with the previous occurrence of this token in the excerpt."""
+    order = np.argsort(tokens, kind="stable")
+    same = tokens[order[1:]] == tokens[order[:-1]]
+    prev, cur = routes[order[:-1][same]], routes[order[1:][same]]
+    return (cur[:, :, None] == prev[:, None, :]).any(axis=-1).mean() if len(cur) else float("nan")
 
 
 def mlp(m):
@@ -112,6 +127,16 @@ def mlp(m):
 def altered(model, arm):
     if arm == "base":
         return model
+
+    if arm in ("shared", "both_paths"):
+
+        def select_shared(m):
+            return tuple(expert.w_down for expert in m.stacked_blocks.stacked.shared)
+
+        model = eqx.tree_at(select_shared, model, tuple(w.at[:3].set(0) for w in select_shared(model)))
+        if arm == "shared":
+            return model
+        arm = "early"
 
     def select(m):
         return mlp(m).w_latent_up
@@ -140,15 +165,18 @@ def main():
     policy = jmp.get_policy("params=float32,compute=bfloat16,output=bfloat16")
     with jax.set_mesh(mesh), (Path(os.environ["IRIS_OUTPUT_DIR"]) / "ablation.csv").open("w") as f:
         table = csv.writer(f)
-        arms = ["base", "early", "l0", "l1", "l2", "middle", "middle3"]
+        arms = ["base", "early", "l0", "l1", "l2", "middle", "middle3", "shared", "both_paths"]
         heads = [f"{key}{i}" for key in ("mass", "gate") for i in range(4)]
-        table.writerow(["run", "step", "domain", "doc", *arms, *heads, "input_rms"])
+        table.writerow(
+            ["run", "step", "domain", "doc", *arms, *heads, "input_rms", "unbiased_overlap", "repeat_overlap"]
+        )
         spec = NamedSharding(mesh, P(("replica_dcn", "data", "expert"), None))
         for arg in sys.argv[1:]:
             run, depth, latent, window, steps = arg.split(":")
             cfg = replace(
                 _h100_ladder_model(_h100_ladder_rung("d512")),
                 num_layers=int(depth),
+                half_bias_layers=3 if "-bias-" in run else 0,
                 latent_dim=int(latent),
                 sliding_window=int(window),
                 moe_implementation=DEFAULT_DROPLESS_MOE_IMPLEMENTATION,
@@ -166,9 +194,13 @@ def main():
                     diagnostics = []
                     for block in blocks:
                         mass, gate = attention_stats(model, block)
-                        diagnostics.append(np.column_stack((mass, gate, latent_rms(model, block))))
+                        rms, routes, overlap = layer_zero(model, block)
+                        repeat = [
+                            repeat_overlap(t, r) for t, r in zip(np.asarray(block), np.asarray(routes), strict=True)
+                        ]
+                        diagnostics.append(np.column_stack((mass, gate, rms, overlap, repeat)))
                     stats = np.concatenate(diagnostics)
-                    assert stats.shape == (N, 9) and np.isfinite(stats).all()
+                    assert stats.shape == (N, 11) and np.isfinite(stats).all()
                     for arm in arms:
                         modified = altered(model, arm)
                         values = np.concatenate([np.asarray(score(modified, x)) for x in blocks])

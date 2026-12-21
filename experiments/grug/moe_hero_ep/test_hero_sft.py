@@ -500,3 +500,39 @@ def test_proxy_pinned_gain_step_lowers_with_fp32_master():
         updated, _, _ = step.lower(state, batch).out_info
     assert updated.params.stacked_blocks.stacked.mlp.latent_norm.weight.dtype == jnp.bfloat16
     assert updated.master_params.stacked_blocks.stacked.mlp.latent_norm.weight.dtype == jnp.float32
+
+
+def test_proxy_shallow_loss_expires_and_only_updates_first_attention():
+    cfg = dataclasses.replace(_tiny_config(), latent_dim=16, shallow_loss_steps=256)
+    tokens = jax.random.randint(jax.random.key(1), (2, 8), 0, cfg.vocab_size)
+    weights = jnp.ones_like(tokens, dtype=jnp.float32).at[:, -1].set(0)
+
+    def loss(params, step):
+        return params.next_token_loss(tokens, weights, completed_steps=step, reduction="mean")
+
+    with jax.set_mesh(_one_device_mesh()):
+        params = initial_state(cfg, optimizer=optax.adam(0.01), mp=_FP32, key=jax.random.key(0), ema_beta=None).params
+        evaluate = jax.jit(jax.value_and_grad(loss))
+        active, a = evaluate(params, jnp.array(255))
+        expired, b = evaluate(params, jnp.array(256))
+        normal = jax.jit(loss)(params, None)
+    assert active > expired
+    np.testing.assert_allclose(expired, normal, rtol=1e-5)
+    np.testing.assert_array_equal(a.token_embed, b.token_embed)
+    np.testing.assert_array_equal(a.output_proj, b.output_proj)
+    first, second = a.stacked_blocks.stacked, b.stacked_blocks.stacked
+    np.testing.assert_array_equal(first.mlp.router, second.mlp.router)
+    np.testing.assert_array_equal(first.attn.w_q[1], second.attn.w_q[1])
+    assert np.linalg.norm(first.attn.w_q[0] - second.attn.w_q[0]) > 0
+
+
+def test_proxy_bias_only_halves_centered_early_offsets():
+    cfg = dataclasses.replace(_tiny_config(), num_layers=4, half_bias_layers=3)
+    with jax.set_mesh(_one_device_mesh()):
+        params = initial_state(cfg, optimizer=optax.adam(0.01), mp=_FP32, key=jax.random.key(0), ema_beta=None).params
+        beta = jnp.arange(16, dtype=jnp.float32).reshape(4, 4)
+        adjusted = model.apply_qb_betas(params, beta)
+    bias = adjusted.stacked_blocks.stacked.mlp.router_bias
+    centered = beta.mean(axis=-1, keepdims=True) - beta
+    np.testing.assert_array_equal(bias[:3], 0.5 * centered[:3])
+    np.testing.assert_array_equal(bias[3], centered[3])

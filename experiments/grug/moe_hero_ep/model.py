@@ -337,6 +337,8 @@ class GrugModelConfig:
     sliding_window: int = 2048
     local_warmup_steps: int = 0
     unit_gain_layers: int = 0
+    half_bias_layers: int = 0
+    shallow_loss_steps: int = 0
     global_every: int = 4
     capacity_factor: float = 1.0
     layer_norm_eps: float = 1e-5
@@ -1526,6 +1528,26 @@ class Transformer(eqx.Module):
         valid = reshard(valid, bounds_spec)
         global_query_scale = _global_query_scale(cfg, long_lower_bounds, valid)
 
+        shallow = None
+        if cfg.shallow_loss_steps and completed_steps is not None:
+            # Reuse the first attention parameters and mask. Avoid stacking the auxiliary
+            # residual for every layer of the scan. Only layer-zero attention gets this gradient.
+            first = self.stacked_blocks.get_layer(0)
+            residual = jax.lax.stop_gradient(hidden)
+            attn_in = first.attn_gated_norm(first.rms_attn(residual))
+            attn = first.attn(
+                attn_in,
+                long_mask.with_fa4_bounds(short_lower_bounds, valid),
+                disable_rope=jnp.array(False),
+                is_global=jnp.array(False),
+                global_query_scale=global_query_scale,
+            )
+            if first.sconv_attn is not None:
+                attn = first.sconv_attn(attn, None if segment_ids is None else segment_ids[0])
+            final_norm = jax.tree.map(jax.lax.stop_gradient, self.final_norm)
+            gated_norm = jax.tree.map(jax.lax.stop_gradient, self.final_gated_norm)
+            shallow = gated_norm(final_norm(residual + attn))
+
         warm_bounds = None
         if cfg.local_warmup_steps and completed_steps is not None:
             assert cfg.global_every > 1 and cfg.sliding_window >= 16
@@ -1579,6 +1601,8 @@ class Transformer(eqx.Module):
             "margin_min_per_layer": stacked_router_stats["margin_min"],
             "margin_max_per_layer": stacked_router_stats["margin_max"],
         }
+        if shallow is not None:
+            router_metrics["shallow"] = shallow
         hidden = self.final_gated_norm(self.final_norm(hidden))
         return hidden, router_metrics
 
@@ -1645,6 +1669,21 @@ class Transformer(eqx.Module):
         )
         # Router z-loss is logged for monitoring only; it is not added to the training loss.
         loss = cross_entropy_loss
+        if "shallow" in router_metrics:
+            shallow = router_metrics.pop("shallow")
+            aux = fused_linear_softmax_cross_entropy_loss(
+                shallow,
+                jax.lax.stop_gradient(self.output_proj),
+                labels,
+                weight=loss_weight,
+                reduction=reduction,
+                logsumexp_weight=logsumexp_weight,
+                dtype=loss_dtype,
+                implementation=None if grad_in_forward else "xla_fast_bwd",
+                block_sizes=None if grad_in_forward else _CE_BLOCK_SIZES,
+                grad_in_forward_token_block_size=grad_in_forward_token_block_size,
+            )
+            loss = loss + jnp.where(completed_steps < self.config.shallow_loss_steps, 0.1 * aux, 0.0)
         if return_router_metrics:
             summarized_metrics = _summarize_router_metrics(router_metrics)
             summarized_metrics["train/cross_entropy_loss"] = cross_entropy_loss
@@ -1697,6 +1736,8 @@ def apply_qb_betas(model: Transformer, qb_betas: jax.Array) -> Transformer:
     """Set router biases from QB betas (computed on previous step)."""
     new_bias = -qb_betas
     new_bias = new_bias - jnp.mean(new_bias, axis=-1, keepdims=True)
+    if model.config.half_bias_layers:
+        new_bias = new_bias.at[: model.config.half_bias_layers].multiply(0.5)
     return eqx.tree_at(lambda t: t.stacked_blocks.stacked.mlp.router_bias, model, new_bias)
 
 
