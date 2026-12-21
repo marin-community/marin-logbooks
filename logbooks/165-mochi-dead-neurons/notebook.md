@@ -244,3 +244,7 @@ done
 ```
 
 Use fresh names and append `--submit` to launch. Repeat the first-round ablation and weight probes for the new runs. The MuonH-specific reconstruction in `dynamics.py` assumes a constant radius and Muon momentum.
+
+#### Checking the proposed step in each optimizer arm
+
+For layer 0 and layer 12 at updates 1,536 and 1,537 use the same [dynamics probe](dynamics.py) with the new run names. Reconstruct the Adam direction from its stored first and second moments, including the second moment bias correction before adding ε. The first moment correction cancels when normalizing the step. For either direction the unprojected arms give the actual step directly. For projected arms use the saved moments to select the radial factor consistent with the update. Compare the reconstruction error with the alternative root before interpreting the result.

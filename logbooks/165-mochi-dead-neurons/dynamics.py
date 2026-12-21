@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Identify the actual raw Muon step from consecutive fp32 masters and the known step radius.
+"""Identify the raw optimizer step from consecutive fp32 masters and the known step radius.
 
 For x' = (x-u)/b, ||u||/||x|| = lr. Solve the scalar quadratic for b. The two roots
 correspond to raw steps with equal tangential components but different radial ones.
@@ -71,6 +71,25 @@ def row_square(x, p):
     return np.square(x).sum(axis=2 if p == "down" else 1, dtype=np.float64)
 
 
+def replay_step(run, roots, projection, layer):
+    """Return gradient and proposed direction from the stored FP32 moments."""
+    if run.startswith(("mr2-adam-", "mr2-adamh-")):
+        group = "relative_adamh" if run.startswith("mr2-adamh-") else "relative_adam"
+        path = f"opt_state/inner_state/inner_states/{group}/inner_state/0"
+        m0, m1 = [read(r, path + "/mu", projection, layer) for r in roots]
+        g = (m1 - np.float32(0.9) * m0) / np.float32(0.1)
+        del m0
+        v = read(roots[1], path + "/nu", projection, layer)
+        # Bias correction on the first moment is a common factor that cancels in relative-step scaling.
+        sigma = np.sqrt(v / np.float32(1 - 0.999 ** (STEP + 1)))
+        return g, m1, m1 / (sigma + np.float32(7.58440408037441e-16))
+
+    m0, m1 = [read(r, MOM, projection, layer) for r in roots]
+    g = m1 - np.float32(0.95) * m0
+    z = np.float32(0.95) * m1 + g
+    return g, z, ns(z, 10 if "ns10" in run else 5)
+
+
 def analyze(run, layer, lr, details, table):
     roots = [f"{os.environ['RUN_ROOT']}/{run}/dev/checkpoints/step-{i}" for i in (STEP, STEP + 1)]
     for i, r in enumerate(roots):
@@ -78,24 +97,28 @@ def analyze(run, layer, lr, details, table):
     all_sq = np.zeros((8, 384, 256), np.float64)
     for p in ["gate", "up", "down"]:
         x, y = [read(r, AUTH, p, layer) for r in roots]
-        m0, m1 = [read(r, MOM, p, layer) for r in roots]
-        g = m1 - np.float32(0.95) * m0
-        z = np.float32(0.95) * m1 + g
-        del m0, m1
+        g, z, v = replay_step(run, roots, p, layer)
         xx, yy, xy = inner(x, x), inner(y, y), inner(x, y)
-        assert abs(yy / xx - 1) < 1e-5
-        disc = (xy / yy) ** 2 - (1 - lr**2) * xx / yy
-        assert disc > 0, disc
-        v = ns(z, 10 if "ns10" in run else 5)
         v *= lr * np.sqrt(xx) / norm(v)
-        choices = [xy / yy + np.sqrt(disc), xy / yy - np.sqrt(disc)]
-        error = [norm(x - b * y - v) / norm(v) for b in choices]
-        idx = int(np.argmin(error))
-        b = choices[idx]
+        if run.startswith(("mr2-muon-", "mr2-adam-")):
+            # The stored step is the raw displacement when there is no final projection.
+            b = 1.0
+            error = [norm(x - y - v) / norm(v), None]
+            other_scale = None
+            idx = 0
+        else:
+            assert abs(yy / xx - 1) < 1e-5
+            disc = (xy / yy) ** 2 - (1 - lr**2) * xx / yy
+            assert disc > 0, disc
+            choices = [xy / yy + np.sqrt(disc), xy / yy - np.sqrt(disc)]
+            error = [norm(x - b * y - v) / norm(v) for b in choices]
+            idx = int(np.argmin(error))
+            b = choices[idx]
+            other_scale = 1 / choices[1 - idx]
         raw = x - b * y
         ratio = norm(raw) / np.sqrt(xx)
         details.writerow(
-            [run, layer, p, lr, np.sqrt(xx), norm(g), 1 / b, 1 / choices[1 - idx], error[idx], error[1 - idx], ratio]
+            [run, layer, p, lr, np.sqrt(xx), norm(g), 1 / b, other_scale, error[idx], error[1 - idx], ratio]
         )
         print(run, layer, p, "grad", norm(g), "projection", 1 / b, "rel errors", error, flush=True)
         assert abs(ratio - lr) < 1e-6
@@ -199,7 +222,7 @@ def main():
                 "grad_vs_expert",
                 "raw_step",
                 "raw_vs_expert",
-                "ns_replay",
+                "step_replay",
                 "relative_change",
                 "raw_delta_sq",
                 "rescale_delta_sq",
@@ -213,7 +236,7 @@ def main():
         )
         for run in sys.argv[1:]:
             assert "per-" not in run
-            for layer in (0, 1, 2, 12):
+            for layer in ((0, 12) if run.startswith("mr2-") else (0, 1, 2, 12)):
                 analyze(run, layer, lr, details, table)
                 f.flush()
                 h.flush()
