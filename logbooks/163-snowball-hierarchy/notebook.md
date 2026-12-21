@@ -487,6 +487,16 @@ The dry run for one corrected Qwen submission uses version 2026.12.21.2 and the 
 
 F smoke `a8b6cc78e6c8` finished both updates with finite losses and gradients. Mean consumed reward was 46.19% (45.12%, 47.27%). Of 256 groups, 73 passed all four, 91 had mixed scores and 92 failed all four. The 1,024 consumed replies used 473,851 response tokens with five length stops. Final evaluation started at 06:23:48 UTC.
 
+### 2026-12-21 06:30 UTC - Corrected Qwen submission
+
+[Source 701189f](https://github.com/marin-community/marin-logbooks/tree/701189f6ba2b67fb4a4968fc21fe4948a7063014) launched coordinator `checkpoints-ih163-q-2026.12.21.2-coordinator-c7b30ac9` for the inference-only reference. This is the only replacement for the failed Qwen run. Do not count the failed attempt in scores.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm Q --version 2026.12.21.2 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+The local replay changed length estimates for nine Grug histories too, all within budget. To keep Snowball’s runtime identical to the smoke, use the [published F revision](https://github.com/marin-community/marin-logbooks/tree/7cf043f61c062a1c8063ea0c765ac3f98b61afb6) for the full run. Its separate dry run selected 25 updates on 40 H100s with resume disabled. Await the smoke’s final grades and visible-answer checks.
+
 ## Final decision
 
 Pending F and the Qwen comparison.
