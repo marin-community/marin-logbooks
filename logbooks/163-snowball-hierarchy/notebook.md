@@ -537,6 +537,18 @@ env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync p
 
 Iris coordinator `checkpoints-ih163-f-2026.12.21.1-coordinator-ceb47f1f` submitted child `checkpoints-ih163-f-2026.12.21.1-ae153a9e72ea`.
 
+### 2026-12-21 07:24 UTC - Qwen generation with tensor parallelism of two
+
+[Published source](https://github.com/marin-community/marin-logbooks/tree/9bda6232bc848e0d4532141cba7a5b024dde9747) at version `2026.12.21.3` uses four inference engines on one eight-H100 node. Each engine uses two GPUs. The new dry run selected the generation entrypoint, no training inputs, one reply per task and the same 8,192-token output budget. The local worker check reproduced the failure on the previous plan. The new plan passed the generation, placement and transport checks with `broadcast`. The duplicate check found both prior Qwen attempts terminal and no other active Qwen run for this experiment.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm Q --version 2026.12.21.3 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+Iris coordinator `checkpoints-ih163-q-2026.12.21.3-coordinator-80fb5063` submitted child `checkpoints-ih163-q-2026.12.21.3-ac993da85103`. Neither earlier submission contributed a grade.
+
+The first five Snowball F updates consumed 640 groups. Of those, 184 passed all four samples, 236 had mixed scores and 220 failed all four. Mean reward was 46.68%. Among complete generated groups from policy steps 0–4, aligned requests passed 94.21% of the time and direct conflicts passed 13.83%. The two quoted-distraction variants supplied 120 mixed groups out of 186. The generated pool includes replies ahead of the optimizer.
+
 ## Final decision
 
 Pending F and the Qwen comparison.
