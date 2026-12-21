@@ -5,15 +5,13 @@
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
 import json
 import logging
 import statistics
+from collections import Counter, defaultdict
 
 from finestore.store import DataStore
-import numpy as np
 from rigging.filesystem.s3_compat import configure_coreweave_s3
-from rigging.filesystem.storage_path import StoragePath
 
 from experiments.lean_snowball.aggregate_compiler_eval import DEFAULT_RECORDS_PREFIX, _discover_archives
 

@@ -79,8 +79,8 @@ LEAN_DOCKER_BASE_IMAGE = (
 )
 LEAN_SHIM_DOCKERFILE = (
     "RUN mkdir -p /work /opt/lean/shims \\\n"
-    "    && printf '#!/bin/sh\\nexport LEAN_PATH=\"${LEAN_PATH:-$(cat /opt/lean/lean-path)}\"\\n"
-    "exec \"$(cat /opt/lean/lean-bin)\" \"$@\"\\n' > /opt/lean/shims/lean \\\n"
+    '    && printf \'#!/bin/sh\\nexport LEAN_PATH="${LEAN_PATH:-$(cat /opt/lean/lean-path)}"\\n'
+    'exec "$(cat /opt/lean/lean-bin)" "$@"\\n\' > /opt/lean/shims/lean \\\n'
     "    && chmod 755 /opt/lean/shims/lean \\\n"
     "    && chmod 777 /work\n"
     "ENV PATH=/opt/lean/shims:/opt/elan/bin:$PATH\n"
@@ -123,6 +123,7 @@ def lean_local_environment(
         setup_commands=setup_commands,
         environment_variables=dict(environment_variables or {}),
     )
+
 
 LEADING_OPTIONS = r"(?:(?:set_option\s+\S+\s+\S+|open(?:[ \t]+(?!in\b)\S+)+)\s+in\s+)*(?:@\[[^\]]*\]\s*)*"
 """``set_option ... in`` and ``open ... in`` before a declaration, and its attributes; an ``open`` clause is

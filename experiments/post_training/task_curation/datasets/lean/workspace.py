@@ -21,11 +21,9 @@ from taskcompendium.convert.answers import EVIDENCE_PATH, evidence_resource
 from taskcompendium.convert.script_grader import grade_script, script_package
 from taskcompendium.convert.tasks import workspace_task
 from taskcompendium.models import (
-    ConversationInput,
     FunctionDefinition,
     ShellToolBinding,
     TaskSpec,
-    TextMessage,
 )
 from taskcompendium.pipeline.inputs import ConversionContext, SourceFormat
 from taskcompendium.pipeline.models import Controls, ImportRejection, IntendedUse, RawRow, WorkspaceFiles
@@ -89,8 +87,8 @@ def initial_main_lean(contract: Contract) -> bytes:
 AGENT_SETUP_COMMANDS = (
     "mkdir -p /work /tmp/lean-shims && "
     "([ -e /deps/mathlib ] || (mkdir -p /deps && ln -s /opt/lean/mathlib /deps/mathlib)) 2>/dev/null || true && "
-    "printf '#!/bin/sh\\nexport LEAN_PATH=\"${LEAN_PATH:-$(cat /opt/lean/lean-path)}\"\\n"
-    "exec \"$(cat /opt/lean/lean-bin)\" \"$@\"\\n' > /tmp/lean-shims/lean && "
+    'printf \'#!/bin/sh\\nexport LEAN_PATH="${LEAN_PATH:-$(cat /opt/lean/lean-path)}"\\n'
+    'exec "$(cat /opt/lean/lean-bin)" "$@"\\n\' > /tmp/lean-shims/lean && '
     "chmod 755 /tmp/lean-shims/lean",
 )
 AGENT_ENV = {"PATH": "/tmp/lean-shims:/opt/elan/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
@@ -123,9 +121,7 @@ def lean_workspace_task(
     )
     informal_clean = informal.strip()
     informal_block = f"\nInformal problem statement:\n{informal_clean}\n" if informal_clean else ""
-    instruction = INSTRUCTIONS.format(
-        version=LEAN_VERSION, target=contract.target, informal_block=informal_block
-    )
+    instruction = INSTRUCTIONS.format(version=LEAN_VERSION, target=contract.target, informal_block=informal_block)
     task = workspace_task(
         row,
         instruction=instruction,

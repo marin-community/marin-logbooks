@@ -148,7 +148,9 @@ async def generate_benchmark(
                     resp = await client.chat.completions.create(**kwargs)
                     choice = resp.choices[0]
                     msg = choice.message
-                    reasoning = getattr(msg, "reasoning_content", None) or (msg.model_extra or {}).get("reasoning_content")
+                    reasoning = getattr(msg, "reasoning_content", None) or (msg.model_extra or {}).get(
+                        "reasoning_content"
+                    )
                     usage = resp.usage
                     completed += 1
                     if completed % 100 == 0 or completed == total:
@@ -167,7 +169,7 @@ async def generate_benchmark(
                         "completion_tokens": usage.completion_tokens if usage else None,
                         "error": None,
                     }
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     last_error = f"{type(exc).__name__}: {exc}"
                     await asyncio.sleep(min(30, 2**attempt))
             completed += 1
@@ -198,7 +200,9 @@ def main() -> None:
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--output-prefix", default=DEFAULT_OUTPUT_PREFIX)
     parser.add_argument("--trials", type=int, default=TRIALS)
-    parser.add_argument("--max-tokens", type=int, default=MAX_TOKENS, help="Max output tokens (0 = omit, use full max_model_len).")
+    parser.add_argument(
+        "--max-tokens", type=int, default=MAX_TOKENS, help="Max output tokens (0 = omit, use full max_model_len)."
+    )
     parser.add_argument("--benchmarks", default="minif2f,proofnet_verified")
     parser.add_argument("--concurrency", type=int, default=CONCURRENCY)
     args = parser.parse_args()
@@ -212,7 +216,12 @@ def main() -> None:
             bench_tasks.append(("minif2f", load_minif2f_tasks(Path(tmp))))
     if "proofnet_verified" in selected:
         bench_tasks.append(("proofnet_verified", load_proofnet_tasks()))
-    logging.info("Loaded benchmarks %s (trials=%d, max_tokens=%s)", [(n, len(t)) for n, t in bench_tasks], args.trials, args.max_tokens)
+    logging.info(
+        "Loaded benchmarks %s (trials=%d, max_tokens=%s)",
+        [(n, len(t)) for n, t in bench_tasks],
+        args.trials,
+        args.max_tokens,
+    )
 
     accelerator = AcceleratorChoice(
         platform=Platform.GPU,

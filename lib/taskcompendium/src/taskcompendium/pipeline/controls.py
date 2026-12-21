@@ -82,9 +82,7 @@ FILE_SUBMISSION_MESSAGE = TextMessage(role="assistant", content="The submission 
 """The final message of a file submission; the grader reads the captured files."""
 
 
-def control_machine_spec(
-    environment: EnvironmentRequirements, memory_mb: int, storage_mb: int | None = None
-) -> MachineSpec:
+def control_machine_spec(environment: EnvironmentRequirements, controls: Controls) -> MachineSpec:
     """Apply curation's offline resource budget to the declared environment.
 
     A task whose network is only for setup runs its setup online and its oracle and grader offline.
@@ -98,8 +96,8 @@ def control_machine_spec(
         spec,
         workdir=DEFAULT_MACHINE_WORKDIR if simulated and environment.working_directory is None else spec.workdir,
         cpus=CONTROL_IMAGE_CPUS if image and spec.cpus is None else spec.cpus,
-        memory_mb=memory_mb if (image or simulated) and spec.memory_mb is None else spec.memory_mb,
-        storage_mb=storage_mb if image and spec.storage_mb is None and storage_mb is not None else spec.storage_mb,
+        memory_mb=controls.memory_mb if (image or simulated) and spec.memory_mb is None else spec.memory_mb,
+        storage_mb=controls.storage_mb if image and spec.storage_mb is None else spec.storage_mb,
     )
 
 
@@ -132,17 +130,16 @@ def reference_reply(task: TaskSpec) -> Reply | None:
 
 def controls_identity(controls: Controls) -> dict[str, Any]:
     """The control code and machine size that can change a control's outcome."""
-    identity: dict[str, Any] = {
+    return {
         "revision": CONTROLS_REVISION,
         "golden": callable_identity(controls.golden) if controls.golden is not None else None,
         "negative": callable_identity(controls.negative) if controls.negative is not None else None,
         "negative_reward": callable_identity(controls.negative_reward) if controls.negative_reward is not None else None,
         "memory_mb": controls.memory_mb,
         "image_cpus": CONTROL_IMAGE_CPUS,
+        # Preserve cached control results for sources that leave disk sizing to the backend.
+        **({"storage_mb": controls.storage_mb} if controls.storage_mb is not None else {}),
     }
-    if controls.storage_mb is not None:
-        identity["storage_mb"] = controls.storage_mb
-    return identity
 
 
 def control_suite(
@@ -229,34 +226,19 @@ async def _control_checks(
     async with machines if machines is not None else nullcontext():
         golden = controls.golden(task) if controls.golden is not None else None
         if golden is not None:
-            check = await _control(
-                task, "golden", golden, 1.0, machines, controls.memory_mb, controls.storage_mb, judge_connection
-            )
+            check = await _control(task, "golden", golden, 1.0, machines, controls, judge_connection)
         elif controls.negative is not None and (negative := controls.negative(task)) is not None:
             expected = controls.negative_reward(task) if controls.negative_reward is not None else 0.0
-            check = await _control(
-                task, "negative", negative, expected, machines, controls.memory_mb, controls.storage_mb, judge_connection
-            )
+            check = await _control(task, "negative", negative, expected, machines, controls, judge_connection)
         elif machines is not None:
             try:
-                grade = await _grade_in_sandbox_control(
-                    task, None, machines, controls.memory_mb, controls.storage_mb, judge_connection
-                )
+                grade = await _grade_in_sandbox_control(task, None, machines, controls, judge_connection)
             except _TaskSetupFailed as error:
                 check = CheckResult(check="empty", status=CheckStatus.FAIL, detail=str(error))
             else:
                 check = control_result(grade, "empty", 0.0)
         else:
-            check = await _control(
-                task,
-                "empty",
-                _empty_submission(task),
-                0.0,
-                None,
-                controls.memory_mb,
-                controls.storage_mb,
-                judge_connection,
-            )
+            check = await _control(task, "empty", _empty_submission(task), 0.0, None, controls, judge_connection)
         return VerificationReport([check])
 
 
@@ -285,8 +267,7 @@ async def _grade_with_task_machine(
     task: TaskSpec,
     attempt: GradingAttempt | None,
     machines: ShellboxContext,
-    memory_mb: int,
-    storage_mb: int | None,
+    controls: Controls,
     judge_connection: JudgeConnection | None,
     task_machine: Machine,
 ) -> GradeResult:
@@ -294,30 +275,27 @@ async def _grade_with_task_machine(
         if attempt is None:
             return await grade_empty_in_agent_machine(task, task_machine, judge_connection=judge_connection)
         return await grade_in_agent_machine(task, attempt, task_machine, judge_connection=judge_connection)
-    return await _sandbox_grade(
-        task, attempt, machines, memory_mb, storage_mb, judge_connection, task_machine=task_machine
-    )
+    return await _sandbox_grade(task, attempt, machines, controls, judge_connection, task_machine=task_machine)
 
 
 async def _grade_in_sandbox_control(
     task: TaskSpec,
     attempt: GradingAttempt | None,
     machines: ShellboxContext,
-    memory_mb: int,
-    storage_mb: int | None,
+    controls: Controls,
     judge_connection: JudgeConnection | None,
     *,
     workspace_files: Mapping[str, bytes] | None = None,
 ) -> GradeResult:
     if not grades_in_agent_machine(task.grader) and not grader_requires_task_machine(task):
-        return await _sandbox_grade(task, attempt, machines, memory_mb, storage_mb, judge_connection)
+        return await _sandbox_grade(task, attempt, machines, controls, judge_connection)
     resources = task.resources.all + task.resources.worker
     try:
-        async with _open_task_machine(task, machines, memory_mb, storage_mb, resources=resources) as task_machine:
+        async with _open_task_machine(task, machines, controls, resources=resources) as task_machine:
             if workspace_files:
                 await _upload_workspace_files(task_machine.machine, workspace_files)
             return await _grade_with_task_machine(
-                task, attempt, machines, memory_mb, storage_mb, judge_connection, task_machine.machine
+                task, attempt, machines, controls, judge_connection, task_machine.machine
             )
     except (RuntimeError, OSError) as error:
         return GradeResult(Outcome.INFRA_ERROR, None, str(error))
@@ -327,18 +305,17 @@ async def _grade_oracle_control(
     task: TaskSpec,
     command: OracleCommand,
     machines: ShellboxContext,
-    memory_mb: int,
-    storage_mb: int | None,
+    controls: Controls,
     judge_connection: JudgeConnection | None,
 ) -> GradeResult:
     resources = task.resources.all + task.resources.worker + task.resources.oracle
-    async with _open_task_machine(task, machines, memory_mb, storage_mb, resources=resources) as task_machine:
+    async with _open_task_machine(task, machines, controls, resources=resources) as task_machine:
         attempt = await _run_oracle_on_machine(task, command, task_machine)
         if grades_in_agent_machine(task.grader) or grader_requires_task_machine(task):
             return await _grade_with_task_machine(
-                task, attempt, machines, memory_mb, storage_mb, judge_connection, task_machine.machine
+                task, attempt, machines, controls, judge_connection, task_machine.machine
             )
-    return await _sandbox_grade(task, attempt, machines, memory_mb, storage_mb, judge_connection)
+    return await _sandbox_grade(task, attempt, machines, controls, judge_connection)
 
 
 def _static_attempt(task: TaskSpec, submission: Reply | WorkspaceFiles) -> GradingAttempt:
@@ -355,15 +332,14 @@ async def _control(
     submission: ControlSubmission,
     expected: float,
     machines: ShellboxContext | None,
-    memory_mb: int,
-    storage_mb: int | None,
+    controls: Controls,
     judge_connection: JudgeConnection | None,
 ) -> CheckResult:
     if isinstance(submission, OracleCommand):
         if machines is None:
             raise ValueError("An oracle command requires a sandbox grader")
         try:
-            grade = await _grade_oracle_control(task, submission, machines, memory_mb, storage_mb, judge_connection)
+            grade = await _grade_oracle_control(task, submission, machines, controls, judge_connection)
         except (OracleFailed, _TaskSetupFailed) as error:
             return CheckResult(check=name, status=CheckStatus.FAIL, detail=str(error))
         except (RuntimeError, OSError) as error:
@@ -376,7 +352,7 @@ async def _control(
             workspace_files = submission.files if isinstance(submission, WorkspaceFiles) else None
             try:
                 grade = await _grade_in_sandbox_control(
-                    task, attempt, machines, memory_mb, storage_mb, judge_connection, workspace_files=workspace_files
+                    task, attempt, machines, controls, judge_connection, workspace_files=workspace_files
                 )
             except _TaskSetupFailed as error:
                 return CheckResult(check=name, status=CheckStatus.FAIL, detail=str(error))
@@ -397,15 +373,14 @@ async def _sandbox_grade(
     task: TaskSpec,
     attempt: GradingAttempt | None,
     machines: ShellboxContext,
-    memory_mb: int,
-    storage_mb: int | None,
+    controls: Controls,
     judge_connection: JudgeConnection | None,
     *,
     task_machine: Machine | None = None,
 ) -> GradeResult:
     environment = grader_environment(task.grader)
     assert environment is not None
-    request = control_machine_spec(environment, memory_mb, storage_mb)
+    request = control_machine_spec(environment, controls)
     return await sandbox_grade(
         task, attempt, machines, request, task_machine=task_machine, judge_connection=judge_connection
     )
@@ -423,14 +398,13 @@ async def _upload_workspace_files(machine: Machine, files: Mapping[str, bytes]) 
 async def _open_task_machine(
     task: TaskSpec,
     machines: ShellboxContext,
-    memory_mb: int,
-    storage_mb: int | None,
+    controls: Controls,
     *,
     resources: tuple[TaskResource, ...],
 ) -> AsyncIterator[_TaskMachine]:
     """Boot a fresh task machine with ``resources`` staged and environment setup run."""
     environment = _task_machine_environment(task)
-    request = control_machine_spec(environment, memory_mb, storage_mb)
+    request = control_machine_spec(environment, controls)
     capabilities = request.capabilities | resource_capabilities(resources)
     if grades_in_agent_machine(task.grader):
         capabilities |= required_verifier_capabilities(task)

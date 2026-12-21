@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import lean_grade  # noqa: E402
+import lean_grade
 
 SUBMISSION = Path("/work/Main.lean")
 
@@ -42,7 +42,9 @@ def _configure_single_uid_if_needed(uid: int) -> None:
         probe.rmdir()
 
 
-def grade_workspace_file(contract: lean_grade.Contract, submission: Path, steps: lean_grade.GraderSteps) -> tuple[float, dict]:
+def grade_workspace_file(
+    contract: lean_grade.Contract, submission: Path, steps: lean_grade.GraderSteps
+) -> tuple[float, dict]:
     """Grade ``submission`` directly through ``lean_grade.grade`` without markdown code-block extraction."""
     if not submission.is_file():
         return 0.0, {"status": "missing_submission"}
@@ -80,7 +82,9 @@ def main() -> None:
     lean_grade.check_candidate_uid(steps)
     reward, details = grade_workspace_file(contract, SUBMISSION, steps)
     if steps.remaining() <= 0:
-        raise lean_grade.GraderFailure(f"the {lean_grade.DEADLINE_SECONDS:g} s grading deadline passed before the verdict")
+        raise lean_grade.GraderFailure(
+            f"the {lean_grade.DEADLINE_SECONDS:g} s grading deadline passed before the verdict"
+        )
     print(json.dumps({**details, "seconds": steps.timings}, ensure_ascii=False, default=str), file=sys.stderr)
     print(reward)
 

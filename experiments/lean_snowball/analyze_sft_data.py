@@ -23,10 +23,14 @@ from marin.datakit.download.goedel_prover_v3 import (
     EVAL_OVERLAP_FILE,
     EVAL_OVERLAP_KEYS,
     ITERATIONS,
-    REPOSITORY as GOEDEL_REPO,
-    REVISION as GOEDEL_REVISION,
     SUMMARY_TURNS_FILE,
     load_audit_lists,
+)
+from marin.datakit.download.goedel_prover_v3 import (
+    REPOSITORY as GOEDEL_REPO,
+)
+from marin.datakit.download.goedel_prover_v3 import (
+    REVISION as GOEDEL_REVISION,
 )
 from marin.datakit.download.nemotron_lean_upgrade import (
     RENAMED_PROOF_VERIFICATION,
@@ -157,7 +161,11 @@ def _measure_goedel(tmp: Path, tokenizer) -> tuple[dict, set[str], set[str]]:
                     if entry.drop_turns is not None:
                         start_drop = entry.drop_turns[0]
                         # Drop observation before summary request too, matching goedel_prover_v3.py
-                        cut = start_drop - 1 if start_drop > 0 and messages[start_drop - 1].get("role") == "tool" else start_drop
+                        cut = (
+                            start_drop - 1
+                            if start_drop > 0 and messages[start_drop - 1].get("role") == "tool"
+                            else start_drop
+                        )
                         messages = messages[:cut]
                     masked_indices = set(entry.answer_seeking_turns)
 
@@ -359,7 +367,9 @@ def main() -> None:
         numina_overlap["overlap_by_key_count"],
         numina_overlap["overlap_by_statement_only_count"],
     )
-    logging.info("NEMOTRON SUMMARY: %s", json.dumps({k: v for k, v in nemotron_summary.items() if k != "eval_statement_overlaps"}))
+    logging.info(
+        "NEMOTRON SUMMARY: %s", json.dumps({k: v for k, v in nemotron_summary.items() if k != "eval_statement_overlaps"})
+    )
 
 
 if __name__ == "__main__":

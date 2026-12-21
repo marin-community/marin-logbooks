@@ -51,7 +51,7 @@ def _grade_one(item: tuple[int, dict]) -> dict:
         }
     except lean_grade.GraderFailure as exc:
         return {**row, "reward": None, "grade_status": "grader_failure", "grade_details": {"error": str(exc)[:1000]}}
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return {**row, "reward": None, "grade_status": "crashed", "grade_details": {"error": repr(exc)[:1000]}}
     finally:
         shutil.rmtree(work, ignore_errors=True)

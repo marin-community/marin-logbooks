@@ -10,7 +10,6 @@ cosine to 10%, batch 64, 16 nodes / 128 H100s on cw-rno2a, seq_len=262,144, loca
 import argparse
 import json
 import os
-from dataclasses import replace
 from datetime import timedelta
 
 from fray.types import ResourceConfig
@@ -110,7 +109,9 @@ def build_preset(
     )
     run_label = f"lean-snowball-{arm}{name_suffix}"
     if save_final_only:
-        checkpointer = CheckpointerConfig(save_interval=timedelta(hours=24), keep=None, keep_last_temporary_checkpoints=0)
+        checkpointer = CheckpointerConfig(
+            save_interval=timedelta(hours=24), keep=None, keep_last_temporary_checkpoints=0
+        )
     else:
         keep_rules: list[dict] = []
         if keep_step is not None and 0 < keep_step < steps:
@@ -166,7 +167,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arm", choices=("arm1-goedel", "arm2-nemotron", "arm3-both"), required=True)
     parser.add_argument("--steps", type=int, required=True)
-    parser.add_argument("--keep-step", type=int, default=None, help="Optional intermediate permanent checkpoint step (e.g. 3 passes).")
+    parser.add_argument(
+        "--keep-step", type=int, default=None, help="Optional intermediate permanent checkpoint step (e.g. 3 passes)."
+    )
     parser.add_argument("--version", default="2026.12.17.1")
     parser.add_argument("--name-suffix", default="")
     parser.add_argument("--commit", default=None, help="Launch git commit SHA to record in receipt.")
@@ -192,7 +195,9 @@ def main() -> None:
             "batch_size": BATCH_SIZE,
             "nodes": NODES,
             "base_model": BASE_MODEL_RENO,
-            "optimizer": "GrugMoeAdamHConfig(lr=3e-4, adam_lr=3e-4, beta1=0.9, beta2=0.95, wd=0, grad_clip=1.0, warmup=0.03, cosine->0.1)",
+            "optimizer": (
+                "GrugMoeAdamHConfig(lr=3e-4, adam_lr=3e-4, beta1=0.9, beta2=0.95, wd=0, grad_clip=1.0, warmup=0.03, cosine->0.1)"
+            ),
         }
         receipt_dir = StoragePath(f"{args.prefix}/experiments/lean-snowball/sft-runs/{args.arm}{args.name_suffix}")
         receipt_dir.mkdirs()

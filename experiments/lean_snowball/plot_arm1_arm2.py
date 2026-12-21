@@ -1,3 +1,6 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
 """Generate the Arm 1 & Arm 2 vs. Snowball 09-21 base comparison figure."""
 
 from __future__ import annotations
@@ -5,9 +8,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import numpy as np
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
-import numpy as np
 
 
 def main() -> None:
@@ -280,9 +283,26 @@ def main() -> None:
             hatch="///",
             label="Hatched bar: pass@8 (any of 8)",
         ),
-        Patch(facecolor="#0F766E", edgecolor="#0F172A", linewidth=0.6, label="Arm 1: Goedel-Prover-V3 (502M/epoch × 7.26 ≈ 3.65B tok)"),
-        Line2D([0], [0], color="#DC2626", linestyle="--", linewidth=1.5, label="Fixed-tactic floor (~25% miniF2F ref, ~13% ProofNet)"),
-        Patch(facecolor="#D97706", edgecolor="#0F172A", linewidth=0.6, label="Arm 2: Nemotron Lean (#11648, 502M/epoch × 7.26 ≈ 3.64B tok)"),
+        Patch(
+            facecolor="#0F766E",
+            edgecolor="#0F172A",
+            linewidth=0.6,
+            label="Arm 1: Goedel-Prover-V3 (502M/epoch × 7.26 ≈ 3.65B tok)",
+        ),
+        Line2D(
+            [0],
+            [0],
+            color="#DC2626",
+            linestyle="--",
+            linewidth=1.5,
+            label="Fixed-tactic floor (~25% miniF2F ref, ~13% ProofNet)",
+        ),
+        Patch(
+            facecolor="#D97706",
+            edgecolor="#0F172A",
+            linewidth=0.6,
+            label="Arm 2: Nemotron Lean (#11648, 502M/epoch × 7.26 ≈ 3.64B tok)",
+        ),
     ]
     fig.legend(
         handles=legend_handles,

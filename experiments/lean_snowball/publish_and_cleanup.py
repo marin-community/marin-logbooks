@@ -6,21 +6,20 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import yaml
 from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
 from levanter.compat.hf_generation_config import GENERATION_CONFIG_FILENAME, export_generation_config
 from levanter.tokenizers import load_tokenizer
 from marin.inference.generation_config import MARIN_GENERATION_CONFIG_DEFAULTS
 from rigging.filesystem.buckets import filesystem_for
 from rigging.filesystem.s3_compat import configure_coreweave_s3
-from rigging.filesystem.storage_path import prefix_join
 from rigging.secrets import require_secret
-import yaml
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +109,9 @@ def cmd_publish(args: argparse.Namespace) -> None:
     # Filter out any existing README/LICENSE so our validated versions win cleanly.
     upload_items = [f for f in files if f["rel"] not in {"README.md", "LICENSE"}]
     rel_names = {f["rel"] for f in upload_items}
-    logger.info("Found %d files (%.2f GB) at %s", len(upload_items), sum(f["size"] for f in upload_items) / 1e9, args.checkpoint)
+    logger.info(
+        "Found %d files (%.2f GB) at %s", len(upload_items), sum(f["size"] for f in upload_items) / 1e9, args.checkpoint
+    )
 
     extra_files: dict[str, bytes] = {
         "README.md": card_bytes,
@@ -222,7 +223,9 @@ def cmd_delete(args: argparse.Namespace) -> None:
             raise RuntimeError(f"Deletion incomplete for {uri}: {len(remaining)} files remain")
         total_bytes += n_bytes
         total_files += n_files
-        deleted_summary.append({"uri": uri, "files": n_files, "bytes": n_bytes, "gb": round(n_bytes / 1e9, 3), "status": "deleted"})
+        deleted_summary.append(
+            {"uri": uri, "files": n_files, "bytes": n_bytes, "gb": round(n_bytes / 1e9, 3), "status": "deleted"}
+        )
         logger.info("Deleted %s (%d files, %.2f GB)", uri, n_files, n_bytes / 1e9)
     print(
         json.dumps(

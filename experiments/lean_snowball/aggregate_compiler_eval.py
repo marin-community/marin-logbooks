@@ -5,7 +5,6 @@
 
 import argparse
 import json
-import math
 import random
 from collections import Counter, defaultdict
 
@@ -76,7 +75,14 @@ def _classify_failure(grading: dict, stop_reason: str | None) -> str:
         return "timeout"
     if "sorryax" in reason or "sorry" in reason or "disallowed axiom" in reason or "native_decide" in reason:
         return "sorry_or_axiom"
-    if "statement" in reason or "header" in reason or "prefix" in reason or "target" in reason or "declaration" in reason or "type mismatch" in reason:
+    if (
+        "statement" in reason
+        or "header" in reason
+        or "prefix" in reason
+        or "target" in reason
+        or "declaration" in reason
+        or "type mismatch" in reason
+    ):
         return "wrong_statement"
     if "compile" in reason or "build_failed" in reason or "candidate" in verdict_status or "error" in reason:
         return "did_not_compile"
@@ -169,7 +175,11 @@ def aggregate(prefix: str, run_id: str, output_path: str | None) -> dict:
     result = {"run_id": run_id, "archives": len(archives), "benchmarks": summary}
     if output_path:
         StoragePath(output_path).write_text(json.dumps(result, indent=2) + "\n")
-    print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "sample_failures"} for k, v in summary.items()}, indent=2))
+    print(
+        json.dumps(
+            {k: {kk: vv for kk, vv in v.items() if kk != "sample_failures"} for k, v in summary.items()}, indent=2
+        )
+    )
     return result
 
 

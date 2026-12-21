@@ -1,3 +1,6 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
 """Generate the complete 4-arm (Base, Arm 1, Arm 2, Arm 3) Round 1 comparison figure."""
 
 from __future__ import annotations
@@ -5,9 +8,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import numpy as np
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
-import numpy as np
 
 
 def main() -> None:
@@ -276,7 +279,12 @@ def main() -> None:
     legend_handles = [
         Patch(facecolor="#475569", edgecolor="#0F172A", linewidth=0.7, label="Solid bar: avg8 pass@1 (mean of 8)"),
         Patch(facecolor="#64748B", edgecolor="#0F172A", linewidth=0.6, label="Base: Snowball 09-21 SFT"),
-        Patch(facecolor="#D97706", edgecolor="#0F172A", linewidth=0.6, label="Arm 2: Nemotron (#11648, 502M/ep × 7.26 ≈ 3.64B)"),
+        Patch(
+            facecolor="#D97706",
+            edgecolor="#0F172A",
+            linewidth=0.6,
+            label="Arm 2: Nemotron (#11648, 502M/ep × 7.26 ≈ 3.64B)",
+        ),
         Patch(
             facecolor="#E2E8F0",
             edgecolor="#334155",
@@ -285,8 +293,20 @@ def main() -> None:
             label="Hatched bar: pass@8 (any of 8)",
         ),
         Patch(facecolor="#0F766E", edgecolor="#0F172A", linewidth=0.6, label="Arm 1: Goedel (502M/ep × 7.26 ≈ 3.65B)"),
-        Patch(facecolor="#6D28D9", edgecolor="#0F172A", linewidth=0.6, label="Arm 3: Both combined (1.00B/ep × 7.26 ≈ 7.28B)"),
-        Line2D([0], [0], color="#DC2626", linestyle="--", linewidth=1.5, label="Fixed-tactic floor (~25% miniF2F ref, ~13% ProofNet)"),
+        Patch(
+            facecolor="#6D28D9",
+            edgecolor="#0F172A",
+            linewidth=0.6,
+            label="Arm 3: Both combined (1.00B/ep × 7.26 ≈ 7.28B)",
+        ),
+        Line2D(
+            [0],
+            [0],
+            color="#DC2626",
+            linestyle="--",
+            linewidth=1.5,
+            label="Fixed-tactic floor (~25% miniF2F ref, ~13% ProofNet)",
+        ),
     ]
     fig.legend(
         handles=legend_handles,

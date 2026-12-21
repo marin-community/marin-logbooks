@@ -38,10 +38,14 @@ from marin.datakit.download.goedel_prover_v3 import (
     EVAL_OVERLAP_FILE,
     EVAL_OVERLAP_KEYS,
     ITERATIONS,
-    REPOSITORY as GOEDEL_REPO,
-    REVISION as GOEDEL_REVISION,
     SUMMARY_TURNS_FILE,
     load_audit_lists,
+)
+from marin.datakit.download.goedel_prover_v3 import (
+    REPOSITORY as GOEDEL_REPO,
+)
+from marin.datakit.download.goedel_prover_v3 import (
+    REVISION as GOEDEL_REVISION,
 )
 from marin.datakit.download.nemotron_lean_upgrade import load_lean_upgrade, upgrade_messages
 from marin.datakit.download.nemotron_sft_v3 import NEMOTRON_SFT_V3_REPOSITORIES
@@ -51,10 +55,12 @@ from transformers import AutoTokenizer
 
 from experiments.post_training.task_curation.datasets.lean.eval_overlap import (
     PINNED_INPUTS,
-    THRESHOLD as OVERLAP_THRESHOLD,
     eval_problems,
     shingles,
     statement_key,
+)
+from experiments.post_training.task_curation.datasets.lean.eval_overlap import (
+    THRESHOLD as OVERLAP_THRESHOLD,
 )
 from experiments.post_training.task_curation.datasets.lean.goedel_prover_v3 import (
     _extract_main_lean,
@@ -306,7 +312,11 @@ def _collect_arm1_goedel(
                 if entry is not None:
                     if entry.drop_turns is not None:
                         start_drop = entry.drop_turns[0]
-                        cut = start_drop - 1 if start_drop > 0 and messages[start_drop - 1].get("role") == "tool" else start_drop
+                        cut = (
+                            start_drop - 1
+                            if start_drop > 0 and messages[start_drop - 1].get("role") == "tool"
+                            else start_drop
+                        )
                         messages = messages[:cut]
                     if entry.answer_seeking_turns:
                         masked_indices = set(entry.answer_seeking_turns)
@@ -329,7 +339,9 @@ def _collect_arm1_goedel(
                 total_tokens += len(ids)
                 trained_tokens += int(mask.sum())
                 if len(examples) % 500 == 0:
-                    LOGGER.info("Arm 1 (Goedel): %d rows tokenized (%dM trained tok)", len(examples), trained_tokens // 1_000_000)
+                    LOGGER.info(
+                        "Arm 1 (Goedel): %d rows tokenized (%dM trained tok)", len(examples), trained_tokens // 1_000_000
+                    )
 
     stats = {
         "rows": len(examples),

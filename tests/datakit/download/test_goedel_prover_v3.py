@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import json
+from pathlib import Path
 from types import MappingProxyType
 
 import pyarrow as pa
@@ -10,13 +11,17 @@ import pytest
 from marin.datakit.chat_normalize import validate_chat_messages
 from marin.datakit.chat_render import render_chat_record
 from marin.datakit.download.goedel_prover_v3 import (
+    AUDIT_DIRECTORY,
     EVAL_OVERLAP_KEYS,
+    TRAIN_SPLIT_FILE,
     AuditLists,
     AuditRow,
     _convert_row_group,
+    _guard_rejections,
     load_audit_lists,
     row_group_tasks,
     row_to_chat_doc,
+    transform_chat,
 )
 from openai_harmony import Message
 
@@ -153,6 +158,83 @@ def test_eval_overlap_key_drops_the_whole_row():
     assert row_to_chat_doc(row, iteration="iter1", row_index=0, audit=audit) == []
 
 
+def test_rejections_above_the_chat_health_limit_fail_the_conversion():
+    _guard_rejections("iter1", rejected=1, total_rows=100)
+
+    with pytest.raises(ValueError, match="health limit"):
+        _guard_rejections("iter1", rejected=1, total_rows=3)
+
+
+def _write_split(tmp_path: Path, rows: list[dict]) -> Path:
+    path = tmp_path / "input" / "iter1" / TRAIN_SPLIT_FILE
+    path.parent.mkdir(parents=True)
+    pq.write_table(pa.Table.from_pylist(rows), path, row_group_size=2)
+    audit_dir = _audit_directory(tmp_path / "audit")
+    (audit_dir / "eval_overlap.jsonl").write_text("")
+    (audit_dir / "summary_turns.jsonl").write_text("")
+    (audit_dir / "answer_seeking_turns.jsonl").write_text(
+        json.dumps(
+            {
+                "iter": "iter1",
+                "row": 0,
+                "key": rows[0]["key"],
+                "task_id": rows[0]["task_id"],
+                "run": rows[0]["run"],
+                "copy": rows[0]["copy"],
+                "segment": rows[0]["segment"],
+                "turn": 4,
+                "kinds": ["net"],
+            }
+        )
+        + "\n"
+    )
+    return tmp_path / "input"
+
+
+def test_empty_conversation_fails_the_health_limit(tmp_path):
+    input_path = _write_split(tmp_path, [_row(_tool_trajectory(), key="kept"), _row([], key="empty")])
+
+    with pytest.raises(ValueError, match="health limit"):
+        transform_chat(str(input_path), str(tmp_path / "audit"), str(tmp_path / "out"), iteration="iter1")
+
+
+def test_retry_of_a_rejected_conversion_fails_again(tmp_path):
+    markup = _row(
+        [
+            _message("system", "You are a Lean 4 theorem-proving assistant."),
+            _message("user", "Prove `T` in Lean 4."),
+            _message("assistant", "Retry.", "The last answer was cut off.", [_call("c1", "cat <<'PY'\n</think>\nPY")]),
+            _message("tool", OBSERVATION, call_id="c1"),
+            _message("assistant", "The proof is trivial.", "Use `trivial`."),
+        ],
+        key="markup",
+    )
+    input_path = _write_split(tmp_path, [_row(_tool_trajectory(), key="kept"), markup])
+
+    for _ in range(2):
+        with pytest.raises(ValueError, match="health limit"):
+            transform_chat(str(input_path), str(tmp_path / "audit"), str(tmp_path / "out"), iteration="iter1")
+
+
+def test_command_with_reasoning_markup_is_quarantined():
+    row = _row(
+        [
+            _message("system", "You are a Lean 4 theorem-proving assistant."),
+            _message("user", "Prove `T` in Lean 4."),
+            _message(
+                "assistant",
+                "Retry.",
+                "The last answer was cut off.",
+                [_call("c1", "cat <<'PY'\nreturncode</think>\nPY")],
+            ),
+            _message("tool", OBSERVATION, call_id="c1"),
+            _message("assistant", "The proof is trivial.", "Use `trivial`."),
+        ]
+    )
+
+    assert row_to_chat_doc(row, iteration="iter1", row_index=0, audit=AuditLists(rows=MappingProxyType({}))) == []
+
+
 def test_audit_entry_for_a_different_row_fails_the_conversion():
     row = _row(_tool_trajectory())
     audit = _audit(row, task_id="t-2")
@@ -179,10 +261,23 @@ def test_compaction_prompt_joins_the_previous_user_turn():
     assert doc["source_train_turns"] == [False, False, True]
 
 
-def test_audit_files_merge_into_one_row_entry(tmp_path):
-    audit_dir = tmp_path / "goedel_prover_v3" / "pinned_2205e193"
+def _audit_directory(base: Path) -> Path:
+    audit_dir = base / AUDIT_DIRECTORY
     audit_dir.mkdir(parents=True)
-    identity = {"iter": "iter1", "row": 7, "key": "k", "task_id": "t-7", "run": "iter1-flash-long", "copy": 2, "segment": 1}
+    return audit_dir
+
+
+def test_audit_files_merge_into_one_row_entry(tmp_path):
+    audit_dir = _audit_directory(tmp_path)
+    identity = {
+        "iter": "iter1",
+        "row": 7,
+        "key": "k",
+        "task_id": "t-7",
+        "run": "iter1-flash-long",
+        "copy": 2,
+        "segment": 1,
+    }
     (audit_dir / "eval_overlap.jsonl").write_text(json.dumps({**identity, "eval": "miniF2F:imo_1984_p6"}) + "\n")
     (audit_dir / "summary_turns.jsonl").write_text(json.dumps({**identity, "drop_turns": [10, 11]}) + "\n")
     (audit_dir / "answer_seeking_turns.jsonl").write_text(
@@ -210,7 +305,7 @@ def test_audit_files_merge_into_one_row_entry(tmp_path):
 
 def test_row_group_tasks_carry_the_audit_row_positions(tmp_path):
     kept = _row(_tool_trajectory(), key="kept")
-    dropped = _row(
+    summarized = _row(
         [
             _message("system", "You are a Lean 4 theorem-proving assistant."),
             _message("user", "Prove `T` in Lean 4."),
@@ -220,19 +315,26 @@ def test_row_group_tasks_carry_the_audit_row_positions(tmp_path):
             _message("assistant", "Summary."),
         ],
         summary=True,
-        key="dropped",
+        key="summarized",
     )
     path = tmp_path / "train.parquet"
-    pq.write_table(pa.Table.from_pylist([kept, kept, dropped]), path, row_group_size=2)
-    audit_dir = tmp_path / "audit" / "goedel_prover_v3" / "pinned_2205e193"
-    audit_dir.mkdir(parents=True)
-    identity = {"iter": "iter1", "row": 2, "key": "dropped", "task_id": "t-1", "run": "iter1-flash-short", "copy": 1, "segment": 0}
+    pq.write_table(pa.Table.from_pylist([kept, kept, summarized]), path, row_group_size=2)
+    audit_dir = _audit_directory(tmp_path / "audit")
+    identity = {
+        "iter": "iter1",
+        "row": 2,
+        "key": "summarized",
+        "task_id": "t-1",
+        "run": "iter1-flash-short",
+        "copy": 1,
+        "segment": 0,
+    }
     (audit_dir / "eval_overlap.jsonl").write_text("")
     (audit_dir / "summary_turns.jsonl").write_text(json.dumps({**identity, "drop_turns": [4, 5]}) + "\n")
     (audit_dir / "answer_seeking_turns.jsonl").write_text("")
     tasks = row_group_tasks(str(path))
 
-    assert [(task["start"], task["rows"]) for task in tasks] == [(0, 2), (2, 1)]
+    assert [(task.start, task.rows) for task in tasks] == [(0, 2), (2, 1)]
     documents = [
         doc for task in tasks for doc in _convert_row_group(task, iteration="iter1", audit_path=str(tmp_path / "audit"))
     ]
