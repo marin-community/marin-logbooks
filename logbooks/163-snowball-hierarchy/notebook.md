@@ -938,6 +938,20 @@ Counts use 128 records except EvalLite. G10 passed all aligned prompts. All five
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm P05 --version 2026.12.21.4 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-21 17:50 UTC - Add a uniform control for T
+
+**Does adaptive family sampling improve over equal weights on the same pool?** T changed the training pool and the sampler together. E mixed only C and D. U will use T’s exact `datasets/ih163/t@2026.12.21.4` artifact, including the same 14,746 training rows with their original family labels. U is queued after P05 and P25, with a fresh run version `2026.12.21.5`. It starts from the original Snowball weights for 25 RLOO updates of 128 groups of four on 40 H100s. The T smoke already exercised this topology, curriculum loader and artifact handoff.
+
+U gives each of the ten families a fixed 10% draw weight. SkyRL’s `grade-uniform` policy splits mass equally across grades. For canonical family data without grade metadata, each distinct family gets a separate grade. Explicit grades keep their existing behavior. U and T use the same within-family draws and duplicate rejection within each 128-prompt window. Realized counts can fluctuate. A uniform shuffle over rows would give aligned formatting 31.2% and competing goals only 2.8%.
+
+**Preflight.** The parsed U launch YAML matched T after normalizing the run ID, Iris job name and sampling kind. The 29 SkyRL CPU dataset tests passed, including unequal family sizes after filtering. In a separate local check, all 14,746 prompts survived Snowball tokenization at the 16,384-token limit. Feed 25 windows of 128 distinct draws to `prompt_order_from_config`, assigning mixed, all-pass and all-fail rewards by family index modulo three. All ten weights remained 0.1 before and after each observation. These are sampler checks. No U training result is available yet.
+
+Compare U directly to T using matched records at steps 13 and 25. Report the final changes in pairs, all five, plain, quote, valid correction and EvalLite, the lookup results in both orders, realized family shares, reward progress and response tokens. Keep the same regression screen against B. The paired intervals measure request uncertainty conditional on one run per sampler.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm U --version 2026.12.21.5 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison'
+```
+
 ## Final decision
 
-Pending the family sampler and four fixed mixtures.
+Pending P05, P25 and the uniform control U.

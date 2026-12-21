@@ -197,9 +197,10 @@ def test_training_context_checks_family_pools_on_prepared_rows(tmp_path, monkeyp
         TrainingContext.from_config(config, dataset, workers=None)
 
 
-def test_thompson_uses_canonical_families_after_prompt_filtering(tmp_path):
+@pytest.mark.parametrize("kind", ["thompson", "grade-uniform"])
+def test_sampling_uses_canonical_families_after_prompt_filtering(tmp_path, kind):
     config = get_default_config()
-    config.data.sampling.kind = "thompson"
+    config.data.sampling.kind = kind
     config.trainer.train_batch_size = 2
     configs = OmegaConf.to_container(config.environment.task_sessions, resolve=True)
     tasks = [
@@ -213,12 +214,12 @@ def test_thompson_uses_canonical_families_after_prompt_filtering(tmp_path):
             source_name="fixture",
             environment_configs=configs,
         )
-        for index, text in enumerate(("x" * 200, "What is 1 + 1?", "What is 3 + 4?"))
+        for index, text in enumerate(("x" * 200, "What is 1 + 1?", "What is 3 + 4?", "What is 7 + 8?"))
     ]
     path = tmp_path / "training.parquet"
     columns = {
         TASK_SPEC_COLUMN: [task.task.model_dump_json() for task in tasks],
-        FAMILY_COLUMN: ["truncated", "mixed", "solved"],
+        FAMILY_COLUMN: ["truncated", "mixed", "solved", "solved"],
     }
     pq.write_table(pa.table(columns), path)
     data = SourceTaskDataset([str(path)], _StubTokenizer(), 100, environment_configs=configs, num_workers=1)
@@ -227,6 +228,8 @@ def test_thompson_uses_canonical_families_after_prompt_filtering(tmp_path):
     assert metrics["curriculum/mixed/informative_frac"] == 1
     assert metrics["curriculum/solved/informative_frac"] == 0
     assert "curriculum/truncated/weight" not in metrics
+    if kind == "grade-uniform":
+        assert metrics["curriculum/mixed/weight"] == metrics["curriculum/solved/weight"] == 0.5
 
 
 def _selection_tokenizer(*, split_punctuation=False, prefix=""):

@@ -116,11 +116,11 @@ class DatasetBins:
 
 
 def dataset_bins(dataset: PromptDataset, kind: SamplingKind) -> DatasetBins:
-    """Use explicit graded bins, or the canonical task family for ungraded Thompson sampling."""
+    """Use explicit grades when available and canonical task families for ungraded pools."""
     rows = dataset.dataframe.with_format(None)
     if EXTRA_INFO_KEY in rows.column_names:
         assignments = rows[EXTRA_INFO_KEY]
-    elif kind is SamplingKind.THOMPSON and FAMILY_COLUMN in rows.column_names:
+    elif kind in (SamplingKind.THOMPSON, SamplingKind.GRADE_UNIFORM) and FAMILY_COLUMN in rows.column_names:
         assignments = [{DATA_SOURCE_KEY: family, GRADE_KEY: 0} for family in rows[FAMILY_COLUMN]]
     else:
         raise ValueError(f"Curriculum sampling requires an `{EXTRA_INFO_KEY}` column in the training dataset")
@@ -139,6 +139,9 @@ def dataset_bins(dataset: PromptDataset, kind: SamplingKind) -> DatasetBins:
 
     names = sorted(grade_by_name, key=lambda name: (grade_by_name[name], name))
     bin_index = {name: b for b, name in enumerate(names)}
+    # GradeUniform splits mass equally across grades. Give each ungraded family its own stratum.
+    if kind is SamplingKind.GRADE_UNIFORM and EXTRA_INFO_KEY not in rows.column_names:
+        grade_by_name = bin_index
     row_to_bin = np.array([bin_index[name] for name in name_by_row], dtype=np.int64)
     bin_rows = [np.flatnonzero(row_to_bin == b) for b in range(len(names))]
     return DatasetBins(

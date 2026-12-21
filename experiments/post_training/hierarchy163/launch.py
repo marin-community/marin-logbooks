@@ -19,6 +19,7 @@ from experiments.post_training.rl_compose import _training_config, run_step, sel
 from experiments.post_training.rl_presets import NO_DRAFT, Generation, Preset
 from experiments.post_training.snowball_rl import EVALUATIONS, SNOWBALL
 
+POOL_VERSION = "2026.12.21.4"
 EVAL_ROWS = N_CASES * 6
 QWEN_ID = "Qwen/Qwen3.6-35B-A3B"
 QWEN_REVISION = "995ad96eacd98c81ed38be0c5b274b04031597b0"
@@ -57,7 +58,7 @@ def qwen_evaluation() -> Preset:
 
 
 @click.command()
-@click.option("--arm", required=True, type=click.Choice([*"ABCDEFQT", *SWEEP]))
+@click.option("--arm", required=True, type=click.Choice([*"ABCDEFQTU", *SWEEP]))
 @click.option("--smoke", is_flag=True)
 @rl_build_options
 def main(arm: str, smoke: bool) -> ArtifactStep:
@@ -73,10 +74,11 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
     plan = workload.plan
     name = f"checkpoints/ih163/{arm.lower()}" + ("-smoke" if smoke else "")
     version = resolve_version(name, None)
-    data_arm = "F" if arm == "Q" else arm
-    data = apply(f"datasets/ih163/{data_arm.lower()}", build_data, version=version, arm=data_arm, output=OUT)
+    data_arm = {"Q": "F", "U": "T"}.get(arm, arm)
+    data_version = POOL_VERSION if arm == "U" else version
+    data = apply(f"datasets/ih163/{data_arm.lower()}", build_data, version=data_version, arm=data_arm, output=OUT)
     primary = replace(EVALUATIONS["eval_lite"], name="hierarchy", file="validation")
-    if arm in SWEEP or arm == "T":
+    if data_arm in SWEEP or data_arm == "T":
         primary = replace(primary, every=(preset.updates + 1) // 2)
     reference = EVALUATIONS["eval_lite_100"]
     profiles = {reference.name: reference.profile.replace(schedule=workload.additional_schedule)}
@@ -90,9 +92,10 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
         profiles["screen"] = screen.profile.replace(schedule=workload.additional_schedule)
         additional.append(("screen", (ArtifactDataSource(data, relative_path="screen.parquet"),)))
     config = _training_config(preset, (), preset.model, NO_DRAFT)
-    if arm == "T":
+    if data_arm == "T":
+        kind = "grade-uniform" if arm == "U" else "thompson"
         config = config.merge(
-            RecipePatch(data=sections.Data(sampling=sections.Sampling(kind="thompson", epsilon=0.2, decay=0.95)))
+            RecipePatch(data=sections.Data(sampling=sections.Sampling(kind=kind, epsilon=0.2, decay=0.95)))
         )
     _, in_flight = workload.batch_parameters(config)
     config = config.merge(
