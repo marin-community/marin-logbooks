@@ -551,3 +551,15 @@ These are related checkpoints and a visually selected interval. The neighboring 
 uv run python "$src/build_windows.py" --prefix out/raw_doc_losses.csv \
   --windows results/sm-win-*/windows.csv --proxy proxy --output isolated-loss.html
 ```
+
+### 2026-12-21 — Compare the prefix sweeps on the same documents
+
+The [prefix report](prefix-loss.html) opens on the 16 dropless runs and four capped controls. The step selector switches between 512, 1,536, 3,072 and 5,120 updates. Use Shared 64 to compare against the original 64 checkpoints on the same 32 web and 32 code excerpts. Full 128 matches the isolated-window report. The first N crossing +0.01 nats/token is a descriptive threshold.
+
+At 5,120 steps on Shared 64 the two-seed baseline first crosses +0.01 at N = 11 in the original sweep and N = 8 under both new dispatch policies. The two new policies give similar penalties at N = 9 (0.02425 pooled and 0.02221 capped). The shift across rounds cannot be assigned to removal of drops alone. Within the pooled runs, temporary local attention moves the crossing from 8 to 7 and increases the N = 9 penalty to 0.04060. It leaves the N = 3 penalty small (0.00107 versus 0.00143). The wider arm doubles routed latent width, holding residual width and depth fixed. On Shared 64 it crosses at N = 8 and costs 0.01988 at N = 9. This does not establish that increasing model width restores early reliance.
+
+The report embeds the original sweeps and all aggregated inline measurements. Refresh the latter with the same 80 JSON summaries described above.
+
+```bash
+uv run python "$src/build_prefix.py" --proxy proxy --report "$book/prefix-loss.html"
+```
