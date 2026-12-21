@@ -1102,4 +1102,4 @@ env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync p
 
 ## Final decision
 
-Pending P25, U and the learning progress experiments.
+Keep B as the control. P25 failed the regression screen despite better lookup results. The uniform control U is running. The learning progress comparison follows.
