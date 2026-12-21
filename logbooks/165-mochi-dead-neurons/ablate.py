@@ -39,7 +39,7 @@ from experiments.grug.moe_hero_ep.weights import restore_weights
 
 configure_coreweave_s3()
 B = 4
-S = 1024
+S = 4096 if os.environ.get("COHORT_STEP") == "4096" else 1024
 N = 32
 DOMAINS = ["c4_en", "dolma_100_programing_languages"]
 
@@ -154,6 +154,121 @@ def altered(model, arm):
     return eqx.tree_at(select, model, p.at[layer].set(0))
 
 
+def select_down(m):
+    return mlp(m).expert_mlp.w_down
+
+
+def unit_masks(original):
+    """Compute eligibility once on the FP32 control, before casting weights."""
+    bank = mlp(original).expert_mlp
+    dead = jnp.sqrt(jnp.square(bank.w_down).sum(-1) + jnp.square(bank.w_gate).sum(-2) + jnp.square(bank.w_up).sum(-2))
+    pairs = {}
+    for i in (0, 12):
+        layer = np.asarray(dead[i])
+        pairs[i] = (layer[:, ::2] >= 0.5) & (layer[:, 1::2] < 0.3)
+    return dead < 0.3, pairs
+
+
+def intervention(model, arm, dead, pairs):
+    if arm in ("base", "early", "middle3"):
+        return altered(model, arm)
+    w = select_down(model)
+    if arm == "low":
+        return eqx.tree_at(select_down, model, jnp.where(dead[..., None], 0, w))
+    name, index = arm.split("_")
+    layer = int(index)
+    # Each ablation modifies a single layer. Keep FP32 sums until the final cast.
+    x = np.asarray(w[layer], dtype=np.float32).copy()
+    if name == "mute":
+        x[:, np.arange(x.shape[1]) % 16 < 2] = 0
+    else:
+        assert name in ("donor", "copy")
+        keep = 0 if name == "donor" else 1
+        left, right = x[:, ::2], x[:, 1::2]
+        merged = (left + right)[pairs[layer]]
+        x[:, keep::2][pairs[layer]] = merged
+        x[:, 1 - keep :: 2][pairs[layer]] = 0
+    return eqx.tree_at(select_down, model, w.at[layer].set(jnp.asarray(x, dtype=w.dtype)))
+
+
+@eqx.filter_jit
+def last_score(model, tokens):
+    losses = model.next_token_loss(tokens, loss_weight=None, reduction="none", logsumexp_weight=None)
+    return losses[:, -129:-1].mean(axis=-1)
+
+
+@eqx.filter_jit
+def choice(model, tokens, answers):
+    """Choose between two continuations of a passage seen near the beginning."""
+    logits = model.logits(tokens)[:, -1].astype(jnp.float32)
+    pair = jnp.take_along_axis(logits, answers, axis=1)
+    return pair[:, 0] - pair[:, 1]
+
+
+def extra_probes(mesh, policy, batches):
+    long_context = os.environ.get("COHORT_STEP") == "4096"
+    spec = NamedSharding(mesh, P(("replica_dcn", "data", "expert"), None))
+    cfg = replace(
+        _h100_ladder_model(_h100_ladder_rung("d512")),
+        num_layers=24,
+        latent_dim=256,
+        sliding_window=2048,
+        moe_implementation=DEFAULT_DROPLESS_MOE_IMPLEMENTATION,
+        num_expert_waves=1,
+    )
+
+    def restore(run, step):
+        root = f"{os.environ['RUN_ROOT']}/{run}/dev/checkpoints/step-{step}"
+        metadata = json.loads((StoragePath(root) / "metadata.json").read_text())
+        assert metadata["step"] == step
+        return restore_weights(root, digest(metadata), cfg, mesh)
+
+    with (Path(os.environ["IRIS_OUTPUT_DIR"]) / "functional.csv").open("w") as f:
+        table = csv.writer(f)
+        table.writerow(["run", "step", "arm", "domain", "doc", "loss", "last128", "choice_margin"])
+        for base in sys.argv[1:]:
+            raw = restore(base, 5120)
+            dead, pairs = unit_masks(raw)
+            if long_context:
+                tests = [(base, 5120, ["base", "early", "low", "middle3"])]
+            else:
+                tests = [
+                    (
+                        base.replace("-base-", f"-{arm}-"),
+                        step,
+                        ["base", "early", "mute_0", "mute_12"]
+                        + (["donor_0", "copy_0", "donor_12", "copy_12"] if arm == "split" else []),
+                    )
+                    for arm in ("control", "shrink", "floor", "split")
+                    for step in (5121, 5420)
+                ]
+            for run, step, arms in tests:
+                model = policy.cast_to_compute(raw if long_context else restore(run, step))
+                for arm in arms:
+                    changed = intervention(model, arm, dead, pairs)
+                    for domain, data in batches.items():
+                        for start in range(0, len(data), B):
+                            block = data[start : start + B]
+                            tokens = jax.device_put(block, spec)
+                            scores = np.asarray(score(changed, tokens))
+                            assert np.isfinite(scores).all()
+                            last = margin = [""] * B
+                            if long_context:
+                                last = np.asarray(last_score(changed, tokens))
+                                query = block.copy()
+                                query[:, -32:] = query[:, 64:96]
+                                answers = np.stack([block[:, 96], block[:, 192]], axis=-1)
+                                margin = np.asarray(
+                                    choice(changed, jax.device_put(query, spec), jax.device_put(answers, spec))
+                                )
+                                margin = [v if a != b else "" for v, (a, b) in zip(margin, answers, strict=True)]
+                            table.writerows(
+                                [run, step, arm, domain, start + i, scores[i], last[i], margin[i]] for i in range(B)
+                            )
+                    f.flush()
+                    print(run, step, arm, flush=True)
+
+
 def main():
     batches = {domain: docs(domain) for domain in DOMAINS}
     print("validation", [(k, v.shape) for k, v in batches.items()], flush=True)
@@ -163,6 +278,10 @@ def main():
     mesh = compact_grug_mesh(expert_axis_size=1, replica_axis_size=1)
     assert jax.default_backend() == "gpu"
     policy = jmp.get_policy("params=float32,compute=bfloat16,output=bfloat16")
+    if os.environ.get("COHORT_STEP") in ("4096", "5120"):
+        with jax.set_mesh(mesh):
+            extra_probes(mesh, policy, batches)
+        return
     with jax.set_mesh(mesh), (Path(os.environ["IRIS_OUTPUT_DIR"]) / "ablation.csv").open("w") as f:
         table = csv.writer(f)
         arms = ["base", "early", "l0", "l1", "l2", "middle", "middle3", "shared", "both_paths"]

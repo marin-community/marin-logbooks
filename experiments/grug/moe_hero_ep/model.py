@@ -295,6 +295,13 @@ def _hf_config_attr(config: HfConfig, names: tuple[str, ...], default: Any = Non
     return default
 
 
+class NeuronTreatment(StrEnum):
+    CONTROL = "control"
+    SHRINK = "shrink"
+    FLOOR = "floor"
+    SPLIT = "split"
+
+
 class QbEstimator(StrEnum):
     """How the QB router estimates each expert's threshold beta (the (1-K/E) upper quantile of the
     logit margins ``score - alpha``).
@@ -337,6 +344,7 @@ class GrugModelConfig:
     sliding_window: int = 2048
     local_warmup_steps: int = 0
     unit_gain_layers: int = 0
+    neuron_treatment: NeuronTreatment | None = None
     half_bias_layers: int = 0
     shallow_loss_steps: int = 0
     global_every: int = 4

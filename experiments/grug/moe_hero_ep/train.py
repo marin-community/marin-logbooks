@@ -76,6 +76,7 @@ from experiments.grug.moe_hero_ep.expert_placement import ExpertPlacement
 from experiments.grug.moe_hero_ep.model import (
     OFFLOAD_CARRY_REMAT_MODE,
     GrugModelConfig,
+    NeuronTreatment,
     RematMode,
     Transformer,
     apply_qb_betas,
@@ -1128,6 +1129,63 @@ def balance_attention_rows(batch: GrugLmExample) -> GrugLmExample:
     )
 
 
+def _edit_routed_units(params: Transformer, *, floor_only: bool = False) -> Transformer:
+    """Perturb layer 0 and the middle control at fixed indices, retaining optimizer state."""
+
+    def select(model):
+        e = model.stacked_blocks.stacked.mlp.expert_mlp
+        return e.w_gate, e.w_up, e.w_down
+
+    treatment = params.config.neuron_treatment
+    gate, up, down = select(params)
+    for layer in (0, params.config.num_layers // 2):
+        layout = P(jax.typeof(gate).sharding.spec[1], None, None)
+        g, u, d = (
+            jax.sharding.reshard(w, layout)
+            for w in (gate[layer].swapaxes(-1, -2), up[layer].swapaxes(-1, -2), down[layer])
+        )
+        norm = jnp.sqrt(sum(jnp.square(w).sum(-1) for w in (g, u, d)))
+        if treatment == NeuronTreatment.SPLIT:
+            # The first member donates. The second member loses its previous contribution.
+            pair = ((norm[:, ::2] >= 0.5) & (norm[:, 1::2] < 0.3))[:, :, None]
+
+            def duplicate(w, pair=pair):
+                return w.at[:, 1::2].set(jnp.where(pair, w[:, ::2], w[:, 1::2]))
+
+            g, u = duplicate(g), duplicate(u)
+            donor = d[:, ::2]
+            d = d.at[:, 1::2].set(jnp.where(pair, 0.49 * donor, d[:, 1::2]))
+            d = d.at[:, ::2].set(jnp.where(pair, 0.51 * donor, donor))
+        else:
+            tag = jnp.arange(norm.shape[-1]) % 16
+            # Treat fixed index cohorts, then analyze initially live neurons separately.
+            if floor_only:
+                scale = jnp.where(tag < 2, jnp.maximum(1.0, 0.3 / jnp.maximum(norm, 1e-20)), 1.0)
+            else:
+                scale = jnp.where(tag == 0, 0.1, jnp.where(tag == 1, 0.3, 1.0))
+            g, u, d = (w * scale[..., None] for w in (g, u, d))
+        gate = gate.at[layer].set(g.swapaxes(-1, -2), out_sharding=jax.typeof(gate).sharding)
+        up = up.at[layer].set(u.swapaxes(-1, -2), out_sharding=jax.typeof(up).sharding)
+        down = down.at[layer].set(d, out_sharding=jax.typeof(down).sharding)
+    return eqx.tree_at(select, params, (gate, up, down))
+
+
+def _start_proxy_fork(state: GrugTrainState, mp: jmp.Policy) -> GrugTrainState:
+    """Start each fork once, from the exact same 5,120-step FP32 checkpoint."""
+    if int(state.step) != 5120 or state.master_params is None or state.ema_params is not None:
+        raise ValueError("Expected the 5,120-step proxy with FP32 host masters and no EMA")
+    if state.params.config.neuron_treatment == NeuronTreatment.CONTROL:
+        return state
+
+    @jax.jit
+    def edit(master):
+        changed = _edit_routed_units(_tree_to_memory_kind(master, "device"))
+        return mp.cast_to_param(changed), _tree_to_memory_kind(changed, "pinned_host")
+
+    params, master = edit(state.master_params)
+    return dataclasses.replace(state, params=params, master_params=master)
+
+
 def _project_latent_gain(params: Transformer, layers: int) -> Transformer:
     """Restore unit RMS separately in each specified early layer after Adam."""
 
@@ -1284,6 +1342,8 @@ def _make_train_step(
             updates, opt_state = optimizer.update(master_grads, opt_state_in, master_params_in)
             updates = adjust_updates(updates)
             master_params = keep_router_bias(optax.apply_updates(master_params_in, updates), master_params_in)
+            if master_params.config.neuron_treatment == NeuronTreatment.FLOOR:
+                master_params = _edit_routed_units(master_params, floor_only=True)
             if master_params.config.unit_gain_layers:
                 master_params = _project_latent_gain(master_params, master_params.config.unit_gain_layers)
             params = mp.cast_to_param(master_params)
@@ -1659,6 +1719,8 @@ def _run_grug_local(config: GrugRunConfig) -> None:
             state = _init_state(model_key)
         if loaded_checkpoint is not None and not restored_nothing:
             state = _place_restored_experts(state, expert_placement, loaded_checkpoint=loaded_checkpoint)
+        if config.model.neuron_treatment is not None and int(state.step) <= 5120:
+            state = _start_proxy_fork(state, trainer.mp)
         special_tokens = config.trainer.special_tokens
         # Reseeding at the start step is idempotent, so a restart that restores a save from that step stays exact.
         if special_tokens is not None and int(state.step) == special_tokens.start_step:

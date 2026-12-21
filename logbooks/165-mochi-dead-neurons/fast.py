@@ -24,6 +24,7 @@ from experiments.grug.moe_hero_ep.hero_recipe import (
 )
 from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import build_h100_ladder_run
 from experiments.grug.moe_hero_ep.launch_scaling_ladder import HERO_TERMINATION_GRACE_SECONDS
+from experiments.grug.moe_hero_ep.model import NeuronTreatment
 from experiments.grug.moe_hero_ep.optimizer import BankOptimizer, ExpertNormalization
 from experiments.grug.moe_hero_ep.train import MasterParamMode
 
@@ -89,6 +90,8 @@ def build(
             local_warmup_steps=256 if variant in ("local16", "both") else 0,
             unit_gain_layers=3 if variant in ("gain", "both") else 0,
         )
+        if variant in set(NeuronTreatment):
+            model = replace(model, neuron_treatment=NeuronTreatment(variant))
         if variant == "capacity":
             model = replace(model, capacity_factor=4.0, pooled_transport_capacity_factor=2.0)
         optimizer = replace(
@@ -119,6 +122,10 @@ def build(
             tracker=tracker,
             watch=replace(t.watch, interval=50),
         )
+        if model.neuron_treatment is not None:
+            assert steps == 5420 and mode == "host"
+            source = f"{os.environ['MARIN_PREFIX']}/users/marin/grug/ml5-base-s{seed}-1221/dev/checkpoints/step-5120"
+            trainer = replace(trainer, load_checkpoint=True, load_checkpoint_path=[*t.load_checkpoint_path, source])
         outer = replace(
             c.trainer, trainer=trainer, offload_opt_state=False, expert_axis_size=gpus, master_param_mode=master
         )
@@ -157,7 +164,22 @@ def build(
 @click.option(
     "--variant",
     type=click.Choice(
-        ["base", "ns10", "per", "capacity", "local16", "gain", "both", "muon", "adam", "adamh", "bias", "aux", "wide"]
+        [
+            "base",
+            "ns10",
+            "per",
+            "capacity",
+            "local16",
+            "gain",
+            "both",
+            "muon",
+            "adam",
+            "adamh",
+            "bias",
+            "aux",
+            "wide",
+            *[v.value for v in NeuronTreatment],
+        ]
     ),
     required=True,
 )

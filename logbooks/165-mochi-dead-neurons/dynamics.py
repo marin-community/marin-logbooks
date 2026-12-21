@@ -188,11 +188,102 @@ def analyze(run, layer, lr, details, table):
         )
 
 
+def recovery(out: Path, lr: float) -> None:
+    """Follow the same initial units across the four continuation arms."""
+    assert STEP == 5120
+    with (out / "recovery.csv").open("w") as f:
+        table = csv.writer(f)
+        table.writerow(
+            [
+                "run",
+                "layer",
+                "cohort",
+                "n",
+                "initial",
+                "grad",
+                "raw_update",
+                "after_one",
+                "final",
+                "retained",
+                "final_over_initial",
+                "shape_cosine",
+            ]
+        )
+        for base in sys.argv[1:]:
+            root = os.environ["RUN_ROOT"]
+            start = f"{root}/{base}/dev/checkpoints/step-5120"
+            for layer in (0, 12):
+                orig = [read(start, AUTH, p, layer) for p in ("gate", "up", "down")]
+                initial = np.sqrt(sum(row_square(x, p) for x, p in zip(orig, ("gate", "up", "down"), strict=True)))
+                tag = np.arange(256) % 16
+                eligible = (initial[:, ::2] >= 0.5) & (initial[:, 1::2] < 0.3)
+                donors = np.zeros_like(initial, dtype=bool)
+                donors[:, ::2] = eligible
+                cohorts = {
+                    "tenth": (initial >= 0.5) & (tag == 0),
+                    "third": (initial >= 0.5) & (tag == 1),
+                    "untouched": (initial >= 0.5) & (tag == 2),
+                    "donor": donors,
+                    "copy": np.roll(donors, 1, axis=-1),
+                }
+                for arm in ("control", "shrink", "floor", "split"):
+                    run = base.replace("-base-", f"-{arm}-")
+                    first = f"{root}/{run}/dev/checkpoints/step-5121"
+                    end = f"{root}/{run}/dev/checkpoints/step-5420"
+                    stats = np.zeros((4, 384, 256), np.float64)
+                    corr = np.zeros_like(initial)
+                    for x, p in zip(orig, ("gate", "up", "down"), strict=True):
+                        g, _, v = replay_step(run, [start, first], p, layer)
+                        stats[0] += row_square(g, p)
+                        # Recreate the FP32 step radius after the initial intervention.
+                        y = x.copy() if p == "down" else x.swapaxes(1, 2).copy()
+                        if arm == "split":
+                            y[:, 1::2] = np.where(
+                                eligible[..., None], y[:, ::2] * (0.49 if p == "down" else 1.0), y[:, 1::2]
+                            )
+                            if p == "down":
+                                y[:, ::2] = np.where(eligible[..., None], 0.51 * y[:, ::2], y[:, ::2])
+                        elif arm in ("shrink", "floor"):
+                            y[:, tag == 0] *= 0.1
+                            y[:, tag == 1] *= 0.3
+                        stats[1] += row_square(v, p) * (lr * norm(y) / norm(v)) ** 2
+                        stats[2] += row_square(read(first, AUTH, p, layer), p)
+                        z = read(end, AUTH, p, layer)
+                        stats[3] += row_square(z, p)
+                        if p != "down":
+                            rows = z.swapaxes(1, 2)
+                            a, b = rows[:, ::2], rows[:, 1::2]
+                            cosine = (a * b).sum(-1) / np.maximum(
+                                np.linalg.norm(a, axis=-1) * np.linalg.norm(b, axis=-1), 1e-25
+                            )
+                            corr += 0.5 * np.repeat(cosine, 2, axis=-1)
+                    grad, update, one, last = np.sqrt(stats)
+                    for cohort, mask in cohorts.items():
+                        if not mask.any():
+                            continue
+                        table.writerow(
+                            [
+                                run,
+                                layer,
+                                cohort,
+                                mask.sum(),
+                                *[np.median(a[mask]) for a in (initial, grad, update, one, last)],
+                                np.mean(last[mask] >= 0.3),
+                                np.median(last[mask] / initial[mask]),
+                                np.median(corr[mask]) if cohort in ("donor", "copy") else "",
+                            ]
+                        )
+                    f.flush()
+
+
 def main():
     configure_coreweave_s3()
     out = Path(os.environ["IRIS_OUTPUT_DIR"])
     config = MoeHeuristic().build_optimizer_config(num_train_steps=6144, batch_size=32, hidden_dim=512, seq_len=4096)
     lr = float(os.environ.get("RATE", "1")) * float(config.lr_scheduler(12288)(STEP))
+    if STEP == 5120:
+        recovery(out, lr)
+        return
     with (out / "banks.csv").open("w") as f, (out / "cohorts.csv").open("w") as h:
         details, table = csv.writer(f), csv.writer(h)
         details.writerow(

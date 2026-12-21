@@ -310,3 +310,23 @@ Run three further one-factor tests with the same two seeds and 1× settings. Tra
 - `wide` changes latent width from 256 to 512, retaining both latent projections, normalization and 256 hidden units per expert. This changes parameter count and matrix aspect ratio. Use scale-relative tails and layer differences. The proxy cannot establish a production scaling law.
 
 Use the preceding training command with saves `512,3072,5120` for bias and auxiliary supervision and `3072,5120` for width. For evaluation, pass the actual latent width to the ablation probe. The half-bias arm is identified by the `-bias-` substring in its run name.
+
+### 2026-12-21 — Intervene on neurons at a common checkpoint
+
+Use each fresh 5,120-step control as the source for four 300-step continuations with the same data offset, optimizer buffers and schedule. Target layers 0 and 12 separately in the analysis. The normalization after the first update can move untreated neurons too. Compare identical indices in the unchanged continuation and check untouched neighbors.
+
+- `control` resumes normally. In `shrink`, scale gate, up and down by 0.1 for index 0 modulo 16 and 0.3 for index 1 modulo 16. Measure gradient and update norms on the next step from FP32 momentum differences. Track initially live units (joint norm at least 0.5) against control, including treatment survival and the cost of muting treated slots.
+- `floor` starts with the same shrink intervention, then restores joint norms below 0.3 in the treated slots to 0.3 after each optimizer update. This modifies the bank radius and includes quiet slots. Treat a higher norm alone as mechanical. Look for improvement in muting penalties and intact quality.
+- In `split`, each adjacent even–odd pair within an expert qualifies if the first norm is at least 0.5 and the second below 0.3. Copy the first gate and up vectors to the second and split the down vector 51/49. This conserves the donor contribution in exact arithmetic. It discards the previous recipient contribution and retains both slots’ original moments. Check direction divergence, quality against the unchanged continuation and the cost of folding both down vectors onto either member at one and 300 steps. A larger cost both ways and better intact prediction would motivate a larger test.
+
+Use the same 1× host training command with these arm names, seeds 0 and 1 and saves `5121,5420`. The source identifier is `ml5-base-s$seed-1221`. The first step includes both the edit and one training update. Compare the two seeds independently.
+
+```bash
+export RATE=1 PARAMS_KEY=master_params
+base="ml5-base-s$seed-1221"
+COHORT_STEP=5120 bash "$book/probe.sh" "$job-motion" dynamics "$base"
+COHORT_STEP=5120 bash "$book/probe.sh" "$job-fold" ablate "$base"
+COHORT_STEP=4096 bash "$book/probe.sh" "$job-long" ablate "$base"
+```
+
+The last probe uses 32 web and 32 code documents long enough to fill 4,096 tokens. Compare intact, all low-norm units removed, and early or middle routed outputs muted. Measure mean loss, last 128 targets and retrieval. For retrieval, repeat the 32 tokens at offsets 64–95 at the end and compare the next-token logit for position 96 with a distractor from position 192, omitting ties in token identity. This is a proxy for sensitivity to distant repetitions. Testing production context lengths, tools and RL rewards requires the corresponding model and tasks.

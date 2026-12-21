@@ -41,6 +41,7 @@ from experiments.grug.moe_hero_ep.train import (
     MasterParamMode,
     RouterBiasMode,
     SpecialTokenInit,
+    _edit_routed_units,
     _make_train_step,
     _place_restored_experts,
     initial_state,
@@ -536,3 +537,44 @@ def test_proxy_bias_only_halves_centered_early_offsets():
     centered = beta.mean(axis=-1, keepdims=True) - beta
     np.testing.assert_array_equal(bias[:3], 0.5 * centered[:3])
     np.testing.assert_array_equal(bias[3], centered[3])
+
+
+@pytest.mark.parametrize("arm", [model.NeuronTreatment.SHRINK, model.NeuronTreatment.FLOOR, model.NeuronTreatment.SPLIT])
+def test_proxy_cohorts(arm):
+    cfg = dataclasses.replace(_tiny_config(), num_layers=4, latent_dim=16, neuron_treatment=arm)
+
+    def weights(m):
+        e = m.stacked_blocks.stacked.mlp.expert_mlp
+        return e.w_gate, e.w_up, e.w_down
+
+    with jax.set_mesh(_one_device_mesh()):
+        net = model.Transformer.init(cfg, key=jax.random.key(1))
+        gate, up, down = weights(net)
+        # Ensure the first slot can donate to the second.
+        net = eqx.tree_at(
+            weights,
+            net,
+            (
+                gate.at[..., 0].set(0.11, out_sharding=gate.sharding).at[..., 1].set(0, out_sharding=gate.sharding),
+                up.at[..., 0].set(0.11, out_sharding=up.sharding).at[..., 1].set(0, out_sharding=up.sharding),
+                down.at[..., 0, :]
+                .set(0.11, out_sharding=down.sharding)
+                .at[..., 1, :]
+                .set(0, out_sharding=down.sharding),
+            ),
+        )
+        new = jax.jit(_edit_routed_units)(net)
+        if arm == model.NeuronTreatment.FLOOR:
+            new = jax.jit(lambda x: _edit_routed_units(x, floor_only=True))(new)
+    for initial, after in zip(weights(net), weights(new), strict=True):
+        np.testing.assert_array_equal(np.asarray(initial)[1::2], np.asarray(after)[1::2])
+    g, u, d = map(np.asarray, weights(new))
+    if arm == model.NeuronTreatment.SPLIT:
+        np.testing.assert_array_equal(g[::2, :, :, 0], g[::2, :, :, 1])
+        np.testing.assert_array_equal(u[::2, :, :, 0], u[::2, :, :, 1])
+        np.testing.assert_allclose(d[::2, :, 0, :] + d[::2, :, 1, :], 0.11, rtol=1e-6)
+    else:
+        expected = 0.011 if arm == model.NeuronTreatment.SHRINK else 0.3 / math.sqrt(48)
+        np.testing.assert_allclose(g[::2, :, :, 0], expected, rtol=1e-6)
+        np.testing.assert_allclose(d[::2, :, 0, :], expected, rtol=1e-6)
+        np.testing.assert_array_equal(g[::2, :, :, 2:], np.asarray(gate)[::2, :, :, 2:])
