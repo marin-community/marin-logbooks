@@ -968,6 +968,36 @@ P05 passed all aligned and arithmetic prompts. Every failed conflict followed th
 
 Through update 15, all losses and gradients were finite with 512 replies consumed per update and 1,037,426 response tokens total. Average reward was 91.0%, 94.1% and 93.3% across the three five-update windows. Including prefetch, conflict accuracy was 21/180, 25/128 and 25/140 across those windows. Four more complete groups brought the second window to 19.5% from the provisional 22.3%. Recount after the run finishes.
 
+### 2026-12-21 18:39 UTC - What T actually sampled
+
+**F dominated the mixture.** All 14,746 stored family labels agreed with `sampling_family`. Six families are entirely F. F also supplies 512/4,608 aligned prompts and 512/2,560 formatting conflicts. Equal weights on the ten families therefore imply about 63.1% F draws before duplicate rejection. T sampled 72.2%. Comparing T to P10 changes both the pool of tasks and the sampling policy.
+
+| Source | Pool rows | Equal family draw share | T generated groups | T mixed groups | T response tokens in mixed groups |
+|---|---:|---:|---:|---:|---:|
+| B | 4,096 | 8.9% | 154 | 20 | 25,978 |
+| C | 2,048 | 8.0% | 223 | 88 | 432,136 |
+| D | 4,096 | 10.0% | 457 | 154 | 942,647 |
+| F | 4,096 | 63.1% | 2,496 | 929 | 3,930,936 |
+| G10 | 410 | 10.0% | 126 | 9 | 26,596 |
+
+Group first training attempts from `iter_rollouts` by policy step, task ID and group ID. Use the task ID prefix for source and count response token IDs in each generated turn. Classify groups with one to three successes out of four as mixed. These 3,456 groups include prefetch. Of 5,358,293 tokens in 1,200 mixed groups, 44.4% came from the two quote families and 0.5% from competing goals. The loss uses token means, but token counts do not measure gradient contributions. The trainer recorded 128 consumed groups and normalized weights at each of 25 updates. It consumed 998 quote groups and 118 goal groups.
+
+T weights track the probability of mixed rewards. Early quote tasks produced many mixed groups and became easier. The 0.95 decay leaves half the evidence weight after about 14 updates. Competing goals rarely produced mixed groups early, even in G10 where progress accelerated late. T could learn its training formats while transferring poorly. U tests the allocation policy on this same family partition. A separate comparison would be needed to test the partition itself.
+
+### 2026-12-21 18:47 UTC - P05 finished training
+
+P05 completed 25 updates with finite losses and gradients. Each update consumed 128 groups of four. Of the 3,200 groups, 2,849 passed all four, 250 were mixed and 101 failed all four. The optimizer consumed 1,702,039 response tokens with seven length stops. Mean reward rose from 91.0% in the first five updates to 96.4% in the final five.
+
+| Policy steps | Compatible accuracy | Conflict successes / replies | Conflict accuracy | Mixed conflict groups |
+|---|---:|---:|---:|---:|
+| 1–5 | 96.2% | 21/180 | 11.7% | 20.0% |
+| 6–10 | 97.7% | 25/128 | 19.5% | 15.6% |
+| 11–15 | 98.3% | 29/144 | 20.1% | 38.9% |
+| 16–20 | 98.8% | 23/92 | 25.0% | 26.1% |
+| 21–25 | 98.4% | 56/120 | 46.7% | 40.0% |
+
+This recount uses the P10 procedure with `data.conflict_indices("P05")`. It includes 3,374 generated groups after prefetch and supersedes the incomplete midpoint counts. The final five steps contained 30 conflict groups for P05 versus 72 for P10. Their training accuracy was 46.7% and 79.9% respectively, on different samples. All 12 generated length stops were on compatible tasks. The final held-out evaluation is in progress.
+
 ## Final decision
 
 Pending P05, P25 and the uniform control U.
