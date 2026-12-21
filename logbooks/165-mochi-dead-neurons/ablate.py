@@ -124,6 +124,17 @@ def mlp(m):
     return m.stacked_blocks.stacked.mlp
 
 
+def mute_prefix(model, count):
+    """Mute only the routed branch in blocks 0 through count - 1."""
+    if count == 0:
+        return model
+
+    def select(m):
+        return mlp(m).w_latent_up
+
+    return eqx.tree_at(select, model, select(model).at[:count].set(0))
+
+
 def altered(model, arm):
     if arm == "base":
         return model
@@ -282,15 +293,16 @@ def main():
         with jax.set_mesh(mesh):
             extra_probes(mesh, policy, batches)
         return
-    with jax.set_mesh(mesh), (Path(os.environ["IRIS_OUTPUT_DIR"]) / "ablation.csv").open("w") as f:
+    prefix = sys.argv[1] == "prefix"
+    filename = "prefix.csv" if prefix else "ablation.csv"
+    with jax.set_mesh(mesh), (Path(os.environ["IRIS_OUTPUT_DIR"]) / filename).open("w") as f:
         table = csv.writer(f)
         arms = ["base", "early", "l0", "l1", "l2", "middle", "middle3", "shared", "both_paths"]
         heads = [f"{key}{i}" for key in ("mass", "gate") for i in range(4)]
-        table.writerow(
-            ["run", "step", "domain", "doc", *arms, *heads, "input_rms", "unbiased_overlap", "repeat_overlap"]
-        )
+        columns = ["n", "loss"] if prefix else [*arms, *heads, "input_rms", "unbiased_overlap", "repeat_overlap"]
+        table.writerow(["run", "step", "domain", "doc", *columns])
         spec = NamedSharding(mesh, P(("replica_dcn", "data", "expert"), None))
-        for arg in sys.argv[1:]:
+        for arg in sys.argv[2:] if prefix else sys.argv[1:]:
             run, depth, latent, window, steps = arg.split(":")
             cfg = replace(
                 _h100_ladder_model(_h100_ladder_rung("d512")),
@@ -310,6 +322,15 @@ def main():
                 for domain, data in batches.items():
                     results = []
                     blocks = [jax.device_put(x, spec) for x in data.reshape(-1, B, S)]
+                    if prefix:
+                        for count in range(cfg.num_layers + 1):
+                            modified = mute_prefix(model, count)
+                            losses = np.concatenate([np.asarray(score(modified, block)) for block in blocks])
+                            assert losses.shape == (N,) and np.isfinite(losses).all()
+                            table.writerows([run, step, domain, i, count, v] for i, v in enumerate(losses))
+                        f.flush()
+                        print("prefix complete", run, step, domain, flush=True)
+                        continue
                     diagnostics = []
                     for block in blocks:
                         mass, gate = attention_stats(model, block)

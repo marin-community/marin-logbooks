@@ -391,3 +391,14 @@ The [paired continuation results](forks.md) cover `ml5-{control,shrink,floor,spl
 **Decision.** Prefer the temporary local window for a follow-up quality study. Learn whether a longer continuation changes the fold penalty before considering a production split. The optimizer evidence explains one way small units can stay small. The temporal and conditional tests favor early weakness preceding broad shrinkage, without identifying why gain falls initially. Production pruning still needs long-context, tool and reward checks.
 
 The long campaign ran 20 full proxy arms and eight continuations, all at batch priority. Counting a training coordinator as four reserved GPUs even during setup or queueing and each GPU probe as one gives an upper bound of 32.7 GB200-hours, with a peak of 31 queued or running. The proxy study occupied 4.562 decimal TB of permanent run directories. Including the two separate ladder histories gave 4.952 TB. The failed first context probe stopped during document selection and was replaced by the balanced 12-per-domain runs.
+
+### 2026-12-21 — How far can we mute the routed path?
+
+At each of the [64 proxy endpoints](prefix-runs.txt) evaluate every integer prefix from zero to the model depth. In layers 0 through N−1 set the routed output projection to zero, preserving shared experts, attention and residual connections. Recompute the whole forward pass for each N. Compare absolute loss and the change from N=0 on 32 web and 32 code excerpts of length 1,024 using the existing dropless evaluation. Each document contributes its mean over 1,023 next-token targets. Compare the two seeds separately as well as their mean. Prefix effects can interact and cannot be attributed to a single layer.
+
+Use the same regional checkpoint and validation roots as before. The manifest gives run, depth, latent width, window and final step. Pass groups of up to four lines as separate arguments.
+
+```bash
+mapfile -t runs < "$book/prefix-runs.txt"
+COHORT_STEP=3072 bash "$book/probe.sh" "$job" ablate prefix "${runs[@]:0:4}"
+```
