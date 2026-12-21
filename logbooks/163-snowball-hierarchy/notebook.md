@@ -1100,6 +1100,65 @@ Primary counts use 128 matched records. P25's all-five differences in points wer
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm U --version 2026.12.21.5 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### Competing goals by step and example count
+
+**At 196 draws U and G10 are close.** G10 passed 40/784 replies (5.1%) and U passed 45/784 (5.7%). G10's large increase came later. T finished at 126 draws. The evidence still allows insufficient exposure as one explanation for T's low score. Different surrounding tasks, repeated prompts and different policy steps at the same exposure prevent a causal attribution.
+
+Snapshot at 22:17 UTC on 2026-12-21. G10 mixed 10% competing goals into compatible formatting. T used family Thompson sampling on the full pool. U uses uniform sampling on that pool and has reached the midpoint evaluation. Cells give correct system-target replies divided by generated replies. Each draw is one prompt with four replies. These are training samples including prefetch. The optimizer can consume them later or skip them. A dash indicates zero draws or a window beyond the current run.
+
+| First 126 draws | Last policy step | Distinct prompts | Passed / replies | Mixed groups /126 |
+|---|---:|---:|---:|---:|
+| G10 | 8 | 126 | 19/504 (3.8%) | 17 |
+| T | 25 | 114 | 12/504 (2.4%) | 9 |
+| U | 8 | 113 | 28/504 (5.6%) | 27 |
+
+U minus T was +3.2 percentage points [0.9, 5.5] over the first 126 draws. U minus G10 was +1.8 [−0.9, 4.5] at 126 and +0.6 [−1.7, 3.0] at 196. The latter comparison covers 163 distinct prompts for U and 196 for G10. Intervals are descriptive. Resample the union of prompt IDs across the compared runs 10,000 times with replacement using seed 163. Apply the same multiplicity to every appearance of each ID across arms and take the 2.5th and 97.5th percentiles of the difference. This only measures prompt variation conditional on the observed training paths.
+
+#### Pass rate by competing-goal draw
+
+| Draws in window | G10 | T | U through step 13 |
+|---|---:|---:|---:|
+| 1–50 | 9/200 (4.5%) | 3/200 (1.5%) | 9/200 (4.5%) |
+| 51–100 | 3/200 (1.5%) | 7/200 (3.5%) | 13/200 (6.5%) |
+| 101–126 | 7/104 (6.7%) | 2/104 (1.9%) | 6/104 (5.8%) |
+| 127–150 | 4/96 (4.2%) | — | 9/96 (9.4%) |
+| 151–196 | 17/184 (9.2%) | — | 8/184 (4.3%) |
+| 197–250 | 32/216 (14.8%) | — | — |
+| 251–300 | 99/200 (49.5%) | — | — |
+| 301–337 | 99/148 (66.9%) | — | — |
+
+#### Pass rate by policy step
+
+| Step | G10 | T | U through step 13 |
+|---|---:|---:|---:|
+| 1 | 6/164 (3.7%) | 2/168 (1.2%) | 9/172 (5.2%) |
+| 2 | 3/12 (25.0%) | 0/4 (0.0%) | 1/32 (3.1%) |
+| 3 | 0/72 (0.0%) | 0/8 (0.0%) | 4/44 (9.1%) |
+| 4 | 1/36 (2.8%) | 1/16 (6.2%) | 5/64 (7.8%) |
+| 5 | 1/60 (1.7%) | 0/4 (0.0%) | 5/96 (5.2%) |
+| 6 | 2/64 (3.1%) | 0/8 (0.0%) | 1/48 (2.1%) |
+| 7 | 1/32 (3.1%) | 0/12 (0.0%) | 1/28 (3.6%) |
+| 8 | 5/72 (6.9%) | 0/8 (0.0%) | 6/76 (7.9%) |
+| 9 | 2/44 (4.5%) | 0/4 (0.0%) | 6/48 (12.5%) |
+| 10 | 2/48 (4.2%) | 2/4 (50.0%) | 1/24 (4.2%) |
+| 11 | 4/44 (9.1%) | 0/12 (0.0%) | 2/76 (2.6%) |
+| 12 | 6/60 (10.0%) | 0/16 (0.0%) | 2/48 (4.2%) |
+| 13 | 4/56 (7.1%) | 1/32 (3.1%) | 2/28 (7.1%) |
+| 14 | 11/52 (21.2%) | 1/32 (3.1%) | — |
+| 15 | 7/52 (13.5%) | 1/16 (6.2%) | — |
+| 16 | 2/20 (10.0%) | — | — |
+| 17 | 9/36 (25.0%) | 2/8 (25.0%) | — |
+| 18 | 5/56 (8.9%) | 0/28 (0.0%) | — |
+| 19 | 7/48 (14.6%) | 0/12 (0.0%) | — |
+| 20 | 16/28 (57.1%) | 1/24 (4.2%) | — |
+| 21 | 20/44 (45.5%) | 0/16 (0.0%) | — |
+| 22 | 18/36 (50.0%) | 1/12 (8.3%) | — |
+| 23 | 37/60 (61.7%) | 0/12 (0.0%) | — |
+| 24 | 51/72 (70.8%) | 0/24 (0.0%) | — |
+| 25 | 50/80 (62.5%) | 0/24 (0.0%) | — |
+
+To reproduce, read the training rollout attempts for G10 `a14fb15a8ce8`, T `a7a2b0684974` and U `a7ed60df5656`. Select retry zero and the 410 task IDs from `conflict_indices("G10")`. The G10 prefix also covers compatible formatting in the fixed mixture. Group by policy step, task ID and group ID, checking for four distinct repetition indices. Sort by policy step then the last completion time within the group, breaking ties by task ID and group ID. Draw windows that split a step depend on this ordering. The step labels are the policy steps recorded when requests were leased. Recount U at completion.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. The uniform control U is running. The learning progress comparison follows.
