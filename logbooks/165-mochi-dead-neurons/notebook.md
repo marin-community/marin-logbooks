@@ -482,3 +482,17 @@ bash "$src/submit.sh" "$snowball_job" 4 snowball-all
 # Repeat for the three other widths and capture all five worker logs locally.
 uv run python "$src/build_report.py" logs/*.log --captions-json "$src/captions.json" --out-dir out
 ```
+
+### 2026-12-21 — Snowball's smallest four-layer increase starts at N = 11
+
+For each checkpoint and all 23 starting positions, subtract the mean loss at N from the mean at N + 4 in the [comparison](snowball-mochiko-prefix-loss.html). The minimum occurs at N = 11 for all four checkpoints. This interval was selected after looking at the curves. The checkpoints have related training histories.
+
+| Additional routed outputs muted (zero-based) | Base | Thinking | Agentic | Datakit |
+| --- | ---: | ---: | ---: | ---: |
+| 7–10 | 0.5640 | 0.5735 | 0.5751 | 0.5220 |
+| 11–14 | 0.0403 | 0.0649 | 0.0699 | −0.0304 |
+| 15–18 | 0.7371 | 0.6991 | 0.6669 | 0.4765 |
+
+The rise after the plateau occurs on both web and code at all four checkpoints. At the base checkpoint the change for layers 11–14 versus 15–18 is 0.0135 versus 0.6860 on web and 0.0672 versus 0.7882 on code. Each four-layer interval starts at a global attention layer in the [Snowball schedule](https://github.com/marin-community/marin/blob/6ff93627710d989d02c6f39d5717564158edf46f/lib/levanter/src/levanter/models/snowball.py#L864-L867). This regular spacing alone cannot explain why one interval is different.
+
+Base loss already rises from 1.7644 to 3.4913 by N = 11. To test whether layers 11–14 rely on earlier routed features, mute only their routed outputs on the intact model. Compare that penalty with 0.0403 on the damaged prefix and with isolated controls at 7–10 and 15–18. A large isolated effect would favor dependence on earlier features. A small isolated effect would support weak marginal reliance or redundancy. This analysis alone cannot identify dead neurons.
