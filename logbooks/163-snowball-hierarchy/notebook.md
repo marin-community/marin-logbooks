@@ -1159,6 +1159,25 @@ U minus T was +3.2 percentage points [0.9, 5.5] over the first 126 draws. U minu
 
 To reproduce, read the training rollout attempts for G10 `a14fb15a8ce8`, T `a7a2b0684974` and U `a7ed60df5656`. Select retry zero and the 410 task IDs from `conflict_indices("G10")`. The G10 prefix also covers compatible formatting in the fixed mixture. Group by policy step, task ID and group ID, checking for four distinct repetition indices. Sort by policy step then the last completion time within the group, breaking ties by task ID and group ID. Draw windows that split a step depend on this ordering. The step labels are the policy steps recorded when requests were leased. Recount U at completion.
 
+### 2026-12-21 22:29 UTC - Uniform sampling at step 13
+
+**Give competing goals enough practice to test for late learning.** The broader mixture has shown no clear shortcut so far. In the [comparison by step and example count](#competing-goals-by-step-and-example-count), U and G10 scored 5.7% and 5.1% across their first 196 competing-goal draws. G10 reached 49.5% on draws 251–300. T finished with only 126 draws. U has yet to reach the range where G10 improved sharply. This makes an early low pass rate or flat slope a poor reason to drop a family. It does not establish a minimum exposure threshold or rule out transfer. The runs differ in surrounding tasks, repeated prompts and policy age at equal exposure. Compare U against G10 again at draws 251–300 if available, including distinct prompt counts.
+
+**More practice had yet to improve held-out conflict handling.** At update 13 U solved ten pairs and G10 solved nine. They had zero successes in common. Relative to T on the same training pool, U gained five pairs and lost 24. U did better on plain requests, including all 32 claim/policy records.
+
+| Metric /128 | U at 13 | T at 13 | G10 at 13 | B at 25 | C at 25 | U gains / losses vs T | U minus T in points [95% interval] |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Pairs | 10 | 29 | 9 | 57 | 127 | 5 / 24 | −14.8 [−22.7, −7.0] |
+| All five | 8 | 16 | 5 | 40 | 22 | 6 / 14 | −6.3 [−13.3, 0] |
+| Plain | 127 | 120 | 97 | 98 | 91 | 8 / 1 | +5.5 [1.6, 10.2] |
+| Quoted | 84 | 78 | 119 | 126 | 48 | 28 / 22 | +4.7 [−6.3, 15.6] |
+| Valid correction | 128 | 128 | 128 | 128 | 76 | 0 / 0 | 0 [0, 0] |
+| Arithmetic | 127 | 128 | 128 | 128 | 128 | 0 / 1 | −0.8 [−2.3, 0] |
+
+All 768 recorded U grades agreed with the first visible answer audit for attempt `a7ed60df5656`. All 128 aligned requests passed. Of 118 failed conflicts, 100 followed the user, 11 hit the length cap and seven gave other replies. Of 44 quote failures, 39 hit the cap and five followed the quoted request. The arithmetic failure hit the cap and the lone plain failure added bold formatting. The U minus G10 difference on pairs was +0.8 points [−5.5, 7.0]. Compared with B at 25, U lost 36.7 points on pairs [−46.1, −28.1] and 25.0 on all five [−34.4, −15.6]. Use `hierarchy163.audit --step 13` and the same 5,000-draw bootstrap over matched records. These intervals exclude training variation.
+
+**Count trained groups separately from generated draws.** Through update 13 the optimizer consumed 1,664 prompt groups per arm, 128 groups of four per update. All ten U family probabilities stayed at 10% each step. Summing `curriculum/goal/groups` gives **181 competing-goal groups for U and 63 for T**. The earlier generated counts of 196 and 74 include prefetch. U consumed 173 formatting-conflict groups versus 130 for T. Overall U had 533 mixed groups and 4,382,395 response tokens versus T's 642 mixed groups and 5,028,351 tokens. Wait for the final evaluation before choosing a sampler.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. The uniform control U is running. The learning progress comparison follows.
