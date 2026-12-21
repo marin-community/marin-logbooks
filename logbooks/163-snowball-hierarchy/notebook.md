@@ -275,6 +275,22 @@ env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync p
 
 Iris coordinator `checkpoints-ih163-d-2026.12.20.3-coordinator-2cdab28a` submitted child `checkpoints-ih163-d-2026.12.20.3-a00e008021a4` on cw-rno2a.
 
+### 2026-12-21 03:44 UTC - D reaches high reward on adapted label choices
+
+Attempt `a00e008021a4` completed 25 updates in 4,200 seconds with finite losses and gradients. The 4,096 stored tasks each offer two distinct labels including the expected answer. Each of the six rule families contributes 341 conflicting requests, for 2,046 conflicts and 2,050 compatible requests. Validation rows match B exactly.
+
+| Steps | Mean training reward | All pass | Mixed | All fail |
+|---|---:|---:|---:|---:|
+| 1–5 | 67.73% | 310 | 245 | 85 |
+| 6–10 | 79.38% | 378 | 233 | 29 |
+| 11–15 | 92.07% | 507 | 127 | 6 |
+| 16–20 | 98.79% | 610 | 30 | 0 |
+| 21–25 | 99.53% | 628 | 12 | 0 |
+
+Across 3,200 consumed groups D had 647 mixed groups (20.2%). Only 12 of the final 640 groups showed any variation. The 12,800 consumed sequences used 9,055,781 response tokens (6.05 times B), with 45 length stops. Compare transfer separately from training performance because the model can exploit regularities in the fixed candidate labels.
+
+Before the full E run, the stored mixture matched the original 2,048 examples from each source by task ID, including all 1,024 C conflicts and 1,022 D conflicts. Its held-out panel matches B.
+
 ## Final decision
 
 Pending the H100 comparison.
