@@ -658,3 +658,27 @@ All source measurements in both reports are unchanged. The family tabs provide t
 Compare now opens at N = 0–26. Fraction places each measurement at N divided by that model’s depth. For a selected percentage the table and markers use the nearest whole layer count and show the actual fraction, rounding half layers up. At 50%, the loss penalties are 0.07307 for the 24-layer proxy and 1.74679 for 26-layer Snowball. Dividing by depth aligns positions and leaves the models’ different training histories and intact quality unchanged.
 
 The independent y-axis control divides the observed difference at N by the difference at full depth, on the same domain and model. At half depth, the proxy reaches 18.2% of its full penalty versus 54.4% for Snowball and 76.3%, 80.0%, 60.8% and 46.2% for Mochiko d512 through d1536. The denominator ranges from 0.40048 to 3.21353 nats/token. Normalization lets us compare the shape of the curves while hiding this scale difference. Prefix interventions interact, so these ratios cannot allocate credit to individual layers. The table retains paired document errors in nats/token. The rings still refer to the original +0.01 nats/token threshold.
+
+### 2026-12-21 — Architecture comparison at 5,120 steps
+
+[Per-seed loss differences, ablations and norm counts](architecture.md) · [Layer profiles](architecture-comparison.png)
+
+The same two-seed dropless controls underlie all MoE comparisons. We reused their recorded losses and compared mean per-document differences across the same 128 excerpts. The error bars reflect variation across documents at fixed weights. With two seeds, a difference that changes sign between seeds is weak evidence of a training benefit.
+
+**The shared path contributes to early routing weakness.** Without shared experts in layers 0–2, the layer-zero fraction below norm 0.3 fell from 51.1% to 24.9% and from 43.3% to 27.1%. Muting those three routed outputs cost 0.00780 and 0.00037 nats/token, up from 0.00277 and approximately zero. One seed drives most of the functional change. Early shared computation appears to compete with routing, yet routing can still be almost dispensable when it is the only MLP path. Removing the shared branch also reduces active computation. The intact loss difference of +0.00229 varied in sign, so the 1,536-step quality disadvantage did not persist reliably.
+
+**Moving early routed capacity deeper was competitive.** Leaving only the two shared MLPs in layers 0–2 cost +0.00462 on average. Giving each later layer 440 experts brought the difference from the original model to −0.00059. Both seeds favored reallocating over simply omitting experts, by 0.00052 and 0.00988. The two seeds disagreed on which layout beat the original model. A larger, physically compact implementation would need to demonstrate actual throughput or memory savings.
+
+**Low norms also arise in dense MLPs.** In the uniform dense model, 50.98% of layer-zero units fell below 0.3. Muting the first three MLPs together raised loss by 0.02085, compared with 0.05072 for 9–11. Individually the first three cost 0.0009, 0.0014 and 0.0132. This is evidence that low norms can emerge without routing. The dense ablation removes the whole MLP. It leaves open how much the low-norm units themselves contribute.
+
+**The width swap gave no reliable reason to narrow the first three MLPs.** Relative to uniform, transferring 512 units per layer from 0–2 to 9–11 changed loss by −0.00685 and +0.01824. The reverse transfer changed loss by −0.00166 and −0.00332, small relative to uncertainty across documents. At widths 1,024, 1,536 and 2,048 the early layers averaged 710, 805 and 945 units at or above 0.3, versus 849, 971 and 1,061 in the middle. Widening either region increased the absolute number above threshold even as the fraction above threshold fell. The experiment couples the two regions, so it cannot estimate the return to widening either one independently.
+
+All 12 runs completed. The 48 summaries passed checks for shape, inactive gradients and padding. No checkpoints were written. Partial neuron masks and a whole-stack ramp remain untested. I would prioritize isolating the shrinkage mechanism over testing a full width ramp.
+
+The remaining three launches used [efba08a](https://github.com/marin-community/marin-logbooks/commit/efba08afbfedccf45e4595e70ba25e27f9dcca2c).
+
+~~~bash
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-dense-s1-1221c 1 4096 1 device 3 dense 5120 37408 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-denseearly-s1-1221c 1 4096 1 device 3 denseearly 5120 37412 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mda-densemid-s1-1221c 1 4096 1 device 3 densemid 5120 37411 --submit pooled
+~~~
