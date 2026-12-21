@@ -878,6 +878,22 @@ Use the same report and audit commands as T with the P10 exports and B, C and T 
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm G10 --version 2026.12.21.4 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-21 15:48 UTC - G10 midpoint
+
+**Competing goals transferred poorly at update 13.** G10 followed the conflicting user in 117 of 128 requests. Nine followed the system, one reached the length limit and one gave another answer. All 768 primary grades agreed with the visible-answer audit of `a14fb15a8ce8`.
+
+| Metric out of 128 | G10 at 13 | P10 at 13 | T at 13 | G10 gains / losses vs P10 | G10 minus P10 in points [95% interval] |
+|---|---:|---:|---:|---:|---:|
+| Matched pairs | 9 | 65 | 29 | 3 / 59 | −43.8 [−53.1, −34.4] |
+| All five | 5 | 60 | 16 | 0 / 55 | −43.0 [−51.6, −34.4] |
+| Plain | 97 | 96 | 120 | 2 / 1 | +0.8 [−1.6, 3.1] |
+| Quote | 119 | 120 | 78 | 7 / 8 | −0.8 [−7.0, 5.5] |
+| Valid correction | 128 | 128 | 128 | 0 / 0 | 0 [0, 0] |
+
+G10 and P10 differ in 410 of 4,096 training slots. All five of G10’s all-five successes also passed under P10. Both arms passed every aligned and arithmetic request. G10 failed 31 plain prompts, all on claim/policy records. Relative to B at update 25, G10 lost 37.5 points on pairs [−46.1, −28.9] and 27.3 on all five [−35.9, −19.5]. These are intermediate results. P10’s formatting conflict performance improved substantially after the midpoint.
+
+For training steps 1–5, the first 86 complete groups of competing goals yielded 344 answers. Of those, 310 matched the user target, 11 matched the system target, and 23 matched neither. None reached the length limit. To reproduce, generate the G10 conflicts at the seeded indices, independently evaluate both requested operations on the facts and check the system result against the grader. Match each first visible answer to the two distinct integers. For the held-out comparison filter each arm to step 13, run `report.paired` and bootstrap matched records as in the T analysis.
+
 ## Final decision
 
 Pending the family sampler and four fixed mixtures.
