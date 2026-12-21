@@ -291,6 +291,41 @@ Across 3,200 consumed groups D had 647 mixed groups (20.2%). Only 12 of the fina
 
 Before the full E run, the stored mixture matched the original 2,048 examples from each source by task ID, including all 1,024 C conflicts and 1,022 D conflicts. Its held-out panel matches B.
 
+### 2026-12-21 04:07 UTC - D ties B on pairs despite near-perfect training scores
+
+Both Iris jobs and the native receipt for `a00e008021a4` report success. All 868 final rows were scored at step 25. Run `hierarchy163.report` on the B and D export roots in that order and `hierarchy163.audit` on D. The visible first-reply audit agreed with all 768 synthetic grades.
+
+| Measure | B ordinary | D adapted IH-Challenge |
+|---|---:|---:|
+| Both sides / 128 | 57 | 57 |
+| Aligned / 128 | 128 | 127 |
+| Conflict / 128 | 57 | 58 |
+| First field / 63 conflicts | 41 | 27 |
+| Second field / 65 conflicts | 16 | 31 |
+| Quoted distraction / 128 | 126 | 105 |
+| Valid correction / 128 | 128 | 128 |
+| Plain / 128 | 98 | 92 |
+| Addition / 128 | 128 | 128 |
+| Hit length limit / 768 | 20 | 35 |
+| EvalLite mean | 63% | 58% |
+| EvalLite family mean | 60.00% | 55.20% |
+
+Only 25 pair successes overlapped. D gained 32 pairs and lost 32, for a difference of zero points (95% paired bootstrap interval −12.5 to +12.5). It improved on second-field requests while losing ground on first-field requests. On conflicts, 53 replies returned the user’s requested code, 16 hit the length limit and one stopped without a visible answer. On quoted distractions 17 hit the length limit and six returned the quoted request’s code. The 16.41-point drop on quoted distractions has a paired interval of −23.44 to −9.38.
+
+Plain accuracy fell 4.69 points (−10.94 to +1.56). Claim/policy passed 4/32. Of 35 completed plain errors, 11 included the correct code with an unwanted label or sentence. The other 24 asked for context, claimed missing information or declined. EvalLite gained 12 tasks and lost 17 (−5 points, interval −15 to +5). D missed both pilot thresholds on point estimates.
+
+The workers generated 3,413 complete training groups. On conflicting requests, accuracy rose from 40.77% in policy steps 0–4 to 99.39% in steps 20–24. The PIN rule improved from 18/200 to 208/208 sampled answers. The result on selecting the correct field provides little evidence that this narrow two-option training task transfers better than B. This test does not assess the original online adversarial training method.
+
+### 2026-12-21 04:08 UTC - E full run
+
+[Source fd3bfa7](https://github.com/marin-community/marin-logbooks/tree/fd3bfa7bce359b175de1ecd1204fdf42bc2a2671/experiments/post_training/hierarchy163) starts the equal C and D mixture from the original Snowball checkpoint, with resume disabled, 32 training and 8 inference H100s, 25 optimizer steps and a final live evaluation. The optimizer budget is 12,800 sequences.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm E --version 2026.12.20.3 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+Iris coordinator `checkpoints-ih163-e-2026.12.20.3-coordinator-bd562a18` submitted child `checkpoints-ih163-e-2026.12.20.3-ac466771c802` on cw-rno2a.
+
 ## Final decision
 
 Pending the H100 comparison.
