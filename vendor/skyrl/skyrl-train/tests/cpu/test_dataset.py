@@ -25,13 +25,21 @@ from skyrl_train.dataset.tasks import TASK_SPEC_COLUMN, SourceTaskDataset, TaskD
 from skyrl_train.entrypoints.main_base import BasePPOExp
 from skyrl_train.rollouts.context import TrainingContext
 from skyrl_train.task_inputs import task_messages
-from taskcompendium.models import ExitCodeReward, GraderMachine, ScriptGrader
+from taskcompendium.models import (
+    AssistantToolCalls,
+    ConversationInput,
+    ConversationToolCall,
+    ExitCodeReward,
+    GraderMachine,
+    ScriptGrader,
+    ToolResult,
+)
 from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
 from tokenizers.pre_tokenizers import Whitespace, WhitespaceSplit
 from transformers.tokenization_utils_tokenizers import TokenizersBackend
 
-from tests.cpu.task_specs import NATIVE_ENVIRONMENT, text_task, write_selection_panel
+from tests.cpu.task_specs import NATIVE_ENVIRONMENT, lowered_task, text_task, write_selection_panel
 
 
 class _StubTokenizer:
@@ -201,6 +209,26 @@ def _selection_tokenizer(*, split_punctuation=False, prefix=""):
             + "{{ extra | default('') }}"
         ),
     )
+
+
+def test_history_token_count_renders_structured_tool_arguments():
+    task = text_task()
+    call = ConversationToolCall(call_id="lookup", name="search", arguments={"city": "New York"})
+    history = ConversationInput(
+        events=(
+            *task.context.events,
+            AssistantToolCalls(calls=(call,)),
+            ToolResult(call_id="lookup", content="result"),
+        )
+    )
+    row = dataset_tasks.task_prompt(lowered_task(task.model_copy(update={"context": history})))
+    tokenizer = _selection_tokenizer()
+    tokenizer.chat_template = (
+        "{% for key, value in messages[1].tool_calls[0].function.arguments|items %}"
+        "{{ key }} {{ value }}{% endfor %}"
+    )
+    assert dataset_tasks.task_prompt_token_count(tokenizer, row, "prompt") == 3
+    assert json.loads(row["prompt"][1]["tool_calls"][0]["function"]["arguments"]) == {"city": "New York"}
 
 
 @pytest.fixture

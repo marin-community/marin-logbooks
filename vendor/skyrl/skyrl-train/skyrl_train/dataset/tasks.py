@@ -204,6 +204,12 @@ def task_prompt_token_count(
         return _prompt_token_count(tokenizer, row[prompt_key], **(chat_template_kwargs or {}))
     shell_tool = resolve_shell_tool(lowered.task, shell_harness(lowered.harness).shell_tool)
     start = marin_task_prompt(lowered.task, shell_tool, ())
+    # The shell harness builds fresh OpenAI wire messages. Transformers templates
+    # iterate decoded arguments, as in vLLM's chat request preprocessing.
+    for message in start.messages:
+        for call in message.get("tool_calls", ()):
+            function = call["function"]
+            function["arguments"] = json.loads(function["arguments"])
     return _prompt_token_count(tokenizer, list(start.messages), **(chat_template_kwargs or {}), **start.options)
 
 

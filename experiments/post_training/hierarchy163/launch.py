@@ -44,7 +44,13 @@ def qwen_evaluation() -> Preset:
     )
     layout = replace(preset.recipe.layout, workload=Generation(plan))
     config = preset.recipe.config.merge(
-        RecipePatch(generator=sections.Generator(chat_template_kwargs={"enable_thinking": True}, max_num_seqs=128))
+        RecipePatch(
+            generator=sections.Generator(
+                chat_template_kwargs={"enable_thinking": True},
+                engine_init_kwargs={"tool_parser": "qwen3_coder"},
+                max_num_seqs=128,
+            )
+        )
     )
     return replace(preset, model=model, default_draft=None, recipe=replace(preset.recipe, layout=layout, config=config))
 

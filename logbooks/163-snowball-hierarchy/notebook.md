@@ -470,6 +470,23 @@ The order report gives two counts per measure. The first counts correct presenta
 
 A local check with failures on one quote and three conflicts across three tables yielded 60/64 passing all five in one presentation and 29/32 in both orders. Removing a required row raised an error. Replaying B and C reproduced the original pair scores (57 and 127) and all-five scores (40 and 22).
 
+### 2026-12-21 06:28 UTC - Qwen template failure and local replay
+
+The first Q child `checkpoints-ih163-q-2026.12.21.1-a4fa691c78da` failed before inference. Both Iris and the native receipt report failure, with zero evaluation rows. The pinned model download had finished. Qwen’s template iterates historical function arguments as objects. SkyRL passed the JSON strings from the OpenAI request directly to Transformers during prompt length filtering. My original check covered the synthetic rows and missed the nine EvalLite histories that exercise this branch.
+
+The correction decodes those arguments on the fresh messages used for length counting. The stored tasks and serving requests retain the original wire format. Q also uses the `qwen3_coder` tool parser specified by Marin’s Qwen serving config. Keep the original F runtime pinned for the full Snowball run.
+
+Using the locked SkyRL CPU environment with Transformers 5.16.1, pass all three panels through `_canonical_task_prompt`, restore the serialized prompt, then run `task_prompt_token_count` with the pinned tokenizer and thinking enabled. Nine of 1,188 inputs reproduced the Jinja error before the change. All 1,188 passed after it, with Qwen prompt lengths of 26–5,733 tokens. The accepted Qwen prompts had unchanged lengths. All tasks fit the 16,384-token input allowance. The new historical tool-call regression test failed before the fix. All 27 CPU dataset tests passed after it.
+
+```bash
+cd vendor/skyrl
+uv run --frozen --extra cpu python -m pytest skyrl-train/tests/cpu/test_dataset.py
+```
+
+The dry run for one corrected Qwen submission uses version 2026.12.21.2 and the same eight H100s. No further Qwen runs are planned.
+
+F smoke `a8b6cc78e6c8` finished both updates with finite losses and gradients. Mean consumed reward was 46.19% (45.12%, 47.27%). Of 256 groups, 73 passed all four, 91 had mixed scores and 92 failed all four. The 1,024 consumed replies used 473,851 response tokens with five length stops. Final evaluation started at 06:23:48 UTC.
+
 ## Final decision
 
 Pending F and the Qwen comparison.
