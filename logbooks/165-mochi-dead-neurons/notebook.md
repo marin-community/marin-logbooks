@@ -191,3 +191,23 @@ At step 1,792, the [activation probe](activity.py) for `mf-act-b-1221` gives a s
 How often did activation RMS fall below 5% of the median for neurons with joint norm at least 0.5? Using the probe’s `below5pct_large` column weighted by bin counts, the answer was over 99.9% below 0.1, 94–95% in [0.1, 0.2), 48–62% in [0.2, 0.3) and 5–15% in [0.3, 0.5). These are relative activations on the sampled documents. They cannot establish permanent inactivity.
 
 For the next comparisons, report several cutoffs and track persistence under the strict criterion. The primary measure of branch reliance remains the [paired loss change](paired.md) from muting all routed output in a layer. It uses no neuron cutoff.
+
+### 2026-12-21 — First round design
+
+Does a temporary local attention window or a constraint on latent gain make early routed experts useful? Following [Starved by Attention](https://arxiv.org/html/2612.17604v1#S4.SS3), use the 1,792-step recipe above with seeds 0 and 1 and four arms per seed. The baseline uses the usual 2,048-token window. The local arm lets layer 0 see only the current and preceding 15 tokens through update 256. The gain arm renormalizes the learned latent scales of layers 0–2 separately to RMS one after every Adam update. The combined arm applies both. This round modifies the model and training step on the research branch. CPU tests check the window transition and gain projection.
+
+Use matching initializations and training data within each seed. The primary comparison is the change in held-out loss from muting the routed outputs of layers 0–2 together at step 1,792, paired by document against the corresponding baseline. Check intact loss, each domain, each early layer and layer 12 separately. Earlier saves track the onset and the adjacent pair lets us separate the proposed optimizer step from rescaling. A larger muting penalty alone does not establish a quality improvement.
+
+```bash
+book=logbooks/165-mochi-dead-neurons
+port=34400
+for seed in 0 1; do
+  for arm in base local16 gain both; do
+    bash "$book/fast.sh" "mr1-$arm-s$seed-1221" "$seed" 4096 1.6 device 1 "$arm" 512,1536,1537,1792 "$port"
+    port=$((port+1))
+  done
+  port=34410
+done
+```
+
+This previews both waves. Use fresh run names, append `--submit` to the training command and wait for each wave of four jobs to finish before launching the next.

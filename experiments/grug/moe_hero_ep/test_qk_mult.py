@@ -202,3 +202,21 @@ def test_log_scaling_keeps_a_bf16_query_bf16(monkeypatch):
         attn(x, AttentionMask.causal(), is_global=jnp.asarray(True), global_query_scale=scale)
 
     assert query_dtypes == [jnp.bfloat16]
+
+
+def test_proxy_restores_first_window_after_update_256():
+    # With two layers, the last layer is global, so varying the local window
+    # on a static reference changes exactly the first layer.
+    cfg = dataclasses.replace(_log_scaling_config(), max_seq_len=32, sliding_window=32)
+    tokens = jax.random.randint(jax.random.key(63), (2, 32), 0, cfg.vocab_size)
+    with set_mesh(_explicit_mesh(1, 1, 1, 1, 1)):
+
+        def forward(config, completed):
+            net = model.Transformer.init(config, key=jax.random.key(64))
+            return eqx.filter_jit(net)(tokens, completed_steps=jnp.asarray(completed))[0]
+
+        early = dataclasses.replace(cfg, local_warmup_steps=256)
+        before, after = forward(early, 255), forward(early, 256)
+        np.testing.assert_allclose(before, forward(dataclasses.replace(cfg, sliding_window=16), 255), atol=1e-6)
+        np.testing.assert_allclose(after, forward(cfg, 256), atol=1e-6)
+        assert np.max(np.abs(np.asarray(before - after))) > 1e-4

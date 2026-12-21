@@ -84,6 +84,8 @@ def build(
             sliding_window=min(window, length),
             max_seq_len=length,
             num_expert_waves=waves,
+            local_warmup_steps=256 if variant in ("local16", "both") else 0,
+            unit_gain_layers=3 if variant in ("gain", "both") else 0,
         )
         if variant == "capacity":
             model = replace(model, capacity_factor=4.0, pooled_transport_capacity_factor=2.0)
@@ -148,7 +150,9 @@ def build(
 @click.option("--length", type=int, required=True)
 @click.option("--rate", type=float, required=True)
 @click.option("--steps", type=int, required=True)
-@click.option("--variant", type=click.Choice(["base", "ns10", "per", "capacity"]), required=True)
+@click.option(
+    "--variant", type=click.Choice(["base", "ns10", "per", "capacity", "local16", "gain", "both"]), required=True
+)
 @click.option("--mode", type=click.Choice(["device", "host"]), required=True)
 @click.option("--waves", type=int, required=True)
 @click.option("--keep-steps", required=True)

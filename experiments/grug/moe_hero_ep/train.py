@@ -1128,13 +1128,26 @@ def balance_attention_rows(batch: GrugLmExample) -> GrugLmExample:
     )
 
 
-def _loss_and_grads(params, batch, mp: jmp.Policy, z_loss: float | None):
+def _project_latent_gain(params: Transformer, layers: int) -> Transformer:
+    """Restore unit RMS separately in each specified early layer after Adam."""
+
+    def scale(model):
+        return model.stacked_blocks.stacked.mlp.latent_norm.weight
+
+    g = scale(params)
+    early = g[:layers]
+    norm = jnp.sqrt(jnp.mean(jnp.square(early), axis=-1, keepdims=True))
+    return eqx.tree_at(scale, params, g.at[:layers].set(early / jnp.maximum(norm, 1e-12)))
+
+
+def _loss_and_grads(params, batch, mp: jmp.Policy, z_loss: float | None, completed_steps=None):
     def loss_fn(model):
         compute_params = mp.cast_to_compute(model)
         return compute_params.next_token_loss(
             batch.tokens,
             batch.loss_weight,
             mask=batch.attn_mask,
+            completed_steps=completed_steps,
             reduction="mean",
             logsumexp_weight=z_loss,
             return_router_metrics=True,
@@ -1143,8 +1156,10 @@ def _loss_and_grads(params, batch, mp: jmp.Policy, z_loss: float | None):
     return jax.value_and_grad(loss_fn, has_aux=True)(params)
 
 
-def _compute_diagnostic_watch_stats(params, batch, mp: jmp.Policy, z_loss: float | None, watch_config: WatchConfig):
-    (_, _), grads = _loss_and_grads(params, batch, mp, z_loss)
+def _compute_diagnostic_watch_stats(
+    params, batch, mp: jmp.Policy, z_loss: float | None, watch_config: WatchConfig, completed_steps=None
+):
+    (_, _), grads = _loss_and_grads(params, batch, mp, z_loss, completed_steps)
     return compute_watch_stats(
         watch_targets=watch_config.watch_targets,
         include_norms=watch_config.include_norms,
@@ -1172,11 +1187,11 @@ def _make_diagnostic_watch_step(
     z_loss = z_loss_weight if z_loss_weight > 0 else None
 
     @jax.jit
-    def diagnostic_watch_step(params: Transformer, batch, pending_qb_betas: jax.Array):
+    def diagnostic_watch_step(params: Transformer, batch, pending_qb_betas: jax.Array, completed_steps=None):
         params = apply_qb_betas(params, pending_qb_betas)
         if balance_rows:
             batch = balance_attention_rows(batch)
-        return _compute_diagnostic_watch_stats(params, batch, mp, z_loss, diagnostic_watch_config)
+        return _compute_diagnostic_watch_stats(params, batch, mp, z_loss, diagnostic_watch_config, completed_steps)
 
     return diagnostic_watch_step
 
@@ -1248,7 +1263,7 @@ def _make_train_step(
         if balance_rows:
             # Moves rows between batch shards; see `balance_attention_rows` for its effect on the loss.
             batch = balance_attention_rows(batch)
-        (loss, summarized_metrics), grads = _loss_and_grads(qb_params, batch, mp, z_loss)
+        (loss, summarized_metrics), grads = _loss_and_grads(qb_params, batch, mp, z_loss, state.step)
         metrics = {"train/loss": loss, **summarized_metrics}
         # The watch below reads the unclipped gradients, so grad/norm/* keep their pre-clip meaning.
         raw_grads = grads
@@ -1276,6 +1291,10 @@ def _make_train_step(
             updates = adjust_updates(updates)
             params = keep_router_bias(optax.apply_updates(qb_params, updates), qb_params)
             master_params = None
+
+        if params.config.unit_gain_layers:
+            assert master_param_mode == MasterParamMode.DEVICE
+            params = _project_latent_gain(params, params.config.unit_gain_layers)
 
         if ema_beta is None:
             ema_params = None
@@ -1794,7 +1813,7 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                     watch_config.is_enabled and watch_config.interval > 0 and current_step % watch_config.interval == 0
                 )
                 if watch_due and diagnostic_watch_step is not None:
-                    watch_stats = diagnostic_watch_step(state.params, batch, state.pending_qb_betas)
+                    watch_stats = diagnostic_watch_step(state.params, batch, state.pending_qb_betas, state.step)
                     jax.block_until_ready(watch_stats)
                 else:
                     watch_stats = None

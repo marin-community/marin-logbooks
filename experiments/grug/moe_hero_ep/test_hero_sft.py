@@ -460,3 +460,24 @@ def test_mochi_prepared_data_collapses_identical_weight_stages(tmp_path):
 def test_mochi_prepared_data_rejects_differing_weight_stages(tmp_path):
     with pytest.raises(ValueError, match="stages differ"):
         _mochi_prepared_data(tmp_path, [(0, {"sft/a": 0.9, "pretrain/b": 0.1}), (250, {"sft/a": 1.0})])
+
+
+def test_proxy_gain_constraint_preserves_adam_direction_and_deeper_layers():
+    config = dataclasses.replace(_tiny_config(), num_layers=4, latent_dim=16)
+    tokens = jax.random.randint(jax.random.key(1), (2, 8), 0, config.vocab_size)
+    batch = GrugLmExample(tokens=tokens, loss_weight=jnp.ones((2, 8), jnp.float32).at[:, -1].set(0.0))
+    optimizer = optax.adam(1e-2)
+
+    def train(layers):
+        cfg = dataclasses.replace(config, unit_gain_layers=layers)
+        state = initial_state(cfg, optimizer=optimizer, mp=_FP32, key=jax.random.key(0), ema_beta=None)
+        step = _make_train_step(optimizer, _FP32, z_loss_weight=1e-4, ema_beta=None)
+        state, _, _ = step(state, batch)
+        return np.asarray(state.params.stacked_blocks.stacked.mlp.latent_norm.weight)
+
+    with jax.set_mesh(_one_device_mesh()):
+        raw, projected = train(0), train(3)
+    rms = np.sqrt(np.mean(raw[:3] ** 2, axis=-1, keepdims=True))
+    assert np.max(np.abs(rms - 1)) > 1e-5
+    np.testing.assert_allclose(projected[:3], raw[:3] / rms, atol=2e-6)
+    np.testing.assert_allclose(projected[3], raw[3], atol=2e-6)

@@ -335,6 +335,8 @@ class GrugModelConfig:
     head_dim: int | None = None
     max_seq_len: int = 8192
     sliding_window: int = 2048
+    local_warmup_steps: int = 0
+    unit_gain_layers: int = 0
     global_every: int = 4
     capacity_factor: float = 1.0
     layer_norm_eps: float = 1e-5
@@ -1445,6 +1447,7 @@ class Transformer(eqx.Module):
         mask: AttentionMask | jax.Array | None = None,
         *,
         replay_experts: Integer[Array, "B S L K"] | None = None,
+        completed_steps: jax.Array | None = None,
     ) -> tuple[Float[Array, "B S D"], dict[str, jax.Array]]:
         """Return normalized hidden states and router statistics.
 
@@ -1523,13 +1526,24 @@ class Transformer(eqx.Module):
         valid = reshard(valid, bounds_spec)
         global_query_scale = _global_query_scale(cfg, long_lower_bounds, valid)
 
+        warm_bounds = None
+        if cfg.local_warmup_steps and completed_steps is not None:
+            assert cfg.global_every > 1 and cfg.sliding_window >= 16
+            warm_mask = AttentionMask(is_causal=True, sliding_window=16, segment_ids=segment_ids)
+            local, _ = fa4_cute_segment_bounds(warm_mask, batch_size=batch_size, seq_len=seq_len, sliding_window=16)
+            warm_bounds = jnp.where(
+                completed_steps < cfg.local_warmup_steps, reshard(local, bounds_spec), short_lower_bounds
+            )
+
         def _scan_layers(
             carry_hidden: Float[Array, "B S D"],
-            scan_inputs: tuple[Block, jax.Array, jax.Array | None],
+            scan_inputs: tuple[Block, jax.Array, jax.Array | None, jax.Array],
         ) -> tuple[Float[Array, "B S D"], dict[str, jax.Array]]:
-            layer, layer_use_long_mask, experts = scan_inputs
+            layer, layer_use_long_mask, experts, index = scan_inputs
             use_long = jnp.asarray(layer_use_long_mask, dtype=jnp.bool_)
             lower_bounds = jnp.where(use_long, long_lower_bounds, short_lower_bounds)
+            if warm_bounds is not None:
+                lower_bounds = jnp.where(index == 0, warm_bounds, lower_bounds)
             layer_mask = long_mask.with_fa4_bounds(lower_bounds, valid)
             return eqx.filter_checkpoint(layer, policy=remat_policy)(
                 carry_hidden,
@@ -1541,7 +1555,9 @@ class Transformer(eqx.Module):
             )
 
         hidden, stacked_router_stats = jax.lax.scan(
-            _scan_layers, hidden, xs=(self.stacked_blocks.stacked, mask_schedule, layer_experts)
+            _scan_layers,
+            hidden,
+            xs=(self.stacked_blocks.stacked, mask_schedule, layer_experts, jnp.arange(cfg.num_layers)),
         )
         # One cross-device reduction for the whole stack of layers, instead of one inside every
         # scan iteration. See `moe_routing_stats_local`.
@@ -1585,12 +1601,15 @@ class Transformer(eqx.Module):
         *,
         mask: AttentionMask | jax.Array | None = None,
         replay_experts: Integer[Array, "B S L K"] | None = None,
+        completed_steps: jax.Array | None = None,
         reduction: str = "mean",
         logsumexp_weight: float | None = None,
         loss_dtype: jnp.dtype = jnp.float32,
         return_router_metrics: bool = False,
     ) -> jax.Array | tuple[jax.Array, dict[str, jax.Array | SummaryStats]]:
-        hidden, router_metrics = self(token_ids, mask=mask, replay_experts=replay_experts)
+        hidden, router_metrics = self(
+            token_ids, mask=mask, replay_experts=replay_experts, completed_steps=completed_steps
+        )
         labels = jnp.pad(token_ids[:, 1:], ((0, 0), (0, 1))).astype(jnp.int32)
         if loss_weight is not None:
             loss_weight = loss_weight.astype(loss_dtype)

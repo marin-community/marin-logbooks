@@ -22,7 +22,7 @@ if [[ "${10:-}" != --submit ]]; then
 fi
 uv run --no-sync iris --cluster=marin job run --no-wait --enable-extra-resources \
   --target-cluster cw-us-east-08a --priority batch --cpu 2 --memory 8GB --disk 32GB \
-  --tracking-category pre-training --job-name "$name-coord" \
+  --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/165 --tracking-category pre-training --job-name "$name-coord" \
   --description "Measure $variant at length $length and rate multiplier $rate at d512 for evidence of routed neuron collapse during early pretraining" \
   --secret-behavior isolate \
   -e IRIS_PORT_JAX "$port" -e MARIN_PREFIX "$MARIN_PREFIX" -e REPLAY_ROOT "$REPLAY_ROOT" \
