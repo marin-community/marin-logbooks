@@ -384,14 +384,19 @@ def mute_snowball_layer(model: SnowballTransformer, layer_index: int) -> Snowbal
     return eqx.tree_at(select_down, model, jnp.zeros_like(w_down))
 
 
-def mute_snowball_prefix(model: SnowballTransformer, count: int) -> SnowballTransformer:
-    """Zero only routed expert outputs (w_down) in blocks 0..count-1 of Snowball."""
-    if count < 0 or count > len(model.blocks):
-        raise ValueError(f"count must be in [0, {len(model.blocks)}], got {count}")
+def mute_snowball_window(model: SnowballTransformer, start: int, stop: int) -> SnowballTransformer:
+    """Zero routed outputs in the half-open range [start, stop) on an otherwise intact model."""
+    if not 0 <= start <= stop <= len(model.blocks):
+        raise ValueError(f"Invalid window [{start}, {stop}) for {len(model.blocks)} layers")
     out = model
-    for layer_index in range(count):
+    for layer_index in range(start, stop):
         out = mute_snowball_layer(out, layer_index)
     return out
+
+
+def mute_snowball_prefix(model: SnowballTransformer, count: int) -> SnowballTransformer:
+    """Zero routed outputs in the first count layers."""
+    return mute_snowball_window(model, 0, count)
 
 
 @eqx.filter_jit
@@ -548,6 +553,8 @@ def evaluate_snowball(
     token_sharding: NamedSharding,
     writer: csv.writer,
     file_handle,
+    *,
+    windows: bool,
 ) -> None:
     t0 = time.monotonic()
     model, cfg = load_snowball_hf(spec.uri)
@@ -562,6 +569,21 @@ def evaluate_snowball(
         domain: [jax.device_put(x, token_sharding) for x in data.reshape(-1, BATCH_SIZE, SEQ_LEN)]
         for domain, data in batches.items()
     }
+    if windows:
+        spans = [(0, 0), (0, 11), (0, 15)]
+        spans.extend((i, i + width) for width in (4, 1) for i in range(cfg.num_layers - width + 1))
+        for start, stop in spans:
+            masked = mute_snowball_window(model, start, stop)
+            for domain, blocks in device_blocks.items():
+                values = np.concatenate([np.asarray(score_snowball(masked, block)) for block in blocks])
+                if not np.isfinite(values).all() or len(values) != DOCS_PER_DOMAIN:
+                    raise ValueError(f"Invalid scores for {spec.run}, {domain}, [{start}, {stop})")
+                writer.writerows((spec.run, domain, i, start, stop, float(x)) for i, x in enumerate(values))
+            file_handle.flush()
+            print(f"Window complete {spec.run} [{start}, {stop})", flush=True)
+            del masked
+        return
+
     current = model
     for count in range(cfg.num_layers + 1):
         if count > 0:
@@ -607,6 +629,7 @@ def resolve_specs(names: list[str]) -> list[CheckpointSpec]:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Prefix routed-layer muting evaluation for Snowball and Mochiko.")
     parser.add_argument("targets", nargs="+", help="Checkpoint names or groups (e.g. mochiko-d512, snowball-base-42150)")
+    parser.add_argument("--windows", action="store_true", help="Score isolated Snowball windows of 1 and 4 layers")
     parser.add_argument("--paloma-root", default=os.environ.get("PALOMA_ROOT", DEFAULT_PALOMA_ROOT))
     parser.add_argument("--output-dir", default=os.environ.get("IRIS_OUTPUT_DIR", "."))
     parser.add_argument(
@@ -617,6 +640,8 @@ def main(argv: list[str] | None = None) -> None:
     configure_coreweave_s3()
     specs = resolve_specs(args.targets)
 
+    if args.windows and any(spec.family != "snowball" for spec in specs):
+        parser.error("--windows requires Snowball checkpoints")
     if args.verify_metadata_only:
         for spec in specs:
             if spec.family == "mochiko":
@@ -643,18 +668,21 @@ def main(argv: list[str] | None = None) -> None:
     assert jax.default_backend() == "gpu", f"Expected GPU backend, got {jax.default_backend()}"
     token_sharding = NamedSharding(mesh, P(("replica_dcn", "data", "expert"), None))
 
-    out_path = Path(args.output_dir) / "prefix.csv"
+    out_path = Path(args.output_dir) / ("windows.csv" if args.windows else "prefix.csv")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with jax.set_mesh(mesh), out_path.open("w", newline="") as fh:
         writer = csv.writer(fh)
-        writer.writerow(
-            ["run", "family", "variant", "stage", "step", "depth", "hidden_dim", "domain", "doc", "n", "loss"]
-        )
+        if args.windows:
+            writer.writerow(["run", "domain", "doc", "start", "stop", "loss"])
+        else:
+            writer.writerow(
+                ["run", "family", "variant", "stage", "step", "depth", "hidden_dim", "domain", "doc", "n", "loss"]
+            )
         for spec in specs:
             if spec.family == "mochiko":
                 evaluate_mochiko(spec, batches, mesh, token_sharding, writer, fh)
             elif spec.family == "snowball":
-                evaluate_snowball(spec, batches, token_sharding, writer, fh)
+                evaluate_snowball(spec, batches, token_sharding, writer, fh, windows=args.windows)
             else:
                 raise ValueError(f"Unknown family {spec.family!r}")
 

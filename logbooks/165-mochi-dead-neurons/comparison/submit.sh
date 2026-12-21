@@ -56,7 +56,7 @@ cmd=(
   -e WANDB_MODE disabled
   -e OPENBLAS_NUM_THREADS 1
   -e PALOMA_ROOT "${PALOMA_ROOT:-s3://marin-us-east-02a/marin/paloma}"
-  --description "Frozen prefix routed-layer muting eval for ${targets[*]}"
+  --description "Frozen routed-layer muting eval for ${targets[*]}"
   -- python -c "$(cat "$here/eval_prefix.py")" "${targets[@]}"
 )
 

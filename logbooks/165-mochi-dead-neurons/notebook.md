@@ -496,3 +496,13 @@ For each checkpoint and all 23 starting positions, subtract the mean loss at N f
 The rise after the plateau occurs on both web and code at all four checkpoints. At the base checkpoint the change for layers 11–14 versus 15–18 is 0.0135 versus 0.6860 on web and 0.0672 versus 0.7882 on code. Each four-layer interval starts at a global attention layer in the [Snowball schedule](https://github.com/marin-community/marin/blob/6ff93627710d989d02c6f39d5717564158edf46f/lib/levanter/src/levanter/models/snowball.py#L864-L867). This regular spacing alone cannot explain why one interval is different.
 
 Base loss already rises from 1.7644 to 3.4913 by N = 11. To test whether layers 11–14 rely on earlier routed features, mute only their routed outputs on the intact model. Compare that penalty with 0.0403 on the damaged prefix and with isolated controls at 7–10 and 15–18. A large isolated effect would favor dependence on earlier features. A small isolated effect would support weak marginal reliance or redundancy. This analysis alone cannot identify dead neurons.
+
+### 2026-12-21 — Isolate the middle of Snowball
+
+For each of the same four Snowball checkpoints start each forward pass from the unmodified model. Mute one routed output at each of 26 positions, then four adjacent routed outputs at each of 23 positions. Recompute the intact reference and prefixes of 11 and 15 layers on the original 64 excerpts. Compare the isolated 11–14 penalty to the incremental penalty after removing 0–10. Match the four-layer window to the observed plateau and compare with adjacent windows. Compute differences within document. The earlier plateau motivated this choice so treat the comparisons as exploratory.
+
+Use the companion evaluator on the same source revision and mesh as the previous Snowball run. Supply each checkpoint identifier from the manifest separately. The task writes start-inclusive, stop-exclusive intervals to windows.csv.
+
+```bash
+bash "$src/submit.sh" "$job" 4 "$checkpoint" --windows --submit
+```

@@ -25,6 +25,7 @@ from eval_prefix import (
     mute_mochiko_prefix,
     mute_snowball_layer,
     mute_snowball_prefix,
+    mute_snowball_window,
     resolve_specs,
     score_mochiko,
     score_snowball,
@@ -173,6 +174,17 @@ def test_snowball_prefix_mutes_only_routed_outputs_on_4_device_fsdp_mesh():
 
             base_loss = np.asarray(score_snowball(reloaded, tokens))
             np.testing.assert_allclose(base_loss, np.asarray(score_snowball(model, tokens)), rtol=0, atol=1e-6)
+
+            middle = mute_snowball_window(reloaded, 1, 3)
+            for i, block in enumerate(middle.blocks):
+                original = reloaded.blocks[i]
+                if i in (1, 2):
+                    assert not np.any(np.asarray(block.mlp.expert_mlp.w_down))
+                    assert np.any(np.asarray(original.mlp.expert_mlp.w_down))
+                else:
+                    np.testing.assert_array_equal(block.mlp.expert_mlp.w_down, original.mlp.expert_mlp.w_down)
+                np.testing.assert_array_equal(block.shared.w_down, original.shared.w_down)
+                np.testing.assert_array_equal(block.attn.w_o, original.attn.w_o)
 
             # Incremental layer muting matches bulk mute_snowball_prefix exactly.
             inc = reloaded
