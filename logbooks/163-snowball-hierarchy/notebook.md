@@ -1247,6 +1247,32 @@ For distinct prompts 176–225, the difference was +1.0 points [−6.8, +8.9]. T
 
 U completed 25 finite updates of 128 groups × 4 replies, with 10% sampling probability for each family throughout. The optimizer consumed 319 competing-goal groups and 9,045,181 response tokens across all families. Overall mean reward rose from 44.3% to 65.6% between the first and last five updates. These training curves include prefetched groups. Final evaluation is pending.
 
+### 2026-12-21 23:05 UTC - Does compatible training reinforce a shortcut?
+
+**The fraction of competing goals stayed near 10% while their share of groups with a reward difference rose from 8% to 68%.** In G10 a user-only strategy can satisfy every compatible formatting example. A strategy that consults the system first gives the same answer on those examples. The reward cannot tell which strategy succeeded. On competing goals the answers differ.
+
+The [RLOO-N estimator](https://github.com/marin-community/marin-logbooks/blob/f0945a070f5b051d75fc878324f7fa2ab5f93f68/vendor/skyrl/skyrl-train/skyrl_train/utils/advantage_estimators.py#L257) gives zero outcome advantage to groups with constant rewards. Of 761 generated compatible groups in the first five policy steps, 655 were already all correct. Over the next five steps, 531 of 559 were all correct. The number of mixed compatible groups fell sharply before the rise in mixed competing-goal groups.
+
+| Policy steps | Mixed compatible groups | Mixed goal groups | Goal share of mixed groups | Goal share of reply tokens in mixed groups | Goal share of tokens weighted by absolute advantage |
+|---|---:|---:|---:|---:|---:|
+| 1–5 | 104 | 9 | 8.0% | 12.4% | 10.1% |
+| 6–10 | 28 | 11 | 28.2% | 33.6% | 37.1% |
+| 11–15 | 22 | 22 | 50.0% | 52.1% | 50.0% |
+| 16–20 | 18 | 22 | 55.0% | 56.0% | 51.7% |
+| 21–25 | 25 | 52 | 67.5% | 60.7% | 54.4% |
+
+Reproduce with the G10 training archive and the four-reply grouping above. Include all complete first attempts, including prefetch. Assign membership by the 410 IDs. Count response token IDs per reply. For the last column multiply each length by the absolute difference between its binary reward and the mean of the other three rewards. This approximates relative weighting under token averaging with four eligible replies. Masks, optimizer admission, policy ratios and gradient directions can change actual contributions. These counts cannot establish the sign of transfer.
+
+The [primary pairs](https://github.com/marin-community/marin-logbooks/blob/f0945a070f5b051d75fc878324f7fa2ab5f93f68/experiments/post_training/hierarchy163/data.py#L74) already hold the user text fixed and switch the system field. Unchanged Snowball solved 11/128 pairs. G10 solved 9 at step 13 and 123 at step 25. Its conflicts returning the user target fell from 117 to five. Compatible-only B solved 57 pairs after 25 updates, so compatible training can accompany improvement on this panel. The checkpoint comparisons leave open whether it slows acquisition when mixed with competing goals.
+
+#### Proposed background comparison
+
+Hold the 312 unique competing-goal prompts, their positions, and the initialization fixed as in the uniform practice schedule. Compare redundant formatting instructions, the same formatting tasks with only the label in the user turn, user-only arithmetic, and system-selected operations on facts supplied by the user. The last two system-dependent designs should vary the system instruction for identical user content and require distinct outputs. In the formatting contrast keep the label, system instruction and target identical across arms. Compare reply tokens and mixed groups by family because the tasks differ in difficulty.
+
+Add a disjoint probe at initialization and each update. Use three operations with distinct outputs for each input. Hold the user request for one operation fixed and switch between the two other system operations. Both cases conflict, so detecting disagreement alone cannot identify the right answer. Repeat the swap with only facts in the user turn. Include aligned and user-only controls. Report both answers correct, user-target errors, other errors and paired score margins. A gain on facts alone with persistent failure under conflict separates use of the system instruction from prioritization.
+
+For a direct interference test, branch from identical policy and optimizer states. Compare a short block of goal updates with and without the compatible gradient, preserving the goal loss scale, optimizer steps and background slots. A lower next-probe margin with the compatible gradient would support active interference. Better performance with indispensable system information alone could also reflect positive transfer. Test acquisition versus maintenance separately by switching trained and untrained policies to the same low conflict rate and tracking retention and acquisition over a fixed horizon. No additional compute is queued for these proposals.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. The uniform control U is running. The learning progress comparison follows.
