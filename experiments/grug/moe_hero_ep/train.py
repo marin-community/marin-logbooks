@@ -6,6 +6,7 @@ import functools
 import gc
 import importlib.metadata
 import itertools
+import json
 import logging
 import math
 import os
@@ -56,6 +57,7 @@ from levanter.grug.sharding import _axis_names, compact_grug_mesh
 from levanter.models.lm_model import LmExample
 from levanter.optim.config import AdamConfig, OptimizerConfig
 from levanter.schedule import BatchSchedule
+from levanter.store.cache import TreeCache
 from levanter.store.jagged_array import set_jagged_array_read_cache_bytes
 from levanter.trainer import TrainerConfig
 from levanter.training_control import TrainingDashboard
@@ -482,6 +484,7 @@ class GrugRunConfig:
     # long schedule requires the two to differ. Only the optimizer's `ScheduleExtension` allows a stop past
     # the schedule's end. None runs the whole schedule and its extension.
     stop_after_steps: int | None = None
+    proxy_root: str | None = field(default=None, metadata={"fingerprint_omit_value": None})
     flops_baseline: FlopsBaseline | None = None
     # GPU processes per task: > 1 runs one JAX process per GPU (multi-controller)
     # via the iris.jax.multigpu_main supervisor instead of one process per node.
@@ -1286,6 +1289,7 @@ def _make_train_step(
     balance_rows: bool = False,
     router_bias_mode: RouterBiasMode = RouterBiasMode.UPDATE,
     special_tokens: SpecialTokenInit | None = None,
+    proxy_metrics: bool = False,
 ):
     one = jnp.array(1, dtype=jnp.int32)
     z_loss = z_loss_weight if z_loss_weight > 0 else None
@@ -1327,6 +1331,9 @@ def _make_train_step(
         metrics = {"train/loss": loss, **summarized_metrics}
         # The watch below reads the unclipped gradients, so grad/norm/* keep their pre-clip meaning.
         raw_grads = grads
+        if proxy_metrics:
+            down = grads.stacked_blocks.stacked.mlp.expert_mlp.w_down
+            metrics["mdp/grad_down"] = jnp.sqrt(jnp.square(down.astype(jnp.float32)).sum(axis=(1, 2, 3)))
         if max_grad_norm is None:
             metrics[GRAD_NORM_METRIC] = optax.global_norm(grads)
         else:
@@ -1609,6 +1616,89 @@ def _final_checkpoint_committed(checkpointer: Checkpointer, step: int) -> bool:
     return bool(broadcast_one_to_all(jnp.array(committed, dtype=jnp.bool_)))
 
 
+@functools.lru_cache(maxsize=1)
+def _proxy_documents(root: str) -> np.ndarray:
+    """Take the first 64 eligible excerpts per domain in the original order."""
+    rows = []
+    for domain in ("c4_en", "dolma_100_programing_languages"):
+        cache = TreeCache.load(
+            f"{root}/paloma/{domain}-llama3/2026.06.28/validation", exemplar={"input_ids": np.array([1], dtype=np.int32)}
+        )
+        data = []
+        for start in range(0, len(cache), 256):
+            for row in cache.get_batch_sync(slice(start, min(len(cache), start + 256))):
+                ids = row["input_ids"]
+                if len(ids) >= 1024:
+                    data.append(ids[:1024])
+                if len(data) == 64:
+                    break
+            if len(data) == 64:
+                break
+        if len(data) != 64:
+            raise ValueError(f"Not enough validation documents for {domain}")
+        rows.extend(data)
+    return np.asarray(rows, np.int32)
+
+
+@eqx.filter_jit
+def _proxy_score(model, tokens, keep):
+    """Apply a dynamic routed mask to the evaluation copy only."""
+    projection = model.stacked_blocks.stacked.mlp.w_latent_up
+    masked = projection * keep.astype(projection.dtype)[:, None, None]
+    model = eqx.tree_at(lambda m: m.stacked_blocks.stacked.mlp.w_latent_up, model, masked)
+    loss = model.next_token_loss(tokens, loss_weight=None, reduction="none", logsumexp_weight=None)
+    return jax.sharding.reshard(loss[:, :-1].mean(axis=1), P())
+
+
+@eqx.filter_jit
+def _proxy_norms(mlp):
+    gain = mlp.latent_norm.weight.astype(jnp.float32)
+    bank = mlp.expert_mlp
+    gate = jnp.square(bank.w_gate.astype(jnp.float32)).sum(axis=-2)
+    up = jnp.square(bank.w_up.astype(jnp.float32)).sum(axis=-2)
+    down = jnp.square(bank.w_down.astype(jnp.float32)).sum(axis=-1)
+    return {
+        "gain": jnp.sqrt(jnp.square(gain).mean(axis=1)),
+        "below03": (gate + up + down < 0.09).sum(axis=(1, 2)),
+        "strict": (jnp.maximum(jnp.maximum(gate, up), down) < 0.0001).sum(axis=(1, 2)),
+    }
+
+
+def _proxy_evaluate(params, mesh, mp, metrics, root: str, run_id: str, step: int):
+    """Save paired losses and per-layer statistics in place of a checkpoint."""
+    depth = params.config.num_layers
+    spans = [(0, n) for n in range(depth + 1)] + [(i, i + 3) for i in range(1, depth - 2)] + [(depth - 6, depth)]
+    stats = _proxy_norms(params.stacked_blocks.stacked.mlp)
+    stats["drops"] = metrics[MOE_DROPPED_ASSIGNMENTS_METRIC]
+    stats["counts"] = metrics["train/router/routing_counts_per_layer"]
+    stats["grad_down"] = metrics["mdp/grad_down"]
+    stats["routed_rms"] = metrics["mdp/routed_rms"]
+    record = {k: np.asarray(v).tolist() for k, v in stats.items()}
+    eval_mesh = expert_collapsed_eval_mesh(mesh)
+    with set_mesh(eval_mesh):
+        source = _move_tree_to_eval_mesh(params, mesh)
+        model = _to_dropless_local(mp.cast_to_compute(source))
+        spec = NamedSharding(eval_mesh, P(_BATCH_AXES, None))
+        batches = [
+            jax.make_array_from_callback(block.shape, spec, lambda idx, block=block: block[idx])
+            for block in _proxy_documents(root).reshape(-1, 16, 1024)
+        ]
+        losses = {}
+        for start, end in spans:
+            layers = np.arange(depth)
+            keep = (layers < start) | (layers >= end)
+            mask = jax.make_array_from_callback(
+                (depth,), NamedSharding(eval_mesh, P()), lambda idx, keep=keep: keep[idx]
+            )
+            values = [_proxy_score(model, tokens, mask) for tokens in batches]
+            losses[f"{start}:{end}"] = np.concatenate([np.asarray(v) for v in values]).tolist()
+    if jax.process_index() == 0:
+        result = json.dumps(dict(run=run_id, step=step, stats=record, losses=losses), allow_nan=False)
+        target = StoragePath(f"{root}/users/marin/grug/{run_id}/dev/ablation-{step}.json")
+        target.write_text(result)
+        logger.info("MDP probe step=%d intact=%.6f", step, np.mean(losses["0:0"]))
+
+
 def _run_grug_local(config: GrugRunConfig) -> None:
     """Entry point for the grug template training loop."""
     if config.model.moe_implementation == RAGGED_MOE_IMPLEMENTATION:
@@ -1648,6 +1738,7 @@ def _run_grug_local(config: GrugRunConfig) -> None:
         balance_rows=config.trainer.balance_attention_rows,
         router_bias_mode=config.trainer.router_bias_mode,
         special_tokens=config.trainer.special_tokens,
+        proxy_metrics=config.proxy_root is not None,
     )
 
     data_key, model_key = jax.random.split(jax.random.PRNGKey(trainer.seed), 2)
@@ -1952,6 +2043,8 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                     if watch_stats is not None:
                         levanter.tracker.log(watch_stats, step=step)
 
+                if config.proxy_root is not None and current_step in (512, 1536, 3072, stop_step):
+                    _proxy_evaluate(state.params, mesh, trainer.mp, metrics, config.proxy_root, run_id, current_step)
                 preempted = preemption.should_stop(current_step)
                 checkpoint_start = time.perf_counter()
                 if checkpointer is not None and not preempted:

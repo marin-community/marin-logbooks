@@ -442,3 +442,16 @@ Port the ragged transport and tests from Marin [#13408](https://github.com/marin
 # Set transport to fixed, pooled, rounds or shadow. Variant is base or bias.
 bash "$book/fast.sh" "$name" 0 4096 1 host 3 "$variant" 128 "$port" --submit "$transport"
 ```
+
+### 2026-12-21 — Pooled dispatch was fastest among dropless options
+
+The [benchmark revision](https://github.com/marin-community/marin-logbooks/commit/3534906a2a70e9e07c3a1d71b1fa0640586cc7d8) ran as `mdp-b-{pooled,rounds,shadow}-{base,bias}-1221` and `mdp-b-fixed-base-1221`. On steps 33–128 the original capped baseline took a median 155 ms and pooled ragged took 183 ms, with rank-zero allocator peaks of 7.21 and 7.03 GiB. The pooled half-bias run took 190 ms. Both pooled trials had zero drops. Overflow rounds with or without shadow experts took about 240–250 ms over the first warm measurements. The short trials do not establish how skewed loads will become later.
+
+Use pooled ragged dispatch for eight treatments and finite-capacity ragged dispatch for paired baseline and half-bias controls. The finite setting at 1.15 also changes receiver chunking. This comparison measures the dispatch policy as a whole. Keep 5,120 steps at the prior 1× rates and data order for seeds 0 and 1. The arms are base, local16, gain, bias, wide, adamh, adamh16 and ns10. The combined adamh16 arm changes the routed direction and restricts layer-zero attention for the first 256 updates.
+
+Evaluate at 512, 1,536, 3,072 and 5,120 from live parameters before releasing them. Use the first 64 eligible Paloma excerpts of each domain (first 32 match earlier evaluations). Record per-document loss on intact, cumulative, sliding three-layer and last-six masks. Record gain and joint norm counts on the training parameter copy at compute precision and activation RMS, gradients, load and drops on the preceding minibatch. The 0.3 counts can differ slightly from earlier FP32 master measurements. Use local dropless evaluation for every arm. Retain only JSON summaries under each run's dev directory and no checkpoints. Verify the entire path first with two short runs.
+
+```bash
+# Smoke runs use 16 steps and variants adamh16 (pooled) and bias (capped).
+bash "$book/fast.sh" "$name" "$seed" 4096 1 host 3 "$variant" 5120 "$port" --submit "$transport"
+```

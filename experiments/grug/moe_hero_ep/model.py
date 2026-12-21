@@ -382,6 +382,7 @@ class GrugModelConfig:
     overflow_rounds: OverflowRounds | None = dataclasses.field(default=None, metadata={"fingerprint_omit_value": None})
     """Carry assignments above ragged receiver capacity in additional rounds."""
     report_capacity_overflow: bool = False
+    proxy_activations: bool = False
     remat_mode: RematMode = "recompute_all"
     """Per-block gradient checkpointing. "recompute_all" reruns the whole block in
     backward (lowest memory); "save_moe" keeps the tagged MoE dispatch tensors so
@@ -1321,6 +1322,8 @@ class MoEMLP(eqx.Module):
                 out_sharding=_token_spec(),
             )
 
+        if self.cfg.proxy_activations:
+            router_stats["routed_rms"] = jnp.sqrt(jnp.mean(jnp.square(routed_flat.astype(jnp.float32))))
         return _unflatten_tokens(routed_flat, x), router_stats
 
 
@@ -1622,6 +1625,8 @@ class Transformer(eqx.Module):
         }
         if shallow is not None:
             router_metrics["shallow"] = shallow
+        if "routed_rms" in stacked_router_stats:
+            router_metrics["routed_rms"] = stacked_router_stats["routed_rms"]
         if "overflow_rounds" in stacked_router_stats:
             router_metrics["overflow_rounds_per_layer"] = stacked_router_stats["overflow_rounds"]
         hidden = self.final_gated_norm(self.final_norm(hidden))
@@ -1707,6 +1712,8 @@ class Transformer(eqx.Module):
             loss = loss + jnp.where(completed_steps < self.config.shallow_loss_steps, 0.1 * aux, 0.0)
         if return_router_metrics:
             summarized_metrics = _summarize_router_metrics(router_metrics)
+            if "routed_rms" in router_metrics:
+                summarized_metrics["mdp/routed_rms"] = router_metrics["routed_rms"]
             summarized_metrics["train/cross_entropy_loss"] = cross_entropy_loss
             num_moe_layers = router_metrics["router_z_loss_per_layer"].shape[0]
             summarized_metrics["train/router/z_loss_logging_only"] = (

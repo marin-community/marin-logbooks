@@ -83,6 +83,7 @@ def build(
         model = replace(
             c.model,
             num_layers=depth,
+            proxy_activations=transport != "original",
             latent_dim=512 if variant == "wide" else latent,
             sliding_window=min(window, length),
             max_seq_len=length,
@@ -166,6 +167,7 @@ def build(
             data=sample_data(c.data, recipe),
             processes_per_task=4,
             stop_after_steps=steps,
+            proxy_root=os.environ["MARIN_PREFIX"] if transport != "original" else None,
             eval=None,
             max_retries_failure=1,
             max_task_failures=1,
