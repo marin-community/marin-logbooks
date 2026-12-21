@@ -455,3 +455,30 @@ Evaluate at 512, 1,536, 3,072 and 5,120 from live parameters before releasing th
 # Smoke runs use 16 steps and variants adamh16 (pooled) and bias (capped).
 bash "$book/fast.sh" "$name" "$seed" 4096 1 host 3 "$variant" 5120 "$port" --submit "$transport"
 ```
+
+### 2026-12-21 — Snowball and Mochiko rely on the first routed layer
+
+[Download the companion figures](snowball-mochiko-prefix-loss.html) and open the file locally. The CSV control exports the 1,014 estimates for combined, web and code data. The figures use the original 64 Paloma documents and score 1,023 targets per excerpt with dropless BF16 computation. Every checkpoint crossed a mean penalty of +0.01 nats/token at N = 1. For comparison the original 5,120-step two-seed MuonH proxy reached it at N = 11.
+
+| Checkpoint | Layers | Intact | Δ at 1 | Δ at 3 | Δ at full depth |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Snowball base, step 42,150 | 26 | 1.7644 | 0.0235 | 0.2341 | 3.2135 |
+| Snowball thinking SFT | 26 | 1.8021 | 0.0197 | 0.1789 | 3.0564 |
+| Snowball agentic SFT | 26 | 1.8195 | 0.0226 | 0.1862 | 2.9791 |
+| Snowball Datakit SFT | 26 | 1.6803 | 0.0489 | 0.6247 | 3.1250 |
+| Mochiko d512, 4K | 6 | 2.6324 | 0.1534 | 1.2031 | 1.5760 |
+| Mochiko d768, 4K | 8 | 2.3527 | 0.2646 | 1.1709 | 1.6936 |
+| Mochiko d1024, 4K | 12 | 2.1472 | 0.1035 | 0.5488 | 1.6326 |
+| Mochiko d1536, 4K | 16 | 1.9628 | 0.0318 | 0.2159 | 1.4170 |
+
+At 26 layers Snowball is a counterexample to the idea that deep MoEs universally have a flat early curve. The layer-zero penalty falls between the 4K and 16K stages for each Mochiko width. The 4K values peak at d768. These models vary in width, training budget, data and architecture. This comparison cannot isolate any one factor or establish an optimal curve. Future controls should hold width and token budget fixed when varying depth. The stage labels refer to training context. Every evaluation here uses 1,024 tokens.
+
+**Reproduction.** The five batch jobs used [Marin revision 6ff93627710](https://github.com/marin-community/marin/tree/6ff93627710d989d02c6f39d5717564158edf46f) with the [standalone evaluator and checkpoint manifest](comparison/eval_prefix.py). Use that revision with the companion directory from this logbook and access to the regional checkpoint and Paloma caches. The evaluator mutes the routed latent expansion in Mochiko and the routed expert down projections in Snowball. Each prefix keeps attention, shared experts and residuals. The four single-GB200 jobs were named `sm-prefix-mochiko-{d512,d768,d1024,d1536}-1221`. The four-GB200 job was `sm-prefix-snowball-1221`. We excluded Mochiko d2048 and Snowball exports outside the region. The report includes all 24 evaluated checkpoints. Recomputing means and paired document errors from 21,632 scores reproduced the displayed data.
+
+```bash
+# Set src to the companion directory. Append --submit to run after checking capacity.
+bash "$src/submit.sh" "$job" 1 mochiko-d512
+bash "$src/submit.sh" "$snowball_job" 4 snowball-all
+# Repeat for the three other widths and capture all five worker logs locally.
+uv run python "$src/build_report.py" logs/*.log --captions-json "$src/captions.json" --out-dir out
+```

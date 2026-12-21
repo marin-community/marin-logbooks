@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snowball &amp; Mochiko · Loss by number of muted routed layers</title>
+<style>
+:root{color-scheme:light;--ink:#162d40;--muted:#536979;--teal:#006f67;--slate:#677594;--border:#d6e0e2;--paper:#f4f6f5;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}*{box-sizing:border-box}body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}a{color:var(--teal);text-underline-offset:3px}main,header,.inner,footer{max-width:1152px;margin:auto;padding:0 30px}header{padding-top:28px}.eyebrow,small,.tag{font:600 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:1.2px}.eyebrow{display:flex;justify-content:space-between;gap:14px;align-items:center;color:var(--teal)}.mark{display:flex;gap:10px;align-items:center}.bars{display:flex;gap:3px;align-items:flex-end}.bars i{display:block;width:4px;height:10px;background:currentColor}.bars i:nth-child(2){height:15px}.bars i:last-child{height:20px}h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(30px,4vw,46px);letter-spacing:-1.5px;line-height:1.13;margin:22px 0 12px}header p{max-width:860px;color:var(--muted);font-size:16px}.lead{display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:18px 22px;margin:22px 0;border-radius:10px;background:#e1efeb;border-left:4px solid var(--teal)}.lead p{font-size:14px;max-width:none;color:#244b4c}.lead b{color:#004e4b}button,select,input{font:inherit;accent-color:var(--teal)}button,select{color:var(--ink);background:white;cursor:pointer;border:1px solid #cbd7da;border-radius:7px;min-height:35px;padding:5px 11px;font-size:13px;font-weight:550}button:hover,select:hover{border-color:var(--teal)}nav{display:flex;gap:4px;flex-wrap:wrap;margin:17px 0 14px}nav button{background:none;border-color:transparent;padding:8px 12px;font-size:14px;color:#536675}nav button[aria-pressed=true]{background:var(--ink);color:white}.toolbar{background:#fff;position:sticky;top:0;z-index:3;border-block:1px solid var(--border);box-shadow:0 4px 8px #0b2e3a04}.inner{display:flex;align-items:center;gap:16px;padding-block:12px}.ctrl{display:flex;align-items:center;gap:7px;color:var(--muted);font-weight:550;font-size:13px}.nctrl{flex:1;display:flex;align-items:center;gap:12px;min-width:175px}.nctrl input{width:100%;min-width:50px;cursor:pointer}.nctrl output{font:700 14px var(--mono);min-width:64px;background:#e2f1ed;color:var(--teal);text-align:center;padding:7px;border-radius:5px;white-space:nowrap}.inner button{background:#eff4f4;border-color:transparent}.section{margin:26px 0 18px}.section h2{font-size:24px;line-height:1.25;letter-spacing:-.45px;margin-bottom:6px}.section p,.note,footer{color:var(--muted);font-size:14px}.card,details{border:1px solid var(--border);border-radius:12px;background:white;margin:0 0 18px;overflow:hidden}summary{cursor:pointer;font-size:14px;font-weight:600;padding:14px 20px}details p{margin:0 20px 14px;font-size:14px;color:var(--muted)}.table{overflow:auto;margin:0 16px 16px}table{font:13px/1.45 var(--mono);border-collapse:collapse;width:100%;white-space:nowrap}th,td{padding:8px 10px;text-align:right;border-bottom:1px solid #e8eeee}th{color:var(--muted);background:#f5f8f8;font-family:system-ui;font-size:12px}td:first-child,th:first-child{text-align:left;font:500 13px system-ui}td a{font-weight:600}.card{padding:21px 24px;scroll-margin-top:90px;--accent:#00746d}.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.title{display:flex;gap:12px;align-items:baseline}.tag{color:var(--accent);font-size:12px}h3{font-size:21px;letter-spacing:-.45px;line-height:1.22}.meta{font-size:12px;color:var(--muted);white-space:nowrap}figcaption{color:#455d6c;max-width:950px;margin:8px 0 15px;font-size:14px}.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:13px;margin:10px 0 14px}.legend span{display:flex;align-items:center;gap:7px;font-weight:600}.sample{width:24px;border-top:3px solid var(--accent);height:0}.sample.ref{border-top:2.5px dashed var(--slate)}.charts{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:26px}.charthead{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted);font-size:12px;line-height:1.4}.charthead b{color:var(--ink);font-size:13px}.plot{width:100%;height:245px;position:relative}.plot svg{width:100%;height:100%;display:block;touch-action:pan-y;cursor:crosshair;user-select:none;overflow:visible}.plot text{fill:#536575;font-family:var(--mono);font-size:11px}.plot .tick{stroke:#dfe6e7;stroke-width:1}.plot .zero{stroke:#91a6a8;stroke-width:1}.plot .guide{stroke:#879ca1;stroke-width:1;stroke-dasharray:3 3}.xlab{font-size:12px;text-align:center;color:var(--muted);margin:-2px 0 12px}.read{background:#f3f7f7;padding:10px 14px;border-radius:7px;display:flex;flex-wrap:wrap;gap:7px 23px;align-items:baseline;font:12px/1.6 var(--mono)}.read b{color:var(--accent);font-size:14px}.read em{font:13px system-ui;color:var(--muted);margin-right:4px}.read span{white-space:nowrap}.read .gap{color:#485f70}.source{padding-top:10px;color:var(--muted);overflow-wrap:anywhere;font:11px/1.6 var(--mono)}.source summary{font:12px system-ui;padding:0}.source div{margin-top:6px}.card details{background:none;border:none;margin:0;border-radius:0}.note{margin:18px 0 32px}footer{padding-bottom:44px}footer p{margin-top:8px}a:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible,svg:focus-visible{outline:3px solid #e08d45;outline-offset:3px}
+@media(max-width:940px){.inner{flex-wrap:wrap;gap:8px}.ctrl{font-size:12px}.charts{gap:12px}.card{padding:18px}}@media(max-width:770px){main,header,.inner,footer{padding-inline:16px}.lead,.charts{grid-template-columns:1fr}.plot{height:220px}.top{flex-direction:column;gap:5px}}@media print{body{background:white}nav,.toolbar,.source,details{display:none}.card{break-inside:avoid}header,main,footer{padding:0}.charts{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+<div class="eyebrow"><span class="mark"><span class="bars"><i></i><i></i><i></i></span>Marin &nbsp;/&nbsp; Snowball &amp; Mochiko prefix study</span><span>Logbook 165 companion &nbsp;·&nbsp; 21 Dec 2026</span></div>
+<h1>Loss as we mute the first N routed layers</h1>
+<p>Across all 24 checkpoints, muting just the first routed output increases average loss by more than 0.01 nats/token. At N = 3 we mute routed outputs in layers 0, 1 and 2. Attention, shared experts and residual paths stay active.</p>
+<div class="lead">__LEAD_CARDS__</div>
+<nav id="nav" aria-label="Model families and rungs"></nav>
+</header>
+<div class="toolbar"><div class="inner">
+<label class="ctrl"><span>Data</span><select aria-label="Data" id="domain"><option>Web + code</option><option>Web only</option><option>Code only</option></select></label>
+<label class="ctrl"><span>Zoom</span><select id="limit" aria-label="Early layers shown"><option value="3">N = 0–3</option><option value="6" selected>N = 0–6</option><option value="12">N = 0–12</option></select></label>
+<label class="nctrl"><output id="now" for="slider">N = 3</output><input type="range" min="0" max="26" value="3" step="1" id="slider" aria-label="Number of routed layers muted"></label>
+<button id="download" title="All checkpoint means by N and domain">↓ Export CSV</button>
+</div></div>
+<main id="main"></main>
+<footer>
+<details open><summary>Methodology, sources &amp; limitations</summary>
+<p>Each evaluation uses the same 64 Paloma validation excerpts as the <a href="https://github.com/marin-community/marin-logbooks/issues/165">Mochi proxy study</a>. We take the first 32 documents with at least 1,024 tokens from each of C4 English and Dolma programming languages. Loss is the mean of 1,023 next-token negative log probabilities per document in nats/token. Lower is better.</p>
+<p>Each point uses a fresh dropless BF16 forward pass. We set the routed output projection to zero in layers 0 through N−1. For Mochiko this is <code>w_latent_up</code> after combining the routed experts. For Snowball it is the routed experts’ <code>w_down</code>. We recompute downstream states. The change from N to N + 1 is conditional on the first N outputs already being absent.</p>
+<p>Each chart has its own vertical scale. The close-up shows the change from the same checkpoint at N = 0. Bars span ±1.96 standard errors of the paired document differences for the solid line. They describe variation across the selected documents at fixed weights. Captions describe the combined web and code view.</p>
+<p>We measured five stages for each of four Mochiko widths and four available Snowball exports. We omitted Mochiko d2048 and out-of-region Snowball checkpoints. Training stage labels indicate training context length. All evaluations use 1,024 tokens. These models differ in architecture, training history and size, so the comparisons cannot isolate the effect of depth or determine long-context or tool-use performance.</p>
+</details>
+<p>__FOOTER_STATS__</p>
+</footer>
+<script id="data" type="application/json">__DATA_JSON__</script>
+<script>
+'use strict';
+const {runs,groups} = JSON.parse(document.querySelector('#data').textContent);
+const $=id=>document.getElementById(id);
+const colors=['#00746c','#2267a9','#855590','#b15628','#2f6f44','#7c5295'];
+let g=0,n=3,graphs=[],cards=[],timer;
+const dash='—';
+const fixed=(x,p=5)=>Number.isFinite(x)?x.toFixed(p).replace('-','−'):dash;
+const delta=(x,p=5)=>Number.isFinite(x)?(x>0?'+':'')+fixed(x,p):dash;
+function sourceLink(r){
+ return r.run+' · <a href="https://filer.marina.oa.dev/#'+encodeURIComponent(r.uri)+'">Filer (Marina login)</a><br><code>'+r.uri+'</code>';
+}
+function selectRun(i){
+ if(i==null)return null;
+ const r=runs[i];
+ const [y,err]=r.data[$('domain').selectedIndex];
+ const d=y.map(v=>v-y[0]);
+ return {y,d,err,meta:r};
+}
+function ticks(lo,hi){
+ const raw=(hi-lo)/4.65||0.0001;
+ const power=10**Math.floor(Math.log10(raw));
+ const step=[1,1.5,2,2.5,3,4,5,6,8,10].find(r=>r*power>=raw)*power;
+ const a=Math.floor(lo/step+1e-9),b=Math.ceil(hi/step-1e-9);
+ const digits=Math.max(0,Math.min(8,Math.ceil(-Math.log10(step))+((Math.abs(step*10**Math.ceil(-Math.log10(step))%1)>1e-6)?1:0)));
+ return {min:a*step,max:Math.max(a+1,b)*step,digits,grid:Array.from({length:Math.max(2,b-a+1)},(_,i)=>(a+i)*step)};
+}
+function draw({el,series,isDelta,max,title}){
+ const w=el.clientWidth,h=el.clientHeight;if(w<10)return;
+ const vals=series.map(s=>(isDelta?s.r.d:s.r.y).slice(0,max+1));
+ const all=vals.flat();
+ if(isDelta)vals[0].forEach((v,i)=>all.push(v-series[0].r.err[i],v+series[0].r.err[i]));
+ const limits=ticks(Math.min(...all),Math.max(...all));
+ const L=Math.max(42,...limits.grid.map(v=>fixed(v,limits.digits).length*6.7+13)),R=w-14,T=16,H=h-25;
+ const X=i=>L+(R-L)*i/max,Y=v=>H-(v-limits.min)/(limits.max-limits.min)*(H-T);
+ let html='';
+ for(const v of limits.grid){
+  const y=Y(v);
+  html+='<line x1="'+L+'" x2="'+R+'" y1="'+y+'" y2="'+y+'" class="'+(v===0?'zero':'tick')+'"/><text x="'+(L-9)+'" y="'+(y+4)+'" text-anchor="end">'+fixed(v,limits.digits)+'</text>';
+ }
+ const gap=max<=8?1:max<=16?(w>380?1:2):max<=26?(w>460?2:4):4;
+ for(let i=0;i<=max;i=(i===max?max+1:Math.min(i+gap,max)))html+='<text x="'+X(i)+'" y="'+(h-6)+'" text-anchor="middle">'+i+'</text>';
+ for(let j=series.length-1;j>=0;j--){
+  const c=series[j].color,v=vals[j];
+  if(!j&&isDelta){
+   v.forEach((a,i)=>{
+    const u=X(i),y1=Y(a+series[0].r.err[i]),y2=Y(a-series[0].r.err[i]);
+    html+='<path d="M'+u+' '+y1+'V'+y2+'M'+(u-3)+' '+y1+'h6M'+(u-3)+' '+y2+'h6" fill="none" stroke="'+c+'" stroke-opacity=".52" stroke-width="1.4"/>';
+   });
+  }
+  html+='<polyline points="'+v.map((z,i)=>X(i)+','+Y(z)).join(' ')+'" fill="none" stroke="'+c+'" stroke-width="'+(j?2.2:2.7)+'" stroke-linejoin="round" stroke-linecap="round" '+(j?'stroke-dasharray="6 5"':'')+'/>';
+  if(!j)v.forEach((z,i)=>html+='<circle cx="'+X(i)+'" cy="'+Y(z)+'" r="'+(max<=12?3:2.2)+'" fill="'+c+'"/>');
+ }
+ el.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" tabindex="0" role="img" aria-label="'+title+'"><g>'+html+'</g><g class="markN"></g></svg>';
+ const svg=el.firstChild,mark=svg.lastChild;
+ el.cursor=()=>{
+   let s='';
+   if(n<=max){
+    s='<line class="guide" x1="'+X(n)+'" x2="'+X(n)+'" y1="'+T+'" y2="'+H+'"/>';
+    for(let j=series.length-1;j>=0;j--)if(vals[j][n]!==undefined)
+     s+='<circle cx="'+X(n)+'" cy="'+Y(vals[j][n])+'" r="'+(j?5.5:4.8)+'" fill="'+series[j].color+'" stroke="white" stroke-width="1.8"/>';
+   }
+   mark.innerHTML=s;
+ };
+ function pick(e){const rect=svg.getBoundingClientRect();setN(Math.max(0,Math.min(max,Math.round(((e.clientX-rect.left)*w/rect.width-L)*max/(R-L)))))}
+ svg.onpointerdown=pick;
+ svg.onpointermove=e=>{if(e.pointerType==='mouse'||e.buttons===1)pick(e)};
+ svg.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setN(Math.max(0,Math.min(max,n+(e.key==='ArrowRight'?1:-1))))}};
+ el.cursor();
+}
+function setN(v){
+ n=v;$('slider').value=v;$('now').textContent='N = '+n;
+ for(const obj of graphs)if(obj.el.cursor)obj.el.cursor();
+ for(const {a,b,read} of cards){
+   const val=(name,num,kind='')=>'<span class="'+kind+'"><em>'+name+'</em>'+num+'</span>';
+   read.innerHTML='<b>N = '+n+'</b>'+val('Loss',fixed(a.y[n]))+val('Δ loss',delta(a.d[n]))+val('±',fixed(a.err[n]))+(b?val('Reference Δ',delta(b.d[n]),'gap')+val('Δ difference',delta(a.d[n]-b.d[n]),'gap'):'');
+ }
+}
+function render(){
+ graphs=[];cards=[];
+ const group=groups[g],accent=colors[g%colors.length];
+ $('nav').innerHTML=groups.map((t,i)=>'<button data-index="'+i+'" aria-pressed="'+(i===g)+'">'+t.tab+'</button>').join('');
+ $('nav').querySelectorAll('button').forEach(btn=>btn.onclick=()=>{g=+btn.dataset.index;location.hash=groups[g].id;render();window.scrollTo(0,0)});
+ const list=group.items.map(([i,ref,title,caption,reference])=>({a:selectRun(i),b:selectRun(ref),title,caption,reference:reference||'Baseline'}));
+ const maxDepth=Math.max(...list.map(t=>t.a.meta.depth));
+ $('slider').max=maxDepth;
+ n=Math.min(n,maxDepth);
+ const cols=[1,2,3,6,12].filter(v=>v<maxDepth);
+ const summary=list.map(({a,title},k)=>{
+  const first=a.d.findIndex(y=>y>=.01);
+  return '<tr><td><a href="#fig-'+group.id+'-'+k+'">'+title+'</a></td><td>'+a.meta.depth+'</td><td>'+fixed(a.y[0],4)+'</td>'+cols.map(c=>'<td>'+delta(a.d[c])+'</td>').join('')+'<td>'+delta(a.d[a.meta.depth])+'</td><td>'+(first<0?dash:first)+'</td></tr>';
+ }).join('');
+ $('main').innerHTML='<div class="section"><h2>'+group.title+'</h2><p>'+group.note+'</p></div><details open id="matrix"><summary>Compare '+list.length+' curves across prefix lengths</summary><p>Δ loss is the increase from each checkpoint’s intact loss (N = 0). Full Δ mutes all L routed layers. The last column gives the first N with Δ ≥ 0.01 nats/token.</p><div class="table"><table><thead><tr><th>Checkpoint</th><th>L</th><th>Intact</th>'+cols.map(c=>'<th>Δ '+c+'</th>').join('')+'<th>Full Δ</th><th>First ≥ 0.01</th></tr></thead><tbody>'+summary+'</tbody></table></div></details>';
+ for(const [k,{a,b,title,caption,reference}] of list.entries()){
+  const card=document.createElement('figure');card.className='card';card.id='fig-'+group.id+'-'+k;
+  const col=k===0?'#006d67':accent;
+  card.style.setProperty('--accent',col);
+  const max=Math.max(a.meta.depth,b?.meta.depth||0),early=Math.min(max,+$('limit').value);
+  const series=[{r:a,color:col}];if(b)series.push({r:b,color:'#677594'});
+  const legend='<span><i class="sample"></i>'+title+'</span>'+(b?'<span><i class="sample ref"></i>'+reference+'</span>':'');
+  const chart=(name,unit)=>'<div><div class="charthead"><b>'+name+'</b><span>'+unit+'</span></div><div class="plot"></div><div class="xlab">N · routed layers muted from the start</div></div>';
+  const stepText=a.meta.step!=null?a.meta.step.toLocaleString('en-US')+' steps · ':'';
+  const metaText=stepText+a.meta.depth+'L · d='+a.meta.hidden_dim+' · '+a.meta.num_experts+'E top-'+a.meta.top_k+' · '+a.meta.num_shared+' shared';
+  card.innerHTML='<div class="top"><div class="title"><span class="tag">'+String(k+1).padStart(2,'0')+'</span><h3>'+title+'</h3></div><span class="meta">'+metaText+'</span></div><figcaption>'+caption+'</figcaption><div class="legend">'+legend+'</div><div class="charts">'+chart('Held-out loss','nats / token')+chart('Change from intact','Δ nats / token')+'</div><div class="read"></div><details class="source"><summary>Checkpoint provenance</summary><div>'+sourceLink(a.meta)+(b?'<br>Reference · '+sourceLink(b.meta):'')+'</div></details>';
+  $('main').appendChild(card);
+  cards.push({a,b,read:card.querySelector('.read')});
+  card.querySelectorAll('.plot').forEach((el,i)=>graphs.push({el,series,isDelta:!!i,max:i?early:max,title:title+' · '+(i?'change from intact':'held-out loss')+' vs N'}));
+ }
+ $('main').insertAdjacentHTML('beforeend','<p class="note">Select a point, drag the slider, or focus a plot and use the arrow keys. Vertical bars span ±1.96 paired document standard errors for the solid curve. A dash means the checkpoint has fewer than N layers.</p>');
+ graphs.forEach(draw);setN(n);
+}
+function hashChange(){
+ const index=groups.findIndex(x=>location.hash==='#'+x.id||location.hash.startsWith('#fig-'+x.id+'-'));
+ if(index>=0&&index!==g){g=index;render()}
+}
+$('domain').onchange=$('limit').onchange=render;
+$('slider').oninput=e=>setN(+e.target.value);
+$('download').onclick=()=>{
+ const rows=['run,family,variant,stage,step,depth,hidden_dim,latent_dim,num_experts,top_k,num_shared,domain,n,loss_nats_per_token,delta_loss,delta_1.96se'];
+ for(const r of runs)r.data.forEach(([a,b],j)=>a.forEach((v,i)=>rows.push([r.run,r.family,r.variant,r.stage,r.step??'',r.depth,r.hidden_dim,r.latent_dim??'',r.num_experts,r.top_k,r.num_shared,['both','web','code'][j],i,v,(v-a[0]).toFixed(8),b[i]].join(','))));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')+'\n'],{type:'text/csv'}));a.download='snowball-mochiko-prefix-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+window.addEventListener('hashchange',hashChange);
+window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>graphs.forEach(draw),100)});
+window.addEventListener('beforeprint',()=>graphs.forEach(draw));
+window.addEventListener('afterprint',()=>graphs.forEach(draw));
+g=Math.max(0,groups.findIndex(t=>location.hash==='#'+t.id||location.hash.startsWith('#fig-'+t.id+'-')));render();
+</script></body></html>
