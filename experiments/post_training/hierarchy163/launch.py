@@ -10,27 +10,55 @@ import yaml
 from marin.execution.build_context import resolve_version
 from marin.execution.lazy import OUT, ArtifactStep, apply
 from marin.rl.cli import rl_build_options
-from marin.rl.skyrl import ArtifactDataSource, SkyRLSpec, SkyRLTopology
+from marin.rl.skyrl import ArtifactDataSource, ArtifactHfModel, SkyRLGenerationPlan, SkyRLSpec, SkyRLTopology
 from skyrlrecipe import RecipePatch, SkyRLRecipe, sections
 
+from experiments.models import ModelConfig, download_model
 from experiments.post_training.hierarchy163.data import N_CASES, build_data
 from experiments.post_training.rl_compose import _training_config, run_step, selection_artifact
-from experiments.post_training.rl_presets import NO_DRAFT
+from experiments.post_training.rl_presets import NO_DRAFT, Generation, Preset
 from experiments.post_training.snowball_rl import EVALUATIONS, SNOWBALL
 
 EVAL_ROWS = N_CASES * 6
+QWEN_ID = "Qwen/Qwen3.6-35B-A3B"
+QWEN_REVISION = "995ad96eacd98c81ed38be0c5b274b04031597b0"
+
+
+def qwen_evaluation() -> Preset:
+    """Reuse the generation-only evaluation with the pinned Qwen chat model and tokenizer."""
+    preset = SNOWBALL.by_name["eval-short"]
+    model = ArtifactHfModel(
+        step=download_model(ModelConfig(QWEN_ID, QWEN_REVISION)),
+        tokenizer_uri=QWEN_ID,
+        tokenizer_revision=QWEN_REVISION,
+        relative_path="",
+    )
+    plan = SkyRLGenerationPlan(
+        gpus_per_node=8,
+        num_inference_engines=4,
+        inference_engine_tensor_parallel_size=2,
+        inference_engine_pipeline_parallel_size=1,
+        inference_engine_data_parallel_size=1,
+        inference_engine_expert_parallel_size=1,
+        n_samples_per_prompt=1,
+    )
+    layout = replace(preset.recipe.layout, workload=Generation(plan))
+    config = preset.recipe.config.merge(
+        RecipePatch(generator=sections.Generator(chat_template_kwargs={"enable_thinking": True}, max_num_seqs=128))
+    )
+    return replace(preset, model=model, default_draft=None, recipe=replace(preset.recipe, layout=layout, config=config))
 
 
 @click.command()
-@click.option("--arm", required=True, type=click.Choice(list("ABCDEF")))
+@click.option("--arm", required=True, type=click.Choice(list("ABCDEFQ")))
 @click.option("--smoke", is_flag=True)
 @rl_build_options
 def main(arm: str, smoke: bool) -> ArtifactStep:
     """Use the published Snowball layouts with an arm-specific training file and fixed validation."""
-    baseline = arm == "A"
+    baseline = arm in ("A", "Q")
     if smoke and baseline:
         raise click.UsageError("The smoke test needs a training arm")
-    preset = SNOWBALL.by_name["eval-short" if baseline else "data-medium"]
+    preset = qwen_evaluation() if arm == "Q" else SNOWBALL.by_name["eval-short" if baseline else "data-medium"]
     if smoke:
         preset = preset.with_updates(2)
     layout = preset.recipe.layout
@@ -38,16 +66,17 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
     plan = workload.plan
     name = f"checkpoints/ih163/{arm.lower()}" + ("-smoke" if smoke else "")
     version = resolve_version(name, None)
-    data = apply(f"datasets/ih163/{arm.lower()}", build_data, version=version, arm=arm, output=OUT)
+    data_arm = "F" if arm == "Q" else arm
+    data = apply(f"datasets/ih163/{data_arm.lower()}", build_data, version=version, arm=data_arm, output=OUT)
     primary = replace(EVALUATIONS["eval_lite"], name="hierarchy", file="validation")
     reference = EVALUATIONS["eval_lite_100"]
     profiles = {reference.name: reference.profile.replace(schedule=workload.additional_schedule)}
     panel = selection_artifact(preset.held_out_tasks)
     additional = [(reference.name, (ArtifactDataSource(panel, relative_path=f"{reference.file}.parquet"),))]
-    if arm == "F":
+    if data_arm == "F":
         profiles["order"] = primary.profile.replace(schedule=workload.additional_schedule)
         additional.append(("order", (ArtifactDataSource(data, relative_path="order.parquet"),)))
-    if baseline:
+    if arm == "A":
         screen = EVALUATIONS["screen_256x4"]
         profiles["screen"] = screen.profile.replace(schedule=workload.additional_schedule)
         additional.append(("screen", (ArtifactDataSource(data, relative_path="screen.parquet"),)))

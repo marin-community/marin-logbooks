@@ -437,6 +437,18 @@ Before submission, round-trip all three local files through Parquet and TaskSpec
 
 Use a fresh Snowball initializer and the same native reporting and no-export policy. Only proceed to one fresh 25-update run after the two-update smoke completes with finite metrics, complete panels and verified grades. Use version 2026.12.21.1 for both distinct artifact names.
 
+### 2026-12-21 06:07 UTC - F smoke and a Qwen reference
+
+[F source](https://github.com/marin-community/marin-logbooks/tree/7cf043f61c062a1c8063ea0c765ac3f98b61afb6/experiments/post_training/hierarchy163) launched the smoke with the original Snowball checkpoint. Iris coordinator `checkpoints-ih163-f-smoke-2026.12.21.1-coordinator-8a86abdf` submitted child `checkpoints-ih163-f-smoke-2026.12.21.1-a8b6cc78e6c8`. All five tasks are running.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm F --smoke --version 2026.12.21.1 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+Select [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B/tree/995ad96eacd98c81ed38be0c5b274b04031597b0) as an external reference. Its 3B active parameters are close to Snowball’s 2B, while total parameters differ (35B versus 67B). This comparison spans different architectures, tokenizers and training histories. Use the revision in [Marin’s serving config](https://github.com/marin-community/marin/blob/deb02da31f1625165bf160892848fe69402c4fdb/experiments/evaluation/serve/models/Qwen/Qwen3.6-35B-A3B.yaml) and enable its native thinking mode. Local rendering preserved the roles and text of all 1,088 synthetic prompts and opened the thinking block.
+
+Use the generation entrypoint on one eight-H100 node with four tensor-parallel pairs. The dry run selected no training data, no draft and no checkpoint export. Use F’s validation and order files, the same EvalLite selection, one greedy answer per task and the original 8,192-token generation cap. The different tokenizers mean this cap need not represent equal amounts of text.
+
 ## Final decision
 
 Pending F and the Qwen comparison.
