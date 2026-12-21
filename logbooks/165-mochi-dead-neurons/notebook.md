@@ -646,3 +646,11 @@ bash logbooks/165-mochi-dead-neurons/fast.sh mda-denseearly-s0-1221c 0 4096 1 de
 [Download the offline architecture explorer](mochi-architecture.html) and open the saved file in a browser. The Full and Proxy tabs use the 48-layer training recipe and the unmodified 24-layer pooled control respectively. The masking interventions above are separate runs.
 
 At step 1,536, both seeds without the early shared branch were worse on intact held-out loss by 0.0108 nats/token. The early routed removal penalty rose from 0.00035 to 0.00250, with a layer-zero fraction below 0.3 of 6.81% versus 4.23% in the baseline. The penalty for removing the remaining shared path in sharedonly was 0.01274. The apparent benefit of reallocating parameters at step 512 had disappeared by step 1,536. Treat these as intermediate observations. See [paired measurements](architecture.md).
+
+### 2026-12-21 — Compare the three model families on the same excerpts
+
+[Download the combined prefix report](prefix-loss.html) and open it locally. Compare pairs the two-seed 5,120-step dropless baseline with Snowball base step 42,150 and the four Mochiko 4K base checkpoints. Each uses the first 32 eligible examples per domain. The proxy crosses +0.01 nats/token at N = 8. All five other base models cross at N = 1. With only layers 0–2 muted, the proxy penalty is 0.00143 and Snowball’s is 0.23409.
+
+The Snowball exports all have 26 layers, a local window of 2,048 and full causal attention at zero-based layers 3, 7, 11, 15, 19, 23 and 25. See the [layer mask](https://github.com/marin-community/marin/blob/6ff93627710d989d02c6f39d5717564158edf46f/lib/levanter/src/levanter/models/snowball.py#L864-L868). Both masks span the full 1,024-token examples. The positional encoding still differs. These measurements cannot isolate how longer attention range affects routing.
+
+All source measurements in both reports are unchanged. The family tabs provide the original 12 groups, all 168 evaluated model states, paired errors and a single CSV. The combined comparison excludes the separate architecture interventions. Verified all groups, the shared 64-excerpt and full 128-excerpt options, keyboard selection and 17,832 CSV rows in offline Chromium on desktop and mobile.
