@@ -759,6 +759,31 @@ Through update 14, all losses and gradients were finite. The trainer consumed 1,
 
 Use `hierarchy163.audit --step 13 "$T_EXPORTS"`. For each control, compare the vectors from `hierarchy163.report.paired` on the control’s final primary rows and T’s update 13 primary rows. Resample whole records 5,000 times with seed 163. Once the final rows are available, run `hierarchy163.report --step 13 "$B_EXPORTS" "$T_EXPORTS"` and repeat with C.
 
+### 2026-12-21 11:59 UTC - T completed training and family progress check
+
+**Skip a separate progress-weighted allocation run.** Three families cleared the late allocation and mixed-group thresholds. Formatting conflicts, inline revisions and later updates each improved. No family met all three criteria for a plateau. Competing goals remained near 1% correct, but only 5.3% of their late groups had mixed rewards and they received just 3.4% of late samples. G10 already tests whether assigning those prompts a fixed 10% share helps. Persistent rules remain uncertain.
+
+T completed 25 finite updates with 128 groups of four answers per update. Mean training reward rose from 52.15% on updates 1–5 to 69.14% on updates 21–25 as the mix changed. Of 3,200 consumed groups, 1,369 passed all four, 1,119 were mixed and 712 failed all four. The 12,800 answers included 108 length stops and 9,362,143 response tokens, about 45% more tokens than F. The final evaluations started at 11:58 UTC.
+
+The training archive has 3,456 complete generated groups including prefetch. Compare policy steps 1–8 with 18–25, resampling whole prompt IDs as in the F analysis. The late share uses 1,107 generated groups. These estimates describe training, including repeated prompts. They cannot establish held-out transfer or which family caused a change.
+
+| Family | Consumed groups | Early pass | Late pass | Change in points [95% interval] | Late mixed | Late share |
+|---|---:|---:|---:|---:|---:|---:|
+| Aligned | 172 | 95.8% | 97.4% | +1.5 [−1.5, 4.7] | 10.5% | 5.1% |
+| Format conflict | 272 | 20.8% | 31.6% | +10.8 [2.1, 19.7] | 56.6% | 10.2% |
+| Two choices | 419 | 74.8% | 85.4% | +10.6 [4.0, 17.3] | 28.9% | 13.5% |
+| Competing goals | 118 | 1.3% | 1.3% | 0.0 [−2.8, 2.6] | 5.3% | 3.4% |
+| Persistent rule | 217 | 13.7% | 21.1% | +7.4 [−2.2, 17.1] | 28.2% | 6.4% |
+| Plain | 334 | 89.9% | 94.7% | +4.8 [0.7, 8.8] | 16.0% | 8.5% |
+| Quote first | 499 | 60.2% | 93.4% | +33.2 [27.8, 38.5] | 19.0% | 10.9% |
+| Quote last | 499 | 53.3% | 91.5% | +38.2 [32.9, 43.9] | 23.5% | 14.6% |
+| Inline revision | 413 | 39.1% | 62.3% | +23.1 [14.6, 31.4] | 49.7% | 15.8% |
+| Later update | 257 | 38.7% | 61.2% | +22.5 [10.5, 34.1] | 45.7% | 11.5% |
+
+The apparent two-choice plateau disappeared. Once all asynchronous groups arrived, steps 6–10 had 67 groups, 73.1% correct and 41.8% mixed. Those values supersede the provisional 74.2% and 39.1% above. Across five consecutive five-step windows, conflicting two-choice accuracy rose from 42.9% to 46.0%, 51.3%, 64.5% and 78.4%. Aligned accuracy stayed above 96%. In the eight-step windows, conflicts gained 27.5 points [17.5, 37.8]. A sampler using only early slopes might have cut tasks that improved later.
+
+Reproduce with `uv run --no-sync python -m experiments.post_training.hierarchy163.progress "$T_EXPORTS"`. For the two-choice split, partition `family_groups` observations by `(int(obs.task_id.split("-")[1]) // len(RULES)) % 2`, where 1 indicates a conflict. Apply `summarize_progress` to each partition. Sum the per-step `curriculum/<family>/groups` metrics for consumed counts.
+
 ## Final decision
 
 Pending the family sampler and four fixed mixtures.
