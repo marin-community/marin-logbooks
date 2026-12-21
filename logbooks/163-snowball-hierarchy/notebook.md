@@ -141,6 +141,22 @@ env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync p
 
 Iris coordinator `checkpoints-ih163-b-2026.12.20.3-coordinator-d9fa73f4` submitted child `checkpoints-ih163-b-2026.12.20.3-ae85b7c2d0d2` on cw-rno2a.
 
+### 2026-12-21 00:20 UTC - Ordinary instruction rewards approach saturation
+
+Attempt `ae85b7c2d0d2` completed 25 optimizer steps at 00:19:47 UTC. The planned update and finite loss and gradient checks passed. The trainer consumed 12,800 answers and 1,496,541 response tokens, with six length stops. Held-out evaluation is pending.
+
+| Steps | Mean training reward | All pass | Mixed | All fail |
+|---|---:|---:|---:|---:|
+| 1–5 | 94.96% | 550 | 87 | 3 |
+| 6–10 | 97.54% | 594 | 45 | 1 |
+| 11–15 | 98.67% | 614 | 26 | 0 |
+| 16–20 | 98.48% | 610 | 29 | 1 |
+| 21–25 | 98.98% | 619 | 21 | 0 |
+
+For each five-step window, 640 prompt groups contributed four answers each. Average `loss/avg_final_rewards` over the five equal-sized steps. Count mixed groups by summing 128 times `reward/informative_group_fraction` per step. Count all-fail groups by summing 128 times one minus `reward/avg_pass_at_4` per step. The rest passed all four samples. Verifier coverage was complete.
+
+Only 208 of 3,200 groups (6.5%) gave different rewards within a group. That fraction fell from 13.6% to 3.3% across the first and last windows. A higher training reward on this control may reflect better label formatting alone. Compare the same breakdown across arms alongside held-out pair scores.
+
 ## Final decision
 
 Pending the H100 comparison.
