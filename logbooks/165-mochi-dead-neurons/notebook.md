@@ -171,3 +171,23 @@ bash "$book/probe.sh" "$a-act" activity "$a:24:1536,1792" "$b:24:1536,1792"
 The measured runs were `mf-fast{0,1}-1221`. Comparisons used `mf-{4k14a,4k14b,4k16b,4k14ns10,4k16ns10}-1221`. The 1.4× runs saved at 512, 1,664 and 1,984, adding 1,665 in the five-iteration arms. The 1.6× comparisons saved at 512, 1,536 and 2,048, adding 1,537 in the second five-iteration seed. Probes were `mf-count-{a..e}-1221`, `mf-fn-{a..d}-1221`, `mf-dyn-{a,b}-1221`, `mf-replay-b-1221` and `mf-act-b-1221`. The extra diagnostics took roughly one to two minutes each on CPU or one GB200, sometimes longer while waiting for a checkpoint.
 
 **Next decision.** Compare early gain constraints and shorter local attention windows separately. Require a contribution increase and evaluate paired loss at equal compute. For revival, first test whether donor and clone diverge on a longer continuation. No production changes follow from this screen.
+
+### 2026-12-21 — How much does the 0.3 cutoff matter?
+
+The fraction depends strongly on the cutoff. Layer 0 still has more small neurons than layer 12 at every measured cutoff in both fast runs. We use 0.3 to compare with the original Mochi analysis. A neuron below that cutoff may still activate.
+
+At step 1,536, sum the [dynamics probe](dynamics.py) counts in bins ending at or below each cutoff and divide by 98,304 neurons per layer. These are percentages from the full FP32 weights for `mf-fast{0,1}-1221` in `mf-dyn-{a,b}-1221`. The joint norm combines the gate, up and down vectors.
+
+| Joint norm below | Seed 0 L0 | Seed 0 L12 | Seed 1 L0 | Seed 1 L12 |
+| --- | ---: | ---: | ---: | ---: |
+| 0.03 | 5.71% | 2.51% | 6.46% | 2.78% |
+| 0.1 | 11.20% | 3.88% | 8.27% | 4.35% |
+| 0.2 | 20.89% | 4.80% | 11.57% | 5.49% |
+| 0.3 | 30.26% | 5.70% | 17.42% | 6.65% |
+| 0.5 | 46.50% | 11.01% | 35.81% | 12.76% |
+
+At step 1,792, the [activation probe](activity.py) for `mf-act-b-1221` gives a separate check. It uses BF16 weights in layer 0 and excludes experts with fewer than 32 assignments per domain. Across the two seeds and two domains, 20–32% of eligible neurons fell below 0.1, 35–44% below 0.2 and 45–50% below 0.3. Compute each percentage within a seed and domain, excluding the overlapping strict row.
+
+How often did activation RMS fall below 5% of the median for neurons with joint norm at least 0.5? Using the probe’s `below5pct_large` column weighted by bin counts, the answer was over 99.9% below 0.1, 94–95% in [0.1, 0.2), 48–62% in [0.2, 0.3) and 5–15% in [0.3, 0.5). These are relative activations on the sampled documents. They cannot establish permanent inactivity.
+
+For the next comparisons, report several cutoffs and track persistence under the strict criterion. The primary measure of branch reliance remains the [paired loss change](paired.md) from muting all routed output in a layer. It uses no neuron cutoff.
