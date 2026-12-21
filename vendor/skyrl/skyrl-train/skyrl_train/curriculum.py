@@ -20,7 +20,7 @@ The module splits sampling mechanics from weighting policy:
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Callable, Dict, List
 
@@ -40,6 +40,8 @@ class SamplingKind(StrEnum):
     DOMAIN_WEIGHTED = "domain-weighted"
     NAIVE = "naive"
     THOMPSON = "thompson"
+    PROGRESS = "progress"
+    PROGRESS_PER_TOKEN = "progress-per-token"
     LEARNABILITY = "learnability"
     GRADE_UNIFORM = "grade-uniform"
     GRADE_ADAPTIVE = "grade-adaptive"
@@ -66,6 +68,9 @@ class CurriculumConfig:
     """Weight-policy parameters, mirroring the ``data.sampling`` config subtree."""
 
     kind: SamplingKind
+    progress_block_steps: int = 5
+    progress_base_mass: float = 0.5
+    progress_base_weights: Mapping[str, float] = field(default_factory=dict)
     decay: float = 0.95
     epsilon: float = 0.05
     reversion_mass: float = 0.0
@@ -87,6 +92,9 @@ class CurriculumConfig:
     def from_dict_config(cls, cfg: DictConfig, *, group_size: int) -> "CurriculumConfig":
         return cls(
             kind=SamplingKind(cfg.kind),
+            progress_block_steps=cfg.progress_block_steps,
+            progress_base_mass=cfg.progress_base_mass,
+            progress_base_weights=dict(cfg.progress_base_weights),
             decay=cfg.decay,
             epsilon=cfg.epsilon,
             reversion_mass=cfg.reversion_mass,
@@ -120,7 +128,7 @@ def dataset_bins(dataset: PromptDataset, kind: SamplingKind) -> DatasetBins:
     rows = dataset.dataframe.with_format(None)
     if EXTRA_INFO_KEY in rows.column_names:
         assignments = rows[EXTRA_INFO_KEY]
-    elif kind in (SamplingKind.THOMPSON, SamplingKind.GRADE_UNIFORM) and FAMILY_COLUMN in rows.column_names:
+    elif kind in (SamplingKind.THOMPSON, SamplingKind.GRADE_UNIFORM, SamplingKind.PROGRESS, SamplingKind.PROGRESS_PER_TOKEN) and FAMILY_COLUMN in rows.column_names:
         assignments = [{DATA_SOURCE_KEY: family, GRADE_KEY: 0} for family in rows[FAMILY_COLUMN]]
     else:
         raise ValueError(f"Curriculum sampling requires an `{EXTRA_INFO_KEY}` column in the training dataset")
@@ -162,6 +170,7 @@ class GroupOutcome:
     size: int
     solved: int
     informative: bool
+    generated_tokens: int
 
 
 class BinStats:
@@ -186,6 +195,8 @@ class BinStats:
         self.solved = np.zeros(num_bins)
         self.samples = np.zeros(num_bins)
         self.step_groups = np.zeros(num_bins)
+        self.step_successes = np.zeros(num_bins)
+        self.step_tokens = np.zeros(num_bins)
 
     def apply_step(self, outcomes: List[GroupOutcome]) -> None:
         num_bins = len(self.bins.names)
@@ -193,7 +204,11 @@ class BinStats:
         step_total = np.zeros(num_bins)
         step_solved = np.zeros(num_bins)
         step_samples = np.zeros(num_bins)
+        self.step_successes.fill(0)
+        self.step_tokens.fill(0)
         for outcome in outcomes:
+            self.step_successes[outcome.bin_index] += outcome.solved / outcome.size
+            self.step_tokens[outcome.bin_index] += outcome.generated_tokens
             step_total[outcome.bin_index] += 1
             step_informative[outcome.bin_index] += outcome.informative
             step_samples[outcome.bin_index] += outcome.size
@@ -342,6 +357,95 @@ class WeightPolicy:
             raise ValueError(f"Unexpected policy state for {type(self).__name__}: {sorted(state_dict)}")
 
 
+def sample_progress(groups: np.ndarray, successes: np.ndarray, exposure: float, rng: np.random.Generator) -> float:
+    """Draw a pass-rate gain over one reference block from a grid of logistic learning curves.
+
+    Each prompt contributes one fractional Bernoulli observation, keeping four correlated
+    completions together. Center exposure at the end of the history. Intercept and slope
+    have independent normal priors with standard deviations 3 and 1 in logit units.
+    """
+    if groups.sum() == 0:
+        return 0.0
+    x = (np.cumsum(groups) - groups / 2 - groups.sum()) / exposure
+    intercept = np.linspace(-9, 9, 91)[:, None]
+    slope = np.linspace(-4, 4, 81)[None, :]
+    log_prob = -0.5 * ((intercept / 3) ** 2 + slope**2)
+    for position, count, passed in zip(x, groups, successes, strict=True):
+        logits = intercept + slope * position
+        log_prob += passed * logits - count * np.logaddexp(0, logits)
+    mass = np.exp(log_prob - log_prob.max()).ravel()
+    i, j = np.unravel_index(rng.choice(mass.size, p=mass / mass.sum()), log_prob.shape)
+    start = intercept[i, 0]
+    end = start + slope[0, j]
+    return float(1 / (1 + np.exp(-end)) - 1 / (1 + np.exp(-start)))
+
+
+class ProgressPolicy(WeightPolicy):
+    """Hold a mixture for a block and use two recent blocks to forecast progress."""
+
+    def __init__(self, config: CurriculumConfig, bins: DatasetBins):
+        self.names = bins.names
+        self.block = config.progress_block_steps
+        self.base_mass = config.progress_base_mass
+        self.per_token = config.kind is SamplingKind.PROGRESS_PER_TOKEN
+        if self.block < 1 or not 0 < self.base_mass < 1:
+            raise ValueError("Progress sampling needs positive block steps and a base mass strictly between 0 and 1")
+        mixture = config.progress_base_weights
+        if mixture and set(mixture) != set(self.names):
+            raise ValueError(f"Expected progress weights for {self.names}, got {sorted(mixture)}")
+        self.base = np.array([mixture.get(name, 1.0) for name in self.names], dtype=float)
+        if not np.all(np.isfinite(self.base) & (self.base > 0)):
+            raise ValueError("Progress weights must be finite and positive")
+        self.base /= self.base.sum()
+        self.current = self.base.copy()
+        self.gain = np.zeros_like(self.base)
+        self.cost = np.zeros_like(self.base)
+        self.history = np.zeros((2 * self.block, len(self.names), 3))
+        self.steps = 0
+
+    def observe_step(self, stats: BinStats) -> None:
+        self.history = np.roll(self.history, -1, axis=0)
+        self.history[-1] = np.stack((stats.step_groups, stats.step_successes, stats.step_tokens), axis=1)
+        self.steps += 1
+
+    def weights(self, stats: BinStats, rng: np.random.Generator) -> np.ndarray:
+        if self.steps < len(self.history) or self.steps % self.block:
+            return self.current
+        groups, successes, tokens = self.history.transpose(2, 1, 0)
+        counts = groups.sum(axis=1)
+        if not counts.sum():
+            return self.current
+        # Compare families over the same number of draws, regardless of their past allocation.
+        exposure = counts.mean() / 2
+        self.gain = np.array([sample_progress(n, s, exposure, rng) for n, s in zip(groups, successes, strict=True)])
+        self.cost = tokens.sum(axis=1) / np.maximum(counts, 1)
+        score = self.gain.clip(min=0)
+        if self.per_token:
+            if np.any((counts > 0) & (self.cost <= 0)):
+                raise ValueError("Missing generated token counts for progress sampling")
+            score /= np.maximum(self.cost, 1)
+        adaptive = score / score.sum() if score.sum() else self.base
+        self.current = self.base_mass * self.base + (1 - self.base_mass) * adaptive
+        return self.current
+
+    def metrics(self) -> Dict[str, float]:
+        out = {}
+        for i, name in enumerate(self.names):
+            out[f"curriculum/{name}/sampled_gain"] = float(self.gain[i])
+            out[f"curriculum/{name}/tokens_per_group"] = float(self.cost[i])
+        return out
+
+    def state_dict(self) -> Dict[str, Any]:
+        return dict(steps=self.steps, history=self.history, current=self.current, gain=self.gain, cost=self.cost)
+
+    def load_state_dict(self, state_dict: Mapping[str, Any]) -> None:
+        self.steps = state_dict["steps"]
+        self.history = state_dict["history"].copy()
+        self.current = state_dict["current"].copy()
+        self.gain = state_dict["gain"].copy()
+        self.cost = state_dict["cost"].copy()
+
+
 class RowProportional(WeightPolicy):
     """Uniform over rows: each bin weighted by its row count (the naive arm)."""
 
@@ -455,6 +559,8 @@ def build_policy(config: CurriculumConfig, bins: DatasetBins) -> WeightPolicy:
     """Normalize the config subtree into a policy instance (the only kind switch)."""
     num_bins = len(bins.names)
     match config.kind:
+        case SamplingKind.PROGRESS | SamplingKind.PROGRESS_PER_TOKEN:
+            return ProgressPolicy(config, bins)
         case SamplingKind.NAIVE:
             return RowProportional()
         case SamplingKind.GRADE_UNIFORM:
@@ -528,6 +634,7 @@ class CurriculumOrder:
                 row=int(group.uid),
                 bin_index=int(self.bins.row_to_bin[int(group.uid)]),
                 size=len(group.rewards),
+                generated_tokens=group.generated_tokens,
                 solved=sum(reward > 0 for reward in group.rewards),
                 informative=any(reward != group.rewards[0] for reward in group.rewards),
             )

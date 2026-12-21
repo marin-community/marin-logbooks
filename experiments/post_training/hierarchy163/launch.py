@@ -19,6 +19,19 @@ from experiments.post_training.rl_compose import _training_config, run_step, sel
 from experiments.post_training.rl_presets import NO_DRAFT, Generation, Preset
 from experiments.post_training.snowball_rl import EVALUATIONS, SNOWBALL
 
+PROGRESS_SAMPLERS = {"L": "progress", "LC": "progress-per-token", "LA": "progress-per-token"}
+ANCHORED_MIX = {
+    "aligned": 0.65,
+    "conflict": 0.10,
+    "goal": 0.10,
+    "two_choice": 0.03,
+    "after": 0.02,
+    "before": 0.02,
+    "persistent": 0.02,
+    "plain": 0.02,
+    "revision": 0.02,
+    "update": 0.02,
+}
 POOL_VERSION = "2026.12.21.4"
 EVAL_ROWS = N_CASES * 6
 QWEN_ID = "Qwen/Qwen3.6-35B-A3B"
@@ -58,7 +71,7 @@ def qwen_evaluation() -> Preset:
 
 
 @click.command()
-@click.option("--arm", required=True, type=click.Choice([*"ABCDEFQTU", *SWEEP]))
+@click.option("--arm", required=True, type=click.Choice([*"ABCDEFQTU", *SWEEP, *PROGRESS_SAMPLERS]))
 @click.option("--smoke", is_flag=True)
 @rl_build_options
 def main(arm: str, smoke: bool) -> ArtifactStep:
@@ -74,8 +87,9 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
     plan = workload.plan
     name = f"checkpoints/ih163/{arm.lower()}" + ("-smoke" if smoke else "")
     version = resolve_version(name, None)
-    data_arm = {"Q": "F", "U": "T"}.get(arm, arm)
-    data_version = POOL_VERSION if arm == "U" else version
+    reuse_pool = arm == "U" or arm in PROGRESS_SAMPLERS
+    data_arm = "T" if reuse_pool else {"Q": "F"}.get(arm, arm)
+    data_version = POOL_VERSION if reuse_pool else version
     data = apply(f"datasets/ih163/{data_arm.lower()}", build_data, version=data_version, arm=data_arm, output=OUT)
     primary = replace(EVALUATIONS["eval_lite"], name="hierarchy", file="validation")
     if data_arm in SWEEP or data_arm == "T":
@@ -92,7 +106,15 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
         profiles["screen"] = screen.profile.replace(schedule=workload.additional_schedule)
         additional.append(("screen", (ArtifactDataSource(data, relative_path="screen.parquet"),)))
     config = _training_config(preset, (), preset.model, NO_DRAFT)
-    if data_arm == "T":
+    if arm in PROGRESS_SAMPLERS:
+        sampling = sections.Sampling(
+            kind=PROGRESS_SAMPLERS[arm],
+            progress_block_steps=1 if smoke else 5,
+            progress_base_weights=ANCHORED_MIX if arm == "LA" else {},
+            progress_base_mass=0.8 if arm == "LA" else 0.5,
+        )
+        config = config.merge(RecipePatch(data=sections.Data(sampling=sampling)))
+    elif data_arm == "T":
         kind = "grade-uniform" if arm == "U" else "thompson"
         config = config.merge(
             RecipePatch(data=sections.Data(sampling=sections.Sampling(kind=kind, epsilon=0.2, decay=0.95)))

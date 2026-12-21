@@ -197,8 +197,7 @@ def test_training_context_checks_family_pools_on_prepared_rows(tmp_path, monkeyp
         TrainingContext.from_config(config, dataset, workers=None)
 
 
-@pytest.mark.parametrize("kind", ["thompson", "grade-uniform"])
-def test_sampling_uses_canonical_families_after_prompt_filtering(tmp_path, kind):
+def _family_dataset(tmp_path, kind):
     config = get_default_config()
     config.data.sampling.kind = kind
     config.trainer.train_batch_size = 2
@@ -223,13 +222,57 @@ def test_sampling_uses_canonical_families_after_prompt_filtering(tmp_path, kind)
     }
     pq.write_table(pa.table(columns), path)
     data = SourceTaskDataset([str(path)], _StubTokenizer(), 100, environment_configs=configs, num_workers=1)
+    return config, data
+
+
+@pytest.mark.parametrize("kind", ["thompson", "grade-uniform"])
+def test_sampling_uses_canonical_families_after_prompt_filtering(tmp_path, kind):
+    config, data = _family_dataset(tmp_path, kind)
     order = prompt_order_from_config(config, data)
-    metrics = order.observe([JudgedGroup(data.uid(0), (1.0, 0.0)), JudgedGroup(data.uid(1), (1.0, 1.0))])
+    metrics = order.observe([JudgedGroup(data.uid(0), (1.0, 0.0), 12), JudgedGroup(data.uid(1), (1.0, 1.0), 20)])
     assert metrics["curriculum/mixed/informative_frac"] == 1
     assert metrics["curriculum/solved/informative_frac"] == 0
     assert "curriculum/truncated/weight" not in metrics
     if kind == "grade-uniform":
         assert metrics["curriculum/mixed/weight"] == metrics["curriculum/solved/weight"] == 0.5
+
+
+@pytest.mark.parametrize("kind", ["progress", "progress-per-token"])
+def test_progress_revisits_a_late_learner_and_restores_mid_block(tmp_path, kind):
+    config, data = _family_dataset(tmp_path, kind)
+    config.data.sampling.seed = 163
+    order = prompt_order_from_config(config, data)
+    for step in range(15):
+        # First family has no successes for ten steps. The second always has mixed rewards.
+        rewards = (0.0,) * 4 if step < 10 else (1.0,) * 4
+        groups = [JudgedGroup(data.uid(0), rewards, 400), JudgedGroup(data.uid(1), (0.0, 1.0, 0.0, 1.0), 800)]
+        metrics = order.observe(groups)
+        if step < 9:
+            assert metrics["curriculum/mixed/weight"] == 0.5
+        if step == 9:
+            previous = metrics["curriculum/mixed/weight"]
+            assert previous >= 0.25
+        if 10 <= step < 14:
+            assert metrics["curriculum/mixed/weight"] == previous
+        if step == 12:
+            restored = prompt_order_from_config(config, data)
+            restored.load_state_dict(order.state_dict())
+        if step >= 13:
+            assert restored.observe(groups) == metrics
+    assert metrics["curriculum/mixed/weight"] > 0.5
+    assert metrics["curriculum/mixed/tokens_per_group"] == 400
+    assert [order.next_index() for _ in range(12)] == [restored.next_index() for _ in range(12)]
+
+
+def test_progress_per_token_prefers_the_cheaper_of_two_improving_families(tmp_path):
+    config, data = _family_dataset(tmp_path, "progress-per-token")
+    config.data.sampling.seed = 163
+    order = prompt_order_from_config(config, data)
+    for step in range(10):
+        rewards = (0.0,) * 4 if step < 5 else (1.0,) * 4
+        groups = [JudgedGroup(data.uid(0), rewards, 400), JudgedGroup(data.uid(1), rewards, 4000)]
+        metrics = order.observe(groups)
+    assert metrics["curriculum/mixed/weight"] > 0.6
 
 
 def _selection_tokenizer(*, split_punctuation=False, prefix=""):

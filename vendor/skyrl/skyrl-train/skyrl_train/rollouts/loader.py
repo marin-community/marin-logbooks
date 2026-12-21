@@ -51,6 +51,7 @@ class JudgedGroup:
 
     uid: str
     rewards: tuple[float, ...]
+    generated_tokens: int
 
 
 class PromptOrder(Protocol):

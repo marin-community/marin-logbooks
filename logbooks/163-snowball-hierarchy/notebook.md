@@ -1030,6 +1030,28 @@ Test whether giving a family time to improve beats allocating by mixed rewards. 
 
 After P25 and U, verify a two-update smoke through the curriculum loader. Then run at most three 25-update variants in sequence. L estimates improvement per prompt, LC accounts for response token costs and LA also shifts the starting mix toward compatible formatting. Stop at the first full progress run that beats B, T and U on all-five count while clearing the original screen against B. That requires at least 64 pairs, 96 plain, 124 quoted, 126 valid corrections and 61 EvalLite successes. If none qualifies, report the failures and stop. The screen is exploratory because the same panels have informed earlier choices. Inspect both lookup orders and paired uncertainty before recommending any recipe.
 
+### 2026-12-21 19:15 UTC · Learning progress preflight
+
+All three variants draw from T's 14,746 rows and ten families. Keep the same model, 128 groups of four, training recipe, evaluations and 40 H100s. U holds each family at 10%. L, LC and LA hold their starting distribution for ten updates. At updates 10, 15 and 20, fit a logistic curve to each family's last ten updates using cumulative family prompt count as exposure. Hold the new probabilities for five updates. Record another draw after step 25 for diagnostics. In the two-update L smoke, use one-step blocks so the last update exercises the estimator. No training in that smoke uses the resulting draw.
+
+Each prompt contributes its fraction of correct completions as one observation. The intercept at the end of the window and slope per 64 prompts have zero-centered normal priors with standard deviations 3 and 1 in logit units. Draw jointly on a 91 × 81 grid spanning ±9 and ±4. Forecast the change in pass probability over 64 more prompts, allocate the adaptive share in proportion to positive draws, and revert to the base if all draws are nonpositive. Report sampled gains, generated tokens per group, subsequent weights and realized group counts. The guaranteed share applies to probabilities. Realized counts fluctuate and rollouts can already be in flight.
+
+| Arm | Base distribution | Protected fraction | Adaptive score |
+| --- | --- | ---: | --- |
+| L | Uniform | 50% | Forecast gain |
+| LC | Uniform | 50% | Gain divided by generated tokens per group |
+| LA | 65% aligned, 10% conflict, 10% goal, 3% two-choice, 2% each of the six F families | 80% | Same as LC |
+
+The slope measures association with exposure. Other families can teach the skill. LC uses generated tokens as a proxy for cost and LA changes both the starting distribution and the protected share. With one seed and three decisions per run, this is a short screening experiment.
+
+**Preflight.** 32 dataset tests and four recipe tests passed, including restoration mid-block and cost sensitivity. The native Iris configuration loader accepted U, L smoke, L, LC and LA. Dry-run YAML matched T or T smoke outside sampling and names. All rows survived Snowball tokenization. A local simulation at seed 163 used distinct rows per batch and synthetic feedback. Nine families always passed two of four at 800 generated tokens per group. Goal passed zero, then one, then two of four after steps 10 and 15 at 400 tokens. Its probability after update 15 was 10.0% in U, 29.6% in L, 32.8% in LC and 19.2% in LA. A separate check with an immediate jump from zero to perfect in L and LC gave little forecast gain once the family saturated. These checks measure allocation behavior only.
+
+Use version `2026.12.21.6` for each distinct progress arm. Repeat the dry run after U passes verification.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm L --smoke --version 2026.12.21.6 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison'
+```
+
 ## Final decision
 
 Pending P25, U and the learning progress experiments.

@@ -156,6 +156,7 @@ TYPES = MappingProxyType(
         "data.sampling.kind": _literal(SamplingKind) + " | None",
         "data.sampling.weighting": _literal(WeightingKind),
         "data.sampling.domain_weights": "NumberMap",
+        "data.sampling.progress_base_weights": "NumberMap",
         "data.sampling.seed": "NonNegativeInt | None",
         "trainer.collective_phase_diagnostics": "bool | None",
         "generator.error_handling.passthrough_exceptions": "tuple[str, ...]",

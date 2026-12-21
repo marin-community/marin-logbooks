@@ -16,11 +16,27 @@ from .sampling import EvalSamplingParams
 
 class Sampling(Section):
     kind: (
-        Literal["domain-weighted", "naive", "thompson", "learnability", "grade-uniform", "grade-adaptive", "grade-prior"]
+        Literal[
+            "domain-weighted",
+            "naive",
+            "thompson",
+            "progress",
+            "progress-per-token",
+            "learnability",
+            "grade-uniform",
+            "grade-adaptive",
+            "grade-prior",
+        ]
         | None
     ) = field(None)
     """null = seeded passes (data.shuffle); domain-weighted|naive|thompson|learnability|grade-uniform|grade-
-    adaptive|grade-prior"""
+    adaptive|grade-prior|progress|progress-per-token"""
+    progress_block_steps: int = field(5)
+    "progress policies use two blocks of history and refresh once per block"
+    progress_base_mass: int | float = field(0.5)
+    "fraction reserved for the starting mixture after warmup"
+    progress_base_weights: NumberMap = field({})
+    "positive weights per family, empty for uniform"
     domain_weights: NumberMap = field({})
     "exact teacher-route mixture in every train_batch_size prompts drawn when kind=domain-weighted"
     decay: int | float = field(0.95)

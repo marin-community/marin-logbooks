@@ -1082,7 +1082,7 @@ class RolloutBuffer:
                 self._reject(stats, rollout, AdmissionRejection.DUPLICATE_UID, batch_id=batch_id)
             else:
                 stats.inspected += 1
-                stats.judged.append(JudgedGroup(verdict.uid, verdict.rewards.optimization))
+                stats.judged.append(JudgedGroup(verdict.uid, verdict.rewards.optimization, verdict.work.generated_token_count))
                 if self.config.dynamic_sampling is DynamicSamplingType.FILTER:
                     stats.observe_candidate(verdict.rewards)
                 if verdict.selection is not GroupSelectionResult.KEEP:
