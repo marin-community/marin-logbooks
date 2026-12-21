@@ -1,0 +1,22 @@
+benchmark,status,subset,n,sft,rl200,delta,lo,hi
+frontierscience-research,strict,all,60,5.0,8.3333,3.3333,-3.3333,10.0
+frontierscience-research,strict,flagged,3,0.0,0.0,0.0,0.0,0.0
+frontierscience-research,strict,mapped unflagged,55,5.4545,9.0909,3.6364,-3.6364,10.9091
+gpqa-diamond,strict,all,198,71.5488,83.5017,11.9529,8.2492,15.9933
+gpqa-diamond,strict,flagged,0,,,,,
+gpqa-diamond,strict,mapped unflagged,198,71.5488,83.5017,11.9529,8.2492,15.9933
+gpqa-diamond,strict,exclude known pretrain or SFT signals,195,71.1111,83.2479,12.1368,8.3761,16.0684
+gpqa-diamond,strict,mapped minus pretrain and SFT hits,195,71.1111,83.2479,12.1368,8.3761,16.0684
+ifbench,strict,all,300,47.3333,62.6667,15.3333,9.6667,21.3333
+ifbench,strict,flagged,123,53.6585,69.1057,15.4472,6.5041,24.3902
+ifbench,strict,mapped unflagged,143,39.8601,55.2448,15.3846,6.993,23.7762
+ifbench,strict,exclude known pretrain or SFT signals,171,44.4444,60.2339,15.7895,7.6023,23.9766
+ifbench,strict,mapped minus pretrain and SFT hits,137,41.6058,57.6642,16.0584,7.2993,24.8175
+imo-proofbench,strict,all,60,31.9048,34.1071,2.2024,-3.2143,7.7976
+imo-proofbench,strict,flagged,6,49.4048,64.2857,14.881,0.0,43.4524
+imo-proofbench,strict,mapped unflagged,52,29.1896,30.5632,1.3736,-4.0522,6.6621
+supergpqa-2500,strict,all,2500,47.68,56.72,9.04,7.44,10.6
+supergpqa-2500,strict,flagged,57,45.614,68.4211,22.807,10.5263,35.0877
+supergpqa-2500,strict,mapped unflagged,2431,47.8815,56.5611,8.6796,7.0753,10.2427
+supergpqa-2500,strict,exclude known pretrain or SFT signals,2437,47.6405,56.3808,8.7403,7.181,10.3406
+supergpqa-2500,strict,mapped minus pretrain and SFT hits,2425,47.7938,56.4948,8.701,7.0928,10.3093

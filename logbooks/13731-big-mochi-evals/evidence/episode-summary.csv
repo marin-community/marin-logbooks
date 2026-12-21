@@ -1,0 +1,9 @@
+model,benchmark,timeout,n,reward,pending,incomplete,flagged,submitted_marker,shell_timeout,shell_events,turns,tokens,last_size,max_size,median_longest,no_action
+granite-4.2-30b,swebench-multilingual,True,68,12.0,66,2,2,0,7,10,47.0,24837.0,54899.0,113985,5037.5,1
+granite-4.2-30b,swebench-multilingual,False,32,21.0,0,0,0,32,12,23,68.0,16677.5,47686.5,103619,2037.5,0
+granite-4.2-30b,swebench-pro-hard,True,5,0.0,5,0,1,0,2,10,96,123704,108567,121676,12913,4
+granite-4.2-30b,swebench-pro-hard,False,46,9.0,0,0,4,29,21,72,122.5,49784.0,116719.0,131052,5748.0,9
+qwen3.8-27b,swebench-multilingual,True,77,34.0,72,5,1,0,15,18,39,30774,66025,133390,6461,0
+qwen3.8-27b,swebench-multilingual,False,23,19.0,0,0,0,23,9,10,37,20988,42868,150782,2998,0
+qwen3.8-27b,swebench-pro-hard,True,4,2.0,3,1,0,0,3,10,128.5,101258.0,186527.5,205531,10006.5,1
+qwen3.8-27b,swebench-pro-hard,False,47,38.0,0,0,0,47,30,69,75,63493,120282,219855,8896,1

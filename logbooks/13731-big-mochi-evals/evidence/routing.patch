@@ -1,0 +1,1004 @@
+diff --git a/experiments/evaluation/launch.py b/experiments/evaluation/launch.py
+index 5f22ae5b04..175ed87ba6 100644
+--- a/experiments/evaluation/launch.py
++++ b/experiments/evaluation/launch.py
+@@ -427,8 +427,8 @@ def build_evaluation_batch(
+         model = pinned_model(model)
+     source_model_config = ModelConfigRef.model_validate(asdict(model))
+     accelerator = MARIN_EVAL_HARDWARE.select(model, spec.platform, spec.accelerator)
+-    if spec.instances > 1 and uses_native_vllm_group(accelerator.geometry):
+-        raise ValueError("a server spanning several Iris tasks requires one serving instance")
++    if spec.instances > 1 and (uses_native_vllm_group(accelerator.geometry) or model.serve.vllm_session_router):
++        raise ValueError("a multi-task or session-routed server requires one serving instance")
+     if spec.federated_cluster is not None:
+         if accelerator.platform is not Platform.GPU:
+             raise ValueError("--federated_cluster requires a GPU accelerator")
+diff --git a/experiments/evaluation/policy/tests/test_plan.py b/experiments/evaluation/policy/tests/test_plan.py
+index bf712f4747..0e377765a1 100644
+--- a/experiments/evaluation/policy/tests/test_plan.py
++++ b/experiments/evaluation/policy/tests/test_plan.py
+@@ -465,6 +465,17 @@ def test_inputs_digest_is_version_independent_and_tracks_build_and_checkpoint_ch
+     after = plan_for(ckpt, {"aime24"}, records_prefix=records, baseline=False)["aime24"].inputs_digest
+     assert before != after
+ 
++    # vllm_session_router=False must preserve historical digests (where the field was absent),
++    # while vllm_session_router=True must produce an isolated digest.
++    planned_unrouted = v1["aime24"]
++    historical_payload = planned_unrouted.model_ref.model_dump(mode="json")
++    assert "vllm_session_router" not in historical_payload["config"]["serve"]
++    historical_ref = type(planned_unrouted.model_ref).model_validate(historical_payload)
++    assert historical_ref == planned_unrouted.model_ref
++    routed = replace(qwen, serve=replace(qwen.serve, vllm_session_router=True))
++    planned_routed = plan_for(routed, {"aime24"}, records_prefix=records)["aime24"]
++    assert planned_routed.inputs_digest != planned_unrouted.inputs_digest
++
+ 
+ def test_plan_launch_skips_compliant_resumes_failed_and_blocks_invalid_until_rerun(qwen, tmp_path):
+     records = str(tmp_path / "records")
+diff --git a/experiments/evaluation/serve/models/README.md b/experiments/evaluation/serve/models/README.md
+index 4a2ef390dc..0191b48825 100644
+--- a/experiments/evaluation/serve/models/README.md
++++ b/experiments/evaluation/serve/models/README.md
+@@ -54,6 +54,7 @@ serve:                          # ServeConfig -> model-server behavior
+   vllm_version: null            # exact upstream version, e.g. "0.29.0"
+   vllm_nightly: null            # {commit, torch_backend, cuda_toolchain_version} for an unreleased vllm_version
+   vllm_plugin_requirements: []  # pinned packages installed with GPU vLLM in its isolated environment
++  vllm_session_router: false    # run vllm-router consistent-hash DP routing in front of vLLM
+   vllm_extra_args: ["--enable-prefix-caching"]   # escape hatch for flags without a typed field
+   chat_template: null           # jinja served in place of the tokenizer's own
+   auto_overrides: true          # derive remaining flags + clamp max_model_len from config.json
+diff --git a/experiments/evaluation/serve/models/open-athena/Marin-Snowball-67B-A2B-v0.1.yaml b/experiments/evaluation/serve/models/open-athena/Marin-Snowball-67B-A2B-v0.1.yaml
+index 2acbe7a816..ed16cb5cdc 100644
+--- a/experiments/evaluation/serve/models/open-athena/Marin-Snowball-67B-A2B-v0.1.yaml
++++ b/experiments/evaluation/serve/models/open-athena/Marin-Snowball-67B-A2B-v0.1.yaml
+@@ -23,6 +23,7 @@ serve:
+   max_num_seqs: 32
+   tool_call_parser: hermes
+   reasoning_parser: grug
++  vllm_session_router: true
+   auto_overrides: false
+   vllm_extra_args:
+   - --enable-expert-parallel
+diff --git a/experiments/evaluation/serve/models/open-athena/Mochi-SFT-step400407.yaml b/experiments/evaluation/serve/models/open-athena/Mochi-SFT-step400407.yaml
+index e9fdf7f8d8..7a8a402502 100644
+--- a/experiments/evaluation/serve/models/open-athena/Mochi-SFT-step400407.yaml
++++ b/experiments/evaluation/serve/models/open-athena/Mochi-SFT-step400407.yaml
+@@ -9,7 +9,8 @@
+ # data- and expert-parallel. Full decode CUDA graphs (FULL_AND_PIECEWISE, marin-community/vllm#130, in the
+ # 47a8e415bff1 pin) need vllm::grug_moe_short_conv in splitting_ops; without it the fork resolves cudagraph_mode to
+ # NONE. Check the resolved mode in the worker startup log. NCCL symmetric memory lowers single-request decode from
+-# about 20 to 18 ms/token. Prefix caching is left at vLLM's default (on) for multi-turn agents.
++# about 20 to 18 ms/token. Prefix caching is left at vLLM's default (on) for multi-turn agents, and
++# vllm_session_router keeps each rollout attempt on one DP rank across turns via X-Session-ID.
+ #
+ # The template sends Reasoning: /think or /nothink only when enable_thinking is set, so the server default turns
+ # thinking on and a benchmark's enable_thinking=false still selects /nothink, which Mochi honors. A reply with more
+@@ -41,6 +42,7 @@ serve:
+   tool_call_parser: hermes
+   reasoning_parser: grug
+   vllm_use_nccl_symm_mem: true
++  vllm_session_router: true
+   auto_overrides: false
+   vllm_extra_args:
+   - --enable-expert-parallel
+diff --git a/lib/evalrecords/src/evalrecords/records.py b/lib/evalrecords/src/evalrecords/records.py
+index cd5c02e755..38a8f9ae1f 100644
+--- a/lib/evalrecords/src/evalrecords/records.py
++++ b/lib/evalrecords/src/evalrecords/records.py
+@@ -216,6 +216,8 @@ class ModelServeConfig(BaseModel):
+     object_store_load_mode: str = "stream"
+     vllm_extra_args: tuple[str, ...]
+     speculative: SpeculativeServingRef | None = None
++    # Omitted when false so adding this setting leaves earlier records' config digests unchanged.
++    vllm_session_router: bool = Field(default=False, exclude_if=lambda value: not value)
+     chat_template: str | None
+     auto_overrides: bool
+ 
+diff --git a/lib/marin/src/marin/evaluation/model_config.py b/lib/marin/src/marin/evaluation/model_config.py
+index 231403fe89..03fc80d412 100644
+--- a/lib/marin/src/marin/evaluation/model_config.py
++++ b/lib/marin/src/marin/evaluation/model_config.py
+@@ -119,6 +119,7 @@ class ServeConfig:
+     object_store_load_mode: ObjectStoreLoadMode = ObjectStoreLoadMode.STREAM
+     vllm_extra_args: tuple[str, ...] = ()
+     speculative: SpeculativeServingConfig | None = None
++    vllm_session_router: bool = field(default=False, metadata={"fingerprint_omit_value": False})
+     chat_template: str | None = None
+     auto_overrides: bool = True
+ 
+@@ -174,6 +175,11 @@ class ServeConfig:
+                 raise ValueError("runai_streamer_concurrency must be positive")
+             if self.backend is not ServeBackend.VLLM:
+                 raise ValueError("runai_streamer_concurrency requires the vLLM backend")
++        if self.vllm_session_router:
++            if self.backend is not ServeBackend.VLLM:
++                raise ValueError("vllm_session_router requires the vLLM backend")
++            if self.instances > 1:
++                raise ValueError("vllm_session_router requires instances=1")
+ 
+ 
+ @dataclass(frozen=True)
+@@ -259,8 +265,8 @@ def serve_config_vllm_args(serve: ServeConfig, *, geometry: ServingGeometry | No
+     """Render a :class:`ServeConfig`'s typed serve knobs into ``vllm serve`` flags.
+ 
+     Explicit ``vllm_extra_args`` take precedence over derived flags. For a server spanning Iris
+-    tasks, the task group supplies the data-parallel size. The native server enables
+-    ``--trust-remote-code`` for every evaluated model.
++    tasks or using session routing with explicit geometry, the launcher supplies the data-parallel
++    size. The native server enables ``--trust-remote-code`` for every evaluated model.
+     """
+     explicit = tuple(serve.vllm_extra_args)
+     derived: list[str] = []
+@@ -269,7 +275,11 @@ def serve_config_vllm_args(serve: ServeConfig, *, geometry: ServingGeometry | No
+         if not has_vllm_option(explicit, option):
+             derived.extend((option, *values))
+ 
+-    if serve.data_parallel_size is not None and not uses_native_vllm_group(geometry):
++    if (
++        serve.data_parallel_size is not None
++        and not uses_native_vllm_group(geometry)
++        and not (serve.vllm_session_router and geometry is not None)
++    ):
+         add("--data-parallel-size", str(serve.data_parallel_size))
+     if serve.gpu_memory_utilization is not None:
+         add("--gpu-memory-utilization", str(serve.gpu_memory_utilization))
+diff --git a/lib/marin/src/marin/evaluation/serving_config.py b/lib/marin/src/marin/evaluation/serving_config.py
+index aa8b1a9941..88830be4be 100644
+--- a/lib/marin/src/marin/evaluation/serving_config.py
++++ b/lib/marin/src/marin/evaluation/serving_config.py
+@@ -34,9 +34,11 @@ from marin.inference.config import (
+     ServedModelConfig,
+     VllmEngineConfig,
+     VllmLauncherType,
++    VllmRouterConfig,
+     VllmSource,
+ )
+ from marin.inference.vllm_backend import vllm_launcher
++from marin.inference.vllm_router import VLLM_ROUTER_VERSION
+ from marin.inference.vllm_server import IsolatedCudaVllm, IsolatedTpuVllm, VllmType
+ 
+ logger = logging.getLogger(__name__)
+@@ -200,9 +202,8 @@ def inference_build_spec(serve: ServeConfig, platform: Platform) -> dict[str, An
+         else:
+             spec["version"] = launcher.version
+             spec["nightly"] = asdict(launcher.nightly) if launcher.nightly is not None else None
+-        return spec
+-    if isinstance(launcher, IsolatedTpuVllm):
+-        return {
++    elif isinstance(launcher, IsolatedTpuVllm):
++        spec = {
+             "backend": serve.backend.value,
+             "launcher": "tpu",
+             "vllm_ref": launcher.vllm_ref,
+@@ -210,7 +211,11 @@ def inference_build_spec(serve: ServeConfig, platform: Platform) -> dict[str, An
+             "python_version": launcher.python_version,
+             "torch_backend": launcher.torch_backend,
+         }
+-    return {"backend": serve.backend.value, "launcher": type(launcher).__name__}
++    else:
++        spec = {"backend": serve.backend.value, "launcher": type(launcher).__name__}
++    if serve.vllm_session_router:
++        spec["vllm_router_version"] = VLLM_ROUTER_VERSION
++    return spec
+ 
+ 
+ @cache
+@@ -264,12 +269,19 @@ def _vllm_engine_config(
+     serve: ServeConfig,
+     platform: Platform,
+     extra_args: tuple[str, ...],
++    *,
++    request_timeout_seconds: float | None = None,
+ ) -> VllmEngineConfig:
+     """Build the evaluation engine settings shared by GPU and TPU workers."""
+     launcher = VllmLauncherType.CUDA if platform is Platform.GPU else VllmLauncherType.TPU
+     if platform is Platform.TPU and (serve.vllm_source is not None or serve.vllm_plugin_requirements):
+         raise ValueError("model-specific vLLM source and plugins require GPU serving")
+     source = serve.vllm_source or (VllmSource.MARIN_FORK if platform is Platform.GPU else VllmSource.UPSTREAM)
++    router = (
++        VllmRouterConfig.for_request_timeout(request_timeout_seconds, margin_seconds=_BROKER_DEADLINE_MARGIN_SECONDS)
++        if serve.vllm_session_router
++        else None
++    )
+     return VllmEngineConfig(
+         launcher=launcher,
+         source=source,
+@@ -286,6 +298,7 @@ def _vllm_engine_config(
+         extra_args=(*extra_args, *_QUIET_VLLM_ARGS),
+         extra_metric_families=_SPECULATIVE_METRIC_FAMILIES if serve.speculative is not None else frozenset(),
+         speculative=serve.speculative,
++        router=router,
+     )
+ 
+ 
+@@ -340,11 +353,15 @@ def inference_config_for_model(
+     serve = resolved_serve_config(model)
+     resolved_instances = serve.instances if instances is None else instances
+     geometry = serving_geometry(serve, accelerator, model.resource_hint)
+-    # Multi-host TPU and multi-node GPU servers are one Iris job with one task per host,
+-    # while a broker worker runs one single-task server. Serve those directly; a failed
+-    # host stops the whole server, and the evaluator's retries are the recovery.
++    # Multi-host TPU, multi-node GPU, and session-routed servers are served directly rather than
++    # behind the single-task broker; a failed host stops the server and evaluator retries recover.
+     multihost_tpu = accelerator.tpu_type is not None and get_tpu_topology(accelerator.tpu_type).vm_count > 1
+-    if broker is None and not multihost_tpu and (geometry is None or geometry.task_count == 1):
++    if (
++        broker is None
++        and not multihost_tpu
++        and not serve.vllm_session_router
++        and (geometry is None or geometry.task_count == 1)
++    ):
+         # Keep downstream deadlines beyond the evaluator budget, with time to relay the response.
+         broker = BrokerConfig(
+             worker=InferenceWorkerConfig(
+@@ -387,7 +404,7 @@ def inference_config_for_model(
+         )
+         if serve.backend is ServeBackend.VLLM:
+             engine: VllmEngineConfig | LevanterEngineConfig = _vllm_engine_config(
+-                serve, accelerator.platform, extra_args
++                serve, accelerator.platform, extra_args, request_timeout_seconds=request_timeout_seconds
+             )
+             environment = create_environment(
+                 setup_scripts=[default_setup_script(packages=["marin-core"])],
+@@ -408,7 +425,9 @@ def inference_config_for_model(
+             regions=regions,
+         )
+         if serve.backend is ServeBackend.VLLM:
+-            engine = _vllm_engine_config(serve, accelerator.platform, extra_args)
++            engine = _vllm_engine_config(
++                serve, accelerator.platform, extra_args, request_timeout_seconds=request_timeout_seconds
++            )
+             environment = create_environment(extras=["tpu"], env_vars=worker_env, secret_refs=list(secret_refs))
+         else:
+             engine = LevanterEngineConfig()
+diff --git a/lib/marin/src/marin/inference/backend.py b/lib/marin/src/marin/inference/backend.py
+index 3090e9a130..ce3cfb65ba 100644
+--- a/lib/marin/src/marin/inference/backend.py
++++ b/lib/marin/src/marin/inference/backend.py
+@@ -7,6 +7,7 @@ from dataclasses import dataclass
+ from typing import Protocol
+ 
+ OPENAI_API_SUFFIX = "/v1"
++METRICS_SUFFIX = "/metrics"
+ CONCAT_CHAT_TEMPLATE = "{%- for message in messages -%}{{ message['content'] }}\n\n{%- endfor -%}"
+ 
+ 
+diff --git a/lib/marin/src/marin/inference/config.py b/lib/marin/src/marin/inference/config.py
+index dfcb96fddf..abd98ef934 100644
+--- a/lib/marin/src/marin/inference/config.py
++++ b/lib/marin/src/marin/inference/config.py
+@@ -8,6 +8,7 @@ Accelerator-heavy serving implementations translate them inside worker jobs.
+ """
+ 
+ import json
++import math
+ import re
+ import tomllib
+ from dataclasses import dataclass, field
+@@ -418,6 +419,17 @@ class VllmRouterConfig:
+         if self.request_timeout_seconds < 1:
+             raise ValueError("router request timeout must be positive")
+ 
++    @classmethod
++    def for_request_timeout(
++        cls, request_timeout_seconds: float | None, *, margin_seconds: int = 0
++    ) -> "VllmRouterConfig":
++        """Size the router deadline for a caller request budget plus optional relay margin."""
++        if request_timeout_seconds is None:
++            return cls()
++        return cls(
++            request_timeout_seconds=max(cls.request_timeout_seconds, math.ceil(request_timeout_seconds) + margin_seconds)
++        )
++
+ 
+ @dataclass(frozen=True)
+ class VllmEngineConfig:
+diff --git a/lib/marin/src/marin/inference/dashboard_server.py b/lib/marin/src/marin/inference/dashboard_server.py
+index 4de7a082af..7baefca91e 100644
+--- a/lib/marin/src/marin/inference/dashboard_server.py
++++ b/lib/marin/src/marin/inference/dashboard_server.py
+@@ -47,6 +47,7 @@ from starlette.requests import Request
+ from starlette.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+ from starlette.routing import Route
+ 
++from marin.inference.backend import METRICS_SUFFIX
+ from marin.inference.chat_template_protocol import ChatTemplateProtocol
+ from marin.inference.http_proxy import forwardable_request_headers, forwardable_response_headers
+ from marin.inference.model_feedback import save_feedback_report
+@@ -161,7 +162,7 @@ def build_dashboard_app(
+     model_id: str,
+     info: ServingInfo,
+     request_timeout_seconds: float = 600.0,
+-    worker_metrics_url: str | None = None,
++    worker_base_url: str | None = None,
+     shellsim_catalog: str = shellsim.DEFAULT_PYPI_CATALOG,
+     web_search: ParallelWebSearch | None = None,
+     feedback_prefix: str | None = None,
+@@ -173,7 +174,7 @@ def build_dashboard_app(
+         model_id: The model id the backend reports; surfaced to the dashboard.
+         info: Static serving metadata returned from ``/info``.
+         request_timeout_seconds: Per-request timeout for upstream proxying.
+-        worker_metrics_url: Direct vLLM metrics URL when the API uses a router.
++        worker_base_url: Direct vLLM root URL for ``/metrics`` and ``/tokenize`` when the API uses a router.
+         shellsim_catalog: Host-selected ports catalog for CPython and NumPy tools.
+         web_search: Parallel credentials for the optional ``web_search`` tool; None disables it.
+         feedback_prefix: Storage prefix for model-feedback reports; None disables ``/feedback``.
+@@ -219,9 +220,14 @@ def build_dashboard_app(
+         client = state["client"]
+         body = await request.body()
+         fwd_headers = forwardable_request_headers(request.headers)
++        upstream_url = (
++            f"{worker_base_url.rstrip('/')}{request.url.path}"
++            if worker_base_url and request.url.path in (METRICS_SUFFIX, "/tokenize")
++            else request.url.path
++        )
+         upstream_request = client.build_request(
+             request.method,
+-            worker_metrics_url if request.url.path == "/metrics" and worker_metrics_url else request.url.path,
++            upstream_url,
+             params=dict(request.query_params),
+             content=body,
+             headers=fwd_headers,
+diff --git a/lib/marin/src/marin/inference/iris.py b/lib/marin/src/marin/inference/iris.py
+index d67da5389f..60f1626bed 100644
+--- a/lib/marin/src/marin/inference/iris.py
++++ b/lib/marin/src/marin/inference/iris.py
+@@ -38,7 +38,7 @@ from rigging.secrets import SecretBehavior, forwarded_secrets
+ from rigging.timing import Deadline, Duration
+ 
+ from marin.inference.auxiliary import build_auxiliary_app
+-from marin.inference.backend import OPENAI_API_SUFFIX, ModelSpec
++from marin.inference.backend import METRICS_SUFFIX, OPENAI_API_SUFFIX, ModelSpec
+ from marin.inference.broker import InferenceBroker
+ from marin.inference.chat_template_protocol import protocol_for_chat_template
+ from marin.inference.config import (
+@@ -112,6 +112,7 @@ _METADATA_STREAMING = "streaming"
+ _MARIN_SERVE_KIND = "marin-serve"
+ _CAPABILITY_TTL = Duration.from_hours(24 * 7)
+ _BROKER_ACTOR_MAX_CONCURRENCY = 32
++_DIRECT_PROXY_TIMEOUT_MARGIN_SECONDS = 60.0
+ 
+ 
+ class InferenceStartupPhase(StrEnum):
+@@ -471,7 +472,7 @@ def _register_dashboard(
+     backend_name: str,
+     streaming: bool,
+     chat_template_content: str | None,
+-    worker_metrics_url: str | None = None,
++    worker_base_url: str | None = None,
+ ) -> Iterator[None]:
+     job_info = get_job_info()
+     if job_info is None:
+@@ -494,7 +495,7 @@ def _register_dashboard(
+         model_id=model.endpoint.model,
+         info=info,
+         request_timeout_seconds=service.controller_proxy_timeout_seconds,
+-        worker_metrics_url=worker_metrics_url,
++        worker_base_url=worker_base_url,
+         web_search=parallel_web_search_from_secret(),
+         feedback_prefix=model_feedback_prefix(),
+     )
+@@ -558,7 +559,9 @@ def run_iris_service(service: IrisServiceConfig) -> None:
+                 backend_name=local_session.backend_name,
+                 streaming=True,
+                 chat_template_content=local_session.chat_template_content,
+-                worker_metrics_url=local_session.metrics_url,
++                worker_base_url=(
++                    local_session.metrics_url.removesuffix(METRICS_SUFFIX) if local_session.metrics_url else None
++                ),
+             ):
+                 _block_until_timeout(local_session.check_alive, service.timeout_hours)
+         return
+@@ -613,7 +616,7 @@ def _ready_vllm_dashboard(service, model, environment, *, tensor_parallel_size,
+         backend_name=backend_name,
+         streaming=True,
+         chat_template_content=_model_tool_chat_template(model),
+-        worker_metrics_url=environment.metrics_url,
++        worker_base_url=environment.metrics_url.removesuffix(METRICS_SUFFIX) if environment.metrics_url else None,
+     ):
+         yield
+ 
+@@ -842,12 +845,19 @@ def _start_direct_inference(
+     model = config.model
+     iris = config.iris
+     run_id, endpoint_name = _new_endpoint_identity()
++    controller_proxy_timeout_seconds = IrisServiceConfig.controller_proxy_timeout_seconds
++    if isinstance(config.engine, VllmEngineConfig) and config.engine.router is not None:
++        controller_proxy_timeout_seconds = max(
++            controller_proxy_timeout_seconds,
++            config.engine.router.request_timeout_seconds + _DIRECT_PROXY_TIMEOUT_MARGIN_SECONDS,
++        )
+     service = IrisServiceConfig(
+         model=model,
+         engine=config.engine,
+         iris=iris,
+         endpoint_name=endpoint_name,
+         timeout_hours=iris.task_timeout.to_seconds() / _SECONDS_PER_HOUR if iris.task_timeout is not None else None,
++        controller_proxy_timeout_seconds=controller_proxy_timeout_seconds,
+         port_name=None,
+     )
+     device = iris.worker_resources.device
+@@ -906,7 +916,7 @@ def _start_direct_inference(
+             tensor_parallel_size=tensor_parallel_size,
+             backend_name=backend_name,
+             effective_serving=effective_serving,
+-            metrics_url=f"{_server_root(exposed_model)}/metrics" if backend_name == "vllm" else None,
++            metrics_url=f"{_server_root(exposed_model)}{METRICS_SUFFIX}" if backend_name == "vllm" else None,
+         )
+     finally:
+         _terminate_job(job)
+@@ -1096,7 +1106,7 @@ def _expose_brokered_inference(
+                 effective_serving=effective_serving,
+                 broker=response_provider,
+                 metrics_url=(
+-                    f"{_server_root(internal_model)}/metrics"
++                    f"{_server_root(internal_model)}{METRICS_SUFFIX}"
+                     if config.instances == 1 and worker_metadata.backend_name == "vllm"
+                     else None
+                 ),
+diff --git a/lib/marin/src/marin/inference/iris_cli.py b/lib/marin/src/marin/inference/iris_cli.py
+index 5d7bf7e651..0d0762a8fe 100644
+--- a/lib/marin/src/marin/inference/iris_cli.py
++++ b/lib/marin/src/marin/inference/iris_cli.py
+@@ -36,7 +36,6 @@ endpoint is ready, the command always mints and prints an endpoint-scoped capabi
+ import contextlib
+ import importlib.metadata
+ import logging
+-import math
+ import re
+ import shlex
+ import time
+@@ -737,13 +736,7 @@ def main(
+             startup_timeout_seconds=int(wait_timeout),
+             extra_args=tuple(vllm_args),
+             extra_metric_families=extra_metric_families,
+-            router=(
+-                VllmRouterConfig(
+-                    request_timeout_seconds=max(VllmRouterConfig.request_timeout_seconds, math.ceil(proxy_timeout))
+-                )
+-                if session_router
+-                else None
+-            ),
++            router=VllmRouterConfig.for_request_timeout(proxy_timeout) if session_router else None,
+         ),
+         levanter=LevanterEngineConfig(max_seqs=max_seqs, page_size=page_size, hbm_utilization=hbm_utilization),
+         extras=extras,
+diff --git a/lib/marin/src/marin/inference/vllm_server.py b/lib/marin/src/marin/inference/vllm_server.py
+index 23fefbb106..75a673eb3a 100644
+--- a/lib/marin/src/marin/inference/vllm_server.py
++++ b/lib/marin/src/marin/inference/vllm_server.py
+@@ -41,7 +41,7 @@ from marin.external_dependencies import (
+     VLLM_GPU_RELEASE,
+     VllmGpuRelease,
+ )
+-from marin.inference.backend import OPENAI_API_SUFFIX
++from marin.inference.backend import METRICS_SUFFIX, OPENAI_API_SUFFIX
+ from marin.inference.config import (
+     STANDARD_VLLM_METRIC_FAMILIES,
+     VLLM_DATA_PARALLEL_SIZE_FLAGS,
+@@ -1139,7 +1139,7 @@ class VllmEnvironment:
+     @property
+     def metrics_url(self) -> str:
+         """Native worker metrics URL, including ``/metrics``, with or without routing."""
+-        return f"{self.worker_server_url.removesuffix(OPENAI_API_SUFFIX)}/metrics"
++        return f"{self.worker_server_url.removesuffix(OPENAI_API_SUFFIX)}{METRICS_SUFFIX}"
+ 
+     def debug_snapshot(self) -> dict[str, str | int | None]:
+         return {
+diff --git a/lib/marin/src/marin/rollouts/evaluation.py b/lib/marin/src/marin/rollouts/evaluation.py
+index bc57dad91d..cf8e5068bf 100644
+--- a/lib/marin/src/marin/rollouts/evaluation.py
++++ b/lib/marin/src/marin/rollouts/evaluation.py
+@@ -567,7 +567,7 @@ async def _stored_or_model_turn(
+     recorded = metadata.pop("evaluation_request", None)
+     if raw_message is None or recorded is None:
+         return await model(request)
+-    if canonical_sha256(recorded) != canonical_sha256(dataclasses.asdict(request)):
++    if canonical_sha256(recorded) != canonical_sha256(request.identity_dict()):
+         return await model(request)
+     if metadata.get("reasoning"):
+         # Restore the transport's message: generation_turn copied metadata["reasoning"] into the raw message.
+@@ -615,7 +615,7 @@ async def generation_turn(
+         metadata={
+             **turn.metadata,
+             "evaluation_raw_message": raw_message,
+-            "evaluation_request": dataclasses.asdict(request),
++            "evaluation_request": request.identity_dict(),
+         },
+     )
+ 
+diff --git a/lib/rolloutengine/src/rolloutengine/chat.py b/lib/rolloutengine/src/rolloutengine/chat.py
+index ca4eea9ae0..cab06f0b61 100644
+--- a/lib/rolloutengine/src/rolloutengine/chat.py
++++ b/lib/rolloutengine/src/rolloutengine/chat.py
+@@ -12,6 +12,7 @@ from openai.types.chat import ChatCompletion
+ 
+ from rolloutengine.models import ContextRejected, ModelRequest, ModelResponseError, ModelTurn, TokenUsage
+ 
++SESSION_ID_HEADER = "X-Session-ID"
+ RESERVED_OPTIONS = frozenset({"model", "messages", "stream", "n"})
+ """Request fields that the adapter sets itself. A prompt option or ``extra_body`` key with one of these names fails."""
+ 
+@@ -30,6 +31,16 @@ def _rejects_context_length(error: openai.BadRequestError) -> bool:
+     return error.code == CONTEXT_LENGTH_CODE or any(phrase in str(error).lower() for phrase in CONTEXT_LENGTH_PHRASES)
+ 
+ 
++def session_headers(options: Mapping[str, Any], session_id: str | None) -> dict[str, str] | None:
++    """Merge ``X-Session-ID`` into ``options['extra_headers']`` without overriding a caller-supplied value."""
++    if session_id is None:
++        return None
++    extra_headers = dict(options.get("extra_headers") or {})
++    if not any(key.lower() == SESSION_ID_HEADER.lower() for key in extra_headers):
++        extra_headers[SESSION_ID_HEADER] = session_id
++    return extra_headers
++
++
+ @dataclass(frozen=True)
+ class ChatModel:
+     """Serve each ``ModelRequest`` with one chat completion, for a ``TraceMode.MESSAGES`` rollout.
+@@ -67,6 +78,8 @@ class ChatModel:
+             "messages": list(request.messages),
+             "extra_body": extra_body,
+         }
++        if (extra_headers := session_headers(options, request.session_id)) is not None:
++            arguments["extra_headers"] = extra_headers
+         try:
+             response = await self.client.chat.completions.create(stream=False, **arguments)
+         except openai.BadRequestError as error:
+diff --git a/lib/rolloutengine/src/rolloutengine/completion.py b/lib/rolloutengine/src/rolloutengine/completion.py
+index 671fd71e63..143aad36a7 100644
+--- a/lib/rolloutengine/src/rolloutengine/completion.py
++++ b/lib/rolloutengine/src/rolloutengine/completion.py
+@@ -9,6 +9,7 @@ from typing import Any
+ from openai import AsyncOpenAI
+ from openai.types.completion import Completion
+ 
++from rolloutengine.chat import session_headers
+ from rolloutengine.models import ModelRequest, ModelResponseError, ModelTurn, TokenUsage
+ 
+ RESERVED_OPTIONS = frozenset({"model", "prompt", "stream", "n"})
+@@ -26,6 +27,8 @@ class CompletionModel:
+         options: dict[str, Any] = dict(request.options)
+         if RESERVED_OPTIONS & (options.keys() | options.get("extra_body", {}).keys()):
+             raise ValueError("The completion transport owns model, prompt, stream and n")
++        if (extra_headers := session_headers(options, request.session_id)) is not None:
++            options["extra_headers"] = extra_headers
+         response = await self.client.completions.create(
+             model=self.model,
+             prompt=list(request.prompt_token_ids) if request.prompt_token_ids is not None else message["content"],
+diff --git a/lib/rolloutengine/src/rolloutengine/engine.py b/lib/rolloutengine/src/rolloutengine/engine.py
+index f26556179b..9ecda1cd86 100644
+--- a/lib/rolloutengine/src/rolloutengine/engine.py
++++ b/lib/rolloutengine/src/rolloutengine/engine.py
+@@ -43,7 +43,7 @@ from rolloutengine.models import (
+     TaskGradeSource,
+     TaskRolloutSpec,
+ )
+-from rolloutengine.recorder import _CleanupScope, _failure_record, _Recorder, _run_harness
++from rolloutengine.recorder import _CleanupScope, _failure_record, _Recorder, _run_harness, session_key
+ from rolloutengine.validation import agent_verifier_capabilities, validate_spec
+ 
+ 
+@@ -142,7 +142,14 @@ class RolloutEngine:
+             spec,
+             harness,
+             rollout_id,
+-            _Recorder(model, spec.limits, spec.trace, events, context_recovery=harness.context_recovery),
++            _Recorder(
++                model,
++                spec.limits,
++                spec.trace,
++                events,
++                context_recovery=harness.context_recovery,
++                session_id=session_key(rollout_id),
++            ),
+             _Cleanup(spec.limits.cleanup_timeout),
+             events,
+             GradeResult(Outcome.UNAVAILABLE, None, "Execution has no final grade"),
+diff --git a/lib/rolloutengine/src/rolloutengine/models.py b/lib/rolloutengine/src/rolloutengine/models.py
+index 36747a00c7..0ce6d5bdf8 100644
+--- a/lib/rolloutengine/src/rolloutengine/models.py
++++ b/lib/rolloutengine/src/rolloutengine/models.py
+@@ -5,7 +5,7 @@
+ 
+ import json
+ from collections.abc import Awaitable, Callable
+-from dataclasses import dataclass, field
++from dataclasses import asdict, dataclass, field
+ from enum import StrEnum
+ from typing import Any, Protocol
+ 
+@@ -65,6 +65,14 @@ class ModelRequest:
+     """Tokens to keep unchanged. Tokenize only the messages after them."""
+     prompt_token_ids: tuple[int, ...] | None = None
+     """A full prompt that the harness pinned. Serve it unchanged."""
++    session_id: str | None = None
++    """Routing key shared by all requests of one rollout attempt."""
++
++    def identity_dict(self) -> dict[str, Any]:
++        """Request fields that define the model input, excluding per-attempt routing."""
++        fields = asdict(self)
++        fields.pop("session_id", None)
++        return fields
+ 
+ 
+ @dataclass(frozen=True)
+diff --git a/lib/rolloutengine/src/rolloutengine/recorder.py b/lib/rolloutengine/src/rolloutengine/recorder.py
+index 44c8163c62..5199dbfeda 100644
+--- a/lib/rolloutengine/src/rolloutengine/recorder.py
++++ b/lib/rolloutengine/src/rolloutengine/recorder.py
+@@ -4,6 +4,7 @@
+ """Record one attempt's model turns under its limits, and run a harness without the engine."""
+ 
+ import asyncio
++import hashlib
+ import time
+ import uuid
+ from collections.abc import Callable, Coroutine, Mapping
+@@ -64,6 +65,11 @@ FAILURE_ERROR_LIMIT = 2_000
+ """The characters of the failure's message that ``ErrorIdentity.diagnostics["error"]`` keeps."""
+ 
+ 
++def session_key(rollout_id: str) -> str:
++    """Derive a bounded ASCII-safe routing key from an arbitrary attempt ID."""
++    return hashlib.sha256(rollout_id.encode("utf-8")).hexdigest()[:32]
++
++
+ def _failure_record(operation: RolloutOperation, cause: BaseException) -> ErrorIdentity:
+     """The failure of an interrupted attempt: its operation, the cause's type, message, and notes, and the
+     diagnostics its producer attached. A wrapped provider error's message is left out: it can carry
+@@ -90,8 +96,9 @@ NO_EVENTS: EventSink = _NoEvents()
+ class _Conversation:
+     """One conversation as it grows: its chat through the last response, its token trace, and its steps."""
+ 
+-    def __init__(self, prompt: Prompt, mode: TraceMode):
++    def __init__(self, prompt: Prompt, mode: TraceMode, *, session_id: str | None = None):
+         self.mode = mode
++        self.session_id = session_id
+         self.messages: list[dict[str, Any]] = list(prompt.messages)
+         self.options = prompt.options
+         self.prompt_token_ids = prompt.token_ids
+@@ -109,11 +116,13 @@ class _Conversation:
+     def request(self, observations: tuple[dict[str, Any], ...], token_ids: tuple[int, ...] | None) -> ModelRequest:
+         messages = (*self.messages, *observations)
+         if token_ids is not None:
+-            return ModelRequest(messages, self.options, prompt_token_ids=token_ids)
++            return ModelRequest(messages, self.options, prompt_token_ids=token_ids, session_id=self.session_id)
+         # A chat endpoint re-tokenizes every request, so a messages trace never continues served tokens.
+         if self.assistant_index is None or self.mode == TraceMode.MESSAGES:
+-            return ModelRequest(messages, self.options)
+-        return ModelRequest(messages, self.options, Continuation(self.trace.prefix, self.assistant_index))
++            return ModelRequest(messages, self.options, session_id=self.session_id)
++        return ModelRequest(
++            messages, self.options, Continuation(self.trace.prefix, self.assistant_index), session_id=self.session_id
++        )
+ 
+     def add_turn(self, turn: ModelTurn, request_options: dict[str, Any]) -> None:
+         # The last step's transition holds the observations and the pinned tokens of the request that this turn answers.
+@@ -213,12 +222,14 @@ class _Recorder:
+         events: EventSink,
+         *,
+         context_recovery: ContextRecovery,
++        session_id: str | None = None,
+     ):
+         self.model = model
+         self.limits = limits
+         self.mode = mode
+         self.events = events
+         self.context_recovery = context_recovery
++        self.session_id = session_id
+         self.tool_stall = None if limits.repeat_stall_copies is None else ToolStallWindow(limits.repeat_stall_copies)
+         self.earlier: list[ConversationRecord] = []
+         self.conversation: _Conversation | None = None
+@@ -261,7 +272,7 @@ class _Recorder:
+             self._stop_at_limit(self.step_observations, None)
+         if current is None:
+             self.begin_turn_budget()
+-        conversation = _Conversation(prompt, self.mode)
++        conversation = _Conversation(prompt, self.mode, session_id=self.session_id)
+         request = _Request(self.step_observations, None, conversation, self._waited())
+         return await self._send(request, conversation.request((), prompt.token_ids))
+ 
+@@ -658,7 +669,9 @@ async def harness_rollout(
+     """
+     harness.check(task, limits)
+     rollout_id = uuid.uuid4().hex if rollout_id is None else rollout_id
+-    recorder = _Recorder(model, limits, trace, events, context_recovery=harness.context_recovery)
++    recorder = _Recorder(
++        model, limits, trace, events, context_recovery=harness.context_recovery, session_id=session_key(rollout_id)
++    )
+     cleanup = _Cleanup(limits.cleanup_timeout)
+     async with AsyncExitStack() as released, AsyncExitStack() as stopped:
+         context = HarnessContext(
+diff --git a/lib/rolloutengine/tests/test_chat.py b/lib/rolloutengine/tests/test_chat.py
+index f55a2d8c37..b41bfe1b99 100644
+--- a/lib/rolloutengine/tests/test_chat.py
++++ b/lib/rolloutengine/tests/test_chat.py
+@@ -65,9 +65,11 @@ class ChatServer:
+ 
+     responses: list[dict[str, Any]]
+     requests: list[dict[str, Any]] = field(default_factory=list)
++    headers: list[httpx.Headers] = field(default_factory=list)
+ 
+     def handle(self, request: httpx.Request) -> httpx.Response:
+         self.requests.append(json.loads(request.content))
++        self.headers.append(request.headers)
+         return httpx.Response(200, json=self.responses[len(self.requests) - 1])
+ 
+     def model(self, **extra_body: Any) -> ChatModel:
+@@ -338,3 +340,58 @@ async def test_exact_chat_preserves_source_conversation_without_appending_submis
+     ]
+     assert result.grade.status is Outcome.GRADED
+     assert result.grade.reward == 1
++
++
++async def test_rollout_sends_one_stable_session_id_per_attempt_across_turns():
++    tool_call = {"id": "call-1", "type": "function", "function": {"name": "lookup", "arguments": '{"key": "a"}'}}
++    server = ChatServer(
++        [
++            completion({"content": None, "tool_calls": [tool_call]}, finish_reason="tool_calls"),
++            completion({"content": "12"}),
++            completion({"content": None, "tool_calls": [tool_call]}, finish_reason="tool_calls"),
++            completion({"content": "12"}),
++        ]
++    )
++    task = arithmetic_task(
++        environment_requirements=EnvironmentRequirements(
++            tool_providers={"values": ProviderRequirement(action_interface=LOOKUP_INTERFACE, initial_state=None)}
++        ),
++        grader=NoGrader(reason="Inspect session headers"),
++    )
++    engine = RolloutEngine(
++        ShellboxContext(), {"agent": ShellHarness(command_timeout=None, tools={LOOKUP_INTERFACE: Lookup({"a": "12"})})}
++    )
++    spec = rollout_spec(task, harness="agent", trace=TraceMode.MESSAGES, max_total_tokens=100)
++    model = server.model()
++    try:
++        await engine.run_task(spec, model)
++        second = await engine.run_task(spec, model, rollout_id="café:0:1")
++    finally:
++        await model.client.close()
++
++    session_ids = [headers.get("x-session-id") for headers in server.headers]
++    assert all(session_id and session_id.isascii() for session_id in session_ids)
++    assert session_ids[0] == session_ids[1]
++    assert session_ids[2] == session_ids[3]
++    assert session_ids[0] != session_ids[2]
++    assert second.rollout.rollout_id == "café:0:1"
++
++
++async def test_chat_model_omits_session_header_when_unset_and_preserves_explicit_header():
++    server = ChatServer([completion({"content": "a"}), completion({"content": "b"})])
++    model = server.model()
++    try:
++        await model(ModelRequest(({"role": "user", "content": "one"},), {}))
++        await model(
++            ModelRequest(
++                ({"role": "user", "content": "two"},),
++                {"extra_headers": {"x-session-id": "caller-owned", "X-Other": "1"}},
++                session_id="attempt-id",
++            )
++        )
++    finally:
++        await model.client.close()
++
++    assert "x-session-id" not in server.headers[0]
++    assert server.headers[1].get("x-session-id") == "caller-owned"
++    assert server.headers[1].get("x-other") == "1"
+diff --git a/tests/evaluation/test_model_config.py b/tests/evaluation/test_model_config.py
+index 7e56b12cdd..6d4c605afc 100644
+--- a/tests/evaluation/test_model_config.py
++++ b/tests/evaluation/test_model_config.py
+@@ -19,8 +19,8 @@ from marin.evaluation.model_config import (
+     scan_model_config_entries,
+     serve_config_vllm_args,
+ )
+-from marin.evaluation.serving_config import _serve_host_memory, inference_config_for_model
+-from marin.inference.config import BrokerConfig, LevanterEngineConfig, VllmEngineConfig, VllmSource
++from marin.evaluation.serving_config import _serve_host_memory, inference_build_spec, inference_config_for_model
++from marin.inference.config import BrokerConfig, LevanterEngineConfig, VllmEngineConfig, VllmRouterConfig, VllmSource
+ from marin.inference.vllm_backend import vllm_launcher
+ from transformers.utils.chat_template_utils import render_jinja_template
+ 
+@@ -636,3 +636,41 @@ def test_explicit_multihost_tpu_uses_direct_gang_serving():
+     assert config.broker is None
+     assert config.iris.worker_resources.replicas == 4
+     assert config.model.tensor_parallel_size == 16
++
++
++def test_session_router_disables_broker_scales_timeout_and_isolates_build_spec():
++    base_serve = ServeConfig(tensor_parallel_size=1, data_parallel_size=4, auto_overrides=False)
++    routed_serve = replace(base_serve, vllm_session_router=True)
++    model = ModelConfig(
++        name="routed-dp",
++        location="s3://models/model",
++        tokenizer="org/tokenizer",
++        resource_hint=ResourceHint(gpu={"H100": 4}, memory="128g"),
++        serve=routed_serve,
++        evaluation_request_timeout=21600,
++    )
++    choice = MARIN_EVAL_HARDWARE.select(model, Platform.GPU, override=None)
++    config = inference_config_for_model(model, choice, env_vars={}, priority=0)
++
++    assert config.broker is None
++    assert isinstance(config.engine, VllmEngineConfig)
++    assert config.engine.router == VllmRouterConfig(request_timeout_seconds=21660)
++    assert "vllm_router_version" not in inference_build_spec(base_serve, Platform.GPU)
++    assert "vllm_router_version" in inference_build_spec(routed_serve, Platform.GPU)
++
++
++def test_multinode_session_router_lowers_cleanly():
++    model = ModelConfig(
++        name="routed-multinode-dp",
++        location="s3://models/model",
++        tokenizer="org/tokenizer",
++        resource_hint=ResourceHint(gpu={"GB200": 4}, memory="880g"),
++        serve=ServeConfig(tensor_parallel_size=1, data_parallel_size=16, vllm_session_router=True, auto_overrides=False),
++    )
++    choice = MARIN_EVAL_HARDWARE.select(model, Platform.GPU, override=None)
++    config = inference_config_for_model(model, choice, env_vars={}, priority=0)
++
++    assert config.broker is None
++    assert config.iris.worker_resources.replicas == 4
++    assert isinstance(config.engine, VllmEngineConfig)
++    assert config.engine.router == VllmRouterConfig()
+diff --git a/tests/inference/test_serve.py b/tests/inference/test_serve.py
+index 8d9860bc63..6311b7c0c4 100644
+--- a/tests/inference/test_serve.py
++++ b/tests/inference/test_serve.py
+@@ -32,6 +32,7 @@ from iris.rpc import controller_pb2, job_pb2
+ from iris.time_proto import timestamp_to_proto
+ from jinja2 import Template
+ from marin.external_dependencies import CUDA_TOOLCHAIN_VERSION_BY_BACKEND, VLLM_GPU_RELEASE
++from marin.inference import iris as iris_module
+ from marin.inference import iris_vllm, vllm_server
+ from marin.inference.backend import ModelSpec
+ from marin.inference.broker import InferenceBroker
+@@ -40,6 +41,7 @@ from marin.inference.config import (
+     IrisConfig,
+     LevanterEngineConfig,
+     ObjectStoreLoadMode,
++    RemoteInferenceConfig,
+     ResolvedModelLocator,
+     ServedModelConfig,
+     ServingGeometry,
+@@ -48,6 +50,7 @@ from marin.inference.config import (
+     VllmCompilationCacheMode,
+     VllmEngineConfig,
+     VllmLauncherType,
++    VllmRouterConfig,
+     VllmSource,
+     normalize_vllm_option,
+ )
+@@ -1670,6 +1673,131 @@ def test_dashboard_tokenization_preserves_backend_payload_and_errors(topology):
+         assert rejected.json() == {"error": {"type": "NotFoundError"}}
+ 
+ 
++def test_dashboard_routes_chat_to_router_and_metrics_and_tokenize_to_worker():
++    router_headers: list[dict[str, str]] = []
++    router_paths: list[str] = []
++    worker_paths: list[str] = []
++
++    async def router_chat(request):
++        router_paths.append(request.url.path)
++        router_headers.append(dict(request.headers))
++        return JSONResponse({"id": "routed"})
++
++    async def router_tokenize(_request):
++        router_paths.append("/tokenize")
++        return JSONResponse({"error": "router does not serve tokenize"}, status_code=404)
++
++    router_app = Starlette(
++        routes=[
++            Route("/v1/chat/completions", router_chat, methods=["POST"]),
++            Route("/tokenize", router_tokenize, methods=["POST"]),
++        ]
++    )
++
++    async def worker_metrics(_request):
++        worker_paths.append("/metrics")
++        return PlainTextResponse("vllm:prefix_cache_hits 100\n")
++
++    async def worker_tokenize(request):
++        worker_paths.append("/tokenize")
++        payload = await request.json()
++        return JSONResponse({"tokens": [1, 2], "count": 2, "model": payload["model"]})
++
++    worker_app = Starlette(
++        routes=[
++            Route("/metrics", worker_metrics),
++            Route("/tokenize", worker_tokenize, methods=["POST"]),
++        ]
++    )
++
++    router_sock = bind_serving_socket("127.0.0.1", 0)
++    worker_sock = bind_serving_socket("127.0.0.1", 0)
++    dashboard_sock = bind_serving_socket("127.0.0.1", 0)
++    info = ServingInfo(
++        model="fake-model",
++        backend="vllm",
++        tensor_parallel_size=1,
++        max_model_len=4096,
++        dtype="bfloat16",
++        has_chat_template=True,
++        endpoint="/serve/fake",
++    )
++    with (
++        serve_app_background(router_app, router_sock),
++        serve_app_background(worker_app, worker_sock),
++    ):
++        app = build_dashboard_app(
++            upstream_base_url=f"http://127.0.0.1:{router_sock.getsockname()[1]}",
++            worker_base_url=f"http://127.0.0.1:{worker_sock.getsockname()[1]}",
++            model_id="fake-model",
++            info=info,
++        )
++        with serve_app_background(app, dashboard_sock):
++            base = f"http://127.0.0.1:{dashboard_sock.getsockname()[1]}"
++            chat = requests.post(
++                f"{base}/v1/chat/completions",
++                json={"model": "fake-model", "messages": [{"role": "user", "content": "hi"}]},
++                headers={"X-Session-ID": "attempt-42"},
++                timeout=10,
++            )
++            assert chat.status_code == 200
++            assert chat.json() == {"id": "routed"}
++            assert len(router_headers) == 1
++            assert router_headers[0].get("x-session-id") == "attempt-42"
++
++            metrics = requests.get(f"{base}/metrics", timeout=10)
++            assert metrics.status_code == 200
++            assert "vllm:prefix_cache_hits 100" in metrics.text
++
++            tokenized = requests.post(f"{base}/tokenize", json={"model": "fake-model", "prompt": "hi"}, timeout=10)
++            assert tokenized.status_code == 200
++            assert tokenized.json() == {"tokens": [1, 2], "count": 2, "model": "fake-model"}
++
++    assert router_paths == ["/v1/chat/completions"]
++    assert worker_paths == ["/metrics", "/tokenize"]
++
++
++def test_direct_routed_inference_scales_proxy_timeout_above_router_deadline(monkeypatch):
++    submitted_services = []
++
++    class FakeClient:
++        def submit(self, request):
++            submitted_services.append(request.entrypoint.callable_entrypoint.args[0])
++            return SimpleNamespace(job_id="/alice/inference-1", status=lambda: None)
++
++    monkeypatch.setattr(iris_module, "current_client", lambda: FakeClient())
++    monkeypatch.setattr(
++        iris_module,
++        "_wait_for_endpoint",
++        lambda _job, _name, timeout_seconds: (
++            "http://127.0.0.1:8000",
++            {
++                "tensor_parallel_size": "1",
++                "data_parallel_size": "1",
++                "pipeline_parallel_size": "1",
++                "task_count": "1",
++                "max_model_len": "",
++                "backend": "vllm",
++            },
++        ),
++    )
++    monkeypatch.setattr(iris_module, "_terminate_job", lambda _job: None)
++
++    config = RemoteInferenceConfig(
++        model=ServedModelConfig(weights="fake"),
++        engine=VllmEngineConfig(router=VllmRouterConfig(request_timeout_seconds=50_000)),
++        iris=IrisConfig(
++            worker_resources=ResourceConfig.with_gpu("H100", count=1),
++            worker_environment=create_environment(docker_image="test"),
++        ),
++    )
++    with iris_module._start_direct_inference(config):
++        pass
++
++    assert len(submitted_services) == 1
++    assert submitted_services[0].controller_proxy_timeout_seconds > 50_000
++
++
+ def test_dashboard_health_reports_loading_when_upstream_down():
+     dashboard_sock = bind_serving_socket("127.0.0.1", 0)
+     dashboard_port = dashboard_sock.getsockname()[1]

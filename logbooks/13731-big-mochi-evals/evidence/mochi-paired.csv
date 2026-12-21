@@ -1,0 +1,28 @@
+benchmarks,model,sft_pct,rl_pct,delta_pp,lower,upper
+ds-1000,105,62.0,58.0,-4.0,-10.0,2.0
+ds-1000,150,62.0,59.5,-2.5,-8.5,3.5
+ds-1000,200,62.0,61.0,-1.0,-7.0,5.0
+ot-tblite,105,42.5602,46.784,4.2238,-1.5281,10.0222
+ot-tblite,150,42.5602,41.7711,-0.7891,-7.4426,6.1475
+ot-tblite,200,42.5602,39.8539,-2.7063,-8.4032,2.972
+swebench-multilingual,105,23.0,40.0,17.0,8.0,27.0
+swebench-multilingual,150,23.0,38.0,15.0,5.0,25.0
+swebench-multilingual,200,23.0,42.0,19.0,9.0,29.0
+swebench-pro-hard,105,21.5686,27.451,5.8824,-5.8824,17.6471
+swebench-pro-hard,150,21.5686,15.6863,-5.8824,-15.6863,3.9216
+swebench-pro-hard,200,21.5686,15.6863,-5.8824,-15.6863,3.9216
+swebench-science,105,0.0,10.1695,10.1695,5.0847,16.1017
+swebench-science,150,0.0,13.5593,13.5593,7.6271,20.339
+swebench-science,200,0.0,7.6271,7.6271,3.3898,12.7119
+tb2,105,21.7228,28.0899,6.367,2.2472,10.8614
+tb2,150,21.7228,25.8427,4.1199,0.0,8.2397
+tb2,200,21.7228,25.0936,3.3708,-0.3745,7.1161
+ds-1000 ot-tblite swebench-multilingual swebench-pro-hard swebench-science tb2,105,28.4753,35.0824,6.6071,3.3869,9.8104
+ds-1000 ot-tblite swebench-multilingual swebench-pro-hard swebench-science tb2,150,28.4753,32.3932,3.918,0.858,6.9421
+ds-1000 ot-tblite swebench-multilingual swebench-pro-hard swebench-science tb2,200,28.4753,31.8768,3.4015,0.477,6.3212
+ds-1000 ot-tblite swebench-pro-hard swebench-science tb2,105,29.5703,34.0989,4.5285,1.1927,7.8642
+ds-1000 ot-tblite swebench-pro-hard swebench-science tb2,150,29.5703,31.2719,1.7015,-1.4172,4.7834
+ds-1000 ot-tblite swebench-pro-hard swebench-science tb2,200,29.5703,29.8522,0.2819,-2.6265,3.1184
+ds-1000 ot-tblite swebench-pro-hard tb2,105,36.9629,40.0812,3.1183,-0.8172,7.0483
+ds-1000 ot-tblite swebench-pro-hard tb2,150,36.9629,35.7,-1.2629,-4.8643,2.2568
+ds-1000 ot-tblite swebench-pro-hard tb2,200,36.9629,35.4084,-1.5545,-4.9846,1.7894

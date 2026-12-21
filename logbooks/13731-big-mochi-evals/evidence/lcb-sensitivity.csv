@@ -1,0 +1,10 @@
+subset,n,sft,rl200,delta,lo,hi
+all,1055,58.3886,88.436,30.0474,27.2038,32.891
+linked to eligible,187,62.0321,95.1872,33.1551,26.2032,40.107
+remaining eligibility unresolved or no hit,868,57.6037,86.9816,29.3779,26.1521,32.6037
+other normalized match,857,57.4096,87.0478,29.6383,26.4877,32.9055
+no normalized match,11,72.7273,81.8182,9.0909,0.0,27.2727
+full normalized statement,31,87.0968,96.7742,9.6774,-3.2258,22.5806
+normalized share below 0.5,60,65.0,85.0,20.0,10.0,30.0
+normalized share below 0.8,417,57.3141,85.1319,27.8177,23.2614,32.6139
+normalized share below 1.0,620,56.9355,85.0,28.0645,24.3548,31.9355

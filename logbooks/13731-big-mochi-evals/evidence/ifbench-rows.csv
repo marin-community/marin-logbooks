@@ -1,0 +1,18 @@
+sft_flagged_50,overlapping_type,passes_OK,passes_any,line_indent,n
+False,False,False,False,False,24
+False,False,True,True,False,7
+False,True,False,False,False,82
+False,True,False,False,True,1
+False,True,False,True,False,8
+False,True,True,True,False,49
+False,True,True,True,True,5
+True,True,False,False,False,45
+True,True,False,False,True,1
+True,True,False,True,False,4
+True,True,True,True,False,38
+True,True,True,True,True,2
+not indexed,False,False,False,False,9
+not indexed,False,True,True,False,4
+not indexed,True,False,False,False,11
+not indexed,True,False,True,False,2
+not indexed,True,True,True,False,8

@@ -1,0 +1,10 @@
+benchmark,runs,selected,blobs,scored,scored_with_finish,scored_without_finish,judge_finishes,nonstop_scored,nonstop_credit,nonstop_unscored,parse_retry,empty_final,empty_stop,empty_credit
+facts-grounding-v2,15,12840,12840,12840,12840,0,38103,0,0,0,0,82,2,0
+frontierscience-olympiad,10,1000,1000,996,975,21,975,0,0,4,0,21,3,0
+frontierscience-research,17,1020,1020,1020,967,53,967,0,0,0,0,53,0,0
+imo-answerbench,10,15960,15960,15960,15406,554,15406,0,0,0,21,554,15,0
+imo-proofbench,15,3600,3600,3600,3201,399,3201,0,0,0,3,399,6,0
+multichallenge,12,3192,3192,3192,3192,0,3192,0,0,0,5,117,114,10
+physics-verified,9,5418,5418,5418,5412,6,5412,0,0,0,0,6,5,0
+simpleqa-verified,8,8000,8000,7999,7999,0,7999,0,0,1,12,7,6,0
+all,96,51030,51030,51025,49992,1033,75255,0,0,5,41,1239,151,10

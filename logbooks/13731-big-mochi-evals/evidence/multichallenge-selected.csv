@@ -1,0 +1,5 @@
+model,trials,passes,blanks,with_reasoning,normal_end,length_stop,credited,run_label
+mochi-sft-step400407,266,63,5,5,5,0,0,run-2b4acb2d91d5
+mochi-sft-step400407-big-mochi-rl-step105,266,58,30,30,29,1,2,run-734819ee9f4f
+mochi-sft-step400407-big-mochi-rl-step150,266,63,39,39,39,0,3,run-68efab31ba0d
+mochi-sft-step400407-big-mochi-rl-step200,266,59,38,38,38,0,6,run-2b3101ad7251

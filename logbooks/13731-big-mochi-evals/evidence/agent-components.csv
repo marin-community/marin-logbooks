@@ -1,0 +1,6 @@
+benchmark,test_match,solution_match,n
+ds-1000,False,False,185
+ds-1000,True,False,14
+ds-1000,True,True,1
+ot-tblite,False,False,96
+ot-tblite,True,False,4

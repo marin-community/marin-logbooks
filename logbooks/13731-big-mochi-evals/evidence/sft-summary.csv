@@ -1,0 +1,10 @@
+benchmark,items,pairs,windows,verified_items,with_match,user_then_reply,answer_marker,code_marker,diff_in_window,assistant_match
+gpqa-diamond,3,11,11,3,3,3,3,0,0,0
+ifbench,97,363,341,96,96,96,35,6,0,0
+imo-answerbench,13,360,332,12,12,10,10,8,0,1
+livecodebench,28,159,159,28,28,27,19,22,0,0
+mrcr,1,26,26,1,1,1,1,0,0,1
+physics-verified,10,67,67,10,10,10,10,0,0,0
+simpleqa-verified,2,2,1,1,1,0,0,0,0,0
+supergpqa-2500,11,144,122,9,9,8,8,2,0,0
+swebench-multilingual,5,88,88,5,5,4,2,1,5,0

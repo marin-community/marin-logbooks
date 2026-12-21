@@ -1,0 +1,71 @@
+{
+  "sources": {
+    "mistral-large-4-1t-a52b": [
+      "mistralai/Mistral-Large-4-1T-A52B",
+      "6c0166e17ab8a3d504ff1553804abec9fb0993dc"
+    ],
+    "gemma-4-31b-it": [
+      "google/gemma-4-31B-it",
+      "842da3794eaa0b77d5f08bae87a17459d91ff475"
+    ],
+    "qwen3.8-27b": [
+      "Qwen/Qwen3.8-27B",
+      "37561816e66b5b9153b1b64c10968c18c1e6f4a0"
+    ],
+    "inkling-2-small": [
+      "thinkingmachines/Inkling-2-Small",
+      "885d78bfca61a7e9a498e33cfa7ad35850533b8c"
+    ],
+    "glm-5.3-flash": [
+      "zai-org/GLM-5.3-Flash",
+      "46a050bec13002ad29ee795c16e61cf4fa3c4a9c"
+    ],
+    "granite-4.2-30b": [
+      "ibm-granite/granite-4.2-30b",
+      "9e668ce1c538387ef24d3644e9b0606647762636"
+    ],
+    "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": [
+      "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+      "fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe"
+    ],
+    "trinity-large-thinking": [
+      "arcee-ai/Trinity-Large-Thinking",
+      "6d0ca02131d134c9a94d8964ed57b6d088e9e655"
+    ],
+    "marin-snowball-67b-a2b-v0.1": [
+      "open-athena/Marin-Snowball-67B-A2B-v0.1",
+      "adc0078a19a4383bc998fcdb43867b3360baf5f3"
+    ],
+    "muse-glimmer-30b": [
+      "meta-models/Muse-Glimmer-30B",
+      "cec94fcfd6512f2cfe708138c32533b346ea4f69"
+    ],
+    "command-a-plus-05-2026-bf16": [
+      "CohereLabs/command-a-plus-05-2026-bf16",
+      "5fb6fde5fd12ff89356aae552e11883bc49f069b"
+    ],
+    "k2-horizon-375b-a23b": [
+      "IFM/K2-Horizon-375B-A23B",
+      "7a17b47a74b9371e71ed64b4080192e01caa6174"
+    ],
+    "beam-1.0-501b-a23b-nvfp4": [
+      "reflection/Beam-1.0-501B-A23B-NVFP4",
+      "bf06a4cef0664104f4dec6b2dd6777c5ff8be2d8"
+    ],
+    "nvidia-nemotron-3-super-120b-a12b-bf16": [
+      "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+      "2dc98e2afe4face0e4ce40972a915c45368bd34a"
+    ]
+  },
+  "notes": {
+    "multichallenge": "<b>Pretraining</b> 251/266 conversations. Public files include 206 matching judge criteria.",
+    "longbench-v2": "<b>Pretraining</b> 344/474 questions. Public files include 343 answer keys.",
+    "ifbench": "<b>Pretraining</b> 123/266 prompts, including 27 in the checker repository.<br><b>SFT</b> 97 matching prompts.",
+    "physics-verified": "<b>Pretraining</b> 302/594 questions in sources including exam solutions.<br><b>SFT</b> 10 questions followed by possible answers.",
+    "ds-1000": "<b>Pretraining</b> 53/200 tasks, including 15 with test code overlap.",
+    "livecodebench": "<b>Pretraining</b> 187/1,055 problems, 77 alongside Python implementations.<br><b>SFT</b> 28 matching problems.",
+    "swebench-multilingual": "<b>Pretraining</b> 21/100 issues.<br><b>SFT</b> 5 agent traces. Matching fixes unverified.",
+    "imo-answerbench": "<b>Pretraining</b> 27/394 questions. Matching solutions unverified.<br><b>SFT</b> 13 questions, 10 with possible answers.<br><b>RL</b> No flagged task IDs in recorded rollouts.",
+    "ot-tblite": "<b>Pretraining</b> 10/100 instructions. Four tests also matched at 81\u201392%."
+  }
+}

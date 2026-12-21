@@ -1,0 +1,12 @@
+model,outcome,pending,incomplete,last_tool,n
+beam-1.0-501b-a23b-nvfp4,graded,False,True,bash,45
+gemma-4-31b-it,graded,False,True,bash,3
+gemma-4-31b-it,graded,False,True,edit,1
+gemma-4-31b-it,graded,True,False,bash,2
+granite-4.2-30b,graded,False,True,bash,6
+granite-4.2-30b,graded,True,False,bash,27
+granite-4.2-30b,graded,True,False,edit,1
+granite-4.2-30b,graded,True,False,read,2
+qwen3.8-27b,graded,False,True,bash,3
+qwen3.8-27b,graded,True,False,bash,8
+qwen3.8-27b,graded,True,False,edit,1

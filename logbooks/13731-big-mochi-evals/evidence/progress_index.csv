@@ -1,0 +1,19 @@
+model,version,retrieved,aa_name,score,aa_repository,url,match
+mochi-sft-step400407,1,2026-12-21,,,,,unlisted
+mochi-sft-step400407-big-mochi-rl-step105,1,2026-12-21,,,,,unlisted
+mochi-sft-step400407-big-mochi-rl-step150,1,2026-12-21,,,,,unlisted
+mochi-sft-step400407-big-mochi-rl-step200,1,2026-12-21,,,,,unlisted
+marin-snowball-67b-a2b-v0.1,1,2026-12-21,,,,,unlisted
+inkling-2-small,1,2026-12-21,Inkling 2 Small,317.032353745541,thinkingmachines/Inkling-2-Small,https://artificialanalysis.ai/models/inkling-2-small,same_repository
+mistral-large-4-1t-a52b,1,2026-12-21,Mistral Large 4 (High),311.197734092845,mistralai/Mistral-Large-4-1T-A52B,https://artificialanalysis.ai/models/mistral-large-4,same_repository
+qwen3.8-27b,1,2026-12-21,Qwen3.8 27B (Xhigh),298.322948557881,Qwen/Qwen3.8-27B,https://artificialanalysis.ai/models/qwen3-8-27b,same_repository
+beam-1.0-501b-a23b-nvfp4,1,2026-12-21,Beam 1.0,295.520526109577,reflection/Beam-1.0-501B-A23B,https://artificialanalysis.ai/models/reflection-beam,different_precision
+glm-5.3-flash,1,2026-12-21,GLM-5.3-Flash (Max),314.614182191424,zai-org/GLM-5.3-Flash,https://artificialanalysis.ai/models/glm-5-3-flash,same_repository
+muse-glimmer-30b,1,2026-12-21,Muse Glimmer (High),267.962072535515,meta-models/Muse-Glimmer-30B,https://artificialanalysis.ai/models/muse-glimmer,same_repository
+nvidia-nemotron-3.5-super-vl-120b-a12b-bf16,1,2026-12-21,Nemotron 3.5 Super VL,282.579632544802,nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,https://artificialanalysis.ai/models/nemotron-3-5-super-vl,same_repository
+gemma-4-31b-it,1,2026-12-21,Gemma 4 31B (Reasoning),252.832013491436,google/gemma-4-31B-it,https://artificialanalysis.ai/models/gemma-4-31b,same_repository
+k2-horizon-375b-a23b,1,2026-12-21,K2 Horizon 375B A23B,291.112827869969,IFM/K2-Horizon-375B-A23B,https://artificialanalysis.ai/models/k2-horizon-375b-a23b,same_repository
+nvidia-nemotron-3-super-120b-a12b-bf16,1,2026-12-21,Nemotron 3 Super 120B A12B (Reasoning),233.063821644615,nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16,https://artificialanalysis.ai/models/nvidia-nemotron-3-super-120b-a12b,same_repository
+granite-4.2-30b,1,2026-12-21,Granite 4.2 30B,228.252951604627,ibm-granite/granite-4.2-30b,https://artificialanalysis.ai/models/granite-4-2-30b,same_repository
+trinity-large-thinking,1,2026-12-21,Trinity Large Thinking,229.528215487438,arcee-ai/Trinity-Large-Thinking,https://artificialanalysis.ai/models/trinity-large-thinking,same_repository
+command-a-plus-05-2026-bf16,1,2026-12-21,Command A+,235.749048512956,CohereLabs/command-a-plus-05-2026-bf16,https://artificialanalysis.ai/models/command-a-plus,same_repository

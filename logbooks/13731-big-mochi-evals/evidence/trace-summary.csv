@@ -1,0 +1,15 @@
+model,benchmark,round,run_label,graded,timeouts,reward_sum,median_budget_s,pending,positive
+mochi-sft-step400407-big-mochi-rl-step105,swebench-pro-hard,rerun,run-1c1a3017349c,51,13,13.0,3000.0,12,1
+mochi-sft-step400407-big-mochi-rl-step150,swebench-pro-hard,rerun,run-b8e23713712e,51,6,20.0,3000.0,6,2
+mochi-sft-step400407-big-mochi-rl-step200,ot-tblite,rerun,run-87e41eaff1dd,300,108,141.71,900.0,91,19
+mochi-sft-step400407-big-mochi-rl-step200,swebench-multilingual,rerun,run-57f1b85c8de8,100,74,48.0,3000.0,72,32
+mochi-sft-step400407-big-mochi-rl-step200,swebench-pro-hard,rerun,run-26592ee7b1ec,51,16,14.0,3000.0,16,2
+mochi-sft-step400407-big-mochi-rl-step200,tb2,rerun,run-cd1e60ee795e,264,156,69.0,900.0,120,3
+mochi-sft-step400407,swebench-pro-hard,rerun,run-33d0dbd096ca,50,33,6.0,3000.0,33,4
+mochi-sft-step400407-big-mochi-rl-step105,swebench-pro-hard,first,run-7c2124539ba8,51,48,14.0,3000.0,46,13
+mochi-sft-step400407-big-mochi-rl-step150,swebench-pro-hard,first,run-c05ffa86dd35,51,49,8.0,3000.0,47,8
+mochi-sft-step400407-big-mochi-rl-step200,ot-tblite,first,run-617290157e2f,300,150,119.56,900.0,127,31
+mochi-sft-step400407-big-mochi-rl-step200,swebench-multilingual,first,run-d7620c41963c,100,92,42.0,3000.0,89,35
+mochi-sft-step400407-big-mochi-rl-step200,swebench-pro-hard,first,run-c77ffb6a17a3,51,45,8.0,3000.0,44,6
+mochi-sft-step400407-big-mochi-rl-step200,tb2,first,run-aa55c361683e,266,162,67.0,900.0,135,4
+mochi-sft-step400407,swebench-pro-hard,first,run-a922cb7b950a,51,40,11.0,3000.0,39,6

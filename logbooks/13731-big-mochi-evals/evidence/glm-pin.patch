@@ -1,0 +1,14 @@
+diff --git a/experiments/evaluation/serve/models/zai-org/GLM-5.3-Flash.yaml b/experiments/evaluation/serve/models/zai-org/GLM-5.3-Flash.yaml
+index 8138eda715..2050e8b704 100644
+--- a/experiments/evaluation/serve/models/zai-org/GLM-5.3-Flash.yaml
++++ b/experiments/evaluation/serve/models/zai-org/GLM-5.3-Flash.yaml
+@@ -24,6 +24,9 @@ serve:
+   tool_call_parser: glm47
+   vllm_source: upstream
+   vllm_version: 0.34.0
++  vllm_plugin_requirements:
++  - tokenspeed-triton==3.9.10.post20261028
++  - cuda-tile==1.8.1
+   vllm_extra_args:
+   - --tokenizer-mode
+   - glm5_next

@@ -1,0 +1,86 @@
+benchmark,subset,trials,old_pass_sum,new_pass_sum,old_mean,new_mean
+arc-agi-2,all,334,98.0,1.0,29.3413,0.2994
+arc-agi-2,both nonempty and stopped,140,85.0,1.0,60.7143,0.7143
+arc-agi-2,"prompt [0,2048)",6,4.0,0.0,66.6667,0.0
+arc-agi-2,"prompt [2048,8192)",216,67.0,0.0,31.0185,0.0
+arc-agi-2,"prompt [8192,32768)",112,27.0,1.0,24.1071,0.8929
+arc-agi-2,"old generation [2048,8192)",1,1.0,0.0,100.0,0.0
+arc-agi-2,"old generation [8192,32768)",36,22.0,1.0,61.1111,2.7778
+arc-agi-2,"old generation [32768,999999)",297,75.0,0.0,25.2525,0.0
+facts-grounding-v2,all,856,304.0,176.0,35.514,20.5607
+facts-grounding-v2,both nonempty and stopped,850,304.0,176.0,35.7647,20.7059
+facts-grounding-v2,"prompt [0,2048)",699,234.0,125.0,33.4764,17.8827
+facts-grounding-v2,"prompt [2048,8192)",113,57.0,42.0,50.4425,37.1681
+facts-grounding-v2,"prompt [8192,32768)",44,13.0,9.0,29.5455,20.4545
+facts-grounding-v2,"old generation [0,2048)",708,278.0,168.0,39.2655,23.7288
+facts-grounding-v2,"old generation [2048,8192)",139,26.0,8.0,18.705,5.7554
+facts-grounding-v2,"old generation [8192,32768)",9,0.0,0.0,0.0,0.0
+frontierscience-research,all,60,7.0,1.0,11.6667,1.6667
+frontierscience-research,both nonempty and stopped,41,6.0,1.0,14.6341,2.439
+frontierscience-research,"prompt [0,2048)",60,7.0,1.0,11.6667,1.6667
+frontierscience-research,"old generation [8192,32768)",27,5.0,1.0,18.5185,3.7037
+frontierscience-research,"old generation [32768,999999)",33,2.0,0.0,6.0606,0.0
+genomeqa,all,5200,2843.0,2486.0,54.6731,47.8077
+genomeqa,both nonempty and stopped,4601,2670.0,2410.0,58.0309,52.3799
+genomeqa,"prompt [0,2048)",4246,2461.0,2153.0,57.9604,50.7065
+genomeqa,"prompt [2048,8192)",954,382.0,333.0,40.0419,34.9057
+genomeqa,"old generation [0,2048)",853,668.0,611.0,78.3118,71.6295
+genomeqa,"old generation [2048,8192)",1199,772.0,658.0,64.387,54.8791
+genomeqa,"old generation [8192,32768)",2353,1177.0,968.0,50.0212,41.139
+genomeqa,"old generation [32768,999999)",795,226.0,249.0,28.4277,31.3208
+gpqa-diamond,all,594,540.0,479.0,90.9091,80.6397
+gpqa-diamond,both nonempty and stopped,549,506.0,479.0,92.1676,87.2495
+gpqa-diamond,"prompt [0,2048)",591,537.0,479.0,90.8629,81.0491
+gpqa-diamond,"prompt [2048,8192)",3,3.0,0.0,100.0,0.0
+gpqa-diamond,"old generation [0,2048)",258,250.0,248.0,96.8992,96.124
+gpqa-diamond,"old generation [2048,8192)",151,145.0,132.0,96.0265,87.4172
+gpqa-diamond,"old generation [8192,32768)",127,109.0,85.0,85.8268,66.9291
+gpqa-diamond,"old generation [32768,999999)",58,36.0,14.0,62.069,24.1379
+ifbench,all,300,179.0,144.0,59.6667,48.0
+ifbench,both nonempty and stopped,296,178.0,144.0,60.1351,48.6486
+ifbench,"prompt [0,2048)",300,179.0,144.0,59.6667,48.0
+ifbench,"old generation [0,2048)",70,53.0,44.0,75.7143,62.8571
+ifbench,"old generation [2048,8192)",118,83.0,67.0,70.339,56.7797
+ifbench,"old generation [8192,32768)",80,34.0,25.0,42.5,31.25
+ifbench,"old generation [32768,999999)",32,9.0,8.0,28.125,25.0
+livecodebench,all,1055,933.0,817.0,88.436,77.4408
+livecodebench,both nonempty and stopped,907,862.0,811.0,95.0386,89.4157
+livecodebench,"prompt [0,2048)",1055,933.0,817.0,88.436,77.4408
+livecodebench,"old generation [0,2048)",399,394.0,393.0,98.7469,98.4962
+livecodebench,"old generation [2048,8192)",258,245.0,235.0,94.9612,91.0853
+livecodebench,"old generation [8192,32768)",157,142.0,119.0,90.4459,75.7962
+livecodebench,"old generation [32768,999999)",241,152.0,70.0,63.0705,29.0456
+longbench-v2,all,503,318.0,271.0,63.2207,53.8767
+longbench-v2,both nonempty and stopped,444,308.0,258.0,69.3694,58.1081
+longbench-v2,"prompt [8192,32768)",117,78.0,69.0,66.6667,58.9744
+longbench-v2,"prompt [32768,65536)",72,50.0,43.0,69.4444,59.7222
+longbench-v2,"prompt [65536,999999)",314,190.0,159.0,60.5096,50.6369
+longbench-v2,"old generation [0,2048)",211,169.0,152.0,80.0948,72.0379
+longbench-v2,"old generation [2048,8192)",165,103.0,73.0,62.4242,44.2424
+longbench-v2,"old generation [8192,32768)",78,46.0,33.0,58.9744,42.3077
+longbench-v2,"old generation [32768,999999)",49,0.0,13.0,0.0,26.5306
+mrcr,all,1196,893.649,442.393,74.7198,36.9894
+mrcr,both nonempty and stopped,1126,860.334,440.689,76.4062,39.1376
+mrcr,"prompt [2048,8192)",311,259.024,139.785,83.2875,44.947
+mrcr,"prompt [8192,32768)",586,439.796,213.936,75.0505,36.5078
+mrcr,"prompt [32768,65536)",298,193.829,88.37,65.0432,29.6543
+mrcr,"prompt [65536,999999)",1,1.0,0.302,100.0,30.2469
+mrcr,"old generation [0,2048)",1176,890.141,438.445,75.6922,37.2828
+mrcr,"old generation [2048,8192)",20,3.508,3.948,17.5419,19.74
+pdbthink,all,264,204.0,123.0,77.2727,46.5909
+pdbthink,both nonempty and stopped,169,158.0,121.0,93.4911,71.5976
+pdbthink,"prompt [8192,32768)",114,95.0,63.0,83.3333,55.2632
+pdbthink,"prompt [32768,65536)",141,103.0,58.0,73.0496,41.1348
+pdbthink,"prompt [65536,999999)",9,6.0,2.0,66.6667,22.2222
+pdbthink,"old generation [0,2048)",78,78.0,73.0,100.0,93.5897
+pdbthink,"old generation [2048,8192)",33,31.0,21.0,93.9394,63.6364
+pdbthink,"old generation [8192,32768)",62,55.0,21.0,88.7097,33.871
+pdbthink,"old generation [32768,999999)",91,40.0,8.0,43.956,8.7912
+supergpqa-2500,all,2500,1418.0,1226.0,56.72,49.04
+supergpqa-2500,both nonempty and stopped,1426,1136.0,1120.0,79.6634,78.5414
+supergpqa-2500,"prompt [0,2048)",2499,1417.0,1226.0,56.7027,49.0596
+supergpqa-2500,"prompt [2048,8192)",1,1.0,0.0,100.0,0.0
+supergpqa-2500,"old generation [0,2048)",1370,1075.0,946.0,78.4672,69.0511
+supergpqa-2500,"old generation [2048,8192)",363,267.0,151.0,73.5537,41.5978
+supergpqa-2500,"old generation [8192,32768)",93,66.0,23.0,70.9677,24.7312
+supergpqa-2500,"old generation [32768,999999)",674,10.0,106.0,1.4837,15.727

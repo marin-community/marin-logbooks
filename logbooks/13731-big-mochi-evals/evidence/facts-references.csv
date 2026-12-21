@@ -1,0 +1,16 @@
+model,matched,same_baseline,joint_eligible
+beam-1.0-501b-a23b-nvfp4,856,21,817
+command-a-plus-05-2026-bf16,856,20,800
+deepseek-v4.1-flash-1017,856,23,813
+gemma-4-31b-it,856,26,805
+glm-5.3-flash,856,24,812
+granite-4.2-30b,856,21,786
+inkling-2-small,856,23,819
+k2-horizon-375b-a23b,856,24,814
+marin-snowball-67b-a2b-v0.1,856,27,784
+150,856,23,790
+200,856,19,783
+SFT,856,856,820
+muse-glimmer-30b,856,24,808
+nvidia-nemotron-3.5-super-vl-120b-a12b-bf16,856,23,812
+trinity-large-thinking,856,25,796

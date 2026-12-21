@@ -1,0 +1,11 @@
+benchmark,screened_repo_hit,public_prompt,public_key_or_rubric,if_sample_output,n
+ifbench,False,True,True,False,8
+ifbench,False,True,True,True,265
+ifbench,True,True,True,False,2
+ifbench,True,True,True,True,25
+longbench-v2,False,True,True,,160
+longbench-v2,True,True,True,,343
+multichallenge,False,True,False,,2
+multichallenge,False,True,True,,13
+multichallenge,True,True,False,,45
+multichallenge,True,True,True,,206
