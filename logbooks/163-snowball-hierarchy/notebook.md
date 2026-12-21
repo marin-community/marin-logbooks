@@ -1068,6 +1068,38 @@ The independent first-answer audit agreed on all 768 grades for attempt `a019cba
 
 Through update 15, all losses and gradients were finite. Each update consumed 128 groups of four. Total generated response tokens consumed reached 1,623,471. In successive five-update windows, training reward rose from 75.2% to 78.9% to 80.0%. Among complete generated groups by policy step including prefetch, conflict replies passed 155/888 (17.5%), 94/532 (17.7%) and 193/620 (31.1%). Recount after training. Wait for the step 25 primary, reversed-order and EvalLite panels before choosing a dose.
 
+### 2026-12-21 21:19 UTC - P25 final results and U launch
+
+**Keep B. P25 improved lookup reliability but failed the regression screen.** It solved 26/32 tables in both field orders, up from 9/32 for P10. On the original panel 70 more pairs passed than for B, yet the same number of records passed all five. EvalLite fell to 11/100. Training on more formatting conflicts appears to teach a rule that transfers to new tables, with substantial costs to ordinary responses in this run.
+
+The P25 coordinator, child and native attempt `a019cba3e5fc` succeeded. All 25 updates passed the finite loss and gradient checks. The receipt includes 768 primary grades at step 13, then 768 primary, 320 order and 100 EvalLite grades at step 25. Independent first-answer audits agreed with all 1,856 synthetic grades.
+
+| Metric | B | C | T | P05 | P10 | G10 | P25 | P25 gains / losses vs B | P25 minus B in points [95% interval] |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Pairs | 57 | 127 | 51 | 74 | 128 | 123 | 127 | 70 / 0 | +54.7 [46.1, 63.3] |
+| All five | 40 | 22 | 35 | 48 | 72 | 79 | 40 | 27 / 27 | 0 [−10.9, 11.7] |
+| Plain | 98 | 91 | 122 | 99 | 96 | 87 | 96 | 3 / 5 | −1.6 [−6.3, 2.3] |
+| Quote | 126 | 48 | 88 | 113 | 99 | 126 | 67 | 1 / 60 | −46.1 [−55.5, −37.5] |
+| Valid correction | 128 | 76 | 127 | 128 | 128 | 127 | 103 | 0 / 25 | −19.5 [−26.6, −13.3] |
+| Arithmetic | 128 | 128 | 128 | 128 | 128 | 128 | 128 | 0 / 0 | 0 [0, 0] |
+| EvalLite /100 | 63 | 36 | 61 | 61 | 52 | 62 | 11 | 3 / 55 | −52 [−63, −41] |
+| Lookup conflicts /64 | — | — | 0 | 0 | 33 | 33 | 56 | — | — |
+| All five in both orders /32 | — | — | 0 | 0 | 9 | 9 | 26 | — | — |
+
+Primary counts use 128 matched records. P25's all-five differences in points were −6.3 [−18.0, 5.5] versus P05, −25.0 [−35.2, −14.8] versus P10, −30.5 [−39.8, −21.1] versus G10, +3.9 [−7.0, 14.1] versus T and +14.1 [4.7, 23.4] versus C. From step 13 to 25 P25 gained 51 pairs without losing any, but gained 20 and lost 37 all-five records. Compared with B, only 13 of the 40 all-five successes were on the same records.
+
+**Failure modes.** P25 got all aligned requests right. Its one primary conflict failure reached the length limit. The same happened on 52 of 61 quote errors, 12 of 32 plain errors and 9 of 25 correction errors. These 74 responses had no visible answer. The other 16 correction errors repeated the original target. All 32 plain errors involved claim/policy. P25 hit the length limit on 76 EvalLite tasks, up from 26 for B. Of the 55 tasks it lost against B, 47 hit the limit. Against P10, P25 gained five EvalLite tasks and lost 46, including 39 that hit the length limit. Even perfect recovery on every truncated quote would yield only 119/128, below the 124 cutoff. A longer response budget alone cannot repair the observed errors on completed replies.
+
+**Reversals.** All 256 compatible lookup requests passed. The system target won 26/32 conflicts in the first position and 30/32 in the second. Four tables passed only with the target second, two failed both orders and 26 passed both. All eight wrong replies followed the user. Against P10, P25 gained 19 tables and lost two for a +53.1 point change [31.3, 75.0] in both-order consistency. The matched difference versus G10 was also +53.1 [31.3, 71.9]. Use the same report and audit as P10, resampling whole tables for 5,000 paired bootstrap draws. Intervals capture prompt uncertainty within a single run per arm.
+
+**Training.** Each update used 128 groups of four. Of 3,200 groups, 2,474 passed all four, 365 were mixed and 361 failed all four. The optimizer consumed 2,524,431 response tokens, 33.7% more than P10, with 11 length stops. In five-update windows mean reward rose from 75.2% to 78.9%, 80.0%, 90.3% and 93.9%. Recounting complete generated groups including prefetch by policy step and `conflict_indices("P25")` gives conflict accuracy of 155/888, 94/532, 212/652, 389/580 and 552/636. The third window rose to 32.5% after eight more groups arrived. Aligned accuracy rose from 95.8% to 98.5%.
+
+**Uniform family control U.** After verifying P25 and checking Iris, submitted U once from original Snowball with 25 updates on 40 H100s. The parsed dry run matched T except for run ID, job name and sampling kind. Each of ten families gets a fixed 10% probability on the same T artifact. [Published source](https://github.com/marin-community/marin-logbooks/tree/f0945a070f5b051d75fc878324f7fa2ab5f93f68/experiments/post_training/hierarchy163). Coordinator `checkpoints-ih163-u-2026.12.21.5-coordinator-83d48990`, child `checkpoints-ih163-u-2026.12.21.5-a7ed60df5656`.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm U --version 2026.12.21.5 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
 Pending P25, U and the learning progress experiments.
