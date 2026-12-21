@@ -497,6 +497,17 @@ env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync p
 
 The local replay changed length estimates for nine Grug histories too, all within budget. To keep Snowball’s runtime identical to the smoke, use the [published F revision](https://github.com/marin-community/marin-logbooks/tree/7cf043f61c062a1c8063ea0c765ac3f98b61afb6) for the full run. Its separate dry run selected 25 updates on 40 H100s with resume disabled. Await the smoke’s final grades and visible-answer checks.
 
+### 2026-12-21 06:46 UTC - Qwen passed prompt filtering and failed engine placement
+
+The second Qwen child `checkpoints-ih163-q-2026.12.21.2-a2d6fca019e9` retained 768, 100 and 320 rows respectively after tokenization. Iris and the native receipt report failure with zero scored rows. The inherited Snowball `expert_block` setting requires inference workers with tensor parallelism of one. The generation-only Qwen layout calls for tensor parallelism of two. The dry run allowed this incompatible combination. The engine factory rejected it before loading the model for inference. There is no Qwen score from either attempt.
+
+Set Qwen’s weight transport to `broadcast` and leave the model, eight-H100 layout, tool parser and panels unchanged. Add an artifact construction check for incompatible generation plans. The regression test failed on the previous code, and the full SkyRL adapter test file passed 63 tests after the change. For the generation dry runs, load the rendered launch YAML with `cloud.iris.launch_config.load_launch_config`, check `validate_rollout_launch` in generation mode and apply `validate_expert_block_transport` and `should_verify_inference_workers` using the composed settings. The original placement failed the worker check. The candidate version 2026.12.21.3 passed it. The pinned 25-update F plan also passed its transport check. These are CPU preflight results only.
+
+```bash
+uv run --no-sync --with pytest-xdist --with pytest-asyncio pytest -n 0 -q tests/rl/test_skyrl.py
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm Q --version 2026.12.21.3 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison'
+```
+
 ## Final decision
 
 Pending F and the Qwen comparison.

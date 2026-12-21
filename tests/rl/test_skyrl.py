@@ -623,6 +623,18 @@ def test_generation_plan_rejects_geometry_conflicts(failure):
             dataclasses.replace(spec, topology=topology, config_yaml="entrypoint: generate\n" + spec.config_yaml)
 
 
+def test_generation_rejects_tensor_parallel_expert_block_receivers() -> None:
+    spec = _spec()
+    plan = dataclasses.replace(_generation_plan(), inference_engine_tensor_parallel_size=2)
+    topology = dataclasses.replace(spec.topology, num_nodes=plan.num_nodes, role_plan=plan)
+    recipe = yaml.safe_load(spec.config_yaml)
+    recipe["generator"]["weight_sync_transport"] = "expert_block"
+    with pytest.raises(ValueError, match=r"expert_block.*TP=1"):
+        dataclasses.replace(spec, topology=topology, config_yaml=yaml.safe_dump(recipe))
+    recipe["generator"]["weight_sync_transport"] = "broadcast"
+    dataclasses.replace(spec, topology=topology, config_yaml=yaml.safe_dump(recipe))
+
+
 def _colocated_expert_block_spec(entrypoint: str | None = None) -> SkyRLSpec:
     plan = dataclasses.replace(
         _role_plan(),

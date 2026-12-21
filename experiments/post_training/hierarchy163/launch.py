@@ -48,6 +48,7 @@ def qwen_evaluation() -> Preset:
             generator=sections.Generator(
                 chat_template_kwargs={"enable_thinking": True},
                 engine_init_kwargs={"tool_parser": "qwen3_coder"},
+                weight_sync_transport="broadcast",
                 max_num_seqs=128,
             )
         )

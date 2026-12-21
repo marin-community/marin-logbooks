@@ -354,7 +354,11 @@ class SkyRLGenerationPlan(_InferenceGeometry):
             raise ValueError("SkyRL inference node width must match the whole-node topology width")
 
     def validate_recipe(self, config: dict[str, object], topology: SkyRLTopology) -> None:
-        return None
+        if (
+            _declared_config_value(config, "generator.weight_sync_transport") == "expert_block"
+            and self.inference_engine_tensor_parallel_size != 1
+        ):
+            raise ValueError("SkyRL expert_block generation requires TP=1 inference workers")
 
 
 def _validate_engine_fits_node(plan: SkyRLRolePlan | SkyRLGenerationPlan, topology: SkyRLTopology) -> None:
