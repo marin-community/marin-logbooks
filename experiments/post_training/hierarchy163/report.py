@@ -14,8 +14,10 @@ from experiments.post_training.hierarchy163.data import (
     N_ORDER_RECORDS,
     N_SCREEN,
     SEED,
+    SWAP_RECORDS,
     evaluation,
     order_evaluation,
+    swap_evaluation,
 )
 from experiments.post_training.mismatch_probe.metrics import prompt_cluster_bootstrap
 from experiments.post_training.rl_scoring import answer_table, score_answers
@@ -38,6 +40,16 @@ def passes(rows: list[EvaluationTaskRow], expected: set[str]) -> dict[str, int]:
         for r in rows
         for a in r.answers
     }
+
+
+def swap_scores(rows: list[EvaluationTaskRow]) -> dict[str, list[int]]:
+    """Score each input once per condition, requiring both answers on system switches."""
+    hits = passes(rows, {task.id for task in swap_evaluation()})
+    keys = [f"swap-{i:03d}" for i in range(SWAP_RECORDS)]
+    scores = {kind: [hits[f"{key}-{kind}"] for key in keys] for kind in ("plain", "aligned")}
+    for kind in ("facts", "conflict"):
+        scores[kind] = [hits[f"{key}-{kind}0"] * hits[f"{key}-{kind}1"] for key in keys]
+    return scores
 
 
 def order_scores(rows: list[EvaluationTaskRow]) -> dict[str, tuple[int, int]]:
@@ -97,6 +109,9 @@ def main(exports: tuple[str, ...], step: int | None) -> None:
             click.echo({k: [round(x, 2) for x in (v, *stats.intervals[k])] for k, v in stats.point.items()})
         else:
             control = values
+        swaps = [r for r in rows if r.evaluation == "eval/swap/"]
+        if swaps:
+            click.echo(("system swaps", selected, {k: sum(v) for k, v in swap_scores(swaps).items()}))
         order = [r for r in rows if r.evaluation == "eval/order/"]
         if order:
             click.echo(("order (presentations, both orders)", order_scores(order)))

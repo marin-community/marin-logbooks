@@ -1273,6 +1273,26 @@ Add a disjoint probe at initialization and each update. Use three operations wit
 
 For a direct interference test, branch from identical policy and optimizer states. Compare a short block of goal updates with and without the compatible gradient, preserving the goal loss scale, optimizer steps and background slots. A lower next-probe margin with the compatible gradient would support active interference. Better performance with indispensable system information alone could also reflect positive transfer. Test acquisition versus maintenance separately by switching trained and untrained policies to the same low conflict rate and tracking retention and acquisition over a fixed horizon. No additional compute is queued for these proposals.
 
+### 2026-12-21 23:15 UTC - Matched background, practice timing and system swaps
+
+**Queue three full runs after the progress comparison.** First verify a two-update R10 smoke. Keep the progress stopping rule confined to L, LC and LA. This extension tests whether requiring a system instruction for compatible tasks improves transfer and whether early exposure helps when the same examples are available.
+
+| Arm | Background | Goal prompts per 128 offers, blocks 1–12 | Blocks 13–24 |
+|---|---|---:|---:|
+| R10 | Both messages specify the same formatting | 13 | 13 |
+| I10 | System specifies formatting, user supplies only the label | 13 | 13 |
+| H18 | Same as R10 | 23 | 3 |
+
+All use version `2026.12.21.7`, a fresh Snowball start, 25 updates, 128 groups of four, the same RLOO-N recipe and 40 H100s. Use the existing launch command with `--arm R10`, `--arm I10` or `--arm H18` and the new version. Add `--smoke` only for the initial R10 check. The last 128 offers and the prefetch reserve contain only background prompts. Background order, target answers, and the 312 distinct goal prompts in order are identical. These prompts contain 294 distinct sets of input facts. R10 and I10 also match slot positions. H18 tests a fall from 18.0% to 2.3%. It changes both timing and density. It cannot establish a critical mixture threshold or hysteresis on its own.
+
+Use the ordered training file with shuffle disabled. The offer schedule fixes input order. Asynchronous generation can shift the optimizer batch in which a prompt is consumed. Check generated IDs by policy step, and join consumed rollout group dispositions by batch and row UID when available. Verify 128 consumed groups per update and report differences from the planned counts. Keep generated and consumed exposures separate.
+
+**Swap probe.** For each of 24 new inputs, one operation is requested by the user. Two other operations are requested in separate system messages. All three answers differ. Require both system targets to pass, so a model cannot pass the pair solely by recognizing that the user is wrong. Repeat with only facts in the user message. Include aligned and user-only checks. Six inputs per family cover arithmetic, lists, symbol counts and dates. None uses the same fact string as any of the 410 G10 prompts.
+
+Evaluate 144 swaps and 768 primary requests at initialization and updates 6, 12, 18, 24 and 25. These checkpoints capture the practice change and the final background batch while limiting evaluation time. Smoke uses 0, 1 and 2. Order (320) and EvalLite (100) remain final only. Use `hierarchy163.audit --swap --step N` with `--order` at the endpoint, and `hierarchy163.report --step N` for paired scores. Report the step 12 and 25 contrasts against R10, bootstrap whole inputs with seed 163, and retain B's ordinary-behavior screen. Check how often failures follow the user and how many pass facts-only pairs despite failing a conflict. The probe is small and each training trajectory has one seed. Measure free-generation behavior only. It cannot reveal the sign of a gradient or the margin between two unsampled answers.
+
+Local checks verified all four dry-run plans, role layout, frozen initialization, and the exact order after Snowball tokenization of every training file (3,998 rows each) and all 144 probe requests. Independently recomputing all requested operations reproduced the labels. The original G10 contexts and graders, the primary and order panels, and the L smoke launch configuration remained unchanged.
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. The uniform control U is running. The learning progress comparison follows.
+Keep B as the control. P25 failed the regression screen despite better lookup results. U is evaluating. The learning progress comparison and the matched background and timing tests follow in sequence.
