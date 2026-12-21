@@ -116,6 +116,8 @@ def build(
             )
         if transport != "original":
             assert model.report_capacity_overflow
+        if variant == "branches":
+            assert transport == "pooled" and mode == "host" and steps == 5420
         if variant in set(NeuronTreatment):
             model = replace(model, neuron_treatment=NeuronTreatment(variant))
         if variant == "capacity":
@@ -179,6 +181,7 @@ def build(
             processes_per_task=min(gpus, 4),
             stop_after_steps=steps,
             proxy_root=os.environ["MARIN_PREFIX"] if transport != "original" else None,
+            proxy_fork_step=5120 if variant == "branches" else None,
             eval=None,
             max_retries_failure=1,
             max_task_failures=1,
@@ -200,6 +203,7 @@ def build(
     type=click.Choice(
         [
             "base",
+            "branches",
             "ns10",
             "per",
             "capacity",

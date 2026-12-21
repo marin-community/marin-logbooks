@@ -740,3 +740,76 @@ bash logbooks/165-mochi-dead-neurons/fast.sh mdu-muon-s0-1221 0 4096 1 host 3 mu
 bash logbooks/165-mochi-dead-neurons/fast.sh mdu-per-s0-1221 0 4096 1 host 3 per 5120 38203 --submit pooled
 bash logbooks/165-mochi-dead-neurons/fast.sh mdu-per-s1-1221 1 4096 1 host 3 per 5120 38206 --submit pooled
 ~~~
+
+### 2026-12-21 — Branch at step 5,120 without writing checkpoints
+
+The dropless baseline runs to 5,120 in each seed. Copy the FP32 master weights, model, optimizer and pending router state in memory, then advance all four paths on each of the same next 300 batches. The original state continues unchanged. The other paths split a donor, shrink fixed indices, or apply the same shrink and then enforce a minimum joint norm of 0.3 on those indices after each optimizer step. Use the same eligibility and perturbation rules as the earlier run, on layers 0 and 12. Recompute eligibility on the new FP32 baseline. Score both ways of folding split pairs, fixed-index masks and routing ablations after one step and after 300. This avoids starting from the old capacity-limited checkpoints. Keep only summaries. The step 5,120 measurements from these jobs supply the baseline for seeds 2–4. Preserve the existing baselines for seeds 0–1 in training comparisons and use the same-job unchanged continuations for every neuron intervention.
+
+A small CPU check on two logical devices exercised donated training states for all four branches, the norm floor and the donor and copy folds. The per-step failure check now covers the new job prefix too. We will verify the first seven jobs using the unlimited dispatch configuration and sampled counts. Score changes on all 128 excerpts, with a separate matched 64-excerpt view.
+
+Planned remaining launches from the root of this revision, each through the batch-only launcher in the same regional replay environment. The first two seeds reuse all prior dropless treatments. The commands include five fresh baseline trajectories needed for the continuations. The scheduler reserves 2 devices for dense jobs and 4 for MoE jobs, counting pending coordinators and workers once each per run, keeping total allocations strictly below 32.
+
+~~~bash
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-branches-s0-1221 0 4096 1 host 3 branches 5420 38301 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adam-s0-1221 0 4096 1 host 3 adam 5120 38302 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-branches-s1-1221 1 4096 1 host 3 branches 5420 38303 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-muon-s1-1221 1 4096 1 host 3 muon 5120 38304 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adam-s1-1221 1 4096 1 host 3 adam 5120 38305 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-branches-s2-1221 2 4096 1 host 3 branches 5420 38306 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-local16-s2-1221 2 4096 1 host 3 local16 5120 38307 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-gain-s2-1221 2 4096 1 host 3 gain 5120 38308 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-ns10-s2-1221 2 4096 1 host 3 ns10 5120 38309 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-bias-s2-1221 2 4096 1 host 3 bias 5120 38310 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-wide-s2-1221 2 4096 1 host 3 wide 5120 38311 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adamh-s2-1221 2 4096 1 host 3 adamh 5120 38312 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adamh16-s2-1221 2 4096 1 host 3 adamh16 5120 38313 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-noshare-s2-1221 2 4096 1 host 3 noshare 5120 38314 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-sharedonly-s2-1221 2 4096 1 host 3 sharedonly 5120 38315 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-realloc-s2-1221 2 4096 1 host 3 realloc 5120 38316 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-dense-s2-1221 2 4096 1 device 3 dense 5120 38317 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-densemid-s2-1221 2 4096 1 device 3 densemid 5120 38318 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-denseearly-s2-1221 2 4096 1 device 3 denseearly 5120 38319 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-both-s2-1221 2 4096 1 host 3 both 5120 38320 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-aux-s2-1221 2 4096 1 host 3 aux 5120 38321 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-per-s2-1221 2 4096 1 host 3 per 5120 38322 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-muon-s2-1221 2 4096 1 host 3 muon 5120 38323 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adam-s2-1221 2 4096 1 host 3 adam 5120 38324 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-branches-s3-1221 3 4096 1 host 3 branches 5420 38325 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-local16-s3-1221 3 4096 1 host 3 local16 5120 38326 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-gain-s3-1221 3 4096 1 host 3 gain 5120 38327 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-ns10-s3-1221 3 4096 1 host 3 ns10 5120 38328 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-bias-s3-1221 3 4096 1 host 3 bias 5120 38329 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-wide-s3-1221 3 4096 1 host 3 wide 5120 38330 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adamh-s3-1221 3 4096 1 host 3 adamh 5120 38331 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adamh16-s3-1221 3 4096 1 host 3 adamh16 5120 38332 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-noshare-s3-1221 3 4096 1 host 3 noshare 5120 38333 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-sharedonly-s3-1221 3 4096 1 host 3 sharedonly 5120 38334 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-realloc-s3-1221 3 4096 1 host 3 realloc 5120 38335 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-dense-s3-1221 3 4096 1 device 3 dense 5120 38336 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-densemid-s3-1221 3 4096 1 device 3 densemid 5120 38337 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-denseearly-s3-1221 3 4096 1 device 3 denseearly 5120 38338 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-both-s3-1221 3 4096 1 host 3 both 5120 38339 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-aux-s3-1221 3 4096 1 host 3 aux 5120 38340 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-per-s3-1221 3 4096 1 host 3 per 5120 38341 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-muon-s3-1221 3 4096 1 host 3 muon 5120 38342 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adam-s3-1221 3 4096 1 host 3 adam 5120 38343 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-branches-s4-1221 4 4096 1 host 3 branches 5420 38344 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-local16-s4-1221 4 4096 1 host 3 local16 5120 38345 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-gain-s4-1221 4 4096 1 host 3 gain 5120 38346 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-ns10-s4-1221 4 4096 1 host 3 ns10 5120 38347 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-bias-s4-1221 4 4096 1 host 3 bias 5120 38348 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-wide-s4-1221 4 4096 1 host 3 wide 5120 38349 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adamh-s4-1221 4 4096 1 host 3 adamh 5120 38350 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adamh16-s4-1221 4 4096 1 host 3 adamh16 5120 38351 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-noshare-s4-1221 4 4096 1 host 3 noshare 5120 38352 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-sharedonly-s4-1221 4 4096 1 host 3 sharedonly 5120 38353 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-realloc-s4-1221 4 4096 1 host 3 realloc 5120 38354 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-dense-s4-1221 4 4096 1 device 3 dense 5120 38355 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-densemid-s4-1221 4 4096 1 device 3 densemid 5120 38356 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-denseearly-s4-1221 4 4096 1 device 3 denseearly 5120 38357 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-both-s4-1221 4 4096 1 host 3 both 5120 38358 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-aux-s4-1221 4 4096 1 host 3 aux 5120 38359 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-per-s4-1221 4 4096 1 host 3 per 5120 38360 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-muon-s4-1221 4 4096 1 host 3 muon 5120 38361 --submit pooled
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-adam-s4-1221 4 4096 1 host 3 adam 5120 38362 --submit pooled
+~~~

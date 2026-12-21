@@ -485,6 +485,7 @@ class GrugRunConfig:
     # the schedule's end. None runs the whole schedule and its extension.
     stop_after_steps: int | None = None
     proxy_root: str | None = field(default=None, metadata={"fingerprint_omit_value": None})
+    proxy_fork_step: int | None = field(default=None, metadata={"fingerprint_omit_value": None})
     flops_baseline: FlopsBaseline | None = None
     # GPU processes per task: > 1 runs one JAX process per GPU (multi-controller)
     # via the iris.jax.multigpu_main supervisor instead of one process per node.
@@ -1134,14 +1135,16 @@ def balance_attention_rows(batch: GrugLmExample) -> GrugLmExample:
     )
 
 
-def _edit_routed_units(params: Transformer, *, floor_only: bool = False) -> Transformer:
+def _edit_routed_units(
+    params: Transformer, *, floor_only: bool = False, treatment: NeuronTreatment | None = None
+) -> Transformer:
     """Perturb layer 0 and the middle control at fixed indices, retaining optimizer state."""
 
     def select(model):
         e = model.stacked_blocks.stacked.mlp.expert_mlp
         return e.w_gate, e.w_up, e.w_down
 
-    treatment = params.config.neuron_treatment
+    treatment = treatment or params.config.neuron_treatment
     gate, up, down = select(params)
     for layer in (0, params.config.num_layers // 2):
         layout = P(jax.typeof(gate).sharding.spec[1], None, None)
@@ -1314,8 +1317,8 @@ def _make_train_step(
     else:
         watch_targets = ()
 
-    @functools.partial(jax.jit, donate_argnums=(0,))
-    def train_step(state: GrugTrainState, batch):
+    @functools.partial(jax.jit, donate_argnums=(0,), static_argnames=("floor",))
+    def train_step(state: GrugTrainState, batch, *, floor: bool = False):
         # Apply pending QB betas to router biases inside JIT (avoids eager
         # host-side TPU kernel launches that can cause SPMD sync issues).
         qb_params = apply_qb_betas(state.params, state.pending_qb_betas)
@@ -1357,7 +1360,7 @@ def _make_train_step(
             updates, opt_state = optimizer.update(master_grads, opt_state_in, master_params_in)
             updates = adjust_updates(updates)
             master_params = keep_router_bias(optax.apply_updates(master_params_in, updates), master_params_in)
-            if master_params.config.neuron_treatment == NeuronTreatment.FLOOR:
+            if floor or master_params.config.neuron_treatment == NeuronTreatment.FLOOR:
                 master_params = _edit_routed_units(master_params, floor_only=True)
             if master_params.config.unit_gain_layers:
                 master_params = _project_latent_gain(master_params, master_params.config.unit_gain_layers)
@@ -1677,7 +1680,67 @@ def _proxy_norms(mlp):
     }
 
 
-def _proxy_evaluate(params, mesh, mp, metrics, root: str, run_id: str, step: int):
+def _branch_neurons(state, mp, treatment: NeuronTreatment):
+    """Copy the optimizer and bias buffers because each update donates its inputs."""
+    if state.master_params is None or state.ema_params is not None or treatment == NeuronTreatment.CONTROL:
+        raise ValueError("Branches need FP32 host masters and no EMA. The original state is the control.")
+
+    @jax.jit
+    def branch(master):
+        changed = _edit_routed_units(_tree_to_memory_kind(master, "device"), treatment=treatment)
+        return mp.cast_to_param(changed), _tree_to_memory_kind(changed, "pinned_host")
+
+    params, master = branch(state.master_params)
+    return dataclasses.replace(
+        state,
+        params=params,
+        master_params=master,
+        step=state.step.copy(),
+        opt_state=jax.tree.map(jnp.copy, state.opt_state),
+        pending_qb_betas=state.pending_qb_betas.copy(),
+    )
+
+
+@jax.jit
+def _fork_norms(master):
+    """Measure selected layers in FP32 before casting or masking."""
+    bank = _tree_to_memory_kind(master.stacked_blocks.stacked.mlp.expert_mlp, "device")
+    norms = []
+    for layer in (0, master.config.num_layers // 2):
+        layout = P(jax.typeof(bank.w_gate).sharding.spec[1], None, None)
+        pieces = bank.w_gate[layer].swapaxes(-1, -2), bank.w_up[layer].swapaxes(-1, -2), bank.w_down[layer]
+        norm = jnp.sqrt(sum(jnp.square(jax.sharding.reshard(w, layout)).sum(-1) for w in pieces))
+        norms.append(jax.sharding.reshard(norm, P()))
+    return jnp.stack(norms)
+
+
+def _paired_interventions(model, pairs, layer, split):
+    """Return index masks and both ways of folding the selected copies at eval precision."""
+
+    def select(m):
+        return m.stacked_blocks.stacked.mlp.expert_mlp.w_down
+
+    weights = select(model)
+    row = jax.sharding.reshard(weights[layer], P())
+
+    def change(x):
+        return eqx.tree_at(select, model, weights.at[layer].set(x, out_sharding=weights.sharding))
+
+    keep = jnp.arange(row.shape[1]) % 16 >= 2
+    yield f"mute_{layer}", change(jnp.where(keep[None, :, None], row, 0))
+    if split:
+        left, right = row[:, ::2], row[:, 1::2]
+        mask = jnp.asarray(pairs)[..., None]
+        for name in ("donor", "copy"):
+            combined = left + right
+            a = jnp.where(mask, combined if name == "donor" else 0, left)
+            b = jnp.where(mask, combined if name == "copy" else 0, right)
+            yield f"{name}_{layer}", change(jnp.stack([a, b], axis=2).reshape(row.shape))
+
+
+def _proxy_evaluate(
+    params, mesh, mp, metrics, root: str, run_id: str, step: int, *, initial=None, current=None, split=False
+):
     """Save paired losses and per-layer statistics in place of a checkpoint."""
     depth = params.config.num_layers
     spans = [(0, n) for n in range(depth + 1)] + [(i, i + 3) for i in range(1, depth - 2)] + [(depth - 6, depth)]
@@ -1725,8 +1788,8 @@ def _proxy_evaluate(params, mesh, mp, metrics, root: str, run_id: str, step: int
                 (depth,), NamedSharding(eval_mesh, P()), lambda idx, keep=keep: keep[idx]
             )
 
-        def evaluate(routed, shared):
-            values = [_proxy_score(model, tokens, routed, shared) for tokens in batches]
+        def evaluate(routed, shared, network=model):
+            values = [_proxy_score(network, tokens, routed, shared) for tokens in batches]
             return np.concatenate([np.asarray(v) for v in values]).tolist()
 
         intact = mask_for(0, 0)
@@ -1738,6 +1801,19 @@ def _proxy_evaluate(params, mesh, mp, metrics, root: str, run_id: str, step: int
                 mask = mask_for(start, start + 3)
                 losses[f"shared_{start}"] = evaluate(intact, mask)
                 losses[f"both_{start}"] = evaluate(mask, mask)
+        if initial is not None:
+            for i, layer in enumerate((0, depth // 2)):
+                before, after = initial[i], current[i]
+                pairs = (before[:, ::2] >= 0.5) & (before[:, 1::2] < 0.3)
+                record[f"pairs_{layer}"] = int(pairs.sum())
+                record[f"copies_live_{layer}"] = int((after[:, 1::2][pairs] >= 0.3).sum())
+                record[f"donors_live_{layer}"] = int((after[:, ::2][pairs] >= 0.3).sum())
+                for tag in (0, 1, 2):
+                    eligible = before[:, tag::16] >= 0.5
+                    record[f"eligible_{layer}_{tag}"] = int(eligible.sum())
+                    record[f"live_{layer}_{tag}"] = int((after[:, tag::16][eligible] >= 0.3).sum())
+                for key, changed in _paired_interventions(model, pairs, layer, split):
+                    losses[key] = evaluate(intact, intact, changed)
     if jax.process_index() == 0:
         result = json.dumps(dict(run=run_id, step=step, stats=record, losses=losses), allow_nan=False)
         target = StoragePath(f"{root}/users/marin/grug/{run_id}/dev/ablation-{step}.json")
@@ -1997,6 +2073,18 @@ def _run_grug_local(config: GrugRunConfig) -> None:
         current_step = int(state.step)
         gc_start_step = current_step + GC_WARMUP_STEPS
 
+        branch_step = config.proxy_fork_step
+        branches = {}
+        initial_norms = None
+        if branch_step is not None:
+            if (
+                config.proxy_root is None
+                or config.model.capacity_factor is not None
+                or restored_step
+                or stop_step != branch_step + 300
+            ):
+                raise ValueError("Expected a fresh dropless proxy with 300 continuation steps")
+
         # Main optimization loop.
         preemption = GracefulPreemption()
         preemption.install()
@@ -2070,7 +2158,7 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                             num_layers=config.model.num_layers,
                         )
                         levanter.tracker.log(drop_metrics, step=step)
-                        if run_id.startswith("mdp-"):
+                        if run_id.startswith(("mdp-", "mdu-")):
                             if (
                                 config.model.capacity_factor is None or config.model.overflow_rounds is not None
                             ) and drop_metrics[MOE_DROPPED_ASSIGNMENTS_METRIC]:
@@ -2089,8 +2177,40 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                     if watch_stats is not None:
                         levanter.tracker.log(watch_stats, step=step)
 
-                if config.proxy_root is not None and current_step in (512, 1536, 3072, stop_step):
+                if config.proxy_root is not None and current_step in (512, 1536, 3072, branch_step or stop_step):
                     _proxy_evaluate(state.params, mesh, trainer.mp, metrics, config.proxy_root, run_id, current_step)
+                if branch_step is not None and config.proxy_root is not None and current_step >= branch_step:
+                    if current_step == branch_step:
+                        initial_norms = np.asarray(_fork_norms(state.master_params))
+                        for treatment in (NeuronTreatment.SHRINK, NeuronTreatment.SPLIT, NeuronTreatment.FLOOR):
+                            branches[treatment] = _branch_neurons(state, trainer.mp, treatment)
+                    else:
+                        # The parent is also the unchanged continuation. Every arm consumes the same batch.
+                        for treatment in NeuronTreatment:
+                            if treatment == NeuronTreatment.CONTROL:
+                                child, child_metrics = state, metrics
+                            else:
+                                child, child_metrics, _ = train_step(
+                                    branches[treatment], batch, floor=treatment == NeuronTreatment.FLOOR
+                                )
+                                branches[treatment] = child
+                            if int(child.step) != current_step or not np.isfinite(float(child_metrics["train/loss"])):
+                                raise RuntimeError(f"Failed {treatment} continuation on step {current_step}")
+                            if np.asarray(child_metrics[MOE_DROPPED_ASSIGNMENTS_METRIC]).any():
+                                raise RuntimeError(f"Assignment loss in {treatment} at step {current_step}")
+                            if current_step in (branch_step + 1, stop_step):
+                                _proxy_evaluate(
+                                    child.params,
+                                    mesh,
+                                    trainer.mp,
+                                    child_metrics,
+                                    config.proxy_root,
+                                    f"{run_id}-{treatment.value}",
+                                    current_step,
+                                    initial=initial_norms,
+                                    current=np.asarray(_fork_norms(child.master_params)),
+                                    split=treatment == NeuronTreatment.SPLIT,
+                                )
                 preempted = preemption.should_stop(current_step)
                 checkpoint_start = time.perf_counter()
                 if checkpointer is not None and not preempted:
