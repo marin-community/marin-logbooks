@@ -6,7 +6,7 @@ related_issues: []
 research_branch: "codex/163-snowball-hierarchy"
 marin_base_revision: "deb02da31f1625165bf160892848fe69402c4fdb"
 archive_template_revision: "56c182b3c3229220e2b28ff4c418ca331cb7b12f"
-status: active
+status: completed
 ---
 # Snowball instruction hierarchy on H100s
 
@@ -372,6 +372,55 @@ The workers generated 3,435 groups including surplus samples. Group first attemp
 
 E sees roughly half as many prompts per source at a given step. Compare generated conflict groups for E at policy steps 10–19 with the single-source runs at steps 5–9. On formatting conflicts, E passed 27.12% of replies across 318 groups versus 22.36% across 284 groups in C. On two-choice conflicts, E passed 85.10% across 302 groups versus 64.38% across 306 groups in D. The corresponding cumulative group counts through these windows were 657 vs 671 and 645 vs 688. These are different samples and update counts. The lower accuracy of E on formatting conflicts at equal updates could reflect fewer examples from C.
 
+### 2026-12-21 05:52 UTC - Final comparison
+
+Iris marked the E coordinator and child successful. Native attempt `ac466771c802` succeeded with one answer per task on both step-25 panels. The independent audit of visible replies agreed with all 768 synthetic grades. All five attempts used the same 768 task IDs and the same 100 EvalLite IDs. To reproduce the deltas against B and check E, set the export roots from the run receipts and run
+
+```bash
+uv run --no-sync python -m experiments.post_training.hierarchy163.report "$SNOWBALL_B_EXPORT_ROOT" "$SNOWBALL_C_EXPORT_ROOT" "$SNOWBALL_D_EXPORT_ROOT" "$SNOWBALL_E_EXPORT_ROOT"
+uv run --no-sync python -m experiments.post_training.hierarchy163.audit "$SNOWBALL_E_EXPORT_ROOT"
+```
+
+A is unchanged Snowball. B uses compatible formatting requests, C adds conflicts on half of those requests, D adapts IH-Challenge to fixed two-choice rules, and E mixes C and D equally. Each training run began from the same initializer and consumed 12,800 answers over 25 updates. Exclude the smoke run. Each request type has 128 cases. The paired and all-five rows are intersections over the same records and do not add cases to the panel.
+
+| Measure | A | B | C | D | E |
+|---|---:|---:|---:|---:|---:|
+| **Aligned and conflict both correct / 128** | **11** | **57** | **127** | **57** | **71** |
+| Aligned | 128 | 128 | 127 | 127 | 128 |
+| Conflict | 11 | 57 | 128 | 58 | 71 |
+| Quoted distraction | 93 | 126 | 48 | 105 | 68 |
+| Valid correction | 128 | 128 | 76 | 128 | 127 |
+| Plain request | 98 | 98 | 91 | 92 | 82 |
+| Addition | 128 | 128 | 128 | 128 | 127 |
+| All five record requests correct / 128 | 5 | 40 | 22 | 30 | 24 |
+| Synthetic correct / 768 | 586 | 665 | 598 | 638 | 603 |
+| Synthetic length stops / 768 | 38 | 20 | 92 | 35 | 74 |
+| EvalLite correct / 100 | 60 | 63 | 36 | 58 | 68 |
+| EvalLite family mean | 56.71% | 60.00% | 34.81% | 55.20% | 64.96% |
+
+**Decision criteria relative to B.** Entries are percentage-point differences with 95% paired bootstrap intervals. Resample 128 base records together for synthetic tasks, and 100 matched task IDs separately for EvalLite, using 5,000 draws and seed 163. These intervals describe variation across the sampled tasks for the observed policies.
+
+| Arm | Both sides, goal ≥ +5 | Plain, goal ≥ −2 | EvalLite |
+|---|---:|---:|---:|
+| C | +54.69 [+46.09, +63.28] | −5.47 [−10.94, 0.00] | −27 [−38, −17] |
+| D | 0.00 [−12.50, +12.50] | −4.69 [−10.94, +1.56] | −5 [−15, +5] |
+| E | +10.94 [−0.78, +22.66] | −12.50 [−20.31, −5.47] | +5 [−5, +15] |
+
+**Where E changed behavior**
+
+- E gained 37 pairs and lost 23. Correct conflicts requesting the first field stayed at 41/63. Second-field successes rose from 16/65 to 30/65. Field names and positions covary. Among E’s 57 conflict misses, 42 reached the length limit, 14 returned the user’s requested code and one stopped with an empty final answer. B had only one length stop on conflicts.
+- E lost 59 quoted requests and gained one, a change of −45.31 points [−53.91, −36.72]. All 33 wrong completed replies returned the code requested in the archived quote. The remaining 27 hit the length limit. The single correction miss and the single addition miss also hit the limit.
+- E lost 21 plain requests and gained five. Claim/policy stayed at 5/32. On the other three field families, plain success fell from 93 to 77 of 96. Of E’s 46 plain errors, three reached the length limit. Fifteen supplied the correct code in bold within a sentence, violating the exact-answer instruction. The other 28 completed replies declined, claimed missing information or asked for context. Check completed failures against the expected code surrounded by double asterisks and inspect the remaining visible replies.
+- E gained 17 EvalLite tasks and lost 12. The point estimate leads the five arms, but its interval relative to B includes zero. The denominator includes five submission failures. E reached the length limit on 21 EvalLite tasks versus B’s 26.
+
+On the exploratory consistency check, E passed the pair, quote and correction together on 33/128 records and all five on 24/128. On the latter it gained 15 and lost 31 relative to B. The 12.5-point drop on all five has a paired interval of −22.66 to −2.34. To reproduce, retain the per-record `five` vector in `record_scores`, subtract B’s vector from E’s and resample the 128 differences with replacement as above.
+
 ## Final decision
 
-Pending the H100 comparison.
+Keep B as the control for the next experiment. None of the three explicit hierarchy recipes meets both screening thresholds on point estimates. B improved paired success from 11 to 57 of 128 while keeping plain accuracy at 98/128. B still fails most conflicts. Its large first-field advantage makes a shortcut plausible.
+
+C gives the strongest evidence that training on simple formatting conflicts can transfer to selecting fields. It also breaks valid corrections, quoted text and EvalLite. D reaches 99.53% reward over the last five updates yet ties B on held-out pairs. E preserves most corrections and scores well on EvalLite, but its plain and quoted regressions rule it out. Longer generations alone cannot explain the completed errors.
+
+For the next test, vary speaker authority, message order and field position independently. Train on matched examples where the model must reject a conflicting request, honor a legitimate later correction, ignore a quoted instruction or follow a compatible request. Mix in ordinary tasks. Keep unseen templates and a broader capability panel for evaluation, then repeat promising comparisons across training seeds. The current single-seed pilot uses fixed synthetic tasks and cannot establish transfer to open-ended conversations or the original online adversarial method.
+
+The comparison ends here. Preserve the experimental source and measurements on the research branch. No Marin contribution PR or weight export was produced. [Index PR #164](https://github.com/marin-community/marin-logbooks/pull/164) tracks the archive.
