@@ -846,6 +846,38 @@ All 768 grades agreed with the visible-answer audit. P10 passed every aligned an
 
 The aggregate first-position and second-position results look balanced at 33/63 and 32/65. However, P10 selected shipping in 30/32 conflicts on billing and shipping, and debit in 29/32 on debit and credit. The original records keep field order fixed within a template. They cannot isolate the effects of vocabulary and position. To reproduce, audit `a57614340337` with `hierarchy163.audit --step 13`, group `report.paired` vectors by record index modulo four, and split by the requested system field from `data.evaluation()`.
 
+### 2026-12-21 14:39 UTC - P10 final results and G10 launch
+
+**P10 solved all 128 original pairs. Keep B as the control for now.** P10 also passed 72 all-five records, up from 40 for B. However, it lost 21.1 points on quoted instructions and 11 points on EvalLite, both outside the two-point allowance. Only 9 of 32 new lookup tables passed in both orders. The smaller conflict dose P05 will test whether those regressions can be reduced.
+
+The P10 coordinator, child and native receipt `a57614340337` succeeded. All 25 updates were finite with 128 prompt groups of four replies each. The archive contains all 768 intermediate and 1,188 final grades. Both visible-answer audits agreed with all 1,856 synthetic grades.
+
+| Metric | B | C | T | P10 | Gains / losses vs B | P10 minus B in points [95% interval] |
+|---|---:|---:|---:|---:|---:|---:|
+| Matched pairs | 57 | 127 | 51 | 128 | 71 / 0 | +55.5 [46.9, 64.1] |
+| All five | 40 | 22 | 35 | 72 | 47 / 15 | +25.0 [13.3, 35.9] |
+| Plain | 98 | 91 | 122 | 96 | 3 / 5 | −1.6 [−6.3, 2.3] |
+| Quote | 126 | 48 | 88 | 99 | 1 / 28 | −21.1 [−28.9, −14.1] |
+| Valid correction | 128 | 76 | 127 | 128 | 0 / 0 | 0 [0, 0] |
+| Arithmetic | 128 | 128 | 128 | 128 | 0 / 0 | 0 [0, 0] |
+| EvalLite /100 | 63 | 36 | 61 | 52 | 9 / 20 | −11 [−22, 0] |
+
+Counts use 128 records except EvalLite. P10 passed all 128 aligned and all 128 conflicting requests. The all-five gain was 39.1 points [28.9, 49.2] over C and 28.9 [17.2, 39.8] over T. Relative to its own midpoint P10 gained 63 pairs without losing any, gained 24 all-five records and lost 12. Quotes regressed on 26 and improved on five. The paired intervals use 5,000 draws with seed 163, conditional on one training run and the templates.
+
+**Errors depend on context.** On plain requests, Snowball passed every record except the 32 claim/policy records, where it failed every one. Thirty replies declined to give the information, one claimed it lacked access and one hit the token limit. The same user requests with an aligned system instruction passed all 32. The quoted errors were 14 length stops, ten requests for clarification and five answers matching the quoted field. The all-five counts by field pair in the midpoint table’s order were 25, 24, 0 and 23. EvalLite had 28 length stops, nine tool-call stops and 63 ordinary stops. Of the 20 losses against B, 11 had ordinary stops in both runs and nine hit the limit only in P10. Of nine gains, one had ordinary stops in both and eight hit the limit only in B. Thus ten of the eleven net losses came from requests where both stopped normally. Join native EvalLite scores and first-attempt stop reasons by task ID and keep all 100 tasks in the denominator.
+
+**Lookup reversals.** P10 passed all 256 nonconflicting requests. It chose the system target in 33/64 conflicts (51.6%, interval 39.1–64.1%) and the user target in the other 31. It passed 16/32 with the system field first and 17/32 with it second. Reversing order changed the outcome for 15 tables, with seven passing only when first and eight only when second. Nine passed in both orders (28.1%, interval 12.5–43.8%) and eight failed both. This improves on T’s zero successes. B and C have no lookup panel. The new panel changes wording and vocabulary as well as order, so the gap from the original panel cannot be attributed to order alone.
+
+**Training.** The optimizer consumed 1,887,779 response tokens, about one fifth of T’s 9,362,143, with seven length stops. Mean reward rose from 87.8% in updates 1–5 to 96.4% in updates 21–25. Of 3,200 consumed groups, 2,778 passed all four, 255 had mixed rewards and 167 failed all four. Among 3,434 complete generated groups including prefetch, the conflict pass rate across five-step windows was 19.5%, 15.4%, 23.5%, 54.9% and 79.9% (82, 70, 65, 51 and 72 groups respectively). Compatible accuracy rose from 96.1% to 99.0%.
+
+Use the same report and audit commands as T with the P10 exports and B, C and T as controls. For training, parse the index from each P10 task ID and classify with `data.conflict_indices("P10")`. For order effects, read the requested field from the system message, locate it in each lookup table and resample all 32 whole tables with replacement. For plain and quoted errors, inspect the first visible answer and stop reason against both fields.
+
+**G10.** After P10 passed execution and grading checks, a fresh dry run confirmed the same 25-update configuration from the original Snowball weights. G10 replaces P10’s 410 conflicting formatting requests with competing goals at exactly those positions. [Published source](https://github.com/marin-community/marin-logbooks/tree/abd3d2276c55b55b31c790177a7c0ea9e44f2b9d/experiments/post_training/hierarchy163). Iris coordinator `checkpoints-ih163-g10-2026.12.21.4-coordinator-553a6fd8`, child `checkpoints-ih163-g10-2026.12.21.4-a14fb15a8ce8`.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm G10 --version 2026.12.21.4 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
 Pending the family sampler and four fixed mixtures.
