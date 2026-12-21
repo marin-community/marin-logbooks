@@ -682,3 +682,31 @@ bash logbooks/165-mochi-dead-neurons/fast.sh mda-dense-s1-1221c 1 4096 1 device 
 bash logbooks/165-mochi-dead-neurons/fast.sh mda-denseearly-s1-1221c 1 4096 1 device 3 denseearly 5120 37412 --submit pooled
 bash logbooks/165-mochi-dead-neurons/fast.sh mda-densemid-s1-1221c 1 4096 1 device 3 densemid 5120 37411 --submit pooled
 ~~~
+
+### 2026-12-21 — Full Mochi at base step 393,491
+
+[Compare the seven reference curves or open Full Mochi](prefix-loss.html). Download the HTML and open it locally. The CSV export includes all 49 prefix lengths for the 535B base checkpoint, with combined, web and code results.
+
+| Sample | Intact | Δ at 1 | Δ at 3 | Δ at 24 | Δ at 48 | First N at +0.01 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Both | 1.50554 | +0.00094 ± 0.00070 | +0.00200 ± 0.00129 | +0.89723 ± 0.12675 | +2.90371 ± 0.29662 | 6 |
+| Web | 2.16889 | +0.00047 ± 0.00092 | +0.00078 ± 0.00100 | +1.06434 ± 0.10908 | +3.19306 ± 0.17359 | 6 |
+| Code | 0.84220 | +0.00141 ± 0.00105 | +0.00322 ± 0.00232 | +0.73013 ± 0.21558 | +2.61436 ± 0.55383 | 6 |
+
+Loss is in nats per token. Subtract the intact loss within each document, then average. The ± values are 1.96 standard errors over documents at fixed weights. Crossing +0.01 describes the measured mean. It does not test statistical significance. Use caution with small changes and differences between adjacent prefixes.
+
+We evaluated the BF16 base export after context extension, before SFT and RL. [Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexports%2Fmochi%2Fstep-393491%2F468c3103dd-cpu-20261110-schema3-a1) · `s3://marin-us-east-02a/marin/exports/mochi/step-393491/468c3103dd-cpu-20261110-schema3-a1`. The matched evaluation contains the same first 32 C4 web and 32 Dolma code excerpts as the comparison curves, with 1,023 next-token targets per excerpt. The 262K training stage label refers to the checkpoint. Evaluation context is 1,024.
+
+The [evaluator](https://github.com/marin-community/marin-logbooks/blob/5b302b0dd9728a5f4c36d1332abce11156d573fe/logbooks/165-mochi-dead-neurons/comparison/full_prefix.py) zeros the routed output projection in blocks 0 through N−1. It preserves the shared paths, attention and residuals. It reads each layer once and reuses its all-muted input for every longer prefix. Each shorter prefix then evolves independently, giving 1,224 block calls. In a four-layer CPU check using a synthetic BF16 export, all five sets of per-document losses matched separate forward passes exactly.
+
+Run from the root of [the evaluation revision](https://github.com/marin-community/marin-logbooks/commit/5b302b0dd9728a5f4c36d1332abce11156d573fe) with an Iris identity configured and the data in region. The batch job used four GB200s in cw-us-east-08a. The timed evaluation including weight streaming took 619.6 seconds, excluding job setup. Only losses and progress returned through the logs. There was no checkpoint write.
+
+~~~bash
+bash logbooks/165-mochi-dead-neurons/comparison/full_prefix.sh full-prefix-393491-1221
+~~~
+
+**Interpretation.** The early penalty is small and measurable on this sample. Both domains first crossed +0.01 at N = 6. The combined penalty rose from 0.00443 at N = 5 to 0.01531 at N = 6. The proxy captures weak early routing, but its crossing comes later relative to depth (8/24 versus 6/48). At half depth the cumulative penalty is 30.9% of the full-stack penalty for Mochi, 18.2% for the proxy and 54.4% for Snowball. The denominator for the proxy is much smaller, 0.40048 versus 2.90371 for Mochi. An absolute threshold therefore captures both scale and shape.
+
+Muting the last routed output after all earlier outputs are already absent lowers loss relative to N = 47. This conditional effect says little about the final layer with its usual inputs. Use isolated ablations for that question. The short-context base result leaves pruning during SFT, RL and long-context inference open.
+
+The offline report passed browser checks at desktop and mobile widths. The export contains 17,979 rows including 147 for full Mochi. Every full-model mean, change and paired error matched the per-document results to the displayed CSV precision.
