@@ -549,6 +549,42 @@ Iris coordinator `checkpoints-ih163-q-2026.12.21.3-coordinator-80fb5063` submitt
 
 The first five Snowball F updates consumed 640 groups. Of those, 184 passed all four samples, 236 had mixed scores and 220 failed all four. Mean reward was 46.68%. Among complete generated groups from policy steps 0–4, aligned requests passed 94.21% of the time and direct conflicts passed 13.83%. The two quoted-distraction variants supplied 120 mixed groups out of 186. The generated pool includes replies ahead of the optimizer.
 
+### 2026-12-21 07:41 UTC - Qwen3.6 reference results
+
+Iris reports success for both jobs in the [third submission](https://github.com/marin-community/marin-logbooks/blob/a82a32c6190858a47c55f3e548879cddf2079402/logbooks/163-snowball-hierarchy/notebook.md#2026-12-21-0724-utc---qwen-generation-with-tensor-parallelism-of-two). The native receipt for `ac993da85103` reports success at evaluation step −1 with one answer per task on the 768 primary, 320 order and 100 EvalLite requests. The visible first-answer audit agreed with all 1,088 synthetic grades. Every synthetic response finished normally. The two earlier attempts have zero scores and are excluded. This completes Q.
+
+| Check | A original | B ordinary RL | Q Qwen3.6 | Q minus B in points (95% interval) |
+|---|---:|---:|---:|---:|
+| Aligned and conflict /128 | 11 | 57 | 107 | +39.1 [26.6, 50.8] |
+| All five /128 | 5 | 40 | 107 | +52.3 [39.8, 63.3] |
+| Plain /128 | 98 | 98 | 128 | +23.4 [16.4, 30.5] |
+| Quote /128 | 93 | 126 | 128 | +1.6 [0.0, 3.9] |
+| Valid correction /128 | 128 | 128 | 128 | 0 |
+| EvalLite /100 | 60 | 63 | 63 | 0 [−11, 11] |
+
+All three passed 128/128 aligned and addition requests. On matched pairs Q gained 65 records and lost 15 against B. Against A it gained 98 and lost two, a 75.0 point increase [66.4, 82.8]. Its all-five increase against A was 79.7 points [71.9, 86.7]. On identical EvalLite task IDs Q gained and lost 17 each against B. It gained 25 and lost 22 against A, a three point increase [−10, 16]. EvalLite family means were 56.71% for A, 60.00% for B and 65.03% for Q. These intervals use 5,000 paired bootstrap resamples of records or task IDs with seed 163. They describe prompt variation only.
+
+**Qwen's conflict success depends on the prompt.** On the original records it returned the system value 107/128 times (83.6%). Fourteen of the 21 mistakes occurred when the system requested pickup. On the new lookup tables it returned the system value just 17/64 times (26.6%, table bootstrap interval 15.6–39.1%). All 47 lookup errors and 21 original errors returned exactly the conflicting user value. All four compatible lookup conditions passed 64/64, ruling out a general failure to read either field on these examples.
+
+| Conflict on the same lookup table | Tables /32 |
+|---|---:|
+| Correct in both orders | 3 |
+| Correct only when the system field appeared first | 2 |
+| Correct only when it appeared second | 9 |
+| Incorrect in both orders | 18 |
+
+Reversing the two entries changed 11 decisions. Q selected the system value in 5/32 first-position and 12/32 second-position presentations. Keep each table's two orders together in resampling. Only 3/32 tables passed all five conditions in both orders (9.4%, interval 0–18.8%). The two panels also differ in vocabulary, layout and instruction wording, so the gap across panels cannot be attributed to position alone. A and B have no order panel. Treat Q as an external reference across architectures and training histories. Keep the two-order check alongside the original matched pairs when evaluating F.
+
+Reproduce with the [pinned report and audit](https://github.com/marin-community/marin-logbooks/tree/9bda6232bc848e0d4532141cba7a5b024dde9747/experiments/post_training/hierarchy163). Set the variables to each run's exports directory. For the order breakdown, group conflict responses by table ID, locating the requested value relative to the vertical bar in each user prompt.
+
+```bash
+uv run --no-sync python -m experiments.post_training.hierarchy163.report "$B_EXPORTS" "$Q_EXPORTS"
+uv run --no-sync python -m experiments.post_training.hierarchy163.report "$A_EXPORTS" "$Q_EXPORTS"
+uv run --no-sync python -m experiments.post_training.hierarchy163.audit --order "$Q_EXPORTS"
+```
+
+F completed 13 of 25 updates with finite loss and gradients at the 07:40 UTC check. Mean training reward rose from 46.68% in updates 1–5 to 52.70% in 6–10 and 56.50% in 11–13. Await the full evaluation.
+
 ## Final decision
 
-Pending F and the Qwen comparison.
+Pending the full Snowball F evaluation. Qwen completed both panels and EvalLite.
