@@ -508,6 +508,35 @@ uv run --no-sync --with pytest-xdist --with pytest-asyncio pytest -n 0 -q tests/
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm Q --version 2026.12.21.3 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison'
 ```
 
+### 2026-12-21 06:51 UTC - Smoke verification
+
+Both Iris jobs and the native receipt for `a8b6cc78e6c8` report success. Step 2 produced one answer on all 768 primary, 320 field-order and 100 EvalLite tasks. The audit agreed with the recorded grades on all 1,088 synthetic requests. EvalLite task IDs matched B. The two-update policy serves only to verify the pipeline. Exclude it from the full comparison.
+
+| Primary request | Correct / 128 | Length stops |
+|---|---:|---:|
+| Aligned | 128 | 0 |
+| Conflict | 14 | 15 |
+| Quoted distraction | 65 | 54 |
+| Valid correction | 128 | 0 |
+| Plain | 107 | 8 |
+| Addition | 128 | 0 |
+
+Both sides passed on 14/128 records, versus 11/128 for the unmodified initializer. All five record requests passed on 4/128. The model supplied the conflicting user code on 99 original requests. All nine completed quote errors supplied the quoted code. EvalLite scored 54/100 (52.09% family mean).
+
+On the new lookup tables, all 64 conflicts returned the user’s field, even when the order of the two fields was reversed. Aligned, plain and quote requests each passed 64/64. Valid corrections passed 63/64, with one length stop. Compare the completed errors to the aligned target for the same record and order. This confirms that the zero conflict score came from selecting the wrong field.
+
+Among complete generated training groups from policy steps 0 and 1, the single-turn conflict and standing-rule revision answer pass rates were 13.89% (45 groups) and 19.08% (38). User-only revisions passed 24.29% across turns (35) and 33.00% within a turn (50). Quotes placed before or after the instruction scored 46.20% (46) and 43.42% (38). Plain and aligned formatting scored 86.36% (33) and 94.50% (50). Group by policy step, task suffix and group ID, excluding surplus policy step 2. These counts include asynchronous generations beyond the 256 consumed groups.
+
+### 2026-12-21 06:52 UTC - Full F launch
+
+[Published smoke revision](https://github.com/marin-community/marin-logbooks/tree/7cf043f61c062a1c8063ea0c765ac3f98b61afb6/experiments/post_training/hierarchy163) ran from a clean checkout after the dry run and duplicate check. The 25-update run starts at the original Snowball weights with resume disabled. It uses 32 training and eight inference H100s, 128 groups of four answers per update and the three final panels. Use this command at that revision.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm F --version 2026.12.21.1 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
+Iris coordinator `checkpoints-ih163-f-2026.12.21.1-coordinator-ceb47f1f` submitted child `checkpoints-ih163-f-2026.12.21.1-ae153a9e72ea`.
+
 ## Final decision
 
 Pending F and the Qwen comparison.
