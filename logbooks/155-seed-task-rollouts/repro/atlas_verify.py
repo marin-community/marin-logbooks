@@ -27,8 +27,7 @@ def shard_digest(table) -> str:
 
 
 def main() -> None:
-    fs, _ = fsspec.core.url_to_fs(PREFIX)
-    fs_path = PREFIX.split("/", 3)[3]
+    fs, fs_path = fsspec.core.url_to_fs(PREFIX)
     with fs.open(f"{fs_path}/sources_license.parquet", "rb") as handle:
         sidecar = pq.read_table(handle).to_pylist()
     log.info("sources_license rows: %d", len(sidecar))
