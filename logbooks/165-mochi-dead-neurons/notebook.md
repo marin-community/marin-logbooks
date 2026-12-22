@@ -855,3 +855,32 @@ bash logbooks/165-mochi-dead-neurons/fast.sh mdu-dense48-s2-1221 2 4096 1 device
 bash logbooks/165-mochi-dead-neurons/fast.sh mdu-dense48-s3-1221 3 4096 1 device 3 dense 5120 38403 --submit pooled 48
 bash logbooks/165-mochi-dead-neurons/fast.sh mdu-dense48-s4-1221 4 4096 1 device 3 dense 5120 38404 --submit pooled 48
 ~~~
+
+### 2026-12-21 — H100 validation and decision
+
+The four validation runs completed 5,120 steps each on four H100s per run with zero dropped assignments. Workers took 28–30 minutes. The same 128 Paloma excerpts are evaluated at 512, 1,536, 3,072 and 5,120 steps. The pretraining recipe reads the same Harrier replay sample through CoreWeave's caching endpoint. No dataset or checkpoint copies were made.
+
+Differences below are H100 minus the original GB200 proxy at step 5,120. Shape error is the RMSE of the 25 cumulative penalties, each divided by its own N = 24 penalty. Norm changes are in percentage points. All loss columns are nats per token.
+
+| Treatment, seed | Intact | Δ3 | Δ9 | Δ24 | Shape RMSE | Layer 0 below 0.3 | Change in crossing N |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline, 0 | +0.00078 | −0.00244 | −0.00389 | −0.00921 | 0.00814 | −11.57 | 0 |
+| Baseline, 1 | +0.01485 | +0.00016 | −0.00153 | −0.00707 | 0.00767 | −3.17 | 0 |
+| Temporary local attention, 0 | −0.01065 | +0.00026 | −0.00321 | −0.00970 | 0.00772 | −0.52 | 0 |
+| AdamH, 0 | −0.00166 | −0.00001 | +0.01288 | −0.01299 | 0.04148 | +0.28 | −1 |
+
+**One criterion failed.** The 11.57-point shift in baseline seed 0 exceeded the 10-point tolerance. The absolute mean signed intact shift was 0.00083. All curve and contrast checks passed. In an additional comparison, the repeat GB200 baseline used for the neuron continuations gave 39.14% below threshold on that seed, versus 39.51% on H100 and 51.08% on the original GB200. This 11.94-point GB200 spread covers the observed discrepancy. The repeat used the later training revision, so this check cannot isolate numerical noise from revision effects. The averages across layers 0–2 were 37.20%, 37.39% and 38.37% respectively.
+
+**Decision.** Proceed with matched H100 blocks for MoE seeds 3 and 4. Each has its own H100 baseline. Report the original failed criterion and keep hardware identifiable. Seeds 0–2 use GB200s. Hardware and seed are confounded across these blocks. Use paired differences within seeds and check consistency by hardware before interpreting small effects. Dense models and all four continuations stay on GB200s. The new H100 runs supersede the earlier planned GB200 treatment launches at seeds 3 and 4. Validation repeats never increase the seed count.
+
+Use the same replay variables as the GB200 runs. The H100 command takes run name, seed, treatment, steps, port and GPU count. Run without the final submission flag to inspect the configuration. The validation run IDs are `mdh-{base-s0,base-s1,local16-s0,adamh-s0}-1221`. The 32 assigned runs use these commands at batch priority, four H100s each, with no persistent model weights.
+
+~~~bash
+port=39301
+for seed in 3 4; do
+  for arm in base local16 gain ns10 bias wide adamh adamh16 both aux per muon adam noshare sharedonly realloc; do
+    bash logbooks/165-mochi-dead-neurons/fast_h100.sh "mdh-${arm}-s${seed}-1221" "$seed" "$arm" 5120 "$port" 4 --submit
+    port=$((port + 1))
+  done
+done
+~~~

@@ -66,6 +66,7 @@ def build(
     waves,
     keep_steps,
     transport,
+    device="gb200",
     gpus=4,
     latent=256,
     batch=8,
@@ -74,13 +75,27 @@ def build(
     base = build_h100_ladder_run(
         size="d512", run_id=name, num_steps=6144, batch_size=32, seed=seed, checkpoint_every=1024, version="dev"
     )
-    resources = ResourceConfig.with_gpu(
-        "GB200", count=4, cpu=HERO_NODE_CPU, ram=HERO_NODE_RAM, disk=HERO_NODE_DISK, replicas=gpus // 4
-    )
-
-    if variant.startswith("dense"):
-        gpus = 2
-        resources = ResourceConfig.with_gpu("GB200", count=2, cpu=56, ram="420g", disk="400g", replicas=1)
+    if device == "h100":
+        if variant.startswith("dense"):
+            gpus = min(gpus, 2)
+            resources = ResourceConfig.with_gpu("H100", count=gpus, cpu=16, ram="200g", disk="200g", replicas=1)
+        else:
+            assert gpus in (4, 8), f"Expected 4 or 8 H100s on one node, got {gpus}"
+            resources = ResourceConfig.with_gpu(
+                "H100",
+                count=gpus,
+                cpu=32 if gpus == 4 else 64,
+                ram="400g" if gpus == 4 else "600g",
+                disk="400g",
+                replicas=1,
+            )
+    else:
+        resources = ResourceConfig.with_gpu(
+            "GB200", count=4, cpu=HERO_NODE_CPU, ram=HERO_NODE_RAM, disk=HERO_NODE_DISK, replicas=gpus // 4
+        )
+        if variant.startswith("dense"):
+            gpus = 2
+            resources = ResourceConfig.with_gpu("GB200", count=2, cpu=56, ram="420g", disk="400g", replicas=1)
 
     def config(ctx):
         c = base.build_config(replace(ctx, is_fingerprint=True, _deps=base.deps))
@@ -98,13 +113,25 @@ def build(
             unit_gain_layers=3 if variant in ("gain", "both") else 0,
         )
         if variant in ("noshare", "sharedonly", "realloc", "dense", "densemid", "denseearly"):
-            assert transport == "pooled" and (depth == 24 or (variant == "dense" and depth == 48))
+            assert transport in ("pooled", "ring") and (
+                depth == 24 or (variant == "dense" and depth == 48 and transport == "pooled")
+            )
             model = replace(model, proxy_architecture=variant)
             if variant == "realloc":
                 model = replace(model, num_experts=440)
             if variant.startswith("dense"):
                 model = replace(model, num_experts=16, num_shared_experts=1, shared_expert_intermediate_dim=2048)
-        if transport not in ("original", "fixed"):
+        if transport == "ring":
+            model = replace(
+                model,
+                moe_implementation="ring_gather_combine",
+                capacity_factor=None,
+                pooled_transport_capacity_factor=None,
+                num_expert_waves=1,
+                shadow_experts=None,
+                overflow_rounds=None,
+            )
+        elif transport not in ("original", "fixed"):
             model = replace(
                 model,
                 moe_implementation="ragged_all_to_all",
@@ -136,7 +163,7 @@ def build(
         validate_model_split(model, context_axis_size=1, expert_axis_size=gpus)
         t = c.trainer.trainer
         tracker = replace(
-            t.tracker, tags=["grug", "moe", "gb200", "proxy", f"depth-{depth}"], group="mochi-proxy", mode="offline"
+            t.tracker, tags=["grug", "moe", device, "proxy", f"depth-{depth}"], group="mochi-proxy", mode="offline"
         )
         saves = list(map(int, keep_steps.split(",")))
         assert sorted(set(saves)) == saves and saves[-1] == steps
@@ -178,7 +205,7 @@ def build(
             model=model,
             trainer=outer,
             data=sample_data(c.data, recipe),
-            processes_per_task=min(gpus, 4),
+            processes_per_task=gpus if device == "h100" else min(gpus, 4),
             stop_after_steps=steps,
             proxy_root=os.environ["MARIN_PREFIX"] if transport != "original" else None,
             proxy_fork_step=5120 if variant == "branches" else None,
@@ -232,8 +259,12 @@ def build(
 @click.option("--waves", type=int, required=True)
 @click.option("--keep-steps", required=True)
 @click.option(
-    "--transport", type=click.Choice(["original", "fixed", "capped", "pooled", "rounds", "shadow"]), default="original"
+    "--transport",
+    type=click.Choice(["original", "fixed", "capped", "pooled", "rounds", "shadow", "ring"]),
+    default="original",
 )
+@click.option("--device", type=click.Choice(["gb200", "h100"]), default="gb200")
+@click.option("--gpus", type=int, default=4)
 @build_options
 def main(**kwargs):
     return build(**kwargs)

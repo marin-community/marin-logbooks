@@ -1738,6 +1738,15 @@ def _paired_interventions(model, pairs, layer, split):
             yield f"{name}_{layer}", change(jnp.stack([a, b], axis=2).reshape(row.shape))
 
 
+def _proxy_dropless_implementation() -> MoeImplementation:
+    if jax.default_backend() != "gpu":
+        return "scatter"
+    device = jax.devices("gpu")[0]
+    if "nvidia" in device.device_kind.lower() and float(device.compute_capability) >= 10.0:
+        return DEFAULT_DROPLESS_MOE_IMPLEMENTATION
+    return "sonic"
+
+
 def _proxy_evaluate(
     params, mesh, mp, metrics, root: str, run_id: str, step: int, *, initial=None, current=None, split=False
 ):
@@ -1773,7 +1782,7 @@ def _proxy_evaluate(
     eval_mesh = expert_collapsed_eval_mesh(mesh)
     with set_mesh(eval_mesh):
         source = _move_tree_to_eval_mesh(params, mesh)
-        model = _to_dropless_local(mp.cast_to_compute(source))
+        model = _to_dropless_local(mp.cast_to_compute(source), implementation=_proxy_dropless_implementation())
         spec = NamedSharding(eval_mesh, P(_BATCH_AXES, None))
         batches = [
             jax.make_array_from_callback(block.shape, spec, lambda idx, block=block: block[idx])
@@ -2158,7 +2167,7 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                             num_layers=config.model.num_layers,
                         )
                         levanter.tracker.log(drop_metrics, step=step)
-                        if run_id.startswith(("mdp-", "mdu-")):
+                        if run_id.startswith(("mdp-", "mdu-", "mdh-")):
                             if (
                                 config.model.capacity_factor is None or config.model.overflow_rounds is not None
                             ) and drop_metrics[MOE_DROPPED_ASSIGNMENTS_METRIC]:
