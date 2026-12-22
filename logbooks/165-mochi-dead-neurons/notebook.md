@@ -1102,3 +1102,23 @@ uv run "$book/interventions.py" results --control width256
 ```
 
 Preflight using the actual recipe on an abstract EP4 mesh gave 1,995,640,832 parameter entries and 5,217,781,284,864 analytic training FLOPs per 4,096-token example for each arm on each backend. In a small CPU comparison with the original single stack, the split control matched initial weights, first-step loss, routing counts and gradient diagnostics. An exploratory elementwise check after two updates found a maximum absolute difference of 0.000368 in one parameter tensor. The exact source of that difference is unresolved. Use the new split control for every width comparison.
+
+### 2026-12-22 · Five paired width results
+
+[Training code and protocol](https://github.com/marin-community/marin-logbooks/tree/629a260be5ffb68e0e4e0bb42769e32772eeeb47/logbooks/165-mochi-dead-neurons). The ten jobs completed. In either HTML report choose **Vs baseline → Study → Routed width** for paired results. The paths view lists the uniform control and the 128/320 treatment separately.
+
+**Redistributing hidden width did not demonstrate a gain in intact loss.** Treatment minus control was +0.001484 nats/token with a 95% paired t interval of [−0.001903, +0.004872] over five seeds on a fixed set of excerpts. This interval admits a small benefit as well as a quality cost. The individual differences in seed order were +0.004496, +0.002607, +0.002910, −0.002283 and −0.000309. The first three were GB200 pairs. Seeds, hardware, dispatch backend and retry status are confounded, so the split in signs does not establish a hardware effect.
+
+| At 5,120 updates | Uniform 256 | 128 then 320 |
+| --- | ---: | ---: |
+| Intact loss, nats/token | 3.686823 | 3.688307 |
+| Web loss | 4.552307 | 4.557743 |
+| Code loss | 2.821339 | 2.818871 |
+| Below norm 0.3 in layers 0–7 | 31.62% | 3.86% |
+| Below norm 0.3 in layers 8–23 | 7.53% | 21.66% |
+| Below norm 0.3 across all routed units | 15.56% | 18.70% |
+| First N where mean routed prefix penalty reaches +0.01 | 8 | 8 |
+
+The early fraction fell, the late fraction rose and the model-wide fraction rose in **every pair**. For the aggregate we sum counts before dividing by the total number of neurons. The low-norm statistic responds strongly to matrix width. Its improvement in early layers alone is poor evidence for a quality gain. The unchanged crossing also leaves the early muted prefix broadly intact. This comparison cannot separate matrix geometry, per-layer compute and learned routing responses. Keep uniform width as the reference.
+
+**Failures and cost.** Both H100 treatment jobs failed on their first attempts with non-finite training loss, seed 3 at step 954 and seed 4 at 1,488. The automatic retries under the original configuration succeeded. Replace the two original step-512 summaries with their retry versions, giving −0.001402 nats/token at step 512 instead of the provisional +0.000711. All reported points refer to completed attempts. We have no diagnosis for the failures. The GB200-only intact difference averaged +0.003338. No GB200 run or H100 control restarted. Successful workers took 25.0–26.0 minutes on GB200 and 31.0–32.2 minutes on H100. Including 1.28 H100-hours on failed attempts, the study used 10.12 GB200-hours and 9.66 H100-hours. No model checkpoints were written. All 40 summaries pass checks on neuron counts, 384 expert bins and 262,144 assignments per layer, zero drops and 162 finite loss vectors of length 128 each.
