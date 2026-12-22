@@ -53,3 +53,22 @@ uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 1 --memory 4
 
 The job's workspace is the Marin checkout, so the script text is passed inline (`python -c`) rather than
 read from the logbooks path.
+
+## Endpoint URLs for other clusters
+
+Agentic and non-agentic shards run on a different cluster from the teacher they call, so the in-cluster
+pod address is not routable. `mint_urls.py` runs on the teacher's own cluster, mints a capability URL per
+endpoint (7-day maximum), and publishes `{endpoint: {base_url, expires_at, cluster}}` to a private object.
+The URL carries its token in the path, so the script never prints one, and the URL map must stay in the
+private store.
+
+```bash
+OUT=s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/teacher_endpoints/rno2a.json
+uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 1 --memory 4g --disk 5g \
+  --enable-extra-resources --secret-behavior isolate -- \
+  python -c "$(cat logbooks/155-seed-task-rollouts/teacher_fleet/mint_urls.py)" \
+  --cluster cw-rno2a --out $OUT /serve/teacher-deepseek /serve/teacher-ergo
+```
+
+Any OpenAI client then uses `base_url` from that object with `api_key="unused"`. Re-mint before the
+expiry; the object keeps one entry per endpoint.
