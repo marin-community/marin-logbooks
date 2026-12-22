@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
 """Filter the v4 seed-task pool, join Atlas license lineage, and write the rollout shard manifest.
 
 Pipeline step 1 of the seed-task rollout program (marin-logbooks#155):
@@ -40,7 +43,7 @@ from typing import Any
 import fsspec
 import pyarrow as pa
 import pyarrow.parquet as pq
-from finestore.rl.licenses import LicenseReceipt
+from atlas_catalog import summarize_receipt
 from fuzz_evals import EVAL_SPECS, load_original_eval_texts, normalize_text, shingles, token_set
 from transformers import AutoTokenizer
 
@@ -307,27 +310,6 @@ def read_manifest(path: str) -> list[dict[str, Any]]:
         text = handle.read().decode("utf-8")
     rows = list(csv.DictReader(io.StringIO(text)))
     return [row for row in rows if (row.get("status") or "").strip()]
-
-
-def classify_receipt(receipt: dict[str, Any] | None) -> tuple[str | None, list[str], str | None]:
-    """Return (Atlas verdict, usable license ids, compact lineage JSON)."""
-    if not receipt:
-        return None, [], None
-    parsed = LicenseReceipt.model_validate(receipt)
-    usable = [item for item in parsed.license_ids if item != "missing"]
-    lineage = {
-        "source_id": parsed.source_id,
-        "dataset_id": parsed.dataset_id,
-        "revision": parsed.revision,
-        "resolver_version": parsed.resolver_version,
-        "resolved_at": parsed.resolved_at,
-        "resolved_source": parsed.resolved_source.model_dump() if parsed.resolved_source else None,
-        "wrapper_chain": [item.model_dump() for item in parsed.wrapper_chain],
-        "decisions": [item.model_dump() for item in parsed.decisions],
-        "license_ids": list(parsed.license_ids),
-        "classification": parsed.classification.value,
-    }
-    return parsed.classification.value, usable, json.dumps(lineage, sort_keys=True)
 
 
 def fused_markers(slug: str, original_label: str, row: dict[str, Any]) -> tuple[bool, list[str]]:
@@ -663,15 +645,19 @@ def main() -> None:
     )
     log.info("Runner assignment: %s", dict(sorted(collections.Counter(runner_by_task).items())))
 
-    # Source license rows.
+    # Source license rows. The receipt verdict and lineage come from the one
+    # implementation in atlas_catalog.summarize_receipt; atlas_relink.py owns the
+    # authoritative repo-id mapping and rewrites these columns in place.
     source_records = []
     for source in source_order:
         meta = manifest_by_source[source]
         slug = meta["slug"]
         atlas_id, match_basis = ATLAS_SOURCE_MAP.get(slug, (None, None))
         atlas_source = atlas_by_id.get(atlas_id) if atlas_id else None
-        receipt = atlas_source.get("license_receipt") if atlas_source else None
-        verdict, usable_ids, lineage_json = classify_receipt(receipt)
+        receipt_summary = summarize_receipt(atlas_source.get("license_receipt") if atlas_source else None)
+        verdict = receipt_summary["verdict"]
+        usable_ids = receipt_summary["license_ids"]
+        lineage_json = json.dumps(receipt_summary["lineage"], sort_keys=True) if receipt_summary["lineage"] else None
         pool_license = (meta.get("license") or "").strip()
         if usable_ids:
             task_license = ", ".join(usable_ids)
@@ -694,7 +680,11 @@ def main() -> None:
                 "atlas_data_restriction": atlas_source.get("data_restriction") if atlas_source else None,
                 "atlas_license_ids": json.dumps(usable_ids),
                 "atlas_license_verdict": verdict,
-                "atlas_license_receipt_json": json.dumps(receipt, sort_keys=True) if receipt else None,
+                "atlas_license_receipt_json": (
+                    json.dumps(receipt_summary["receipt_json"], sort_keys=True)
+                    if receipt_summary["receipt_json"]
+                    else None
+                ),
                 "license_lineage_json": lineage_json,
                 "task_license": task_license,
                 "license_source": license_source,
@@ -739,8 +729,7 @@ def main() -> None:
         pass_counts = collections.Counter(pass_number for _, _, pass_number in source_pairs)
 
         harness_by_task = {
-            index: ((filtered_columns["HARNESS"][index] or "").strip() if agentic else "chat")
-            for index in source_indices
+            index: (filtered_columns["HARNESS"][index] or "").strip() if agentic else "chat" for index in source_indices
         }
         grouped: dict[tuple[str, int, str, str], list[int]] = collections.defaultdict(list)
         for index, teacher, pass_number in source_pairs:
