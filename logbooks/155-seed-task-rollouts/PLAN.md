@@ -4,7 +4,7 @@ Tracking issue: marin-community/marin-logbooks#155. Reproduction branch: marin-l
 
 ## Goal
 
-Run one rollout for every runnable task in the v4 seed-task pool. Each task's teacher is drawn from the eight H100 teachers by a stratified, seeded assignment. Grade every rollout that has a grader, and publish the traces privately to open-athena as SFT and distillation data.
+Every teacher sees every runnable task in the v4 seed-task pool at least once: the full task × teacher cross product, eight rollouts per task. The work runs in passes so that usable data lands early (see Task assignment). Grade every rollout that has a grader, and publish the traces privately to open-athena as SFT and distillation data.
 
 ## Inputs
 
@@ -12,16 +12,16 @@ Run one rollout for every runnable task in the v4 seed-task pool. Each task's te
 - Runnable: the 62 GREEN sources (631,855 rows) and Open-DeepResearch (2,216, live search). The 4 GREEN-NOGRADER sources (110,000 rows, Ricardo Stage 3 among them) also get rollouts but no grade. FACET geoguesser (UNFIXABLE, 3,452) is out.
 - Teachers: the serving configs in marin PR #13659 (`experiments/evaluation/serve/models/`). Use those configs as they are: maximum reasoning effort, with compilation and CUDA graphs on.
 
-| Teacher | Layout per replica | Max context | KV tokens | Agentic-eligible |
+| Teacher | Layout per replica | Max context | KV tokens | Context class |
 |---|---|---|---|---|
-| DeepSeek V4.1 Flash 1214 | 1 node, TP8 | 262,144 | 7.3M | yes |
-| Amazon Ergo 1.0 | 2 nodes, DP2 x TP8 | 262,144 | 5.5M | yes |
-| Mistral 5 Flash Preview | 1 node, TP8 | 262,144 | 4.4M | yes |
-| Kimi K3.1 Pro REAP-50 | 2 nodes, TP8 x PP2 | 262,144 | 1.2M | yes |
-| Muse Spark Open NVFP4 | 2 nodes, TP8 x PP2 | 131,072 | 5.9M | no |
-| Inkling 2 Small | 1 node, TP8 | 131,072 | 0.23M | no |
-| GLM-5.3 AWQ INT4 | 1 node, TP8 | 131,072 | 0.25M | no |
-| Tencent Hy4 NVFP4 | 1 node, TP8 | 98,304 | 0.11M | no |
+| DeepSeek V4.1 Flash 1214 | 1 node, TP8 | 262,144 | 7.3M | 262k |
+| Amazon Ergo 1.0 | 2 nodes, DP2 x TP8 | 262,144 | 5.5M | 262k |
+| Mistral 5 Flash Preview | 1 node, TP8 | 262,144 | 4.4M | 262k |
+| Kimi K3.1 Pro REAP-50 | 2 nodes, TP8 x PP2 | 262,144 | 1.2M | 262k |
+| Muse Spark Open NVFP4 | 2 nodes, TP8 x PP2 | 131,072 | 5.9M | 131k |
+| Inkling 2 Small | 1 node, TP8 | 131,072 | 0.23M | 131k |
+| GLM-5.3 AWQ INT4 | 1 node, TP8 | 131,072 | 0.25M | 131k |
+| Tencent Hy4 NVFP4 | 1 node, TP8 | 98,304 | 0.11M | 96k |
 
 ## Rules for the data (user rulings, 2026-12-22)
 
@@ -37,7 +37,7 @@ Run one rollout for every runnable task in the v4 seed-task pool. Each task's te
 
 | Resource | Amount | Use |
 |---|---|---|
-| cw-rno2a H100 | 512 GPUs (64 nodes), interactive | Agentic work (Daytona secrets run here) and the four 262k teachers |
+| cw-rno2a H100 | 512 GPUs (64 nodes), interactive | Agentic driver jobs (Daytona secrets run here) and four teachers |
 | cw-us-east-02a H100 | 256 GPUs (32 nodes), interactive | Non-agentic generation |
 | cw-us-west-01a H100 | 312 GPUs (39 nodes), BATCH | Non-agentic generation in preemptible shards |
 | GB200 | batch spot only | Short opportunistic non-agentic shards; nothing large |
@@ -49,20 +49,22 @@ Never preempt production jobs. Interactive and BATCH priorities as listed. No ar
 
 ## Teacher placement (home regions)
 
-| Region | Teachers | Why |
-|---|---|---|
-| rno2a (64 nodes) | DeepSeek V4.1 Flash, Ergo, Mistral 5 Flash, Kimi REAP-50 | They are the only 262k-context teachers, so they carry all agentic work plus their non-agentic share. The weights are already staged here, and so are the Daytona secret refs. |
-| 02a (32 nodes) | Muse Spark Open, Inkling 2 Small | Non-agentic only. Muse has a large KV cache, Inkling a small one, so give Inkling short prompts. One weight copy each from rno2a. |
-| west-01a (39 nodes, BATCH) | GLM-5.3 AWQ, Hy4 | Non-agentic, short prompts (both have small KV caches; Hy4's context is 96k). Small resumable shards absorb preemption. One weight copy each from rno2a. |
+| Region | Teachers |
+|---|---|
+| rno2a (64 nodes) | DeepSeek V4.1 Flash, Ergo, Mistral 5 Flash, Kimi REAP-50 (weights already staged) |
+| 02a (32 nodes) | Muse Spark Open, Inkling 2 Small (one weight copy each from rno2a) |
+| west-01a (39 nodes, BATCH) | GLM-5.3 AWQ, Hy4 (one weight copy each from rno2a) |
 
-Set replica counts inside each region from the calibration (below), in proportion to each teacher's assigned output tokens divided by its measured tokens per second per node.
+Every teacher serves both agentic and non-agentic tasks. Agentic driver jobs run on rno2a, where the Daytona secret refs work, and call the teacher endpoints in whichever region serves them. Set replica counts inside each region from the calibration (below), in proportion to each teacher's outstanding output tokens divided by its measured tokens per second per node.
 
 ## Task assignment
 
-- Agentic tasks (about 257k rows) go to the four 262k teachers. Non-agentic tasks go to all eight, subject to prompt length: a task whose prompt plus expected output does not fit a teacher's context is not assigned to that teacher.
-- Within each source, split the tasks evenly across the eligible teachers with a seeded shuffle (seed `20261222`), so every teacher covers every source it can.
-- Use the harness the pool already assigned (`pi` or `opencode`).
-- Shards hold about 2,000 tasks, from one source and one teacher. Each shard writes one output parquet, named by its id. A rerun skips task ids already written, so preemption only loses the shard in flight.
+- **Coverage target:** every (task, teacher) pair, once. No task is skipped for a teacher because of context length. A rollout that runs out of context is recorded with `stop_reason = context_length` and kept, and it is never retried as an infra failure.
+- **Passes.** Pass 1 gives each task one teacher, by a seeded balanced assignment (seed `20261222`) within each source, so a complete one-rollout-per-task dataset exists early. Passes 2 to 8 each give every task one more teacher it has not had yet, until all eight are done. Within a pass, the order of the shards is seeded and random.
+- **Teacher queues.** Each teacher works through its own shard queue at its own speed. A fast teacher may run ahead into later passes. Pass numbers order the queues but never block them.
+- Use the harness the pool already assigned (`pi` or `opencode`) for every teacher, so harness differences do not confound teacher comparisons.
+- Shards hold about 2,000 tasks, from one source and one teacher. Each shard writes one output parquet, named by its id. A rerun skips (task, teacher) pairs already written, so preemption only loses the shard in flight.
+- The shard ledger tracks coverage per (source, teacher), and #155 reports it.
 
 ## Pipeline
 
@@ -96,8 +98,11 @@ Build on main's existing rollout and eval path (`lib/marin/src/marin/rollouts/`,
 
 ## Throughput expectations (to be replaced by calibration)
 
-- **Agentic.** Daytona concurrency is the bottleneck: at most half the RL org and three quarters of the Data org, sized per task spec. At about 1,000 concurrent sandboxes and about 15 minutes per task, 257k tasks take about two to three days. Start the agentic queue first.
-- **Non-agentic.** About 490k tasks. At about 15k output tokens each and about 2k tokens per second per node, the job takes about half a day on 02a and west-01a.
+The cross product is about 5M rollouts: about 2M agentic and 3.9M non-agentic.
+
+- **Agentic.** Daytona concurrency is the bottleneck: at most half the RL org and three quarters of the Data org, with each sandbox sized by its task spec. At about 1,000 concurrent sandboxes and about 15 minutes per task, one pass over the 257k agentic tasks takes two to three days, and all eight passes take about three weeks. Keep the sandbox quota saturated from day one.
+- **Non-agentic.** At about 15k output tokens and about 2k tokens per second per node, one pass is about half a day on the H100 fleet, and eight passes take about four to five days.
+- Calibration replaces these numbers. If the agentic side is still about three weeks after calibration, the coordinator asks the user about adding Daytona or Iris sandbox capacity.
 
 ## Lanes
 
