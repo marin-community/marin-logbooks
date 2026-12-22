@@ -30,7 +30,7 @@ from fray.iris_backend import convert_constraints, convert_resources, resolve_co
 from fray.types import EnvironmentConfig, JobTags, ResourceConfig, create_environment
 from iris.cli.connect import connect_controller
 from iris.client.client import IrisClient
-from iris.cluster.types import Entrypoint, JobCategory
+from iris.cluster.types import Entrypoint, EnvironmentSpec, JobCategory
 from iris.rpc import job_pb2
 from iris.rpc.proto_display import priority_band_value
 from rigging.connect import proxy_path
@@ -182,7 +182,13 @@ def main() -> int:
     if args.dry_run:
         return 0
 
-    environment = _workspace_environment(secret_refs)
+    environment = EnvironmentSpec(
+        extras=(),
+        env_vars=dict(WORKER_ENV_VARS),
+        secrets={},
+        secret_behavior=SecretBehavior.ISOLATE,
+        secret_refs=list(secret_refs),
+    )
     tags = JobTags(category=JobCategory.INFERENCE, gh_issue=GH_ISSUE)
     job_name = args.endpoint_name.rsplit("/", 1)[-1]
     with connect_controller(cluster_name=args.cluster) as endpoint_info:
