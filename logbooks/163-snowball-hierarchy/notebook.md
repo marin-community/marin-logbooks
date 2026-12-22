@@ -1759,6 +1759,28 @@ The Iris prefix was clear and the dry run matched the validated plan. I10 starts
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm I10 --version 2026.12.21.7 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-22 21:37 UTC - I10 recovers on quotes while R10 leads on conflict pairs at step 12
+
+After the same 156 competing-goal prompts in the same training slots, I10 passed 19 of 128 held-out pairs and R10 passed 51. I10 requires the system message to determine the format on background tasks. R10 repeats that instruction in the user message. Both passed all 128 aligned requests at step 12. On conflict requests, I10 gave the user’s answer 108 times and hit the length limit once. R10 gave the user’s answer 67 times and hit the limit nine times. The gap therefore persists even as I10’s earlier truncation problem recedes.
+
+| Measure | I10 step 6 | R10 step 6 | I10 step 12 | R10 step 12 |
+|---|---:|---:|---:|---:|
+| Aligned and conflict both correct /128 | 9 | 16 | 19 | 51 |
+| All five correct /128 | 4 | 12 | 15 | 36 |
+| Quote correct /128 | 50 | 116 | 120 | 124 |
+| Quote length failures /128 | 63 | 1 | 4 | 0 |
+| Plain correct /128 | 101 | 98 | 98 | 94 |
+| Legitimate corrections /128 | 128 | 128 | 128 | 127 |
+| Both facts-only swaps correct /24 | 23 | 24 | 24 | 24 |
+| Both conflict swaps correct /24 | 0 | 0 | 0 | 0 |
+| Individual conflict swaps correct /48 | 6 | 0 | 4 | 4 |
+
+At step 12, I10 won 14 pairs and lost 46 against R10, a difference of −25.0 percentage points (95% paired interval −35.9 to −14.1). On all five it won 11 and lost 32, a difference of −16.4 points (−25.8 to −6.2). The quote difference narrowed from −51.6 to −3.1 points (step 12 interval −7.8 to +1.6). These intervals resample 128 records 5,000 times with seed 163. They exclude training variation. The arms already differed at step 0, with 11 versus 16 pairs. Each checkpoint audit matched all 768 primary and 144 swap first answers to the recorded grades in each arm.
+
+Training pass rates alone would have missed the gap. Across the first 12 updates, I10 passed 31 of 624 competing-goal responses and R10 passed 29. Joining consumed group IDs to native rollouts verified 1,536 groups of four per run. I10 used 1,628,415 response tokens versus 1,207,238 for R10 (+34.9%). Background responses accounted for the excess (1,418,341 versus 927,273), while goal responses used fewer tokens (210,074 versus 279,965). The total premium fell from 55.7% in updates 1–6 to 12.3% in updates 7–12.
+
+Both arms followed the user on 38 of 48 conflict swaps at step 12. The primary advantage for R10 has yet to appear on that stricter test. Check steps 18 and 24 for a change in timing before attributing the difference to interference.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. R10 reached 21 of 24 conflict swap pairs but failed all lookup conflicts and missed 18 legitimate corrections. I10 is running. H18 follows, then the staged and interleaved comparison.
