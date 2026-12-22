@@ -220,6 +220,57 @@ def normalized_source(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", (value or "").lower())
 
 
+def pool_task_keys(columns: dict[str, list[Any]]) -> list[str]:
+    """Return a unique, stable key for every pool row.
+
+    TASK_ID repeats in the v4 pool on distinct tasks. A unique id keeps its
+    TASK_ID; a repeated id gets a content-hash suffix so (task, teacher) coverage
+    and resume remain unambiguous.
+    """
+    task_ids = columns["TASK_ID"]
+    counts = collections.Counter(task_ids)
+    key_counts: collections.Counter[str] = collections.Counter()
+    keys: list[str] = []
+    payload_fields = ("TASK", "SOURCE", "ENVIRONMENT", "ENVIRONMENT_FILES", "WORKDIR", "GRADER", "REVISION", "HARNESS")
+    for index, task_id in enumerate(task_ids):
+        if counts[task_id] == 1:
+            keys.append(task_id)
+            continue
+        payload = json.dumps([columns[name][index] or "" for name in payload_fields], ensure_ascii=False)
+        digest = sha256_bytes(payload.encode("utf-8"))[:12]
+        base = f"{task_id}#{digest}"
+        occurrence = key_counts[base]
+        key_counts[base] += 1
+        keys.append(base if occurrence == 0 else f"{base}-{occurrence + 1:02d}")
+    if len(set(keys)) != len(keys):
+        raise ValueError("Derived pool task keys are not unique")
+    return keys
+
+
+def environment_format(environment: str) -> str:
+    """Classify an agentic ENVIRONMENT as runnable or not.
+
+    Most sources store a JSON object with type image or dockerfile. WebUniverse-Env
+    stores a raw Dockerfile string. An empty environment, an explicit ``missing``
+    type, or an object without its declared payload is not runnable.
+    """
+    text = (environment or "").strip()
+    if not text:
+        return "missing"
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        return "dockerfile_text" if text.upper().startswith("FROM") else "invalid"
+    if not isinstance(parsed, dict):
+        return "invalid"
+    kind = parsed.get("type")
+    if kind == "dockerfile" and parsed.get("dockerfile"):
+        return "json_dockerfile"
+    if kind == "image" and parsed.get("image"):
+        return "json_image"
+    return "missing" if kind == "missing" else "invalid"
+
+
 def fetch_atlas(url: str) -> tuple[dict[str, Any], bytes]:
     request = urllib.request.Request(url, headers={"User-Agent": "marin-pool-filter/1.0"})
     last_error: Exception | None = None
@@ -483,8 +534,17 @@ def main() -> None:
     manifest_by_source = {row["source"]: row for row in manifest_rows}
     columns = {name: table.column(name).to_pylist() for name in table.column_names}
     n_rows = len(columns["SOURCE"])
-    if len(set(columns["TASK_ID"])) != n_rows:
-        raise ValueError("TASK_ID is not unique in the v4 pool; shard resume would be unsafe")
+    all_task_keys = pool_task_keys(columns)
+    duplicate_id_rows = sum(1 for a, b in zip(columns["TASK_ID"], all_task_keys, strict=False) if a != b)
+    input_id_counts = collections.Counter(columns["TASK_ID"])
+    task_id_stats = {
+        "unique_task_ids": len(input_id_counts),
+        "repeated_task_ids": sum(1 for count in input_id_counts.values() if count > 1),
+        "rows_with_repeated_task_id": sum(count for count in input_id_counts.values() if count > 1),
+        "disambiguated_rows": duplicate_id_rows,
+    }
+    log.info("Derived unique pool task keys; %d rows disambiguated", duplicate_id_rows)
+    del input_id_counts
     missing_manifest = sorted({source for source in columns["SOURCE"] if source not in manifest_by_source})
     if missing_manifest:
         raise ValueError(f"Pool sources missing from manifest.csv: {missing_manifest}")
@@ -501,6 +561,8 @@ def main() -> None:
     removed_task_ids = {columns["TASK_ID"][index] for index in removed}
 
     filtered = table.filter(pa.array([index not in removed for index in range(n_rows)], type=pa.bool_()))
+    filtered_keys = [all_task_keys[index] for index in range(n_rows) if index not in removed]
+    filtered = filtered.append_column("POOL_TASK_KEY", pa.array(filtered_keys))
     filtered_columns = {name: filtered.column(name).to_pylist() for name in filtered.column_names}
     removed_rows = [
         {
@@ -546,6 +608,34 @@ def main() -> None:
     indices_by_source: dict[str, list[int]] = {source: [] for source in source_order}
     for index, source in enumerate(filtered_columns["SOURCE"]):
         indices_by_source[source].append(index)
+
+    # A task is runnable when its source is not UNFIXABLE and, for agentic
+    # sources, it declares a runnable environment and a pool harness. This is the
+    # driver's execution gate, not a context or teacher restriction.
+    excluded_task_reason: dict[int, str] = {}
+    env_formats: list[str] = ["none"] * len(filtered_columns["SOURCE"])
+    for source, indices in indices_by_source.items():
+        meta = manifest_by_source[source]
+        agentic = (meta.get("agentic") or "").strip().lower() == "true"
+        if (meta.get("livecheck_state") or "").strip() == UNFIXABLE_STATE:
+            for index in indices:
+                excluded_task_reason[index] = "unfixable_source"
+            continue
+        if not agentic:
+            continue
+        for index in indices:
+            fmt = environment_format(filtered_columns["ENVIRONMENT"][index])
+            env_formats[index] = fmt
+            harness = (filtered_columns["HARNESS"][index] or "").strip()
+            if fmt not in {"json_image", "json_dockerfile", "dockerfile_text"}:
+                excluded_task_reason[index] = f"environment_{fmt}"
+            elif harness not in {"pi", "opencode"}:
+                excluded_task_reason[index] = "invalid_harness"
+    log.info(
+        "Runnable task gate excluded %d tasks: %s",
+        len(excluded_task_reason),
+        dict(sorted(collections.Counter(excluded_task_reason.values()).items())),
+    )
 
     # Source license rows.
     source_records = []
@@ -596,7 +686,11 @@ def main() -> None:
         slug = meta["slug"]
         agentic = (meta.get("agentic") or "").strip().lower() == "true"
         livecheck_state = (meta.get("livecheck_state") or "").strip()
-        source_indices = indices_by_source[source]
+        all_source_indices = indices_by_source[source]
+        source_exclusions = collections.Counter(
+            excluded_task_reason[index] for index in all_source_indices if index in excluded_task_reason
+        )
+        source_indices = [index for index in all_source_indices if index not in excluded_task_reason]
         license_record = license_by_source[source]
         if livecheck_state == UNFIXABLE_STATE:
             source_meta_out.append(
@@ -606,8 +700,10 @@ def main() -> None:
                     "agentic": agentic,
                     "livecheck_state": livecheck_state,
                     "runnable": False,
-                    "tasks": len(source_indices),
+                    "tasks": 0,
+                    "filtered_rows": len(all_source_indices),
                     "pairs": 0,
+                    "excluded_tasks": dict(sorted(source_exclusions.items())),
                 }
             )
             continue
@@ -615,92 +711,90 @@ def main() -> None:
         total_pairs += len(source_pairs)
         teacher_counts = collections.Counter(teacher.slug for _, teacher, _ in source_pairs)
         pass_counts = collections.Counter(pass_number for _, _, pass_number in source_pairs)
-        missing_environment = sum(
-            1 for index in source_indices if agentic and not (filtered_columns["ENVIRONMENT"][index] or "").strip()
-        )
-        missing_harness = sum(
-            1 for index in source_indices if agentic and not (filtered_columns["HARNESS"][index] or "").strip()
-        )
-        if missing_environment or missing_harness:
-            log.warning(
-                "[%s] agentic rows missing environment=%d harness=%d; they stay assigned",
-                source,
-                missing_environment,
-                missing_harness,
-            )
 
-        grouped: dict[tuple[str, int], list[int]] = collections.defaultdict(list)
+        harness_by_task = {
+            index: ((filtered_columns["HARNESS"][index] or "").strip() if agentic else "chat")
+            for index in source_indices
+        }
+        grouped: dict[tuple[str, int, str], list[int]] = collections.defaultdict(list)
         for index, teacher, pass_number in source_pairs:
-            grouped[(teacher.slug, pass_number)].append(index)
+            grouped[(teacher.slug, pass_number, harness_by_task[index])].append(index)
 
         for teacher in TEACHERS:
             for pass_number in range(1, 9):
-                indices = grouped.get((teacher.slug, pass_number), [])
-                if not indices:
-                    continue
-                sizes = split_shards(len(indices))
-                offset = 0
-                for shard_index, size in enumerate(sizes):
-                    chunk = indices[offset : offset + size]
-                    offset += size
-                    task_ids = [filtered_columns["TASK_ID"][index] for index in chunk]
-                    harness_counts = collections.Counter(
-                        (filtered_columns["HARNESS"][index] or "").strip() or "none" for index in chunk
-                    )
-                    shard_id = f"p{pass_number}-{slug}__{teacher.slug}__{shard_index:03d}"
-                    execution_region = "cw-rno2a" if agentic else teacher.region
-                    shard_rows.append(
-                        {
-                            "shard_id": shard_id,
-                            "pass": pass_number,
-                            "queue_position": 0,
-                            "source": source,
-                            "source_slug": slug,
-                            "source_repo": meta.get("repo") or "",
-                            "source_revision": meta.get("revision") or "",
-                            "atlas_source_id": license_record["atlas_source_id"],
-                            "atlas_source_status": license_record["atlas_source_status"],
-                            "task_license": license_record["task_license"],
-                            "license_lineage_json": license_record["license_lineage_json"],
-                            "teacher": teacher.name,
-                            "teacher_slug": teacher.slug,
-                            "teacher_repo": teacher.repo,
-                            "teacher_revision": teacher.revision,
-                            "teacher_license": teacher.license,
-                            "teacher_config": teacher.config_path,
-                            "teacher_config_revision": MARIN_TEACHER_CONFIG_REVISION,
-                            "teacher_max_context": teacher.max_context,
-                            "region": teacher.region,
-                            "execution_region": execution_region,
-                            "agentic": agentic,
-                            "harness_counts": json.dumps(dict(sorted(harness_counts.items())), sort_keys=True),
-                            "n_tasks": len(chunk),
-                            "est_prompt_tokens_max": max(estimated_tokens[index] for index in chunk),
-                            "est_prompt_tokens_sum": sum(estimated_tokens[index] for index in chunk),
-                            "task_ids": task_ids,
-                            "task_ids_sha256": sha256_bytes("\n".join(task_ids).encode("utf-8")),
-                        }
-                    )
-                    for index in chunk:
-                        assignment_rows.append(
+                for harness in ("pi", "opencode", "chat"):
+                    indices = grouped.get((teacher.slug, pass_number, harness), [])
+                    if not indices:
+                        continue
+                    sizes = split_shards(len(indices))
+                    offset = 0
+                    for shard_index, size in enumerate(sizes):
+                        chunk = indices[offset : offset + size]
+                        offset += size
+                        task_ids = [filtered_columns["TASK_ID"][index] for index in chunk]
+                        task_keys = [filtered_columns["POOL_TASK_KEY"][index] for index in chunk]
+                        chunk_env_formats = sorted({env_formats[index] for index in chunk})
+                        env_format = chunk_env_formats[0] if len(chunk_env_formats) == 1 else "mixed"
+                        shard_id = f"p{pass_number}-{slug}__{teacher.slug}__{harness}__{shard_index:03d}"
+                        execution_region = "cw-rno2a" if agentic else teacher.region
+                        shard_rows.append(
                             {
-                                "task_id": filtered_columns["TASK_ID"][index],
                                 "shard_id": shard_id,
                                 "pass": pass_number,
+                                "queue_position": 0,
                                 "source": source,
                                 "source_slug": slug,
+                                "source_repo": meta.get("repo") or "",
+                                "source_revision": meta.get("revision") or "",
                                 "atlas_source_id": license_record["atlas_source_id"],
+                                "atlas_source_status": license_record["atlas_source_status"],
+                                "task_license": license_record["task_license"],
+                                "license_lineage": license_record["license_lineage_json"],
                                 "teacher": teacher.name,
                                 "teacher_slug": teacher.slug,
+                                "teacher_repo": teacher.repo,
+                                "teacher_revision": teacher.revision,
+                                "teacher_license": teacher.license,
+                                "teacher_config": teacher.config_path,
+                                "teacher_config_revision": MARIN_TEACHER_CONFIG_REVISION,
+                                "teacher_max_context": teacher.max_context,
                                 "region": teacher.region,
                                 "execution_region": execution_region,
                                 "agentic": agentic,
-                                "harness": (filtered_columns["HARNESS"][index] or "").strip(),
-                                "est_prompt_tokens": estimated_tokens[index],
-                                "raw_prompt_tokens": raw_tokens[index],
-                                "task_license": license_record["task_license"],
+                                "harness": harness,
+                                "env_format": env_format,
+                                "pool": args.pool_parquet,
+                                "pool_revision": input_sha256.hexdigest(),
+                                "n_tasks": len(chunk),
+                                "est_prompt_tokens_max": max(estimated_tokens[index] for index in chunk),
+                                "est_prompt_tokens_sum": sum(estimated_tokens[index] for index in chunk),
+                                "task_ids": task_ids,
+                                "task_keys": task_keys,
+                                "task_keys_sha256": sha256_bytes("\n".join(task_keys).encode("utf-8")),
                             }
                         )
+                        for index in chunk:
+                            assignment_rows.append(
+                                {
+                                    "task_id": filtered_columns["TASK_ID"][index],
+                                    "pool_task_key": filtered_columns["POOL_TASK_KEY"][index],
+                                    "shard_id": shard_id,
+                                    "pass": pass_number,
+                                    "source": source,
+                                    "source_slug": slug,
+                                    "atlas_source_id": license_record["atlas_source_id"],
+                                    "teacher": teacher.name,
+                                    "teacher_slug": teacher.slug,
+                                    "region": teacher.region,
+                                    "execution_region": execution_region,
+                                    "agentic": agentic,
+                                    "harness": harness,
+                                    "env_format": env_formats[index],
+                                    "est_prompt_tokens": estimated_tokens[index],
+                                    "raw_prompt_tokens": raw_tokens[index],
+                                    "task_license": license_record["task_license"],
+                                }
+                            )
         source_meta_out.append(
             {
                 "source": source,
@@ -709,11 +803,11 @@ def main() -> None:
                 "livecheck_state": livecheck_state,
                 "runnable": True,
                 "tasks": len(source_indices),
+                "filtered_rows": len(all_source_indices),
                 "pairs": len(source_pairs),
                 "teacher_counts": dict(sorted(teacher_counts.items())),
                 "pass_counts": dict(sorted(pass_counts.items())),
-                "agentic_missing_environment": missing_environment,
-                "agentic_missing_harness": missing_harness,
+                "excluded_tasks": dict(sorted(source_exclusions.items())),
             }
         )
         log.info("[%s] %d tasks x %d teachers = %d pairs", source, len(source_indices), len(TEACHERS), len(source_pairs))
@@ -729,14 +823,23 @@ def main() -> None:
     for row in shard_rows:
         if not (0 < row["n_tasks"] <= SHARD_TARGET):
             raise ValueError(f"Shard {row['shard_id']} has {row['n_tasks']} tasks")
-        if len(row["task_ids"]) != row["n_tasks"]:
-            raise ValueError(f"Shard {row['shard_id']} task id count mismatch")
+        if len(row["task_ids"]) != row["n_tasks"] or len(row["task_keys"]) != row["n_tasks"]:
+            raise ValueError(f"Shard {row['shard_id']} task list count mismatch")
+        if len(set(row["task_keys"])) != row["n_tasks"]:
+            raise ValueError(f"Shard {row['shard_id']} has duplicate task keys")
         teacher_region = next(item.region for item in TEACHERS if item.slug == row["teacher_slug"])
         if row["region"] != teacher_region:
             raise ValueError(f"Teacher region mismatch in {row['shard_id']}")
         expected_execution = "cw-rno2a" if row["agentic"] else teacher_region
         if row["execution_region"] != expected_execution:
             raise ValueError(f"Execution region mismatch in {row['shard_id']}")
+        if row["agentic"]:
+            if row["harness"] not in {"pi", "opencode"}:
+                raise ValueError(f"Agentic shard {row['shard_id']} has harness {row['harness']}")
+            if row["env_format"] not in {"json_image", "json_dockerfile", "dockerfile_text", "mixed"}:
+                raise ValueError(f"Agentic shard {row['shard_id']} has env format {row['env_format']}")
+        elif row["harness"] != "chat":
+            raise ValueError(f"Non-agentic shard {row['shard_id']} has harness {row['harness']}")
     if sum(row["n_tasks"] for row in shard_rows) != total_pairs:
         raise ValueError("Shard task counts do not match the cross product")
     if len(assignment_rows) != total_pairs:
@@ -755,11 +858,12 @@ def main() -> None:
             raise ValueError(f"{meta_out['slug']} does not give every teacher every task")
         if any(count != meta_out["tasks"] for count in meta_out["pass_counts"].values()):
             raise ValueError(f"{meta_out['slug']} pass counts are not one per task")
-    assigned_ids = {row["task_id"] for row in assignment_rows}
-    filtered_ids = set(filtered_columns["TASK_ID"])
-    if not assigned_ids <= filtered_ids:
+    assigned_keys = {row["pool_task_key"] for row in assignment_rows}
+    filtered_keys_set = set(filtered_columns["POOL_TASK_KEY"])
+    if not assigned_keys <= filtered_keys_set:
         raise ValueError("An assignment names a task outside the filtered pool")
-    if removed_task_ids & assigned_ids:
+    removed_task_keys = {all_task_keys[index] for index in removed}
+    if removed_task_keys & assigned_keys:
         raise ValueError("A removed eval row was assigned")
 
     # Write outputs.
@@ -812,6 +916,12 @@ def main() -> None:
         teacher_counts = collections.Counter(row["teacher_slug"] for row in shard_rows)
         pass_counts = collections.Counter(row["pass"] for row in shard_rows)
         runnable_rows = sum(meta["tasks"] for meta in source_meta_out if meta["runnable"])
+        excluded_task_reasons = collections.Counter(
+            reason
+            for meta in source_meta_out
+            for reason, count in meta.get("excluded_tasks", {}).items()
+            for _ in range(count)
+        )
         audit = {
             "program": "seed-task rollouts, marin-logbooks#155, pipeline step 1",
             "generated_at": started.isoformat(),
@@ -832,8 +942,10 @@ def main() -> None:
             "eval_check": eval_audit,
             "filtered_rows": filtered.num_rows,
             "filtered_parquet_sha256": filtered_sha256,
+            "task_id_stats": task_id_stats,
             "runnable_rows": runnable_rows,
             "runnable_tasks": runnable_rows,
+            "excluded_task_reasons": dict(sorted(excluded_task_reasons.items())),
             "teacher_count": len(TEACHERS),
             "assigned_pairs": pair_count,
             "cross_product_pairs": runnable_rows * len(TEACHERS),
@@ -844,8 +956,9 @@ def main() -> None:
                 {
                     "source": meta["source"],
                     "slug": meta["slug"],
-                    "rows": meta["tasks"],
+                    "rows": meta["filtered_rows"],
                     "livecheck_state": meta["livecheck_state"],
+                    "excluded_tasks": meta["excluded_tasks"],
                 }
                 for meta in source_meta_out
                 if not meta["runnable"]
@@ -908,11 +1021,15 @@ def main() -> None:
                     "region": row["region"],
                     "execution_region": row["execution_region"],
                     "agentic": row["agentic"],
+                    "harness": row["harness"],
+                    "env_format": row["env_format"],
+                    "pool": row["pool"],
+                    "pool_revision": row["pool_revision"],
                     "n_tasks": row["n_tasks"],
-                    "harness_counts": row["harness_counts"],
                     "task_license": row["task_license"],
+                    "license_lineage": row["license_lineage"],
                     "atlas_source_id": row["atlas_source_id"],
-                    "task_ids_sha256": row["task_ids_sha256"],
+                    "task_keys_sha256": row["task_keys_sha256"],
                 }
                 for row in shard_rows
             ],
@@ -927,9 +1044,10 @@ def main() -> None:
         write_remote(fs_out, readme_path, f"{args.output_prefix}/README.md")
 
     log.info(
-        "WROTE %s | tasks=%d pairs=%d removed=%d shards=%d",
+        "WROTE %s | filtered=%d runnable=%d pairs=%d removed=%d shards=%d",
         args.output_prefix,
         filtered.num_rows,
+        runnable_rows,
         pair_count,
         len(removed),
         len(shard_rows),
@@ -965,10 +1083,10 @@ Code revision: `{audit["code_revision"]}`.
 
 | file | contents |
 | --- | --- |
-| `seed_tasks.filtered.parquet` | the v4 parquet with eval-rule violations removed; same 13 columns |
-| `assignments.parquet` | one row per (task, teacher) pair with its pass, shard, region and prompt-token estimate |
-| `shards.parquet` | one row per shard: identity, pass, queue position, source, teacher, region, license, `task_ids` |
-| `shard_manifest.json` | shard rows without the large `task_ids` lists |
+| `seed_tasks.filtered.parquet` | the v4 parquet with eval-rule rows removed, plus a derived unique `POOL_TASK_KEY` |
+| `assignments.parquet` | one row per (task, teacher) pair with its key, pass, shard and region |
+| `shards.parquet` | one row per shard with source, teacher, harness, region, license, `task_ids` and `task_keys` |
+| `shard_manifest.json` | shard rows without the large task lists |
 | `sources_license.parquet` | one row per source: pool LICENSE, Atlas id, receipt, verdict, lineage |
 | `removed_eval_rows.parquet` | every eval-rule removal, with its reason |
 | `pool_audit.json` | counts, the eval check, the assignment method, and assertions |
@@ -977,12 +1095,15 @@ Code revision: `{audit["code_revision"]}`.
 ## Counts
 
 - Pool rows: {audit["inputs"]["pool_rows"]:,}
+- Repeated TASK_IDs: {audit["task_id_stats"]["repeated_task_ids"]:,}
+  ({audit["task_id_stats"]["rows_with_repeated_task_id"]:,} rows);
+  {audit["task_id_stats"]["disambiguated_rows"]:,} rows carry a content-suffixed `POOL_TASK_KEY`.
 - Eval-rule rows removed: {audit["eval_check"]["removed_rows"]:,}
   ({audit["eval_check"]["originals_present_rows"]:,} original-label rows; the rest are fuzz-marker or
   decontamination failures, itemised in `pool_audit.json`).
 - Filtered rows: {audit["filtered_rows"]:,}
-- Runnable tasks (excludes {sum(item["rows"] for item in audit["excluded_sources"]):,} rows from
-  {len(audit["excluded_sources"])} UNFIXABLE source(s)): {audit["runnable_tasks"]:,}
+- Runnable tasks: {audit["runnable_tasks"]:,}; excluded before assignment:
+  {audit["excluded_task_reasons"]}
 - Teacher count: {audit["teacher_count"]}
 - Assigned (task, teacher) pairs: {audit["assigned_pairs"]:,} of {audit["cross_product_pairs"]:,}
 - Shards: {audit["shards"]["count"]:,} (min {audit["shards"]["min_tasks"]},
@@ -1022,6 +1143,19 @@ context is retained with `stop_reason = context_length`; it is not an infra
 failure. `pass` and `queue_position` order each teacher's queue: pass 1 shards
 come first, and within a pass the order is a seeded shuffle. Pass numbers order
 queues but never block a fast teacher.
+
+TASK_ID repeats on distinct tasks in the v4 pool, so the filtered parquet carries
+a derived `POOL_TASK_KEY`: the TASK_ID when unique, otherwise
+`TASK_ID#<content-hash>` (plus an occurrence suffix for identical content). Every
+shard row has `task_ids` (original) and `task_keys` (unique, same order); resume
+and coverage must use `task_keys`.
+
+Shards are split by harness: `pi` and `opencode` for agentic sources and `chat`
+for non-agentic sources. An agentic task is excluded before assignment only when
+its source is UNFIXABLE, its `ENVIRONMENT` is empty or has type `missing`/an
+invalid payload, or its harness is not `pi`/`opencode`; counts by reason are in
+`pool_audit.json`. `env_format` marks `json_image`, `json_dockerfile`,
+`dockerfile_text` (WebUniverse-Env stores a raw Dockerfile), or `mixed`.
 
 Prompt tokens are measured with `{audit["token_estimator"]["tokenizer"]}` and
 scaled by {audit["token_estimator"]["safety_factor"]}; they are informational and
