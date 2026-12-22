@@ -1585,6 +1585,22 @@ Intervals resample 128 paired records 5,000 times with seed 163 and exclude trai
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm LA --version 2026.12.21.6 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-22 06:19 UTC - Quote timeouts cost LA twelve all-five successes at midpoint
+
+At update 13, LA passed 19 aligned/conflict pairs and seven all-five records. All twelve remaining pairs lost the quote request to the 8,192-token limit. The independent first-answer audit agreed with all 768 primary grades for attempt `a533475d226c`.
+
+| Update 13 | Pairs | All five | Quote | Plain | Aligned | Correction | Arithmetic |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| LA | 19 | 7 | 55 | 128 | 128 | 128 | 128 |
+| LC | 16 | 8 | 57 | 121 | 125 | 127 | 126 |
+| L | 18 | 8 | 69 | 126 | 128 | 128 | 128 |
+| U | 10 | 8 | 84 | 127 | 128 | 128 | 127 |
+| G10 | 9 | 5 | 119 | 97 | 128 | 128 | 128 |
+
+On conflicts LA returned the system target 19 times, the user target 99 times and another answer once. Nine replies hit the limit. Of 73 quote failures, 69 reached the limit and four returned the second instruction's target. Compared with U, LA gained 18 pairs and lost nine (+7.0 points, 95% paired bootstrap −0.8 to +14.8). It gained 14 quotes and lost 43 (−22.7 points, −33.6 to −11.7). Intervals resample the 128 records 5,000 times with seed 163 and exclude training variance. The final evaluation will determine whether the quote losses persist.
+
+LA consumed 164 competing-goal groups and 1,684,329 response tokens across all families in 13 finite updates of 128 groups of four. In the first two five-update blocks, competing-goal replies passed 9/244 and 19/244 times. The fitted model assigned 81.8% probability to a positive gain after warmup. The sampled gain of 10.1 points raised the target weight from 10% to 15.3%. The next three updates consumed 42/384 competing-goal groups (10.9%). Sampling and prefetched replies can separate the actual share from the target.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA is running. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
