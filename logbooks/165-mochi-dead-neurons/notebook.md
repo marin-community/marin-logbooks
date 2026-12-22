@@ -827,3 +827,17 @@ The [prefix report](prefix-loss.html) and [isolated windows](isolated-loss.html)
 At step 5,120 on all 128 excerpts, both original MoE baseline seeds reach +0.01 nats/token at N = 8. They reach half of their respective full penalties at N = 16 and 17, and the widest gap between their normalized curves is 3.4 percentage points at N = 12. Uniform dense now has three seeds. They first cross +0.01 at N = 4, 3 and 2, and reach halfway at N = 21, 17 and 20. Their widest gap is 17.2 points at N = 12. The third dense seed reaches a larger full penalty of 0.942 versus 0.780 and 0.753. These are descriptive checks. A range can widen simply because we add more seeds, and dense ablations remove the whole MLP while MoE ablations remove only the routed path.
 
 The new two-seed runs for local attention plus gain, shallow supervision and a separate radius per expert are now included. Their first +0.01 crossings are respectively 7/8, 9/8 and 9/9. All six reach 50% at N = 16. The five-seed study continues.
+
+### 2026-12-21 — Third seed and neuron continuations
+
+The [prefix report](prefix-loss.html) includes all 19 proxy configurations with at least two seeds each, plus three seeds for each continuation. The [isolated report](isolated-loss.html) includes all 16 MoE training configurations. Seed changes affect training data order and initialization. The 128 validation excerpts stay fixed. Treat comparisons across differing seed counts as descriptive.
+
+- Baseline seeds 0/1/2 cross +0.01 at N = 8/8/9. Temporary local attention crosses at 7/8/7. At N = 9, the respective penalties are 0.0235/0.0175/0.0149 and 0.0490/0.0267/0.0504 nats/token. The first three remain weak in both. Layer-0 fractions below norm 0.3 fall from 51/43/51% to 14/16/17%.
+- After 300 steps all 30,044 copies in layer 0 and 8,881 in layer 12 remain at or above norm 0.3. The split arm beats its matched in-memory control by 0.00058/0.00019/0.00007 nats/token. Folding the pair back onto one member changes loss by less than 0.0001 in either direction in every case. Survival is clear. The evidence for useful additional capacity is weak. These controls use fresh baseline trajectories, so compare within a fork.
+- The Adam run without projection at seed 0 took 613 seconds between the step 3,072 update and probe log. Seed 1 took 13 seconds. The cause of the delay is unclear. Both runs completed all four evaluations. Seed 0 reached step 5,120 with intact loss 3.79684.
+
+### 2026-12-21 — Hardware validation in progress
+
+Repeat the GB200 baseline for seeds 0/1 and local attention and AdamH for seed 0 on four H100s apiece. The Hopper implementation uses ring routing with unrestricted assignments and the Sonic evaluation kernel. Match all 128 excerpts and the full training recipe per seed. These repeats do not count as additional seeds. Both 16-step smoke tests completed with zero drops.
+
+Before pooling any new treatment runs, require matched absolute differences of at most 0.020 nats/token for intact loss, 0.005/0.020/0.050 at N = 3/9/24, 0.05 RMSE for curves divided by their own full penalties, two layers at the +0.01 crossing, and 10 percentage points for layer 0 below 0.3. Require the absolute mean signed intact shift to be at most 0.010, a larger N = 9 penalty under local attention than AdamH, and at least 10 percentage points less layer-0 death under local attention than baseline. This is a check on reproducing the phenomenon. Small loss contrasts still need a control on the same hardware.
