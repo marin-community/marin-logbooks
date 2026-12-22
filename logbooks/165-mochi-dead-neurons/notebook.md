@@ -11,9 +11,9 @@ status: active
 
 # Why do routed neurons shrink in Mochi?
 
-**Preventing small weight norms left the early routed branch nearly dispensable.** In a 24-layer proxy, increasing Newton–Schulz iterations from five to ten reduced the count under 0.3 from 384,233 to 50. Muting the branch still barely changed held-out loss. We should measure what the branch contributes when testing a fix.
+**The first three MLPs matter. Most of the measured contribution comes from the shared path.** In five GB200 controls, muting the first three routed outputs costs 0.00021 nats/token. Muting the shared outputs instead costs 0.02815, and muting both costs 0.02970. At layers 9–11 and 12–14, the routed path matters more in every seed. These comparisons use short held-out excerpts.
 
-The two-seed 5,120-step comparisons cover [early attention and gain](long-1.md), [optimizer effects](long-2.md), [routing, supervision and width](long-3.md), [longer documents](context.md) and [neuron recovery and splitting](forks.md). Early reliance was already weak before widespread shrinkage. After 300 more updates all copied neurons remained above the threshold, but merging them back produced no consistent penalty.
+The [five-seed analysis](five-seeds.md), [prefix curves](prefix-loss.html) and [isolated windows](isolated-loss.html) cover the current proxy results. The original capacity-limited experiments below remain as history. We exclude those runs from the comparisons and keep production checkpoints as frozen references.
 
 ## Question and decision criteria
 
@@ -884,3 +884,25 @@ for seed in 3 4; do
   done
 done
 ~~~
+
+### 2026-12-21 — Five seeds separate loss of contribution from neuron shrinkage
+
+The [paired results](five-seeds.md) cover 16 MoE configurations, four dense configurations and four 300-step continuations at five seeds each. The [prefix curves](prefix-loss.html) and [isolated windows](isolated-loss.html) show the mean and individual seeds. In Compare the two proxy anchors still use their first two seeds and the same 64 excerpts as the frozen models. Use the other tabs for all five seeds on 128 excerpts. Earlier experiments with token drops have no weight in these results.
+
+**Where does the MLP work happen?** The five GB200 baselines that start the continuations also support a direct comparison of the two paths. Before editing any weights, muting both paths at layers 0–2 costs 0.02970 nats/token, close to the uniform dense penalty of 0.03239. The shared path alone accounts for most of the early sensitivity. The ordering reverses at 9–11 and 12–14 in every seed. The main MoE grid uses different baseline realizations for four seeds, which is why its routed penalty of 0.00134 differs from 0.00021 in the joint check. Training without the early shared path raises the first-three routed penalty in all five pairs, by 0.00292 on average. Shared experts appear to absorb some early work. The remaining small penalty still needs an explanation.
+
+**What did depth change?** The uniform 48-layer model reaches +0.01 nats/token at N = 1 or 2 in every seed. None passes the proposed first-eighth screen. Seed 4 has a large penalty when muting six MLPs jointly, with a smaller penalty after muting seven. Single-layer masks miss this joint sensitivity. Deprioritize a deeper dense sweep. A more informative comparison would control active compute while moving early capacity between shared and routed paths.
+
+**What affects the count?** At step 1,536 the mean gain in layer 0 is already 0.225 and only 4.1% of neurons are below 0.3. The count reaches 46.0% by step 5,120. Ten Newton–Schulz iterations cut this to 0.1%, and unit gain cuts it to 7.6%. Neither setting makes muting routed outputs 0–2 costly. Ten iterations and temporary local attention with unit gain each raise the N = 9 penalty on all five pairs. Ten iterations improved intact loss in four pairs. Check this at matched compute and on new documents before drawing a quality conclusion. The wider routed input does not move the mean crossing earlier.
+
+**What survives?** The donor supplied its gate and up vectors. The pair kept 51% and 49% of its down vector, overwriting the old low-norm unit. After 300 steps all 49,006 copies at layer 0 and 17,712 at layer 12 were above the counting threshold. The split beats the unchanged continuation by 0.00031 nats/token on average. All five pairs favor the split, with the small improvement concentrated in code. Merging the two down vectors back onto either member, one layer at a time, has no clear cost. Defer full-model rehydration until a longer continuation on independent documents shows both a reproducible improvement and a penalty for merging.
+
+**Provenance.** The d512 depth extension uses revision `b08d2b555cd`. The hardware validation and replication commands are recorded above. One H100 job, `mdh-per-s3-1221`, failed with a rank-zero segmentation fault. The replacement below contributes all four observations for that run. No measurements from the failed attempt or hardware validation repeats enter the means. The unprojected Adam seed 0 GB200 worker stalled during evaluation and recovered without a restart. We retained it.
+
+~~~bash
+bash logbooks/165-mochi-dead-neurons/fast_h100.sh mdh-per-s3-1221r1 3 per 5120 39333 4 --submit
+~~~
+
+The expansion used about 59.81 GB200-hours across 44 workers and 74.44 H100-hours across 39 workers, including smoke tests, validation and the failed attempt. These estimates multiply each worker’s start-to-finish time by its GPU count. They exclude earlier runs reused in the grid. No new model checkpoints were stored.
+
+We checked all 440 selected evaluation summaries for unique run and step identities, 128 finite losses per mask and zero reported drops. When the per-expert seed 4 finished before seed 3, an offline browser check caught an indexing error in the isolated seed selector. The corrected selector uses the actual seed ID. Both reports passed desktop and mobile checks with all five seeds.
