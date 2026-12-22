@@ -40,17 +40,24 @@ def cleanup_sandbox(rec):
     """Return the sandbox to verify before setting aside an ungraded attempt."""
     if "reward" in rec:
         return None
-    # A probe timeout leaves the checkout unverified. A completed probe reporting a mismatch still stops the run.
-    if (
-        rec["status"] == "isolation_error"
-        and rec.get("phase") == "checkout"
-        and rec.get("cutoff") is True
-        and rec.get("checkout_reason") == "timed_out"
-        and "checkout_exit" in rec
-        and rec["checkout_exit"] is None
-        and rec.get("exception") == "ValueError"
-    ):
-        return rec.get("sandbox")
+    if rec["status"] == "isolation_error" and rec.get("phase") == "checkout" and rec.get("cutoff") is True:
+        # The Git probe either timed out explicitly or lost its connection before returning a result.
+        # A reported mismatch or a warning about network isolation still stops dispatch.
+        if (
+            rec.get("exception") == "ValueError"
+            and rec.get("checkout_reason") == "timed_out"
+            and "checkout_exit" in rec
+            and rec["checkout_exit"] is None
+        ):
+            return rec.get("sandbox")
+        if (
+            rec.get("exception") == "ConnectionError"
+            and rec.get("markers") == []
+            and "checkout_exit" not in rec
+            and "checkout_reason" not in rec
+            and "head" not in rec
+        ):
+            return rec.get("sandbox")
     if rec["status"] != "cleanup_uncertain":
         return None
     if rec.get("phase") == "grade" and rec.get("exception") == "TimeoutError":

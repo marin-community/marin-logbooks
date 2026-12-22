@@ -74,9 +74,13 @@ class LocalProvider:
             status = "isolation_error"
         elif key == "slow" and self.case.startswith("checkout-"):
             status = "isolation_error"
-            rec.update(phase="checkout", exception="ValueError", checkout_reason="timed_out", checkout_exit=None)
+            rec.update(phase="checkout")
             if self.case == "checkout-mismatch":
-                rec.update(checkout_reason="exited", checkout_exit=0)
+                rec.update(exception="ValueError", checkout_reason="exited", checkout_exit=0)
+            elif self.case in ("checkout-disconnected", "checkout-egress"):
+                rec.update(exception="ConnectionError", markers=["egress"] if self.case == "checkout-egress" else [])
+            else:
+                rec.update(exception="ValueError", checkout_reason="timed_out", checkout_exit=None)
         elif name == "pair-unchanged-1" and self.case in ("resume", "budget", "saved-grade"):
             assert ref.name == "reference-1"
             if self.case == "saved-grade":
@@ -151,12 +155,12 @@ def rehearse(case):
         elif case == "setup-unknown":
             assert result == 2 and issued == [*prefix, "slow-reference-1"]
             assert state["stop"] == "cleanup_uncertain" and not restarts
-        elif case == "checkout-timeout":
+        elif case in ("checkout-timeout", "checkout-disconnected"):
             assert result == 0 and issued == [*prefix, "slow-reference-1", "next-reference-1"]
             assert restarts == [os.EX_TEMPFAIL] and state["inventory_empty"]
             assert state["outcomes"] == {"qualified_clean": 1, "unverified_checkout": 1, "reference_named_failure": 1}
             assert state["cleanup_buffer_hours"] == round((RESERVE - 900) / 3600, 5)
-        elif case in ("checkout-visible", "checkout-mismatch"):
+        elif case in ("checkout-visible", "checkout-mismatch", "checkout-egress"):
             assert result != 0 and issued == [*prefix, "slow-reference-1"]
             assert state["stop"] == "isolation_error"
             assert restarts == ([os.EX_TEMPFAIL] if case == "checkout-visible" else [])
@@ -226,5 +230,11 @@ if __name__ == "__main__":
         rehearse(scenario)
     for scenario in ("setup-absent", "setup-visible", "setup-unknown"):
         rehearse(scenario)
-    for scenario in ("checkout-timeout", "checkout-visible", "checkout-mismatch"):
+    for scenario in (
+        "checkout-timeout",
+        "checkout-visible",
+        "checkout-mismatch",
+        "checkout-disconnected",
+        "checkout-egress",
+    ):
         rehearse(scenario)
