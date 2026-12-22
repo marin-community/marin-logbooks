@@ -56,7 +56,7 @@ status: active
 
 ## Entries
 
-### 2026-12-17 17:00 UTC - Source resolution and the v1 build
+### 2026-12-17 22:00 UTC - Source resolution and the v1 build
 
 - **Question.** Can every requested source be resolved to an authoritative,
   pinned copy and rendered into one schema?
@@ -72,7 +72,7 @@ status: active
 - **Decision and next action.** The schema is settled; next is an environment
   for every agentic row.
 
-### 2026-12-17 19:19 UTC - Environments and the v2 pass
+### 2026-12-18 00:19 UTC - Environments and the v2 pass
 
 - **Question.** What does Daytona need to build each agentic task, and does each
   row carry it?
@@ -90,7 +90,7 @@ status: active
   broken tasks.
 - **Decision and next action.** Grow the sample sizes per the 05:15 decision.
 
-### 2026-12-18 05:54 UTC - v3 raise and the source rebuilds
+### 2026-12-18 10:54 UTC - v3 raise and the source rebuilds
 
 - **Question.** Can the sources cut below their available size be raised, and
   can the hard agentic sources be made runnable?
@@ -106,7 +106,7 @@ status: active
 - **Decision and next action.** Grow every source to `min(20,000, available)`
   for the rollout program.
 
-### 2026-12-18 07:38 UTC - v4: 747,523 rows
+### 2026-12-18 12:38 UTC - v4: 747,523 rows
 
 - **Question.** What changes when the cap is 20,000 per source?
 - **Material command.** `build_v4_special.py` and `merge_v4.py`; six task images
@@ -120,7 +120,7 @@ status: active
 - **Decision and next action.** Publish v4 and hand the pool to the rollout
   program.
 
-### 2026-12-18 10:00 UTC - Live-check program and local backend
+### 2026-12-18 15:00 UTC - Live-check program and local backend
 
 - **Question.** Which sources actually build, run, keep context, and grade?
 - **Material command.** `livecheck_agentic.py`, `livecheck_nonagentic.py`, the
@@ -140,7 +140,7 @@ status: active
 - **Decision and next action.** Keep the manifest as the v4 record; use the
   board for current state; run the rollouts.
 
-### 2026-12-22 UTC - Research archive
+### 2026-12-22 22:45 UTC - Research archive
 
 - **Question.** Can the pool be rebuilt from a clean checkout?
 - **Material command.** None run. The scripts, `sources.json`, and the build
