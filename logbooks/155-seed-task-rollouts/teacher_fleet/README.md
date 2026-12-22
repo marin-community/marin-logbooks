@@ -108,3 +108,17 @@ uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 2 --memory 8
   --enable-extra-resources --secret-behavior isolate -- \
   python -c "$(cat $SAMPLE)" --seconds 120 --nodes /serve/teacher-ergo=2 /serve/teacher-ergo
 ```
+
+## Daytona reachability probe
+
+`probe_daytona.py` answers whether a job on a given cluster can create and delete one sandbox in one
+Daytona account. It prints one verdict line per step and never the key, the environment or an exception
+message.
+
+```bash
+PROBE=logbooks/155-seed-task-rollouts/teacher_fleet/probe_daytona.py
+uv run iris --cluster=marin job run --target-cluster cw-us-east-02a --cpu 1 --memory 8g --disk 10g \
+  --enable-extra-resources --secret-behavior isolate --secret-ref secret/tasks/users/me/daytona \
+  --extra shellbox:daytona --egress-allow app.daytona.io:443 --egress-allow '*.app.daytona.io:443' \
+  -- python -c "$(cat $PROBE)" --account data
+```

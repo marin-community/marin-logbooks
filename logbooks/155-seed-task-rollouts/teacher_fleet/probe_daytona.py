@@ -1,0 +1,69 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Create and delete one Daytona sandbox in one account, reporting success or failure only.
+
+Answers one question: can a job on this cluster reach the Daytona API and create a sandbox in the requested
+account? It prints a single verdict line per account and nothing else. It never prints the API key, the
+environment, or an exception message: a provider error can echo request context, and these lines land in
+job logs.
+
+Run it as a small CPU job with the account's secret and the SDK extra::
+
+    uv run iris --cluster=marin job run --target-cluster cw-us-east-02a --cpu 1 --memory 8g --disk 10g \\
+        --enable-extra-resources --secret-behavior isolate --secret-ref secret/tasks/users/me/daytona \\
+        --extra shellbox:daytona --egress-allow app.daytona.io:443 --egress-allow '*.app.daytona.io:443' \\
+        -- python -c "$(cat probe_daytona.py)" --account data
+"""
+
+import argparse
+import sys
+
+from daytona import CreateSandboxFromImageParams, Daytona, DaytonaConfig, Image
+from rigging.secrets import get_secret
+
+API_URL = "https://app.daytona.io/api"
+TARGET = "us"
+KEY_ENV = {"data": "DAYTONA_DATA_API_KEY", "rl": "DAYTONA_RL_API_KEY", "eval": "DAYTONA_EVAL_API_KEY"}
+CREATE_TIMEOUT_SECONDS = 300
+DELETE_TIMEOUT_SECONDS = 180
+
+
+def _error_kind(error: BaseException) -> str:
+    """Name the failure without its message, which may quote request context."""
+    status = getattr(error, "status_code", None) or getattr(error, "status", None)
+    return f"{type(error).__name__}" + (f"(status={status})" if status else "")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--account", default="data", choices=tuple(KEY_ENV))
+    args = parser.parse_args()
+
+    key_env = KEY_ENV[args.account]
+    api_key = get_secret(key_env)
+    if not api_key:
+        print(f"DAYTONA_PROBE account={args.account} key_present=false")
+        return 1
+    print(f"DAYTONA_PROBE account={args.account} key_present=true")
+
+    client = Daytona(DaytonaConfig(api_key=api_key, api_url=API_URL, target=TARGET))
+    sandbox = None
+    created = False
+    try:
+        sandbox = client.create(CreateSandboxFromImageParams(image=Image.debian_slim()), timeout=CREATE_TIMEOUT_SECONDS)
+        created = True
+        print(f"DAYTONA_PROBE account={args.account} create=ok sandbox_id_present={bool(sandbox.id)}")
+    except Exception as error:  # noqa: BLE001 - the verdict is the point; the message is never printed
+        print(f"DAYTONA_PROBE account={args.account} create=failed kind={_error_kind(error)}")
+    if created:
+        try:
+            client.delete(sandbox, timeout=DELETE_TIMEOUT_SECONDS, wait=True)
+            print(f"DAYTONA_PROBE account={args.account} delete=ok")
+        except Exception as error:  # noqa: BLE001 - same reason
+            print(f"DAYTONA_PROBE account={args.account} delete=failed kind={_error_kind(error)}")
+    return 0 if created else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
