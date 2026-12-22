@@ -28,6 +28,7 @@ KEY_ENV = {"data": "DAYTONA_DATA_API_KEY", "rl": "DAYTONA_RL_API_KEY", "eval": "
 CREATE_TIMEOUT_SECONDS = 300
 DELETE_TIMEOUT_SECONDS = 180
 PROBE_DOCKERFILE = "FROM debian:bookworm-slim\nRUN echo sandbox-probe > /probe.txt\n"
+PROBE_REGISTRY_IMAGE = "debian:bookworm-slim"
 PROBE_CPUS = 1
 PROBE_MEMORY_GB = 2
 PROBE_DISK_GB = 5
@@ -45,8 +46,8 @@ def main() -> int:
     parser.add_argument(
         "--image",
         default="stock",
-        choices=("stock", "dockerfile"),
-        help="stock Debian image, or a declared Dockerfile built by the provider (what rollouts use)",
+        choices=("stock", "dockerfile", "registry"),
+        help="stock Debian image, a declared Dockerfile the provider builds, or a plain registry reference",
     )
     args = parser.parse_args()
 
@@ -61,13 +62,15 @@ def main() -> int:
     sandbox = None
     created = False
     try:
-        params = (
-            CreateSandboxFromImageParams(
-                image=Image.from_dockerfile(PROBE_DOCKERFILE),
-                resources=Resources(cpu=PROBE_CPUS, memory=PROBE_MEMORY_GB, disk=PROBE_DISK_GB),
-            )
-            if args.image == "dockerfile"
-            else CreateSandboxFromImageParams(image=Image.debian_slim())
+        if args.image == "dockerfile":
+            image_arg = Image.from_dockerfile(PROBE_DOCKERFILE)
+        elif args.image == "registry":
+            image_arg = PROBE_REGISTRY_IMAGE
+        else:
+            image_arg = Image.debian_slim()
+        params = CreateSandboxFromImageParams(
+            image=image_arg,
+            resources=Resources(cpu=PROBE_CPUS, memory=PROBE_MEMORY_GB, disk=PROBE_DISK_GB),
         )
         sandbox = client.create(params, timeout=CREATE_TIMEOUT_SECONDS)
         created = True
