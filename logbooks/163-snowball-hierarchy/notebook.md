@@ -1781,6 +1781,22 @@ Training pass rates alone would have missed the gap. Across the first 12 updates
 
 Both arms followed the user on 38 of 48 conflict swaps at step 12. The primary advantage for R10 has yet to appear on that stricter test. Check steps 18 and 24 for a change in timing before attributing the difference to interference.
 
+### 2026-12-22 22:17 UTC - I10 catches up on held-out conflicts after 234 matched goal prompts
+
+I10 went from 19 to 57 primary pairs between steps 12 and 18. R10 went from 51 to 44. On the same 128 records, I10 gained 49 passes and lost 11 while R10 gained 27 and lost 34. The difference in gains was +35.2 percentage points for I10 (95% paired interval +18.8 to +51.6). The step 12 deficit was temporary in these runs. The step 18 lead remains uncertain.
+
+| Step 18 measure | I10 | R10 | I10 only / R10 only | Difference in points [95%] |
+|---|---:|---:|---:|---:|
+| Aligned and conflict both correct /128 | 57 | 44 | 34 / 21 | +10.2 [−0.8, +21.1] |
+| All five correct /128 | 37 | 29 | 27 / 19 | +6.3 [−3.9, +16.4] |
+| Both conflict swaps correct /24 | 7 | 4 | 6 / 3 | +12.5 [−12.5, +37.5] |
+
+I10 and R10 both passed all 24 facts-only swap pairs. On the 48 individual conflict swaps they passed 21 and 19 respectively, up from four each. On primary conflicts I10 followed the user 63 times and hit the length limit eight times. R10 followed the user 82 times and hit the limit twice. I10 and R10 passed 127 and 128 quotes, 99 and 100 plain requests, and all 128 aligned, correction and arithmetic requests each. All 912 first answers per arm matched the step 18 grades.
+
+The training gain spans multiple prompts. In updates 13–18, both arms consumed the same 78 goal prompts in the same slots. I10 passed 60/312 responses (19.2%) against 19/312 (6.1%) for R10. At least one of four responses passed on 37 prompts versus 17. I10 passed more responses on 31 prompts and fewer on six. It used 377,174 response tokens across all tasks in those six updates versus 402,582 for R10. Its cumulative cost was still higher at 2,005,589 versus 1,609,820 tokens through step 18.
+
+Intervals resample whole records jointly across arms and checkpoints with 5,000 draws and seed 163. They omit training variation. With one run per condition, the reversal warrants checking whether the gains persist through step 25. It leaves the cause of the delay unresolved.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. R10 reached 21 of 24 conflict swap pairs but failed all lookup conflicts and missed 18 legitimate corrections. I10 is running. H18 follows, then the staged and interleaved comparison.
