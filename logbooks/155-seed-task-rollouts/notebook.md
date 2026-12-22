@@ -1,0 +1,171 @@
+---
+title: "Frontier open-model rollouts on the v4 seed-task pool: runnable source set and reproduction code"
+source_repository: "marin-community/marin"
+task_issue: "https://github.com/marin-community/marin-logbooks/issues/155"
+related_issues: ["https://github.com/marin-community/marin/issues/12649"]
+research_branch: "codex/155-seed-task-rollouts"
+marin_base_revision: "27aef8fe570184f97748a5da5446d9f11137d3c2"
+archive_template_revision: "56c182b3c3229220e2b28ff4c418ca331cb7b12f"
+status: active
+---
+
+# v4 seed-task pool
+
+## Question and decision criteria
+
+- **Goal and why it matters.** Issue #155 runs eight H100 teacher models over a
+  pool of seed tasks to produce graded rollouts for SFT and distillation. Before
+  spending that compute, we need a pool whose rows are answerable, whose agentic
+  rows build and run in a real sandbox, and whose answers can be graded. This
+  record covers the pool and the code that rebuilds it; the rollout program
+  itself is the issue.
+- **Baseline and alternatives.** A per-source dump would not have full context,
+  a uniform harness assignment, or gradeable answers. The alternative we
+  rejected was routing builds through Atlas; the task asked for a quick,
+  clean unification of the incoming formats instead.
+- **Evidence needed to choose.** For every source: a pinned upstream revision, a
+  rendered `TASK` with all needed context, an environment for agentic rows, and
+  a live check where the row's own grader returns a real score. "Green" is that
+  live check passing; "unfixable" needs a concrete, evidenced cause.
+- **Constraints.** One row per task; `MODEL` and `RESPONSE` empty; seeded random
+  `pi`/`opencode` harness on Daytona DATA for agentic rows, none for
+  non-agentic; 5,000-row seeded subsets for large sources (later raised to
+  20,000); eval benchmarks enter only as fuzzed variants.
+
+## Baseline
+
+- **Date:** 2026-12-17.
+- **Published source revision:** per-source pins in `repro/sources.json`, each
+  repeated in the parquet `REVISION` column.
+- **Configuration, command, and external inputs:** `repro/README.md` lists every
+  stage command, its Iris job names, and its output prefix. Fuzzing uses
+  `rdolmedo/synth-data@d1498ae96e77276766eb06f653e2a4a7b3d4d9ef`.
+- **Environment:** each stage ran as an in-region Iris CPU job on `cw-rno2a`
+  (8 CPU, 32 GB RAM, 100 GB disk) writing to `s3://marin-rno2a`. Live checks ran
+  agentic rows on Daytona DATA and non-agentic rows as plain chat calls, both
+  with `zai-org/GLM-5.3-Flash`.
+- **Result:** v4 is 747,523 rows from 68 sources in one 13-column parquet,
+  published to `s3://marin-rno2a/marin/users/benfeuer/seedtasks/20261217-v4/`
+  and to the private dataset
+  `open-athena/seed-tasks-frontier-rollouts-20261217` @
+  `eb53685e31c0d690e3b579b0b4d2c942f61e5288`.
+- **Limitations:** seven fuzzed benchmark families and five free-form families
+  use a rubric judge rather than a reference answer; their scores are weaker
+  evidence. The environment proof is per source, and several sources needed a
+  source-specific repair that is recorded in the row.
+
+## Entries
+
+### 2026-12-17 17:00 UTC - Source resolution and the v1 build
+
+- **Question.** Can every requested source be resolved to an authoritative,
+  pinned copy and rendered into one schema?
+- **Material command.** `build_seed_tasks.py` over `sources.json`
+  (`--public-only --skip-evals`, then the four private open-athena releases),
+  followed by `fuzz_evals.py` and `merge_validate.py`.
+- **Result.** 68/68 requested sources resolved. v1 merged to 247,448 rows from
+  67 sources: 105,935 agentic rows (`pi`/`opencode` about 50/50) and 141,513
+  non-agentic rows. The seven eval families were fuzzed to 1,622 rows with zero
+  original items and zero decontamination hits.
+- **Interpretation.** Resolving names to pinned releases was most of the work;
+  four releases were private and WebUniverse-Env was gated.
+- **Decision and next action.** The schema is settled; next is an environment
+  for every agentic row.
+
+### 2026-12-17 19:19 UTC - Environments and the v2 pass
+
+- **Question.** What does Daytona need to build each agentic task, and does each
+  row carry it?
+- **Material command.** `build_v2_envs.py`, then `merge_v2.py`, then the patch
+  scripts and `fold_goedel_and_manifest.py`.
+- **Result.** `ENVIRONMENT`, `ENVIRONMENT_FILES`, and `WORKDIR` were added. Of
+  30 agentic sources, 13 reached 100% coverage immediately and 16 shipped no
+  upstream Dockerfile or image. Repairs fixed the flattened OpenSWE-OSS
+  multi-stage Dockerfile, the SWE-Rebench binary `.zlib` setup file, per-task
+  six-gym databases, the minimal public runtime for math_tir, terminal-grade and
+  spreadsheet sources, and the UltraCyber executable subset. The goedel_v3
+  rebuild put the frozen theorem into `TASK` for 335 rows and dropped 4,665 rows
+  with no statement. v2 settled at 238,452 rows.
+- **Interpretation.** The failed sources were mostly missing build context, not
+  broken tasks.
+- **Decision and next action.** Grow the sample sizes per the 05:15 decision.
+
+### 2026-12-18 05:54 UTC - v3 raise and the source rebuilds
+
+- **Question.** Can the sources cut below their available size be raised, and
+  can the hard agentic sources be made runnable?
+- **Material command.** `build_v3_raises.py`, `fuzz_webuniverse.py`,
+  `merge_v3.py`, then `livecheck_and_build_facet.py` and a second `merge_v3.py`.
+- **Result.** Ricardo Stage 3 went to 50,000 rows and three other sources were
+  raised to their available size. OfficeRL-500, CUA-Gym, ScaleCUA, the four NeMo
+  Gym sources, and FACET-Terminal were rebuilt with decoded per-task files and
+  working environments; their six-task live checks returned deterministic
+  scores. v3 merged to 293,605 rows.
+- **Interpretation.** Source-specific repairs, not a generic converter, were
+  what moved these sources to green.
+- **Decision and next action.** Grow every source to `min(20,000, available)`
+  for the rollout program.
+
+### 2026-12-18 07:38 UTC - v4: 747,523 rows
+
+- **Question.** What changes when the cap is 20,000 per source?
+- **Material command.** `build_v4_special.py` and `merge_v4.py`; six task images
+  built with `build_push_batch1.py`.
+- **Result.** 39 sources grew to `min(20,000, available)`. v4 is 747,523 rows
+  (618.0 MB zstd), with six digest-pinned images published to
+  `cr.hf.co/open-athena/seedtasks-envs` and recorded in the affected rows. Live
+  checks for the grown sources (`seedtasks-livecheck-v4-nonagentic-v3`,
+  `-v4-agentic-v2`, `-crhf-local-v4`) exercised three tasks each.
+- **Interpretation.** Row growth did not change the set of runnable sources.
+- **Decision and next action.** Publish v4 and hand the pool to the rollout
+  program.
+
+### 2026-12-18 10:00 UTC - Live-check program and local backend
+
+- **Question.** Which sources actually build, run, keep context, and grade?
+- **Material command.** `livecheck_agentic.py`, `livecheck_nonagentic.py`, the
+  source-specific live checks, and the toolchain graders (`lean_job.py`,
+  `toolchain_grade.py`, `envcommons_grade.py`, `solve_and_agree.py`).
+- **Result.** In `v4-manifest.csv`, 62 sources are GREEN, 4 are GREEN-NOGRADER
+  (SFT only, nothing to grade), 1 is YELLOW, and 1 is UNFIXABLE. The YELLOW is
+  Open-DeepResearch, whose BM25 corpus lacked the facts its tasks ask for; the
+  separate keyless-web-search lane then graded it GREEN (5/6 ran, mean 0.60), so
+  the live board shows 63 GREEN. The UNFIXABLE is FineEnvs/geoguesser-tasks:
+  rows carry panorama metadata but no imagery, and Mapillary access needs a
+  registered key. `local_livecheck.py` additionally proved an off-Daytona
+  bubblewrap/OCI path for most agentic rows.
+- **Interpretation.** The pool supports a graded rollout for every GREEN source,
+  with weaker graders flagged. The manifest and the board differ on
+  Open-DeepResearch because the board was updated after the manifest was cut.
+- **Decision and next action.** Keep the manifest as the v4 record; use the
+  board for current state; run the rollouts.
+
+### 2026-12-22 UTC - Research archive
+
+- **Question.** Can the pool be rebuilt from a clean checkout?
+- **Material command.** None run. The scripts, `sources.json`, and the build
+  inputs were copied unchanged to `logbooks/155-seed-task-rollouts/repro/` and
+  scanned for secret material and personal data before committing.
+- **Result.** This branch carries the full chain, the README with commands and
+  job names, and no data files. The notebook records the results.
+- **Interpretation.** The archive is sufficient to rebuild v4; the published
+  artifacts stay in S3 and the private HF dataset.
+- **Decision and next action.** Hand the branch and the issue comment to the
+  coordinator.
+
+## Final decision
+
+- **Selected approach and evidence.** One 13-column parquet, one row per task,
+  seeded harness assignment for agentic rows, fuzzed-only eval families, and a
+  per-source live check. v4 is 747,523 rows from 68 sources.
+- **Rejected alternatives and why.** Atlas-based builds (not requested, heavier),
+  raw per-source dumps (no context or gradeable answer), and shipping original
+  benchmark items (contamination risk) were rejected.
+- **Marin contribution PRs.** None. The code is research tooling; selected
+  pieces can be promoted separately if the rollout program keeps using them.
+- **Reproduction instructions.** `logbooks/155-seed-task-rollouts/README.md`
+  lists the ordered stages, commands, job names, pins, and output prefixes.
+- **Remaining uncertainty.** The 7 fuzzed families and 5 free-form families
+  depend on a rubric judge; two fuzzed families needed solve-and-agree reference
+  keys; the local backend proof is not the production path; and the manifest and
+  board disagree on Open-DeepResearch's state.
