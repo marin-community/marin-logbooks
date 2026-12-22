@@ -1479,6 +1479,41 @@ The first three numeric columns use optimizer updates. Goal pass rates use the p
 
 On the 54 late prompts L gained six and lost 19 relative to U on finding a system hit in four tries (−24.1 points, paired 95% bootstrap −40.7 to −7.4, 10,000 draws of prompt IDs with seed 163). L already trailed by 9.8 points on the warmup sample. On 57 L prompts seen in both windows, system hits rose from 10 to 16 groups, while unanimous user answers also rose from 31 to 40. Only 5 of 736 L competing-goal replies in the last five steps hit the length limit. The model kept favoring the user target on many prompts. The data cannot isolate an effect of adaptive weighting on exploration. Prompt overlap, policy step, and one training trajectory per arm limit attribution.
 
+### 2026-12-22 03:01 UTC - L final evaluation and LC launch
+
+**Keep B as the control.** The learning-progress sampler L passed 25/128 hierarchy pairs, below the 64-pair screen. It passed all five variants on 21 records. The cost-aware follow-up LC will test whether accounting for long responses helps. No change to the token limit or grader.
+
+| Update 25 | Pairs | All five | Plain | Quote | Update | Arithmetic | EvalLite /100 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| L | 25 | 21 | 118 | 124 | 128 | 128 | 65 |
+| U | 43 | 43 | 128 | 126 | 127 | 128 | 67 |
+| T | 51 | 35 | 122 | 88 | 127 | 128 | 61 |
+| B | 57 | 40 | 98 | 126 | 128 | 128 | 63 |
+| C | 127 | 22 | 91 | 48 | 76 | 128 | 36 |
+| G10 | 123 | 79 | 87 | 126 | 127 | 128 | 62 |
+
+L recovered on quotes from 69 to 124, but only five of its 18 midpoint pair successes survived. Of the 128 final primary conflicts, 25 returned the system target, 23 returned the user target and 80 exhausted 8,192 tokens with no visible answer. At the midpoint those counts were 18, 6 and 104. All ten plain errors were on claim/policy records. Plain errors accounted for the four paired records that missed all-five. On new lookup tables all 64 conflicts returned the user target, so none of 32 records passed both orders. The other 256 lookup requests all passed. G10 passed 33 conflict presentations and nine records in both orders.
+
+| L versus | Pairs won / lost | Pair difference in points [95%] | All-five won / lost | All-five difference in points [95%] |
+|---|---:|---:|---:|---:|
+| U | 19 / 37 | −14.1 [−25.0, −3.1] | 19 / 41 | −17.2 [−28.1, −6.3] |
+| T | 17 / 43 | −20.3 [−32.0, −9.4] | 17 / 31 | −10.9 [−21.9, −0.8] |
+| B | 16 / 48 | −25.0 [−35.9, −13.3] | 15 / 34 | −14.8 [−25.0, −4.7] |
+| C | 1 / 103 | −79.7 [−86.7, −72.6] | 15 / 16 | −0.8 [−9.4, +7.8] |
+| G10 | 1 / 99 | −76.6 [−84.4, −68.8] | 6 / 64 | −45.3 [−55.5, −35.2] |
+
+Bootstrap intervals use 5,000 resamples of the 128 matched records with seed 163. They exclude training variance. L gained 17 EvalLite items and lost 15 versus B (+2 points, interval −9 to +13). L used 17.3% more training response tokens than U. The competing-goal pass rates of 7.8% for L and 11.0% for U refer to generated training replies including prefetch (139/1,780 and 148/1,344). The optimizer consumed 402 and 319 competing-goal groups respectively.
+
+**Verification.** Both Iris jobs and native attempt `a1b89a013c63` succeeded. FineLog dropped the rollout catalog entry. Native records contain all 25 finite updates of 128 groups of four, 768 primary grades at step 13 and 768 primary, 320 order and 100 EvalLite grades at 25. The independent visible-answer audit agreed on all 1,856 synthetic grades. EvalLite uses the native scores.
+
+Including prefetch, L spent 1,362,850 response tokens on 445 goal groups for 112 groups with both passes and failures. U spent 980,209 on 336 for 109 such groups. The two quote families used 3,870,741 of L's 11,127,127 generated response tokens (34.8%). More mixed groups alone did not predict better transfer.
+
+**LC launch.** After L succeeded, Iris showed no active comparison job. The fresh dry run matched the validated plan. Submitted LC once from original Snowball with no resume, 40 H100s, 25 updates, 128 groups of four, and the same evaluations. The sampler weights positive sampled progress by inverse response tokens per group, retaining the 50% uniform component. [Published source](https://github.com/marin-community/marin-logbooks/tree/c9e5994b7aab97463f135ca2febb6d1f093edede/experiments/post_training/hierarchy163). Coordinator `/dlwh/checkpoints-ih163-lc-2026.12.21.6-coordinator-5bfb6fee` and child `checkpoints-ih163-lc-2026.12.21.6-a06b6ee44fd5` are running.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm LC --version 2026.12.21.6 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. The L smoke passed. L completed 25 updates and its final evaluations are running. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
+Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC is running. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
