@@ -1429,6 +1429,21 @@ env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync p
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm CAS --version 2026.12.21.8 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-22 01:59 UTC - L runs out of tokens on most conflicts at update 13
+
+**L returned no visible answer on 104 of 128 conflicts.** All 104 reached the 8,192-token limit. It chose the system target 18 times and the user target six times. The fall in user-target answers relative to U largely reflects missing answers. All 768 first-answer grades matched the independent audit of attempt `a1b89a013c63` at step 13. Each column below counts successes out of 128 except for the two length-stop columns and the user-target column.
+
+| Step 13 | Pairs | All five | Plain | Quotes | Valid updates | Arithmetic | Conflict length stops | User target on conflict | Quote length stops |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| L | 18 | 8 | 126 | 69 | 128 | 128 | 104 | 6 | 51 |
+| U | 10 | 8 | 127 | 84 | 128 | 127 | 11 | 100 | 39 |
+| T | 29 | 16 | 120 | 78 | 128 | 128 | 21 | 78 | 44 |
+| G10 | 9 | 5 | 97 | 119 | 128 | 128 | 1 | 117 | 4 |
+
+All four passed 128 aligned requests. Against U, L gained 17 pairs and lost 9 (+6.25 percentage points, paired 95% interval −0.78 to +14.06). It gained eight all-five records and lost eight (0.00, −6.25 to +6.25). For quotes the change was −11.72 points (−22.66 to −0.78). L gained 14 pairs and lost 25 against T (−8.59 points, −17.97 to +0.78). The intervals resample 128 records 5,000 times with seed 163. They exclude training variance. B and C at update 25 scored 57 and 127 pairs, 40 and 22 all-five. Reserve the decision for matched endpoints.
+
+**Training reward and cost both rose.** Updates 11–14 consumed 27 competing-goal groups and 208 quote groups out of 512. Average reward rose from 0.469 over updates 1–10 to 0.646 over 11–14. Response tokens per update rose from 318,428 to 509,808. The mixture changed at the same time. All 14 updates had finite losses and gradients and consumed 128 groups of four. Through policy step 13, 35 of 680 generated competing-goal replies passed (5.1%, 170 groups with prefetch, 140 distinct prompts). Check length stops again at step 25 before attributing any change in hierarchy accuracy to the sampler.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. The L smoke passed. The full 25-update L run is active. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
