@@ -115,6 +115,7 @@ class Teacher:
     max_context: int
     region: str
     config_path: str
+    service_name: str
 
 
 TEACHERS: tuple[Teacher, ...] = (
@@ -127,6 +128,7 @@ TEACHERS: tuple[Teacher, ...] = (
         262_144,
         "cw-rno2a",
         f"{TEACHER_CONFIG_DIR}/deepseek-ai/DeepSeek-V4.1-Flash-1214.yaml",
+        service_name="deepseek-v4.1-flash-1214",
     ),
     Teacher(
         "amazon-ergo-1.0",
@@ -137,6 +139,7 @@ TEACHERS: tuple[Teacher, ...] = (
         262_144,
         "cw-rno2a",
         f"{TEACHER_CONFIG_DIR}/Amazon-FMR/Ergo.yaml",
+        service_name="amazon-ergo-1.0",
     ),
     Teacher(
         "mistral-5-flash-preview",
@@ -147,6 +150,7 @@ TEACHERS: tuple[Teacher, ...] = (
         262_144,
         "cw-rno2a",
         f"{TEACHER_CONFIG_DIR}/mistralai/NemoChonk-Flash-422B-A24B-Preview.yaml",
+        service_name="mistral-5-flash-preview",
     ),
     Teacher(
         "kimi-k3.1-pro-reap50",
@@ -157,6 +161,7 @@ TEACHERS: tuple[Teacher, ...] = (
         262_144,
         "cw-rno2a",
         f"{TEACHER_CONFIG_DIR}/penfever/Kimi-K3.1-Pro-REAP50.yaml",
+        service_name="kimi-k3.1-pro-reap50-h100",
     ),
     Teacher(
         "muse-spark-open-nvfp4",
@@ -167,6 +172,7 @@ TEACHERS: tuple[Teacher, ...] = (
         131_072,
         "cw-us-east-02a",
         f"{TEACHER_CONFIG_DIR}/unsloth/Muse-Spark-Open-816B-A42B-NVFP4.yaml",
+        service_name="muse-spark-open-816b-a42b-nvfp4-h100",
     ),
     Teacher(
         "inkling-2-small",
@@ -177,6 +183,7 @@ TEACHERS: tuple[Teacher, ...] = (
         131_072,
         "cw-us-east-02a",
         f"{TEACHER_CONFIG_DIR}/thinkingmachines/Inkling-2-Small-H100.yaml",
+        service_name="inkling-2-small-h100",
     ),
     Teacher(
         "glm-5.3-awq-int4",
@@ -187,6 +194,7 @@ TEACHERS: tuple[Teacher, ...] = (
         131_072,
         "cw-us-west-01a",
         f"{TEACHER_CONFIG_DIR}/cyankiwi/GLM-5.3-AWQ-INT4.yaml",
+        service_name="glm-5.3-awq-int4",
     ),
     Teacher(
         "tencent-hy4-nvfp4",
@@ -197,6 +205,7 @@ TEACHERS: tuple[Teacher, ...] = (
         98_304,
         "cw-us-west-01a",
         f"{TEACHER_CONFIG_DIR}/RedHatAI/Hy4-NVFP4.yaml",
+        service_name="hy4-nvfp4-h100",
     ),
 )
 
@@ -750,7 +759,8 @@ def main() -> None:
                                 "atlas_source_status": license_record["atlas_source_status"],
                                 "task_license": license_record["task_license"],
                                 "license_lineage": license_record["license_lineage_json"],
-                                "teacher": teacher.name,
+                                "teacher": teacher.service_name,
+                                "teacher_display": teacher.name,
                                 "teacher_slug": teacher.slug,
                                 "teacher_repo": teacher.repo,
                                 "teacher_revision": teacher.revision,
@@ -783,7 +793,8 @@ def main() -> None:
                                     "source": source,
                                     "source_slug": slug,
                                     "atlas_source_id": license_record["atlas_source_id"],
-                                    "teacher": teacher.name,
+                                    "teacher": teacher.service_name,
+                                    "teacher_display": teacher.name,
                                     "teacher_slug": teacher.slug,
                                     "region": teacher.region,
                                     "execution_region": execution_region,
@@ -1011,6 +1022,7 @@ def main() -> None:
                     "source": row["source"],
                     "source_slug": row["source_slug"],
                     "teacher": row["teacher"],
+                    "teacher_display": row["teacher_display"],
                     "teacher_slug": row["teacher_slug"],
                     "teacher_repo": row["teacher_repo"],
                     "teacher_revision": row["teacher_revision"],
