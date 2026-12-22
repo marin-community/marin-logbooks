@@ -1601,6 +1601,34 @@ On conflicts LA returned the system target 19 times, the user target 99 times an
 
 LA consumed 164 competing-goal groups and 1,684,329 response tokens across all families in 13 finite updates of 128 groups of four. In the first two five-update blocks, competing-goal replies passed 9/244 and 19/244 times. The fitted model assigned 81.8% probability to a positive gain after warmup. The sampled gain of 10.1 points raised the target weight from 10% to 15.3%. The next three updates consumed 42/384 competing-goal groups (10.9%). Sampling and prefetched replies can separate the actual share from the target.
 
+### 2026-12-22 06:58 UTC - LA improves late at almost the same total exposure as L
+
+LA and L consumed 403 and 402 competing-goal groups respectively. In the last five optimizer updates LA got 209 of 480 replies correct (43.5%) and L got 60 of 664 (9.0%). Total group count alone does not explain the difference. LA had already consumed 283 groups by update 20, compared with 236 for L. They also differ in background tasks, allocation rules, rollout lengths and stochastic training history. Each has one run. The matched practice experiments will hold more of these factors fixed.
+
+**Consumed training groups.** All 25 updates had finite losses and gradients and 128 groups of four. LA consumed 3,366,552 response tokens across all families, compared with 10,607,358 for L. At update 20 the fitted probability of positive gain was 94.8%. The sampled gain of 15.7 points raised the competing-goal target to 20.9% for the final block. The actual share was 120/640 (18.8%). We verified every logged allocation against the gain-per-token rule with 80% base mass.
+
+| Updates | LA goal groups | LA correct replies | LA pass rate | L correct replies | L pass rate |
+|---|---:|---:|---:|---:|---:|
+| 1–5 | 61 | 9/244 | 3.7% | 11/284 | 3.9% |
+| 6–10 | 61 | 19/244 | 7.8% | 15/280 | 5.4% |
+| 11–15 | 76 | 21/304 | 6.9% | 9/128 | 7.0% |
+| 16–20 | 85 | 47/340 | 13.8% | 21/252 | 8.3% |
+| 21–25 | 120 | 209/480 | 43.5% | 60/664 | 9.0% |
+
+**Generated training groups including prefetch.** LA generated 439 groups on 292 prompt IDs with 277 distinct input strings. The table uses the earlier draw ordering by policy step, last completion time and group ID. Windows align draw counts across runs. Prompt identities and policy steps may differ.
+
+| Draws | LA | L | U | G10 |
+|---|---:|---:|---:|---:|
+| 197–250 | 27/216 | 23/216 | 30/216 | 32/216 |
+| 251–300 | 39/200 | 21/200 | 31/200 | 99/200 |
+| 301–336 | 57/144 | 10/144 | 42/144 | 95/144 |
+| 337–400 | 128/256 | 23/256 | — | 4/4 at draw 337 only |
+| 401–439 | 89/156 | 20/156 | — | — |
+
+On policy steps 21–25, LA passed 129/248 replies on first encounters with prompt IDs and 140/276 on repeats. Deduplicating the underlying input string across all previous competing-goal generations within LA, first encounters rose from 28/152 (18.4%) at steps 16–20 to 129/240 (53.8%) at 21–25. This check uses the seeded numbers, list, sequence or date before the instruction. The same operations and templates recur, so these are training observations. Held-out evaluation is still running.
+
+**Matched exploration.** Take the last complete generated group per shared prompt ID in policy steps 21–25. On 57 IDs shared by LA and L, LA found the system target in at least one of four attempts on 50, compared with 18 for L. All four replies followed the user on six versus 36. Across all 228 replies per run, LA passed 112 and L passed 22 (+39.5 points, paired 95% bootstrap +30.7 to +47.8). On 27 IDs shared with G10, LA passed 64/108 versus 68/108 (−3.7 points, −16.7 to +8.3). Both found at least one correct reply on 26 of 27. Intervals resample prompt IDs 10,000 times with seed 163 and exclude variation across training runs.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA is running. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
