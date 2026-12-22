@@ -19,7 +19,7 @@ Run it as a small CPU job with the account's secret and the SDK extra::
 import argparse
 import sys
 
-from daytona import CreateSandboxFromImageParams, Daytona, DaytonaConfig, Image
+from daytona import CreateSandboxFromImageParams, Daytona, DaytonaConfig, Image, Resources
 from rigging.secrets import get_secret
 
 API_URL = "https://app.daytona.io/api"
@@ -27,6 +27,10 @@ TARGET = "us"
 KEY_ENV = {"data": "DAYTONA_DATA_API_KEY", "rl": "DAYTONA_RL_API_KEY", "eval": "DAYTONA_EVAL_API_KEY"}
 CREATE_TIMEOUT_SECONDS = 300
 DELETE_TIMEOUT_SECONDS = 180
+PROBE_DOCKERFILE = "FROM debian:bookworm-slim\nRUN echo sandbox-probe > /probe.txt\n"
+PROBE_CPUS = 1
+PROBE_MEMORY_GB = 2
+PROBE_DISK_GB = 5
 
 
 def _error_kind(error: BaseException) -> str:
@@ -38,6 +42,12 @@ def _error_kind(error: BaseException) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--account", default="data", choices=tuple(KEY_ENV))
+    parser.add_argument(
+        "--image",
+        default="stock",
+        choices=("stock", "dockerfile"),
+        help="stock Debian image, or a declared Dockerfile built by the provider (what rollouts use)",
+    )
     args = parser.parse_args()
 
     key_env = KEY_ENV[args.account]
@@ -51,11 +61,19 @@ def main() -> int:
     sandbox = None
     created = False
     try:
-        sandbox = client.create(CreateSandboxFromImageParams(image=Image.debian_slim()), timeout=CREATE_TIMEOUT_SECONDS)
+        params = (
+            CreateSandboxFromImageParams(
+                image=Image.from_dockerfile(PROBE_DOCKERFILE),
+                resources=Resources(cpu=PROBE_CPUS, memory=PROBE_MEMORY_GB, disk=PROBE_DISK_GB),
+            )
+            if args.image == "dockerfile"
+            else CreateSandboxFromImageParams(image=Image.debian_slim())
+        )
+        sandbox = client.create(params, timeout=CREATE_TIMEOUT_SECONDS)
         created = True
-        print(f"DAYTONA_PROBE account={args.account} create=ok sandbox_id_present={bool(sandbox.id)}")
+        print(f"DAYTONA_PROBE account={args.account} image={args.image} create=ok sandbox_id_present={bool(sandbox.id)}")
     except Exception as error:  # noqa: BLE001 - the verdict is the point; the message is never printed
-        print(f"DAYTONA_PROBE account={args.account} create=failed kind={_error_kind(error)}")
+        print(f"DAYTONA_PROBE account={args.account} image={args.image} create=failed kind={_error_kind(error)}")
     if created:
         try:
             client.delete(sandbox, timeout=DELETE_TIMEOUT_SECONDS, wait=True)
