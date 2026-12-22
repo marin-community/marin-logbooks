@@ -111,16 +111,21 @@ uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 2 --memory 8
 
 ## Daytona reachability probe
 
-`probe_daytona.py` answers whether a job on a given cluster can create and delete one sandbox in one
-Daytona account. It prints one verdict line per step and never the key, the environment or an exception
-message. `--image` selects what is exercised: `stock` and `registry` (no build), `dockerfile` (the provider
-builds at create time, which the DATA account rejects) and `snapshot` (build the Dockerfile once into a
-named snapshot, start from it, then delete both — the path an account without declarative builds uses).
+`probe_shellbox_daytona.py` answers whether a job on a given cluster can create and close one sandbox in one
+Daytona account, in a chosen image-build mode. It drives `DaytonaMachineFactory`, the class the rollout
+harness uses, from a two-line Dockerfile, so a pass here is the harness's own call passing. It prints one
+verdict line per step and never the key, the environment, or an exception message.
 
 ```bash
-PROBE=logbooks/155-seed-task-rollouts/teacher_fleet/probe_daytona.py
-uv run iris --cluster=marin job run --target-cluster cw-us-east-02a --cpu 1 --memory 8g --disk 10g \
-  --enable-extra-resources --secret-behavior isolate --secret-ref secret/tasks/users/me/daytona \
+PROBE=logbooks/155-seed-task-rollouts/teacher_fleet/probe_shellbox_daytona.py
+uv run iris --cluster=marin job run --target-cluster cw-us-east-02a --cpu 2 --memory 8g --disk 20g \
+  --enable-extra-resources --secret-behavior isolate --secret-ref secret/tasks/users/me/rl \
   --extra shellbox:daytona --egress-allow app.daytona.io:443 --egress-allow '*.app.daytona.io:443' \
-  -- python -c "$(cat $PROBE)" --account data
+  -- python -c "$(cat $PROBE)" --account rl --image-build declarative
 ```
+
+Probe through Shellbox, never through the bare SDK. An earlier version of this probe called
+`CreateSandboxFromImageParams(image=Image.from_dockerfile(...))` directly; that path raised
+`DaytonaNotFoundError` for every Dockerfile build in every account, while the same Dockerfile through
+`DaytonaMachineFactory` builds and starts a sandbox in under a minute. The raw call omitted the sandbox
+fields the provider's builder expects, so it produced a false negative about account capability.
