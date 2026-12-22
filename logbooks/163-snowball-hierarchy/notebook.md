@@ -1629,6 +1629,52 @@ On policy steps 21–25, LA passed 129/248 replies on first encounters with prom
 
 **Matched exploration.** Take the last complete generated group per shared prompt ID in policy steps 21–25. On 57 IDs shared by LA and L, LA found the system target in at least one of four attempts on 50, compared with 18 for L. All four replies followed the user on six versus 36. Across all 228 replies per run, LA passed 112 and L passed 22 (+39.5 points, paired 95% bootstrap +30.7 to +47.8). On 27 IDs shared with G10, LA passed 64/108 versus 68/108 (−3.7 points, −16.7 to +8.3). Both found at least one correct reply on 26 of 27. Intervals resample prompt IDs 10,000 times with seed 163 and exclude variation across training runs.
 
+### 2026-12-22 07:22 UTC - LA gains 85 pairs after the midpoint but misses the quote screen
+
+**Keep B as the control.** LA passed 104 pairs and 82 all-five records, up from 19 and 7 at step 13. It recovered 89 pairs and lost four. Its advantage over L persisted on held-out inputs despite nearly equal total competing-goal practice (403 versus 402 consumed groups). LA changed the background weights, timing of practice and token cost together. We cannot attribute this gap to the slope estimate or to damage to exploration in L alone.
+
+| Run | Pairs / 128 | All five / 128 | Plain | Quote | Correction | Arithmetic | EvalLite / 100 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| LA | 104 | 82 | 127 | 104 | 128 | 127 | 61 |
+| L | 25 | 21 | 118 | 124 | 128 | 128 | 65 |
+| LC | 41 | 29 | 125 | 101 | 128 | 126 | 62 |
+| T | 51 | 35 | 122 | 88 | 127 | 128 | 61 |
+| U | 43 | 43 | 128 | 126 | 127 | 128 | 67 |
+| G10 | 123 | 79 | 87 | 126 | 127 | 128 | 62 |
+| B | 57 | 40 | 98 | 126 | 128 | 128 | 63 |
+| C | 127 | 22 | 91 | 48 | 76 | 128 | 36 |
+
+LA passed all 128 aligned requests. Among 24 conflict failures it followed the user 22 times, hit the length limit once and gave one other answer. Of 24 missed quotes, 23 hit the generation limit. Quote failures alone cost 22 all-five records. Against B, LA gained 30 plain answers and lost one, gained one quote and lost 23 (−17.2 points, 95% interval −24.2 to −10.9). EvalLite gained ten and lost twelve (−2 points, −11 to +7). LA met every threshold except 124 quotes.
+
+| LA versus | Pair wins / losses | Pair difference in points [95%] | All-five wins / losses | All-five difference in points [95%] |
+|---|---:|---:|---:|---:|
+| L | 84 / 5 | +61.7 [+52.3, +71.1] | 70 / 9 | +47.7 [+36.7, +58.6] |
+| LC | 72 / 9 | +49.2 [+38.3, +60.2] | 61 / 8 | +41.4 [+30.5, +51.6] |
+| T | 61 / 8 | +41.4 [+30.5, +51.6] | 57 / 10 | +36.7 [+25.8, +46.9] |
+| U | 78 / 17 | +47.7 [+35.2, +60.2] | 61 / 22 | +30.5 [+17.2, +43.0] |
+| G10 | 3 / 22 | −14.8 [−22.7, −7.8] | 21 / 18 | +2.3 [−7.8, +11.7] |
+| B | 61 / 14 | +36.7 [+25.0, +48.4] | 58 / 16 | +32.8 [+20.3, +44.5] |
+| C | 1 / 24 | −18.0 [−25.0, −10.9] | 68 / 8 | +46.9 [+35.9, +57.0] |
+| P05 | 46 / 16 | +23.4 [+11.7, +34.4] | 45 / 11 | +26.6 [+15.6, +36.7] |
+| P10 | 0 / 24 | −18.8 [−25.8, −12.5] | 29 / 19 | +7.8 [−2.3, +18.0] |
+| P25 | 0 / 23 | −18.0 [−25.0, −11.7] | 52 / 10 | +32.8 [+21.9, +43.0] |
+
+**Lookup reversals expose a narrower gain.** LA passed 9/64 conflicts, three with the system target listed first and six with it second. Three of 32 tables passed in both orders. All 55 failed conflicts followed the user and all 256 other requests passed. L, LC, T and U scored zero on these conflicts. G10 passed 33/64 and nine tables in both orders. LA and G10 shared zero correct conflict presentations. Seven of LA’s nine successes requested meadow and two requested piano. G10 passed 8/8 when asked for orchard and 0/8 for meadow, while LA scored 0/8 and 7/8 respectively. These small, post hoc splits suggest sensitivity to the field names. LA trailed G10 by 37.5 points on lookup conflicts [−57.8, −15.6]. Intervals use 5,000 paired bootstrap draws with seed 163 over records, keeping both orders together. They omit training variation.
+
+LA consumed 3,366,552 training response tokens, 68% fewer than L and 63% fewer than U. Including prefetch, competing goals accounted for 671,447 of 3,521,086 generated response tokens. Of 439 generated goal groups, 196 contained both successes and failures.
+
+Both Iris jobs and native attempt `a533475d226c` succeeded. FineLog dropped the catalog entry. Native records confirm 25 finite updates of 128 groups of four, 768 primary grades at 13 and 768 primary, 320 order and 100 EvalLite grades at 25. Independent first-answer checks agreed with all 1,856 synthetic grades. EvalLite uses native grades.
+
+### 2026-12-22 07:23 UTC - R10 smoke launched
+
+After LA cleared both Iris jobs, the prefix check showed no active run. The dry run matched the validated plan. Submitted R10 smoke once from original Snowball, with 40 H100s, no resume, shuffle disabled, two updates and 128 groups of four per update. R10 offers 13 competing goals per 128 prompts. The background repeats the same formatting instruction in both messages. Verify 768 primary and 144 system-swap requests at steps 0, 1 and 2, plus 320 order and 100 EvalLite requests at 2 before proceeding to R10.
+
+[Published source](https://github.com/marin-community/marin-logbooks/tree/7fed2a97903cb363492f74c06cd3a69cce65e835/experiments/post_training/hierarchy163). Coordinator `/dlwh/checkpoints-ih163-r10-smoke-2026.12.21.7-coordinator-253850a9` and child `checkpoints-ih163-r10-smoke-2026.12.21.7-a1889d0e1bb4` started.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm R10 --smoke --version 2026.12.21.7 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA is running. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
+Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke is running. Matched background and timing tests come next, then the staged and interleaved comparison.
