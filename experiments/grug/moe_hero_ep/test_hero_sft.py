@@ -1207,10 +1207,362 @@ def test_two_group_proxy_score_masking_and_evaluate_denominators(tmp_path, monke
     out_path = tmp_path / "users/marin/grug/mdu-shift128-test/dev/ablation-512.json"
     payload = json.loads(out_path.read_text())
     assert payload["stats"]["experts"] == [4, 4, 8, 8, 8, 8]
+    assert payload["stats"]["intermediate_dim"] == [8, 8, 8, 8, 8, 8]
     assert payload["stats"]["neurons"] == [32, 32, 64, 64, 64, 64]
     assert payload["stats"]["below03"] == [8, 0, 0, 16, 0, 0]
     assert payload["stats"]["strict"] == [8, 0, 0, 16, 0, 0]
     assert [len(row) for row in payload["stats"]["counts"]] == [4, 4, 8, 8, 8, 8]
     for key in ("0:0", "0:2", "0:6", "1:4", "shared_1", "both_1", "shared_prefix_6", "both_prefix_6"):
+        assert key in payload["losses"] and len(payload["losses"][key]) == 16
+        assert np.all(np.isfinite(payload["losses"][key]))
+
+
+def test_width256_and_width128_match_base_params_flops_and_ep4_sharding():
+    base_cfg = model.GrugModelConfig(
+        vocab_size=128_256,
+        hidden_dim=512,
+        intermediate_dim=256,
+        shared_expert_intermediate_dim=256,
+        num_shared_experts=2,
+        num_experts=384,
+        num_experts_per_token=8,
+        latent_dim=256,
+        qb_estimator=model.QbEstimator.HIST,
+        qb_hist_bins=10_000,
+        num_layers=24,
+        num_heads=4,
+        num_kv_heads=1,
+        local_kv_heads=1,
+        global_kv_heads=1,
+        head_dim=128,
+        max_seq_len=4096,
+        sliding_window=2048,
+        global_every=4,
+        capacity_factor=None,
+        sconv=True,
+        moe_implementation="ragged_all_to_all",
+        report_capacity_overflow=True,
+        proxy_activations=True,
+        rope_fused=True,
+    )
+    shift_cfg = dataclasses.replace(
+        base_cfg,
+        proxy_architecture="shift128",
+        num_experts=512,
+        early_layer_experts=model.EarlyLayerExperts(num_layers=8, num_experts=128),
+    )
+    width256_cfg = dataclasses.replace(
+        base_cfg,
+        proxy_architecture="width256",
+        early_layer_experts=model.EarlyLayerExperts(num_layers=8, num_experts=384, intermediate_dim=256),
+    )
+    width128_cfg = dataclasses.replace(
+        base_cfg,
+        proxy_architecture="width128",
+        intermediate_dim=320,
+        early_layer_experts=model.EarlyLayerExperts(num_layers=8, num_experts=384, intermediate_dim=128),
+    )
+
+    # Fingerprints for base and shift128 must stay unchanged.
+    assert "early_layer_experts" not in canonical_json(base_cfg)
+    assert '"intermediate_dim":null' not in canonical_json(shift_cfg)
+    assert width256_cfg.intermediate_dims_per_layer() == (256,) * 24
+    assert width128_cfg.intermediate_dims_per_layer() == (128,) * 8 + (320,) * 16
+    assert (
+        sum(
+            e * w
+            for e, w in zip(width128_cfg.experts_per_layer(), width128_cfg.intermediate_dims_per_layer(), strict=True)
+        )
+        == 24 * 384 * 256
+    )
+
+    for cfg in (width256_cfg, width128_cfg):
+        for moe_impl in ("ragged_all_to_all", "ring_gather_combine"):
+            validate_model_split(
+                dataclasses.replace(cfg, moe_implementation=moe_impl), context_axis_size=1, expert_axis_size=4
+            )
+
+    axis_names = ("replica_dcn", "data", "expert", "context", "model")
+    ep4_mesh = AbstractMesh((1, 1, 4, 1, 1), axis_names, axis_types=(AxisType.Explicit,) * 5)
+    with use_abstract_mesh(ep4_mesh):
+        base_tree = eqx.filter_eval_shape(lambda: model.Transformer.init(base_cfg, key=jax.random.PRNGKey(0)))
+        w256_tree = eqx.filter_eval_shape(lambda: model.Transformer.init(width256_cfg, key=jax.random.PRNGKey(0)))
+        w128_tree = eqx.filter_eval_shape(lambda: model.Transformer.init(width128_cfg, key=jax.random.PRNGKey(0)))
+
+    def total_params(tree):
+        return sum(int(math.prod(leaf.shape)) for leaf in jax.tree.leaves(tree) if hasattr(leaf, "shape"))
+
+    assert w256_tree.early_blocks is not None and w128_tree.early_blocks is not None
+    assert w256_tree.early_blocks.stacked.mlp.expert_mlp.w_gate.shape == (8, 384, 256, 256)
+    assert w256_tree.stacked_blocks.stacked.mlp.expert_mlp.w_gate.shape == (16, 384, 256, 256)
+    assert w128_tree.early_blocks.stacked.mlp.expert_mlp.w_gate.shape == (8, 384, 256, 128)
+    assert w128_tree.early_blocks.stacked.mlp.expert_mlp.w_down.shape == (8, 384, 128, 256)
+    assert w128_tree.stacked_blocks.stacked.mlp.expert_mlp.w_gate.shape == (16, 384, 256, 320)
+    assert w128_tree.stacked_blocks.stacked.mlp.expert_mlp.w_down.shape == (16, 384, 320, 256)
+    for tree in (w256_tree, w128_tree):
+        assert tree.early_blocks.stacked.mlp.router.shape == (8, 512, 384)
+        assert tree.stacked_blocks.stacked.mlp.router.shape == (16, 512, 384)
+        assert tree.early_blocks.stacked.shared[0].w_gate.shape == (8, 512, 256)
+        for group in (tree.early_blocks, tree.stacked_blocks):
+            bank = group.stacked.mlp.expert_mlp
+            assert bank.w_gate.sharding.spec == P(None, ("expert", "context"), "data", "model")
+            assert bank.w_up.sharding.spec == P(None, ("expert", "context"), "data", "model")
+            assert bank.w_down.sharding.spec == P(None, ("expert", "context"), "model", "data")
+            # QuACK grouped GEMM / SYRK feature alignment requires trailing matrix dims divisible by 8.
+            for w in (bank.w_gate, bank.w_up, bank.w_down):
+                assert w.shape[-2] % 8 == 0 and w.shape[-1] % 8 == 0
+
+    assert total_params(w256_tree) == total_params(base_tree)
+    assert total_params(w128_tree) == total_params(base_tree)
+    base_flops, base_summary = _compute_flops(model_config=base_cfg)
+    assert _compute_flops(model_config=width256_cfg) == (base_flops, base_summary)
+    assert _compute_flops(model_config=width128_cfg) == (base_flops, base_summary)
+    unbalanced_cfg = dataclasses.replace(
+        width256_cfg,
+        early_layer_experts=model.EarlyLayerExperts(num_layers=8, num_experts=384, intermediate_dim=128),
+    )
+    _, unbalanced_summary = _compute_flops(model_config=unbalanced_cfg)
+    assert unbalanced_summary["throughput/flops_per_token_analytic"] - base_summary[
+        "throughput/flops_per_token_analytic"
+    ] == 2 * 3 * 256 * 8 * 8 * (128 - 256)
+
+
+@pytest.mark.multidevice
+@pytest.mark.timeout(120)
+def test_width256_control_parity_with_base_and_width128_non_expert_rng():
+    base_cfg = dataclasses.replace(
+        _tiny_config(),
+        num_layers=6,
+        intermediate_dim=16,
+        shared_expert_intermediate_dim=16,
+        num_shared_experts=2,
+        latent_dim=16,
+        num_experts=8,
+        qb_estimator=model.QbEstimator.HIST,
+        qb_hist_bins=64,
+        capacity_factor=None,
+        moe_implementation="ring_gather_combine",
+        report_capacity_overflow=True,
+        proxy_activations=True,
+    )
+    w256_cfg = dataclasses.replace(
+        base_cfg,
+        proxy_architecture="width256",
+        early_layer_experts=model.EarlyLayerExperts(num_layers=2, num_experts=8, intermediate_dim=16),
+    )
+    w128_cfg = dataclasses.replace(
+        base_cfg,
+        proxy_architecture="width128",
+        intermediate_dim=20,
+        early_layer_experts=model.EarlyLayerExperts(num_layers=2, num_experts=8, intermediate_dim=8),
+    )
+    tokens = jax.random.randint(jax.random.key(5), (4, 8), 0, base_cfg.vocab_size)
+    batch = GrugLmExample(tokens=tokens, loss_weight=jnp.ones((4, 8), jnp.float32).at[:, -1].set(0.0))
+    opt = GrugMoeMuonHConfig(learning_rate=0.05, adam_lr=1e-2, warmup=0, use_syrk=False).build(100)
+
+    def assert_group_matches_base(two_group_tree, base_tree, *, check_expert_banks: bool, atol: float = 0.0):
+        np.testing.assert_allclose(np.asarray(two_group_tree.token_embed), np.asarray(base_tree.token_embed), atol=atol)
+        np.testing.assert_allclose(np.asarray(two_group_tree.output_proj), np.asarray(base_tree.output_proj), atol=atol)
+        early_leaves = jax.tree_util.tree_flatten_with_path(two_group_tree.early_blocks.stacked)[0]
+        late_leaves = jax.tree_util.tree_flatten_with_path(two_group_tree.stacked_blocks.stacked)[0]
+        base_leaves = jax.tree_util.tree_flatten_with_path(base_tree.stacked_blocks.stacked)[0]
+        for (p_e, v_e), (p_l, v_l), (p_b, v_b) in zip(early_leaves, late_leaves, base_leaves, strict=True):
+            assert p_e == p_l == p_b
+            if not hasattr(v_b, "shape") or (not check_expert_banks and ".expert_mlp." in jax.tree_util.keystr(p_b)):
+                continue
+            combined = np.concatenate([np.asarray(v_e), np.asarray(v_l)], axis=0)
+            np.testing.assert_allclose(combined, np.asarray(v_b), rtol=1e-5 if atol else 0.0, atol=atol)
+
+    with use_test_devices(4):
+        if len(jax.devices()) != 4:
+            pytest.skip("requires 4 logical devices")
+        mesh = compact_grug_mesh(replica_axis_size=1, expert_axis_size=4, context_axis_size=1)
+        with jax.set_mesh(mesh):
+            base_s0 = initial_state(base_cfg, optimizer=opt, mp=_FP32, key=jax.random.key(0), ema_beta=None)
+            w256_s0 = initial_state(w256_cfg, optimizer=opt, mp=_FP32, key=jax.random.key(0), ema_beta=None)
+            w128_s0 = initial_state(w128_cfg, optimizer=opt, mp=_FP32, key=jax.random.key(0), ema_beta=None)
+
+            # Bitwise-identical init: width256 matches base on all leaves; width128 matches non-bank leaves.
+            assert_group_matches_base(w256_s0.params, base_s0.params, check_expert_banks=True, atol=0.0)
+            assert_group_matches_base(w128_s0.params, base_s0.params, check_expert_banks=False, atol=0.0)
+
+            step = _make_train_step(opt, _FP32, z_loss_weight=1e-4, ema_beta=None, proxy_metrics=True)
+            base_s1, base_m1, _ = step(base_s0, batch)
+            w256_s1, w256_m1, _ = step(w256_s0, batch)
+
+            np.testing.assert_allclose(float(w256_m1["train/loss"]), float(base_m1["train/loss"]), rtol=1e-6, atol=1e-6)
+            np.testing.assert_allclose(
+                np.asarray(w256_m1["mdp/grad_down"]), np.asarray(base_m1["mdp/grad_down"]), rtol=1e-5, atol=1e-6
+            )
+            np.testing.assert_allclose(
+                np.asarray(w256_m1["mdp/shared_grad"]), np.asarray(base_m1["mdp/shared_grad"]), rtol=1e-5, atol=1e-6
+            )
+            w256_counts = np.concatenate([np.asarray(c) for c in w256_m1["train/router/routing_counts_per_layer"]])
+            np.testing.assert_array_equal(w256_counts, np.asarray(base_m1["train/router/routing_counts_per_layer"]))
+            w256_betas = np.concatenate([np.asarray(b) for b in w256_s1.pending_qb_betas])
+            np.testing.assert_allclose(w256_betas, np.asarray(base_s1.pending_qb_betas), rtol=1e-6, atol=1e-6)
+            assert_group_matches_base(w256_s1.params, base_s1.params, check_expert_banks=True, atol=1e-6)
+
+            eval_mesh = expert_collapsed_eval_mesh(mesh)
+            with jax.set_mesh(eval_mesh):
+                base_eval = _to_dropless_local(_move_tree_to_eval_mesh(base_s1.params, mesh), implementation="scatter")
+                w256_eval = _to_dropless_local(_move_tree_to_eval_mesh(w256_s1.params, mesh), implementation="scatter")
+                eval_tokens = jax.device_put(
+                    tokens, NamedSharding(eval_mesh, P(("replica_dcn", "data", "expert"), None))
+                )
+                intact = jax.device_put(jnp.ones((6,), dtype=jnp.bool_), NamedSharding(eval_mesh, P()))
+                cross = jax.device_put(jnp.array([True, False, False, False, True, True]), NamedSharding(eval_mesh, P()))
+                for routed_mask, shared_mask in [(intact, intact), (cross, intact), (intact, cross), (cross, cross)]:
+                    np.testing.assert_allclose(
+                        np.asarray(_proxy_score(w256_eval, eval_tokens, routed_mask, shared_mask)),
+                        np.asarray(_proxy_score(base_eval, eval_tokens, routed_mask, shared_mask)),
+                        rtol=1e-5,
+                        atol=1e-5,
+                    )
+
+
+@pytest.mark.multidevice
+@pytest.mark.timeout(120)
+def test_width128_ep4_muonh_step_lowering_and_proxy_evaluate(tmp_path, monkeypatch):
+    cfg = dataclasses.replace(
+        _tiny_config(),
+        num_layers=6,
+        intermediate_dim=20,
+        shared_expert_intermediate_dim=16,
+        num_shared_experts=2,
+        latent_dim=16,
+        num_experts=8,
+        early_layer_experts=model.EarlyLayerExperts(num_layers=2, num_experts=8, intermediate_dim=8),
+        qb_estimator=model.QbEstimator.HIST,
+        qb_hist_bins=64,
+        capacity_factor=None,
+        moe_implementation="ring_gather_combine",
+        report_capacity_overflow=True,
+        proxy_activations=True,
+        proxy_architecture="width128",
+    )
+    tokens = jax.random.randint(jax.random.key(11), (4, 8), 0, cfg.vocab_size)
+    batch = GrugLmExample(tokens=tokens, loss_weight=jnp.ones((4, 8), jnp.float32).at[:, -1].set(0.0))
+    opt = GrugMoeMuonHConfig(learning_rate=0.05, adam_lr=1e-2, warmup=0, use_syrk=False).build(100)
+
+    def all_bank_norms(tree):
+        return {
+            (group_name, w_name): np.sqrt(
+                np.sum(
+                    np.square(np.asarray(getattr(group.stacked.mlp.expert_mlp, w_name), dtype=np.float64)),
+                    axis=(1, 2, 3),
+                )
+            )
+            for group_name, group in (("early", tree.early_blocks), ("late", tree.stacked_blocks))
+            for w_name in ("w_gate", "w_up", "w_down")
+        }
+
+    with use_test_devices(4):
+        if len(jax.devices()) != 4:
+            pytest.skip("requires 4 logical devices")
+        mesh = compact_grug_mesh(replica_axis_size=1, expert_axis_size=4, context_axis_size=1)
+        with jax.set_mesh(mesh):
+            state0 = initial_state(cfg, optimizer=opt, mp=_FP32, key=jax.random.key(0), ema_beta=None)
+            init_norms = all_bank_norms(state0.params)
+            early_w0 = np.asarray(state0.params.early_blocks.stacked.mlp.expert_mlp.w_gate)
+            late_w0 = np.asarray(state0.params.stacked_blocks.stacked.mlp.expert_mlp.w_gate)
+
+            step = _make_train_step(
+                opt,
+                _FP32,
+                z_loss_weight=1e-4,
+                ema_beta=None,
+                watch_config=WatchConfig(interval=1, split_scan_layers=True),
+                proxy_metrics=True,
+            )
+            state1, metrics1, watch1 = step(state0, batch)
+            state2, metrics2, _ = step(state1, batch)
+
+            # Verify FP32_PINNED_HOST lowering for both pooled (GB200) and ring (H100) on width128.
+            bf16_mp = jmp.get_policy("params=bfloat16,compute=bfloat16,output=bfloat16")
+            token_sharding = NamedSharding(mesh, P(("replica_dcn", "data", "expert"), None))
+            abstract_batch = GrugLmExample(
+                tokens=jax.ShapeDtypeStruct((4, 8), jnp.int32, sharding=token_sharding),
+                loss_weight=jax.ShapeDtypeStruct((4, 8), jnp.float32, sharding=token_sharding),
+            )
+            for moe_impl in ("ragged_all_to_all", "ring_gather_combine"):
+                impl_cfg = dataclasses.replace(cfg, moe_implementation=moe_impl)
+                pinned_state = jax.eval_shape(
+                    lambda key, c=impl_cfg: initial_state(
+                        c,
+                        optimizer=opt,
+                        mp=bf16_mp,
+                        key=key,
+                        ema_beta=None,
+                        master_param_mode=MasterParamMode.FP32_PINNED_HOST,
+                    ),
+                    jax.random.key(0),
+                )
+                pinned_step = _make_train_step(
+                    opt,
+                    bf16_mp,
+                    z_loss_weight=1e-4,
+                    ema_beta=None,
+                    master_param_mode=MasterParamMode.FP32_PINNED_HOST,
+                    proxy_metrics=True,
+                )
+                updated, lowered_metrics, _ = pinned_step.lower(pinned_state, abstract_batch).out_info
+                assert updated.params.early_blocks.stacked.mlp.expert_mlp.w_gate.shape == (2, 8, 16, 8)
+                assert updated.params.stacked_blocks.stacked.mlp.expert_mlp.w_gate.shape == (4, 8, 16, 20)
+                assert updated.params.early_blocks.stacked.mlp.expert_mlp.w_gate.dtype == jnp.bfloat16
+                assert updated.master_params.early_blocks.stacked.mlp.expert_mlp.w_gate.dtype == jnp.float32
+                assert lowered_metrics["mdp/grad_down"].shape == (6,)
+
+            # Verify _proxy_evaluate JSON denominators and exact per-group dead-neuron counts.
+            net = state2.params
+            early_bank = net.early_blocks.stacked.mlp.expert_mlp
+            late_bank = net.stacked_blocks.stacked.mlp.expert_mlp
+            early_g = jax.sharding.reshard(jnp.full_like(early_bank.w_gate, 0.25), early_bank.w_gate.sharding)
+            early_d = jax.sharding.reshard(jnp.full_like(early_bank.w_down, 0.25), early_bank.w_down.sharding)
+            late_g = jax.sharding.reshard(jnp.full_like(late_bank.w_gate, 0.25), late_bank.w_gate.sharding)
+            late_d = jax.sharding.reshard(jnp.full_like(late_bank.w_down, 0.25), late_bank.w_down.sharding)
+            # Zero 3 neurons in L0 (of 8*8=64) and 5 neurons in L3 (late idx 1, of 8*20=160).
+            early_g = early_g.at[0, 0, :, :3].set(0.0, out_sharding=early_bank.w_gate.sharding)
+            early_d = early_d.at[0, 0, :3, :].set(0.0, out_sharding=early_bank.w_down.sharding)
+            late_g = late_g.at[1, 2, :, :5].set(0.0, out_sharding=late_bank.w_gate.sharding)
+            late_d = late_d.at[1, 2, :5, :].set(0.0, out_sharding=late_bank.w_down.sharding)
+            probe_net = eqx.tree_at(
+                lambda m: (
+                    m.early_blocks.stacked.mlp.expert_mlp.w_gate,
+                    m.early_blocks.stacked.mlp.expert_mlp.w_up,
+                    m.early_blocks.stacked.mlp.expert_mlp.w_down,
+                    m.stacked_blocks.stacked.mlp.expert_mlp.w_gate,
+                    m.stacked_blocks.stacked.mlp.expert_mlp.w_up,
+                    m.stacked_blocks.stacked.mlp.expert_mlp.w_down,
+                ),
+                net,
+                (early_g, early_g, early_d, late_g, late_g, late_d),
+            )
+            fake_docs = np.asarray(jax.random.randint(jax.random.key(13), (16, 1024), 0, cfg.vocab_size), dtype=np.int32)
+            monkeypatch.setattr("experiments.grug.moe_hero_ep.train._proxy_documents", lambda root: fake_docs)
+            _proxy_evaluate(probe_net, mesh, _FP32, metrics2, str(tmp_path), "mdu-width128-test", 512)
+
+    assert np.isfinite(float(metrics1["train/loss"])) and np.isfinite(float(metrics2["train/loss"]))
+    after_norms = all_bank_norms(state2.params)
+    for key, before in init_norms.items():
+        np.testing.assert_allclose(after_norms[key], before, rtol=1e-5)
+    assert np.linalg.norm(np.asarray(state2.params.early_blocks.stacked.mlp.expert_mlp.w_gate) - early_w0) > 1e-3
+    assert np.linalg.norm(np.asarray(state2.params.stacked_blocks.stacked.mlp.expert_mlp.w_gate) - late_w0) > 1e-3
+    np.testing.assert_allclose(
+        np.asarray(state2.params.early_blocks.stacked.mlp.router_bias).mean(axis=-1), 0.0, atol=1e-5
+    )
+    np.testing.assert_allclose(
+        np.asarray(state2.params.stacked_blocks.stacked.mlp.router_bias).mean(axis=-1), 0.0, atol=1e-5
+    )
+    assert watch1 is not None and "params/norm/total" in watch1
+
+    payload = json.loads((tmp_path / "users/marin/grug/mdu-width128-test/dev/ablation-512.json").read_text())
+    assert payload["stats"]["experts"] == [8, 8, 8, 8, 8, 8]
+    assert payload["stats"]["intermediate_dim"] == [8, 8, 20, 20, 20, 20]
+    assert payload["stats"]["neurons"] == [64, 64, 160, 160, 160, 160]
+    assert payload["stats"]["below03"] == [3, 0, 0, 5, 0, 0]
+    assert payload["stats"]["strict"] == [3, 0, 0, 5, 0, 0]
+    assert [len(row) for row in payload["stats"]["counts"]] == [8, 8, 8, 8, 8, 8]
+    for key in ("0:0", "0:2", "0:6", "1:4", "shared_0", "both_0", "shared_prefix_6", "both_prefix_6"):
         assert key in payload["losses"] and len(payload["losses"][key]) == 16
         assert np.all(np.isfinite(payload["losses"][key]))

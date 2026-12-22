@@ -307,10 +307,11 @@ class NeuronTreatment(StrEnum):
 
 @dataclass(frozen=True)
 class EarlyLayerExperts:
-    """Distinct routed-expert count for a leading prefix of uniform layers."""
+    """Distinct routed-expert count and/or intermediate width for a leading prefix of uniform layers."""
 
     num_layers: int
     num_experts: int
+    intermediate_dim: int | None = dataclasses.field(default=None, metadata={"fingerprint_omit_value": None})
 
 
 class QbEstimator(StrEnum):
@@ -405,6 +406,15 @@ class GrugModelConfig:
             return (self.num_experts,) * self.num_layers
         early = self.early_layer_experts
         return (early.num_experts,) * early.num_layers + (self.num_experts,) * (self.num_layers - early.num_layers)
+
+    def intermediate_dims_per_layer(self) -> tuple[int, ...]:
+        """Routed SwiGLU intermediate width of each layer in order."""
+        early = self.early_layer_experts
+        if early is None or early.intermediate_dim is None:
+            return (self.intermediate_dim,) * self.num_layers
+        return (early.intermediate_dim,) * early.num_layers + (self.intermediate_dim,) * (
+            self.num_layers - early.num_layers
+        )
 
     def dense_widths(self) -> np.ndarray:
         """Effective hidden widths of the d512 dense controls, padded for the layer scan."""
@@ -505,6 +515,8 @@ class GrugModelConfig:
                 )
             if early.num_experts <= 0:
                 raise ValueError(f"early_layer_experts.num_experts must be positive, got {early.num_experts}")
+            if early.intermediate_dim is not None and early.intermediate_dim <= 0:
+                raise ValueError(f"early_layer_experts.intermediate_dim must be positive, got {early.intermediate_dim}")
             if self.num_experts_per_token >= early.num_experts:
                 raise ValueError(
                     "num_experts_per_token must be < early_layer_experts.num_experts, "
@@ -1546,7 +1558,12 @@ class Transformer(eqx.Module):
         )
         if cfg.early_layer_experts is not None:
             early = cfg.early_layer_experts
-            early_cfg = dataclasses.replace(cfg, num_experts=early.num_experts, early_layer_experts=None)
+            early_cfg = dataclasses.replace(
+                cfg,
+                num_experts=early.num_experts,
+                intermediate_dim=cfg.intermediate_dim if early.intermediate_dim is None else early.intermediate_dim,
+                early_layer_experts=None,
+            )
             late_cfg = dataclasses.replace(cfg, early_layer_experts=None)
             early_blocks = ArrayStacked.init(early.num_layers, Block)(
                 early_cfg, key=jnp.stack(block_keys[: early.num_layers])

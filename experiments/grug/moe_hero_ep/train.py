@@ -937,6 +937,16 @@ def _compute_flops(
         flops_per_token += (
             2 * model_config.hidden_dim * early.num_layers * (early.num_experts - model_config.num_experts)
         )
+        if early.intermediate_dim is not None:
+            expert_width = model_config.latent_dim if model_config.latent_dim is not None else model_config.hidden_dim
+            flops_per_token += (
+                2
+                * 3
+                * expert_width
+                * model_config.num_experts_per_token
+                * early.num_layers
+                * (early.intermediate_dim - model_config.intermediate_dim)
+            )
 
     flops_per_example = 3 * flops_per_token * model_config.max_seq_len
 
@@ -1837,8 +1847,10 @@ def _proxy_evaluate(
             k: jnp.concatenate([early_stats[k], late_stats[k]], axis=0) for k in early_stats
         }
         experts = np.asarray(params.config.experts_per_layer())
+        widths = np.asarray(params.config.intermediate_dims_per_layer())
         stats["experts"] = experts
-        stats["neurons"] = experts * params.config.intermediate_dim
+        stats["intermediate_dim"] = widths
+        stats["neurons"] = experts * widths
     else:
         stats = dict(_proxy_norms(params.stacked_blocks.stacked.mlp))
     if dense_control:

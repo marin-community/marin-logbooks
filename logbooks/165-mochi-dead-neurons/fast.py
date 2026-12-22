@@ -133,6 +133,17 @@ def build(
                 num_experts=512,
                 early_layer_experts=EarlyLayerExperts(num_layers=8, num_experts=128),
             )
+        if variant in ("width256", "width128"):
+            assert transport in ("pooled", "ring") and depth == 24
+            early_width, late_width = (256, 256) if variant == "width256" else (128, 320)
+            model = replace(
+                model,
+                proxy_architecture=variant,
+                intermediate_dim=late_width,
+                early_layer_experts=EarlyLayerExperts(
+                    num_layers=8, num_experts=model.num_experts, intermediate_dim=early_width
+                ),
+            )
         if transport == "ring":
             model = replace(
                 model,
@@ -207,7 +218,7 @@ def build(
             outer.expert_axis_size == gpus
             and trainer.train_batch_size == batch
             and model.latent_dim == (512 if variant == "wide" else latent)
-            and model.intermediate_dim == 256
+            and model.intermediate_dim == (320 if variant == "width128" else 256)
         )
         assert c.optimizer.backend_steps == 5 and c.optimizer.gate_router_weight_decay == 0.0
         return replace(
@@ -266,6 +277,8 @@ def build(
             "densemid",
             "denseearly",
             "shift128",
+            "width256",
+            "width128",
             *[v.value for v in NeuronTreatment],
         ]
     ),

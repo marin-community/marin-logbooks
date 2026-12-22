@@ -1072,3 +1072,33 @@ H100 intact losses changed by +0.00247 and +0.01036. That moved the five-seed re
 **Allocation.** Each late bank in the 128/512 layout holds four times the routed weights of an early one and one third more than a uniform bank. The 9,216 total expert slots match. With replayed controls the early low-norm fraction fell from 31.2% to 22.3% across layers 0–7, lower in all five seeds. Layers 8–23 went from 7.7% to 7.9%. The overall rate fell from 15.5% to 9.5%, partly because early layers carry a smaller share of all neurons. Intact loss was worse in four pairs. The sample cannot rule out a small gain.
 
 **Next questions, on hold.** Keep the step at layer 8. In the original matched controls, a continuous two-line fit through the origin to all 25 prefix points selects a bend at N=10, while a two-mean fit to the 24 adjacent increments selects layer 11. Isolated three-layer penalties already cross 0.01 in windows starting at layer 6 or 7. These descriptive fits do not identify the marginal value of another expert. An early cut alone (128/384) and late expansion alone (384/512) would separate the two changes in the earlier fixed-budget arm, while varying total parameters in the diagnostics. For quality, ten Newton–Schulz steps remain a candidate for independent replication with fresh seeds and documents at matched GPU time. The same existing treatment beats the original and replayed H100 comparison sets by 0.00992 and 0.01249 nats/token, respectively. Neither comparison is an independent replication.
+
+### 2026-12-22 · Redistribute routed width at fixed expert count
+
+Does moving half the early routed hidden units to later layers lower **intact held-out loss**? The previous experiment changed how many experts compete for each token. Here the router always selects 8 of 384. Both arms split the scan at layer 8. The new control uses routed SwiGLU intermediate width 256 throughout. The treatment uses 128 in layers 0–7 and 320 in 8–23. The latent width stays 256. Two shared experts, attention, MuonH with five Newton–Schulz steps, the data order within pairs and the training schedule stay fixed.
+
+Both arms have 2,359,296 routed units, 1,811,939,328 weights across routed gate, up and down matrices, and equal total selected-expert matrix multiply work per token. The allocation changes per-layer compute and matrix geometry. Actual routing, optimizer dynamics and wall time can change. The proxy uses 24 layers at d512, 8 sequences of 4,096 tokens per step and 5,120 updates (167,772,160 token positions per run).
+
+Compare treatment minus control on the same 128 Paloma excerpts (64 C4 web, 64 Dolma code, 1,023 targets each). Average within seed at step 5,120 first, then report the five paired differences and their mean with a 95% Student t interval over seeds. Negative favors redistribution. An interval spanning zero leaves the quality benefit unresolved. Report GPU time separately. The fractions below norm 0.3 and prefix and isolated muting penalties are secondary diagnostics. Use each region’s actual neuron count. Each control layer has 98,304 units, each early treatment layer 49,152 and each late treatment layer 122,880.
+
+Use the Harrier replay and Paloma roots above. Seeds 0–2 use four GB200s each with pooled dispatch. Seeds 3–4 use four H100s each with ring dispatch. All jobs run at batch priority without checkpoints. Check seed 0 and 3 pairs at step 512 before submitting the remaining pairs. Each run stores four small summaries at `$RUN_ROOT/<run>/dev/ablation-{512,1536,3072,5120}.json`.
+
+```bash
+book=logbooks/165-mochi-dead-neurons
+for seed in 0 3 1 2 4; do
+  for width in 128 256; do
+    variant=width$width
+    port=39560
+    if [ "$width" = 128 ]; then port=39570; fi
+    if [ "$seed" -lt 3 ]; then
+      bash "$book/fast.sh" "mdu-$variant-s$seed-1222" "$seed" 4096 1 host 3 "$variant" 5120 "$((port+seed))" --submit pooled
+    else
+      bash "$book/fast_h100.sh" "mdh-$variant-s$seed-1222" "$seed" "$variant" 5120 "$((port+seed))" 4 --submit
+    fi
+  done
+done
+# Save each summary locally as <run>-<step>.json in the results directory.
+uv run "$book/interventions.py" results --control width256
+```
+
+Preflight using the actual recipe on an abstract EP4 mesh gave 1,995,640,832 parameter entries and 5,217,781,284,864 analytic training FLOPs per 4,096-token example for each arm on each backend. In a small CPU comparison with the original single stack, the split control matched initial weights, first-step loss, routing counts and gradient diagnostics. An exploratory elementwise check after two updates found a maximum absolute difference of 0.000368 in one parameter tensor. The exact source of that difference is unresolved. Use the new split control for every width comparison.

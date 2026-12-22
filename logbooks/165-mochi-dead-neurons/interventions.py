@@ -16,6 +16,9 @@ T975_DF4 = 2.7764451052
 
 def run_name(arm: str, seed: int) -> str:
     """Choose one run for a seed, matching the treatment's GPU family."""
+    if arm in ("width128", "width256"):
+        prefix = "mdu" if seed < 3 else "mdh"
+        return f"{prefix}-{arm}-s{seed}-1222"
     if arm == "replay":
         return f"mdh-paths-s{seed}-1222" if seed >= 3 else f"mdu-paths-s{seed}-1221"
     if seed >= 3:
@@ -34,8 +37,9 @@ def measure(folder: Path, arm: str, seed: int, step: int):
     assert not any(stats["drops"])
     experts = [128] * 8 + [512] * 16 if arm == "shift128" else [384] * 24
     assert list(map(len, stats["counts"])) == experts
-    neurons = np.array(experts) * 256
-    if arm == "shift128":
+    widths = [128] * 8 + [320] * 16 if arm == "width128" else [256] * 24
+    neurons = np.array(experts) * np.array(widths)
+    if arm in ("shift128", "width256", "width128"):
         np.testing.assert_array_equal(stats["neurons"], neurons)
     losses = data["losses"]
     prefix = np.asarray([losses[f"0:{i}"] for i in range(25)])
@@ -67,7 +71,8 @@ def crossing(curve: np.ndarray) -> str:
 
 def compare(folder: Path, step: int, control: str):
     baseline = [measure(folder, control, seed, step)[0] for seed in SEEDS]
-    for arm in (control, *ARMS[1:]):
+    treatments = ("width128",) if control == "width256" else ARMS[1:]
+    for arm in (control, *treatments):
         rows, curves = zip(*(measure(folder, arm, seed, step) for seed in SEEDS), strict=True)
         print(arm, "N", crossing(np.mean(curves, axis=0)), "by seed", *map(crossing, curves))
         for key in rows[0]:
@@ -83,9 +88,9 @@ if __name__ == "__main__":
     parser.add_argument("--step", type=int, default=5120, choices=(512, 1536, 3072, 5120))
     parser.add_argument(
         "--control",
-        choices=("base", "replay"),
+        choices=("base", "replay", "width256"),
         default="base",
-        help="Use base for the original comparison or replay for H100 controls with all masks.",
+        help="Choose base for original controls, replay for all masks or width256 for the paired width study.",
     )
     args = parser.parse_args()
     compare(args.folder, args.step, args.control)
