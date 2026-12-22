@@ -67,10 +67,11 @@ OUTPUT_PREFIX = "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-202612
 MARIN_TEACHER_CONFIG_REVISION = "4308e862ae4921209fb2fa90a465f8145ea10e90"
 TEACHER_CONFIG_DIR = "experiments/evaluation/serve/models"
 
-# Explicit pool-source -> Atlas source id map. Keys are pool manifest slugs, so a
-# fuzzed source inherits the license lineage of the source it was fuzzed from.
-# Every value is an id that exists in the live catalog; the job fails loudly if
-# one disappears instead of guessing a replacement.
+# First-pass pool-source -> Atlas source id table, kept so the published first
+# pass is reproducible. atlas_relink.py owns the authoritative mapping: it matches
+# every source by upstream repo id against the live Atlas payload and rewrites
+# these license columns in place. Every value here is an id in the live catalog;
+# the job fails loudly if one disappears instead of guessing a replacement.
 ATLAS_SOURCE_MAP: dict[str, tuple[str, str]] = {
     "openswe_oss": (
         "TaskTrove:GAIR__OpenSWE__openswe_oss",

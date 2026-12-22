@@ -311,9 +311,9 @@ def rewrite_readme(text: str, summary: dict[str, Any], catalog_meta: dict[str, A
     section = (
         "## Atlas licenses\n\n"
         f"{summary['mapped_sources']} of {summary['pool_sources']} pool sources map to an Atlas source id "
-        f"({summary.get('atlas_payload_rows', 0)} rows in the live Atlas payload, snapshot "
-        f"`{summary.get('atlas_payload_snapshot_id')}`, plus `{catalog_meta['snapshot_id']}` from the "
-        f"published catalog). {summary['mapped_with_atlas_receipt']} mapped sources carry an Atlas receipt. "
+        f"({summary.get('atlas_payload_rows', 0)} rows in the live Atlas payload at snapshot "
+        f"`{summary.get('atlas_payload_snapshot_id')}`, plus {catalog_meta['rows']} admitted declarations in "
+        f"the published catalog). {summary['mapped_with_atlas_receipt']} mapped sources carry an Atlas receipt. "
         f"Match methods: {summary['match_methods']}. Atlas statuses of mapped sources: "
         f"{summary['atlas_statuses']}. The live payload reports {summary.get('atlas_payload_counts')} over "
         "every status and does not expose the pending, excluded and deprecated rows it counts, so a source "
