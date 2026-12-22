@@ -55,7 +55,7 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 from rolloutengine.agents.mini_swe.agent import BASH_TOOL
 
-from experiments.lean_snowball.aggregate_compiler_eval import _discover_archives
+from experiments.lean_snowball.aggregate_compiler_eval import _discover_archives, _is_passed
 from experiments.lean_snowball.measure_clarifications import _extract_messages
 from experiments.lean_snowball.prepare_sft_data import (
     DEFAULT_BASE_MODEL,
@@ -149,21 +149,34 @@ def _collect_round2_self_proofs(
         raise ValueError(f"No FineStore archives found for {run_id!r} under {sampling_prefix}")
     LOGGER.info("Discovered %d Round 2 sampling archives for %s", len(archives), run_id)
 
-    task_attempts: dict[str, list[tuple[dict, str, str]]] = defaultdict(list)
+    task_attempts: dict[str, list[tuple[dict, bool, str, str]]] = defaultdict(list)
     task_to_key: dict[str, str] = {}
 
     for uri in archives:
         store = DataStore.open(uri)
         view = store.read_view()
         tables = set(view.table_names())
-        if "evaluation_attempts" not in tables:
+        if "evaluation_attempts" not in tables or "samples" not in tables:
             continue
-        if "evaluation_selection" in tables:
-            for sel in view.iter_rows("evaluation_selection"):
-                tid = str(sel.get("task_id") or "")
-                srow = str(sel.get("source_row") or "")
-                if tid and srow in source_row_to_key:
-                    task_to_key[tid] = source_row_to_key[srow]
+
+        # Map (doc_id, trial_int) -> passed from the authoritative `samples` table.
+        sample_passed: dict[tuple[str, int], bool] = {}
+        for srow in view.iter_rows("samples"):
+            doc_id = str(srow.get("doc_id") or "")
+            raw_tid = srow.get("trial_id")
+            if raw_tid is None:
+                continue
+            try:
+                trial_num = int(str(raw_tid).rsplit(":", 1)[-1])
+            except ValueError:
+                continue
+            grading = srow.get("grading") or {}
+            if isinstance(grading, str):
+                try:
+                    grading = json.loads(grading)
+                except json.JSONDecodeError:
+                    grading = {}
+            sample_passed[(doc_id, trial_num)] = _is_passed(grading)
 
         best: dict[tuple[str, int], dict] = {}
         for row in view.iter_rows("evaluation_attempts"):
@@ -172,13 +185,17 @@ def _collect_round2_self_proofs(
             tid = str(row.get("task_id") or "")
             trial = int(row.get("trial") or 0)
             retry = int(row.get("retry") or 0)
+            srow_str = str(row.get("source_row") or "")
+            if tid and srow_str in source_row_to_key:
+                task_to_key[tid] = source_row_to_key[srow_str]
             prev = best.get((tid, trial))
             if prev is None or retry >= int(prev.get("retry") or 0):
                 best[(tid, trial)] = row
 
-        for (tid, _trial), row in best.items():
+        for (tid, trial), row in best.items():
             blob_name = str(row.get("result_blob") or "")
-            task_attempts[tid].append((row, uri, blob_name))
+            passed = sample_passed.get((tid, trial), False)
+            task_attempts[tid].append((row, passed, uri, blob_name))
 
     solve_hist: Counter[int] = Counter()
     frontier_tasks: set[str] = set()
@@ -190,18 +207,9 @@ def _collect_round2_self_proofs(
 
     for tid, rows in task_attempts.items():
         passed_count = 0
-        for row, _uri, _blob in rows:
+        for _row, passed, _uri, _blob in rows:
             total_attempts += 1
-            outcome = row.get("outcome")
-            score = 0.0
-            if isinstance(outcome, dict):
-                score = float(outcome.get("score") or 0.0)
-            elif isinstance(outcome, str):
-                try:
-                    score = float(json.loads(outcome).get("score") or 0.0)
-                except Exception:
-                    score = 0.0
-            if score > 0.5:
+            if passed:
                 passed_count += 1
         total_passed += passed_count
         solve_hist[passed_count] += 1
@@ -220,14 +228,8 @@ def _collect_round2_self_proofs(
     # Read passing blobs only for frontier tasks, grouped by archive URI to batch S3 reads.
     uri_to_blobs: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for tid in frontier_tasks:
-        for row, uri, blob_name in task_attempts[tid]:
-            outcome = row.get("outcome")
-            score = (
-                float(outcome.get("score") or 0.0)
-                if isinstance(outcome, dict)
-                else (float(json.loads(outcome).get("score") or 0.0) if isinstance(outcome, str) else 0.0)
-            )
-            if score > 0.5 and blob_name:
+        for row, passed, uri, blob_name in task_attempts[tid]:
+            if passed and blob_name:
                 sr = str(row.get("stop_reason") or "")
                 if sr and sr != "tool_calls":
                     continue
