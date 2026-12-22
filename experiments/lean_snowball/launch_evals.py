@@ -9,8 +9,8 @@ import logging
 from pathlib import Path
 
 from evalrecords.records import EvaluationSelection
-from fray.cluster import ResourceConfig, current_client
-from fray.types import JobTags
+from fray.current_client import current_client
+from fray.types import JobTags, ResourceConfig
 from huggingface_hub import hf_hub_download
 from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.hardware import Platform
