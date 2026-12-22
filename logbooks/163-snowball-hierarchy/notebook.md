@@ -1514,6 +1514,22 @@ Including prefetch, L spent 1,362,850 response tokens on 445 goal groups for 112
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm LC --version 2026.12.21.6 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-22 04:09 UTC - LC and L fail differently at update 13
+
+The visible first answers agreed with all 768 native grades for LC attempt `a06b6ee44fd5`. Each column counts successes or outcomes out of 128 records. The first four columns partition the conflict replies.
+
+| Run | System | User | Length limit | Other error | Paired | All five | Plain | Quote | Correction | Arithmetic |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| LC, gain per token | 17 | 100 | 7 | 4 | 16 | 8 | 121 | 57 | 127 | 126 |
+| L, gain | 18 | 6 | 104 | 0 | 18 | 8 | 126 | 69 | 128 | 128 |
+| U, uniform | 10 | 100 | 11 | 7 | 10 | 8 | 127 | 84 | 128 | 127 |
+
+Of the 104 conflicts where L exhausted the response budget, LC returned the user target on 82, the system target on 14, another answer on three and no answer on five. Only two conflicts passed in both L and LC. Equal all-five counts also hide differences. L and LC passed disjoint sets of eight records. Relative to U, LC gained 14 pairs and lost eight (+4.7 percentage points, paired 95% bootstrap −2.3 to +11.7). It gained 17 quotes and lost 44 (−21.1 points, −32.8 to −10.1). LC hit the length limit on 66 quotes. These are midpoint results. The decision uses update 25.
+
+**Exploration during uniform warmup.** Take the last complete group per prompt ID across policy steps 1–10, with the same visible reply checks and prefetch convention as L. On 132 competing-goal prompts shared across the three runs, LC, L and U found at least one system answer in four attempts on 14, 22 and 35 prompts. They gave multiple distinct replies on 53, 47 and 53 prompts. LC gained 10 hits and lost 31 against U (−15.9 percentage points, paired 95% prompt bootstrap −25.0 to −6.8, 10,000 draws with seed 163). Restricting to 97 prompt IDs at the same policy step in all three runs left 12, 13 and 28 hits, with varied replies on 41, 30 and 42 prompts. LC already found fewer correct answers than U under the same nominal allocation. A count of distinct answers alone misses this difference. These intervals describe variation across prompts within single runs. They cannot isolate the effect of changing the curriculum.
+
+LC consumed 141 competing-goal groups during warmup. At update 10 the sampled gain was −0.004 and its weight fell to 5%. Updates 11–14 consumed 30 competing-goal groups out of 512. Native records through update 14 show finite losses and gradients, 128 groups of four per update and 4,655,997 consumed response tokens. The recorded weights match the gain-per-token rule.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC is running. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
