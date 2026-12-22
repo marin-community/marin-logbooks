@@ -9,13 +9,17 @@ import logging
 from pathlib import Path
 
 from evalrecords.records import EvaluationSelection
+from fray.cluster import ResourceConfig, current_client
 from fray.types import JobTags
 from huggingface_hub import hf_hub_download
 from iris.rpc.proto_display import priority_band_value
 from marin.evaluation.hardware import Platform
 from marin.evaluation.model_config import load_model_config
+from marin.execution.step_runner import StepRunner
 from rigging.filesystem.s3_compat import configure_coreweave_s3
+from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.evaluation.corpus import EvaluationCorpus
+from zephyr.context import ZephyrContext
 
 from experiments.evaluation.benchmarks.lean import PROOFNET_LEFT_OUT
 from experiments.evaluation.curated import corpus_steps, load_evaluations, resolve_selection
@@ -52,8 +56,26 @@ def _source_rows_for_selection(selection: EvaluationSelection) -> list[str]:
         return rows
     if benchmark == "goedel-train-r2-compiler":
         resolved = resolve_selection(selection, None)
+        runtime = CampaignRuntime()
+        steps = corpus_steps(resolved, runtime)
+        missing_steps = [
+            step.lower() for step in steps if not (StoragePath(step.lower().output_path) / "manifest.json").exists()
+        ]
+        if missing_steps:
+            with (
+                ZephyrContext(
+                    client=current_client(),
+                    max_workers=4,
+                    resources=ResourceConfig(cpu=2, ram="8g"),
+                    coordinator_resources=ResourceConfig(cpu=2, ram="8g"),
+                    max_concurrent_pipelines=2,
+                    name="goedel-r2-corpus",
+                ) as context,
+                runtime.activate(context),
+            ):
+                StepRunner().run(tuple(missing_steps), max_concurrent=1)
         rows = []
-        for step in corpus_steps(resolved, CampaignRuntime()):
+        for step in steps:
             corpus = EvaluationCorpus(step.lower().output_path)
             rows.extend(row.source_row for row in corpus.rows())
         if not rows:
