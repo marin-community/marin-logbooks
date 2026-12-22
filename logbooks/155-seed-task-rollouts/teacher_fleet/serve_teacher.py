@@ -187,7 +187,7 @@ def main() -> int:
     job_name = args.endpoint_name.rsplit("/", 1)[-1]
     with connect_controller(cluster_name=args.cluster) as endpoint_info:
         with IrisClient.remote(
-            endpoint_info.url, workspace=str(Path.cwd()), credentials=endpoint_info.credentials
+            endpoint_info.url, workspace=Path.cwd(), credentials=endpoint_info.credentials
         ) as client:
             job = client.submit(
                 entrypoint=Entrypoint.from_callable(run_iris_service, args=(service,)),
