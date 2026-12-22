@@ -841,3 +841,17 @@ The [prefix report](prefix-loss.html) includes all 19 proxy configurations with 
 Repeat the GB200 baseline for seeds 0/1 and local attention and AdamH for seed 0 on four H100s apiece. The Hopper implementation uses ring routing with unrestricted assignments and the Sonic evaluation kernel. Match all 128 excerpts and the full training recipe per seed. These repeats do not count as additional seeds. Both 16-step smoke tests completed with zero drops.
 
 Before pooling any new treatment runs, require matched absolute differences of at most 0.020 nats/token for intact loss, 0.005/0.020/0.050 at N = 3/9/24, 0.05 RMSE for curves divided by their own full penalties, two layers at the +0.01 crossing, and 10 percentage points for layer 0 below 0.3. Require the absolute mean signed intact shift to be at most 0.010, a larger N = 9 penalty under local attention than AdamH, and at least 10 percentage points less layer-0 death under local attention than baseline. This is a check on reproducing the phenomenon. Small loss contrasts still need a control on the same hardware.
+
+### 2026-12-21 — Does depth alone extend the weak region of a dense model?
+
+Train five seeds of a uniform 48-layer d512 model with the 24-layer dense control's 1,536 active SwiGLU units per block. Both use the same 2,048-wide padded kernel. Keep batch size 8, length 4,096, optimizer, replay recipe, attention pattern, seed and 5,120-step stopping point fixed. Extra depth increases parameters and training compute. Each seed uses two GB200s with no model saves.
+
+Compare the first eighth of each stack on 128 fixed excerpts. Compute Δ6/Δ48 at 48 layers and Δ3/Δ24 at 24 layers per seed. A repeated drop below 1% with small isolated penalties would strengthen the case for weak early dense layers. Check absolute penalties, isolated single MLPs and triples, where later layers matter, and the fraction of active units below 0.3. A doubling of the first N at +0.01 with a stable fractional profile would be consistent with a simple stretch. MoE ablations keep the shared path, so even a shape match alone cannot identify a common mechanism.
+
+~~~bash
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-dense48-s0-1221 0 4096 1 device 3 dense 5120 38400 --submit pooled 48
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-dense48-s1-1221 1 4096 1 device 3 dense 5120 38401 --submit pooled 48
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-dense48-s2-1221 2 4096 1 device 3 dense 5120 38402 --submit pooled 48
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-dense48-s3-1221 3 4096 1 device 3 dense 5120 38403 --submit pooled 48
+bash logbooks/165-mochi-dead-neurons/fast.sh mdu-dense48-s4-1221 4 4096 1 device 3 dense 5120 38404 --submit pooled 48
+~~~

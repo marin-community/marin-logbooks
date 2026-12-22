@@ -98,7 +98,7 @@ def build(
             unit_gain_layers=3 if variant in ("gain", "both") else 0,
         )
         if variant in ("noshare", "sharedonly", "realloc", "dense", "densemid", "denseearly"):
-            assert transport == "pooled" and depth == 24
+            assert transport == "pooled" and (depth == 24 or (variant == "dense" and depth == 48))
             model = replace(model, proxy_architecture=variant)
             if variant == "realloc":
                 model = replace(model, num_experts=440)
