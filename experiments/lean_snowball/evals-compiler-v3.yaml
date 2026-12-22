@@ -13,20 +13,20 @@ evaluations:
     benchmark: minif2f-compiler
     protocol: avg8
     run:
-      concurrency: 64
+      concurrency: 40
       max_tokens: 32768
       task_machine: *lean_compiler_machine
   proofnet-verified-compiler-avg8:
     benchmark: proofnet-verified-compiler
     protocol: avg8
     run:
-      concurrency: 64
+      concurrency: 40
       max_tokens: 32768
       task_machine: *lean_compiler_machine
   putnambench-compiler-pass4:
     benchmark: putnambench-compiler
     protocol: pass4
     run:
-      concurrency: 64
+      concurrency: 40
       max_tokens: 32768
       task_machine: *lean_compiler_machine
