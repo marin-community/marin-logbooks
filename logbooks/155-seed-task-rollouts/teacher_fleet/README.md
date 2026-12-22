@@ -72,3 +72,15 @@ uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 1 --memory 4
 
 Any OpenAI client then uses `base_url` from that object with `api_key="unused"`. Re-mint before the
 expiry; the object keeps one entry per endpoint.
+
+## Replica plan from calibration
+
+`plan_replicas.py` allocates each region's node budget across its teachers in proportion to
+`output_tokens / (tokens-per-second-per-node × nodes-per-replica)`, one replica each first, and reports the
+implied wall clock. Its input is the calibration report (tokens/s per node, nodes per replica, outstanding
+output tokens per teacher); the figures in any scratch example are placeholders, not measurements.
+
+```bash
+uv run python logbooks/155-seed-task-rollouts/teacher_fleet/plan_replicas.py \
+  --calibration calib.json --nodes rno2a=40 --nodes 02a=32 --nodes west-01a=39
+```
