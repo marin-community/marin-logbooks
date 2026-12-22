@@ -38,3 +38,16 @@ arguments without submitting.
 
 The endpoint is probed at `https://iris.oa.dev/proxy/serve/teacher-<name>/v1/models` from inside the
 cluster; the served model name is `teacher-<catalog name>`.
+
+## Health
+
+`probe_fleet.py` runs as a cheap in-region CPU job and prints one line per endpoint: registered or not, the
+`/v1/models` ids, live request counters, and the registered serving geometry.
+
+```bash
+uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 1 --memory 4g --disk 5g \
+  --enable-extra-resources --secret-behavior isolate -- \
+  python logbooks/155-seed-task-rollouts/teacher_fleet/probe_fleet.py /serve/teacher-deepseek /serve/teacher-ergo
+```
+
+The job's workspace is the Marin checkout, so pass the logbooks file as an absolute path or copy it in.
