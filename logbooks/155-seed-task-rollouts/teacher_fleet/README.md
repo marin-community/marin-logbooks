@@ -73,6 +73,13 @@ uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 1 --memory 4
 Any OpenAI client then uses `base_url` from that object with `api_key="unused"`. Re-mint before the
 expiry; the object keeps one entry per endpoint.
 
+**These URLs do not work from inside a cluster.** The capability route exists only on the public hub
+origin (`iris.oa.dev`), which sits behind Cloudflare Access; a pod on another cluster cannot reach it (the
+redirect host does not even resolve under the pod egress policy). A shard must therefore run on the same
+cluster as the teacher it calls, where `list_endpoint_instances` gives a routable pod address. Never render
+a capability URL or an exception message that may contain one: the redirect chain embeds the token, so a
+careless log becomes a credential disclosure.
+
 ## Replica plan from calibration
 
 `plan_replicas.py` allocates each region's node budget across its teachers in proportion to

@@ -54,7 +54,9 @@ def _probe(endpoint: str) -> str:
     try:
         models = requests.get(f"{address}/v1/models", timeout=MODELS_TIMEOUT_SECONDS).json()
     except Exception as exc:  # noqa: BLE001 - a probe reports every failure mode instead of raising
-        return f"{endpoint:28s} address={address} request-failed {type(exc).__name__}: {exc}"
+        # Never render the exception text: a redirect chain can carry an endpoint capability token, which
+        # is a credential, and that text would land in the job log.
+        return f"{endpoint:28s} address={address} request-failed {type(exc).__name__}"
     served = [entry.get("id") for entry in models.get("data", [])]
     counters: dict[str, float] = {}
     try:
