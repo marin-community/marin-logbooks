@@ -1000,3 +1000,46 @@ Full Mochi is strikingly nonmonotonic. Muting the shared path in layer 0 alone c
 In the replays, the mean routed penalty at N = 8 is 0.009986, barely under the 0.01 cutoff. Individual first crossings are 9, 9, 8, 6 and 9. The earlier grid had 8, 8, 9, 8 and 8. Treat a one-layer movement cautiously. The isolated windows are more consistent. All five replays rely more on shared outputs in layers 0–2 and more on routed outputs for every three-layer window starting from 6 through 19. At layers 9–11, the final routed and shared penalties are 0.02871 and 0.01022. The same ordering is visible by step 1,536 (0.02023 and 0.00426). This is a depth comparison within a checkpoint. It does not show the same layers switching roles during training.
 
 The stronger interventions use `e9a049618ee` for the first local seeds (0, 3, 4) and `fda373f5831` for the remaining seeds and both other families. Thirteen focused tests passed on the integrated source. The initial combined test invocation forced four CPU devices on two one-device attention fixtures. Running the tests with their declared device scopes resolved that harness error.
+
+### 2026-12-21. Three layers of temporary local attention move the elbow
+
+**Result.** With a 16-token window in layers 0–2 for the first 256 steps, every seed first crosses +0.01 at one or two muted routed layers. Controls cross at eight or nine. The intervention increased the penalty for muting layers 0–2 in every seed, by 0.01537 ± 0.00681 nats/token on average. Four times as long in layer 0 alone had little effect on that penalty. The three-layer arm changed intact loss by −0.00486 ± 0.01110, a smaller and less consistent effect. No intervention established a quality improvement on this sample.
+
+**Reading the tables.** At step 5,120, score 64 web and 64 code excerpts with 1,023 targets each. All loss values are nats/token. Δ3 and Δ9 are costs of muting a path in the indicated prefix relative to the same intact model. First N uses the mean routed penalty before rounding. The second table gives treatment minus control on intact loss, where negative favors treatment. The approximate 95% intervals use paired seed differences, a Student t multiplier with four degrees of freedom and fixed documents. Treat them as descriptive given the small sample and multiple comparisons.
+
+The matched comparison pairs GB200 seeds 0–2 with the fresh path replays and H100 seeds 3–4 with the original H100 base. The complete baseline path plots use all five GB200 replays because the H100 controls lack some masks. This explains the small difference in baseline Δ3. Use the Run selector in the MLP paths plots of [prefix loss](prefix-loss.html) and [isolated loss](isolated-loss.html) for the new treatments. The earlier routed grid includes the prior layer-0 intervention. Its comparison here uses the new matched controls.
+
+| Run | Intact | Paired Δ intact | Routed Δ3 | Routed Δ9 | First N | N by seed | L0 below 0.3 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Matched control | 3.68454 | — | 0.00094 | 0.01724 | 9 | 9, 9, 8, 8, 8 | 44.1% |
+| Layer 0 × 256, prior | 3.68195 | -0.00259 ± 0.00735 | 0.00085 | 0.04013 | 7 | 7, 8, 7, 7, 9 | 17.6% |
+| Layers 0–2 × 256 | 3.67967 | -0.00486 ± 0.01110 | 0.01632 | 0.09837 | 2 | 2, 2, 1, 2, 2 | 26.2% |
+| Layer 0 × 1,024 | 3.68267 | -0.00187 ± 0.01312 | 0.00120 | 0.06119 | 7 | 7, 7, 7, 6, 7 | 18.1% |
+| Whole-block LLAL | 3.68311 | -0.00143 ± 0.01960 | 0.00391 | 0.03380 | 6 | 8, 7, 5, 6, 5 | 9.8% |
+| 128 then 512 experts | 3.69024 | +0.00570 ± 0.01080 | 0.00128 | 0.03060 | 6 | 6, 6, 8, 4, 4 | 15.0% |
+
+| Run | Seed 0 | Seed 1 | Seed 2 | Seed 3 | Seed 4 | Mean web | Mean code |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Layer 0 × 256, prior | -0.00721 | -0.00770 | -0.00568 | +0.00440 | +0.00325 | -0.00275 | -0.00242 |
+| Layers 0–2 × 256 | -0.01851 | -0.00887 | -0.00192 | +0.00205 | +0.00295 | -0.00522 | -0.00451 |
+| Layer 0 × 1,024 | -0.01384 | -0.01226 | +0.00773 | +0.00779 | +0.00125 | -0.00303 | -0.00070 |
+| Whole-block LLAL | -0.00048 | -0.01833 | -0.00602 | +0.02430 | -0.00662 | -0.00135 | -0.00150 |
+| 128 then 512 experts | +0.00418 | +0.00497 | +0.00373 | +0.01980 | -0.00416 | +0.00086 | +0.01055 |
+
+| Run | Shared Δ3 | Joint Δ3 | Gain RMS in L0 | Below 0.3 across routed units | Mean GB200 minutes | Mean H100 minutes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Matched control | 0.02687 | 0.03016 | 0.04995 | 15.65% | — | — |
+| Layers 0–2 × 256 | 0.03337 | 0.07600 | 0.20257 | 5.87% | 24.2 | 31.8 |
+| Layer 0 × 1,024 | 0.04891 | 0.05945 | 0.12252 | 8.39% | 24.4 | 32.0 |
+| Whole-block LLAL | 0.03640 | 0.04689 | 0.17321 | 11.63% | 24.4 | 32.2 |
+| 128 then 512 experts | 0.01467 | 0.02120 | 0.16255 | 9.48% | 25.7 | 33.5 |
+
+The 20 batch jobs used 19.74 GB200-hours and 17.26 H100-hours. Times include worker startup, compilation and the probes. All 80 treatment summaries passed the checks for finite loss, correct expert counts and zero recorded drops. No checkpoint writes.
+
+**What changed.** In the three-layer condition, the mean first-three routed penalty was already higher at 1,536. At 3,072 the penalty was +0.01214 versus +0.00075 despite *more* low-norm units in layer 0 (14.9% versus 13.2%). By 5,120 there were fewer. The norm threshold alone would have missed the earlier change. LLAL had the fewest small layer-0 neurons and increased Δ3 by +0.00296 ± 0.00214 across the five seeds. The longer single-layer intervention moved more of the early penalty onto the shared path. Redistribution reduced the number of small neurons, left routed Δ3 near control and worsened intact loss in four seeds. The mean difference came mostly from code.
+
+**Decision.** Use three-layer temporary local attention as a positive control for changing early reliance. Keep the unmodified model as the quality control. The three-layer arm improved intact loss on all three GB200 pairs and lost on both H100 pairs. Hardware, backend and seed are confounded. A useful next check is a crossover of these seeds across hardware on fresh held-out documents. Defer a production change and deprioritize this particular redistribution. The full-model joint ablation remains much larger than any proxy joint penalty.
+
+**Reproduction.** The commands above describe the run names. For `local3` and `local1k` seeds 0, 3 and 4 used `e9a049618ee`. Seeds 1 and 2 of `local3`, seed 1 of `local1k`, seeds 0, 3 and 4 of `llal`, and seed 0 of `shift128` used `fda373f5831`. The remaining jobs used `a658f392d9e`, whose only differences are the notebook and two HTML files. All used four GPUs per job. The first redistributed seed passed step 512 with the expected expert denominators before the other four launched.
+
+The [paired summary script](interventions.py) defines the exact control, prior and treatment IDs in `run_name`. Place each run's `$RUN_ROOT/<run>/dev/ablation-<step>.json` in a local directory as `<run>-<step>.json` and run `uv run python logbooks/165-mochi-dead-neurons/interventions.py DIRECTORY --step 5120`. The script also accepts 512, 1536 and 3072. Throughput figures use Iris worker start and finish times.
