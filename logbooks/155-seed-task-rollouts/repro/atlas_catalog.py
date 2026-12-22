@@ -297,9 +297,9 @@ def read_catalog_sources(catalog_root: str = CATALOG_ROOT) -> tuple[list[dict[st
         declaration = dict(row["declaration"] or {})
         declaration["id"] = declaration.get("id") or row["id"]
         declaration["snapshot_source_id"] = row["id"]
-        declaration["assessment_key"] = row["assessment_key"]
-        declaration["latest_attempt_status"] = str(row["latest_attempt_status"])
-        declaration["measured_task_count"] = row["measured_task_count"]
+        declaration["assessment_key"] = row.get("assessment_key")
+        declaration["latest_attempt_status"] = str(row.get("latest_attempt_status") or "")
+        declaration["measured_task_count"] = row.get("measured_task_count")
         records.append(declaration)
     meta = {
         "catalog_root": catalog_root,
