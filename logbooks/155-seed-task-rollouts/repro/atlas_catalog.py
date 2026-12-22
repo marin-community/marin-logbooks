@@ -354,6 +354,51 @@ def pool_subset_keys(slug: str) -> set[str]:
     return keys
 
 
+GENERIC_TOKENS = {
+    "dataset",
+    "datasets",
+    "data",
+    "rl",
+    "sft",
+    "train",
+    "training",
+    "tasks",
+    "task",
+    "env",
+    "envs",
+    "environment",
+    "environments",
+    "bench",
+    "benchmark",
+    "v1",
+    "v2",
+    "v3",
+    "v4",
+    "v0",
+    "the",
+    "and",
+}
+
+
+def name_tokens(value: str) -> set[str]:
+    tokens = {token for token in re.split(r"[^a-z0-9]+", (value or "").lower()) if token}
+    return tokens - GENERIC_TOKENS
+
+
+def near_miss_ids(repo: str, sources: Iterable[AtlasSource], limit: int = 3) -> list[str]:
+    """List Atlas ids that share repo-name tokens, for a reader to adjudicate."""
+    wanted = name_tokens(repo)
+    if not wanted:
+        return []
+    scored = []
+    for item in sources:
+        shared = wanted & name_tokens(f"{item.id} {item.upstream_name} {item.display_name}")
+        if len(shared) >= 2:
+            scored.append((len(shared), item.id))
+    scored.sort(key=lambda pair: (-pair[0], pair[1]))
+    return [source_id for _, source_id in scored[:limit]]
+
+
 def _pick(
     candidates: list[AtlasSource], subset_keys: set[str], revision: str | None
 ) -> tuple[AtlasSource | None, str | None]:
@@ -461,16 +506,39 @@ def match_pool_source(
 
     if chosen is None:
         basis = f"no live Atlas declaration names upstream repo {repo}"
+        method = "no_atlas_entry"
         if candidate_ids:
             basis = (
                 f"upstream repo {repo} has {len(candidate_ids)} Atlas declarations and the pool subset "
                 f"{sorted(subset_keys)} matches none of them"
             )
+            method = "atlas_repo_multiple_entries"
+        # The license is a property of the upstream repo, not of one subset, so a
+        # repo whose declarations all carry the same license can still supply it.
+        candidates_with_receipts = [
+            (item, summarize_receipt(item.license_receipt))
+            for item in sources
+            if item.id in set(candidate_ids) and item.license_receipt
+        ]
+        usable = [(item, receipt) for item, receipt in candidates_with_receipts if receipt["license_ids"]]
+        licenses = {(receipt["verdict"], tuple(receipt["license_ids"])) for _, receipt in usable}
+        if usable and len(licenses) == 1:
+            return {
+                "atlas_source_id": None,
+                "atlas_match_method": "repo_license_only",
+                "atlas_match_basis": (
+                    f"{basis}; all {len(usable)} receipted candidate declarations carry the same license "
+                    f"{sorted(licenses)[0]}"
+                ),
+                "atlas_match_candidates": sorted(candidate_ids),
+                "atlas_license_source": sorted(usable, key=lambda pair: pair[0].id)[0][0],
+            }
         return {
             "atlas_source_id": None,
-            "atlas_match_method": "no_atlas_entry" if not candidate_ids else "atlas_repo_multiple_entries",
+            "atlas_match_method": method,
             "atlas_match_basis": basis,
             "atlas_match_candidates": sorted(candidate_ids),
+            "atlas_near_misses": near_miss_ids(repo, sources),
         }
 
     basis = f"upstream repo {repo}"
@@ -482,6 +550,8 @@ def match_pool_source(
         basis += f" named by {chosen.id} (declaration drops the owner; origin {chosen.origin})"
     elif method == "repo_prefix_plus_subset":
         basis += f" via its subset path {chosen.upstream_dataset}"
+    elif method == "repo_top_level":
+        basis += f" via its top-level declaration {chosen.id}"
     elif method == "upstream_subset":
         basis += f" via upstream subset {sorted(chosen.subset_keys & subset_keys)[0]}"
     if upstream:

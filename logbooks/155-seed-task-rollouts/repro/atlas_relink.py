@@ -91,8 +91,9 @@ def source_license_record(
 ) -> dict[str, Any]:
     """Build one sidecar row: the pool license plus the matched Atlas verdict and lineage."""
     matched: AtlasSource | None = match.get("atlas_source")
-    receipt = summarize_receipt(matched.license_receipt if matched else None)
-    license_origin = matched.id if matched else None
+    license_record = match.get("atlas_license_source") or matched
+    receipt = summarize_receipt(license_record.license_receipt if license_record else None)
+    license_origin = license_record.id if license_record else None
     parent_id = match.get("atlas_parent")
     if matched is not None and not receipt["license_ids"] and parent_id and parent_id in by_id:
         parent = by_id[parent_id]
@@ -103,9 +104,12 @@ def source_license_record(
     pool_license = (meta.get("license") or "").strip()
     if receipt["license_ids"]:
         task_license = ", ".join(receipt["license_ids"])
-        license_source = (
-            "atlas_receipt" if license_origin == (matched.id if matched else None) else "atlas_parent_receipt"
-        )
+        if license_origin == (matched.id if matched else None):
+            license_source = "atlas_receipt"
+        elif matched is None:
+            license_source = "atlas_repo_receipt"
+        else:
+            license_source = "atlas_parent_receipt"
     else:
         task_license = pool_license
         license_source = "pool_license_no_atlas_entry" if matched is None else "pool_license_no_atlas_receipt"
@@ -121,9 +125,11 @@ def source_license_record(
         "atlas_match_method": match["atlas_match_method"],
         "atlas_match_basis": match["atlas_match_basis"],
         "atlas_match_candidates": json.dumps(match["atlas_match_candidates"]),
+        "atlas_near_miss_ids": json.dumps(match.get("atlas_near_misses", [])),
         "atlas_source_status": matched.status if matched else None,
         "atlas_data_restriction": matched.data_restriction if matched else None,
         "atlas_parent_source_id": parent_id,
+        "atlas_license_source_id": license_origin,
         "atlas_license_verdict": receipt["verdict"],
         "atlas_license_ids": json.dumps(receipt["license_ids"]),
         "atlas_license_resolved_at": receipt["resolved_at"],
@@ -143,15 +149,22 @@ def build_records(
     manifest_rows: list[dict[str, str]],
     catalog_rows: list[dict[str, Any]],
     catalog_meta: dict[str, Any],
+    api_rows: list[dict[str, Any]],
     api_meta: dict[str, Any],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    catalog_sources = [atlas_source_from_record(row, "catalog") for row in catalog_rows]
-    index = catalog_index(catalog_sources)
-    by_id = {item.id: item for item in catalog_sources}
+    """Match every pool source against the live Atlas payload plus the published catalog."""
+    combined: dict[str, AtlasSource] = {}
+    for item in [atlas_source_from_record(row, "api") for row in api_rows]:
+        combined.setdefault(item.id, item)
+    for item in [atlas_source_from_record(row, "catalog") for row in catalog_rows]:
+        combined.setdefault(item.id, item)
+    sources = sorted(combined.values(), key=lambda item: item.id)
+    index = catalog_index(sources)
+    by_id = dict(combined)
     records: list[dict[str, Any]] = []
     matches: list[dict[str, Any]] = []
     for meta in manifest_rows:
-        match = match_pool_source(meta, index, by_id, catalog_sources)
+        match = match_pool_source(meta, index, by_id, sources)
         records.append(
             source_license_record(meta, match, by_id, catalog_meta["snapshot_id"], api_meta.get("snapshot_id"))
         )
@@ -165,6 +178,7 @@ def build_records(
                 "atlas_match_method": match["atlas_match_method"],
                 "atlas_match_basis": match["atlas_match_basis"],
                 "atlas_match_candidates": match["atlas_match_candidates"],
+                "atlas_near_misses": match.get("atlas_near_misses", []),
                 "atlas_parent_source_id": match.get("atlas_parent"),
             }
         )
@@ -174,10 +188,10 @@ def build_records(
     return records, matches
 
 
-def match_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
+def match_summary(records: list[dict[str, Any]], api_meta: dict[str, Any] | None = None) -> dict[str, Any]:
     mapped = [row for row in records if row["atlas_source_id"]]
     with_receipt = [row for row in records if row["atlas_license_verdict"]]
-    return {
+    summary = {
         "pool_sources": len(records),
         "mapped_sources": len(mapped),
         "mapped_with_atlas_receipt": len(with_receipt),
@@ -187,16 +201,21 @@ def match_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
             sorted(collections.Counter(row["atlas_source_status"] or "none" for row in mapped).items())
         ),
     }
+    if api_meta:
+        summary["atlas_payload_rows"] = len(api_meta.get("sources") or [])
+        summary["atlas_payload_counts"] = api_meta.get("counts") or {}
+        summary["atlas_payload_snapshot_id"] = api_meta.get("snapshot_id")
+    return summary
 
 
 def print_match_table(records: list[dict[str, Any]]) -> None:
     summary = match_summary(records)
     log.info(
-        "MAPPED %d of %d pool sources; %d carry an Atlas receipt; %d Atlas receipts only",
+        "MAPPED %d of %d pool sources; %d carry an Atlas receipt; license sources %s",
         summary["mapped_sources"],
         summary["pool_sources"],
         summary["mapped_with_atlas_receipt"],
-        summary["license_sources"].get("atlas_receipt", 0),
+        summary["license_sources"],
     )
     log.info("METHODS %s", summary["match_methods"])
     log.info("STATUSES %s", summary["atlas_statuses"])
@@ -264,13 +283,17 @@ def atlas_section(summary: dict[str, Any], catalog_meta: dict[str, Any]) -> dict
         "catalog_sources": catalog_meta["rows"],
         **summary,
         "method": (
-            "Every pool source is matched to a live Atlas declaration by its upstream repo id: the exact "
-            "owner/name (plus upstream subset or revision when a repository publishes several declarations), "
-            "the declaration's name when it drops the owner and its origin matches, the upstream subset for "
-            "hub repositories such as TaskTrove, or an explicit release mapping with its evidence. Pending, "
-            "excluded and deprecated declarations are included, and a collapsed declaration's parent is "
-            "recorded. The license verdict and lineage are copied from the Atlas record's receipt; a source "
-            "with no Atlas receipt keeps the pool LICENSE and a null verdict."
+            "Every pool source is matched by its upstream repo id against the live Atlas payload "
+            "(https://atlas.oa.dev/api/sources, every row the public endpoint exposes: available, drifted "
+            "and excluded) and the published curation catalog. The match uses the exact owner/name, the "
+            "upstream subset or revision when one repository publishes several declarations, the "
+            "declaration's name when it drops the owner and its origin matches, the upstream subset for hub "
+            "repositories such as TaskTrove, or an explicit release mapping with its evidence. Candidate "
+            "lists and collapsed parent ids are recorded. The verdict and lineage are copied from the Atlas "
+            "record's receipt, never re-derived; a repo whose declarations share one receipt supplies that "
+            "receipt even when the pool subset does not distinguish them. A source with no Atlas receipt "
+            "keeps the pool LICENSE and a null verdict. The public endpoint does not expose the pending, "
+            "excluded and deprecated rows it counts, so a source that is absent from it cannot be checked."
         ),
     }
 
@@ -279,18 +302,22 @@ def rewrite_readme(text: str, summary: dict[str, Any], catalog_meta: dict[str, A
     section = (
         "## Atlas licenses\n\n"
         f"{summary['mapped_sources']} of {summary['pool_sources']} pool sources map to an Atlas source id "
-        f"(catalog `{catalog_meta['snapshot_id']}`, {catalog_meta['rows']} declarations across every status). "
-        f"{summary['mapped_with_atlas_receipt']} matched entries carry a license receipt; "
-        f"{summary['license_sources'].get('atlas_receipt', 0)} sources take their `task_license` from it. "
+        f"({summary.get('atlas_payload_rows', 0)} rows in the live Atlas payload, snapshot "
+        f"`{summary.get('atlas_payload_snapshot_id')}`, plus `{catalog_meta['snapshot_id']}` from the "
+        f"published catalog). {summary['mapped_with_atlas_receipt']} mapped sources carry an Atlas receipt. "
         f"Match methods: {summary['match_methods']}. Atlas statuses of mapped sources: "
-        f"{summary['atlas_statuses']}.\n\n"
-        "Matching is by upstream repo id (see `atlas_catalog.py`): the exact owner/name, or the upstream "
-        "subset or revision when one repository publishes several Atlas declarations, or the upstream subset "
-        "for a hub repository such as TaskTrove. Pending, excluded and deprecated declarations are included, "
-        "and a collapsed declaration's parent is recorded in `atlas_parent_source_id`. Each source's method, "
-        "basis and candidate list is in `sources_license.parquet` and `atlas/pool_source_matches.json`. The "
-        "verdict and lineage are copied from the Atlas receipt, never re-derived. A source with no Atlas "
-        "entry, or whose Atlas entry has no receipt, carries the pool's own `LICENSE` with a null verdict.\n\n"
+        f"{summary['atlas_statuses']}. The live payload reports {summary.get('atlas_payload_counts')} over "
+        "every status and does not expose the pending, excluded and deprecated rows it counts, so a source "
+        "absent from the payload cannot be checked further.\n\n"
+        "Matching is by upstream repo id (see `atlas_catalog.py`): the exact owner/name, the upstream subset "
+        "or revision when one repository publishes several Atlas declarations, the declaration name when it "
+        "drops the owner, the upstream subset for a hub repository such as TaskTrove, or an explicit release "
+        "mapping with its evidence. Candidate lists and collapsed parent ids are recorded per source. A repo "
+        "whose declarations share one receipt supplies that receipt even when the pool subset does not "
+        "distinguish them. Each source's method, basis and candidates are in `sources_license.parquet` and "
+        "`atlas/pool_source_matches.json`. The verdict and lineage are copied from the Atlas receipt, never "
+        "re-derived. A source with no Atlas entry, or whose Atlas entry has no receipt, carries the pool's "
+        "own `LICENSE` with a null verdict.\n\n"
     )
     pattern = re.compile(r"## Atlas licenses\n.*?(?=## )", re.DOTALL)
     if not pattern.search(text):
@@ -306,8 +333,8 @@ def apply(args: argparse.Namespace) -> None:
     log.info("Catalog snapshot %s has %d declarations", catalog_meta["snapshot_id"], len(catalog_rows))
     api_rows, api_raw, api_meta = fetch_public_atlas(args.atlas_url)
     log.info("Public Atlas payload has %d rows", len(api_rows))
-    records, matches = build_records(manifest_rows, catalog_rows, catalog_meta, api_meta)
-    summary = match_summary(records)
+    records, matches = build_records(manifest_rows, catalog_rows, catalog_meta, api_rows, api_meta)
+    summary = match_summary(records, api_meta)
     print_match_table(records)
     if summary["mapped_sources"] < 9:
         raise ValueError(f"Mapping regressed: {summary['mapped_sources']} sources, the first pass had 9")
@@ -446,11 +473,11 @@ def apply(args: argparse.Namespace) -> None:
         fs_out.put_file(str(api_path), f"{args.output_prefix}/atlas/api_sources.json")
 
     log.info(
-        "RELINK_OK mapped=%d/%d with_receipt=%d license_from_receipt=%d methods=%s",
+        "RELINK_OK mapped=%d/%d with_receipt=%d license_sources=%s methods=%s",
         summary["mapped_sources"],
         summary["pool_sources"],
         summary["mapped_with_atlas_receipt"],
-        summary["license_sources"].get("atlas_receipt", 0),
+        summary["license_sources"],
         summary["match_methods"],
     )
     log.info(
@@ -463,8 +490,8 @@ def apply(args: argparse.Namespace) -> None:
 def discover(args: argparse.Namespace) -> None:
     manifest_rows = read_manifest(args.pool_manifest)
     catalog_rows, catalog_meta = read_catalog_sources(args.catalog_root)
-    _api_rows, api_raw, api_meta = fetch_public_atlas(args.atlas_url)
-    records, matches = build_records(manifest_rows, catalog_rows, catalog_meta, api_meta)
+    api_rows, api_raw, api_meta = fetch_public_atlas(args.atlas_url)
+    records, matches = build_records(manifest_rows, catalog_rows, catalog_meta, api_rows, api_meta)
     print_match_table(records)
     log.info("CATALOG STATUSES %s", dict(sorted(collections.Counter(row["status"] for row in catalog_rows).items())))
     fs_out, _ = fsspec.core.url_to_fs(args.output_prefix)
