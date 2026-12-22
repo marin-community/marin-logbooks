@@ -906,3 +906,30 @@ bash logbooks/165-mochi-dead-neurons/fast_h100.sh mdh-per-s3-1221r1 3 per 5120 3
 The expansion used about 59.81 GB200-hours across 44 workers and 74.44 H100-hours across 39 workers, including smoke tests, validation and the failed attempt. These estimates multiply each worker’s start-to-finish time by its GPU count. They exclude earlier runs reused in the grid. No new model checkpoints were stored.
 
 We checked all 440 selected evaluation summaries for unique run and step identities, 128 finite losses per mask and zero reported drops. When the per-expert seed 4 finished before seed 3, an offline browser check caught an indexing error in the isolated seed selector. The corrected selector uses the actual seed ID. Both reports passed desktop and mobile checks with all five seeds.
+
+### 2026-12-21 — Where does the prefix curve bend?
+
+The [prefix](prefix-loss.html) and [isolated](isolated-loss.html) reports now show the baseline architecture and training recipe. The MoE proxy has 24 layers of width 512. It selects eight of 384 routed experts per token and keeps two shared experts active. Opening the architecture panel shows attention, MLP dimensions, training length and links to the implementation. Browser checks on desktop and mobile produced identical CSVs before and after this change.
+
+**Two different questions.** How many routed outputs can we mute before mean loss rises by 0.01 nats/token? How far into the stack does the slow initial rise extend relative to the rest of the curve? The first is an absolute cutoff. For the second, we tried a descriptive fit after seeing the curves.
+
+Fit the mean cumulative penalty at every integer N with `a × max(0, N − k)`. For each integer k from zero through depth minus two, compute the least-squares slope through the origin, then pick the k with the smallest sum of squared errors. Fit all points with equal weight. Error below is the root mean square residual divided by the observed full-stack penalty. The straight-line comparison fixes k at zero. The fit deliberately approximates the shallow initial slope by zero. Its bend gives a rough description of the curve and cannot identify a dispensable set of layers.
+
+| Model or intervention | First N ≥ +0.01 | Fitted k | Error | Straight-line error |
+|---|---:|---:|---:|---:|
+| Mochi base, 48 layers | 6 | 16 | 3.5% | 15.5% |
+| MoE baseline, 24 layers | 8 | 9 | 2.0% | 15.8% |
+| Temporary local attention | 7 | 7 | 2.0% | 13.4% |
+| Ten Newton–Schulz iterations | 7 | 8 | 2.6% | 14.8% |
+| Half balancing bias | 7 | 9 | 2.2% | 15.1% |
+| AdamH | 10 | 7 | 10.2% | 17.7% |
+| Uniform dense, 24 layers | 2 | 7 | 7.3% | 10.2% |
+| Uniform dense, 48 layers | 1 | 13 | 8.8% | 9.7% |
+| Snowball base, 26 layers | 1 | 0 | 5.4% | 5.4% |
+
+Frozen models use 64 excerpts. Proxies use the five-seed mean on 128 excerpts at step 5,120. The MoE baseline still gives k = 9 on the same 64 excerpts as the frozen models, including with just the two seeds in Compare. Dense ablations remove the whole MLP. MoE ablations remove only routed outputs.
+
+- Mochi goes from +0.00443 at N = 5 to +0.01531 at 6. The proxy goes from +0.00687 at 7 to +0.01190 at 8. The fitted bends occur at similar fractions of depth, 16/48 and 9/24. The five proxy seeds give 9, 9, 9, 9 and 10. Limiting the fit to the first three quarters of the stack gives 16 and 10. A later bend than the absolute cutoff is consistent with a small positive slope early on.
+- Temporary local attention shifts the fitted bend most among the three interventions that cross at 7. Halving the bias produces individual crossings of 8, 5, 8, 5 and 3, yet k = 9 on every seed. On the shared 64 excerpts its mean crosses at 6. AdamH changes the late curve substantially and the simple fit misses the late plateau.
+- The dense 24-layer fit varies from 3 to 9 across seeds and moves to 3 when fit through three quarters of the stack. At 48 layers, fitting through three quarters moves k from 13 to 0. The dense curves provide little support for a reproducible long flat prefix. All four Snowball checkpoints and all 20 Mochiko checkpoints cross the fixed threshold at N = 1 and give fitted bends of 0 or 1.
+- This check uses cumulative interventions. The incremental cost of the next layer depends on every earlier removal. Use isolated windows for questions about the value of a particular middle layer.

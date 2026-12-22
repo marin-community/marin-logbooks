@@ -57,6 +57,15 @@
 .repeat{font-size:13px;color:var(--muted);padding:10px 0 2px;font-variant-numeric:tabular-nums}.repeat b{color:var(--ink);font-weight:600}
 .legend .sample.faint{opacity:.5;border-top-width:1.6px}.perseed{flex-basis:100%;display:flex;gap:8px 20px;flex-wrap:wrap;color:var(--accent)}
 .scaleLabel{padding:3px 8px;color:#83410d;background:#fff3db;border:1px solid #eacb91;border-radius:4px;font-size:12px;font-weight:600}
+
+#proxyRecipe{border:1px solid #c5ded9;border-radius:9px;background:#f2faf8;margin:12px 0 14px;padding:0 15px;font-size:14px;line-height:1.5}
+#proxyRecipe summary{color:#005f57;font-weight:640;cursor:pointer;padding:10px 0;line-height:1.5}
+#proxyRecipe dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 23px;margin:0 0 11px}
+#proxyRecipe dt{font-weight:650;color:var(--ink)}
+#proxyRecipe dd{margin:3px 0 0;color:var(--muted)}
+#proxyRecipe .sources{border-top:1px solid #c5ded9;padding:9px 0 11px;color:var(--muted);font-size:13px}
+#proxyRecipe a{color:#005f57;text-underline-offset:2px}
+@media(max-width:760px){#proxyRecipe dl{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -66,6 +75,15 @@
 <p><b>MoE</b> curves mute only routed outputs, keeping shared experts active. The <b>dense proxy</b> loses the whole MLP output. Both preserve attention and residuals. At N = 3 we mute layers 0, 1 and 2.</p>
 <nav id="families" aria-label="Model family"></nav><div class="lead" id="lead"></div>
 <nav id="nav" aria-label="Experimental groups"></nav>
+<details id="proxyRecipe" hidden>
+<summary>MoE proxy architecture · 24 layers · width 512 · top 8 of 384 routed experts + 2 shared</summary>
+<dl>
+<div><dt>Attention</dt><dd>Three local layers with 2,048-token windows, then one global layer, repeated six times at depth 24. Each layer has four query heads and one key/value head, with 128 dimensions per head.</dd></div>
+<div><dt>MoE baseline MLPs</dt><dd>Two shared SwiGLU experts take the full 512 channels. The routed path projects 512 → 256, applies RMSNorm with learned gain, combines eight expert outputs and projects back to 512. Each expert has 256 hidden units.</dd></div>
+<div><dt>Training</dt><dd>5,120 updates × 8 sequences × 4,096 tokens, about 168M tokens per seed. The MoE baseline uses quantile balancing and MuonH with five Newton–Schulz iterations. Each card describes its changes to this baseline.</dd></div>
+</dl>
+<div class="sources">The uniform dense control replaces both paths with one 1,536-unit SwiGLU MLP. The 48-layer version repeats the attention pattern twelve times. Evaluation uses 1,024-token excerpts. &nbsp; <a href="https://github.com/marin-community/marin-logbooks/blob/2398e56e324f2aaf35cf987a25cfc0e761104c85/logbooks/165-mochi-dead-neurons/fast.py#L56-L209">Training recipe</a> · <a href="https://github.com/marin-community/marin-logbooks/blob/2398e56e324f2aaf35cf987a25cfc0e761104c85/experiments/grug/moe_hero_ep/model.py#L1280-L1425">Layer code</a> · <a href="https://github.com/marin-community/marin-logbooks/blob/2398e56e324f2aaf35cf987a25cfc0e761104c85/logbooks/165-mochi-dead-neurons/five-seeds.md">Five-seed findings</a></div>
+</details>
 </header>
 <div class="toolbar"><div class="inner">
 <label class="ctrl" id="steps"><span>Step</span><select id="step" aria-label="Training step"><option>512</option><option>1536</option><option>3072</option><option selected>5120</option></select></label>
@@ -390,6 +408,8 @@ function render(){
  graphs=[];cards=[];
  const group=groups[g],fam=family(group.id),peer=fam>=2&&fam<=4,modern=fam===5||fam===1,accent=modern?'#2267a9':colors[(g-1)%colors.length];
  isDense=fam===5;
+ $('proxyRecipe').hidden=![0,1,5].includes(fam);
+ $('proxyRecipe').querySelector('summary').textContent=fam===5?'Dense proxy architecture · 24 or 48 layers · width 512 · uniform MLP width 1,536':'MoE proxy architecture · 24 layers · width 512 · top 8 of 384 routed experts + 2 shared';
  const fork=group.id==='continuations';
  const options=fork?['5121','5420']:['512','1536','3072','5120'];
  if(!options.includes($('step').value)){
