@@ -25,7 +25,7 @@ from experiments.grug.moe_hero_ep.hero_recipe import (
 )
 from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import build_h100_ladder_run
 from experiments.grug.moe_hero_ep.launch_scaling_ladder import HERO_TERMINATION_GRACE_SECONDS
-from experiments.grug.moe_hero_ep.model import EarlyLayerExperts, NeuronTreatment
+from experiments.grug.moe_hero_ep.model import EarlyLayerExperts, NeuronTreatment, ResidualWarmup
 from experiments.grug.moe_hero_ep.optimizer import BankOptimizer, ExpertNormalization
 from experiments.grug.moe_hero_ep.train import MasterParamMode
 
@@ -144,6 +144,10 @@ def build(
                     num_layers=8, num_experts=model.num_experts, intermediate_dim=early_width
                 ),
             )
+        if variant == "resbase" or variant in set(ResidualWarmup):
+            assert transport in ("pooled", "ring") and depth == 24
+        if variant in set(ResidualWarmup):
+            model = replace(model, residual_warmup=ResidualWarmup(variant))
         if transport == "ring":
             model = replace(
                 model,
@@ -279,6 +283,8 @@ def build(
             "shift128",
             "width256",
             "width128",
+            "resbase",
+            *[v.value for v in ResidualWarmup],
             *[v.value for v in NeuronTreatment],
         ]
     ),

@@ -1122,3 +1122,44 @@ Preflight using the actual recipe on an abstract EP4 mesh gave 1,995,640,832 par
 The early fraction fell, the late fraction rose and the model-wide fraction rose in **every pair**. For the aggregate we sum counts before dividing by the total number of neurons. The low-norm statistic responds strongly to matrix width. Its improvement in early layers alone is poor evidence for a quality gain. The unchanged crossing also leaves the early muted prefix broadly intact. This comparison cannot separate matrix geometry, per-layer compute and learned routing responses. Keep uniform width as the reference.
 
 **Failures and cost.** Both H100 treatment jobs failed on their first attempts with non-finite training loss, seed 3 at step 954 and seed 4 at 1,488. The automatic retries under the original configuration succeeded. Replace the two original step-512 summaries with their retry versions, giving −0.001402 nats/token at step 512 instead of the provisional +0.000711. All reported points refer to completed attempts. We have no diagnosis for the failures. The GB200-only intact difference averaged +0.003338. No GB200 run or H100 control restarted. Successful workers took 25.0–26.0 minutes on GB200 and 31.0–32.2 minutes on H100. Including 1.28 H100-hours on failed attempts, the study used 10.12 GB200-hours and 9.66 H100-hours. No model checkpoints were written. All 40 summaries pass checks on neuron counts, 384 expert bins and 262,144 assignments per layer, zero drops and 162 finite loss vectors of length 128 each.
+
+### 2026-12-22 · Progressive residual warmup
+
+Does warming the lower layers first improve intact validation loss on the 24-layer d512 proxy? If depth order matters, linear shallow-first should beat the simultaneous and reversed schedules. If smooth overlapping activation matters, a staggered sigmoid may outperform the linear reference. A sigmoid with a 0.1 floor tests whether keeping a minimum early contribution helps. The comparison uses the schedule family in [Chen et al., Tables 5–6](https://arxiv.org/pdf/2603.05369#page=6). The two sigmoid variants are new tests here.
+
+Use the same predetermined scalar on the attention output and on the combined routed and shared MLP output, after any convolution and immediately before each addition. The skip connections keep coefficient one. Denote the one-based training update by t and layer number by j = 1,…,24. All coefficients equal one from t = 960. At evaluation every gate equals one, even for the step-512 probe during warmup.
+
+| Variant | Coefficient during training | Mean sum of (1 − coefficient) per layer |
+| --- | --- | ---: |
+| resbase | 1 | 0 |
+| reslin | min(1, t / (40j)) | 249.50 |
+| ressig | sigmoid((t − 20j) / 30) | 250.66 |
+| resfloor | 0.1 + 0.9 × ressig | 225.59 |
+| resequal | min(1, t / 500) | 249.50 |
+| resrev | min(1, t / (40(25 − j))) | 249.50 |
+
+The last column sums the gate deficit over training and averages across the 24 layers. It matches linear, uniform and reverse exactly and the sigmoid within 0.5%. The floor preserves the sigmoid timing. The coefficient determines the forward contribution. A small coefficient need not produce a proportionally small MuonH update. Keep all layers and optimizer updates active for all 5,120 steps. These experiments give no savings from skipping layers.
+
+Keep d512, 24 layers, top-8 of 384, two shared experts, 256 latent and intermediate dimensions, MuonH with five Newton–Schulz iterations, 8 × 4,096 positions per update and the Harrier replay identical to the baseline. Use a fresh control and match seed and hardware within each comparison. The primary outcome is treatment minus fresh control in intact nats/token at 5,120 updates. Average over the fixed 128 Paloma excerpts (64 web and 64 code) within seed, then report each paired difference and mean with an approximate 95% t interval across five seeds. Lower is better. Treat the five contrasts as exploratory. Also compare linear against reverse and uniform, sigmoid against linear, and the floor against the plain sigmoid. Check wall time separately. Secondary diagnostics include the mean isolated routed muting penalty across four nonoverlapping triples in layers 0–11, the first triple alone and the fraction below norm 0.3. Greater reliance on early routing without an intact quality gain is insufficient for adoption.
+
+Use the replay and evaluation roots above. All runs use batch priority, four GPUs per worker, no dropped assignments and no persistent checkpoints. Each run stores 162 masks × 128 per-excerpt losses and statistics at `$RUN_ROOT/<run>/dev/ablation-{512,1536,3072,5120}.json`. Check the first GB200 and H100 seed blocks at 512 updates. Submit each later block only with free allocation headroom.
+
+```bash
+book=logbooks/165-mochi-dead-neurons
+# Run one seed block at a time as capacity permits.
+run_warmup_seed() {
+  seed=$1
+  offset=39600
+  for variant in resbase reslin ressig resfloor resequal resrev; do
+    if [ "$seed" -lt 3 ]; then
+      bash "$book/fast.sh" "mdu-$variant-s$seed-1222" "$seed" 4096 1 host 3 "$variant" 5120 "$((offset+seed))" --submit pooled
+    else
+      bash "$book/fast_h100.sh" "mdh-$variant-s$seed-1222" "$seed" "$variant" 5120 "$((offset+seed))" 4 --submit
+    fi
+    offset=$((offset+10))
+  done
+}
+# Seed order 0 and 3, then 4, 1 and 2.
+# Save each summary locally as <run>-<step>.json in the results directory.
+uv run "$book/interventions.py" results --control resbase
+```

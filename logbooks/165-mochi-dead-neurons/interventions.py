@@ -11,12 +11,13 @@ import numpy as np
 
 SEEDS = range(5)
 ARMS = ("base", "local16", "local3", "local1k", "llal", "shift128")
+RESIDUAL_ARMS = ("resbase", "reslin", "ressig", "resfloor", "resequal", "resrev")
 T975_DF4 = 2.7764451052
 
 
 def run_name(arm: str, seed: int) -> str:
     """Choose one run for a seed, matching the treatment's GPU family."""
-    if arm in ("width128", "width256"):
+    if arm in ("width128", "width256", *RESIDUAL_ARMS):
         prefix = "mdu" if seed < 3 else "mdh"
         return f"{prefix}-{arm}-s{seed}-1222"
     if arm == "replay":
@@ -58,6 +59,11 @@ def measure(folder: Path, arm: str, seed: int, step: int):
         "all_pct": sum(stats["below03"]) * 100 / neurons.sum(),
         "gain0": stats["gain"][0],
     }
+    if arm in RESIDUAL_ARMS:
+        isolated = np.asarray([losses[f"{i}:{i + 3}"] for i in (0, 3, 6, 9)])
+        assert isolated.shape == (4, 128) and np.isfinite(isolated).all()
+        out["iso12"] = (isolated - intact).mean()
+        out["first12"] = sum(stats["below03"][:12]) * 100 / neurons[:12].sum()
     if arm != "local16":
         for branch in ("shared", "both"):
             out[branch] = (np.asarray(losses[branch + "_0"]) - intact).mean()
@@ -71,7 +77,7 @@ def crossing(curve: np.ndarray) -> str:
 
 def compare(folder: Path, step: int, control: str):
     baseline = [measure(folder, control, seed, step)[0] for seed in SEEDS]
-    treatments = ("width128",) if control == "width256" else ARMS[1:]
+    treatments = {"width256": ("width128",), "resbase": RESIDUAL_ARMS[1:]}.get(control, ARMS[1:])
     for arm in (control, *treatments):
         rows, curves = zip(*(measure(folder, arm, seed, step) for seed in SEEDS), strict=True)
         print(arm, "N", crossing(np.mean(curves, axis=0)), "by seed", *map(crossing, curves))
@@ -88,9 +94,9 @@ if __name__ == "__main__":
     parser.add_argument("--step", type=int, default=5120, choices=(512, 1536, 3072, 5120))
     parser.add_argument(
         "--control",
-        choices=("base", "replay", "width256"),
+        choices=("base", "replay", "width256", "resbase"),
         default="base",
-        help="Choose base for original controls, replay for all masks or width256 for the paired width study.",
+        help="Use resbase for residual warmup, width256 for width, replay or base for earlier interventions.",
     )
     args = parser.parse_args()
     compare(args.folder, args.step, args.control)

@@ -80,6 +80,7 @@ from transformers import PretrainedConfig as HfConfig
 _GATED_NORM_RANK = 128
 _ROUTING_RENORM_SUM = 2.5
 _LLAL_MAX_WEIGHT = 0.1
+_RESIDUAL_WARMUP_FULL_STEP = 960
 _REPLAY_VALIDATION_ROWS = 65_536
 # Large-vocab CE via the plain-XLA path (no shared-memory tiling, so v_block can be large).
 # v=4096 is the dominant MFU lever for the 128k vocab; the SMEM-tiled batched_xla kernel caps the
@@ -305,6 +306,45 @@ class NeuronTreatment(StrEnum):
     SPLIT = "split"
 
 
+class ResidualWarmup(StrEnum):
+    """Per-layer residual-write warmup schedules indexed by 1-based step and layer."""
+
+    LINEAR = "reslin"
+    SIGMOID = "ressig"
+    FLOOR = "resfloor"
+    EQUAL = "resequal"
+    REVERSE = "resrev"
+
+
+def residual_warmup_gates(
+    schedule: ResidualWarmup,
+    completed_steps: jax.Array | int,
+    num_layers: int,
+) -> jax.Array:
+    """Return float32 per-layer residual-write gates for 1-based update ``t = completed_steps + 1``."""
+    step_t = jnp.asarray(completed_steps, dtype=jnp.int32) + jnp.int32(1)
+    mesh = get_abstract_mesh()
+    if not mesh.empty:
+        step_t = reshard(step_t, P())
+    t = step_t.astype(jnp.float32)
+    j = jnp.arange(1, num_layers + 1, dtype=jnp.float32)
+    if not mesh.empty:
+        j = reshard(j, P(None))
+    if schedule == ResidualWarmup.LINEAR:
+        gate = jnp.minimum(jnp.float32(1.0), t / (jnp.float32(40.0) * j))
+    elif schedule == ResidualWarmup.REVERSE:
+        gate = jnp.minimum(jnp.float32(1.0), t / (jnp.float32(40.0) * (jnp.float32(num_layers + 1) - j)))
+    elif schedule == ResidualWarmup.EQUAL:
+        gate = jnp.minimum(jnp.float32(1.0), t / jnp.float32(500.0)) * jnp.ones_like(j)
+    elif schedule == ResidualWarmup.SIGMOID:
+        gate = jax.nn.sigmoid((t - jnp.float32(20.0) * j) / jnp.float32(30.0))
+    elif schedule == ResidualWarmup.FLOOR:
+        gate = jnp.float32(0.1) + jnp.float32(0.9) * jax.nn.sigmoid((t - jnp.float32(20.0) * j) / jnp.float32(30.0))
+    else:
+        raise ValueError(f"Unknown residual warmup schedule: {schedule!r}")
+    return jnp.where(step_t >= _RESIDUAL_WARMUP_FULL_STEP, jnp.float32(1.0), gate).astype(jnp.float32)
+
+
 @dataclass(frozen=True)
 class EarlyLayerExperts:
     """Distinct routed-expert count and/or intermediate width for a leading prefix of uniform layers."""
@@ -361,6 +401,7 @@ class GrugModelConfig:
     half_bias_layers: int = 0
     shallow_loss_steps: int = 0
     llal_steps: int = dataclasses.field(default=0, metadata={"fingerprint_omit_value": 0})
+    residual_warmup: ResidualWarmup | None = dataclasses.field(default=None, metadata={"fingerprint_omit_value": None})
     global_every: int = 4
     capacity_factor: float | None = 1.0
     """For ragged all-to-all, None pools all local experts with dropless capacity from the mesh."""
@@ -456,6 +497,8 @@ class GrugModelConfig:
             raise ValueError("llal_steps must be non-negative")
         if self.llal_steps and self.shallow_loss_steps:
             raise ValueError("llal_steps and shallow_loss_steps cannot both be set")
+        if self.residual_warmup is not None and self.residual_warmup not in set(ResidualWarmup):
+            raise ValueError(f"Unsupported residual_warmup: {self.residual_warmup!r}")
         if self.local_warmup_steps < 0:
             raise ValueError("local_warmup_steps must be non-negative")
         if self.local_warmup_layers <= 0:
@@ -1476,6 +1519,7 @@ class Block(eqx.Module):
         global_query_scale: Float[Array, "B S"] | None = None,
         replay: _LayerReplay | None = None,
         layer_index: jax.Array | int = 0,
+        residual_gate: jax.Array | None = None,
     ) -> tuple[Float[Array, "B S D"], dict[str, jax.Array]]:
         # A remat policy acts on named intermediates, and a block argument is not one. This
         # reassignment routes every use below through the name, which lets the policy offload it.
@@ -1490,6 +1534,8 @@ class Block(eqx.Module):
         )
         if self.sconv_attn is not None:
             attn_out = self.sconv_attn(attn_out, sconv_segment_ids)
+        if residual_gate is not None:
+            attn_out = attn_out * residual_gate.astype(attn_out.dtype)
         x = x + attn_out
         mlp_in = self.mlp_gated_norm(self.rms_mlp(x))
         token_valid = token_validity_from_attention_mask(mask, batch_size=x.shape[0], sequence_length=x.shape[1])
@@ -1506,6 +1552,8 @@ class Block(eqx.Module):
                 mlp_out = mlp_out + contribution
         if self.sconv_mlp is not None:
             mlp_out = self.sconv_mlp(mlp_out, sconv_segment_ids)
+        if residual_gate is not None:
+            mlp_out = mlp_out * residual_gate.astype(mlp_out.dtype)
         x = x + mlp_out
         return x, router_stats
 
@@ -1718,11 +1766,17 @@ class Transformer(eqx.Module):
                 completed_steps < cfg.local_warmup_steps, reshard(local, bounds_spec), short_lower_bounds
             )
 
+        residual_gates = (
+            residual_warmup_gates(cfg.residual_warmup, completed_steps, cfg.num_layers)
+            if cfg.residual_warmup is not None and completed_steps is not None
+            else None
+        )
+
         def _scan_layers(
             carry_hidden: Float[Array, "B S D"],
-            scan_inputs: tuple[Block, jax.Array, jax.Array | None, jax.Array],
+            scan_inputs: tuple[Block, jax.Array, jax.Array | None, jax.Array, jax.Array | None],
         ) -> tuple[Float[Array, "B S D"], dict[str, jax.Array]]:
-            layer, layer_use_long_mask, experts, index = scan_inputs
+            layer, layer_use_long_mask, experts, index, residual_gate = scan_inputs
             use_long = jnp.asarray(layer_use_long_mask, dtype=jnp.bool_)
             lower_bounds = jnp.where(use_long, long_lower_bounds, short_lower_bounds)
             if warm_bounds is not None:
@@ -1736,6 +1790,7 @@ class Transformer(eqx.Module):
                 global_query_scale,
                 _LayerReplay(experts, captured) if experts is not None and captured is not None else None,
                 index,
+                residual_gate,
             )
 
         if self.early_blocks is not None:
@@ -1743,10 +1798,12 @@ class Transformer(eqx.Module):
             e_early = self.early_blocks.stacked.mlp.cfg.num_experts
             early_experts = None if layer_experts is None else layer_experts[:n_early]
             late_experts = None if layer_experts is None else layer_experts[n_early:]
+            early_gates = None if residual_gates is None else residual_gates[:n_early]
+            late_gates = None if residual_gates is None else residual_gates[n_early:]
             hidden, early_stacked_stats = jax.lax.scan(
                 _scan_layers,
                 hidden,
-                xs=(self.early_blocks.stacked, mask_schedule[:n_early], early_experts, jnp.arange(n_early)),
+                xs=(self.early_blocks.stacked, mask_schedule[:n_early], early_experts, jnp.arange(n_early), early_gates),
             )
             hidden, late_stacked_stats = jax.lax.scan(
                 _scan_layers,
@@ -1756,6 +1813,7 @@ class Transformer(eqx.Module):
                     mask_schedule[n_early:],
                     late_experts,
                     jnp.arange(n_early, cfg.num_layers),
+                    late_gates,
                 ),
             )
             early_reduced = reduce_moe_routing_stats(
@@ -1820,24 +1878,36 @@ class Transformer(eqx.Module):
 
                 def _scan_layers_with_llal(
                     carry: tuple[Float[Array, "B S D"], Float[Array, "B S D"]],
-                    scan_inputs: tuple[Block, jax.Array, jax.Array | None, jax.Array],
+                    scan_inputs: tuple[Block, jax.Array, jax.Array | None, jax.Array, jax.Array | None],
                 ) -> tuple[tuple[Float[Array, "B S D"], Float[Array, "B S D"]], dict[str, jax.Array]]:
                     carry_hidden, first_block_hidden = carry
                     next_hidden, router_stats = _scan_layers(carry_hidden, scan_inputs)
-                    _, _, _, index = scan_inputs
+                    _, _, _, index, _ = scan_inputs
                     first_block_hidden = jnp.where(index == 0, next_hidden, first_block_hidden)
                     return (next_hidden, first_block_hidden), router_stats
 
                 (hidden, llal_hidden), stacked_router_stats = jax.lax.scan(
                     _scan_layers_with_llal,
                     (hidden, jnp.zeros_like(hidden)),
-                    xs=(self.stacked_blocks.stacked, mask_schedule, layer_experts, jnp.arange(cfg.num_layers)),
+                    xs=(
+                        self.stacked_blocks.stacked,
+                        mask_schedule,
+                        layer_experts,
+                        jnp.arange(cfg.num_layers),
+                        residual_gates,
+                    ),
                 )
             else:
                 hidden, stacked_router_stats = jax.lax.scan(
                     _scan_layers,
                     hidden,
-                    xs=(self.stacked_blocks.stacked, mask_schedule, layer_experts, jnp.arange(cfg.num_layers)),
+                    xs=(
+                        self.stacked_blocks.stacked,
+                        mask_schedule,
+                        layer_experts,
+                        jnp.arange(cfg.num_layers),
+                        residual_gates,
+                    ),
                 )
             # One cross-device reduction for the whole stack of layers, instead of one inside every
             # scan iteration. See `moe_routing_stats_local`.
@@ -2184,9 +2254,11 @@ __all__ = [
     "MoEMLP",
     "MoeActivation",
     "RMSNorm",
+    "ResidualWarmup",
     "ShortConv",
     "Transformer",
     "debug_mesh_and_token_pspec",
     "grugmoe_inference_state_dict",
+    "residual_warmup_gates",
     "validate_replay_experts",
 ]

@@ -1566,3 +1566,305 @@ def test_width128_ep4_muonh_step_lowering_and_proxy_evaluate(tmp_path, monkeypat
     for key in ("0:0", "0:2", "0:6", "1:4", "shared_0", "both_0", "shared_prefix_6", "both_prefix_6"):
         assert key in payload["losses"] and len(payload["losses"][key]) == 16
         assert np.all(np.isfinite(payload["losses"][key]))
+
+
+def test_residual_warmup_schedule_boundaries_values_withheld_mass_and_fingerprint():
+    base_cfg = _tiny_config()
+    base_json = canonical_json(base_cfg)
+    assert "residual_warmup" not in base_json
+    arm_jsons = {canonical_json(dataclasses.replace(base_cfg, residual_warmup=arm)) for arm in model.ResidualWarmup}
+    assert len(arm_jsons) == len(model.ResidualWarmup) and base_json not in arm_jsons
+
+    num_layers = 24
+    j = np.arange(1, num_layers + 1, dtype=np.float32)
+
+    # Check exact values at t=1 (completed_steps=0) and key intermediate boundaries.
+    for arm, step, expected in [
+        (model.ResidualWarmup.LINEAR, 0, np.minimum(1.0, 1.0 / (40.0 * j))),
+        (model.ResidualWarmup.REVERSE, 0, np.minimum(1.0, 1.0 / (40.0 * (25.0 - j)))),
+        (model.ResidualWarmup.EQUAL, 0, np.full(num_layers, 1.0 / 500.0, dtype=np.float32)),
+        (model.ResidualWarmup.SIGMOID, 0, 1.0 / (1.0 + np.exp(-(1.0 - 20.0 * j) / 30.0))),
+        (model.ResidualWarmup.FLOOR, 0, 0.1 + 0.9 / (1.0 + np.exp(-(1.0 - 20.0 * j) / 30.0))),
+        (model.ResidualWarmup.LINEAR, 39, np.minimum(1.0, 40.0 / (40.0 * j))),
+        (model.ResidualWarmup.EQUAL, 498, np.full(num_layers, 499.0 / 500.0, dtype=np.float32)),
+        (model.ResidualWarmup.EQUAL, 499, np.ones(num_layers, dtype=np.float32)),
+        (model.ResidualWarmup.LINEAR, 958, np.minimum(1.0, 959.0 / (40.0 * j))),
+        (model.ResidualWarmup.REVERSE, 958, np.minimum(1.0, 959.0 / (40.0 * (25.0 - j)))),
+    ]:
+        gates = model.residual_warmup_gates(arm, step, num_layers)
+        assert gates.dtype == jnp.float32 and gates.shape == (num_layers,)
+        np.testing.assert_allclose(np.asarray(gates), expected.astype(np.float32), rtol=1e-6, atol=1e-6)
+
+    # Layer-order reversal and sigmoid midpoint invariants.
+    for step in (0, 239, 479, 958):
+        lin = np.asarray(model.residual_warmup_gates(model.ResidualWarmup.LINEAR, step, num_layers))
+        rev = np.asarray(model.residual_warmup_gates(model.ResidualWarmup.REVERSE, step, num_layers))
+        np.testing.assert_array_equal(rev, lin[::-1])
+    sig_mid = np.asarray(model.residual_warmup_gates(model.ResidualWarmup.SIGMOID, 479, num_layers))
+    flr_mid = np.asarray(model.residual_warmup_gates(model.ResidualWarmup.FLOOR, 479, num_layers))
+    np.testing.assert_allclose(sig_mid[23], 0.5, rtol=0, atol=1e-6)
+    np.testing.assert_allclose(flr_mid[23], 0.55, rtol=0, atol=1e-6)
+    assert float(model.residual_warmup_gates(model.ResidualWarmup.SIGMOID, 958, num_layers)[23]) < 1.0
+    assert float(model.residual_warmup_gates(model.ResidualWarmup.FLOOR, 958, num_layers)[23]) < 1.0
+
+    # Exact 1.0 from t >= 960 (completed_steps >= 959) in every schedule.
+    for arm in model.ResidualWarmup:
+        for step in (959, 960, 5120):
+            gates = model.residual_warmup_gates(arm, step, num_layers)
+            assert gates.dtype == jnp.float32
+            np.testing.assert_array_equal(np.asarray(gates), np.ones(num_layers, dtype=np.float32))
+
+    # Aggregate withheld contribution over t=1..960 matches across linear/reverse/uniform, with sigmoid close.
+    steps = jnp.arange(960, dtype=jnp.int32)
+    withheld = {
+        arm: float(jnp.sum(1.0 - jax.vmap(lambda s, a=arm: model.residual_warmup_gates(a, s, num_layers))(steps)))
+        for arm in model.ResidualWarmup
+    }
+    for arm in (model.ResidualWarmup.LINEAR, model.ResidualWarmup.REVERSE, model.ResidualWarmup.EQUAL):
+        np.testing.assert_allclose(withheld[arm], 5988.0, rtol=1e-5, atol=1e-3)
+    assert abs(withheld[model.ResidualWarmup.SIGMOID] - withheld[model.ResidualWarmup.LINEAR]) / 5988.0 < 0.02
+    np.testing.assert_allclose(
+        withheld[model.ResidualWarmup.FLOOR], 0.9 * withheld[model.ResidualWarmup.SIGMOID], rtol=1e-5, atol=1e-3
+    )
+
+
+def test_residual_warmup_branch_placement_dtype_eval_and_replay():
+    base_cfg = dataclasses.replace(
+        _tiny_config(),
+        num_layers=3,
+        num_shared_experts=2,
+        latent_dim=16,
+        sconv=True,
+        proxy_activations=True,
+    )
+    tokens = jax.random.randint(jax.random.key(3), (2, 8), 0, base_cfg.vocab_size)
+    segment_ids = jnp.array([[0, 0, 0, 1, 1, 1, 1, -1], [0, 0, 0, 0, 1, 1, -1, -1]], dtype=jnp.int32)
+    mask = AttentionMask(is_causal=True, segment_ids=(segment_ids, segment_ids))
+    weights = jnp.array([[1, 1, 0, 1, 1, 1, 0, 0], [1, 1, 1, 0, 1, 0, 0, 0]], dtype=jnp.float32)
+    replay_experts = jnp.broadcast_to(
+        jnp.array([1, 3], dtype=jnp.int32), (*tokens.shape, base_cfg.num_layers, base_cfg.num_experts_per_token)
+    )
+
+    bf16_mp = jmp.get_policy("params=bfloat16,compute=bfloat16,output=bfloat16")
+    with jax.set_mesh(_one_device_mesh()):
+        base_net = model.Transformer.init(base_cfg, key=jax.random.key(0))
+        # Give SConv non-identity causal taps so branch-output ordering is genuinely exercised.
+        sconv_w = jnp.broadcast_to(jnp.array([0.7, 0.2, 0.1, 0.0], dtype=jnp.float32)[None, :, None], (3, 4, 32))
+        base_net = eqx.tree_at(
+            lambda m: (m.stacked_blocks.stacked.sconv_attn.weight, m.stacked_blocks.stacked.sconv_mlp.weight),
+            base_net,
+            (
+                reshard(sconv_w, jax.typeof(base_net.stacked_blocks.stacked.sconv_attn.weight).sharding.spec),
+                reshard(sconv_w, jax.typeof(base_net.stacked_blocks.stacked.sconv_mlp.weight).sharding.spec),
+            ),
+        )
+
+        # Zero residual gate preserves exact identity while still computing unscaled routed_rms.
+        block0 = base_net.stacked_blocks.get_layer(0)
+        h_in = base_net.embed_gated_norm(base_net.embed_norm(base_net.token_embed[tokens]))
+        block0_mask = AttentionMask(
+            is_causal=True, sliding_window=base_cfg.sliding_window, segment_ids=(segment_ids, segment_ids)
+        )
+        h_zero, stats_zero = block0(h_in, block0_mask, residual_gate=jnp.float32(0.0))
+        np.testing.assert_array_equal(np.asarray(h_zero), np.asarray(h_in))
+        assert float(stats_zero["routed_rms"]) > 0.0
+
+        # Independent forward reference verifies gate placement after sconv & shared, plus bf16 dtype preservation.
+        lin_cfg = dataclasses.replace(base_cfg, residual_warmup=model.ResidualWarmup.LINEAR)
+        lin_net = dataclasses.replace(base_net, config=lin_cfg)
+        actual_hidden, actual_metrics = lin_net(tokens, mask=mask, completed_steps=jnp.array(0, dtype=jnp.int32))
+        assert actual_hidden.dtype == jnp.float32
+
+        gates = model.residual_warmup_gates(model.ResidualWarmup.LINEAR, 0, base_cfg.num_layers)
+        long_flags = [False, True, True]
+        h_ref = lin_net.embed_gated_norm(lin_net.embed_norm(lin_net.token_embed[tokens]))
+        ref_routed_rms = []
+        for idx in range(base_cfg.num_layers):
+            blk = lin_net.stacked_blocks.get_layer(idx)
+            is_global = long_flags[idx]
+            layer_mask = AttentionMask(
+                is_causal=True,
+                sliding_window=None if is_global else base_cfg.sliding_window,
+                segment_ids=(segment_ids, segment_ids),
+            )
+            g = gates[idx].astype(h_ref.dtype)
+            attn_out = blk.attn(
+                blk.attn_gated_norm(blk.rms_attn(h_ref)), layer_mask, disable_rope=is_global, is_global=is_global
+            )
+            attn_out = blk.sconv_attn(attn_out, segment_ids)
+            h_ref = h_ref + attn_out * g
+            mlp_in = blk.mlp_gated_norm(blk.rms_mlp(h_ref))
+            valid = segment_ids >= 0
+            mlp_out, rstats = blk.mlp(mlp_in, valid)
+            ref_routed_rms.append(rstats["routed_rms"])
+            for shared in blk.shared:
+                mlp_out = mlp_out + shared(mlp_in)
+            mlp_out = blk.sconv_mlp(mlp_out, segment_ids)
+            h_ref = h_ref + mlp_out * g
+        h_ref = lin_net.final_gated_norm(lin_net.final_norm(h_ref))
+        np.testing.assert_allclose(np.asarray(actual_hidden), np.asarray(h_ref), rtol=1e-5, atol=1e-5)
+        np.testing.assert_allclose(
+            np.asarray(actual_metrics["routed_rms"]), np.asarray(jnp.stack(ref_routed_rms)), rtol=1e-5, atol=1e-5
+        )
+
+        # Casting float32 gates to branch dtype at multiply preserves bfloat16 activations end-to-end.
+        lin_bf16 = bf16_mp.cast_to_compute(lin_net)
+        bf16_hidden, _ = lin_bf16(tokens, mask=mask, completed_steps=jnp.array(0, dtype=jnp.int32))
+        assert bf16_hidden.dtype == jnp.bfloat16
+        np.testing.assert_allclose(np.asarray(bf16_hidden, np.float32), np.asarray(h_ref), rtol=2e-2, atol=2e-2)
+
+        # Eval (completed_steps=None), logits, _proxy_score, and route replay are bitwise unaffected.
+        base_eval_h, _ = base_net(tokens, mask=mask)
+        base_eval_loss = base_net.next_token_loss(tokens, weights, mask=mask)
+        base_logits = base_net.logits(tokens, mask=mask)
+        base_replay_h, _ = base_net(tokens, mask=mask, replay_experts=replay_experts)
+        base_step0_h, _ = base_net(tokens, mask=mask, completed_steps=jnp.array(0, dtype=jnp.int32))
+        np.testing.assert_array_equal(np.asarray(base_step0_h), np.asarray(base_eval_h))
+
+        intact = jnp.ones((base_cfg.num_layers,), dtype=jnp.bool_)
+        base_probe = _proxy_score(base_net, tokens, intact, intact)
+
+        for arm in model.ResidualWarmup:
+            arm_net = dataclasses.replace(base_net, config=dataclasses.replace(base_cfg, residual_warmup=arm))
+            arm_eval_h, _ = arm_net(tokens, mask=mask)
+            arm_replay_h, _ = arm_net(tokens, mask=mask, replay_experts=replay_experts)
+            np.testing.assert_array_equal(np.asarray(arm_eval_h), np.asarray(base_eval_h))
+            np.testing.assert_array_equal(np.asarray(arm_net.logits(tokens, mask=mask)), np.asarray(base_logits))
+            np.testing.assert_array_equal(np.asarray(arm_replay_h), np.asarray(base_replay_h))
+            np.testing.assert_array_equal(
+                np.asarray(_proxy_score(arm_net, tokens, intact, intact)), np.asarray(base_probe)
+            )
+            # Active at step 0 (t=1), exact full strength at step 959 (t=960).
+            step0_loss = arm_net.next_token_loss(
+                tokens, weights, mask=mask, completed_steps=jnp.array(0, dtype=jnp.int32)
+            )
+            step959_loss = arm_net.next_token_loss(
+                tokens, weights, mask=mask, completed_steps=jnp.array(959, dtype=jnp.int32)
+            )
+            assert abs(float(step0_loss) - float(base_eval_loss)) > 1e-4
+            np.testing.assert_allclose(float(step959_loss), float(base_eval_loss), rtol=1e-6, atol=1e-6)
+
+
+@pytest.mark.multidevice
+@pytest.mark.timeout(120)
+def test_residual_warmup_ep4_train_step_with_masks_and_pinned_lowering():
+    base_cfg = dataclasses.replace(
+        _tiny_config(),
+        num_layers=4,
+        intermediate_dim=16,
+        shared_expert_intermediate_dim=16,
+        num_shared_experts=2,
+        latent_dim=16,
+        num_experts=8,
+        qb_estimator=model.QbEstimator.HIST,
+        qb_hist_bins=64,
+        capacity_factor=None,
+        sconv=True,
+        moe_implementation="ring_gather_combine",
+        report_capacity_overflow=True,
+        proxy_activations=True,
+    )
+    lin_cfg = dataclasses.replace(base_cfg, residual_warmup=model.ResidualWarmup.LINEAR)
+    sig_cfg = dataclasses.replace(base_cfg, residual_warmup=model.ResidualWarmup.SIGMOID)
+
+    tokens = jax.random.randint(jax.random.key(17), (4, 8), 0, base_cfg.vocab_size)
+    segment_ids = jnp.array(
+        [
+            [0, 0, 0, 1, 1, 1, 1, -1],
+            [0, 0, 0, 0, 1, 1, -1, -1],
+            [0, 0, 1, 1, 1, 1, 1, 1],
+            [0, 0, 0, 0, 0, 1, 1, -1],
+        ],
+        dtype=jnp.int32,
+    )
+    loss_weight = jnp.where(segment_ids >= 0, 1.0, 0.0).astype(jnp.float32).at[:, -1].set(0.0)
+    opt = GrugMoeMuonHConfig(learning_rate=0.05, adam_lr=1e-2, warmup=0, backend_steps=5, use_syrk=False).build(100)
+
+    with use_test_devices(4):
+        if len(jax.devices()) != 4:
+            pytest.skip("requires 4 logical devices")
+        mesh = compact_grug_mesh(replica_axis_size=1, expert_axis_size=4, context_axis_size=1)
+        token_sharding = NamedSharding(mesh, P(("replica_dcn", "data", "expert"), None))
+        with jax.set_mesh(mesh):
+            sharded_seg = jax.device_put(segment_ids, token_sharding)
+            batch = GrugLmExample(
+                tokens=jax.device_put(tokens, token_sharding),
+                loss_weight=jax.device_put(loss_weight, token_sharding),
+                attn_mask=AttentionMask(is_causal=True, segment_ids=(sharded_seg, sharded_seg)),
+            )
+            step = _make_train_step(opt, _FP32, z_loss_weight=1e-4, ema_beta=None, proxy_metrics=True)
+
+            # Step 0 (t=1): warmup changes loss & parameter updates without drops or optimizer/router breakage.
+            base_s0 = initial_state(base_cfg, optimizer=opt, mp=_FP32, key=jax.random.key(0), ema_beta=None)
+            lin_s0 = initial_state(lin_cfg, optimizer=opt, mp=_FP32, key=jax.random.key(0), ema_beta=None)
+            base_s1, base_m1, _ = step(base_s0, batch)
+            lin_s1, lin_m1, _ = step(lin_s0, batch)
+            assert np.isfinite(float(lin_m1["train/loss"]))
+            assert abs(float(lin_m1["train/loss"]) - float(base_m1["train/loss"])) > 1e-4
+            assert int(np.asarray(lin_m1[MOE_DROPPED_ASSIGNMENTS_METRIC]).sum()) == 0
+            assert (
+                np.linalg.norm(
+                    np.asarray(lin_s1.params.stacked_blocks.stacked.attn.w_o)
+                    - np.asarray(base_s1.params.stacked_blocks.stacked.attn.w_o)
+                )
+                > 1e-4
+            )
+            np.testing.assert_allclose(
+                np.asarray(lin_s1.params.stacked_blocks.stacked.mlp.router_bias).mean(axis=-1), 0.0, atol=1e-5
+            )
+
+            # Step 959 (t=960): exact 1.0 gate matches base across both linear and sigmoid schedules.
+            base_959_in = dataclasses.replace(
+                initial_state(base_cfg, optimizer=opt, mp=_FP32, key=jax.random.key(0), ema_beta=None),
+                step=jax.device_put(jnp.array(959, dtype=jnp.int32), NamedSharding(mesh, P())),
+            )
+            sig_959_in = dataclasses.replace(
+                initial_state(sig_cfg, optimizer=opt, mp=_FP32, key=jax.random.key(0), ema_beta=None),
+                step=jax.device_put(jnp.array(959, dtype=jnp.int32), NamedSharding(mesh, P())),
+            )
+            base_960, base_m960, _ = step(base_959_in, batch)
+            sig_960, sig_m960, _ = step(sig_959_in, batch)
+            np.testing.assert_allclose(
+                float(sig_m960["train/loss"]), float(base_m960["train/loss"]), rtol=1e-6, atol=1e-6
+            )
+            np.testing.assert_array_equal(
+                np.asarray(sig_m960["train/router/routing_counts_per_layer"]),
+                np.asarray(base_m960["train/router/routing_counts_per_layer"]),
+            )
+            _assert_trees_close(sig_960.params, base_960.params)
+
+            # Lower FP32_PINNED_HOST + bf16 + offload_carry for both pooled (GB200) and ring (H100).
+            bf16_mp = jmp.get_policy("params=bfloat16,compute=bfloat16,output=bfloat16")
+            abstract_seg = jax.ShapeDtypeStruct((4, 8), jnp.int32, sharding=token_sharding)
+            abstract_batch = GrugLmExample(
+                tokens=jax.ShapeDtypeStruct((4, 8), jnp.int32, sharding=token_sharding),
+                loss_weight=jax.ShapeDtypeStruct((4, 8), jnp.float32, sharding=token_sharding),
+                attn_mask=AttentionMask(is_causal=True, segment_ids=(abstract_seg, abstract_seg)),
+            )
+            for moe_impl in ("ragged_all_to_all", "ring_gather_combine"):
+                impl_cfg = dataclasses.replace(
+                    lin_cfg, moe_implementation=moe_impl, remat_mode=model.OFFLOAD_CARRY_REMAT_MODE
+                )
+                pinned_state = jax.eval_shape(
+                    lambda key, c=impl_cfg: initial_state(
+                        c,
+                        optimizer=opt,
+                        mp=bf16_mp,
+                        key=key,
+                        ema_beta=None,
+                        master_param_mode=MasterParamMode.FP32_PINNED_HOST,
+                    ),
+                    jax.random.key(0),
+                )
+                pinned_step = _make_train_step(
+                    opt,
+                    bf16_mp,
+                    z_loss_weight=1e-4,
+                    ema_beta=None,
+                    master_param_mode=MasterParamMode.FP32_PINNED_HOST,
+                    proxy_metrics=True,
+                )
+                updated, lowered_metrics, _ = pinned_step.lower(pinned_state, abstract_batch).out_info
+                assert updated.params.stacked_blocks.stacked.attn.w_o.dtype == jnp.bfloat16
+                assert updated.master_params.stacked_blocks.stacked.attn.w_o.dtype == jnp.float32
+                assert lowered_metrics["mdp/routed_rms"].shape == (4,)
