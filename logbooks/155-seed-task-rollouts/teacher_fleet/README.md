@@ -105,3 +105,16 @@ uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 2 --memory 8
   python -c "$(cat $WATCH)" --timeout-minutes 90 /serve/teacher-deepseek
 uv run iris --cluster=marin job wait <the root the command prints>
 ```
+
+## Throughput sample
+
+`sample_throughput.py` reads the vLLM counters twice, a fixed window apart, and reports aggregate output
+and prompt tokens per second, tokens per second per node (pass `--nodes endpoint=N`), requests completed
+and live concurrency plus KV-cache occupancy. Run it in-region while real traffic is flowing:
+
+```bash
+SAMPLE=logbooks/155-seed-task-rollouts/teacher_fleet/sample_throughput.py
+uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 2 --memory 8g --disk 5g \
+  --enable-extra-resources --secret-behavior isolate -- \
+  python -c "$(cat $SAMPLE)" --seconds 120 --nodes /serve/teacher-ergo=2 /serve/teacher-ergo
+```
