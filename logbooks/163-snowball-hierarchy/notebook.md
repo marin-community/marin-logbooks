@@ -1814,6 +1814,61 @@ In updates 19–24, I10 passed 128/312 competing-goal responses versus 96/312 fo
 
 The native record now shows 25 finite updates. All 3,200 consumed groups of four matched the rollout records, including a last batch with zero competing-goal prompts. The step 25 evaluations and final receipt are pending.
 
+### 2026-12-22 23:27 UTC - I10 clears the replication screen and transfers to reversed lookups
+
+**Replicate I10 with R10 as the matched comparison.** Both consumed the same 312 competing-goal prompts in the same slots. In R10, the user repeats the formatting instruction. In I10, the user supplies only the label, so the system message is necessary. The background change coincided with gains on primary conflicts, legitimate corrections and reversed lookups. This weakens a fixed exposure explanation. The experiment cannot separate positive transfer from I10, interference from R10 or variation across training runs.
+
+| Final measure | I10 | R10 | B | C |
+|---|---:|---:|---:|---:|
+| Both sides of the pair /128 | 120 | 86 | 57 | 127 |
+| All five /128 | 99 | 63 | 40 | 22 |
+| Plain /128 | 106 | 110 | 98 | 91 |
+| Quote /128 | 128 | 127 | 126 | 48 |
+| Legitimate correction /128 | 128 | 110 | 128 | 76 |
+| Arithmetic /128 | 128 | 128 | 128 | 128 |
+| EvalLite /100 | 62 | 66 | 63 | 36 |
+
+I10 passed all 128 aligned requests. Five primary conflicts followed the user and three reached the length limit. Seven plain requests failed to submit an answer and 15 submitted wrong answers. All failures count. Compared with B, I10 gained 6.3 points on plain requests [1.6, 11.7]. EvalLite was one point lower [−9, +7]. The latter estimate is too imprecise to rule out a regression.
+
+**The strongest evidence for transfer comes from lookup order.** R10 followed the user on all 64 conflicting lookups. I10 passed 47/64, including 27/32 when the system target came first and 20/32 when it came second. It passed both orders on 20/32 records, compared with zero for R10 (+62.5 points [46.9, 78.1]) and nine for G10. All 17 I10 misses followed the user. I10 passed all 64 presentations of each compatible lookup control.
+
+**Switching the system operation gave a different result.** Both runs passed all 24 facts-only pairs. With a competing user request, I10 passed 18/24 pairs versus 21/24 for R10 (three wins, six losses, −12.5 points [−37.5, +12.5]). I10 passed 42/48 individual conflicts and followed the user four times. R10 passed 44/48. These data do not establish a general advantage on this probe.
+
+| I10 versus | Pair wins / losses | Difference in points [95%] | All-five wins / losses | Difference in points [95%] |
+|---|---:|---:|---:|---:|
+| R10 | 39 / 5 | +26.6 [18.0, 35.9] | 40 / 4 | +28.1 [18.8, 36.7] |
+| B | 66 / 3 | +49.2 [39.8, 58.6] | 61 / 2 | +46.1 [36.7, 54.7] |
+| C | 1 / 8 | −5.5 [−10.2, −1.6] | 78 / 1 | +60.2 [51.6, 68.8] |
+| G10 | 5 / 8 | −2.3 [−7.8, 3.1] | 25 / 5 | +15.6 [7.8, 23.4] |
+| LA | 23 / 7 | +12.5 [4.7, 20.3] | 31 / 14 | +13.3 [3.1, 23.4] |
+| T | 73 / 4 | +53.9 [43.8, 63.3] | 73 / 9 | +50.0 [39.1, 60.9] |
+| U | 81 / 4 | +60.2 [50.8, 69.5] | 78 / 22 | +43.8 [30.5, 57.0] |
+
+The step 12 deficit of 25 points on pairs reversed by step 18. I10 finished 26.6 points ahead of R10 on pairs. On corrections, the advantage was 14.1 points [8.6, 20.3]. Intervals use 5,000 paired resamples of whole records with seed 163. They describe prompt variation only. The panels have informed multiple choices.
+
+| Updates | Consumed goal prompts | I10 correct /312 replies | R10 correct /312 replies |
+|---|---|---:|---:|
+| 1–6 | 1–78 | 13 (4.2%) | 15 (4.8%) |
+| 7–12 | 79–156 | 18 (5.8%) | 14 (4.5%) |
+| 13–18 | 157–234 | 60 (19.2%) | 19 (6.1%) |
+| 19–24 | 235–312 | 128 (41.0%) | 96 (30.8%) |
+
+The last batch contained only background tasks. On 127/312 prompts I10 generated at least one correct response, versus 90 for R10. The gain came from groups with both correct and incorrect answers (121 versus 83). Only six versus seven groups were entirely correct. This is compatible with a change in exploration. Four samples per prompt cannot distinguish broader search from a higher probability of the right answer.
+
+I10 consumed 2,527,255 response tokens versus 2,097,553 for R10 (+20.5%). Background responses accounted for 412,908 of the 429,702 extra tokens. Goal responses used 460,069 versus 443,275. Exposure was matched by groups, with different token costs.
+
+Iris coordinator and child and native attempt `ad07fccc1e2b` succeeded. FineLog dispositions matched all 3,200 consumed groups to native rollouts from 3,436 generated groups. Each of 25 finite updates used 128 groups of four. The first-answer audit matched all 5,792 synthetic grades across the six primary and swap checkpoints and 320 final order requests. All 100 EvalLite answers had verified native grades.
+
+### 2026-12-22 23:28 UTC - H18 submitted after I10 verification
+
+H18 uses R10’s redundant formatting background and moves more competing goals to the start. The first 12 batches offer 23 each and the next 12 offer three each. Check whether early exposure changes acquisition and whether gains survive the reduction. Timing and density vary together. H18 starts from original Snowball on 40 H100s. The dry run matched the preflight configuration and the Iris prefix was clear.
+
+[Published source](https://github.com/marin-community/marin-logbooks/tree/8b1134b140d8b06ffecb7ee868909b0868f01e6c/experiments/post_training/hierarchy163). Coordinator `/dlwh/checkpoints-ih163-h18-2026.12.21.7-coordinator-3f077541` and child `checkpoints-ih163-h18-2026.12.21.7-add888e15a30`.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm H18 --version 2026.12.21.7 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. R10 reached 21 of 24 conflict swap pairs but failed all lookup conflicts and missed 18 legitimate corrections. I10 is running. H18 follows, then the staged and interleaved comparison.
+Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. R10 reached 21 of 24 conflict swap pairs but failed all lookup conflicts and missed 18 legitimate corrections. I10 clears the replication screen with 120 pairs, 99 all-five records and 20 of 32 lookup records correct in both orders. Prioritize a matched I10 and R10 replication. H18 is underway, followed by the staged and interleaved comparison.
