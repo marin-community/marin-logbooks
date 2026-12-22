@@ -376,16 +376,19 @@ def apply(args: argparse.Namespace) -> None:
         assignments_path_local = tmp_path / "assignments.parquet"
         with fs_out.open(assignments_path, "rb") as source, assignments_path_local.open("wb") as sink:
             parquet = pq.ParquetFile(source)
-            writer = pq.ParquetWriter(sink, parquet.schema_arrow, compression="zstd")
+            writer: pq.ParquetWriter | None = None
             rows = 0
             try:
                 for group in range(parquet.num_row_groups):
                     table = parquet.read_row_group(group)
                     patched = patch_table(table, by_source, ASSIGNMENT_LICENSE_COLUMNS)
+                    if writer is None:
+                        writer = pq.ParquetWriter(sink, patched.schema, compression="zstd")
                     writer.write_table(patched)
                     rows += patched.num_rows
             finally:
-                writer.close()
+                if writer is not None:
+                    writer.close()
         log.info("Patched %d assignment rows", rows)
         if rows == 0:
             raise ValueError("Assignments rewrite produced no rows")
