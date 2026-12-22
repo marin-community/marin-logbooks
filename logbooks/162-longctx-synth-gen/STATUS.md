@@ -28,7 +28,7 @@ coordinator before launch): `s3://marin-us-east-02a/marin/experiments/lcsynth/co
 Realized parity is **1.0002** of the plan (30.3065B against 30.3011B planned). By family: 12.199B
 instance_recall, 4.583B aggregation, 4.343B doc_qa, 4.585B state_tracking, 4.595B
 structure_queries — the §5.3 weights at 0.40/0.15/0.15/0.15/0.15 with the floor rounding of
-sample counts. Realized mean length per band: 32.85k, 65.66k, 131.00k, 261.94k. **0 decontamination
+sample counts. Realized mean length per band: 32.85k, 65.56k, 131.00k, 261.91k. **0 decontamination
 hits in 30.3B tokens.**
 
 Canonical outputs, written by `/benfeuer/lcsynth-c-aggregate2`:
