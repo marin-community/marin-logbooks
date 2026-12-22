@@ -163,6 +163,44 @@ status: active
 - The lce-mix-natural lane was told the output path, the frozen decon prefix, the untested family
   weights, and the AA-LCR document-indexing correction.
 
+
+### 2026-12-22 ~11:50 UTC — component C production build: 30.3B tokens
+
+- Question: does the generator scale from the 534M-token smoke to the 30B component at the chosen
+  weights, with length control, decontamination and token parity intact?
+- Plan (MIX-PROPOSAL §3 band tokens, §5.3 weights 0.40/0.15/0.15/0.15/0.15, 1% headroom):
+  5.05 / 9.09 / 10.10 / 6.06B across 32k / 64k / 128k / 256k; 957 chunks; one job per band.
+- Code added on the PR branch: a component plan from weights times band budgets, chunks that write
+  a stats sidecar as their commit marker and resume, per-cell manifests, and an `aggregate` run
+  manifest computed from the written columns. `--git-sha` is passed explicitly because an Iris
+  workspace has no git metadata. 256k `doc_qa` reads `dolma3_longmino_marin/256k-512k` and `512k-1M`
+  through the Levanter cache reader; shorter bands keep `institutional_books`.
+- Incident: the first launch failed in all four bands on a production-only `doc_qa` bug. The excerpt
+  count was derived from `excerpts[0].tokens`; the 40M-token pool mixes long and short excerpts, so
+  documents could come out far below target and every attempt missed the ±7% band. Fixed with
+  `NaturalPool.fill`, which draws to the token budget, plus a regression test using one long excerpt
+  among short ones (commit `74cfc06acd3`). The failure also exercised resume: the resubmitted jobs
+  reused 91–101 finished chunks each and regenerated only `doc_qa` and unstarted cells.
+- Result (generator commit `74cfc06acd3`, aggregate job `/benfeuer/lcsynth-c-aggregate2`):
+  393,001 samples, **30,306,491,078 tokens**, planned 30,301,093,888 (parity 1.0002). By band:
+  5.0625B at 32k (p50 32,685–33,598), 9.0941B at 64k, 10.0948B at 128k, 6.0551B at 256k. By family:
+  12.199B instance_recall, 4.583B aggregation, 4.343B doc_qa, 4.585B state_tracking, 4.595B
+  structure_queries. Answer p50 is 1–5 tokens except instance_recall (145), whose answer is a quoted
+  span plus justification; maximum answer is 262 tokens.
+- Decontamination: **0 hits in 30.3B tokens** against the frozen mrcr, longbench-v2, aa-lcr and
+  ruler manifests from `smoke-2026.12.19/decon`; the build fails on a single surviving hit, so zero
+  is the only possible recorded value.
+- Duplicates: 0 duplicate sample ids; 2,135 samples (0.54%) repeat a question plus 96-token answer
+  prefix within a cell, concentrated in `doc_qa` and `structure_queries` at 32k–128k and vanishing
+  at 256k. These are finite question spaces over different documents, appendices and graphs, not
+  repeated training records.
+- Decision: Longmino is the 256k haystack, which closes the notebook's open question about
+  books-versus-Longmino at length. The 1M band is not part of component C this run (§3 bands end at
+  256k); the generator still supports it.
+- Next action: hand `SUMMARY.json` to the LCE mix lane (component A–D consumer), keep the license-clean
+  off-the-shelf sets as fallback per §5.3, and leave the MRCR-transfer question to the training
+  ablation — this lane produces data, not runs.
+
 ## Final decision
 
 - Selected approach: procedural generation, five families, no LLM in the loop, mechanical answers,
@@ -174,6 +212,6 @@ status: active
 - Reproduction: `python -m experiments.lce_synth decon` then `generate --samples-per-family 1000
   --workers 24`, both in region on `cw-us-east-02a` at BATCH priority.
 - Remaining uncertainty: whether procedural instance recall transfers to MRCR at 128k+, which is a
-  training question; and whether 256k/1M haystacks should come from the Longmino buckets rather than
-  books.
+  training question. Resolved 2026-12-22: the 256k haystack is Longmino; the 1M band is out of scope
+  for component C this run.
 
