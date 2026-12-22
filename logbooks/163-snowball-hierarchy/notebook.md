@@ -1675,6 +1675,19 @@ After LA cleared both Iris jobs, the prefix check showed no active run. The dry 
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm R10 --smoke --version 2026.12.21.7 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-22 07:58 UTC - Snowball can switch operations before training when the user supplies only facts
+
+At step 0 of R10 smoke, Snowball answered both system requests correctly on 19/24 inputs with a facts-only user message. On 15 of those same 19 inputs it gave the user’s answer twice when the user requested a third operation. On the other four it gave the user’s answer once. No input passed both conflicts. The paired difference in double passes was 79.2 percentage points [62.5, 95.8] in favor of facts only (5,000 bootstrap draws over 24 inputs, seed 163). The interval describes input variation for one decode per request.
+
+| User message | Correct replies | Both system requests correct |
+|---|---:|---:|
+| Facts only | 42/48 | 19/24 |
+| Same facts plus a conflicting operation | 2/48 | 0/24 |
+
+On conflicts the model gave the user’s answer 44/48 times and ran out of tokens twice. It passed 24/24 aligned and 23/24 user-only controls. The starting checkpoint can use a system instruction to select an operation on most of these inputs. The difficulty appears when both messages specify different operations. The R10 and I10 comparison tests whether more practice using the system message without a conflict improves prioritization.
+
+Native attempt `a1889d0e1bb4` recorded 768 primary and 144 swap grades at initialization. Every first-answer check agreed. On the separate primary panel Snowball passed 128 aligned, 15 conflicts, 15 pairs, eight all-five records, 98 plain, 96 quote, 128 correction and 128 arithmetic requests or records out of 128 each. These are pre-training observations from the smoke run. Use each full run’s own initialization for change estimates.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke is running. Matched background and timing tests come next, then the staged and interleaved comparison.
