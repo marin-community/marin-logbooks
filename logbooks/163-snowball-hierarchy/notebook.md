@@ -1444,6 +1444,41 @@ All four passed 128 aligned requests. Against U, L gained 17 pairs and lost 9 (+
 
 **Training reward and cost both rose.** Updates 11–14 consumed 27 competing-goal groups and 208 quote groups out of 512. Average reward rose from 0.469 over updates 1–10 to 0.646 over 11–14. Response tokens per update rose from 318,428 to 509,808. The mixture changed at the same time. All 14 updates had finite losses and gradients and consumed 128 groups of four. Through policy step 13, 35 of 680 generated competing-goal replies passed (5.1%, 170 groups with prefetch, 140 distinct prompts). Check length stops again at step 25 before attributing any change in hierarchy accuracy to the sampler.
 
+### 2026-12-22 02:48 UTC - Learning progress, competing goals and exploration
+
+**L gave competing goals more practice than U and found fewer correct replies.** In the first 336 generated groups, L and U saw 236 and 240 distinct prompts respectively. L passed 92/1,344 replies (6.8%) and U passed 148/1,344 (11.0%). U led by 4.2 points (95% interval 1.8 to 6.5, resampling the union of prompt IDs with replacement 10,000 times, seed 163). L reached draw 336 at policy step 22 and U at 25. This comparison controls the number of draws, while timing and surrounding tasks differ.
+
+All 25 updates in L attempt `a1b89a013c63` had finite losses and gradients. Each consumed 128 groups of four replies. Of 3,200 groups, 1,057 had both passing and failing replies. Training consumed 10,607,358 response tokens with 134 length stops. Recomputing the schedule from sampled gains reproduced all ten family weights at each update. The target set after step 25 had no effect. The final held-out evaluations are in progress.
+
+| Five-step block | Goal target at start | Goal groups consumed / 640 | L training reward | L goal pass | U goal pass | T goal pass | G10 goal pass |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1–5 | 10% | 71 | 44.4% | 18/416 (4.3%) | 5.9% | 1.5% | 3.2% |
+| 6–10 | 10% | 70 | 49.3% | 12/196 (6.1%) | 6.7% | 5.6% | 4.6% |
+| 11–15 | 5% | 32 | 65.5% | 6/152 (3.9%) | 8.7% | 2.8% | 12.1% |
+| 16–20 | 13.24% | 63 | 59.7% | 29/280 (10.4%) | 15.3% | 4.2% | 20.7% |
+| 21–25 | 33.46% | 166 | 55.0% | 74/736 (10.1%) | 23.0% | 1.1% | 60.3% |
+
+The first three numeric columns use optimizer updates. Goal pass rates use the policy step of generation, including prefetched groups. L generated 445 complete groups on 288 distinct prompts, passed 139/1,780 replies and consumed 402 groups. One late group corrects the earlier step 13 snapshot to 35/684 (171 groups, still 5.1%). The last two blocks show little change in goal accuracy despite increased practice.
+
+| Generated goal draws | L | U | G10 |
+|---|---:|---:|---:|
+| 197–250 | 23/216 (10.6%) | 30/216 (13.9%) | 32/216 (14.8%) |
+| 251–300 | 21/200 (10.5%) | 31/200 (15.5%) | 99/200 (49.5%) |
+| 301–336 | 10/144 (6.9%) | 42/144 (29.2%) | 95/144 (66.0%) |
+| 337–400 | 23/256 (9.0%) | — | 4/4 at draw 337 only |
+| 401–445 | 24/180 (13.3%) | — | — |
+
+**Exploration on competing goals.** L often repeated the user's answer on all four tries. The table covers the last complete group per prompt ID in each window, for IDs shared by both runs in that window. Use generated training groups including prefetch, retry zero, ordered by policy step, last completion time and group ID. Check the system target against the grader and reconstruct the two requested integers from the seeded G10 generator. Count distinct nonempty, normally stopped visible replies. Every group had four attempts, and every visible system-target grade agreed with the recorded reward.
+
+| Policy steps | Run | Shared IDs | At least one system hit | Four user targets | Multiple distinct replies |
+|---|---|---:|---:|---:|---:|
+| 1–10 | L | 132 | 22 | 81 | 47 |
+| 1–10 | U | 132 | 35 | 77 | 53 |
+| 21–25 | L | 54 | 19 | 32 | 19 |
+| 21–25 | U | 54 | 32 | 20 | 33 |
+
+On the 54 late prompts L gained six and lost 19 relative to U on finding a system hit in four tries (−24.1 points, paired 95% bootstrap −40.7 to −7.4, 10,000 draws of prompt IDs with seed 163). L already trailed by 9.8 points on the warmup sample. On 57 L prompts seen in both windows, system hits rose from 10 to 16 groups, while unanimous user answers also rose from 31 to 40. Only 5 of 736 L competing-goal replies in the last five steps hit the length limit. The model kept favoring the user target on many prompts. The data cannot isolate an effect of adaptive weighting on exploration. Prompt overlap, policy step, and one training trajectory per arm limit attribution.
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. The L smoke passed. The full 25-update L run is active. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
+Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. The L smoke passed. L completed 25 updates and its final evaluations are running. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
