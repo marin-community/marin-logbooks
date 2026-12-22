@@ -1530,6 +1530,26 @@ Of the 104 conflicts where L exhausted the response budget, LC returned the user
 
 LC consumed 141 competing-goal groups during warmup. At update 10 the sampled gain was −0.004 and its weight fell to 5%. Updates 11–14 consumed 30 competing-goal groups out of 512. Native records through update 14 show finite losses and gradients, 128 groups of four per update and 4,655,997 consumed response tokens. The recorded weights match the gain-per-token rule.
 
+### 2026-12-22 04:49 UTC - One draw determined five updates of competing-goal practice
+
+LC finished 25 finite updates of 128 groups of four, consuming 9,477,649 response tokens. The final evaluations are running. The optimizer used 243 competing-goal groups, including 141 during the first ten updates. All three draws that could change the remaining training mix put competing goals at the 5% floor. Only the unused draw after update 25 raised the target share to 30.3%.
+
+The [sampler](https://github.com/marin-community/marin-logbooks/blob/c9e5994b7aab97463f135ca2febb6d1f093edede/vendor/skyrl/skyrl-train/skyrl_train/curriculum.py#L360-L434) fits the last ten updates. It draws one forecast per family every five updates. The table shows the model probability of positive gain, the median and sampled change in pass rate over 64 additional groups in percentage points, and the actual groups consumed in the following five updates. The forecasts are uncertain and depend on the model and prior.
+
+| Run | Update | P(gain > 0) | Median gain | Draw | Next groups / 640 |
+|---|---:|---:|---:|---:|---:|
+| L | 10 | 69.5% | +2.2 | −0.4 | 32 |
+| L | 15 | 62.2% | +1.8 | +11.3 | 63 |
+| L | 20 | 73.0% | +4.9 | +42.1 | 166 |
+| LC | 10 | 48.2% | 0.0 | −0.4 | 40 |
+| LC | 15 | 85.0% | +5.9 | −0.2 | 31 |
+| LC | 20 | 50.3% | +0.3 | −1.8 | 31 |
+| LC | 25 | 64.3% | +3.1 | +20.6 | — |
+
+At update 15 LC had stronger evidence of positive progress than L under the fitted model, yet drew a negative gain. At update 20 only 1.86% of the posterior mass for L lay at or above its draw. In the last five updates L passed 60 of 664 consumed competing-goal replies (9.0%) and LC passed 13 of 124 (10.5%). The difference in practice is large. These single runs cannot establish how much came from cost normalization, the draws or differences in the models by then. A useful check would average several draws before allocating a whole block.
+
+**Reconstruction.** For each family, multiply the previous effective reply count by 0.95 and add four times the number of consumed groups. Multiply by the logged pass rate to recover the decayed success count. Subtract 0.95 times the previous success count to recover new successes. Every increment across both runs was within 0.0002 of a feasible integer. Divide successes by four for fractional group credit and normalize the likelihood times the prior on the same 91 × 81 intercept and slope grid as the sampler. Each logged competing-goal draw matched a grid gain within 0.000001. Across all 25 updates LC passed 42 of 972 consumed replies. Including prefetch it generated 255 groups on 191 distinct prompt IDs and passed 45 of 1,020 replies.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC is running. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
