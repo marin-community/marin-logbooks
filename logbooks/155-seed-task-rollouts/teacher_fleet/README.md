@@ -45,9 +45,11 @@ cluster; the served model name is `teacher-<catalog name>`.
 `/v1/models` ids, live request counters, and the registered serving geometry.
 
 ```bash
+PROBE=logbooks/155-seed-task-rollouts/teacher_fleet/probe_fleet.py
 uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 1 --memory 4g --disk 5g \
   --enable-extra-resources --secret-behavior isolate -- \
-  python logbooks/155-seed-task-rollouts/teacher_fleet/probe_fleet.py /serve/teacher-deepseek /serve/teacher-ergo
+  python -c "$(cat $PROBE)" /serve/teacher-deepseek /serve/teacher-ergo
 ```
 
-The job's workspace is the Marin checkout, so pass the logbooks file as an absolute path or copy it in.
+The job's workspace is the Marin checkout, so the script text is passed inline (`python -c`) rather than
+read from the logbooks path.
