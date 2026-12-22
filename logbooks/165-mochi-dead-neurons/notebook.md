@@ -973,3 +973,10 @@ done
 ~~~
 
 Run only the reviewed variants at each pin, in waves of at most seven concurrent GB200 jobs, including those in the queue. The first pin implements the two local variants.
+
+The second pin implements all four variants. The two additional changes are separate experiments.
+
+* `llal` supervises the output of the whole first block. An independent RMSNorm and the shared prediction matrix give a token loss with auxiliary gradients stopped at the matrix. Its coefficient is 0.1 × max(1 − completed_steps / 512, 0). Evaluation omits the auxiliary. This adapts the [lower-layer loss](https://arxiv.org/pdf/2612.17604#page=4) to this proxy and applies the training recipe’s log-sum-exp penalty. The previous shallow intervention used a fixed coefficient, a shorter schedule and an attention-only tap. Their difference cannot isolate tap position.
+* `shift128` physically allocates 128 experts to layers 0–7 and 512 to layers 8–23 in two stacks. This preserves 9,216 slots, all router parameters by count, and eight routed selections per token. Each early expert now receives three times the assignments in expectation under balanced routing, each later one receives three quarters. The stack split can affect throughput. Normalize low-norm counts by 32,768 neurons per early layer and 131,072 per later layer. Earlier `realloc` suppressed routed computation in the first three layers with a uniform 440-expert allocation and is a different comparison.
+
+CPU checks cover the attention schedule, post-block loss and gradient paths, the parameter and FLOP budgets, grouped bias updates, MuonH normalization and masks crossing the boundary between layers 7 and 8. Test the first allocation seed in training before expanding to the other seeds.

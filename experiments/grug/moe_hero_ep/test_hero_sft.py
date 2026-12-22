@@ -13,11 +13,23 @@ import jmp
 import numpy as np
 import optax
 import pytest
-from jax.sharding import AxisType, Mesh, reshard
+from jax.sharding import AbstractMesh, AxisType, Mesh, NamedSharding, reshard, use_abstract_mesh
+from jax.sharding import PartitionSpec as P
+from levanter.callbacks.watch import WatchConfig
 from levanter.data.text.datasets import DatasetComponent, LmDataConfig, UrlDatasetSourceConfig
 from levanter.data.text.examples import GrugLmExample
+from levanter.grug.attention import AttentionMask
+from levanter.grug.grug_moe import (
+    MOE_DROPPED_ASSIGNMENTS_METRIC,
+    MOE_RECEIVER_DROPPED_ASSIGNMENTS_METRIC,
+    MOE_SENDER_DROPPED_ASSIGNMENTS_METRIC,
+    MOE_SKIPPED_PADDING_ASSIGNMENTS_METRIC,
+    MOE_VALID_ASSIGNMENTS_METRIC,
+)
+from levanter.grug.sharding import compact_grug_mesh
 from levanter.testing.devices import use_test_devices
 from marin.execution.artifact import Artifact
+from marin.execution.fingerprint import canonical_json
 from marin.execution.lazy import ArtifactStep, StepContext
 
 from experiments.grug.moe_hero_ep import model
@@ -27,6 +39,7 @@ from experiments.grug.moe_hero_ep.expert_placement import (
     projected_drop_fraction,
     source_order_loads,
 )
+from experiments.grug.moe_hero_ep.hero_recipe import validate_model_split
 from experiments.grug.moe_hero_ep.launch_hero_sft import (
     SFT_COMPONENT_PREFIX,
     SFT_POOLED_COMPONENT,
@@ -41,9 +54,16 @@ from experiments.grug.moe_hero_ep.train import (
     MasterParamMode,
     RouterBiasMode,
     SpecialTokenInit,
+    _compute_flops,
+    _drop_metrics,
     _edit_routed_units,
     _make_train_step,
+    _move_tree_to_eval_mesh,
     _place_restored_experts,
+    _proxy_evaluate,
+    _proxy_score,
+    _to_dropless_local,
+    expert_collapsed_eval_mesh,
     initial_state,
     permute_experts,
     reseed_special_token_columns,
@@ -527,6 +547,284 @@ def test_proxy_shallow_loss_expires_and_only_updates_first_attention():
     assert np.linalg.norm(first.attn.w_q[0] - second.attn.w_q[0]) > 0
 
 
+def test_proxy_llal_loss_schedule_gradient_coverage_and_eval_absence():
+    base_cfg = dataclasses.replace(_tiny_config(), num_layers=3, latent_dim=16)
+    llal_cfg = dataclasses.replace(base_cfg, llal_steps=512)
+    assert canonical_json(base_cfg) != canonical_json(llal_cfg)
+    assert "llal_steps" not in canonical_json(base_cfg)
+
+    tokens = jax.random.randint(jax.random.key(1), (2, 8), 0, base_cfg.vocab_size)
+    # Packed two-document sequences with document boundary and trailing padding zeroed in loss_weight.
+    segment_ids = jnp.array([[0, 0, 0, 1, 1, 1, 1, -1], [0, 0, 0, 0, 1, 1, -1, -1]], dtype=jnp.int32)
+    mask = AttentionMask(is_causal=True, segment_ids=(segment_ids, segment_ids))
+    weights = jnp.array([[1, 1, 0, 1, 1, 1, 0, 0], [1, 1, 1, 0, 1, 0, 0, 0]], dtype=jnp.float32)
+
+    def loss_fn(params, step):
+        return params.next_token_loss(tokens, weights, mask=mask, completed_steps=step, reduction="mean")
+
+    with jax.set_mesh(_one_device_mesh()):
+        base_params = model.Transformer.init(base_cfg, key=jax.random.key(0))
+        llal_params = model.Transformer.init(llal_cfg, key=jax.random.key(0))
+        assert base_params.llal_norm is None
+        assert llal_params.llal_norm is not None
+        np.testing.assert_array_equal(np.asarray(llal_params.llal_norm.weight), np.ones((base_cfg.hidden_dim,)))
+        # Every shared parameter keeps bitwise-identical initialization under the same PRNG key.
+        base_without_cfg = eqx.tree_at(lambda m: m.llal_norm, llal_params, None)
+        for actual, expected in zip(
+            jax.tree.leaves(eqx.filter(base_without_cfg, eqx.is_array)),
+            jax.tree.leaves(eqx.filter(base_params, eqx.is_array)),
+            strict=True,
+        ):
+            np.testing.assert_array_equal(np.asarray(actual), np.asarray(expected))
+
+        # Independent reference for block-0 hidden state and LLAL cross-entropy loss.
+        h_embed = llal_params.embed_gated_norm(llal_params.embed_norm(llal_params.token_embed[tokens]))
+        block0 = llal_params.stacked_blocks.get_layer(0)
+        block0_mask = AttentionMask(
+            is_causal=True, sliding_window=llal_cfg.sliding_window, segment_ids=(segment_ids, segment_ids)
+        )
+        h_block0, _ = block0(h_embed, block0_mask, disable_rope=False, is_global=False, layer_index=0)
+        ref_logits = np.asarray(
+            jnp.einsum("bsh,hv->bsv", llal_params.llal_norm(h_block0), llal_params.output_proj, out_sharding=P()).astype(
+                jnp.float32
+            )
+        )
+        labels_np = np.pad(np.asarray(tokens)[:, 1:], ((0, 0), (0, 1)))
+        shifted = ref_logits - ref_logits.max(axis=-1, keepdims=True)
+        log_probs = shifted - np.log(np.exp(shifted).sum(axis=-1, keepdims=True))
+        ref_per_tok = -np.take_along_axis(log_probs, labels_np[..., None], axis=-1)[..., 0]
+        weights_np = np.asarray(weights)
+        ref_aux_ce = float(np.sum(ref_per_tok * weights_np) / np.sum(weights_np))
+
+        val_and_grad = jax.jit(jax.value_and_grad(loss_fn))
+        base_val, base_grad = val_and_grad(base_params, jnp.array(0, dtype=jnp.int32))
+        for step in (0, 128, 256, 511, 512, 600):
+            val, _ = val_and_grad(llal_params, jnp.array(step, dtype=jnp.int32))
+            expected_weight = 0.1 * max(1.0 - step / 512.0, 0.0)
+            np.testing.assert_allclose(float(val), float(base_val) + expected_weight * ref_aux_ce, rtol=1e-5, atol=1e-5)
+
+        _, active_grad = val_and_grad(llal_params, jnp.array(0, dtype=jnp.int32))
+        expired_val, expired_grad = val_and_grad(llal_params, jnp.array(512, dtype=jnp.int32))
+        # Eval (completed_steps=None) must ignore llal_norm even after llal_norm has been trained.
+        mutated = eqx.tree_at(lambda m: m.llal_norm.weight, llal_params, jnp.full((base_cfg.hidden_dim,), 3.5))
+        eval_val = jax.jit(loss_fn)(mutated, None)
+        np.testing.assert_allclose(float(expired_val), float(base_val), rtol=1e-6, atol=1e-6)
+        np.testing.assert_allclose(float(eval_val), float(base_val), rtol=1e-6, atol=1e-6)
+
+        # Inference export omits the temporary llal_norm.
+        base_export = model.grugmoe_inference_state_dict(base_params)
+        llal_export = model.grugmoe_inference_state_dict(mutated)
+        assert set(llal_export) == set(base_export)
+
+    # Expired gradients: zero on llal_norm and identical to base everywhere else.
+    np.testing.assert_array_equal(np.asarray(expired_grad.llal_norm.weight), 0.0)
+    expired_shared = eqx.tree_at(lambda m: m.llal_norm, expired_grad, None)
+    for actual, expected in zip(
+        jax.tree.leaves(eqx.filter(expired_shared, eqx.is_array)),
+        jax.tree.leaves(eqx.filter(base_grad, eqx.is_array)),
+        strict=True,
+    ):
+        np.testing.assert_allclose(np.asarray(actual), np.asarray(expected), rtol=1e-5, atol=1e-6)
+
+    # Active gradients: llal_norm and entire shallow trunk (embed + layer 0 attn, routed, shared) receive aux grad.
+    assert np.linalg.norm(np.asarray(active_grad.llal_norm.weight)) > 0
+    for leaf_a, leaf_b in (
+        (active_grad.token_embed, base_grad.token_embed),
+        (active_grad.embed_norm.weight, base_grad.embed_norm.weight),
+        (active_grad.embed_gated_norm.w_down, base_grad.embed_gated_norm.w_down),
+        (active_grad.embed_gated_norm.w_up, base_grad.embed_gated_norm.w_up),
+    ):
+        assert np.linalg.norm(np.asarray(leaf_a) - np.asarray(leaf_b)) > 0
+
+    a_blocks, b_blocks = active_grad.stacked_blocks.stacked, base_grad.stacked_blocks.stacked
+    layer0_targets = (
+        a_blocks.rms_attn.weight,
+        a_blocks.attn_gated_norm.w_down,
+        a_blocks.attn_gated_norm.w_up,
+        a_blocks.attn.w_q,
+        a_blocks.attn.w_k,
+        a_blocks.attn.w_v,
+        a_blocks.attn.w_o,
+        a_blocks.attn.attn_gate,
+        a_blocks.rms_mlp.weight,
+        a_blocks.mlp_gated_norm.w_down,
+        a_blocks.mlp_gated_norm.w_up,
+        a_blocks.mlp.router,
+        a_blocks.mlp.w_latent_down,
+        a_blocks.mlp.latent_norm.weight,
+        a_blocks.mlp.expert_mlp.w_gate,
+        a_blocks.mlp.expert_mlp.w_up,
+        a_blocks.mlp.expert_mlp.w_down,
+        a_blocks.mlp.w_latent_up,
+        a_blocks.shared[0].w_gate,
+        a_blocks.shared[0].w_up,
+        a_blocks.shared[0].w_down,
+    )
+    base_targets = (
+        b_blocks.rms_attn.weight,
+        b_blocks.attn_gated_norm.w_down,
+        b_blocks.attn_gated_norm.w_up,
+        b_blocks.attn.w_q,
+        b_blocks.attn.w_k,
+        b_blocks.attn.w_v,
+        b_blocks.attn.w_o,
+        b_blocks.attn.attn_gate,
+        b_blocks.rms_mlp.weight,
+        b_blocks.mlp_gated_norm.w_down,
+        b_blocks.mlp_gated_norm.w_up,
+        b_blocks.mlp.router,
+        b_blocks.mlp.w_latent_down,
+        b_blocks.mlp.latent_norm.weight,
+        b_blocks.mlp.expert_mlp.w_gate,
+        b_blocks.mlp.expert_mlp.w_up,
+        b_blocks.mlp.expert_mlp.w_down,
+        b_blocks.mlp.w_latent_up,
+        b_blocks.shared[0].w_gate,
+        b_blocks.shared[0].w_up,
+        b_blocks.shared[0].w_down,
+    )
+    for actual, expected in zip(layer0_targets, base_targets, strict=True):
+        assert np.linalg.norm(np.asarray(actual[0]) - np.asarray(expected[0])) > 0
+        # Deeper blocks (layers 1..L-1) receive zero auxiliary gradient.
+        np.testing.assert_allclose(np.asarray(actual[1:]), np.asarray(expected[1:]), rtol=1e-5, atol=1e-6)
+
+    # Shared LM head and final norms receive zero auxiliary gradient.
+    np.testing.assert_allclose(
+        np.asarray(active_grad.output_proj), np.asarray(base_grad.output_proj), rtol=1e-5, atol=1e-6
+    )
+    np.testing.assert_allclose(
+        np.asarray(active_grad.final_norm.weight), np.asarray(base_grad.final_norm.weight), rtol=1e-5, atol=1e-6
+    )
+    np.testing.assert_allclose(
+        np.asarray(active_grad.final_gated_norm.w_down),
+        np.asarray(base_grad.final_gated_norm.w_down),
+        rtol=1e-5,
+        atol=1e-6,
+    )
+    np.testing.assert_allclose(
+        np.asarray(active_grad.final_gated_norm.w_up),
+        np.asarray(base_grad.final_gated_norm.w_up),
+        rtol=1e-5,
+        atol=1e-6,
+    )
+
+
+def test_proxy_llal_optimizer_routing_and_pinned_host_lowering():
+    opt_cfg = GrugMoeMuonHConfig(learning_rate=1e-2, adam_lr=1e-2, warmup=0, use_syrk=False)
+    adam_opt = optax.adam(1e-2)
+    cfg = dataclasses.replace(_tiny_config(), num_layers=3, latent_dim=16, llal_steps=2)
+    tokens = jax.random.randint(jax.random.key(2), (2, 8), 0, cfg.vocab_size)
+    batch = GrugLmExample(tokens=tokens, loss_weight=jnp.ones((2, 8), jnp.float32).at[:, -1].set(0.0))
+
+    with jax.set_mesh(_one_device_mesh()):
+        state = initial_state(cfg, optimizer=adam_opt, mp=_FP32, key=jax.random.key(0), ema_beta=None)
+        mask = opt_cfg.create_mask(state.params)
+        assert mask.llal_norm.weight == "adam"
+        step = _make_train_step(adam_opt, _FP32, z_loss_weight=1e-4, ema_beta=None)
+        before_norm = np.asarray(state.params.llal_norm.weight)
+        state, m0, _ = step(state, batch)
+        after_s0 = np.asarray(state.params.llal_norm.weight)
+        state, m1, _ = step(state, batch)
+        state, m2, _ = step(state, batch)
+        assert np.linalg.norm(after_s0 - before_norm) > 0
+        # During active steps train/loss exceeds train/cross_entropy_loss; past step 2 they match exactly.
+        assert float(m0["train/loss"]) > float(m0["train/cross_entropy_loss"])
+        assert float(m1["train/loss"]) > float(m1["train/cross_entropy_loss"])
+        np.testing.assert_allclose(float(m2["train/loss"]), float(m2["train/cross_entropy_loss"]), rtol=1e-6, atol=1e-6)
+
+        # Verify FP32 pinned-host master + offload_carry remat lowering and conditional CE skip in HLO.
+        pinned_mode = MasterParamMode.FP32_PINNED_HOST
+        bf16_mp = jmp.get_policy("params=bfloat16,compute=bfloat16,output=bfloat16")
+        pinned_cfg = dataclasses.replace(cfg, llal_steps=512, remat_mode=model.OFFLOAD_CARRY_REMAT_MODE)
+        pinned_state = jax.eval_shape(
+            lambda key: initial_state(
+                pinned_cfg, optimizer=adam_opt, mp=bf16_mp, key=key, ema_beta=None, master_param_mode=pinned_mode
+            ),
+            jax.random.key(0),
+        )
+        pinned_step = _make_train_step(
+            adam_opt, bf16_mp, z_loss_weight=1e-4, ema_beta=None, master_param_mode=pinned_mode
+        )
+        lowered = pinned_step.lower(pinned_state, batch)
+        updated, _, _ = lowered.out_info
+        assert updated.params.llal_norm.weight.dtype == jnp.bfloat16
+        assert updated.master_params.llal_norm.weight.dtype == jnp.float32
+        assert "conditional(" in lowered.as_text("hlo")
+
+
+@pytest.mark.multidevice
+@pytest.mark.timeout(120)
+def test_proxy_llal_sharding_and_proxy_eval_on_ep4_mesh():
+    base_cfg = dataclasses.replace(
+        _tiny_config(), num_layers=3, latent_dim=16, num_experts=8, moe_implementation="ring_gather_combine"
+    )
+    llal_cfg = dataclasses.replace(base_cfg, llal_steps=2)
+    tokens = jnp.asarray(np.random.default_rng(7).integers(0, base_cfg.vocab_size, size=(4, 8), dtype=np.int32))
+    segment_ids = jnp.array(
+        [[0, 0, 0, 1, 1, 1, 1, -1], [0, 0, 0, 0, 1, 1, -1, -1], [0, 0, 1, 1, 1, 1, 1, 1], [0, 0, 0, 0, 0, 0, 0, -1]],
+        dtype=jnp.int32,
+    )
+    batch = GrugLmExample(
+        tokens=tokens,
+        loss_weight=jnp.ones((4, 8), jnp.float32).at[:, -1].set(0.0),
+        attn_mask=AttentionMask(is_causal=True, segment_ids=(segment_ids, segment_ids)),
+    )
+    optimizer = _optimizer()
+    step = _make_train_step(optimizer, _FP32, z_loss_weight=1e-4, ema_beta=None)
+
+    with use_test_devices(4) as devices:
+        mesh = Mesh(
+            np.asarray(devices, dtype=object).reshape(1, 1, 4, 1, 1),
+            ("replica_dcn", "data", "expert", "context", "model"),
+            axis_types=(AxisType.Explicit,) * 5,
+        )
+        with jax.set_mesh(mesh):
+            state = initial_state(llal_cfg, optimizer=optimizer, mp=_FP32, key=jax.random.key(0), ema_beta=None)
+            before_norm = np.asarray(state.params.llal_norm.weight)
+            state, m0, _ = step(state, batch)
+            assert np.linalg.norm(np.asarray(state.params.llal_norm.weight) - before_norm) > 0
+            state, m1, _ = step(state, batch)
+            state, m2, _ = step(state, batch)
+            assert float(m0["train/loss"]) > float(m0["train/cross_entropy_loss"])
+            assert float(m1["train/loss"]) > float(m1["train/cross_entropy_loss"])
+            np.testing.assert_allclose(
+                float(m2["train/loss"]), float(m2["train/cross_entropy_loss"]), rtol=1e-6, atol=1e-6
+            )
+            # Also verify MuonH + FP32 pinned-host master lowers cleanly on EP4.
+            pinned_mode = MasterParamMode.FP32_PINNED_HOST
+            bf16_mp = jmp.get_policy("params=bfloat16,compute=bfloat16,output=bfloat16")
+            pinned_cfg = dataclasses.replace(llal_cfg, llal_steps=512, remat_mode=model.OFFLOAD_CARRY_REMAT_MODE)
+            pinned_state = jax.eval_shape(
+                lambda key: initial_state(
+                    pinned_cfg, optimizer=optimizer, mp=bf16_mp, key=key, ema_beta=None, master_param_mode=pinned_mode
+                ),
+                jax.random.key(0),
+            )
+            pinned_step = _make_train_step(
+                optimizer, bf16_mp, z_loss_weight=1e-4, ema_beta=None, master_param_mode=pinned_mode
+            )
+            lowered = pinned_step.lower(pinned_state, batch)
+            updated, _, _ = lowered.out_info
+            assert updated.params.llal_norm.weight.dtype == jnp.bfloat16
+            assert updated.master_params.llal_norm.weight.dtype == jnp.float32
+            assert "conditional(" in lowered.as_text("hlo")
+
+        # Verify _proxy_score on expert-collapsed eval mesh ignores llal_norm and matches base.
+        eval_mesh = expert_collapsed_eval_mesh(mesh)
+        with jax.set_mesh(eval_mesh):
+            moved = _move_tree_to_eval_mesh(state.params, mesh)
+            eval_model = _to_dropless_local(moved, implementation="scatter")
+            mutated_eval = eqx.tree_at(lambda m: m.llal_norm.weight, eval_model, jnp.full((base_cfg.hidden_dim,), 5.0))
+            eval_tokens = jax.device_put(tokens, NamedSharding(eval_mesh, P(("replica_dcn", "data", "expert"), None)))
+            keep_all = jax.device_put(jnp.ones((base_cfg.num_layers,), dtype=jnp.bool_), NamedSharding(eval_mesh, P()))
+            keep_no_l0 = keep_all.at[0].set(False)
+            loss_a = _proxy_score(eval_model, eval_tokens, keep_all, keep_all)
+            loss_b = _proxy_score(mutated_eval, eval_tokens, keep_all, keep_all)
+            loss_muted = _proxy_score(eval_model, eval_tokens, keep_no_l0, keep_all)
+            np.testing.assert_array_equal(np.asarray(loss_a), np.asarray(loss_b))
+            assert not np.array_equal(np.asarray(loss_a), np.asarray(loss_muted))
+
+
 def test_proxy_bias_only_halves_centered_early_offsets():
     cfg = dataclasses.replace(_tiny_config(), num_layers=4, half_bias_layers=3)
     with jax.set_mesh(_one_device_mesh()):
@@ -578,3 +876,341 @@ def test_proxy_cohorts(arm):
         np.testing.assert_allclose(g[::2, :, :, 0], expected, rtol=1e-6)
         np.testing.assert_allclose(d[::2, :, 0, :], expected, rtol=1e-6)
         np.testing.assert_array_equal(g[::2, :, :, 2:], np.asarray(gate)[::2, :, :, 2:])
+
+
+def test_shift128_matches_base_physical_params_flops_and_ep4_sharding():
+    base_cfg = model.GrugModelConfig(
+        vocab_size=128_256,
+        hidden_dim=512,
+        intermediate_dim=256,
+        shared_expert_intermediate_dim=256,
+        num_shared_experts=2,
+        num_experts=384,
+        num_experts_per_token=8,
+        latent_dim=256,
+        qb_estimator=model.QbEstimator.HIST,
+        qb_hist_bins=10_000,
+        num_layers=24,
+        num_heads=4,
+        num_kv_heads=1,
+        local_kv_heads=1,
+        global_kv_heads=1,
+        head_dim=128,
+        max_seq_len=4096,
+        sliding_window=2048,
+        global_every=4,
+        capacity_factor=None,
+        sconv=True,
+        moe_implementation="ragged_all_to_all",
+        report_capacity_overflow=True,
+        proxy_activations=True,
+        rope_fused=True,
+    )
+    shift_cfg = dataclasses.replace(
+        base_cfg,
+        proxy_architecture="shift128",
+        num_experts=512,
+        early_layer_experts=model.EarlyLayerExperts(num_layers=8, num_experts=128),
+    )
+
+    assert "early_layer_experts" not in canonical_json(base_cfg)
+    assert shift_cfg.experts_per_layer() == (128,) * 8 + (512,) * 16
+    assert sum(shift_cfg.experts_per_layer()) == 24 * 384 == 9216
+    validate_model_split(shift_cfg, context_axis_size=1, expert_axis_size=4)
+    validate_model_split(shift_cfg, context_axis_size=1, expert_axis_size=8)
+    with pytest.raises(ValueError, match="must be divisible"):
+        validate_model_split(
+            dataclasses.replace(shift_cfg, early_layer_experts=model.EarlyLayerExperts(num_layers=8, num_experts=126)),
+            context_axis_size=1,
+            expert_axis_size=4,
+        )
+
+    axis_names = ("replica_dcn", "data", "expert", "context", "model")
+    ep4_mesh = AbstractMesh((1, 1, 4, 1, 1), axis_names, axis_types=(AxisType.Explicit,) * 5)
+    with use_abstract_mesh(ep4_mesh):
+        base_tree = eqx.filter_eval_shape(lambda: model.Transformer.init(base_cfg, key=jax.random.PRNGKey(0)))
+        shift_tree = eqx.filter_eval_shape(lambda: model.Transformer.init(shift_cfg, key=jax.random.PRNGKey(0)))
+
+    def total_params(tree):
+        return sum(int(math.prod(leaf.shape)) for leaf in jax.tree.leaves(tree) if hasattr(leaf, "shape"))
+
+    assert base_tree.early_blocks is None
+    assert shift_tree.early_blocks is not None
+    assert shift_tree.early_blocks.stacked.mlp.expert_mlp.w_gate.shape == (8, 128, 256, 256)
+    assert shift_tree.stacked_blocks.stacked.mlp.expert_mlp.w_gate.shape == (16, 512, 256, 256)
+    assert shift_tree.early_blocks.stacked.mlp.router.shape == (8, 512, 128)
+    assert shift_tree.stacked_blocks.stacked.mlp.router.shape == (16, 512, 512)
+    assert shift_tree.early_blocks.stacked.mlp.expert_mlp.w_gate.sharding.spec == P(
+        None, ("expert", "context"), "data", "model"
+    )
+    assert shift_tree.stacked_blocks.stacked.mlp.expert_mlp.w_gate.sharding.spec == P(
+        None, ("expert", "context"), "data", "model"
+    )
+    assert total_params(shift_tree) == total_params(base_tree)
+    assert _compute_flops(model_config=shift_cfg)[0] == _compute_flops(model_config=base_cfg)[0]
+
+
+@pytest.mark.multidevice
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize("qb_estimator", [model.QbEstimator.HIST, model.QbEstimator.TOPK])
+def test_two_group_train_step_preserves_muonh_bank_norms_and_qb_routing(qb_estimator):
+    cfg = dataclasses.replace(
+        _tiny_config(),
+        num_layers=4,
+        num_shared_experts=2,
+        latent_dim=16,
+        num_experts=16,
+        early_layer_experts=model.EarlyLayerExperts(num_layers=2, num_experts=8),
+        qb_estimator=qb_estimator,
+        qb_hist_bins=64,
+        capacity_factor=None,
+        moe_implementation="ring_gather_combine",
+        report_capacity_overflow=True,
+        proxy_activations=True,
+        proxy_architecture="shift128",
+    )
+    tokens = jax.random.randint(jax.random.key(3), (4, 8), 0, cfg.vocab_size)
+    batch = GrugLmExample(tokens=tokens, loss_weight=jnp.ones((4, 8), jnp.float32).at[:, -1].set(0.0))
+    opt = GrugMoeMuonHConfig(learning_rate=0.05, adam_lr=1e-2, warmup=0, use_syrk=False).build(100)
+    watch_cfg = WatchConfig(interval=1, split_scan_layers=True)
+
+    def bank_norms(tree):
+        early = np.sqrt(
+            np.sum(
+                np.square(np.asarray(tree.early_blocks.stacked.mlp.expert_mlp.w_gate, dtype=np.float64)),
+                axis=(1, 2, 3),
+            )
+        )
+        late = np.sqrt(
+            np.sum(
+                np.square(np.asarray(tree.stacked_blocks.stacked.mlp.expert_mlp.w_gate, dtype=np.float64)),
+                axis=(1, 2, 3),
+            )
+        )
+        return early, late
+
+    with use_test_devices(4):
+        if len(jax.devices()) != 4:
+            pytest.skip("requires 4 logical devices")
+        mesh = compact_grug_mesh(replica_axis_size=1, expert_axis_size=4, context_axis_size=1)
+        with jax.set_mesh(mesh):
+            state0 = initial_state(cfg, optimizer=opt, mp=_FP32, key=jax.random.key(0), ema_beta=None)
+            early_init_norm, late_init_norm = bank_norms(state0.params)
+            early_init_w = np.asarray(state0.params.early_blocks.stacked.mlp.expert_mlp.w_gate)
+            late_init_w = np.asarray(state0.params.stacked_blocks.stacked.mlp.expert_mlp.w_gate)
+
+            step = _make_train_step(
+                opt, _FP32, z_loss_weight=1e-4, ema_beta=None, watch_config=watch_cfg, proxy_metrics=True
+            )
+            state1, metrics1, watch1 = step(state0, batch)
+            state2, metrics2, _ = step(state1, batch)
+
+    assert np.isfinite(float(metrics1["train/loss"]))
+    assert np.isfinite(float(metrics2["train/loss"]))
+    assert isinstance(state1.pending_qb_betas, tuple)
+    assert (state1.pending_qb_betas[0].shape, state1.pending_qb_betas[1].shape) == ((2, 8), (2, 16))
+
+    # Each group's router_bias is centered over its own expert count after applying pending QB betas.
+    early_bias = np.asarray(state2.params.early_blocks.stacked.mlp.router_bias)
+    late_bias = np.asarray(state2.params.stacked_blocks.stacked.mlp.router_bias)
+    assert early_bias.shape == (2, 8)
+    assert late_bias.shape == (2, 16)
+    np.testing.assert_allclose(early_bias.mean(axis=-1), 0.0, atol=1e-5)
+    np.testing.assert_allclose(late_bias.mean(axis=-1), 0.0, atol=1e-5)
+
+    # MuonH preserves per-layer bank Frobenius norm separately in early (8E) and late (16E) groups while moving weights.
+    early_after_norm, late_after_norm = bank_norms(state2.params)
+    np.testing.assert_allclose(early_after_norm, early_init_norm, rtol=1e-5)
+    np.testing.assert_allclose(late_after_norm, late_init_norm, rtol=1e-5)
+    assert np.linalg.norm(np.asarray(state2.params.early_blocks.stacked.mlp.expert_mlp.w_gate) - early_init_w) > 1e-3
+    assert np.linalg.norm(np.asarray(state2.params.stacked_blocks.stacked.mlp.expert_mlp.w_gate) - late_init_w) > 1e-3
+
+    # Routing counts, proxy gradient/activation diagnostics, drop accounting, and split watch stats all match 4 layers.
+    counts = metrics1["train/router/routing_counts_per_layer"]
+    assert isinstance(counts, tuple)
+    assert (counts[0].shape, counts[1].shape) == ((2, 8), (2, 16))
+    np.testing.assert_array_equal(np.asarray(counts[0]).sum(axis=-1), [64, 64])
+    np.testing.assert_array_equal(np.asarray(counts[1]).sum(axis=-1), [64, 64])
+    assert metrics1["mdp/grad_down"].shape == (4,)
+    assert metrics1["mdp/shared_grad"].shape == (4,)
+    assert metrics1["mdp/routed_rms"].shape == (4,)
+    drop_summary = _drop_metrics(
+        metrics1[MOE_DROPPED_ASSIGNMENTS_METRIC],
+        metrics1[MOE_SENDER_DROPPED_ASSIGNMENTS_METRIC],
+        metrics1[MOE_RECEIVER_DROPPED_ASSIGNMENTS_METRIC],
+        metrics1[MOE_SKIPPED_PADDING_ASSIGNMENTS_METRIC],
+        metrics1[MOE_VALID_ASSIGNMENTS_METRIC],
+        batch_size=4,
+        sequence_length=8,
+        top_k=cfg.num_experts_per_token,
+        num_layers=cfg.num_layers,
+    )
+    assert drop_summary[MOE_DROPPED_ASSIGNMENTS_METRIC] == 0
+    assert drop_summary[MOE_VALID_ASSIGNMENTS_METRIC] == 4 * 8 * 2 * 4
+    assert watch1 is not None and "params/norm/total" in watch1
+
+
+@pytest.mark.multidevice
+@pytest.mark.parametrize("moe_implementation", ["ragged_all_to_all", "ring_gather_combine"])
+def test_two_group_ep4_pinned_host_step_lowers_for_pooled_and_ring(moe_implementation):
+    mode = MasterParamMode.FP32_PINNED_HOST
+    mp = jmp.get_policy("params=bfloat16,compute=bfloat16,output=bfloat16")
+    cfg = dataclasses.replace(
+        _tiny_config(),
+        num_layers=4,
+        num_shared_experts=2,
+        latent_dim=16,
+        num_experts=16,
+        early_layer_experts=model.EarlyLayerExperts(num_layers=2, num_experts=8),
+        qb_estimator=model.QbEstimator.HIST,
+        qb_hist_bins=64,
+        capacity_factor=None,
+        moe_implementation=moe_implementation,
+        report_capacity_overflow=True,
+        proxy_activations=True,
+        proxy_architecture="shift128",
+    )
+    opt = GrugMoeMuonHConfig(learning_rate=1e-2, adam_lr=1e-2, warmup=0, use_syrk=False).build(100)
+    with use_test_devices(4):
+        if len(jax.devices()) != 4:
+            pytest.skip("requires 4 logical devices")
+        mesh = compact_grug_mesh(replica_axis_size=1, expert_axis_size=4, context_axis_size=1)
+        token_sharding = NamedSharding(mesh, P(("replica_dcn", "data", "expert"), None))
+        batch = GrugLmExample(
+            tokens=jax.ShapeDtypeStruct((4, 8), jnp.int32, sharding=token_sharding),
+            loss_weight=jax.ShapeDtypeStruct((4, 8), jnp.float32, sharding=token_sharding),
+        )
+        with jax.set_mesh(mesh):
+            state = jax.eval_shape(
+                lambda key: initial_state(cfg, optimizer=opt, mp=mp, key=key, ema_beta=None, master_param_mode=mode),
+                jax.random.key(0),
+            )
+            step = _make_train_step(
+                opt, mp, z_loss_weight=1e-4, ema_beta=None, master_param_mode=mode, proxy_metrics=True
+            )
+            updated, metrics, _ = step.lower(state, batch).out_info
+    assert updated.params.early_blocks.stacked.mlp.expert_mlp.w_gate.shape == (2, 8, 16, 16)
+    assert updated.params.stacked_blocks.stacked.mlp.expert_mlp.w_gate.shape == (2, 16, 16, 16)
+    assert updated.params.early_blocks.stacked.mlp.expert_mlp.w_gate.dtype == jnp.bfloat16
+    assert updated.master_params.early_blocks.stacked.mlp.expert_mlp.w_gate.dtype == jnp.float32
+    assert updated.pending_qb_betas[0].shape == (2, 8)
+    assert updated.pending_qb_betas[1].shape == (2, 16)
+    assert metrics["mdp/grad_down"].shape == (4,)
+
+
+def test_two_group_proxy_score_masking_and_evaluate_denominators(tmp_path, monkeypatch):
+    cfg = dataclasses.replace(
+        _tiny_config(),
+        num_layers=6,
+        intermediate_dim=8,
+        shared_expert_intermediate_dim=8,
+        num_shared_experts=2,
+        latent_dim=16,
+        num_experts=8,
+        early_layer_experts=model.EarlyLayerExperts(num_layers=2, num_experts=4),
+        capacity_factor=None,
+        moe_implementation="scatter",
+        report_capacity_overflow=True,
+        proxy_activations=True,
+        proxy_architecture="shift128",
+    )
+    mesh = _one_device_mesh()
+    eval_mesh = expert_collapsed_eval_mesh(mesh)
+    tokens = jax.random.randint(jax.random.key(7), (2, 8), 0, cfg.vocab_size)
+    with jax.set_mesh(mesh):
+        net = model.Transformer.init(cfg, key=jax.random.key(1))
+        # Set all expert weights above 0.5 joint norm, then zero 1 early expert (8 neurons) at L0 and
+        # 2 late experts (16 neurons) at L3 (late index 1) to verify exact per-group norm counts & denominators.
+        early_bank = net.early_blocks.stacked.mlp.expert_mlp
+        late_bank = net.stacked_blocks.stacked.mlp.expert_mlp
+        early_ones = jax.sharding.reshard(jnp.full_like(early_bank.w_gate, 0.25), early_bank.w_gate.sharding)
+        early_down = jax.sharding.reshard(jnp.full_like(early_bank.w_down, 0.25), early_bank.w_down.sharding)
+        late_ones = jax.sharding.reshard(jnp.full_like(late_bank.w_gate, 0.25), late_bank.w_gate.sharding)
+        late_down = jax.sharding.reshard(jnp.full_like(late_bank.w_down, 0.25), late_bank.w_down.sharding)
+        early_ones = early_ones.at[0, 0].set(0.0, out_sharding=early_bank.w_gate.sharding)
+        early_down = early_down.at[0, 0].set(0.0, out_sharding=early_bank.w_down.sharding)
+        late_ones = late_ones.at[1, :2].set(0.0, out_sharding=late_bank.w_gate.sharding)
+        late_down = late_down.at[1, :2].set(0.0, out_sharding=late_bank.w_down.sharding)
+        net = eqx.tree_at(
+            lambda m: (
+                m.early_blocks.stacked.mlp.expert_mlp.w_gate,
+                m.early_blocks.stacked.mlp.expert_mlp.w_up,
+                m.early_blocks.stacked.mlp.expert_mlp.w_down,
+                m.stacked_blocks.stacked.mlp.expert_mlp.w_gate,
+                m.stacked_blocks.stacked.mlp.expert_mlp.w_up,
+                m.stacked_blocks.stacked.mlp.expert_mlp.w_down,
+            ),
+            net,
+            (early_ones, early_ones, early_down, late_ones, late_ones, late_down),
+        )
+        # Verify _proxy_score masking across early-only, boundary-crossing (L1..L3), and late-only windows.
+        with jax.set_mesh(eval_mesh):
+            eval_net = _to_dropless_local(_move_tree_to_eval_mesh(net, mesh), implementation="scatter")
+            assert eval_net.early_blocks is not None
+            early_up = eval_net.early_blocks.stacked.mlp.w_latent_up
+            late_up = eval_net.stacked_blocks.stacked.mlp.w_latent_up
+            early_shared = eval_net.early_blocks.stacked.shared
+            late_shared = eval_net.stacked_blocks.stacked.shared
+            assert early_up is not None and late_up is not None
+            assert early_shared is not None and late_shared is not None
+            intact = jnp.ones((6,), dtype=jnp.bool_)
+            intact_loss = np.asarray(_proxy_score(eval_net, tokens, intact, intact))
+            for routed_mask, shared_mask in [
+                (jnp.array([False, True, True, True, True, True]), intact),  # early routed
+                (jnp.array([True, False, False, False, True, True]), intact),  # crosses L1|L2 boundary
+                (intact, jnp.array([True, False, False, False, True, True])),  # crosses boundary shared
+                (
+                    jnp.array([False, False, False, True, True, True]),
+                    jnp.array([False, False, False, True, True, True]),
+                ),  # both prefix crossing boundary
+            ]:
+                got = np.asarray(_proxy_score(eval_net, tokens, routed_mask, shared_mask))
+                # Independent reference: zero the masked projections directly before calling next_token_loss.
+                ref = eqx.tree_at(
+                    lambda m: (
+                        m.early_blocks.stacked.mlp.w_latent_up,
+                        m.stacked_blocks.stacked.mlp.w_latent_up,
+                        m.early_blocks.stacked.shared[0].w_down,
+                        m.early_blocks.stacked.shared[1].w_down,
+                        m.stacked_blocks.stacked.shared[0].w_down,
+                        m.stacked_blocks.stacked.shared[1].w_down,
+                    ),
+                    eval_net,
+                    (
+                        early_up * routed_mask[:2, None, None],
+                        late_up * routed_mask[2:, None, None],
+                        early_shared[0].w_down * shared_mask[:2, None, None],
+                        early_shared[1].w_down * shared_mask[:2, None, None],
+                        late_shared[0].w_down * shared_mask[2:, None, None],
+                        late_shared[1].w_down * shared_mask[2:, None, None],
+                    ),
+                )
+                expected = np.asarray(ref.next_token_loss(tokens, loss_weight=None, reduction="none")[:, :-1].mean(1))
+                np.testing.assert_allclose(got, expected, rtol=1e-6, atol=1e-6)
+                assert np.max(np.abs(got - intact_loss)) > 1e-5
+
+        # End-to-end _proxy_evaluate JSON check with tiny synthetic docs.
+        fake_docs = np.asarray(jax.random.randint(jax.random.key(9), (16, 1024), 0, cfg.vocab_size), dtype=np.int32)
+        monkeypatch.setattr("experiments.grug.moe_hero_ep.train._proxy_documents", lambda root: fake_docs)
+        fake_metrics = {
+            MOE_DROPPED_ASSIGNMENTS_METRIC: jnp.zeros((6,), dtype=jnp.int32),
+            "train/router/routing_counts_per_layer": (
+                jnp.full((2, 4), 10, dtype=jnp.int32),
+                jnp.full((4, 8), 5, dtype=jnp.int32),
+            ),
+            "mdp/grad_down": jnp.ones((6,), dtype=jnp.float32),
+            "mdp/shared_grad": jnp.ones((6,), dtype=jnp.float32),
+            "mdp/routed_rms": jnp.ones((6,), dtype=jnp.float32),
+        }
+        _proxy_evaluate(net, mesh, _FP32, fake_metrics, str(tmp_path), "mdu-shift128-test", 512)
+
+    out_path = tmp_path / "users/marin/grug/mdu-shift128-test/dev/ablation-512.json"
+    payload = json.loads(out_path.read_text())
+    assert payload["stats"]["experts"] == [4, 4, 8, 8, 8, 8]
+    assert payload["stats"]["neurons"] == [32, 32, 64, 64, 64, 64]
+    assert payload["stats"]["below03"] == [8, 0, 0, 16, 0, 0]
+    assert payload["stats"]["strict"] == [8, 0, 0, 16, 0, 0]
+    assert [len(row) for row in payload["stats"]["counts"]] == [4, 4, 8, 8, 8, 8]
+    for key in ("0:0", "0:2", "0:6", "1:4", "shared_1", "both_1", "shared_prefix_6", "both_prefix_6"):
+        assert key in payload["losses"] and len(payload["losses"][key]) == 16
+        assert np.all(np.isfinite(payload["losses"][key]))

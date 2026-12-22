@@ -658,11 +658,23 @@ def _to_dropless_local(
     (not the model config), so this alone routes the eval dropless. Must run on an expert-collapsed
     mesh: the local backend raises when the mesh expert axis is larger than one.
     """
+
+    def replace_group(expert_mlp):
+        return dataclasses.replace(
+            expert_mlp, implementation=implementation, expert_chunks=1, shadow_experts=None, overflow_rounds=None
+        )
+
+    if model.early_blocks is not None:
+        return eqx.tree_at(
+            lambda m: (m.early_blocks.stacked.mlp.expert_mlp, m.stacked_blocks.stacked.mlp.expert_mlp),
+            model,
+            (
+                replace_group(model.early_blocks.stacked.mlp.expert_mlp),
+                replace_group(model.stacked_blocks.stacked.mlp.expert_mlp),
+            ),
+        )
     expert_mlp = model.stacked_blocks.stacked.mlp.expert_mlp
-    dropless = dataclasses.replace(
-        expert_mlp, implementation=implementation, expert_chunks=1, shadow_experts=None, overflow_rounds=None
-    )
-    return eqx.tree_at(lambda m: m.stacked_blocks.stacked.mlp.expert_mlp, model, dropless)
+    return eqx.tree_at(lambda m: m.stacked_blocks.stacked.mlp.expert_mlp, model, replace_group(expert_mlp))
 
 
 def _first_step_only(hook: Callable[..., None]) -> Callable[..., None]:
@@ -920,6 +932,11 @@ def _compute_flops(
         # W_down (hidden -> latent) and W_up (latent -> hidden), once per token each.
         projection = 2 * 2 * hidden * latent
         flops_per_token += model_config.num_layers * (routed_delta + projection)
+    if model_config.early_layer_experts is not None:
+        early = model_config.early_layer_experts
+        flops_per_token += (
+            2 * model_config.hidden_dim * early.num_layers * (early.num_experts - model_config.num_experts)
+        )
 
     flops_per_example = 3 * flops_per_token * model_config.max_seq_len
 
@@ -984,7 +1001,7 @@ class GrugTrainState:
     master_params: Transformer | None
     opt_state: optax.OptState
     ema_params: Transformer | None
-    pending_qb_betas: jax.Array
+    pending_qb_betas: jax.Array | tuple[jax.Array, jax.Array]
 
 
 def _tree_to_memory_kind(tree, memory_kind: str):
@@ -1031,13 +1048,21 @@ def initial_state(
         opt_state = optimizer.init(params)
     if offload_opt_state:
         opt_state = _tree_to_memory_kind(opt_state, "pinned_host")
+    if model_config.early_layer_experts is not None:
+        early = model_config.early_layer_experts
+        pending_qb_betas: jax.Array | tuple[jax.Array, jax.Array] = (
+            jnp.zeros((early.num_layers, early.num_experts)),
+            jnp.zeros((num_moe_layers - early.num_layers, model_config.num_experts)),
+        )
+    else:
+        pending_qb_betas = jnp.zeros((num_moe_layers, model_config.num_experts))
     return GrugTrainState(
         step=jax.sharding.reshard(jnp.array(0, dtype=jnp.int32), P()),
         params=params,
         master_params=master_params,
         opt_state=opt_state,
         ema_params=params if ema_beta is not None else None,
-        pending_qb_betas=jnp.zeros((num_moe_layers, model_config.num_experts)),
+        pending_qb_betas=pending_qb_betas,
     )
 
 
@@ -1139,6 +1164,8 @@ def _edit_routed_units(
     params: Transformer, *, floor_only: bool = False, treatment: NeuronTreatment | None = None
 ) -> Transformer:
     """Perturb layer 0 and the middle control at fixed indices, retaining optimizer state."""
+    if params.early_blocks is not None:
+        raise ValueError("_edit_routed_units does not support early_layer_experts")
 
     def select(model):
         e = model.stacked_blocks.stacked.mlp.expert_mlp
@@ -1196,6 +1223,8 @@ def _start_proxy_fork(state: GrugTrainState, mp: jmp.Policy) -> GrugTrainState:
 
 def _project_latent_gain(params: Transformer, layers: int) -> Transformer:
     """Restore unit RMS separately in each specified early layer after Adam."""
+    if params.early_blocks is not None:
+        raise ValueError("_project_latent_gain does not support early_layer_experts")
 
     def scale(model):
         return model.stacked_blocks.stacked.mlp.latent_norm.weight
@@ -1253,7 +1282,9 @@ def _make_diagnostic_watch_step(
     z_loss = z_loss_weight if z_loss_weight > 0 else None
 
     @jax.jit
-    def diagnostic_watch_step(params: Transformer, batch, pending_qb_betas: jax.Array, completed_steps=None):
+    def diagnostic_watch_step(
+        params: Transformer, batch, pending_qb_betas: jax.Array | tuple[jax.Array, jax.Array], completed_steps=None
+    ):
         params = apply_qb_betas(params, pending_qb_betas)
         if balance_rows:
             batch = balance_attention_rows(batch)
@@ -1335,14 +1366,33 @@ def _make_train_step(
         # The watch below reads the unclipped gradients, so grad/norm/* keep their pre-clip meaning.
         raw_grads = grads
         if proxy_metrics:
-            down = grads.stacked_blocks.stacked.mlp.expert_mlp.w_down
-            metrics["mdp/shared_grad"] = jnp.sqrt(
-                sum(
-                    jnp.square(e.w_down.astype(jnp.float32)).sum(axis=(1, 2))
-                    for e in grads.stacked_blocks.stacked.shared
+            if grads.early_blocks is not None:
+                groups = (grads.early_blocks, grads.stacked_blocks)
+                metrics["mdp/shared_grad"] = jnp.concatenate(
+                    [
+                        jnp.sqrt(
+                            sum(jnp.square(e.w_down.astype(jnp.float32)).sum(axis=(1, 2)) for e in group.stacked.shared)
+                        )
+                        for group in groups
+                    ],
+                    axis=0,
                 )
-            )
-            metrics["mdp/grad_down"] = jnp.sqrt(jnp.square(down.astype(jnp.float32)).sum(axis=(1, 2, 3)))
+                metrics["mdp/grad_down"] = jnp.concatenate(
+                    [
+                        jnp.sqrt(jnp.square(group.stacked.mlp.expert_mlp.w_down.astype(jnp.float32)).sum(axis=(1, 2, 3)))
+                        for group in groups
+                    ],
+                    axis=0,
+                )
+            else:
+                down = grads.stacked_blocks.stacked.mlp.expert_mlp.w_down
+                metrics["mdp/shared_grad"] = jnp.sqrt(
+                    sum(
+                        jnp.square(e.w_down.astype(jnp.float32)).sum(axis=(1, 2))
+                        for e in grads.stacked_blocks.stacked.shared
+                    )
+                )
+                metrics["mdp/grad_down"] = jnp.sqrt(jnp.square(down.astype(jnp.float32)).sum(axis=(1, 2, 3)))
         if max_grad_norm is None:
             metrics[GRAD_NORM_METRIC] = optax.global_norm(grads)
         else:
@@ -1419,7 +1469,9 @@ def _make_train_step(
     return train_step
 
 
-def _router_bias(model: Transformer) -> jax.Array:
+def _router_bias(model: Transformer) -> jax.Array | tuple[jax.Array, jax.Array]:
+    if model.early_blocks is not None:
+        return (model.early_blocks.stacked.mlp.router_bias, model.stacked_blocks.stacked.mlp.router_bias)
     return model.stacked_blocks.stacked.mlp.router_bias
 
 
@@ -1538,6 +1590,8 @@ def permute_experts(state: GrugTrainState, placement: ExpertPlacement) -> GrugTr
     of those parameters together, so the model computes the same function and the optimizer continues
     from the same moments.
     """
+    if state.params.early_blocks is not None:
+        raise ValueError("permute_experts does not support early_layer_experts")
     order = jnp.asarray(placement.order, dtype=jnp.int32)
     num_experts = placement.num_experts
     if _count_expert_leaves(state.params, num_experts) != len(_EXPERT_AXES):
@@ -1652,16 +1706,38 @@ def _proxy_documents(root: str) -> np.ndarray:
 @eqx.filter_jit
 def _proxy_score(model, tokens, keep, keep_shared):
     """Mute routed and shared MLPs independently on the evaluation copy."""
+    if model.early_blocks is not None:
+        n_early = model.early_blocks.num_layers
+        early_shared = tuple(expert.w_down for expert in model.early_blocks.stacked.shared)
+        late_shared = tuple(expert.w_down for expert in model.stacked_blocks.stacked.shared)
+        early_up = model.early_blocks.stacked.mlp.w_latent_up
+        late_up = model.stacked_blocks.stacked.mlp.w_latent_up
+        model = eqx.tree_at(
+            lambda m: (
+                *(expert.w_down for expert in m.early_blocks.stacked.shared),
+                *(expert.w_down for expert in m.stacked_blocks.stacked.shared),
+                m.early_blocks.stacked.mlp.w_latent_up,
+                m.stacked_blocks.stacked.mlp.w_latent_up,
+            ),
+            model,
+            (
+                *(w * keep_shared[:n_early].astype(w.dtype)[:, None, None] for w in early_shared),
+                *(w * keep_shared[n_early:].astype(w.dtype)[:, None, None] for w in late_shared),
+                early_up * keep[:n_early].astype(early_up.dtype)[:, None, None],
+                late_up * keep[n_early:].astype(late_up.dtype)[:, None, None],
+            ),
+        )
+    else:
 
-    def projections(m):
-        return tuple(expert.w_down for expert in m.stacked_blocks.stacked.shared)
+        def projections(m):
+            return tuple(expert.w_down for expert in m.stacked_blocks.stacked.shared)
 
-    model = eqx.tree_at(
-        projections, model, tuple(w * keep_shared.astype(w.dtype)[:, None, None] for w in projections(model))
-    )
-    projection = model.stacked_blocks.stacked.mlp.w_latent_up
-    masked = projection * keep.astype(projection.dtype)[:, None, None]
-    model = eqx.tree_at(lambda m: m.stacked_blocks.stacked.mlp.w_latent_up, model, masked)
+        model = eqx.tree_at(
+            projections, model, tuple(w * keep_shared.astype(w.dtype)[:, None, None] for w in projections(model))
+        )
+        projection = model.stacked_blocks.stacked.mlp.w_latent_up
+        masked = projection * keep.astype(projection.dtype)[:, None, None]
+        model = eqx.tree_at(lambda m: m.stacked_blocks.stacked.mlp.w_latent_up, model, masked)
     loss = model.next_token_loss(tokens, loss_weight=None, reduction="none", logsumexp_weight=None)
     return jax.sharding.reshard(loss[:, :-1].mean(axis=1), P())
 
@@ -1754,7 +1830,17 @@ def _proxy_evaluate(
     depth = params.config.num_layers
     spans = [(0, n) for n in range(depth + 1)] + [(i, i + 3) for i in range(1, depth - 2)] + [(depth - 6, depth)]
     dense_control = params.config.proxy_architecture.startswith("dense")
-    stats = _proxy_norms(params.stacked_blocks.stacked.mlp)
+    if params.early_blocks is not None:
+        early_stats = _proxy_norms(params.early_blocks.stacked.mlp)
+        late_stats = _proxy_norms(params.stacked_blocks.stacked.mlp)
+        stats: dict[str, jax.Array | np.ndarray] = {
+            k: jnp.concatenate([early_stats[k], late_stats[k]], axis=0) for k in early_stats
+        }
+        experts = np.asarray(params.config.experts_per_layer())
+        stats["experts"] = experts
+        stats["neurons"] = experts * params.config.intermediate_dim
+    else:
+        stats = dict(_proxy_norms(params.stacked_blocks.stacked.mlp))
     if dense_control:
         dense = params.stacked_blocks.stacked.shared[0]
         square = sum(
@@ -1773,12 +1859,16 @@ def _proxy_evaluate(
                 [np.percentile(row[:n], [1, 10, 50, 90, 99]) for row, n in zip(norm, widths, strict=True)]
             ),
         }
+    counts = metrics["train/router/routing_counts_per_layer"]
     stats["drops"] = metrics[MOE_DROPPED_ASSIGNMENTS_METRIC]
-    stats["counts"] = metrics["train/router/routing_counts_per_layer"]
     stats["grad_down"] = metrics["mdp/grad_down"]
     stats["shared_grad"] = metrics["mdp/shared_grad"]
     stats["routed_rms"] = metrics["mdp/routed_rms"]
     record = {k: np.asarray(v).tolist() for k, v in stats.items()}
+    if isinstance(counts, tuple):
+        record["counts"] = [np.asarray(row).tolist() for group in counts for row in group]
+    else:
+        record["counts"] = np.asarray(counts).tolist()
     eval_mesh = expert_collapsed_eval_mesh(mesh)
     with set_mesh(eval_mesh):
         source = _move_tree_to_eval_mesh(params, mesh)

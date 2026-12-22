@@ -25,7 +25,7 @@ from experiments.grug.moe_hero_ep.hero_recipe import (
 )
 from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import build_h100_ladder_run
 from experiments.grug.moe_hero_ep.launch_scaling_ladder import HERO_TERMINATION_GRACE_SECONDS
-from experiments.grug.moe_hero_ep.model import NeuronTreatment
+from experiments.grug.moe_hero_ep.model import EarlyLayerExperts, NeuronTreatment
 from experiments.grug.moe_hero_ep.optimizer import BankOptimizer, ExpertNormalization
 from experiments.grug.moe_hero_ep.train import MasterParamMode
 
@@ -109,6 +109,7 @@ def build(
             num_expert_waves=waves,
             half_bias_layers=3 if variant == "bias" else 0,
             shallow_loss_steps=256 if variant == "aux" else 0,
+            llal_steps=512 if variant == "llal" else 0,
             local_warmup_steps=(
                 1024 if variant == "local1k" else (256 if variant in ("local16", "local3", "both", "adamh16") else 0)
             ),
@@ -124,6 +125,14 @@ def build(
                 model = replace(model, num_experts=440)
             if variant.startswith("dense"):
                 model = replace(model, num_experts=16, num_shared_experts=1, shared_expert_intermediate_dim=2048)
+        if variant == "shift128":
+            assert transport in ("pooled", "ring") and depth == 24
+            model = replace(
+                model,
+                proxy_architecture=variant,
+                num_experts=512,
+                early_layer_experts=EarlyLayerExperts(num_layers=8, num_experts=128),
+            )
         if transport == "ring":
             model = replace(
                 model,
@@ -248,6 +257,7 @@ def build(
             "adamh16",
             "bias",
             "aux",
+            "llal",
             "wide",
             "noshare",
             "sharedonly",
@@ -255,6 +265,7 @@ def build(
             "dense",
             "densemid",
             "denseearly",
+            "shift128",
             *[v.value for v in NeuronTreatment],
         ]
     ),

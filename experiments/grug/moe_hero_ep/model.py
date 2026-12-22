@@ -79,6 +79,7 @@ from transformers import PretrainedConfig as HfConfig
 
 _GATED_NORM_RANK = 128
 _ROUTING_RENORM_SUM = 2.5
+_LLAL_MAX_WEIGHT = 0.1
 _REPLAY_VALIDATION_ROWS = 65_536
 # Large-vocab CE via the plain-XLA path (no shared-memory tiling, so v_block can be large).
 # v=4096 is the dominant MFU lever for the 128k vocab; the SMEM-tiled batched_xla kernel caps the
@@ -304,6 +305,14 @@ class NeuronTreatment(StrEnum):
     SPLIT = "split"
 
 
+@dataclass(frozen=True)
+class EarlyLayerExperts:
+    """Distinct routed-expert count for a leading prefix of uniform layers."""
+
+    num_layers: int
+    num_experts: int
+
+
 class QbEstimator(StrEnum):
     """How the QB router estimates each expert's threshold beta (the (1-K/E) upper quantile of the
     logit margins ``score - alpha``).
@@ -350,6 +359,7 @@ class GrugModelConfig:
     neuron_treatment: NeuronTreatment | None = None
     half_bias_layers: int = 0
     shallow_loss_steps: int = 0
+    llal_steps: int = dataclasses.field(default=0, metadata={"fingerprint_omit_value": 0})
     global_every: int = 4
     capacity_factor: float | None = 1.0
     """For ragged all-to-all, None pools all local experts with dropless capacity from the mesh."""
@@ -385,6 +395,16 @@ class GrugModelConfig:
     report_capacity_overflow: bool = False
     proxy_activations: bool = False
     proxy_architecture: str = "base"
+    early_layer_experts: EarlyLayerExperts | None = dataclasses.field(
+        default=None, metadata={"fingerprint_omit_value": None}
+    )
+
+    def experts_per_layer(self) -> tuple[int, ...]:
+        """Routed expert count of each layer in order."""
+        if self.early_layer_experts is None:
+            return (self.num_experts,) * self.num_layers
+        early = self.early_layer_experts
+        return (early.num_experts,) * early.num_layers + (self.num_experts,) * (self.num_layers - early.num_layers)
 
     def dense_widths(self) -> np.ndarray:
         """Effective hidden widths of the d512 dense controls, padded for the layer scan."""
@@ -422,6 +442,10 @@ class GrugModelConfig:
                 raise ValueError("num_kv_heads must equal the stored maximum of local/global KV heads")
         if self.global_every <= 0:
             raise ValueError("global_every must be positive")
+        if self.llal_steps < 0:
+            raise ValueError("llal_steps must be non-negative")
+        if self.llal_steps and self.shallow_loss_steps:
+            raise ValueError("llal_steps and shallow_loss_steps cannot both be set")
         if self.local_warmup_steps < 0:
             raise ValueError("local_warmup_steps must be non-negative")
         if self.local_warmup_layers <= 0:
@@ -472,6 +496,24 @@ class GrugModelConfig:
             raise ValueError("num_expert_waves must be positive")
         if self.num_shared_experts <= 0:
             raise ValueError("num_shared_experts must be positive")
+        if self.early_layer_experts is not None:
+            early = self.early_layer_experts
+            if not 0 < early.num_layers < self.num_layers:
+                raise ValueError(
+                    f"early_layer_experts.num_layers must be in (0, num_layers={self.num_layers}), "
+                    f"got {early.num_layers}"
+                )
+            if early.num_experts <= 0:
+                raise ValueError(f"early_layer_experts.num_experts must be positive, got {early.num_experts}")
+            if self.num_experts_per_token >= early.num_experts:
+                raise ValueError(
+                    "num_experts_per_token must be < early_layer_experts.num_experts, "
+                    "because QB routing selects top-(k+1)"
+                )
+            if self.llal_steps:
+                raise ValueError("The LLAL and redistribution arms are mutually exclusive")
+            if self.proxy_architecture.startswith("dense"):
+                raise ValueError("early_layer_experts cannot be combined with a dense proxy_architecture")
         validate_moe_implementation(self.moe_implementation)
 
     @property
@@ -942,7 +984,7 @@ class DenseMLP(eqx.Module):
         return _unflatten_tokens(out_flat, x)
 
 
-def _summarize_router_metrics(router_metrics: dict[str, jax.Array]) -> dict[str, jax.Array | SummaryStats]:
+def _summarize_router_metrics(router_metrics: dict[str, Any]) -> dict[str, Any]:
     routing_entropy = router_metrics["routing_entropy_per_layer"]
     routing_counts = router_metrics["routing_counts_per_layer"]
     load_balancing_loss = router_metrics["load_balancing_loss_per_layer"]
@@ -957,14 +999,19 @@ def _summarize_router_metrics(router_metrics: dict[str, jax.Array]) -> dict[str,
     num_layers = int(routing_entropy.shape[0])
 
     # Per-layer total assignments = sum of routing_counts over experts (= tokens * k).
-    assignments_per_layer = jnp.sum(routing_counts.astype(jnp.float32), axis=-1)
+    if isinstance(routing_counts, tuple):
+        assignments_per_layer = jnp.concatenate(
+            [jnp.sum(counts.astype(jnp.float32), axis=-1) for counts in routing_counts], axis=0
+        )
+    else:
+        assignments_per_layer = jnp.sum(routing_counts.astype(jnp.float32), axis=-1)
     capacity_overflow_rate = capacity_overflow.astype(jnp.float32) / jnp.maximum(assignments_per_layer, 1.0)
     sender_overflow_rate = sender_capacity_overflow.astype(jnp.float32) / jnp.maximum(assignments_per_layer, 1.0)
     receiver_overflow_rate = receiver_capacity_overflow.astype(jnp.float32) / jnp.maximum(assignments_per_layer, 1.0)
     total_positions_per_layer = assignments_per_layer + skipped_assignments.astype(jnp.float32)
     skipped_fraction = skipped_assignments.astype(jnp.float32) / jnp.maximum(total_positions_per_layer, 1.0)
 
-    out: dict[str, jax.Array | SummaryStats] = {
+    out: dict[str, Any] = {
         "train/router/routing_entropy_mean": jnp.mean(routing_entropy),
         "train/router/load_balancing_loss": jnp.mean(load_balancing_loss),
         "train/router/router_z_loss": jnp.mean(router_z_loss),
@@ -981,14 +1028,25 @@ def _summarize_router_metrics(router_metrics: dict[str, jax.Array]) -> dict[str,
     if "overflow_rounds_per_layer" in router_metrics:
         out["train/router/overflow_rounds_max"] = jnp.max(router_metrics["overflow_rounds_per_layer"])
     if qb_beta is not None:
+        if isinstance(qb_beta, tuple):
+            max_beta = jnp.maximum(jnp.max(qb_beta[0]), jnp.max(qb_beta[1]))
+            min_beta = jnp.minimum(jnp.min(qb_beta[0]), jnp.min(qb_beta[1]))
+        else:
+            max_beta = jnp.max(qb_beta)
+            min_beta = jnp.min(qb_beta)
         # Router bias applied to the logits is -qb_beta; log the extent of the per-expert bias.
-        out["train/router/bias_min"] = -jnp.max(qb_beta)
-        out["train/router/bias_max"] = -jnp.min(qb_beta)
+        out["train/router/bias_min"] = -max_beta
+        out["train/router/bias_max"] = -min_beta
     for i in range(num_layers):
+        if isinstance(routing_counts, tuple):
+            early_layers = int(routing_counts[0].shape[0])
+            layer_counts = routing_counts[0][i] if i < early_layers else routing_counts[1][i - early_layers]
+        else:
+            layer_counts = routing_counts[i]
         out[f"train/router/layer_{i}/routing_entropy"] = routing_entropy[i]
         out[f"train/router/layer_{i}/load_balancing_loss"] = load_balancing_loss[i]
         out[f"train/router/layer_{i}/router_z_loss"] = router_z_loss[i]
-        out[f"train/router/layer_{i}/routing_hist"] = _histogram_from_expert_counts(routing_counts[i])
+        out[f"train/router/layer_{i}/routing_hist"] = _histogram_from_expert_counts(layer_counts)
         out[f"train/router/layer_{i}/capacity_overflow_rate"] = capacity_overflow_rate[i]
         out[f"train/router/layer_{i}/margin_min"] = margin_min[i]
         out[f"train/router/layer_{i}/margin_max"] = margin_max[i]
@@ -1126,13 +1184,15 @@ def validate_replay_experts(replay_experts: np.ndarray, config: GrugModelConfig)
     if not np.issubdtype(replay_experts.dtype, np.integer):
         raise ValueError("Captured expert IDs must be integers")
     # Bound sorting scratch space independently of the context length.
-    rows = replay_experts.reshape(-1, k)
-    for start in range(0, len(rows), _REPLAY_VALIDATION_ROWS):
-        ordered = np.sort(rows[start : start + _REPLAY_VALIDATION_ROWS], axis=-1)
-        if np.any(ordered[:, 0] < 0) or np.any(ordered[:, -1] >= config.num_experts):
+    limits = np.asarray(config.experts_per_layer(), dtype=np.int64)
+    tokens_layers = replay_experts.reshape(-1, config.num_layers, k)
+    rows_per_chunk = max(1, _REPLAY_VALIDATION_ROWS // config.num_layers)
+    for start in range(0, len(tokens_layers), rows_per_chunk):
+        chunk = np.sort(tokens_layers[start : start + rows_per_chunk], axis=-1)
+        if np.any(chunk[..., 0] < 0) or np.any(chunk[..., -1] >= limits[None, :]):
             raise ValueError("Captured expert ID outside the model's expert bank")
-        repeated = np.any(ordered[:, 1:] == ordered[:, :-1], axis=-1)
-        if np.any(repeated & (ordered[:, -1] != 0)):
+        repeated = np.any(chunk[..., 1:] == chunk[..., :-1], axis=-1)
+        if np.any(repeated & (chunk[..., -1] != 0)):
             raise ValueError("Captured route contains duplicate expert IDs")
 
 
@@ -1454,6 +1514,8 @@ class Transformer(eqx.Module):
     final_norm: RMSNorm
     final_gated_norm: GatedNorm
     config: GrugModelConfig = eqx.field(static=True)
+    llal_norm: RMSNorm | None = None
+    early_blocks: ArrayStacked[Block] | None = None
 
     @staticmethod
     def init(
@@ -1482,7 +1544,19 @@ class Transformer(eqx.Module):
         output_proj = reshard(
             _init_weight(out_key, (cfg.hidden_dim, cfg.vocab_size), cfg.initializer_std), _LM_HEAD_PARTITION_SPEC
         )
-        stacked_blocks = ArrayStacked.init(cfg.num_layers, Block)(cfg, key=jnp.stack(block_keys))
+        if cfg.early_layer_experts is not None:
+            early = cfg.early_layer_experts
+            early_cfg = dataclasses.replace(cfg, num_experts=early.num_experts, early_layer_experts=None)
+            late_cfg = dataclasses.replace(cfg, early_layer_experts=None)
+            early_blocks = ArrayStacked.init(early.num_layers, Block)(
+                early_cfg, key=jnp.stack(block_keys[: early.num_layers])
+            )
+            stacked_blocks = ArrayStacked.init(cfg.num_layers - early.num_layers, Block)(
+                late_cfg, key=jnp.stack(block_keys[early.num_layers :])
+            )
+        else:
+            early_blocks = None
+            stacked_blocks = ArrayStacked.init(cfg.num_layers, Block)(cfg, key=jnp.stack(block_keys))
         if cfg.proxy_architecture.startswith("dense"):
             # Zero all three factors of unused SwiGLU units. Their gradients and MuonH updates then stay zero.
             active = jnp.asarray(np.arange(cfg.shared_expert_intermediate_dim)[None, :] < cfg.dense_widths()[:, None])
@@ -1504,6 +1578,8 @@ class Transformer(eqx.Module):
             final_norm=RMSNorm.init(cfg.hidden_dim, cfg.layer_norm_eps),
             final_gated_norm=GatedNorm.init(cfg.hidden_dim, cfg.initializer_std, key=final_gn_key),
             config=cfg,
+            llal_norm=RMSNorm.init(cfg.hidden_dim, cfg.layer_norm_eps) if cfg.llal_steps else None,
+            early_blocks=early_blocks,
         )
 
     @property
@@ -1518,7 +1594,7 @@ class Transformer(eqx.Module):
         *,
         replay_experts: Integer[Array, "B S L K"] | None = None,
         completed_steps: jax.Array | None = None,
-    ) -> tuple[Float[Array, "B S D"], dict[str, jax.Array]]:
+    ) -> tuple[Float[Array, "B S D"], dict[str, Any]]:
         """Return normalized hidden states and router statistics.
 
         Check ``replay_experts`` with ``validate_replay_experts`` before dispatch. IDs index the
@@ -1600,7 +1676,7 @@ class Transformer(eqx.Module):
         if cfg.shallow_loss_steps and completed_steps is not None:
             # Reuse the first attention parameters and mask. Avoid stacking the auxiliary
             # residual for every layer of the scan. Only layer-zero attention gets this gradient.
-            first = self.stacked_blocks.get_layer(0)
+            first = (self.early_blocks or self.stacked_blocks).get_layer(0)
             residual = jax.lax.stop_gradient(hidden)
             attn_in = first.attn_gated_norm(first.rms_attn(residual))
             attn = first.attn(
@@ -1645,37 +1721,135 @@ class Transformer(eqx.Module):
                 index,
             )
 
-        hidden, stacked_router_stats = jax.lax.scan(
-            _scan_layers,
-            hidden,
-            xs=(self.stacked_blocks.stacked, mask_schedule, layer_experts, jnp.arange(cfg.num_layers)),
-        )
-        # One cross-device reduction for the whole stack of layers, instead of one inside every
-        # scan iteration. See `moe_routing_stats_local`.
-        reduced_router_stats = reduce_moe_routing_stats(
-            stacked_router_stats,
-            num_experts=cfg.num_experts,
-            num_experts_per_token=cfg.num_experts_per_token,
-        )
-        router_metrics = {
-            "routing_entropy_per_layer": reduced_router_stats["routing_entropy"],
-            "routing_counts_per_layer": reduced_router_stats["routing_counts"],
-            "load_balancing_loss_per_layer": reduced_router_stats["load_balancing_loss"],
-            "router_z_loss_per_layer": reduced_router_stats["router_z_loss"],
-            "qb_beta_per_layer": reduced_router_stats["qb_beta"],
-            "capacity_overflow_per_layer": stacked_router_stats["capacity_overflow"],
-            "sender_capacity_overflow_per_layer": stacked_router_stats["sender_capacity_overflow"],
-            "receiver_capacity_overflow_per_layer": stacked_router_stats["receiver_capacity_overflow"],
-            "skipped_assignments_per_layer": stacked_router_stats["skipped_assignments"],
-            "margin_min_per_layer": stacked_router_stats["margin_min"],
-            "margin_max_per_layer": stacked_router_stats["margin_max"],
-        }
-        if shallow is not None:
-            router_metrics["shallow"] = shallow
-        if "routed_rms" in stacked_router_stats:
-            router_metrics["routed_rms"] = stacked_router_stats["routed_rms"]
-        if "overflow_rounds" in stacked_router_stats:
-            router_metrics["overflow_rounds_per_layer"] = stacked_router_stats["overflow_rounds"]
+        if self.early_blocks is not None:
+            n_early = self.early_blocks.num_layers
+            e_early = self.early_blocks.stacked.mlp.cfg.num_experts
+            early_experts = None if layer_experts is None else layer_experts[:n_early]
+            late_experts = None if layer_experts is None else layer_experts[n_early:]
+            hidden, early_stacked_stats = jax.lax.scan(
+                _scan_layers,
+                hidden,
+                xs=(self.early_blocks.stacked, mask_schedule[:n_early], early_experts, jnp.arange(n_early)),
+            )
+            hidden, late_stacked_stats = jax.lax.scan(
+                _scan_layers,
+                hidden,
+                xs=(
+                    self.stacked_blocks.stacked,
+                    mask_schedule[n_early:],
+                    late_experts,
+                    jnp.arange(n_early, cfg.num_layers),
+                ),
+            )
+            early_reduced = reduce_moe_routing_stats(
+                early_stacked_stats,
+                num_experts=e_early,
+                num_experts_per_token=cfg.num_experts_per_token,
+            )
+            late_reduced = reduce_moe_routing_stats(
+                late_stacked_stats,
+                num_experts=cfg.num_experts,
+                num_experts_per_token=cfg.num_experts_per_token,
+            )
+            router_metrics: dict[str, Any] = {
+                "routing_entropy_per_layer": jnp.concatenate(
+                    [early_reduced["routing_entropy"], late_reduced["routing_entropy"]], axis=0
+                ),
+                "routing_counts_per_layer": (early_reduced["routing_counts"], late_reduced["routing_counts"]),
+                "load_balancing_loss_per_layer": jnp.concatenate(
+                    [early_reduced["load_balancing_loss"], late_reduced["load_balancing_loss"]], axis=0
+                ),
+                "router_z_loss_per_layer": jnp.concatenate(
+                    [early_reduced["router_z_loss"], late_reduced["router_z_loss"]], axis=0
+                ),
+                "qb_beta_per_layer": (early_reduced["qb_beta"], late_reduced["qb_beta"]),
+                "capacity_overflow_per_layer": jnp.concatenate(
+                    [early_stacked_stats["capacity_overflow"], late_stacked_stats["capacity_overflow"]], axis=0
+                ),
+                "sender_capacity_overflow_per_layer": jnp.concatenate(
+                    [early_stacked_stats["sender_capacity_overflow"], late_stacked_stats["sender_capacity_overflow"]],
+                    axis=0,
+                ),
+                "receiver_capacity_overflow_per_layer": jnp.concatenate(
+                    [
+                        early_stacked_stats["receiver_capacity_overflow"],
+                        late_stacked_stats["receiver_capacity_overflow"],
+                    ],
+                    axis=0,
+                ),
+                "skipped_assignments_per_layer": jnp.concatenate(
+                    [early_stacked_stats["skipped_assignments"], late_stacked_stats["skipped_assignments"]], axis=0
+                ),
+                "margin_min_per_layer": jnp.concatenate(
+                    [early_stacked_stats["margin_min"], late_stacked_stats["margin_min"]], axis=0
+                ),
+                "margin_max_per_layer": jnp.concatenate(
+                    [early_stacked_stats["margin_max"], late_stacked_stats["margin_max"]], axis=0
+                ),
+            }
+            if shallow is not None:
+                router_metrics["shallow"] = shallow
+            if "routed_rms" in early_stacked_stats:
+                router_metrics["routed_rms"] = jnp.concatenate(
+                    [early_stacked_stats["routed_rms"], late_stacked_stats["routed_rms"]], axis=0
+                )
+            if "overflow_rounds" in early_stacked_stats:
+                router_metrics["overflow_rounds_per_layer"] = jnp.concatenate(
+                    [early_stacked_stats["overflow_rounds"], late_stacked_stats["overflow_rounds"]], axis=0
+                )
+        else:
+            llal_hidden = None
+            if cfg.llal_steps and completed_steps is not None:
+
+                def _scan_layers_with_llal(
+                    carry: tuple[Float[Array, "B S D"], Float[Array, "B S D"]],
+                    scan_inputs: tuple[Block, jax.Array, jax.Array | None, jax.Array],
+                ) -> tuple[tuple[Float[Array, "B S D"], Float[Array, "B S D"]], dict[str, jax.Array]]:
+                    carry_hidden, first_block_hidden = carry
+                    next_hidden, router_stats = _scan_layers(carry_hidden, scan_inputs)
+                    _, _, _, index = scan_inputs
+                    first_block_hidden = jnp.where(index == 0, next_hidden, first_block_hidden)
+                    return (next_hidden, first_block_hidden), router_stats
+
+                (hidden, llal_hidden), stacked_router_stats = jax.lax.scan(
+                    _scan_layers_with_llal,
+                    (hidden, jnp.zeros_like(hidden)),
+                    xs=(self.stacked_blocks.stacked, mask_schedule, layer_experts, jnp.arange(cfg.num_layers)),
+                )
+            else:
+                hidden, stacked_router_stats = jax.lax.scan(
+                    _scan_layers,
+                    hidden,
+                    xs=(self.stacked_blocks.stacked, mask_schedule, layer_experts, jnp.arange(cfg.num_layers)),
+                )
+            # One cross-device reduction for the whole stack of layers, instead of one inside every
+            # scan iteration. See `moe_routing_stats_local`.
+            reduced_router_stats = reduce_moe_routing_stats(
+                stacked_router_stats,
+                num_experts=cfg.num_experts,
+                num_experts_per_token=cfg.num_experts_per_token,
+            )
+            router_metrics = {
+                "routing_entropy_per_layer": reduced_router_stats["routing_entropy"],
+                "routing_counts_per_layer": reduced_router_stats["routing_counts"],
+                "load_balancing_loss_per_layer": reduced_router_stats["load_balancing_loss"],
+                "router_z_loss_per_layer": reduced_router_stats["router_z_loss"],
+                "qb_beta_per_layer": reduced_router_stats["qb_beta"],
+                "capacity_overflow_per_layer": stacked_router_stats["capacity_overflow"],
+                "sender_capacity_overflow_per_layer": stacked_router_stats["sender_capacity_overflow"],
+                "receiver_capacity_overflow_per_layer": stacked_router_stats["receiver_capacity_overflow"],
+                "skipped_assignments_per_layer": stacked_router_stats["skipped_assignments"],
+                "margin_min_per_layer": stacked_router_stats["margin_min"],
+                "margin_max_per_layer": stacked_router_stats["margin_max"],
+            }
+            if shallow is not None:
+                router_metrics["shallow"] = shallow
+            if llal_hidden is not None:
+                router_metrics["llal_hidden"] = llal_hidden
+            if "routed_rms" in stacked_router_stats:
+                router_metrics["routed_rms"] = stacked_router_stats["routed_rms"]
+            if "overflow_rounds" in stacked_router_stats:
+                router_metrics["overflow_rounds_per_layer"] = stacked_router_stats["overflow_rounds"]
         hidden = self.final_gated_norm(self.final_norm(hidden))
         return hidden, router_metrics
 
@@ -1757,6 +1931,42 @@ class Transformer(eqx.Module):
                 grad_in_forward_token_block_size=grad_in_forward_token_block_size,
             )
             loss = loss + jnp.where(completed_steps < self.config.shallow_loss_steps, 0.1 * aux, 0.0)
+        if "llal_hidden" in router_metrics:
+            assert completed_steps is not None and self.llal_norm is not None
+            llal_hidden = router_metrics.pop("llal_hidden")
+            step_i = jnp.asarray(completed_steps, dtype=jnp.int32)
+            if not get_abstract_mesh().empty:
+                step_i = reshard(step_i, P())
+            llal_weight = _LLAL_MAX_WEIGHT * jnp.maximum(1.0 - step_i.astype(jnp.float32) / self.config.llal_steps, 0.0)
+            stopped_output_proj = jax.lax.stop_gradient(self.output_proj)
+            zero_aux = jnp.zeros_like(jax.lax.stop_gradient(cross_entropy_loss))
+
+            def _active_llal(operands: tuple[jax.Array, RMSNorm]) -> jax.Array:
+                h0, llal_norm = operands
+                aux = fused_linear_softmax_cross_entropy_loss(
+                    llal_norm(h0),
+                    stopped_output_proj,
+                    labels,
+                    weight=loss_weight,
+                    reduction=reduction,
+                    logsumexp_weight=logsumexp_weight,
+                    dtype=loss_dtype,
+                    implementation=None if grad_in_forward else "xla_fast_bwd",
+                    block_sizes=None if grad_in_forward else _CE_BLOCK_SIZES,
+                    grad_in_forward_token_block_size=grad_in_forward_token_block_size,
+                )
+                return llal_weight.astype(aux.dtype) * aux
+
+            def _inactive_llal(operands: tuple[jax.Array, RMSNorm]) -> jax.Array:
+                del operands
+                return zero_aux
+
+            loss = loss + jax.lax.cond(
+                step_i < self.config.llal_steps,
+                _active_llal,
+                _inactive_llal,
+                (llal_hidden, self.llal_norm),
+            )
         if return_router_metrics:
             summarized_metrics = _summarize_router_metrics(router_metrics)
             if "routed_rms" in router_metrics:
@@ -1781,9 +1991,12 @@ class Transformer(eqx.Module):
                 summarized_metrics[MOE_SKIPPED_PADDING_ASSIGNMENTS_METRIC] = router_metrics[
                     "skipped_assignments_per_layer"
                 ]
-                summarized_metrics[MOE_VALID_ASSIGNMENTS_METRIC] = jnp.sum(
-                    router_metrics["routing_counts_per_layer"], axis=-1, dtype=jnp.int32
-                )
+                counts = router_metrics["routing_counts_per_layer"]
+                if isinstance(counts, tuple):
+                    valid_assignments = jnp.concatenate([jnp.sum(c, axis=-1, dtype=jnp.int32) for c in counts], axis=0)
+                else:
+                    valid_assignments = jnp.sum(counts, axis=-1, dtype=jnp.int32)
+                summarized_metrics[MOE_VALID_ASSIGNMENTS_METRIC] = valid_assignments
             return loss, summarized_metrics
         return loss
 
@@ -1807,12 +2020,32 @@ def debug_mesh_and_token_pspec(num_devices: int) -> tuple[jax.sharding.AbstractM
     return mesh, P(("replica_dcn", "data", "expert"), None)
 
 
-def apply_qb_betas(model: Transformer, qb_betas: jax.Array) -> Transformer:
-    """Set router biases from QB betas (computed on previous step)."""
+def _centered_router_bias(qb_betas: jax.Array, half_layers: int) -> jax.Array:
     new_bias = -qb_betas
     new_bias = new_bias - jnp.mean(new_bias, axis=-1, keepdims=True)
-    if model.config.half_bias_layers:
-        new_bias = new_bias.at[: model.config.half_bias_layers].multiply(0.5)
+    if half_layers > 0:
+        new_bias = new_bias.at[:half_layers].multiply(0.5)
+    return new_bias
+
+
+def apply_qb_betas(model: Transformer, qb_betas: jax.Array | tuple[jax.Array, jax.Array]) -> Transformer:
+    """Set router biases from QB betas (computed on previous step)."""
+    if model.early_blocks is not None:
+        if not isinstance(qb_betas, tuple) or len(qb_betas) != 2:
+            raise ValueError("Two-group Transformer requires a (early, late) tuple of QB betas")
+        early_betas, late_betas = qb_betas
+        n_early = model.early_blocks.num_layers
+        half = model.config.half_bias_layers
+        early_bias = _centered_router_bias(early_betas, min(half, n_early))
+        late_bias = _centered_router_bias(late_betas, max(0, half - n_early))
+        return eqx.tree_at(
+            lambda t: (t.early_blocks.stacked.mlp.router_bias, t.stacked_blocks.stacked.mlp.router_bias),
+            model,
+            (early_bias, late_bias),
+        )
+    if isinstance(qb_betas, tuple):
+        raise ValueError("Uniform Transformer expects a single QB beta array")
+    new_bias = _centered_router_bias(qb_betas, model.config.half_bias_layers)
     return eqx.tree_at(lambda t: t.stacked_blocks.stacked.mlp.router_bias, model, new_bias)
 
 
@@ -1891,9 +2124,14 @@ def grugmoe_inference_weight_specs(config: GrugModelConfig) -> tuple[InferenceWe
                 block_weights.append(
                     (f"shared_experts.{expert}.{projection}_proj.weight", f"shared/{expert}/w_{projection}", linear)
                 )
+    early_layers = 0 if config.early_layer_experts is None else config.early_layer_experts.num_layers
     for layer in range(config.num_layers):
+        if layer < early_layers:
+            group_path, group_index = "early_blocks/stacked", layer
+        else:
+            group_path, group_index = "stacked_blocks/stacked", layer - early_layers
         specs.extend(
-            InferenceWeightSpec(f"model.layers.{layer}.{name}", f"stacked_blocks/stacked/{path}", layout, layer)
+            InferenceWeightSpec(f"model.layers.{layer}.{name}", f"{group_path}/{path}", layout, group_index)
             for name, path, layout in block_weights
         )
     return tuple(specs)
@@ -1922,6 +2160,7 @@ __all__ = [
     "Block",
     "CausalSelfAttention",
     "DenseMLP",
+    "EarlyLayerExperts",
     "GatedNorm",
     "GrugModelConfig",
     "GrugMoeHfConfig",

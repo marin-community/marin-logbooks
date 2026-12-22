@@ -127,16 +127,22 @@ def validate_model_split(model: GrugModelConfig, *, context_axis_size: int, expe
     if model.max_seq_len % context_axis_size:
         raise ValueError(f"context_axis_size={context_axis_size} must divide max_seq_len={model.max_seq_len}")
     bank_shards = expert_axis_size * context_axis_size
-    if model.num_experts % bank_shards != 0:
-        raise ValueError(
-            f"num_experts={model.num_experts} must be divisible by expert ({expert_axis_size}) * "
-            f"context ({context_axis_size}) = {bank_shards}, the expert bank's storage split"
-        )
-    local_experts = model.num_experts // expert_axis_size
-    if model.moe_implementation == "fixed_pooled_wave_all_to_all" and local_experts % model.num_expert_waves != 0:
-        raise ValueError(
-            f"local expert count={local_experts} must be divisible by num_expert_waves={model.num_expert_waves}"
-        )
+    expert_counts = (
+        (model.num_experts,)
+        if model.early_layer_experts is None
+        else (model.early_layer_experts.num_experts, model.num_experts)
+    )
+    for num_experts in expert_counts:
+        if num_experts % bank_shards != 0:
+            raise ValueError(
+                f"num_experts={num_experts} must be divisible by expert ({expert_axis_size}) * "
+                f"context ({context_axis_size}) = {bank_shards}, the expert bank's storage split"
+            )
+        local_experts = num_experts // expert_axis_size
+        if model.moe_implementation == "fixed_pooled_wave_all_to_all" and local_experts % model.num_expert_waves != 0:
+            raise ValueError(
+                f"local expert count={local_experts} must be divisible by num_expert_waves={model.num_expert_waves}"
+            )
 
 
 def with_transport_remat_mode(model: GrugModelConfig) -> GrugModelConfig:
