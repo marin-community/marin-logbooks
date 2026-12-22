@@ -335,6 +335,8 @@ def _drive_wave(
             *(["--max-turns", str(args.max_turns)] if args.max_turns else []),
             "--max-tokens",
             str(args.max_tokens),
+            *(["--fallback-base-urls", ",".join(base_urls)] if len(base_urls) > 1 else []),
+            *(["--tool-mode", args.tool_mode] if getattr(args, "tool_mode", "server") != "server" else []),
             "--out",
             str(out),
         ]
@@ -384,6 +386,7 @@ def main() -> None:
     parser.add_argument("--concurrency-per-gpu", type=int, default=1)
     parser.add_argument("--api-model", default="glm-5.3", help="Model name sent to the served endpoint")
     parser.add_argument("--hf-repo", default="open-athena/openenv-bringup-glm53-20261218")
+    parser.add_argument("--tool-mode", default="server", choices=["server", "client"], help="Where Inkling tool calls are parsed")
     parser.add_argument("--hf-prefix", required=True, help="e.g. phase2/glm-5.3-flash")
     parser.add_argument("--manifest-name", default=None)
     args = parser.parse_args()

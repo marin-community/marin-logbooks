@@ -1,0 +1,44 @@
+I20261220 22:48:24 8471191936 iris.cli.main Resolved cluster 'marin' to config: /Users/benfeuer/Documents/marin-logbooks-openenv-bringup/lib/iris/config/marin.yaml
+I20261220 22:48:24 8471191936 iris.cluster.config Loading config from /Users/benfeuer/Documents/marin-logbooks-openenv-bringup/lib/iris/config/marin.yaml
+Process 1523: VLLM::EngineCore
+Python v3.12.16 (/usr/local/bin/python3.12)
+
+Thread 1523 (idle): "MainThread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    EngineCoreProc._process_input_queue (vllm/v1/engine/core.py:1847)
+    EngineCoreProc.run_busy_loop (vllm/v1/engine/core.py:1805)
+    fault_tolerant_wrapper.<locals>.run_with_fault_tolerance (vllm/v1/fault_tolerance/engine_core_sentinel.py:568)
+    EngineCoreProc.run_engine_core (vllm/v1/engine/core.py:1750)
+    BaseProcess.run (multiprocessing/process.py:108)
+    BaseProcess._bootstrap (multiprocessing/process.py:314)
+    _main (multiprocessing/spawn.py:135)
+    spawn_main (multiprocessing/spawn.py:122)
+    <module> (<string>:1)
+Thread 2621 (idle): "MultiprocWorkerMonitor"
+    _PollLikeSelector.select (selectors.py:415)
+    wait (multiprocessing/connection.py:1136)
+    MultiprocExecutor.start_worker_monitor.<locals>.monitor_workers (vllm/v1/executor/multiproc_executor.py:398)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 4835 (idle): "Thread-1 (process_input_sockets)"
+    Poller.poll (zmq/sugar/poll.py:106)
+    EngineCoreProc.process_input_sockets (vllm/v1/engine/core.py:2242)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 4838 (idle): "Thread-2 (process_output_sockets)"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    EngineCoreProc.process_output_sockets (vllm/v1/engine/core.py:2327)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 4843 (idle): "signal-callback"
+    Condition.wait (threading.py:355)
+    Event.wait (threading.py:655)
+    SignalCallback._run (vllm/v1/engine/utils.py:417)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)

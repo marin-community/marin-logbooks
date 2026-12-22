@@ -1,0 +1,7 @@
+I20261220 22:50:57 8471191936 iris.cli.main Resolved cluster 'marin' to config: /Users/benfeuer/Documents/marin-logbooks-openenv-bringup/lib/iris/config/marin.yaml
+I20261220 22:50:57 8471191936 iris.cluster.config Loading config from /Users/benfeuer/Documents/marin-logbooks-openenv-bringup/lib/iris/config/marin.yaml
+Installed 1 package in 9ms
+
+thread 'main' (6844) panicked at src/config.rs:491:35:
+invalid pid: ParseIntError { kind: InvalidDigit }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

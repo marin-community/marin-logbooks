@@ -585,8 +585,16 @@ async def _run(
     reasoning_effort: str = "low",
     max_turns: int | None = None,
     max_tokens: int = 8192,
+    fallback_model_urls: list[str] | None = None,
+    tool_mode: str = "server",
 ) -> None:
-    chat = ChatModel(base_url=model_url, model=model, reasoning_effort=reasoning_effort)
+    chat = ChatModel(
+        base_url=model_url,
+        model=model,
+        reasoning_effort=reasoning_effort,
+        fallback_base_urls=fallback_model_urls,
+        tool_mode=tool_mode,
+    )
     if env_name == "calendar_env":
         scenario = json.loads((Path(__file__).parent / "calendar_scenario.json").read_text())
         records = await _calendar_rollout(chat, env_url, episodes, scenario, max_turns=max_turns or 8)
@@ -629,6 +637,11 @@ def main() -> None:
         "kernrl",
     ])
     parser.add_argument("--base-url", required=True, help="OpenAI-compatible chat endpoint")
+    parser.add_argument(
+        "--fallback-base-urls",
+        default="",
+        help="Comma-separated other replica endpoints to move to when --base-url stops answering",
+    )
     parser.add_argument("--env-url", required=True, help="Environment server base URL")
     parser.add_argument("--model", default="glm-5.3")
     parser.add_argument("--episodes", type=int, default=20)
@@ -637,10 +650,27 @@ def main() -> None:
     parser.add_argument("--reasoning-effort", default="low")
     parser.add_argument("--max-turns", type=int, default=None)
     parser.add_argument("--max-tokens", type=int, default=8192)
+    parser.add_argument("--tool-mode", default="server", choices=["server", "client"])
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    asyncio.run(_run(args.env, args.base_url, args.env_url, args.model, args.episodes, args.seed, args.out, args.split, args.reasoning_effort, args.max_turns, args.max_tokens))
+    asyncio.run(
+        _run(
+            args.env,
+            args.base_url,
+            args.env_url,
+            args.model,
+            args.episodes,
+            args.seed,
+            args.out,
+            args.split,
+            args.reasoning_effort,
+            args.max_turns,
+            args.max_tokens,
+            fallback_model_urls=[url for url in args.fallback_base_urls.split(",") if url],
+            tool_mode=args.tool_mode,
+        )
+    )
 
 
 if __name__ == "__main__":

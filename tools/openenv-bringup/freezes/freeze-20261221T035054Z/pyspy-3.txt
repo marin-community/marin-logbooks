@@ -1,0 +1,7 @@
+I20261220 22:51:01 8471191936 iris.cli.main Resolved cluster 'marin' to config: /Users/benfeuer/Documents/marin-logbooks-openenv-bringup/lib/iris/config/marin.yaml
+I20261220 22:51:01 8471191936 iris.cluster.config Loading config from /Users/benfeuer/Documents/marin-logbooks-openenv-bringup/lib/iris/config/marin.yaml
+Error: Failed to get process executable name. Check that the process is running.
+
+Caused by:
+    0: No such file or directory (os error 2)
+    1: No such file or directory (os error 2)

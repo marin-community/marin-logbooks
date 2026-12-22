@@ -1,0 +1,58 @@
+I20261220 22:48:22 8471191936 iris.cli.main Resolved cluster 'marin' to config: /Users/benfeuer/Documents/marin-logbooks-openenv-bringup/lib/iris/config/marin.yaml
+I20261220 22:48:22 8471191936 iris.cluster.config Loading config from /Users/benfeuer/Documents/marin-logbooks-openenv-bringup/lib/iris/config/marin.yaml
+Process 987: /uv/cache/archive-v0/HDonyy4m6g2nW_aV/bin/python /uv/cache/archive-v0/HDonyy4m6g2nW_aV/bin/vllm serve /tmp/marin-model-vq4x7c63/model --trust-remote-code --host 127.0.0.1 --port 21553 --dtype bfloat16 --max-model-len 131072 --max-num-batched-tokens 4096 --max-num-seqs 16 --tensor-parallel-size 8 --served-model-name inkling-2-small --tokenizer thinkingmachines/Inkling-2-Small --tokenizer-revision 885d78bfca61a7e9a498e33cfa7ad35850533b8c --chat-template /tmp/marin_serve_chat_6k_gt8ye.jinja --data-parallel-size 1 --default-chat-template-kwargs {"reasoning_effort":"xhigh"} --tool-call-parser inkling --reasoning-parser inkling --enable-auto-tool-choice --limit-mm-per-prompt {"image":0}
+Python v3.12.16 (/usr/local/bin/python3.12)
+
+Thread 987 (active+gil): "MainThread"
+    extract_json_member_object (vllm/parser/utils.py:131)
+    _inkling_arg_converter (vllm/parser/inkling.py:116)
+    ParserEngine._compute_arg_delta (vllm/parser/engine/parser_engine.py:1160)
+    ParserEngine._handle_arg_chunk (vllm/parser/engine/parser_engine.py:1046)
+    ParserEngine._events_to_delta (vllm/parser/engine/parser_engine.py:934)
+    ParserEngine._single_pass_parse (vllm/parser/engine/parser_engine.py:851)
+    InklingParser._single_pass_parse (vllm/parser/inkling.py:429)
+    ParserEngine.extract_tool_calls_from_content (vllm/parser/engine/parser_engine.py:690)
+    ParserEngineToolAdapter.extract_tool_calls (vllm/parser/engine/adapters.py:225)
+    DelegatingParser.extract_tool_calls (vllm/parser/abstract_parser.py:645)
+    DelegatingParser._extract_tool_calls (vllm/parser/abstract_parser.py:406)
+    DelegatingParser.parse (vllm/parser/abstract_parser.py:853)
+    OpenAIServingChat.chat_completion_full_generator (vllm/entrypoints/openai/chat_completion/serving.py:1031)
+    OpenAIServingChat._create_chat_completion (vllm/entrypoints/openai/chat_completion/serving.py:443)
+    GenerateBaseServing._with_kv_transfer_rejection_cleanup (vllm/entrypoints/generate/base/serving.py:272)
+    OpenAIServingChat.create_chat_completion (vllm/entrypoints/openai/chat_completion/serving.py:312)
+    create_chat_completion (vllm/entrypoints/openai/chat_completion/api_router.py:67)
+    load_aware_call.<locals>.wrapper (vllm/entrypoints/serve/utils/api_utils.py:197)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    run (uvloop/__init__.py:93)
+    ServeSubcommand.cmd (vllm/entrypoints/cli/serve.py:156)
+    main (vllm/entrypoints/cli/main.py:117)
+    <module> (vllm:12)
+Thread 4841 (idle): "MPClientEngineMonitor"
+    _PollLikeSelector.select (selectors.py:415)
+    wait (multiprocessing/connection.py:1136)
+    CoreEngineProcManager.monitor_engine_liveness (vllm/v1/engine/utils.py:379)
+    MPClient.start_engine_core_monitor.<locals>.monitor_engine_cores (vllm/v1/engine/core_client.py:867)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 4842 (idle): "ThreadPoolExecutor-4_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 5044 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 5050 (idle): "ThreadPoolExecutor-3_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 5298 (idle): "Thread-1"
+    GarbageCollectorThread.run (zmq/utils/garbage.py:56)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)

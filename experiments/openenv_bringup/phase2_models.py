@@ -145,7 +145,39 @@ def deepseek_spec() -> ModelSpec:
     )
 
 
-def inkling_spec() -> ModelSpec:
+def inkling_spec(raw_tools: bool = False, plugin_tools: bool = False, linear_reasoning: bool = False) -> ModelSpec:
+    # The server-side Inkling tool parser re-scans the whole completion per chunk
+    # on the event-loop thread and freezes the API server (STATUS.md, 2026-12-21
+    # freeze captures). Without --enable-auto-tool-choice vLLM returns the raw
+    # block text, which the rollout client parses once per final completion.
+    if raw_tools:
+        tool_args: tuple[str, ...] = ()
+    elif plugin_tools and linear_reasoning:
+        tool_args = (
+            "--tool-call-parser",
+            "inkling_raw",
+            "--tool-parser-plugin",
+            "/app/experiments/openenv_bringup/pyplugins/inkling_raw_plugin.py",
+            "--reasoning-parser",
+            "inkling_linear",
+            "--reasoning-parser-plugin",
+            "/app/experiments/openenv_bringup/pyplugins/inkling_linear_reasoning_plugin.py",
+            "--enable-auto-tool-choice",
+        )
+    elif plugin_tools:
+        # The reasoning parser reaches the same per-chunk Inkling scan through
+        # ParserEngineReasoningAdapter.count_reasoning_tokens, so plugin mode
+        # drops it too; thinking blocks stay in the raw text and the tool
+        # parser strips them.
+        tool_args = (
+            "--tool-call-parser",
+            "inkling_raw",
+            "--tool-parser-plugin",
+            "/app/experiments/openenv_bringup/pyplugins/inkling_raw_plugin.py",
+            "--enable-auto-tool-choice",
+        )
+    else:
+        tool_args = ("--tool-call-parser", "inkling", "--reasoning-parser", "inkling", "--enable-auto-tool-choice")
     return ModelSpec(
         name="inkling-2-small-h100",
         api_model="inkling-2-small",
@@ -174,11 +206,7 @@ def inkling_spec() -> ModelSpec:
             extra_args=(
                 "--default-chat-template-kwargs",
                 '{"reasoning_effort":"xhigh"}',
-                "--tool-call-parser",
-                "inkling",
-                "--reasoning-parser",
-                "inkling",
-                "--enable-auto-tool-choice",
+                *tool_args,
                 "--limit-mm-per-prompt",
                 '{"image":0}',
             ),
@@ -246,9 +274,17 @@ def main() -> None:
     parser.add_argument("--name", default=None)
     parser.add_argument("--host-memory", default=None)
     parser.add_argument("--broker", action="store_true", help="Force a broker even for one instance")
+    parser.add_argument("--raw-tools", action="store_true", help="Serve Inkling without server-side tool/reasoning parsing")
+    parser.add_argument("--plugin-tools", action="store_true", help="Serve Inkling with the once-per-completion tool parser plugin")
+    parser.add_argument("--linear-reasoning", action="store_true", help="Pair the tool plugin with the linear reasoning parser plugin")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    spec = SPECS[args.model]()
+    if args.model == "inkling" and (args.raw_tools or args.plugin_tools or args.linear_reasoning):
+        spec = inkling_spec(
+            raw_tools=args.raw_tools, plugin_tools=args.plugin_tools, linear_reasoning=args.linear_reasoning
+        )
+    else:
+        spec = SPECS[args.model]()
     endpoint = args.endpoint or f"/serve/{spec.name}-phase2"
     name = args.name or f"{spec.name}-phase2"
     service = _service(spec, args.instances, endpoint, args.host_memory)

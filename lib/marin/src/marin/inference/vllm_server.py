@@ -119,8 +119,20 @@ _CUDA_EXEC = """os.execvp(sys.argv[1], sys.argv[1:])
 _FLASHINFER_CUBIN_INDEX = "https://flashinfer.ai/whl/flashinfer-cubin/"
 _FLASHINFER_CUBIN_CACHE_SUBDIR = "flashinfer-cubin"
 
+# Directory holding a sitecustomize.py that registers repo-provided vLLM parser
+# plugins. vLLM imports --reasoning-parser-plugin only in the API server, so the
+# generation workers need the registration to happen at interpreter start.
+_PARSER_PLUGIN_SITE = next(
+    (
+        parent / "experiments" / "openenv_bringup" / "pyplugins"
+        for parent in Path(__file__).resolve().parents
+        if (parent / "experiments" / "openenv_bringup" / "pyplugins" / "sitecustomize.py").is_file()
+    ),
+    None,
+)
 
-def _flashinfer_cubin_bootstrap(cache_root: str) -> str:
+
+def _flashinfer_cubin_bootstrap(cache_root: str, parser_plugin_site: str | None = None) -> str:
     return f"""\
 import shutil
 import subprocess
@@ -148,7 +160,9 @@ if not cubin_site.is_dir():
     finally:
         # A failed install, or a copy that lost the rename to another task, stays out of the node cache.
         shutil.rmtree(staging, ignore_errors=True)
-os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, (str(cubin_site), os.environ.get("PYTHONPATH"))))
+os.environ["PYTHONPATH"] = os.pathsep.join(
+    filter(None, (str(cubin_site), {parser_plugin_site!r}, os.environ.get("PYTHONPATH")))
+)
 """
 
 
@@ -380,7 +394,10 @@ class IsolatedCudaVllm:
         command.extend(("--python", self.python_version))
         command.extend(install.torch_install_args)
         cache_root = SCRATCH_CACHE_PATH if os.path.isdir(SCRATCH_CACHE_PATH) else tempfile.gettempdir()
-        flashinfer_bootstrap = _flashinfer_cubin_bootstrap(f"{cache_root}/{_FLASHINFER_CUBIN_CACHE_SUBDIR}")
+        flashinfer_bootstrap = _flashinfer_cubin_bootstrap(
+            f"{cache_root}/{_FLASHINFER_CUBIN_CACHE_SUBDIR}",
+            str(_PARSER_PLUGIN_SITE) if _PARSER_PLUGIN_SITE is not None else None,
+        )
         command.extend(
             (
                 "python",
