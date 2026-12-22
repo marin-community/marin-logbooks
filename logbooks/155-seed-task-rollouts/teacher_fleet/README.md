@@ -84,3 +84,17 @@ output tokens per teacher); the figures in any scratch example are placeholders,
 uv run python logbooks/155-seed-task-rollouts/teacher_fleet/plan_replicas.py \
   --calibration calib.json --nodes rno2a=40 --nodes 02a=32 --nodes west-01a=39
 ```
+
+## Readiness and health
+
+`watch_fleet.py` runs in-region, waits for the endpoints to answer (bounded), and prints one `READY` line
+with the time to readiness, the served model ids and the registered geometry, then a `HEALTH` line with
+live request counters. It exits 0 when the wait ends, so `iris job wait` returns the report:
+
+```bash
+WATCH=logbooks/155-seed-task-rollouts/teacher_fleet/watch_fleet.py
+uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 2 --memory 8g --disk 5g \
+  --enable-extra-resources --secret-behavior isolate -- \
+  python -c "$(cat $WATCH)" --timeout-minutes 90 /serve/teacher-deepseek
+uv run iris --cluster=marin job wait <the root the command prints>
+```
