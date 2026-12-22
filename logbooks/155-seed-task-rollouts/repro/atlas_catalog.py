@@ -25,7 +25,8 @@ from collections.abc import Iterable
 from typing import Any
 
 import fsspec
-from finestore.rl.curation import CurationCatalog
+from finestore.reader import ReadView
+from finestore.rl.curation import CURRENT, INVENTORY, SNAPSHOTS
 from finestore.rl.licenses import LicenseReceipt
 
 log = logging.getLogger("atlas_catalog")
@@ -266,27 +267,49 @@ def atlas_source_from_record(record: dict[str, Any], source: str) -> AtlasSource
 
 
 def read_catalog_sources(catalog_root: str = CATALOG_ROOT) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Read every source declaration in the published catalog, whatever its status."""
-    catalog = CurationCatalog(catalog_root)
-    snapshot = catalog.current()
+    """Read every source declaration in the published catalog, whatever its status.
+
+    Rows are read raw: the published declaration schema advances with main, and
+    this pass needs only the identity, status, upstream and license fields, so
+    model validation would tie it to one finestore revision.
+    """
+    view = ReadView(catalog_root)
+    current = view.point(CURRENT, name="latest")
+    if current is None:
+        raise FileNotFoundError(f"No published curation catalog at {catalog_root}")
+    snapshot_id = current["snapshot_id"]
+    snapshot = view.point(SNAPSHOTS, snapshot_id=snapshot_id)
+    if snapshot is None:
+        raise ValueError("Catalog pointer refers to a missing snapshot")
     records = []
-    for item in catalog.sources(snapshot.snapshot_id):
-        declaration = item.declaration
-        payload = declaration.model_dump(mode="json")
-        payload["snapshot_source_id"] = item.id
-        payload["assessment_key"] = item.assessment_key
-        payload["latest_attempt_status"] = str(item.latest_attempt_status)
-        payload["measured_task_count"] = item.measured_task_count
-        records.append(payload)
+    for row in view.iter_rows(
+        INVENTORY,
+        columns=[
+            "snapshot_id",
+            "id",
+            "declaration",
+            "assessment_key",
+            "latest_attempt_status",
+            "measured_task_count",
+        ],
+        where=[("snapshot_id", "==", snapshot_id)],
+    ):
+        declaration = dict(row["declaration"] or {})
+        declaration["id"] = declaration.get("id") or row["id"]
+        declaration["snapshot_source_id"] = row["id"]
+        declaration["assessment_key"] = row["assessment_key"]
+        declaration["latest_attempt_status"] = str(row["latest_attempt_status"])
+        declaration["measured_task_count"] = row["measured_task_count"]
+        records.append(declaration)
     meta = {
         "catalog_root": catalog_root,
-        "snapshot_id": snapshot.snapshot_id,
-        "created_at": snapshot.created_at,
-        "source_count": snapshot.source_count,
+        "snapshot_id": snapshot_id,
+        "created_at": str(snapshot["created_at"]),
+        "source_count": int(snapshot["source_count"]),
         "rows": len(records),
     }
-    if len(records) != snapshot.source_count:
-        raise ValueError(f"Catalog read {len(records)} sources but its snapshot declares {snapshot.source_count}")
+    if len(records) != meta["source_count"]:
+        raise ValueError(f"Catalog read {len(records)} sources but its snapshot declares {meta['source_count']}")
     return records, meta
 
 
