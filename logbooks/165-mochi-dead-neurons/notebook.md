@@ -1043,3 +1043,32 @@ The 20 batch jobs used 19.74 GB200-hours and 17.26 H100-hours. Times include wor
 **Reproduction.** The commands above describe the run names. For `local3` and `local1k` seeds 0, 3 and 4 used `e9a049618ee`. Seeds 1 and 2 of `local3`, seed 1 of `local1k`, seeds 0, 3 and 4 of `llal`, and seed 0 of `shift128` used `fda373f5831`. The remaining jobs used `a658f392d9e`, whose only differences are the notebook and two HTML files. All used four GPUs per job. The first redistributed seed passed step 512 with the expected expert denominators before the other four launched.
 
 The [paired summary script](interventions.py) defines the exact control, prior and treatment IDs in `run_name`. Place each run's `$RUN_ROOT/<run>/dev/ablation-<step>.json` in a local directory as `<run>-<step>.json` and run `uv run python logbooks/165-mochi-dead-neurons/interventions.py DIRECTORY --step 5120`. The script also accepts 512, 1536 and 3072. Throughput figures use Iris worker start and finish times.
+
+### 2026-12-22. Paired comparisons and complete control masks
+
+**Intact held-out loss is the primary outcome.** An architecture can allocate fewer parameters to early layers and improve intact quality while those layers remain cheap to mute. The ablation and low-norm measurements help explain differences. We do not optimize for a shorter flat prefix or a lower count by itself.
+
+The **Vs baseline** tabs in the [prefix report](prefix-loss.html) and [isolated report](isolated-loss.html) show the paired intact-loss difference first. Negative values favor treatment. Expand the depth table to see how frequently the norm falls below 0.3 in the eight early and sixteen later routed banks. The prefix view shows the treatment minus control loss at each N and the change in muting penalty after subtracting each model's intact loss. The isolated view shows the difference in penalty between paired runs for a window alone and for that same window after a prefix. A positive change in penalty means removal hurts more. The routed view can include one earlier comparator and switch between original and replayed H100 controls. Shared and joint curves use the complete masks.
+
+**Control reruns.** The earlier H100 controls retained only selected shared and joint masks. Reproduce their complete sweeps at source `49a3b6e54cf77cf2d1a3f7a88d8c62512902aeaf` in the same replay environment.
+
+~~~bash
+for seed in 3 4; do
+  bash logbooks/165-mochi-dead-neurons/fast_h100.sh "mdh-paths-s${seed}-1222" "$seed" base 5120 "$((39550+seed))" 4 --submit
+done
+~~~
+
+Both four-H100 batch jobs finished on cw-rno2a in 4.27 H100-hours combined, without checkpoints. All eight probe summaries had zero drops and 162 masks × 128 finite losses. Use the same local summary filenames described above and pass `--control replay` to [interventions.py](interventions.py). The script retains `--control base` for the prior comparison. GB200 controls for seeds 0–2 are unchanged. Repeats of seeds 3 and 4 are sensitivity checks, so each comparison still has five seeds.
+
+H100 intact losses changed by +0.00247 and +0.01036. That moved the five-seed reference from 3.68454 to 3.68710. The point estimate for every treatment shifted by the same −0.00257. The intervals below are approximate 95% paired t intervals across five seeds on the fixed documents. The treatment runs are identical in both comparisons.
+
+| Intact loss change at 5,120 | Original H100 controls | Replayed H100 controls |
+|---|---:|---:|
+| Local × 256 in layers 0–2 | −0.00486 ± 0.01110 | −0.00743 ± 0.00887 |
+| Local × 1,024 in layer 0 | −0.00187 ± 0.01312 | −0.00443 ± 0.01264 |
+| Whole-block LLAL | −0.00143 ± 0.01960 | −0.00400 ± 0.02019 |
+| 128 then 512 experts | +0.00570 ± 0.01080 | +0.00314 ± 0.01413 |
+
+**Allocation.** Each late bank in the 128/512 layout holds four times the routed weights of an early one and one third more than a uniform bank. The 9,216 total expert slots match. With replayed controls the early low-norm fraction fell from 31.2% to 22.3% across layers 0–7, lower in all five seeds. Layers 8–23 went from 7.7% to 7.9%. The overall rate fell from 15.5% to 9.5%, partly because early layers carry a smaller share of all neurons. Intact loss was worse in four pairs. The sample cannot rule out a small gain.
+
+**Next questions, on hold.** Keep the step at layer 8. In the original matched controls, a continuous two-line fit through the origin to all 25 prefix points selects a bend at N=10, while a two-mean fit to the 24 adjacent increments selects layer 11. Isolated three-layer penalties already cross 0.01 in windows starting at layer 6 or 7. These descriptive fits do not identify the marginal value of another expert. An early cut alone (128/384) and late expansion alone (384/512) would separate the two changes in the earlier fixed-budget arm, while varying total parameters in the diagnostics. For quality, ten Newton–Schulz steps remain a candidate for independent replication with fresh seeds and documents at matched GPU time. The same existing treatment beats the original and replayed H100 comparison sets by 0.00992 and 0.01249 nats/token, respectively. Neither comparison is an independent replication.

@@ -16,6 +16,8 @@ T975_DF4 = 2.7764451052
 
 def run_name(arm: str, seed: int) -> str:
     """Choose one run for a seed, matching the treatment's GPU family."""
+    if arm == "replay":
+        return f"mdh-paths-s{seed}-1222" if seed >= 3 else f"mdu-paths-s{seed}-1221"
     if seed >= 3:
         return f"mdh-{arm}-s{seed}-1221"
     if arm == "local16" and seed < 2:
@@ -47,6 +49,8 @@ def measure(folder: Path, arm: str, seed: int, step: int):
         "r3": delta[3],
         "r9": delta[9],
         "L0_pct": stats["below03"][0] * 100 / neurons[0],
+        "early_pct": sum(stats["below03"][:8]) * 100 / neurons[:8].sum(),
+        "late_pct": sum(stats["below03"][8:]) * 100 / neurons[8:].sum(),
         "all_pct": sum(stats["below03"]) * 100 / neurons.sum(),
         "gain0": stats["gain"][0],
     }
@@ -61,9 +65,9 @@ def crossing(curve: np.ndarray) -> str:
     return str(matches[0]) if matches.size else "—"
 
 
-def compare(folder: Path, step: int):
-    baseline = [measure(folder, "base", seed, step)[0] for seed in SEEDS]
-    for arm in ARMS:
+def compare(folder: Path, step: int, control: str):
+    baseline = [measure(folder, control, seed, step)[0] for seed in SEEDS]
+    for arm in (control, *ARMS[1:]):
         rows, curves = zip(*(measure(folder, arm, seed, step) for seed in SEEDS), strict=True)
         print(arm, "N", crossing(np.mean(curves, axis=0)), "by seed", *map(crossing, curves))
         for key in rows[0]:
@@ -77,5 +81,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--step", type=int, default=5120, choices=(512, 1536, 3072, 5120))
+    parser.add_argument(
+        "--control",
+        choices=("base", "replay"),
+        default="base",
+        help="Use base for the original comparison or replay for H100 controls with all masks.",
+    )
     args = parser.parse_args()
-    compare(args.folder, args.step)
+    compare(args.folder, args.step, args.control)
