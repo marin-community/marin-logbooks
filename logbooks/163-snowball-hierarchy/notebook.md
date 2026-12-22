@@ -1369,6 +1369,40 @@ After U succeeded, the dry run matched the validated plan. Submitted the two-upd
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm L --smoke --version 2026.12.21.6 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-22 00:49 UTC - Progress smoke verification and L launch
+
+**The progress sampler computed its first change correctly.** The two-update smoke ended at this decision. Both training batches used the original uniform distribution. This verifies the weight calculation, while the full run will test what happens when those weights affect sampling.
+
+Iris coordinator `95488452`, child and native attempt `aa1a54759af3` succeeded. Both updates had finite losses and gradients, each with 128 groups of four. Across 495,134 response tokens, 68 groups passed all four, 81 had mixed outcomes, 107 failed all four and eight replies reached the length limit. The FineLog catalog dropped its entry after a table version conflict. The saved run records contained the full training and evaluation results.
+
+| Update | Mean reward | Pairs /128 | All five /128 | Plain | Quote | Correction | Arithmetic | Primary length stops /768 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 42.58% | 14 | 8 | 101 | 71 | 128 | 128 | 62 |
+| 2 | 42.38% | 15 | 5 | 117 | 52 | 128 | 128 | 79 |
+
+The first visible answers agreed with 768 primary grades at each step and 320 final order grades. All 64 lookup conflicts failed and the other 256 lookup requests passed. EvalLite scored 56/100, counting five submission failures in the denominator. The second update had 63 quote length stops. These are smoke diagnostics.
+
+Each family started at 10%. Recompute next weights from the unrounded logged gains by setting negative gains to zero, dividing by their positive sum, multiplying by 0.5 and adding 0.05 per family. All ten observed weights matched within 0.00001. Token costs were positive and finite. These samples are noisy. The second batch had mean and maximum policy staleness of one update, so the changes cannot be read as measured learning between policies.
+
+| Family | Groups at 1 | Groups at 2 | Sampled gain | Next weight |
+|---|---:|---:|---:|---:|
+| Quote before | 15 | 11 | +0.168 | 25.67% |
+| Inline revision | 14 | 13 | +0.085 | 15.50% |
+| Persistent system | 12 | 16 | +0.071 | 13.74% |
+| Competing goals | 16 | 12 | +0.052 | 11.43% |
+| Plain | 10 | 10 | +0.030 | 8.67% |
+| Quote after | 22 | 9 | −0.127 | 5% |
+| Aligned | 8 | 17 | −0.563 | 5% |
+| Formatting conflict | 14 | 19 | −0.073 | 5% |
+| Two choices | 8 | 11 | −0.013 | 5% |
+| Valid update | 9 | 10 | −0.095 | 5% |
+
+**Full L.** The preflight matched the saved dry run. Iris showed no overlapping jobs before submission. L starts fresh from Snowball on 40 H100s for 25 updates with 128 groups of four, the T pool and five-update blocks. The first change is due after update 10. Compare the actual family counts after each change with U and T, allowing for prefetched groups. Check 768 primary grades at updates 13 and 25 and the final 320 order and 100 EvalLite grades. [Published source](https://github.com/marin-community/marin-logbooks/tree/c28a988f4837d0b52afb70b9cbf9b89e6c0b1bc9/experiments/post_training/hierarchy163). Iris coordinator `checkpoints-ih163-l-2026.12.21.6-coordinator-11f7da05`, child `checkpoints-ih163-l-2026.12.21.6-a1b89a013c63`.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm L --version 2026.12.21.6 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. The L smoke is running. Matched background and timing tests follow the progress study.
+Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. The L smoke passed. The full 25-update L run is active. Matched background and timing tests follow the progress study.
