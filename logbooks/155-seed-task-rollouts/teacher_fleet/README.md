@@ -1,0 +1,40 @@
+# Teacher fleets
+
+Persistent serving endpoints for the eight #13659 teachers, one Iris root job per teacher, placed in the
+PLAN home regions. `serve_teacher.py` loads a catalog entry unchanged and lowers it with
+`marin.evaluation.serving_config.inference_config_for_model`; nothing here re-encodes serving settings.
+
+## Fleet (one replica per teacher for calibration)
+
+| teacher | catalog entry | cluster | endpoint | layout | GPUs |
+|---|---|---|---|---|---|
+| DeepSeek V4.1 Flash 1214 | `deepseek-ai/DeepSeek-V4.1-Flash-1214.yaml` | cw-rno2a | `/serve/teacher-deepseek` | TP8 | 8 |
+| Amazon Ergo 1.0 | `Amazon-FMR/Ergo.yaml` | cw-rno2a | `/serve/teacher-ergo` | DP2 x TP8 | 16 |
+| Mistral 5 Flash Preview | `mistralai/NemoChonk-Flash-422B-A24B-Preview.yaml` | cw-rno2a | `/serve/teacher-mistral` | TP8 | 8 |
+| Kimi K3.1 Pro REAP-50 | `penfever/Kimi-K3.1-Pro-REAP50.yaml` | cw-rno2a | `/serve/teacher-kimi` | TP8 x PP2 | 16 |
+| Muse Spark Open NVFP4 | `unsloth/Muse-Spark-Open-816B-A42B-NVFP4.yaml` | cw-us-east-02a | `/serve/teacher-muse` | TP8 x PP2 | 16 |
+| Inkling 2 Small | `thinkingmachines/Inkling-2-Small-H100.yaml` | cw-us-east-02a | `/serve/teacher-inkling` | TP8 | 8 |
+| GLM-5.3 AWQ INT4 | `cyankiwi/GLM-5.3-AWQ-INT4.yaml` | cw-us-west-01a | `/serve/teacher-glm` | TP8 | 8 |
+| Hy4 NVFP4 | `RedHatAI/Hy4-NVFP4.yaml` | cw-us-west-01a | `/serve/teacher-hy4` | TP8 | 8 |
+
+Priority: `interactive` on cw-rno2a and cw-us-east-02a (non-preemptible), `batch` with preemptible
+placement on the cw-us-west-01a burst fleet.
+
+## Launch
+
+Run from a Marin checkout at the revision that carries the catalog entries (#13659), because that
+checkout is the submitted worker workspace:
+
+```bash
+uv run python logbooks/155-seed-task-rollouts/teacher_fleet/serve_teacher.py \
+  --model-config experiments/evaluation/serve/models/Amazon-FMR/Ergo.yaml \
+  --target-cluster cw-rno2a --endpoint-name /serve/teacher-ergo \
+  --priority interactive --description 'teacher-fleet: Ergo calibration replica (#155)'
+```
+
+Add `--instances N` to scale a teacher to `N` replicas behind its endpoint; `run_iris_service` then
+runs them behind Marin's inference broker. `--dry-run` prints the resolved geometry, vLLM build and
+arguments without submitting.
+
+The endpoint is probed at `https://iris.oa.dev/proxy/serve/teacher-<name>/v1/models` from inside the
+cluster; the served model name is `teacher-<catalog name>`.

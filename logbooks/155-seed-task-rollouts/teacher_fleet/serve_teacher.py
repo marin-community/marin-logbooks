@@ -1,0 +1,219 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Serve one seed-rollout teacher as a persistent Iris endpoint.
+
+Loads a ``experiments/evaluation/serve/models/`` catalog entry unchanged and lowers it through
+``marin.evaluation.serving_config.inference_config_for_model``, so the endpoint runs exactly the serving
+geometry, vLLM build, parsers and reasoning-effort defaults that marin PR #13659 verified.
+
+One Iris root job per teacher. With one replica the job serves directly; with more, ``run_iris_service``
+starts the requested instances behind Marin's inference broker and exposes a single endpoint. There is no
+wall-clock deadline: the endpoint lives until the job is cancelled.
+
+Run it from a Marin checkout at the revision that carries the catalog entry (the #13659 branch), because
+the submitted workspace supplies the worker code::
+
+    uv run python logbooks/155-seed-task-rollouts/teacher_fleet/serve_teacher.py \
+        --model-config experiments/evaluation/serve/models/unsloth/Muse-Spark-Open-816B-A42B-NVFP4.yaml \
+        --cluster cw-us-east-02a --endpoint-name /serve/teacher-muse-spark
+"""
+
+import argparse
+import json
+import logging
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+from fray.iris_backend import convert_constraints, convert_resources, resolve_coscheduling
+from fray.types import EnvironmentConfig, JobTags, ResourceConfig, create_environment
+from iris.cli.connect import connect_controller
+from iris.client.client import IrisClient
+from iris.cluster.types import Entrypoint, JobCategory
+from iris.rpc import job_pb2
+from iris.rpc.proto_display import priority_band_value
+from rigging.connect import proxy_path
+from rigging.secrets import SecretBehavior
+
+from marin.evaluation.hardware import AcceleratorChoice, Platform, serving_geometry
+from marin.evaluation.model_config import load_model_config
+from marin.evaluation.serving_config import inference_config_for_model
+from marin.inference.config import IrisConfig
+from marin.inference.iris import IrisServiceConfig, run_iris_service
+
+logger = logging.getLogger(__name__)
+
+API_MODEL_PREFIX = "teacher-"
+GH_ISSUE = "https://github.com/marin-community/marin-logbooks/issues/155"
+WORKER_ENV_VARS = {"HF_HUB_DISABLE_XET": "1"}
+
+
+def _accelerator(gpu: str) -> AcceleratorChoice:
+    """Parse ``H100x8`` into an accelerator choice with no cluster or region pin."""
+    variant, _, count = gpu.partition("x")
+    if not variant or not count.isdigit():
+        raise ValueError(f"--gpu must look like H100x8, not {gpu!r}")
+    return AcceleratorChoice(platform=Platform.GPU, gpu_type=variant.upper(), gpu_count=int(count))
+
+
+def _workspace_environment(secret_refs: tuple[str, ...]) -> EnvironmentConfig:
+    """Run the worker from the submitted checkout instead of a published marin-core."""
+    return create_environment(
+        workspace=str(Path.cwd()),
+        env_vars=dict(WORKER_ENV_VARS),
+        secret_refs=list(secret_refs),
+        secret_behavior=SecretBehavior.ISOLATE,
+    )
+
+
+def _service_for(
+    model_config_path: Path,
+    *,
+    cluster: str,
+    endpoint_name: str,
+    instances: int,
+    priority: str,
+    preemptible: bool,
+    secret_refs: tuple[str, ...],
+) -> tuple[IrisServiceConfig, ResourceConfig]:
+    """Lower one catalog entry into a persistent service plus its top-level submission resources."""
+    model = load_model_config(model_config_path)
+    accelerator = _accelerator("H100x8")
+    accelerator = replace(accelerator, geometry=serving_geometry(model.serve, accelerator, model.resource_hint))
+    priority_band = priority_band_value(priority)
+    api_model = API_MODEL_PREFIX + model.name
+    remote = inference_config_for_model(
+        model,
+        accelerator,
+        env_vars=dict(WORKER_ENV_VARS),
+        priority=priority_band,
+        api_model=api_model,
+        instances=instances,
+        broker=None,
+        request_timeout_seconds=model.evaluation_request_timeout,
+        secret_refs=secret_refs,
+    )
+    worker_resources = replace(remote.iris.worker_resources, preemptible=preemptible)
+    iris = replace(remote.iris, worker_resources=worker_resources, worker_environment=_workspace_environment(secret_refs))
+    service = IrisServiceConfig(
+        model=remote.model,
+        engine=remote.engine,
+        iris=iris,
+        endpoint_name=endpoint_name,
+        instances=instances,
+        broker=None,
+        timeout_hours=None,
+        controller_proxy_timeout_seconds=model.evaluation_request_timeout,
+    )
+    if instances > 1:
+        # Multiple instances are brokered: the root job is the lightweight broker and the servers are
+        # its children, so the top-level placement is CPU on the teacher's cluster.
+        submission = ResourceConfig.with_cpu(
+            cpu=2, ram="8g", disk="20g", preemptible=False, target_cluster=cluster
+        )
+    else:
+        submission = replace(worker_resources, regions=None, target_cluster=cluster)
+    return service, submission
+
+
+def _plan(service: IrisServiceConfig, submission: ResourceConfig, cluster: str) -> str:
+    geometry = service.iris.serving_geometry
+    engine = service.engine
+    extra_args = getattr(engine, "extra_args", ())
+    version = getattr(engine, "version", None)
+    return json.dumps(
+        {
+            "cluster": cluster,
+            "endpoint": service.endpoint_name,
+            "served_model": service.model.api_model,
+            "weights": service.model.weights,
+            "revision": service.model.revision,
+            "max_model_len": service.model.max_model_len,
+            "object_store_load_mode": str(service.model.object_store_load_mode),
+            "instances": service.instances,
+            "geometry": geometry.label if geometry is not None else "worker-resolved",
+            "tasks": submission.replicas,
+            "gpus_per_task": service.iris.worker_resources.device.count,
+            "preemptible": service.iris.worker_resources.preemptible,
+            "priority": service.iris.priority,
+            "vllm_version": version,
+            "vllm_release": str(getattr(engine, "release", None)),
+            "vllm_extra_args": list(extra_args),
+        },
+        indent=2,
+        default=str,
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model-config", type=Path, required=True, help="catalog YAML to serve unchanged")
+    parser.add_argument("--cluster", default="marin", help="controller the CLI talks to")
+    parser.add_argument("--target-cluster", required=True, help="peer cluster that hosts the teacher")
+    parser.add_argument("--endpoint-name", required=True, help="absolute endpoint, e.g. /serve/teacher-muse")
+    parser.add_argument("--instances", type=int, default=1, help="replicas behind one endpoint")
+    parser.add_argument("--priority", default="interactive", choices=("interactive", "batch", "production"))
+    parser.add_argument("--preemptible", action="store_true", help="allow preemptible placement")
+    parser.add_argument("--secret-ref", action="append", default=[], help="OpenBao secret ref for the worker")
+    parser.add_argument("--description", default=None, help="Iris job description")
+    parser.add_argument("--dry-run", action="store_true", help="print the resolved plan and exit")
+    args = parser.parse_args()
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if not args.endpoint_name.startswith("/"):
+        parser.error("--endpoint-name must be absolute, e.g. /serve/teacher-muse")
+    if "." in args.endpoint_name:
+        parser.error("--endpoint-name cannot contain '.': it breaks controller proxy routing")
+    if args.instances < 1:
+        parser.error("--instances must be positive")
+
+    secret_refs = tuple(args.secret_ref)
+    service, submission = _service_for(
+        args.model_config,
+        cluster=args.target_cluster,
+        endpoint_name=args.endpoint_name,
+        instances=args.instances,
+        priority=args.priority,
+        preemptible=args.preemptible,
+        secret_refs=secret_refs,
+    )
+    print(_plan(service, submission, args.target_cluster))
+    if args.dry_run:
+        return 0
+
+    environment = _workspace_environment(secret_refs)
+    tags = JobTags(category=JobCategory.INFERENCE, gh_issue=GH_ISSUE)
+    job_name = args.endpoint_name.rsplit("/", 1)[-1]
+    with connect_controller(cluster_name=args.cluster) as endpoint_info:
+        with IrisClient.remote(
+            endpoint_info.url, workspace=str(Path.cwd()), credentials=endpoint_info.credentials
+        ) as client:
+            job = client.submit(
+                entrypoint=Entrypoint.from_callable(run_iris_service, args=(service,)),
+                name=job_name,
+                resources=convert_resources(submission),
+                environment=environment,
+                ports=["http"],
+                replicas=submission.replicas,
+                coscheduling=resolve_coscheduling(submission, submission.replicas),
+                constraints=convert_constraints(submission) or None,
+                max_retries_failure=0,
+                max_retries_preemption=service.iris.max_retries_preemption,
+                task_image=None,
+                priority_band=service.iris.priority,
+                tags=job_pb2.JobTags(category=tags.category, gh_issue=tags.gh_issue),
+                description=args.description,
+            )
+            proxy_url = client.resolve_endpoint(args.endpoint_name)
+            print(f"job       {job}")
+            print(f"endpoint  {args.endpoint_name}")
+            print(f"proxy     {proxy_url}")
+            print(f"path      {proxy_path(args.endpoint_name)}/")
+            if endpoint_info.config is not None and endpoint_info.config.dashboard_url:
+                print(f"share url {endpoint_info.config.dashboard_url.rstrip('/')}{proxy_path(args.endpoint_name)}/")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
