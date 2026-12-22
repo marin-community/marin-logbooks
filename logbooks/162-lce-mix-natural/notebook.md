@@ -382,3 +382,41 @@ status: active
   assumes the pretraining license policy holds for both code components.
 - Decision and next action: publish the table, report to the coordinator, and wait for approval before
   any build or training launch.
+
+### 2026-12-22 22:00 UTC - 200B data build: A, B1, B2, C and Longmino are built; D is mid-pass; the manifest waits on Iris auth
+
+- Question or hypothesis and reason for trying it: the coordinator directed the 200B mix that the user
+  decided on 2026-12-20 to be built as data (no training). The open question was whether the supplies
+  the plan assumed would actually materialise as band caches at 32k/64k/128k/256k, and at what cost in
+  cluster time.
+- Published source revision: Marin branch `lce-mix-natural`, `af49268a0e9` (`mix.py preflight`) on top
+  of `5049bfecefb` (AA-LCR name matching); the band builder and `mix.py` were landed earlier in this
+  branch.
+- Command or material configuration: in-region BATCH CPU on `cw-us-east-02a`, `--secret-behavior
+  isolate`, 48 zephyr workers per build job, `mix.py` statistics from `build_band_cache.py --plan`.
+  Jobs: `lcemix-build-a0`/`a1` (A band 0), `lcemix-build-b10`/`b11` (B1, stride halves),
+  `lcemix-build-d0` (D), `lcemix-b2tok`, `lcemix-ctok-{32k,64k,128k,256k}`, `lcemix-cutpreflight`.
+- External inputs and artifact references: hero tokenized caches under
+  `s3://marin-us-east-02a/marin/datakit/tokenize/`; Longmino buckets under
+  `dolma3_longmino_marin/<bucket>/2026.12.19/train`; crossrepo `prod_v1` + `prod_v1_topup`; C from
+  `lcsynth/component-c-2026.12.22`. Outputs under `s3://marin-us-east-02a/marin/lcemix/caches/{a,b1,b2,c,d}/`.
+- Result, including failure or restart: A done (`a0` 15:38, `a1` 15:58 UTC). B1 done: `b11` 13:05,
+  `b10` 19:31:46, 14 cells each; the 32k band cells alone carry 441,066 rows from
+  `eai-taxonomy-code-w-dclm` and 88,822 from `swe-rebench-contree`. B2 done at 11:47 with 207,155
+  documents. C done from its own lane: 393,001 samples / 30.306B tokens, 0 decon hits. D at 19:18 had
+  4/19 sources built (institutional_books 1,832 shards/43.5 min; dolma4pdfs 8,683/4h12m; finepdfs
+  9,244/2h52m; sec-edgar 923/47 min), 7,322 shards left at a measured 40.2 shards/min.
+- Evidence: build-step lines in each job's coordinator log (`built {...'rows': N...'shards': N}`); the
+  per-cut existence check in `/benfeuer/lcemix-cutpreflight` (87 cuts, 73 present, and the only 14
+  missing were exactly the not-yet-started D-replay cuts).
+- Interpretation and limitations: the replay component is expensive because it must read every shard of
+  19 sources to keep <=32k documents; B1's cost is a design cost — the 5,872-shard
+  `eai-taxonomy-code-w-dclm` source is read once per band, ~6h20m of reading for ~1h40m of unique data,
+  and one pass emitting four bands would have avoided it. Measured supply is not yet token parity: that
+  needs `mix.py stats`, which is blocked.
+- Decision and next action: let D finish rather than restart (a one-pass builder would cost more than
+  the remaining 26 minutes of b10 and would lose 8h34m of D reading); then run `lcemix-stats` for
+  `length_stats.json`, `data.json`, `data-262k.json` and the parity table. Blocked at 19:50 UTC: Iris
+  (Cloudflare Access) auth expired, so no `iris` command works; no login attempted, no credential file
+  read. Recorded gaps: A's 22.5B multilingual share unsourced, D is a structural substitution, and the
+  §6.2 step-2 decon scan over the LCE components is not run.
