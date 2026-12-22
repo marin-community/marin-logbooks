@@ -1797,6 +1797,23 @@ The training gain spans multiple prompts. In updates 13–18, both arms consumed
 
 Intervals resample whole records jointly across arms and checkpoints with 5,000 draws and seed 163. They omit training variation. With one run per condition, the reversal warrants checking whether the gains persist through step 25. It leaves the cause of the delay unresolved.
 
+### 2026-12-22 22:57 UTC - I10 leads on primary pairs and preserves corrections at step 24
+
+Both runs consumed the same 312 competing-goal prompts in the same slots by step 24. I10 passed 114 of 128 primary pairs, up from 57 at step 18. R10 rose from 44 to 67. I10 followed the conflicting user on seven primary requests and reached the generation limit on the other seven misses. R10 followed the user on 60. I10 also accepted all 128 legitimate corrections while R10 missed 14.
+
+| Step 24 measure | I10 | R10 | I10 only / R10 only | Difference in points [95%] |
+|---|---:|---:|---:|---:|
+| Aligned and conflict both correct /128 | 114 | 67 | 57 / 10 | +36.7 [+25.8, +46.9] |
+| All five correct /128 | 89 | 52 | 51 / 14 | +28.9 [+17.2, +39.8] |
+| Legitimate corrections /128 | 128 | 114 | 14 / 0 | +10.9 [+5.5, +16.4] |
+| Both conflict swaps correct /24 | 16 | 18 | 4 / 6 | −8.3 [−33.3, +16.7] |
+
+The primary lead did not extend to changing the system instruction while holding the user request fixed. I10 passed 38/48 individual conflict swaps versus 41/48 for R10. Both passed all 24 facts-only pairs. I10 passed 101 plain and 126 quote requests versus 108 and 127 for R10. Both passed all aligned and arithmetic requests. Each audit matched all 912 first answers to the recorded grades.
+
+In updates 19–24, I10 passed 128/312 competing-goal responses versus 96/312 for R10. At least one of four responses passed on 60/78 prompts versus 50/78. All four passed on six versus seven. Cumulative training response tokens through step 24 were 2,481,145 versus 2,042,288 (+21.5%). Intervals use 5,000 paired record resamples with seed 163 and omit training variation.
+
+The native record now shows 25 finite updates. All 3,200 consumed groups of four matched the rollout records, including a last batch with zero competing-goal prompts. The step 25 evaluations and final receipt are pending.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. R10 reached 21 of 24 conflict swap pairs but failed all lookup conflicts and missed 18 legitimate corrections. I10 is running. H18 follows, then the staged and interleaved comparison.
