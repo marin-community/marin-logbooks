@@ -22,7 +22,8 @@ def norm(value):
 
 
 def main() -> None:
-    with urllib.request.urlopen("https://atlas.oa.dev/api/status", timeout=120) as response:
+    request = urllib.request.Request("https://atlas.oa.dev/api/status", headers={"User-Agent": "marin-atlas-relink/1.0"})
+    with urllib.request.urlopen(request, timeout=120) as response:
         status = json.loads(response.read())
     log.info("status: %s", {k: v for k, v in status.items() if k != "dedup_map_uri"})
     uri = status["dedup_map_uri"]
