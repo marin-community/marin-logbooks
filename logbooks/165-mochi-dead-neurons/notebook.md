@@ -933,3 +933,18 @@ Frozen models use 64 excerpts. Proxies use the five-seed mean on 128 excerpts at
 - Temporary local attention shifts the fitted bend most among the three interventions that cross at 7. Halving the bias produces individual crossings of 8, 5, 8, 5 and 3, yet k = 9 on every seed. On the shared 64 excerpts its mean crosses at 6. AdamH changes the late curve substantially and the simple fit misses the late plateau.
 - The dense 24-layer fit varies from 3 to 9 across seeds and moves to 3 when fit through three quarters of the stack. At 48 layers, fitting through three quarters moves k from 13 to 0. The dense curves provide little support for a reproducible long flat prefix. All four Snowball checkpoints and all 20 Mochiko checkpoints cross the fixed threshold at N = 1 and give fitted bends of 0 or 1.
 - This check uses cumulative interventions. The incremental cost of the next layer depends on every earlier removal. Use isolated windows for questions about the value of a particular middle layer.
+
+### 2026-12-21 — Collect matched routed, shared and joint sweeps
+
+Do the shared and routed MLP paths trade places smoothly with depth? The old shared and joint measurements cover three windows. Collect every contiguous three-layer window and every prefix on the same 1,024-token Paloma excerpts, with attention and residuals intact. A joint mask zeroes both outputs directly. Additivity is an empirical question. Compute the effect of a window after a prefix by differencing two prefixes with the same path selection.
+
+Use five fresh 24-layer d512 controls because the prior runs saved summaries without model weights. Report these baselines separately from earlier runs. Use the existing GB200 replay environment with four GPUs per job. Measure the 128 excerpts at 512, 1,536, 3,072 and 5,120 updates. For full Mochi use the 64 matched excerpts, the same BF16 step 393491 export, four GB200s and a single in-region pass. Run at batch priority with at most 24 GB200s in this sweep. Keep summaries only.
+
+~~~bash
+for seed in 0 1 2 3 4; do
+  bash logbooks/165-mochi-dead-neurons/fast.sh "mdu-paths-s${seed}-1221" "$seed" 4096 1 host 3 base 5120 "$((39500+seed))" --submit pooled
+done
+bash logbooks/165-mochi-dead-neurons/comparison/full_prefix.sh full-paths-393491-1221
+~~~
+
+For each path, the streamed evaluator branches from the longest muted prefix and starts a fresh three-layer window from the intact state at each eligible layer. Window 0–2 reuses prefix 3. The full run requires 280 distinct masks including intact. A six-layer synthetic BF16 CPU check found exact agreement on eight sequences across all 28 masks between the streaming evaluator, the inline proxy scorer and separate full forward passes.

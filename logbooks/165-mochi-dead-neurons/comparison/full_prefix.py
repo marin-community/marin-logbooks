@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Measure every routed prefix of a BF16 Mochi export, keeping one decoder block on GPU."""
+"""Measure routed, shared and joint prefixes and isolated triples in a single BF16 weight pass."""
 
 import json
 import time
@@ -101,7 +101,7 @@ def embed(model, tokens):
 
 
 @eqx.filter_jit
-def apply_layer(block, x, global_layer, mute):
+def apply_layer(block, x, global_layer, mute_routed, mute_shared):
     cfg = block.mlp.cfg
     # The entire evaluation sequence fits within the local window. Both attention masks are causal.
     assert x.shape[1] <= cfg.sliding_window
@@ -112,7 +112,14 @@ def apply_layer(block, x, global_layer, mute):
     valid = jax.sharding.reshard(valid, spec)
     scale = m._global_query_scale(cfg, lower, valid)
     up = block.mlp.w_latent_up
-    block = eqx.tree_at(lambda b: b.mlp.w_latent_up, block, jnp.where(mute, 0, up))
+    block = eqx.tree_at(lambda b: b.mlp.w_latent_up, block, jnp.where(mute_routed, 0, up))
+
+    def shared_projections(b):
+        return tuple(expert.w_down for expert in b.shared)
+
+    block = eqx.tree_at(
+        shared_projections, block, tuple(jnp.where(mute_shared, 0, w) for w in shared_projections(block))
+    )
     return block(x, mask.with_fa4_bounds(lower, valid), global_layer, global_layer, scale)[0]
 
 
@@ -134,8 +141,12 @@ def score(model, x, tokens):
     return ce[:, :-1].mean(axis=1)
 
 
+PATHS = ("routed", "shared", "both")
+INTACT = ("intact", 0, 0)
+
+
 def advance(block, states, index, mesh):
-    """Branch the all-muted trajectory. All shorter prefixes use this layer normally."""
+    """Branch from intact for new triples and extend each path's longest prefix once."""
     cfg = block.mlp.cfg
 
     def flag(v):
@@ -143,9 +154,20 @@ def advance(block, states, index, mesh):
 
     global_layer = flag((index + 1) % cfg.global_every == 0 or index == cfg.num_layers - 1)
     no, yes = flag(False), flag(True)
-    last = states[-1]
-    normal = [apply_layer(block, x, global_layer, no) for x in states]
-    return [*normal, apply_layer(block, last, global_layer, yes)]
+    mute = {"routed": (yes, no), "shared": (no, yes), "both": (yes, yes)}
+    intact = states[INTACT]
+    # Replace each existing state as soon as it is consumed to bound peak memory.
+    longest = {path: states[path, 0, index] if index else intact for path in PATHS}
+    for key, x in states.items():
+        path, start, end = key
+        flags = mute[path] if start <= index < end else (no, no)
+        states[key] = apply_layer(block, x, global_layer, *flags)
+    for path in PATHS:
+        states[path, 0, index + 1] = apply_layer(block, longest[path], global_layer, *mute[path])
+        # Triple zero is identical to prefix three.
+        if 0 < index <= cfg.num_layers - 3:
+            states[path, index, index + 3] = apply_layer(block, intact, global_layer, *mute[path])
+    return states
 
 
 def main():
@@ -177,7 +199,7 @@ def main():
 
         model = materialize(outer, load(None), specs, mesh, "")
         tokens = jax.device_put(docs, NamedSharding(mesh, P(m._BATCH_AXES, None)))
-        states = [embed(model, tokens)]
+        states = {INTACT: embed(model, tokens)}
         pending = ahead.submit(load, 0)
         for i in range(cfg.num_layers):
             data = pending.result()
@@ -188,11 +210,12 @@ def main():
             jax.block_until_ready(states)
             del layer
             print(f"FULL_LAYER {i} elapsed {time.monotonic()-started:.1f}", flush=True)
-        for i, x in enumerate(states):
+        assert len(states) == 1 + len(PATHS) * (2 * cfg.num_layers - 3)
+        for key, x in states.items():
             loss = np.asarray(score(model, x, tokens))
             assert loss.shape == (64,) and np.isfinite(loss).all() and (loss > 0).all()
-            print("FULL_PREFIX " + json.dumps([i, loss.tolist()]), flush=True)
-        print(f"FULL_DONE {len(states)} prefixes in {time.monotonic()-started:.1f}", flush=True)
+            print("FULL_PATH " + json.dumps([*key, loss.tolist()]), flush=True)
+        print(f"FULL_DONE {len(states)} masks in {time.monotonic()-started:.1f}", flush=True)
 
 
 if __name__ == "__main__":

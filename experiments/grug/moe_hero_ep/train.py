@@ -1806,10 +1806,18 @@ def _proxy_evaluate(
             mask = mask_for(start, end)
             losses[f"{start}:{end}"] = evaluate(mask, mask if dense_control else intact)
         if not dense_control:
-            for start in (0, 9, 12):
+            for start in range(depth - 2):
                 mask = mask_for(start, start + 3)
                 losses[f"shared_{start}"] = evaluate(intact, mask)
                 losses[f"both_{start}"] = evaluate(mask, mask)
+            for end in range(1, depth + 1):
+                mask = mask_for(0, end)
+                for path in ("shared", "both"):
+                    key = f"{path}_prefix_{end}"
+                    if end == 3:
+                        losses[key] = losses[f"{path}_0"]
+                    else:
+                        losses[key] = evaluate(intact if path == "shared" else mask, mask)
         if initial is not None:
             for i, layer in enumerate((0, depth // 2)):
                 before, after = initial[i], current[i]
