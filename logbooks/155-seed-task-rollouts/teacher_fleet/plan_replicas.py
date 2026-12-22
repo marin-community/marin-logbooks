@@ -103,18 +103,32 @@ def main() -> int:
     parser.add_argument("--calibration", required=True, help="JSON written from the calibration report")
     parser.add_argument("--nodes", action="append", default=[], help="region=NODE_BUDGET, repeatable")
     parser.add_argument("--target-hours", type=float, default=None, help="report only: planned wall clock")
+    parser.add_argument(
+        "--tasks-per-teacher",
+        type=float,
+        default=None,
+        help="task count every teacher serves (cross product); fills output_tokens when a spec omits it",
+    )
+    parser.add_argument(
+        "--mean-output-tokens", type=float, default=None, help="measured mean completion length per rollout"
+    )
     parser.add_argument("--json", action="store_true", help="print the plan as JSON")
     args = parser.parse_args()
 
     with open(args.calibration) as handle:
         raw = json.load(handle)
+    if args.mean_output_tokens is not None and args.tasks_per_teacher is None:
+        raise SystemExit("--mean-output-tokens needs --tasks-per-teacher")
+    assigned = None
+    if args.tasks_per_teacher is not None and args.mean_output_tokens is not None:
+        assigned = args.tasks_per_teacher * args.mean_output_tokens
     teachers = [
         Teacher(
             name=name,
             region=REGION_ALIASES.get(spec.get("region", ""), spec["region"]),
             tps_per_node=float(spec["tps_per_node"]),
             nodes_per_replica=int(spec["nodes_per_replica"]),
-            output_tokens=float(spec["output_tokens"]),
+            output_tokens=float(spec.get("output_tokens", assigned if assigned is not None else 0.0)),
         )
         for name, spec in raw.items()
     ]
