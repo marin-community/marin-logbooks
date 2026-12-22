@@ -773,8 +773,10 @@ def main() -> None:
                                 "agentic": agentic,
                                 "harness": harness,
                                 "env_format": env_format,
-                                "pool": args.pool_parquet,
-                                "pool_revision": input_sha256.hexdigest(),
+                                "pool": f"{args.output_prefix}/seed_tasks.filtered.parquet",
+                                "pool_revision": "",
+                                "source_pool": args.pool_parquet,
+                                "source_pool_sha256": input_sha256.hexdigest(),
                                 "n_tasks": len(chunk),
                                 "est_prompt_tokens_max": max(estimated_tokens[index] for index in chunk),
                                 "est_prompt_tokens_sum": sum(estimated_tokens[index] for index in chunk),
@@ -884,6 +886,8 @@ def main() -> None:
         filtered_path = tmp_path / "seed_tasks.filtered.parquet"
         pq.write_table(filtered, filtered_path, compression="zstd", row_group_size=10_000)
         filtered_sha256 = sha256_file(filtered_path)
+        for row in shard_rows:
+            row["pool_revision"] = filtered_sha256
         log.info("Uploading filtered parquet (%d rows)", filtered.num_rows)
         write_remote(fs_out, filtered_path, f"{args.output_prefix}/seed_tasks.filtered.parquet")
 
@@ -1011,6 +1015,10 @@ def main() -> None:
             "code_revision": args.revision,
             "pool_parquet": args.pool_parquet,
             "filtered_parquet": f"{args.output_prefix}/seed_tasks.filtered.parquet",
+            "pool": f"{args.output_prefix}/seed_tasks.filtered.parquet",
+            "pool_revision": filtered_sha256,
+            "source_pool": args.pool_parquet,
+            "source_pool_sha256": input_sha256.hexdigest(),
             "assignments_parquet": f"{args.output_prefix}/assignments.parquet",
             "sources_license_parquet": f"{args.output_prefix}/sources_license.parquet",
             "seed": PROGRAM_SEED,
@@ -1037,6 +1045,8 @@ def main() -> None:
                     "env_format": row["env_format"],
                     "pool": row["pool"],
                     "pool_revision": row["pool_revision"],
+                    "source_pool": row["source_pool"],
+                    "source_pool_sha256": row["source_pool_sha256"],
                     "n_tasks": row["n_tasks"],
                     "task_license": row["task_license"],
                     "license_lineage": row["license_lineage"],
@@ -1085,7 +1095,9 @@ Code revision: `{audit["code_revision"]}`.
 
 - Pool: `{audit["inputs"]["pool_parquet"]}` (sha256
   `{audit["inputs"]["pool_parquet_sha256"]}`), {audit["inputs"]["pool_rows"]:,} rows and
-  {audit["inputs"]["pool_sources"]} sources.
+  {audit["inputs"]["pool_sources"]} sources. The manifest's `pool` is the filtered
+  parquet in this prefix and `pool_revision` is its sha256; `source_pool` and
+  `source_pool_sha256` name the original v4 artifact.
 - Atlas: `{audit["inputs"]["atlas_url"]}`, snapshot
   `{audit["inputs"]["atlas_snapshot_id"]}`, fetched {audit["inputs"]["atlas_fetched_at"]}
   (sha256 `{audit["inputs"]["atlas_sha256"]}`; raw copy in `atlas/api_sources.json`).
