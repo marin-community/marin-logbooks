@@ -54,31 +54,21 @@ uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 1 --memory 4
 The job's workspace is the Marin checkout, so the script text is passed inline (`python -c`) rather than
 read from the logbooks path.
 
-## Endpoint URLs for other clusters
+## Endpoint access
 
-Agentic and non-agentic shards run on a different cluster from the teacher they call, so the in-cluster
-pod address is not routable. `mint_urls.py` runs on the teacher's own cluster, mints a capability URL per
-endpoint (7-day maximum), and publishes `{endpoint: {base_url, expires_at, cluster}}` to a private object.
-The URL carries its token in the path, so the script never prints one, and the URL map must stay in the
-private store.
+Endpoints are same-cluster only. A capability URL exists solely behind `https://iris.oa.dev`, which sits
+behind Cloudflare Access, so a pod on another cluster cannot reach it (the redirect host does not even
+resolve under the pod egress policy), and pod addresses from `list_endpoint_instances` are cluster-local.
+A shard must run on the same cluster as the teacher it calls:
 
-```bash
-OUT=s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/teacher_endpoints/rno2a.json
-uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 1 --memory 4g --disk 5g \
-  --enable-extra-resources --secret-behavior isolate -- \
-  python -c "$(cat logbooks/155-seed-task-rollouts/teacher_fleet/mint_urls.py)" \
-  --cluster cw-rno2a --out $OUT /serve/teacher-deepseek /serve/teacher-ergo
+```python
+inst = iris_ctx().client.list_endpoint_instances("/serve/teacher-ergo")[0]
+base_url, api_key, model = inst.address.rstrip("/") + "/v1", "unused", "teacher-amazon-ergo-1.0"
 ```
 
-Any OpenAI client then uses `base_url` from that object with `api_key="unused"`. Re-mint before the
-expiry; the object keeps one entry per endpoint.
-
-**These URLs do not work from inside a cluster.** The capability route exists only on the public hub
-origin (`iris.oa.dev`), which sits behind Cloudflare Access; a pod on another cluster cannot reach it (the
-redirect host does not even resolve under the pod egress policy). A shard must therefore run on the same
-cluster as the teacher it calls, where `list_endpoint_instances` gives a routable pod address. Never render
-a capability URL or an exception message that may contain one: the redirect chain embeds the token, so a
-careless log becomes a credential disclosure.
+Capability URLs are not minted at all (coordinator ruling 2026-12-22): a redirect chain embeds the token,
+so an ordinary log line becomes a credential disclosure, and the mechanism buys nothing while endpoints
+stay same-cluster.
 
 ## Replica plan from calibration
 
