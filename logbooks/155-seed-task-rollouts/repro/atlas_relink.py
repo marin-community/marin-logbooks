@@ -60,18 +60,18 @@ POOL_MANIFEST = "s3://marin-rno2a/marin/users/benfeuer/seedtasks/20261217-v4/man
 
 # The license columns this pass owns. Everything else keeps its value, so the
 # shard composition the driver already reads is untouched.
-SHARD_LICENSE_COLUMNS = (
-    "atlas_source_id",
-    "atlas_source_status",
-    "atlas_match_method",
-    "task_license",
-    "license_lineage",
-)
-ASSIGNMENT_LICENSE_COLUMNS = (
-    "atlas_source_id",
-    "atlas_match_method",
-    "task_license",
-)
+SHARD_LICENSE_COLUMNS = {
+    "atlas_source_id": "atlas_source_id",
+    "atlas_source_status": "atlas_source_status",
+    "atlas_match_method": "atlas_match_method",
+    "task_license": "task_license",
+    "license_lineage": "license_lineage_json",
+}
+ASSIGNMENT_LICENSE_COLUMNS = {
+    "atlas_source_id": "atlas_source_id",
+    "atlas_match_method": "atlas_match_method",
+    "task_license": "task_license",
+}
 MANIFEST_LICENSE_FIELDS = ("atlas_source_id", "task_license", "license_lineage")
 
 
@@ -233,13 +233,19 @@ def print_match_table(records: list[dict[str, Any]]) -> None:
             log.info("    candidates: %s", row["atlas_match_candidates"])
 
 
-def patch_table(table: pa.Table, by_source: dict[str, dict[str, Any]], columns: Iterable[str]) -> pa.Table:
-    """Replace or add the license columns of a table, keyed by its `source` column."""
+def patch_table(table: pa.Table, by_source: dict[str, dict[str, Any]], columns: dict[str, str]) -> pa.Table:
+    """Replace or add license columns of a table, keyed by its `source` column.
+
+    `columns` maps each table column to the sidecar field that supplies it.
+    """
     sources = table.column("source").to_pylist()
     missing = sorted({source for source in sources if source not in by_source})
     if missing:
         raise ValueError(f"Table names sources outside the pool manifest: {missing}")
-    patched = {name: pa.array([by_source[source][name] for source in sources], type=pa.string()) for name in columns}
+    patched = {
+        name: pa.array([by_source[source][field] for source in sources], type=pa.string())
+        for name, field in columns.items()
+    }
     names = list(table.column_names)
     fields = list(table.schema)
     arrays = []
