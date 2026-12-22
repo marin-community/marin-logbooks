@@ -10,6 +10,6 @@ evaluations:
     benchmark: goedel-train-r2-compiler
     protocol: avg8
     run:
-      concurrency: 32
+      concurrency: 20
       max_tokens: 131072
       task_machine: *lean_compiler_machine
