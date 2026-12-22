@@ -168,3 +168,55 @@ status: active
 - **Remaining uncertainty.** Five of the 7 fuzzed families depend on a rubric
   judge; two needed solve-and-agree reference keys; the local backend proof is not the production path; and the manifest and
   board disagree on Open-DeepResearch's state.
+
+## Seed-rollout program (2026-12-22)
+
+### 2026-12-22 23:26 UTC - Pool filter and the eight-pass shard manifest
+
+- **Question.** Does the v4 parquet contain only fuzzed eval variants, what Atlas
+  license verdict and lineage does each source carry, and what is the exact
+  task-by-teacher shard assignment for the rollout program?
+- **Pins and inputs.** v4 pool
+  `s3://marin-rno2a/marin/users/benfeuer/seedtasks/20261217-v4/seed_tasks.parquet`
+  (sha256 `af8f55779cde0d07b82c8038f916af7cf19d7394d7c14bafc0e69bab8e6da807`),
+  live Atlas `https://atlas.oa.dev/api/sources` (snapshot
+  `assembly-atlas-2026.11.29-d9b58e3e0d61`), and the #13659 serving configs at
+  `4308e862ae4921209fb2fa90a465f8145ea10e90`. `filter_pool.py` revision
+  `b00195df091092c06674371cf9de405dc40a5c05`.
+- **Material command.** One in-region Iris CPU job on `cw-rno2a`, root
+  `/benfeuer/seedtasks-pool-filter-20261222-r5`, 16 CPU / 64 GB / 100 GB. Earlier
+  roots r1 (failed on duplicate task ids), r2 and r3 (cancelled for contract
+  fixes), and r4 (cancelled for the special-runner rule) wrote nothing.
+- **Result.** The eval rule passed with zero removals: all 8 fuzzed sources carry
+  their fuzz markers, no original-label rows are present, and re-running the
+  fuzzer's 8-gram / CJK-12-character shingle and Jaccard>=0.40 checks against
+  the 7 originals flagged zero rows (MEDEC 3,360 originals loaded, BeyondAIME
+  100, DiscoX 200, AdTEC 4,993, AdvancedIF 1,645, and the remaining two
+  families likewise checked). Nine pool sources map to Atlas source ids; only
+  Calibforge carries a live Atlas license receipt (cc-by-4.0, permissive). The
+  other eight mapped entries have no receipt in the 2026-11-29 catalog, so they
+  keep the pool LICENSE and leave the Atlas verdict and lineage null; the other
+  59 sources have no Atlas entry and carry the pool LICENSE with
+  `atlas_source_id = null`. The manifest has 744,071 runnable tasks, 5,952,568
+  (task, teacher) pairs in eight passes, and 7,616 shards; every teacher has 952
+  shards and 744,071 pairs. Standard shards cover 737,393 tasks; SysBench keeps
+  `runner=sysbench-default` (1,010) and Open-DeepResearch keeps
+  `runner=odr-live-search` (2,216) because upstream ships no image; geoguesser
+  (3,452) is the only excluded source.
+- **Data defect and resolution.** `TASK_ID` is not unique in v4: 747,523 rows
+  carry 702,936 unique ids, 16,385 ids repeat, and 60,972 rows share an id with
+  a different task (for example 44 ScaleCUA instructions under one id). The
+  filtered parquet therefore carries `POOL_TASK_KEY` (the TASK_ID when unique,
+  otherwise `TASK_ID#<content-hash>`), and shards carry `task_ids` for
+  provenance and unique `task_keys` for resume and coverage.
+- **Interpretation.** The pool is clean on the eval rule, the Atlas join is
+  honest about the catalog's missing receipts, and the assignment covers the full
+  cross product without context or agentic exclusions. The 7,616-shard count is
+  higher than a two-thousand-task target because each (source, teacher, pass)
+  group is sharded on its own; small sources necessarily produce small shards.
+- **Decision and next action.** Hand the prefix
+  `s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/` to the
+  rollout driver and the agentic runner. The standard driver skips
+  `runner=shard` only; the two special runners go to the agentic-runner's special
+  manifest. No rerun is needed unless the Atlas catalog gains receipts for the
+  eight mapped sources without one.
