@@ -113,7 +113,9 @@ uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 2 --memory 8
 
 `probe_daytona.py` answers whether a job on a given cluster can create and delete one sandbox in one
 Daytona account. It prints one verdict line per step and never the key, the environment or an exception
-message.
+message. `--image` selects what is exercised: `stock` and `registry` (no build), `dockerfile` (the provider
+builds at create time, which the DATA account rejects) and `snapshot` (build the Dockerfile once into a
+named snapshot, start from it, then delete both — the path an account without declarative builds uses).
 
 ```bash
 PROBE=logbooks/155-seed-task-rollouts/teacher_fleet/probe_daytona.py

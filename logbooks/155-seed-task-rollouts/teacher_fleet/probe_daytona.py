@@ -19,7 +19,18 @@ Run it as a small CPU job with the account's secret and the SDK extra::
 import argparse
 import sys
 
-from daytona import CreateSandboxFromImageParams, Daytona, DaytonaConfig, Image, Resources
+import time
+import uuid
+
+from daytona import (
+    CreateSandboxFromImageParams,
+    CreateSandboxFromSnapshotParams,
+    CreateSnapshotParams,
+    Daytona,
+    DaytonaConfig,
+    Image,
+    Resources,
+)
 from rigging.secrets import get_secret
 
 API_URL = "https://app.daytona.io/api"
@@ -35,6 +46,8 @@ CREATE_TIMEOUT_SECONDS = 300
 DELETE_TIMEOUT_SECONDS = 180
 PROBE_DOCKERFILE = "FROM debian:bookworm-slim\nRUN echo sandbox-probe > /probe.txt\n"
 PROBE_REGISTRY_IMAGE = "debian:bookworm-slim"
+SNAPSHOT_POLL_SECONDS = 5
+SNAPSHOT_BUILD_TIMEOUT_SECONDS = 900
 PROBE_CPUS = 1
 PROBE_MEMORY_GB = 2
 PROBE_DISK_GB = 5
@@ -52,7 +65,7 @@ def main() -> int:
     parser.add_argument(
         "--image",
         default="stock",
-        choices=("stock", "dockerfile", "registry"),
+        choices=("stock", "dockerfile", "registry", "snapshot"),
         help="stock Debian image, a declared Dockerfile the provider builds, or a plain registry reference",
     )
     args = parser.parse_args()
@@ -73,6 +86,44 @@ def main() -> int:
     sandbox = None
     created = False
     try:
+        if args.image == "snapshot":
+            # The provider's pre-build path: build the declared Dockerfile once into a named snapshot, then
+            # start the sandbox from it. This is the mode an account without declarative builds needs.
+            snapshot_name = f"teacher-fleet-probe-{uuid.uuid4().hex[:12]}"
+            client.snapshot.create(
+                CreateSnapshotParams(
+                    name=snapshot_name,
+                    image=Image.from_dockerfile(PROBE_DOCKERFILE),
+                    resources=Resources(cpu=PROBE_CPUS, memory=PROBE_MEMORY_GB, disk=PROBE_DISK_GB),
+                )
+            )
+            deadline = time.monotonic() + SNAPSHOT_BUILD_TIMEOUT_SECONDS
+            state = ""
+            while time.monotonic() < deadline:
+                record = client.snapshot.get(snapshot_name)
+                state = str(record.state).lower()
+                if "active" in state:
+                    break
+                if "error" in state or "fail" in state:
+                    raise RuntimeError(f"snapshot build ended {state}")
+                time.sleep(SNAPSHOT_POLL_SECONDS)
+            print(f"DAYTONA_PROBE account={args.account} image=snapshot build={state}")
+            sandbox = client.create(
+                CreateSandboxFromSnapshotParams(snapshot=snapshot_name), timeout=CREATE_TIMEOUT_SECONDS
+            )
+            created = True
+            print(f"DAYTONA_PROBE account={args.account} image=snapshot create=ok sandbox_id_present={bool(sandbox.id)}")
+            try:
+                client.delete(sandbox, timeout=DELETE_TIMEOUT_SECONDS, wait=True)
+                print(f"DAYTONA_PROBE account={args.account} image=snapshot delete=ok")
+            except Exception as error:  # noqa: BLE001 - message never printed
+                print(f"DAYTONA_PROBE account={args.account} image=snapshot delete=failed kind={_error_kind(error)}")
+            try:
+                client.snapshot.delete(record)
+                print(f"DAYTONA_PROBE account={args.account} image=snapshot snapshot_deleted=ok")
+            except Exception as error:  # noqa: BLE001 - message never printed
+                print(f"DAYTONA_PROBE account={args.account} image=snapshot snapshot_deleted=failed kind={_error_kind(error)}")
+            return 0
         if args.image == "dockerfile":
             image_arg = Image.from_dockerfile(PROBE_DOCKERFILE)
         elif args.image == "registry":
