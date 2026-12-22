@@ -210,3 +210,40 @@ def test_ep_padded_newton_schulz_context_split_stack_avoids_gather(spec):
         assert out.sharding == sharding
         np.testing.assert_array_equal(np.asarray(out), np.asarray(reference))
         assert "all-gather" not in hlo, "the padded stack was gathered whole"
+
+
+@pytest.mark.multidevice
+def test_local_warmup_layers_sharded_with_packed_segments():
+    with use_test_devices(4) as devices:
+        cfg = _tiny_config(
+            num_layers=4, global_every=4, max_seq_len=32, sliding_window=32, capacity_factor=8.0, rope_fused=True
+        )
+        tokens = np.random.default_rng(7).integers(0, cfg.vocab_size, size=(4, 32), dtype=np.int32)
+        segment_ids = np.zeros((4, 32), dtype=np.int32)
+        segment_ids[1, 10:] = 1
+        segment_ids[2, 20:] = 1
+        segment_ids[3, 28:] = -1
+        mask = AttentionMask.causal().with_segment_ids(jnp.asarray(segment_ids))
+
+        def run(config, completed, *, context, expert):
+            with jax.set_mesh(_mesh(devices, context=context, expert=expert)):
+                net = model.Transformer.init(config, key=jax.random.key(9))
+                step = None if completed is None else jnp.asarray(completed)
+                return np.asarray(
+                    eqx.filter_jit(lambda m, ids: m(ids, mask, completed_steps=step)[0])(net, jnp.asarray(tokens))
+                )
+
+        local3 = dataclasses.replace(cfg, local_warmup_steps=256, local_warmup_layers=3)
+        static16 = dataclasses.replace(cfg, sliding_window=16)
+
+        # Match EP4 (context=1, expert=4) and CP2xEP2 (context=2, expert=2) against static references.
+        for context, expert in [(1, 4), (2, 2)]:
+            before = run(local3, 255, context=context, expert=expert)
+            after = run(local3, 256, context=context, expert=expert)
+            eval_out = run(local3, None, context=context, expert=expert)
+            ref16 = run(static16, 255, context=context, expert=expert)
+            ref32 = run(cfg, 256, context=context, expert=expert)
+            np.testing.assert_allclose(before, ref16, rtol=1e-5, atol=1e-5)
+            np.testing.assert_allclose(after, ref32, rtol=1e-5, atol=1e-5)
+            np.testing.assert_allclose(eval_out, ref32, rtol=1e-5, atol=1e-5)
+            assert np.max(np.abs(before - after)) > 1e-4

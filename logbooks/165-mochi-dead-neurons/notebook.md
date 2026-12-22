@@ -948,3 +948,28 @@ bash logbooks/165-mochi-dead-neurons/comparison/full_prefix.sh full-paths-393491
 ~~~
 
 For each path, the streamed evaluator branches from the longest muted prefix and starts a fresh three-layer window from the intact state at each eligible layer. Window 0–2 reuses prefix 3. The full run requires 280 distinct masks including intact. A six-layer synthetic BF16 CPU check found exact agreement on eight sequences across all 28 masks between the streaming evaluator, the inline proxy scorer and separate full forward passes.
+
+### 2026-12-21. Stronger temporary local attention, whole-block supervision and redistribution
+
+Can changing early training increase reliance on the routed path after the intervention ends? Does allocating fewer experts to the first eight layers improve quality at fixed parameter count? The primary measure is intact held-out loss at step 5,120. Pair five seeds by hardware with the fresh GB200 path baselines for seeds 0–2 and H100 base for seeds 3–4. Report individual differences, web and code, and whether the direction holds across seeds. An earlier +0.01 crossing or fewer small neurons alone would be insufficient. The earlier H100 controls include routed curves and selected shared and joint windows. Use the fresh five GB200 controls for the complete descriptive path profiles. All runs use 24 layers, d512, a 256-wide latent, top eight, two shared experts, 4,096 tokens × eight examples, uncapped routing, MuonH and identical replay seeds. The jobs retain evaluation summaries only.
+
+Two variants separate depth and duration. Compare each with the previous layer-0 window of 16 for 256 updates and the unchanged baseline. `local3` extends this to layers 0–2. `local1k` extends the layer-0 intervention to 1,024 updates. Global layers retain full causal attention. Evaluation always uses the standard 2,048 local window, including the step-512 probe in the longer arm.
+
+~~~bash
+for variant in local3 local1k llal shift128; do
+  case "$variant" in
+    local3) port=39510 ;;
+    local1k) port=39520 ;;
+    llal) port=39530 ;;
+    shift128) port=39540 ;;
+  esac
+  for seed in 0 1 2; do
+    bash logbooks/165-mochi-dead-neurons/fast.sh "mdu-$variant-s$seed-1221" "$seed" 4096 1 host 3 "$variant" 5120 "$((port+seed))" --submit pooled
+  done
+  for seed in 3 4; do
+    bash logbooks/165-mochi-dead-neurons/fast_h100.sh "mdh-$variant-s$seed-1221" "$seed" "$variant" 5120 "$((port+seed))" 4 --submit
+  done
+done
+~~~
+
+Run only the reviewed variants at each pin, in waves of at most seven concurrent GB200 jobs, including those in the queue. The first pin implements the two local variants.

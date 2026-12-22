@@ -109,7 +109,10 @@ def build(
             num_expert_waves=waves,
             half_bias_layers=3 if variant == "bias" else 0,
             shallow_loss_steps=256 if variant == "aux" else 0,
-            local_warmup_steps=256 if variant in ("local16", "both", "adamh16") else 0,
+            local_warmup_steps=(
+                1024 if variant == "local1k" else (256 if variant in ("local16", "local3", "both", "adamh16") else 0)
+            ),
+            local_warmup_layers=3 if variant == "local3" else 1,
             unit_gain_layers=3 if variant in ("gain", "both") else 0,
         )
         if variant in ("noshare", "sharedonly", "realloc", "dense", "densemid", "denseearly"):
@@ -235,6 +238,8 @@ def build(
             "per",
             "capacity",
             "local16",
+            "local3",
+            "local1k",
             "gain",
             "both",
             "muon",

@@ -345,6 +345,7 @@ class GrugModelConfig:
     max_seq_len: int = 8192
     sliding_window: int = 2048
     local_warmup_steps: int = 0
+    local_warmup_layers: int = dataclasses.field(default=1, metadata={"fingerprint_omit_value": 1})
     unit_gain_layers: int = 0
     neuron_treatment: NeuronTreatment | None = None
     half_bias_layers: int = 0
@@ -421,6 +422,10 @@ class GrugModelConfig:
                 raise ValueError("num_kv_heads must equal the stored maximum of local/global KV heads")
         if self.global_every <= 0:
             raise ValueError("global_every must be positive")
+        if self.local_warmup_steps < 0:
+            raise ValueError("local_warmup_steps must be non-negative")
+        if self.local_warmup_layers <= 0:
+            raise ValueError("local_warmup_layers must be positive")
         if self.log_scaling_n_floor is not None and self.log_scaling_n_floor <= 0:
             raise ValueError("log_scaling_n_floor must be positive")
         log_scaling_fields = (self.log_scaling_n_floor, self.log_scaling_alpha, self.log_scaling_power)
@@ -1628,7 +1633,7 @@ class Transformer(eqx.Module):
             use_long = jnp.asarray(layer_use_long_mask, dtype=jnp.bool_)
             lower_bounds = jnp.where(use_long, long_lower_bounds, short_lower_bounds)
             if warm_bounds is not None:
-                lower_bounds = jnp.where(index == 0, warm_bounds, lower_bounds)
+                lower_bounds = jnp.where((index < cfg.local_warmup_layers) & ~use_long, warm_bounds, lower_bounds)
             layer_mask = long_mask.with_fa4_bounds(lower_bounds, valid)
             return eqx.filter_checkpoint(layer, policy=remat_policy)(
                 carry_hidden,

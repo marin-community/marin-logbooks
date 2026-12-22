@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from jax.sharding import AxisType, Mesh, set_mesh
 from levanter.grug.attention import AttentionMask
+from marin.execution.fingerprint import canonical_json
 
 from experiments.grug.moe_hero_ep import model
 
@@ -220,3 +221,88 @@ def test_proxy_restores_first_window_after_update_256():
         np.testing.assert_allclose(before, forward(dataclasses.replace(cfg, sliding_window=16), 255), atol=1e-6)
         np.testing.assert_allclose(after, forward(cfg, 256), atol=1e-6)
         assert np.max(np.abs(np.asarray(before - after))) > 1e-4
+
+
+def test_local_warmup_layers_restricts_first_three_layers_and_preserves_globals_and_later_locals():
+    tokens = jax.random.randint(jax.random.key(65), (2, 32), 0, 128)
+    with set_mesh(_explicit_mesh(1, 1, 1, 1, 1)):
+
+        def forward(config, completed):
+            net = model.Transformer.init(config, key=jax.random.key(66))
+            step = None if completed is None else jnp.asarray(completed)
+            return np.asarray(eqx.filter_jit(net)(tokens, completed_steps=step)[0])
+
+        # With 4 layers and global_every=4, layers 0..2 are all local and layer 3 is global.
+        cfg4 = dataclasses.replace(
+            _log_scaling_config(), num_layers=4, global_every=4, max_seq_len=32, sliding_window=32
+        )
+        local3 = dataclasses.replace(cfg4, local_warmup_steps=256, local_warmup_layers=3)
+        local16 = dataclasses.replace(cfg4, local_warmup_steps=256, local_warmup_layers=1)
+        all_short16 = forward(dataclasses.replace(cfg4, sliding_window=16), 255)
+        all_window32 = forward(cfg4, 256)
+
+        before = forward(local3, 255)
+        after = forward(local3, 256)
+        eval_out = forward(local3, None)
+        np.testing.assert_allclose(before, all_short16, atol=1e-6)
+        np.testing.assert_allclose(after, all_window32, atol=1e-6)
+        np.testing.assert_allclose(eval_out, all_window32, atol=1e-6)
+        assert np.max(np.abs(before - forward(local16, 255))) > 1e-4
+
+        # With 6 layers and global_every=4, layer 4 is a local layer outside the first 3 layers
+        # and must keep the full 32-token window during warmup.
+        cfg6 = dataclasses.replace(cfg4, num_layers=6)
+        local3_6l = forward(dataclasses.replace(cfg6, local_warmup_steps=256, local_warmup_layers=3), 255)
+        assert np.max(np.abs(local3_6l - forward(dataclasses.replace(cfg6, sliding_window=16), 255))) > 1e-4
+        assert np.max(np.abs(local3_6l - forward(dataclasses.replace(cfg6, local_warmup_steps=256), 255))) > 1e-4
+
+        # When local_warmup_layers spans a global layer (layer 1 with global_every=2), global layers
+        # stay full-causal so the output matches static sliding_window=16 (which only narrows locals).
+        cfg_g2 = dataclasses.replace(cfg4, global_every=2)
+        warm_g2 = forward(dataclasses.replace(cfg_g2, local_warmup_steps=256, local_warmup_layers=3), 255)
+        np.testing.assert_allclose(warm_g2, forward(dataclasses.replace(cfg_g2, sliding_window=16), 255), atol=1e-6)
+
+
+def test_local_warmup_1k_schedule_and_eval_path():
+    cfg = dataclasses.replace(_log_scaling_config(), num_layers=2, global_every=4, max_seq_len=32, sliding_window=32)
+    tokens = jax.random.randint(jax.random.key(67), (2, 32), 0, cfg.vocab_size)
+    with set_mesh(_explicit_mesh(1, 1, 1, 1, 1)):
+
+        def forward(config, completed):
+            net = model.Transformer.init(config, key=jax.random.key(68))
+            step = None if completed is None else jnp.asarray(completed)
+            return np.asarray(eqx.filter_jit(net)(tokens, completed_steps=step)[0])
+
+        local1k = dataclasses.replace(cfg, local_warmup_steps=1024)
+        short16 = forward(dataclasses.replace(cfg, sliding_window=16), 1023)
+        full32 = forward(cfg, 1024)
+
+        np.testing.assert_allclose(forward(local1k, 256), short16, atol=1e-6)
+        np.testing.assert_allclose(forward(local1k, 1023), short16, atol=1e-6)
+        np.testing.assert_allclose(forward(local1k, 1024), full32, atol=1e-6)
+        # Evaluation omits completed_steps and therefore always uses the post-warmup sliding window.
+        np.testing.assert_allclose(forward(local1k, None), full32, atol=1e-6)
+        assert np.max(np.abs(short16 - full32)) > 1e-4
+
+        net_1k = model.Transformer.init(local1k, key=jax.random.key(68))
+        net_base = model.Transformer.init(cfg, key=jax.random.key(68))
+        eval_loss_1k = np.asarray(
+            eqx.filter_jit(lambda m: m.next_token_loss(tokens, loss_weight=None, reduction="none"))(net_1k)
+        )
+        eval_loss_base = np.asarray(
+            eqx.filter_jit(lambda m: m.next_token_loss(tokens, loss_weight=None, reduction="none"))(net_base)
+        )
+        np.testing.assert_allclose(eval_loss_1k, eval_loss_base, atol=1e-6)
+
+
+def test_local_warmup_layers_default_is_omitted_from_fingerprint():
+    base = _tiny_config()
+    local16 = dataclasses.replace(base, local_warmup_steps=256)
+    local3 = dataclasses.replace(base, local_warmup_steps=256, local_warmup_layers=3)
+    local1k = dataclasses.replace(base, local_warmup_steps=1024)
+
+    assert "local_warmup_layers" not in canonical_json(base)
+    assert "local_warmup_layers" not in canonical_json(local16)
+    assert "local_warmup_layers" in canonical_json(local3)
+    assert canonical_json(local3) != canonical_json(local16)
+    assert canonical_json(local1k) != canonical_json(local16)
