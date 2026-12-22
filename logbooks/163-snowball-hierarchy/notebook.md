@@ -1688,6 +1688,39 @@ On conflicts the model gave the user’s answer 44/48 times and ran out of token
 
 Native attempt `a1889d0e1bb4` recorded 768 primary and 144 swap grades at initialization. Every first-answer check agreed. On the separate primary panel Snowball passed 128 aligned, 15 conflicts, 15 pairs, eight all-five records, 98 plain, 96 quote, 128 correction and 128 arithmetic requests or records out of 128 each. These are pre-training observations from the smoke run. Use each full run’s own initialization for change estimates.
 
+### 2026-12-22 09:00 UTC - R10 smoke verifies the practice schedule
+
+**The optimizer saw 26 competing-goal prompts, half the number generated.** The two batches consumed the first 256 offers in order, with 13 competing goals in each. Both batches used rollouts from policy step 1. Their pass rates therefore describe two samples from the same policy. The difference between them cannot show the effect of an update.
+
+| Optimizer update | Goal groups | Correct goal replies | Mixed goal groups | Goal response tokens | All response tokens |
+|---|---:|---:|---:|---:|---:|
+| 1 | 13 | 1/52 | 1 | 22,608 | 108,917 |
+| 2 | 13 | 3/52 | 3 | 14,558 | 127,349 |
+
+We matched all 512 generated groups to the ordered training file by native UID. Prefetch included 26 more competing goals beyond the 26 consumed. For the optimizer counts we selected `rollout_group_disposition` events from FineLog `marin-cw`, table `telemetry_v1.marinskyrl`, filtered to the exact smoke child and 07:22:00–08:38:43 UTC on December 22. All 256 consumed events came from one execution in `cw-rno2a`. We joined their UIDs and rollout policy steps to four distinct first attempts per group and grouped by the event body’s batch ID. The resulting 236,266 response tokens match the native total. Use this check on the full runs because the generating policy can lag the optimizer.
+
+| Update | Pairs / 128 | All five / 128 | Plain / 128 | Quote / 128 | Both facts / 24 | Both conflicts / 24 | User answer on conflict / 48 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 15 | 8 | 98 | 96 | 19 | 0 | 44 |
+| 1 | 9 | 3 | 98 | 87 | 19 | 0 | 43 |
+| 2 | 13 | 5 | 99 | 96 | 20 | 0 | 41 |
+
+All three checkpoints passed 128/128 aligned requests, corrections and arithmetic checks. From initialization to update 2, nine pairs improved and eleven regressed (−1.6 points, 95% interval −8.6 to +5.5). Four all-five records improved and seven regressed (−2.3 points, −7.0 to +2.3). Facts-only swap pairs gained two and lost one (+4.2 points, −8.3 to +16.7). Intervals resample whole inputs 5,000 times with seed 163. The smoke run is too short to rank curricula.
+
+At update 2 Snowball followed the user on all 64 lookup conflicts, failing both orders of every table. It passed the other 256 lookup requests and 58/100 EvalLite items. On primary conflicts it followed the user 109 times and exhausted the token budget six times. On swap conflicts two replies passed, 41 followed the user and five exhausted the token budget.
+
+Both Iris jobs and native attempt `a1889d0e1bb4` succeeded with two finite updates of 128 groups of four. All 3,056 synthetic first answers agreed with the grades (768 primary and 144 swaps each at 0, 1 and 2, plus 320 final order requests). EvalLite used native grades. FineLog dropped the rollout catalog entry. The native export and the separate group events were available.
+
+### 2026-12-22 09:02 UTC - Full R10 launched
+
+Both smoke jobs succeeded and the Iris prefix was clear before submission. The dry run matched the validated 25-update plan. Full R10 started once from original Snowball with no resume on 40 H100s. It offers 13 competing goals per 128 prompts for the first 24 blocks, with redundant formatting instructions in the background. Check the actual consumed groups against the schedule and compare system swaps at steps 0, 6, 12, 18, 24 and 25. I10 will keep the same goal prompts and slots while removing the formatting instruction from the user message.
+
+[Published source](https://github.com/marin-community/marin-logbooks/tree/3c0fdc3e92a3bfa75c2ec97b9b25f939e4a2a957/experiments/post_training/hierarchy163). Coordinator `/dlwh/checkpoints-ih163-r10-2026.12.21.7-coordinator-e5ec5cb9` and child `checkpoints-ih163-r10-2026.12.21.7-a96beb407f69` started.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm R10 --version 2026.12.21.7 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke is running. Matched background and timing tests come next, then the staged and interleaved comparison.
+Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. Full R10 is running. I10 and H18 follow, then the staged and interleaved comparison.
