@@ -220,3 +220,56 @@ status: active
   `runner=shard` only; the two special runners go to the agentic-runner's special
   manifest. No rerun is needed unless the Atlas catalog gains receipts for the
   eight mapped sources without one.
+### 2026-12-22 23:55 UTC - Atlas license relink by upstream repo id
+
+- **Question.** The first pass mapped only nine pool sources to Atlas ids from a
+  hand-written table, and only one of them had a license receipt. Does matching
+  by upstream repo id against the live Atlas raise that count, and can the
+  license verdict and lineage be copied for the rest?
+- **Inputs and method.** The live Atlas payload
+  (`https://atlas.oa.dev/api/sources`, 389 rows, snapshot
+  `assembly-atlas-2026.11.29-d9b58e3e0d61`) and the published catalog
+  (`s3://marin-us-east-02a/marin/rl-data/catalog/production`, 222 admitted
+  declarations) are read in one in-region job on `cw-rno2a`
+  (`/benfeuer/seedtasks-atlas-relink-20261222-r8`, revision `c0d710972`). Each
+  pool source is matched by upstream repo id: the exact owner/name, the upstream
+  subset or revision when one repo publishes several declarations, the
+  declaration name when it drops the owner, the upstream subset for hub repos
+  such as TaskTrove, or an explicit release mapping with its evidence.
+  `repro/atlas_relink.py` rewrites only the license columns of
+  `sources_license.parquet`, `assignments.parquet`, `shards.parquet`, the shard
+  manifest and the README; shard composition is untouched.
+- **Result.** Nine sources map to an Atlas id: OpenSWE-OSS
+  (`TaskTrove:GAIR__OpenSWE__openswe_oss`, drifted), SWE-rebench v2.1
+  (`SWE-rebench:ibragim-bad/SWE-rebench-V2.1@sealed-20261124`), Calibforge
+  (`TaskTrove:smartie-calibforge-rebuilt-v1`), the four TaskTrove subsets
+  (toolscale-v4, instruction-following citation-v2 and freeform-v2, arc-agi
+  python-inductive-v2), FACET Terminal (`FACET-Terminal:.../FACET-Terminal-Tasks-6k`,
+  drifted) and ProofNet-Verified (`marcusm117:ProofNet-Verified`). Two more take
+  a repo-level receipt without an id: math_tir, from the 56 Nemotron Ultra blend
+  declarations that all carry `cc-by-4.0, cc-by-sa-4.0`, and Nemotron Cascade
+  IF-RL, from the two Cascade declarations that both carry `odc-by`. Goedel v3
+  stays ambiguous: Atlas splits `PrincetonPLI/Goedel-Prover-V3-train` into
+  `iter1` and `iter2`, and the pool's opaque `t-<hash>` ids do not say which
+  iteration each row came from. Five sources now carry an Atlas license: one
+  direct receipt (Calibforge), two from a collapsed declaration's canonical
+  parent (TaskTrove citation and freeform), and two repo-level receipts.
+  Fifty-six sources have no entry in the live Atlas payload at all, including
+  CLI-Gym, BIRD six-gym, ADME, UltraCyber, WebUniverse and MEDEC.
+- **Verification.** The rewrite is checked against a backup: shard ids,
+  `n_tasks` and `task_keys_sha256` digests are unchanged
+  (`dda78a26ce6db0c1`), and the `(pool_task_key, teacher, shard_id)` digest over
+  all 5,952,568 assignment rows is unchanged (`2f359c1182b397e9`). Per-source
+  methods, basis, candidate lists and collapsed parent ids are in
+  `sources_license.parquet`, `license_by_source.json` and
+  `atlas/pool_source_matches.json`.
+- **Limitation.** The public Atlas endpoint reports 68 pending, 78 excluded and
+  20 deprecated rows but does not expose them; the catalog root holds only
+  admitted declarations. A source absent from both therefore cannot be checked,
+  and the six sources that keep the pool LICENSE do so because Atlas records no
+  receipt for them, not because a resolver disagreed.
+- **Decision and next action.** The license columns are final for this program.
+  If the coordinator can read the pending or excluded Atlas rows, the 56 absent
+  sources and the Goedel split are the first candidates to recheck;
+  `atlas_relink.py --mode apply` re-runs the join and rewrites only these
+  columns.
