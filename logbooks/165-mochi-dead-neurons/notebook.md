@@ -980,3 +980,23 @@ The second pin implements all four variants. The two additional changes are sepa
 * `shift128` physically allocates 128 experts to layers 0–7 and 512 to layers 8–23 in two stacks. This preserves 9,216 slots, all router parameters by count, and eight routed selections per token. Each early expert now receives three times the assignments in expectation under balanced routing, each later one receives three quarters. The stack split can affect throughput. Normalize low-norm counts by 32,768 neurons per early layer and 131,072 per later layer. Earlier `realloc` suppressed routed computation in the first three layers with a uniform 440-expert allocation and is a different comparison.
 
 CPU checks cover the attention schedule, post-block loss and gradient paths, the parameter and FLOP budgets, grouped bias updates, MuonH normalization and masks crossing the boundary between layers 7 and 8. Test the first allocation seed in training before expanding to the other seeds.
+
+### 2026-12-21. The proxy captures weak routed outputs but misses the joint ablation
+
+[Prefix plots](prefix-loss.html) and [isolated plots](isolated-loss.html) include three paths. Open the HTML locally, select Full Mochi or the MoE proxy MLP paths, then toggle the lines. The Paths CSV includes all three interventions and paired document uncertainty. Source pin `7e3465fde65`. All five training replays and the full checkpoint evaluation succeeded in 8.82 allocated GB200-hours including setup. The replay jobs ran for 23–25 minutes apiece. No assignment drops were recorded.
+
+Held-out loss increase in nats/token for the first three layers, with attention and residuals intact. Half-widths are 1.96 paired document SE, averaging seeds within each document. These intervals exclude training variability.
+
+| Model | Excerpts | Mute routed | Mute shared | Mute both |
+|---|---:|---:|---:|---:|
+| Full Mochi base 393491 | 64 | +0.00136 ± 0.00138 | +0.01935 ± 0.00620 | +1.44220 ± 0.13607 |
+| Five fresh GB200 replays, step 5120 | 128 | +0.00080 ± 0.00025 | +0.02778 ± 0.00168 | +0.02978 ± 0.00186 |
+| Same replays on matched subset | 64 | +0.00088 | +0.02822 | +0.03032 |
+
+On full Mochi all 64 excerpts incur a joint penalty. Muting routed outputs when shared outputs are already absent costs an additional 1.423 nats/token. With shared outputs present it costs only 0.00136. The corresponding contrast in the proxy is 0.00201 versus 0.00080. The full-model interaction could reflect downstream failure on unusual hidden states. A small routed-only penalty provides weak evidence about what the routed path can do when other paths change.
+
+Full Mochi is strikingly nonmonotonic. Muting the shared path in layer 0 alone costs 1.17467. Extending that mask to layer 1 reduces the cost to 0.01971. Joint penalties at N = 1, 2 and 3 are 6.52071, 2.87759 and 1.44220. Test layer 1 in isolation and inspect residual outliers before interpreting this as compensation. The streamed and independent forward passes agreed on a small synthetic CPU model. The full sweeps use BF16, with a maximum absolute difference of 0.00066 in mean loss across the 49 overlapping intact and routed points against the prior pass. Both passes first cross +0.01 at six.
+
+In the replays, the mean routed penalty at N = 8 is 0.009986, barely under the 0.01 cutoff. Individual first crossings are 9, 9, 8, 6 and 9. The earlier grid had 8, 8, 9, 8 and 8. Treat a one-layer movement cautiously. The isolated windows are more consistent. All five replays rely more on shared outputs in layers 0–2 and more on routed outputs for every three-layer window starting from 6 through 19. At layers 9–11, the final routed and shared penalties are 0.02871 and 0.01022. The same ordering is visible by step 1,536 (0.02023 and 0.00426). This is a depth comparison within a checkpoint. It does not show the same layers switching roles during training.
+
+The stronger interventions use `e9a049618ee` for the first local seeds (0, 3, 4) and `fda373f5831` for the remaining seeds and both other families. Thirteen focused tests passed on the integrated source. The initial combined test invocation forced four CPU devices on two one-device attention fixtures. Running the tests with their declared device scopes resolved that harness error.
