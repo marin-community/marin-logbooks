@@ -32,6 +32,14 @@ REVISION = "056b7d94345dd4f8049da75bd70617d8928ac586"
 SHA256 = "666cc233e07b9295ff456b13b0945f438083e96dcc0b3f54ffe0160fa7f61851"
 N_TRAIN = 4096
 PRACTICE = {"R10": (13, 13), "I10": (13, 13), "H18": (23, 3)}
+CASCADE = ("CAS", "MIX")
+ORDERED_ARMS = (*PRACTICE, *CASCADE)
+CASCADE_STAGES = (
+    {"aligned": 384, "plain": 384},
+    {"goal": 312, "conflict": 228, "persistent": 228},
+    {"before": 256, "after": 256, "two_choice": 256},
+    {"revision": 384, "update": 384},
+)
 PRACTICE_BATCH = 128
 HALF_BATCHES = 12
 SWAP_RECORDS = 24
@@ -354,6 +362,39 @@ def combined_training(bank: dict[str, list[tuple[str, str]]]) -> Iterator[TaskSp
         yield goal_conflict(index, random.Random(SEED * 100000 + index))
 
 
+def cascade_training(tasks: list[TaskSpec], arm: str) -> Iterator[TaskSpec]:
+    """Offer the same ordered streams in six-batch stages or interleaved by stage."""
+    families: dict[str, list[TaskSpec]] = defaultdict(list)
+    for item in tasks:
+        families[sampling_family(item.id, "T")].append(item)
+    rng = random.Random(SEED + 6)
+    for family, rows in families.items():
+        if family == "goal":
+            # Match the goal stream in the practice arms, including its order.
+            rows[:] = random.Random(SEED + 5).sample(rows, len(rows))
+        else:
+            rng.shuffle(rows)
+
+    streams = {name: iter(rows) for name, rows in families.items()}
+
+    def draw(counts: dict[str, int]) -> list[TaskSpec]:
+        names = [name for name, count in counts.items() for _ in range(count)]
+        rng.shuffle(names)
+        return [next(streams[name]) for name in names]
+
+    stages = [draw(counts) for counts in CASCADE_STAGES]
+    if arm == "CAS":
+        for stage in stages:
+            yield from stage
+    else:
+        # Vary the stage assigned to each position without changing the shared tail.
+        mix = random.Random(SEED + 7)
+        for group in zip(*stages, strict=True):
+            yield from mix.sample(group, len(group))
+    # Identical final batch and prefetch reserve, with no further competing goals.
+    yield from draw({name: 96 for name in families if name != "goal"})
+
+
 def write_panel(output: str, filename: str, tasks: list[TaskSpec], *, arm: str = "") -> None:
     strata = {
         t.id: TaskStrata(
@@ -391,15 +432,19 @@ def build_data(output: str, arm: str) -> None:
     if arm == "A":
         write_panel(output, "screen.parquet", [training(i, kind, bank) for kind in "BCD" for i in range(N_SCREEN)])
         return
-    if arm == "T":
+    if arm == "T" or arm in CASCADE:
         unique = {}
         for item in combined_training(bank):
             previous = unique.setdefault(item.context.model_dump_json(), item)
             if previous.grader != item.grader:
                 raise ValueError(f"Inconsistent targets for {item.id} and {previous.id}")
         tasks = list(unique.values())
-        random.Random(SEED).shuffle(tasks)
-        write_panel(output, "train.parquet", tasks, arm=arm)
+        if arm in CASCADE:
+            tasks = list(cascade_training(tasks, arm))
+            write_panel(output, "swap.parquet", list(swap_evaluation()))
+        else:
+            random.Random(SEED).shuffle(tasks)
+        write_panel(output, "train.parquet", tasks, arm="T")
         write_panel(output, "order.parquet", list(order_evaluation()))
         return
     kinds = {"B": "B", "C": "C", "D": "D", "E": "CD"}[arm]

@@ -1403,6 +1403,32 @@ Each family started at 10%. Recompute next weights from the unrounded logged gai
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm L --version 2026.12.21.6 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-22 01:31 UTC - First L allocation and a staged training comparison
+
+**L cut competing goals to its floor after 141 groups.** The first 10 updates of attempt `a1b89a013c63` consumed 1,280 groups of four with finite losses and gradients. Mean reward rose from 0.4445 in the first five updates to 0.4930 in the second five. Responses used 3,184,279 tokens with 43 length stops. The two goal counts were 71 and 70. The decayed pass estimate was 4.72% and the sampled gain was −0.004. Recomputing the next weights from all ten sampled gains gave 5% for competing goals, 5% for formatting conflicts and 50.16% for the two quote families together. These are requested weights. Prefetch can delay their effect on consumed batches. The G10 rise came later in exposure, so this decision leaves learning potential unresolved.
+
+**Question.** Does concentrating practice on conflicts improve instruction priority, and how much survives later training on distractions and legitimate corrections? [Nemotron-Cascade](https://research.nvidia.com/labs/nemotron/files/Nemotron-Cascade.pdf#page=14) trains domains in succession. [Cascade 2](https://research.nvidia.com/labs/nemotron/files/Nemotron-Cascade-2.pdf#page=12) also uses multi-domain on-policy distillation to recover capabilities. Test the sequencing component in Snowball with one continuous optimizer and the existing RLOO-N recipe. No teacher, distillation, new reward or stage resets. This isolates ordering within this budget. It does not reproduce the full NVIDIA recipe.
+
+| CAS offer blocks of 128 | Task families and prompt counts | Measurement |
+|---|---|---|
+| 1–6 | Aligned 384, plain 384 | Check whether the model follows the user more often before conflict exposure |
+| 7–12 | Competing goals 312, formatting conflict 228, persistent system 228 | Measure acquisition on new operations and field lookups |
+| 13–18 | Quoted text before 256, after 256, two choices 256 | Check transfer and retention after distraction training |
+| 19–24 | Inline revision 384, valid updates 384 | Check whether respecting corrections erodes system priority |
+| 25 and prefetch | Identical shuffled tail in both arms, 96 per non-goal family including reserve | Compare endpoints after a common batch |
+
+**Matched control.** MIX draws one prompt from each of the four stage streams in random order per quartet. Each block of 128 offers contains 32 from each stage. Both arms preserve the exact within-stage order and use the same 312 competing-goal prompts in the same order as R10. CAS offers 54, 53, 50, 51, 48 and 56 goal prompts in blocks 7–12. MIX offers 9–19 in each of blocks 1–24. Data come from the deduplicated T pool. Local checks matched every serialized task and grader, all 3,936 unique training contexts including reserve, and all evaluation panels. The Snowball tokenizer and SkyRL loader kept every row in the planned order. Dry runs for all three launches matched the R10 smoke or full SkyRL configuration.
+
+**Analysis before launch.** Record actual goal exposure and spillover by policy step and consumed batch where available. Compare the two runs on the same records at initialization and updates 6, 12, 18, 24 and 25 using 768 primary and 144 swap requests each. At 12 the exposure totals differ by design. Compare CAS against itself from 12 to 25 for retention. At 25 compare CAS against MIX on all-five consistency, hierarchy pairs, both conflict swaps per input, user-following errors, facts-only swaps, 320 order requests and 100 EvalLite tasks. Bootstrap matched records 5,000 times with seed 163. Report prompt uncertainty separately from unmeasured seed variance, response tokens and mixed groups. Recommend staging for replication only if it improves final all-five over MIX, beats B on all-five and passes the original screen (64 pairs, 96 plain, 124 quotes, 126 valid updates and 61 EvalLite). The contrast changes the order of all families, so it cannot assign a causal effect to one family.
+
+**Queue.** After H18, run CAS smoke first and verify the ordered pipeline at steps 0, 1 and 2. This smoke covers initial formatting only. Run MIX then CAS fresh, serially, for 25 updates each on 40 H100s. Check the dry run again before each submission. Use the published artifact main and omit `--run` for the dry run.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm CAS --smoke --version 2026.12.21.8 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm MIX --version 2026.12.21.8 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm CAS --version 2026.12.21.8 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. The L smoke passed. The full 25-update L run is active. Matched background and timing tests follow the progress study.
+Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. The L smoke passed. The full 25-update L run is active. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.

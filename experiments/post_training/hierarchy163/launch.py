@@ -14,7 +14,7 @@ from marin.rl.skyrl import ArtifactDataSource, ArtifactHfModel, SkyRLGenerationP
 from skyrlrecipe import RecipePatch, SkyRLRecipe, sections
 
 from experiments.models import ModelConfig, download_model
-from experiments.post_training.hierarchy163.data import N_CASES, PRACTICE, SWEEP, build_data
+from experiments.post_training.hierarchy163.data import N_CASES, ORDERED_ARMS, SWEEP, build_data
 from experiments.post_training.rl_compose import _training_config, run_step, selection_artifact
 from experiments.post_training.rl_presets import NO_DRAFT, Generation, Preset
 from experiments.post_training.snowball_rl import EVALUATIONS, SNOWBALL
@@ -71,7 +71,7 @@ def qwen_evaluation() -> Preset:
 
 
 @click.command()
-@click.option("--arm", required=True, type=click.Choice([*"ABCDEFQTU", *SWEEP, *PRACTICE, *PROGRESS_SAMPLERS]))
+@click.option("--arm", required=True, type=click.Choice([*"ABCDEFQTU", *SWEEP, *ORDERED_ARMS, *PROGRESS_SAMPLERS]))
 @click.option("--smoke", is_flag=True)
 @rl_build_options
 def main(arm: str, smoke: bool) -> ArtifactStep:
@@ -98,11 +98,11 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
     profiles = {reference.name: reference.profile.replace(schedule=workload.additional_schedule)}
     panel = selection_artifact(preset.held_out_tasks)
     additional = [(reference.name, (ArtifactDataSource(panel, relative_path=f"{reference.file}.parquet"),))]
-    if arm in PRACTICE:
+    if arm in ORDERED_ARMS:
         primary = replace(primary, every=1 if smoke else 6, at_start=True)
         profiles["swap"] = primary.profile.replace(schedule="every_evaluation")
         additional.append(("swap", (ArtifactDataSource(data, relative_path="swap.parquet"),)))
-    if data_arm in ("F", "T") or data_arm in SWEEP or arm in PRACTICE:
+    if data_arm in ("F", "T") or data_arm in SWEEP or arm in ORDERED_ARMS:
         profiles["order"] = primary.profile.replace(schedule=workload.additional_schedule)
         additional.append(("order", (ArtifactDataSource(data, relative_path="order.parquet"),)))
     if arm == "A":
@@ -110,7 +110,7 @@ def main(arm: str, smoke: bool) -> ArtifactStep:
         profiles["screen"] = screen.profile.replace(schedule=workload.additional_schedule)
         additional.append(("screen", (ArtifactDataSource(data, relative_path="screen.parquet"),)))
     config = _training_config(preset, (), preset.model, NO_DRAFT)
-    if arm in PRACTICE:
+    if arm in ORDERED_ARMS:
         config = config.merge(RecipePatch(data=sections.Data(shuffle=False)))
     elif arm in PROGRESS_SAMPLERS:
         sampling = sections.Sampling(
