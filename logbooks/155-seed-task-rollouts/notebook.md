@@ -49,9 +49,8 @@ status: active
   and to the private dataset
   `open-athena/seed-tasks-frontier-rollouts-20261217` @
   `eb53685e31c0d690e3b579b0b4d2c942f61e5288`.
-- **Limitations:** seven fuzzed benchmark families and five free-form families
-  use a rubric judge rather than a reference answer; their scores are weaker
-  evidence. The environment proof is per source, and several sources needed a
+- **Limitations:** five of the seven fuzzed families use a reference-free rubric
+  judge rather than a stored answer; their scores are weaker evidence. The environment proof is per source, and several sources needed a
   source-specific repair that is recorded in the row.
 
 ## Entries
@@ -65,8 +64,9 @@ status: active
   followed by `fuzz_evals.py` and `merge_validate.py`.
 - **Result.** 68/68 requested sources resolved. v1 merged to 247,448 rows from
   67 sources: 105,935 agentic rows (`pi`/`opencode` about 50/50) and 141,513
-  non-agentic rows. The seven eval families were fuzzed to 1,622 rows with zero
-  original items and zero decontamination hits.
+  non-agentic rows. The seven eval families were fuzzed to 1,622 rows from 2,372
+  generated candidates, with 85 candidates dropped by decontamination and no
+  original item included.
 - **Interpretation.** Resolving names to pinned releases was most of the work;
   four releases were private and WebUniverse-Env was gated.
 - **Decision and next action.** The schema is settled; next is an environment
@@ -165,7 +165,6 @@ status: active
   pieces can be promoted separately if the rollout program keeps using them.
 - **Reproduction instructions.** `logbooks/155-seed-task-rollouts/README.md`
   lists the ordered stages, commands, job names, pins, and output prefixes.
-- **Remaining uncertainty.** The 7 fuzzed families and 5 free-form families
-  depend on a rubric judge; two fuzzed families needed solve-and-agree reference
-  keys; the local backend proof is not the production path; and the manifest and
+- **Remaining uncertainty.** Five of the 7 fuzzed families depend on a rubric
+  judge; two needed solve-and-agree reference keys; the local backend proof is not the production path; and the manifest and
   board disagree on Open-DeepResearch's state.
