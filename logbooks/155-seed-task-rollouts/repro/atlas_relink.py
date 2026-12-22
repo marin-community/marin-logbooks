@@ -71,7 +71,11 @@ ASSIGNMENT_LICENSE_COLUMNS = {
     "atlas_match_method": "atlas_match_method",
     "task_license": "task_license",
 }
-MANIFEST_LICENSE_FIELDS = ("atlas_source_id", "task_license", "license_lineage")
+MANIFEST_LICENSE_FIELDS = {
+    "atlas_source_id": "atlas_source_id",
+    "task_license": "task_license",
+    "license_lineage": "license_lineage_json",
+}
 
 
 def read_manifest(path: str) -> list[dict[str, str]]:
@@ -439,8 +443,8 @@ def apply(args: argparse.Namespace) -> None:
         patched_rows = 0
         for row in manifest_json["shard_rows"]:
             record = by_source[row["source"]]
-            for field in MANIFEST_LICENSE_FIELDS:
-                row[field] = record[field]
+            for field, source_field in MANIFEST_LICENSE_FIELDS.items():
+                row[field] = record[source_field]
             patched_rows += 1
         if patched_rows != new_shards.num_rows:
             raise ValueError("Shard manifest row count differs from shards.parquet")
