@@ -58,7 +58,7 @@ footer p{margin-top:10px;max-width:110ch}
 <div class="kicker"><span>Marin / Logbook 165</span><span>21 Dec 2026</span></div>
 <h1>How much does each routed window contribute?</h1>
 <p>Mute one layer or a short run of layers. Does it hurt more when earlier routed outputs are available? Every point keeps attention, shared experts and residuals active. Only the routed outputs change.</p>
-<nav aria-label="Study"><button data-view="four" aria-pressed="true">Snowball · 4 layers</button><button data-view="one">Snowball · 1 layer</button><button data-view="proxy">Mochi proxy · 3 layers</button></nav>
+<nav aria-label="Study"><button data-view="four" aria-pressed="true">Snowball · 4 layers</button><button data-view="one">Snowball · 1 layer</button><button data-view="proxy">MoE proxy · 3 layers</button></nav>
 </header>
 <div id="bar"><div class="controls">
 <label>Data <select id="domain"><option>Web + code</option><option>Web</option><option>Code</option></select></label>
@@ -77,7 +77,7 @@ footer p{margin-top:10px;max-width:110ch}
 <h2>Reading the comparison</h2>
 <p><b>Window alone</b> measures loss with only layers i through i + k − 1 muted, minus intact loss. <b>After prefix</b> measures loss with the first i + k layers muted, minus loss with the first i muted. The two measurements coincide at i = 0. The last column subtracts the second penalty from the first on each excerpt. A positive difference means the window matters more with earlier routing intact.</p>
 <p>The shaded bands and table intervals measure document variability for fixed weights. They do not measure training uncertainty or correct for choosing windows after inspecting the prefix curves. Small effects can reflect redundancy. These ablations do not establish individual neuron death.</p>
-<p><b>Snowball</b> uses the same 32 C4 web and 32 Dolma code excerpts per checkpoint. The window jobs repeated prefixes 0, 1, 4, 11 and 15. Each difference uses a single job. The comparison uses the repeat for windows starting at zero and for 11–14, and the original sweep elsewhere. The <b>Mochi proxy</b> uses dropless training and 64 per domain, including the same first 32, at four steps of each d512 run. The mean averages 2 seeds within excerpt. The two layouts with no early routed contributions have the routed path masked in layers 0–2 by construction. All evaluations use 1,023 next-token targets per excerpt and dropless inference.</p>
+<p><b>Snowball</b> uses the same 32 C4 web and 32 Dolma code excerpts per checkpoint. The window jobs repeated prefixes 0, 1, 4, 11 and 15. Each difference uses a single job. The comparison uses the repeat for windows starting at zero and for 11–14, and the original sweep elsewhere. The <b>MoE proxy</b> keeps all token assignments during training and uses 64 excerpts per domain, including the same first 32, at four steps of each d512 run. The mean averages 2 seeds within excerpt. The two layouts with no early routed contributions have the routed path masked in layers 0–2 by construction. All evaluations use 1,023 next-token targets per excerpt and keep every assignment during evaluation. Snowball is a frozen reference with its original training recipe.</p>
 <p>Layers are zero-based. Move the slider, point at either chart or focus a chart and use the arrow keys. Vertical scales are shared across all models in each column for the current selection. The CSV contains the full sweep for every view, domain and seed.</p>
 </footer>
 <script>
