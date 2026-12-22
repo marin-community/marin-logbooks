@@ -31,7 +31,6 @@ import json
 import logging
 import re
 import tempfile
-from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
