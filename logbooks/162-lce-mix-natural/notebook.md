@@ -420,3 +420,30 @@ status: active
   (Cloudflare Access) auth expired, so no `iris` command works; no login attempted, no credential file
   read. Recorded gaps: A's 22.5B multilingual share unsourced, D is a structural substitution, and the
   §6.2 step-2 decon scan over the LCE components is not run.
+
+### 2026-12-22 23:32 UTC - Manifests published: 199.99B of 200B, and the one cut that runs seven times
+
+- Question or hypothesis and reason for trying it: the approved mix had to stop being a plan. The question
+  was whether the caches the build produced land on the decided shares, and which supplies are thin enough
+  to change a training run's behaviour.
+- Published source revision: `lce-mix-natural` at `3d2e5cbff27` (band-builder single-source glob fix);
+  `mix.py` stats/preflight modes as committed earlier in the branch.
+- Command or material configuration: `/benfeuer/lcemix-stats` (16 CPU / 64 GB, batch, `mix.py stats`), then
+  `/benfeuer/lcemix-mixman` (`mix.py plan`) for the parity table. Both in-region on `cw-us-east-02a`.
+- External inputs and artifact references: `s3://marin-us-east-02a/marin/lcemix/mix/2026.12.22/`
+  (`length_stats.json`, `data.json`, `data-262k.json`, `mix/SUMMARY.md`); per-cut table in
+  `mix-parity-2026-12-22.md`.
+- Result, including failure or restart: planned totals A 90.01B / B1 29.99B / B2 30.00B / C 30.00B /
+  D 19.99B = 199.99B; stages 49.99 / 60.00 / 60.01 / 29.99 against the 50/60/60/30 curriculum. Supply
+  measured 382.37B overall. The mix has exactly one build warning: `crossrepo_prod_v1_topup__32k` at
+  **6.90 passes** (0.87B supply vs a 6.0B target). B2's 128k cut is 1.47 passes. Multilingual planned is
+  0.00B against 22.5B.
+- Evidence: `mix/SUMMARY.md` and `mix-parity-2026-12-22.md` (144 cut-stage rows), plus the mixman log.
+- Interpretation and limitations: the 6.90-pass cut is not corruption — the same short cross-repo contexts
+  are sampled about seven times because the (32,768, 65,536] population is under 1B tokens. It is a
+  diversity risk for S0 and a decision for the user: cap the cut or ask #161 for a short-context topup.
+  A, B1 and D have 0.47 / 0.37 / 0.40 passes of headroom, so a 300B or 400B budget needs new caches only
+  in C and B2's short band.
+- Decision and next action: publish the manifests as the deliverable; record the B2 32k warning, the
+  multilingual gap and the unrun mix-level decon scan in STATUS rather than papering over them. No
+  training launch.

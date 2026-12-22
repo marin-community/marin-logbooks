@@ -285,6 +285,51 @@ a first-run share to grow, not a ceiling.
 
 Band split of the multilingual share: 5.0 / 6.0 / 7.0 / 4.5 across 32k / 64k / 128k / 256k.
 
+### Measured parity of the built mix (2026-12-22)
+
+`mix.py stats` measured all 87 cuts and published `length_stats.json`, `data.json` (four-stage
+curriculum) and `data-262k.json` (fixed-length collapse) to
+`s3://marin-us-east-02a/marin/lcemix/mix/2026.12.22/`. Planned totals land on the §3 targets exactly:
+A 90.01B, B1 29.99B, B2 30.00B, C 30.00B, D 19.99B, 199.99B in all; stages 49.99 / 60.00 / 60.01 / 29.99.
+
+| component | stage | supply (B) | planned (B) | passes |
+| --- | --- | --- | --- | --- |
+| A | 32k | 63.50 | 20.00 | 0.31 |
+| A | 64k | 47.99 | 27.00 | 0.56 |
+| A | 128k | 34.63 | 30.00 | 0.87 |
+| A | 256k | 43.60 | 13.01 | 0.30 |
+| B1 | 32k | 32.74 | 9.00 | 0.27 |
+| B1 | 64k | 22.06 | 8.99 | 0.41 |
+| B1 | 128k | 19.15 | 8.01 | 0.42 |
+| B1 | 256k | 6.36 | 3.99 | 0.63 |
+| B2 | 32k | 0.87 | 6.00 | **6.90** |
+| B2 | 64k | 16.51 | 9.00 | 0.55 |
+| B2 | 128k | 6.81 | 10.00 | 1.47 |
+| B2 | 256k | 6.86 | 5.00 | 0.73 |
+| C | 32k | 5.17 | 5.00 | 0.97 |
+| C | 64k | 9.29 | 9.01 | 0.97 |
+| C | 128k | 10.31 | 10.00 | 0.97 |
+| C | 256k | 6.19 | 5.99 | 0.97 |
+| D | 32k | 50.33 | 9.99 | 0.20 |
+| D | 64k | 50.33 | 6.00 | 0.12 |
+| D | 128k | 50.33 | 2.00 | 0.04 |
+| D | 256k | 50.33 | 2.00 | 0.04 |
+
+Three results change what a training run should watch:
+
+1. **B2's 32k stage is at 6.90 passes** (0.87B supply against a 6.0B target). The cross-repo lane's
+   (32,768, 65,536] population is under 1B tokens, so the 32k stage resamples the same contexts about
+   seven times. Nothing is stitched or duplicated in the store, but it is the one build warning in the
+   mix and a diversity risk for S0. Either cap the cut (diluting cross-repo signal in S0) or ask the
+   cross-repo lane for a short-context topup.
+2. **B2's 128k stage is at 1.47 passes** (6.81B supply, 10.0B target) — under one epoch but above one.
+3. **The 22.5B multilingual share is 0.00B as built.** The A band plan predates the 18 `finepdfs`
+   language subsets, and adding them changes every prose modulus; closing it is a re-planned A band-0
+   build, not a reallocation.
+
+The full 144-row cut-stage table, with per-cut lower/upper bounds and weights, is in
+`research/mix-parity-2026-12-22.md` and in the published `mix/SUMMARY.md`.
+
 Rules that apply to the whole mix:
 
 1. **Length provenance is logged.** Every batch records the share of tokens drawn from a single
