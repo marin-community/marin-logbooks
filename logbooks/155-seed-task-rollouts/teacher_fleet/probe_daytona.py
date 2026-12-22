@@ -24,7 +24,13 @@ from rigging.secrets import get_secret
 
 API_URL = "https://app.daytona.io/api"
 TARGET = "us"
-KEY_ENV = {"data": "DAYTONA_DATA_API_KEY", "rl": "DAYTONA_RL_API_KEY", "eval": "DAYTONA_EVAL_API_KEY"}
+# The RL entry may store its key under the account-specific name or the generic one the RL launchers use;
+# report which name matched, never the value.
+KEY_ENV = {
+    "data": ("DAYTONA_DATA_API_KEY",),
+    "rl": ("DAYTONA_RL_API_KEY", "DAYTONA_API_KEY"),
+    "eval": ("DAYTONA_EVAL_API_KEY",),
+}
 CREATE_TIMEOUT_SECONDS = 300
 DELETE_TIMEOUT_SECONDS = 180
 PROBE_DOCKERFILE = "FROM debian:bookworm-slim\nRUN echo sandbox-probe > /probe.txt\n"
@@ -51,12 +57,17 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    key_env = KEY_ENV[args.account]
-    api_key = get_secret(key_env)
+    api_key = None
+    key_name = ""
+    for candidate in KEY_ENV[args.account]:
+        api_key = get_secret(candidate)
+        if api_key:
+            key_name = candidate
+            break
     if not api_key:
-        print(f"DAYTONA_PROBE account={args.account} key_present=false")
+        print(f"DAYTONA_PROBE account={args.account} key_present=false tried={','.join(KEY_ENV[args.account])}")
         return 1
-    print(f"DAYTONA_PROBE account={args.account} key_present=true")
+    print(f"DAYTONA_PROBE account={args.account} key_present=true key_name={key_name}")
 
     client = Daytona(DaytonaConfig(api_key=api_key, api_url=API_URL, target=TARGET))
     sandbox = None
