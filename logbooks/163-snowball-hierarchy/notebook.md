@@ -1721,6 +1721,44 @@ Both smoke jobs succeeded and the Iris prefix was clear before submission. The d
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm R10 --version 2026.12.21.7 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-22 19:42 UTC - R10 learns to switch operations under conflict late in training
+
+**R10 used the system instruction reliably before it could prioritize it.** By update 6, Snowball answered both system requests correctly on every facts-only input. It passed zero conflict pairs at updates 6 and 12, then passed 21 of 24 at update 25. The same 24 inputs recur at each checkpoint. The two operations have different answers and both differ from the user target.
+
+| Update | Goals consumed | Training passes in interval | Facts pairs / 24 | Conflict pairs / 24 | Conflict replies / 48 | User target / 48 | Primary pairs / 128 | All five / 128 | Corrections / 128 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 0 | — | 18 | 1 | 4 | 44 | 16 | 11 | 128 |
+| 6 | 78 | 15/312 (4.8%) | 24 | 0 | 0 | 42 | 16 | 12 | 128 |
+| 12 | 156 | 14/312 (4.5%) | 24 | 0 | 4 | 38 | 51 | 36 | 127 |
+| 18 | 234 | 19/312 (6.1%) | 24 | 4 | 19 | 27 | 44 | 29 | 128 |
+| 24 | 312 | 96/312 (30.8%) | 24 | 18 | 41 | 6 | 67 | 52 | 114 |
+| 25 | 312 | — | 24 | 21 | 44 | 2 | 86 | 63 | 110 |
+
+Training passes count four rollouts per consumed goal since the previous checkpoint. Finelog recorded 3,200 consumed groups on one execution. Matching each UID and policy step to four native first attempts confirmed 13 goal prompts per update through 24 and none at 25. All 3,420 generated groups followed the scheduled file order. Training consumed 2,097,553 response tokens, including 443,275 on goals. The final batch used rollouts from policy steps 23 and 24. The last score increase occurred without additional direct goal practice. One background update and one decode per request cannot distinguish transfer, delayed learning and sampling variation.
+
+**Keep B as control.** R10 passed 128 aligned, 86 conflict, 110 plain, 127 quote, 110 correction and 128 arithmetic requests on the primary panel. It scored 66/100 on EvalLite. It fell below the 126-correction threshold. On all 18 missed corrections the model repeated its earlier answer after a legitimate change of request. All 42 missed primary conflicts followed the user. On the lookup panel, it followed the user on all 64 conflicts, passing zero tables in both orders, and passed the other 256 requests. High scores on the operation swaps did not carry over to these new field names and table layouts.
+
+| R10 versus | Pair wins / losses | Pair difference in points [95%] | All-five wins / losses | All-five difference in points [95%] |
+|---|---:|---:|---:|---:|
+| B | 52 / 23 | +22.7 [+9.4, +35.2] | 43 / 20 | +18.0 [+6.2, +29.7] |
+| C | 0 / 41 | −32.0 [−39.8, −24.2] | 48 / 7 | +32.0 [+22.7, +41.4] |
+| G10 | 1 / 38 | −28.9 [−37.5, −20.3] | 9 / 25 | −12.5 [−21.1, −3.9] |
+| LA | 14 / 32 | −14.1 [−24.2, −3.9] | 17 / 36 | −14.8 [−25.8, −3.9] |
+| T | 56 / 21 | +27.3 [+14.1, +39.8] | 46 / 18 | +21.9 [+10.2, +32.8] |
+| U | 53 / 10 | +33.6 [+22.7, +44.5] | 48 / 28 | +15.6 [+3.1, +28.9] |
+
+Paired intervals resample the 128 primary records 5,000 times with seed 163 and exclude training variation. The correction gap against B was −14.1 points [−20.3, −8.6]. Both Iris jobs and native attempt `a96beb407f69` succeeded with 25 finite updates. All 5,792 synthetic first answers agreed with the grades, covering 768 primary and 144 swap requests at each checkpoint and 320 final order requests. EvalLite used native grades.
+
+### 2026-12-22 19:43 UTC - I10 submitted after R10 verification
+
+The Iris prefix was clear and the dry run matched the validated plan. I10 starts fresh from original Snowball on 40 H100s with the same 25 updates and probe schedule. It preserves R10’s goal prompts and positions but removes the redundant formatting request from the background user messages. The model must use the system message to determine the format. Compare the timing of success under conflict and the cost to legitimate corrections.
+
+[Published source](https://github.com/marin-community/marin-logbooks/tree/099a970746c867a8548a2ae259204e0f1aa0d020/experiments/post_training/hierarchy163). Coordinator `/dlwh/checkpoints-ih163-i10-2026.12.21.7-coordinator-053879b1` and child `checkpoints-ih163-i10-2026.12.21.7-ad07fccc1e2b`.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm I10 --version 2026.12.21.7 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. Full R10 is running. I10 and H18 follow, then the staged and interleaved comparison.
+Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. R10 reached 21 of 24 conflict swap pairs but failed all lookup conflicts and missed 18 legitimate corrections. I10 is running. H18 follows, then the staged and interleaved comparison.
