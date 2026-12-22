@@ -196,7 +196,7 @@ def main() -> int:
             endpoint_info.url, workspace=Path.cwd(), credentials=endpoint_info.credentials
         ) as client:
             job = client.submit(
-                entrypoint=Entrypoint.from_callable(run_iris_service, args=(service,)),
+                entrypoint=Entrypoint.from_callable(run_iris_service, service),
                 name=job_name,
                 resources=convert_resources(submission),
                 environment=environment,
