@@ -25,13 +25,18 @@ coordinator before launch): `s3://marin-us-east-02a/marin/experiments/lcsynth/co
 | 256k | 6.061B / **6.0551B** | 23,119 | 192 | instance_recall 2.444B; others 0.859–0.919B |
 | total | 30.301B / **30.3065B** | 393,001 | 957 | 12.199B instance_recall, 4.34–4.60B each other |
 
+The rows were generated at commit `74cfc06acd3`; later commits on the PR are review fixes to
+planning, aggregation and docs, and do not change the data (the run manifest records the generating
+commit).
+
 Realized parity is **1.0002** of the plan (30.3065B against 30.3011B planned). By family: 12.199B
 instance_recall, 4.583B aggregation, 4.343B doc_qa, 4.585B state_tracking, 4.595B
 structure_queries — the §5.3 weights at 0.40/0.15/0.15/0.15/0.15 with the floor rounding of
 sample counts. Realized mean length per band: 32.85k, 65.56k, 131.00k, 261.91k. **0 decontamination
 hits in 30.3B tokens.**
 
-Canonical outputs, written by `/benfeuer/lcsynth-c-aggregate2`:
+Canonical outputs, written by `/benfeuer/lcsynth-c-aggregate4` (read back by
+`/benfeuer/lcsynth-c-report2`, which prints the stored `SUMMARY.md`):
 `.../component-c-2026.12.22/SUMMARY.json` (run manifest: per-cell exact p50/p90/max token and answer
 lengths, planned vs realized tokens, chunk files, decon result) and `SUMMARY.md`. Per-cell manifests
 are under `cells/<family>/<bucket>/manifest.json`; the rows are under
@@ -138,7 +143,11 @@ jobs finish.
 9. The smoke's 4-attempt out-of-band ceiling would have failed production cells: a 32k `doc_qa`
    sample misses on ~25% of attempts, so ~80 of its 23k samples would exhaust four attempts. Raised
    to 10 attempts for the production build.
-10. **Production-only:** `doc_qa` sized its excerpt count from `excerpts[0].tokens`; the production
+10. **Aggregation, after the review refactor:** the split-out manifest module built a
+    `hashlib.blake2b` object and compared the objects instead of calling `.digest()`, so one
+    aggregate pass recorded zero duplicates for a run with 2,135. A unit test now pins a repeated
+    question/answer pair to one duplicate; `SUMMARY.json` was reassembled.
+11. **Production-only:** `doc_qa` sized its excerpt count from `excerpts[0].tokens`; the production
     pool mixes a few long excerpts with many short ones, so a document could come out at a fraction
     of the target length. Every band's `doc_qa` chunk 0 missed the band on all 10 attempts and the
     four jobs failed. `NaturalPool.fill` now draws excerpts until the token budget is met, and a
@@ -162,7 +171,12 @@ jobs finish.
 | `/benfeuer/lcsynth-report*` | print stored summaries | succeeded |
 | `/benfeuer/lcsynth-probe`, `probe2`, `hayprobe` | decon/Longmino path probes | succeeded |
 | `/benfeuer/lcsynth-c32k`, `-c64k`, `-c128k`, `-c256k` | component C production, first attempt | failed: `doc_qa` excerpt-count bug (all bands) |
-| `/benfeuer/lcsynth-c32k-b`, `-c64k-b`, `-c128k-b`, `-c256k-b` | component C production, fixed code | **running** |
+| `/benfeuer/lcsynth-c32k-b`, `-c64k-b`, `-c128k-b`, `-c256k-b` | component C production, fixed code | succeeded |
+| `/benfeuer/lcsynth-c-aggregate` | first run manifest | succeeded; duplicate count was global, not per cell |
+| `/benfeuer/lcsynth-c-aggregate2` | per-cell duplicate counts | succeeded (2,135 duplicates) |
+| `/benfeuer/lcsynth-c-aggregate3` | manifest module refactor | succeeded but recorded 0 duplicates: digest bug |
+| `/benfeuer/lcsynth-c-aggregate4` | after the digest fix | final run manifest |
+| `/benfeuer/lcsynth-c-report` | read `SUMMARY.json` back | succeeded (393,001 / 30,306,491,078) |
 
 ## Open items
 

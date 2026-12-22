@@ -194,6 +194,10 @@ status: active
   prefix within a cell, concentrated in `doc_qa` and `structure_queries` at 32k–128k and vanishing
   at 256k. These are finite question spaces over different documents, appendices and graphs, not
   repeated training records.
+- Post-run defect: one review refactor compared `blake2b` objects instead of their digests, so an
+  aggregate pass wrote a SUMMARY.json with zero duplicates for a run that has 2,135. A unit test now
+  pins a repeated question/answer pair to one duplicate; the final manifest was reassembled
+  (`/benfeuer/lcsynth-c-aggregate4`) and read back (`/benfeuer/lcsynth-c-report2`).
 - Decision: Longmino is the 256k haystack, which closes the notebook's open question about
   books-versus-Longmino at length. The 1M band is not part of component C this run (§3 bands end at
   256k); the generator still supports it.
