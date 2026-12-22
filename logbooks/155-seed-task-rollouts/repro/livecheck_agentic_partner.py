@@ -1,0 +1,529 @@
+#!/usr/bin/env python3
+"""Live check of 3 seeded random tasks per agentic source on Daytona DATA org
+using self-contained injected pi / opencode harnesses + GLM-5.3-Flash on Together,
+with full build-context materialization (inline, hf://, GitHub) and grading."""
+from __future__ import annotations
+
+import argparse
+import base64
+import concurrent.futures
+import hashlib
+import json
+import logging
+import os
+import random
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import time
+import traceback
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+import fsspec
+import pyarrow.parquet as pq
+from daytona import Daytona, DaytonaConfig
+
+try:  # Daytona 0.x exports the sandbox API at the package root.
+    from daytona import CreateSandboxFromImageParams, Image  # type: ignore[attr-defined]
+except ImportError:  # Daytona 2.x moved it into the v0 namespace.
+    from daytona.v0 import CreateSandboxFromImageParams, Image
+
+
+class SandboxClient:
+    """Sandbox operations, whether the SDK exposes them at the root (0.x) or under v0 (2.x)."""
+
+    def __init__(self, client: Daytona) -> None:
+        self._impl = client.v0 if hasattr(client, "v0") else client
+
+    def create(self, params, timeout: float = 60):
+        return self._impl.create(params, timeout=timeout)
+
+    def delete(self, sandbox) -> None:
+        return self._impl.delete(sandbox)
+from huggingface_hub import HfApi, hf_hub_download
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("livecheck_agentic")
+
+SEED = 20261217
+TOGETHER_BASE_URL = "https://api.together.xyz/v1"
+TOGETHER_MODEL = "zai-org/GLM-5.3-Flash"
+OPENCODE_URL = "https://github.com/anomalyco/opencode/releases/download/v2.6.3/opencode-linux-x64-baseline.tar.gz"
+NODE_URL = "https://nodejs.org/dist/v22.14.0/node-v22.14.0-linux-x64.tar.xz"
+
+
+def read_secret(name: str, required: bool = True) -> str:
+    p = Path(f"/run/rigging/secrets/{name}")
+    if p.is_file():
+        return p.read_text(encoding="utf-8").strip()
+    val = os.environ.get(name, "").strip()
+    if not val and required:
+        raise RuntimeError(f"Missing secret {name}")
+    return val
+
+
+def prepare_harness_bundles(cache_dir: Path) -> tuple[Path, Path]:
+    """Download static opencode musl binary and build a portable node+pi tarball once on the pod."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    # 1. Static opencode binary
+    oc_bin = cache_dir / "opencode"
+    if not oc_bin.is_file():
+        log.info("Downloading static opencode musl binary...")
+        oc_tar = cache_dir / "opencode.tar.gz"
+        urllib.request.urlretrieve(OPENCODE_URL, oc_tar)
+        with tarfile.open(oc_tar, "r:gz") as tf:
+            for m in tf.getmembers():
+                if m.isfile() and Path(m.name).name == "opencode":
+                    f = tf.extractfile(m)
+                    if f:
+                        oc_bin.write_bytes(f.read())
+                        oc_bin.chmod(0o755)
+                        break
+        assert oc_bin.is_file(), "Failed to extract opencode binary"
+        log.info("Prepared static opencode binary (%d MB)", oc_bin.stat().st_size // (1024 * 1024))
+
+    # 2. Portable Node.js + @mariozechner/pi-coding-agent bundle
+    pi_tar = cache_dir / "pi_bundle.tar.gz"
+    if not pi_tar.is_file():
+        log.info("Building portable node + pi-coding-agent bundle...")
+        node_txz = cache_dir / "node.tar.xz"
+        urllib.request.urlretrieve(NODE_URL, node_txz)
+        bundle_dir = cache_dir / "pi_bundle"
+        bundle_dir.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["tar", "-xJf", str(node_txz), "-C", str(bundle_dir), "--strip-components=1"], check=True)
+        env = os.environ.copy()
+        env["PATH"] = f"{bundle_dir / 'bin'}:{env.get('PATH', '')}"
+        subprocess.run(
+            [str(bundle_dir / "bin" / "npm"), "install", "-g", "--prefix", str(bundle_dir), "@mariozechner/pi-coding-agent"],
+            env=env,
+            check=True,
+            timeout=180,
+        )
+        subprocess.run(["tar", "-czf", str(pi_tar), "-C", str(cache_dir), "pi_bundle"], check=True)
+        log.info("Prepared portable pi bundle (%d MB)", pi_tar.stat().st_size // (1024 * 1024))
+
+    return oc_bin, pi_tar
+
+
+def together_chat(api_key: str, messages: list[dict[str, str]], max_tokens: int = 4096) -> str:
+    payload = {
+        "model": TOGETHER_MODEL,
+        "messages": messages,
+        "temperature": 0.0,
+        "max_tokens": max_tokens,
+        # Keep the reasoning trace from consuming the whole budget; the answer and the judge
+        # verdict both live in `content`.
+        "reasoning_effort": "low",
+    }
+    req = urllib.request.Request(
+        f"{TOGETHER_BASE_URL}/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "marin-seedtasks/1.0",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    msg = body["choices"][0]["message"]
+    content = str(msg.get("content") or "").strip()
+    if not content:
+        content = str(msg.get("reasoning") or msg.get("reasoning_content") or "").strip()
+    return content
+
+
+def grade_with_llm(api_key: str, task: str, grader_desc: str, response_text: str, workspace_summary: str) -> dict[str, Any]:
+    prompt = (
+        "You are a strict grading verifier. Evaluate whether the agent's response and workspace output "
+        "satisfy the task and grader specification.\n"
+        "Respond with valid JSON ONLY: {\"score\": 0 or 1, \"task_has_full_context\": true or false, "
+        "\"reason\": \"one concise sentence\"}.\n"
+        "task_has_full_context judges the TASK TEXT only: does it carry every input, file and instruction "
+        "needed to answer? A candidate answer that is truncated, incomplete or empty is a score of 0 with "
+        "task_has_full_context true, never a missing-context verdict.\n\n"
+        f"GRADER SPEC:\n{grader_desc}\n\n"
+        f"TASK (truncated to 4000 chars):\n{task[:4000]}\n\n"
+        f"AGENT OUTPUT (truncated to 4000 chars):\n{response_text[:4000]}\n\n"
+        f"WORKSPACE SUMMARY:\n{workspace_summary[:1500]}"
+    )
+    parsed: dict[str, Any] | None = None
+    raw = ""
+    for _ in range(2):
+        raw = together_chat(api_key, [{"role": "user", "content": prompt}], max_tokens=8192)
+        cleaned = re.sub(r"```(?:json)?", "", raw).strip()
+        for candidate in re.findall(r"\{[^{}]*\"score\"[^{}]*\}", cleaned, flags=re.S):
+            try:
+                parsed = json.loads(candidate)
+                break
+            except json.JSONDecodeError:
+                continue
+        if parsed is not None:
+            break
+    if parsed is None:
+        m = re.search(r'"score"\s*:\s*([01])', raw)
+        if m:
+            parsed = {"score": int(m.group(1)), "task_has_full_context": True, "reason": "score read from a malformed judge reply"}
+    if parsed is None:
+        raise RuntimeError(f"judge returned no score object: {raw[:180]!r}")
+    # The context verdict must come from the task text alone: a truncated or empty answer is a score
+    # of zero, never a statement about what the task carries.
+    context_prompt = (
+        "Read the TASK below only. Does it carry every input, file, datum and instruction needed to answer, "
+        "without the agent needing anything it does not ship? Respond with JSON only: "
+        '{"task_has_full_context": true or false, "missing": "what is missing, or empty"}.\n\n'
+        f"TASK:\n{task[:24000]}"
+    )
+    has_context = bool(parsed.get("task_has_full_context", True))
+    missing = ""
+    try:
+        raw_ctx = together_chat(api_key, [{"role": "user", "content": context_prompt}], max_tokens=2048)
+        cleaned = re.sub(r"```(?:json)?", "", raw_ctx).strip()
+        for candidate in re.findall(r"\{[^{}]*\}", cleaned, flags=re.S):
+            try:
+                ctx = json.loads(candidate)
+            except json.JSONDecodeError:
+                continue
+            has_context = bool(ctx.get("task_has_full_context", True))
+            missing = str(ctx.get("missing", ""))[:200]
+            break
+    except Exception:  # noqa: BLE001 - the scored verdict still stands
+        pass
+    return {
+        "grader_mode": "llm_judge",
+        "score": float(parsed["score"]),
+        "task_has_full_context": has_context,
+        "reason": (str(parsed.get("reason", ""))[:300] + (f" | missing: {missing}" if missing else "")),
+    }
+
+
+def materialize_build_context(row: dict[str, Any], td_path: Path, hf_token: str | None) -> dict[str, bytes]:
+    """Materialize ENVIRONMENT_FILES (inline JSON, hf:// dir, or GitHub tarball) into td_path.
+    Returns inline file map (rel_path -> bytes) for optional post-start upload into sandbox."""
+    ef_raw = (row.get("ENVIRONMENT_FILES") or "").strip()
+    inline_bytes: dict[str, bytes] = {}
+    if not ef_raw:
+        return inline_bytes
+
+    if ef_raw.lstrip().startswith("{"):
+        ef_map = json.loads(ef_raw)
+        for rel_p, content in ef_map.items():
+            clean_rel = str(rel_p).lstrip("/")
+            raw = base64.b64decode(content[7:]) if (isinstance(content, str) and content.startswith("base64:")) else str(content).encode("utf-8")
+            inline_bytes[clean_rel] = raw
+            fp = td_path / clean_rel
+            fp.parent.mkdir(parents=True, exist_ok=True)
+            fp.write_bytes(raw)
+            # Also place basename at root if Dockerfile COPYs without leading dir
+            if "/" in clean_rel:
+                base_fp = td_path / Path(clean_rel).name
+                if not base_fp.exists():
+                    base_fp.write_bytes(raw)
+    elif ef_raw.startswith("hf://datasets/"):
+        # Format: hf://datasets/<org>/<repo>@<rev>/<subpath>/
+        rest = ef_raw[len("hf://datasets/"):]
+        parts = rest.split("/", 2)
+        repo_rev = parts[0] + "/" + parts[1]
+        subpath = parts[2].strip("/") if len(parts) > 2 else ""
+        repo, rev = repo_rev.split("@", 1)
+        api = HfApi(token=hf_token or None)
+        entries = list(api.list_repo_tree(repo_id=repo, revision=rev, repo_type="dataset", path_in_repo=subpath or None, recursive=True))
+        for entry in entries:
+            etype = type(entry).__name__
+            epath = getattr(entry, "path", "")
+            if etype != "RepoFile" or not epath:
+                continue
+            rel_str = epath[len(subpath):].lstrip("/") if subpath and epath.startswith(subpath) else epath
+            if not rel_str:
+                continue
+            lp = hf_hub_download(repo_id=repo, filename=epath, revision=rev, repo_type="dataset", token=hf_token or None)
+            dst = td_path / rel_str
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(lp, dst)
+    elif ef_raw.startswith("https://codeload.github.com/"):
+        tar_p = td_path / "_gh.tar.gz"
+        urllib.request.urlretrieve(ef_raw, tar_p)
+        with tarfile.open(tar_p, "r:gz") as tf:
+            for m in tf.getmembers():
+                if not m.isfile():
+                    continue
+                parts = Path(m.name).parts
+                if len(parts) <= 1:
+                    continue
+                rel = Path(*parts[1:])
+                dst = td_path / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                f = tf.extractfile(m)
+                if f:
+                    dst.write_bytes(f.read())
+        tar_p.unlink(missing_ok=True)
+
+    return inline_bytes
+
+
+def run_harness_in_sandbox(
+    sandbox: Any,
+    harness: str,
+    task_text: str,
+    workdir: str,
+    together_key: str,
+    oc_bin: Path,
+    pi_tar: Path,
+) -> dict[str, Any]:
+    wd = workdir if workdir and workdir.startswith("/") else "/tmp"
+    sandbox.fs.upload_file(task_text.encode("utf-8"), "/tmp/seedtask_prompt.txt")
+
+    if harness == "opencode":
+        sandbox.process.exec("mkdir -p /tmp/bin /tmp/oc_home", timeout=15)
+        sandbox.fs.upload_file(oc_bin.read_bytes(), "/tmp/bin/opencode")
+        oc_cfg = json.dumps({
+            "$schema": "https://opencode.ai/config.json",
+            "provider": {
+                "together": {
+                    "npm": "@ai-sdk/openai-compatible",
+                    "name": "Together",
+                    "options": {"baseURL": TOGETHER_BASE_URL, "apiKey": "{env:TOGETHER_API_KEY}"},
+                    "models": {TOGETHER_MODEL: {"name": "GLM-5.3-Flash"}},
+                }
+            },
+            "model": f"together/{TOGETHER_MODEL}",
+        })
+        sandbox.fs.upload_file(oc_cfg.encode("utf-8"), "/tmp/oc_home/opencode.json")
+        cmd = (
+            f"chmod +x /tmp/bin/opencode && (cd {wd} 2>/dev/null || cd /); "
+            "OPENCODE_CONFIG=/tmp/oc_home/opencode.json /tmp/bin/opencode run \"$(cat /tmp/seedtask_prompt.txt)\" 2>&1"
+        )
+        env = {"TOGETHER_API_KEY": together_key, "CI": "true", "HOME": "/tmp/oc_home"}
+    else:
+        sandbox.fs.upload_file(pi_tar.read_bytes(), "/tmp/pi_bundle.tar.gz")
+        models_cfg = json.dumps({
+            "providers": {
+                "together": {
+                    "baseUrl": TOGETHER_BASE_URL,
+                    "apiKey": "TOGETHER_API_KEY",
+                    "api": "openai-completions",
+                    "models": [{"id": TOGETHER_MODEL, "name": "GLM-5.3-Flash"}],
+                }
+            }
+        })
+        sandbox.process.exec("mkdir -p /tmp/.pi/agent && tar -xzf /tmp/pi_bundle.tar.gz -C /tmp", timeout=60)
+        sandbox.fs.upload_file(models_cfg.encode("utf-8"), "/tmp/.pi/agent/models.json")
+        cmd = (
+            f"export PATH=/tmp/pi_bundle/bin:$PATH HOME=/tmp; (cd {wd} 2>/dev/null || cd /); "
+            f"pi --provider together --model {TOGETHER_MODEL} -p \"$(cat /tmp/seedtask_prompt.txt)\" 2>&1"
+        )
+        env = {"TOGETHER_API_KEY": together_key, "OPENAI_API_KEY": together_key, "OPENAI_BASE_URL": TOGETHER_BASE_URL, "CI": "true"}
+
+    t0 = time.time()
+    res = sandbox.process.exec(cmd, env=env, timeout=300)
+    elapsed = round(time.time() - t0, 2)
+    ws = sandbox.process.exec(f"cd {wd} 2>/dev/null && (git status -s 2>/dev/null || ls -la | head -n 20)", timeout=15)
+    return {
+        "exit_code": getattr(res, "exit_code", None),
+        "stdout": str(getattr(res, "result", "") or "")[:12000],
+        "elapsed_sec": elapsed,
+        "workspace_summary": str(getattr(ws, "result", "") or "")[:2000],
+    }
+
+
+def check_one_task(
+    row: dict[str, Any],
+    daytona: Daytona,
+    together_key: str,
+    hf_token: str | None,
+    oc_bin: Path,
+    pi_tar: Path,
+) -> dict[str, Any]:
+    trace: dict[str, Any] = {
+        "task_id": row["TASK_ID"],
+        "source": row["SOURCE"],
+        "harness": row["HARNESS"],
+        "workdir": row["WORKDIR"],
+        "status": "unknown",
+        "score": None,
+        "cause": "",
+    }
+    try:
+        env = json.loads(row["ENVIRONMENT"]) if row["ENVIRONMENT"] else {"type": "missing", "notes": "empty ENVIRONMENT"}
+    except Exception as e:
+        trace["status"] = "environment failed to build"
+        trace["cause"] = f"Invalid ENVIRONMENT JSON: {e}"
+        return trace
+
+    if env.get("type") == "missing":
+        trace["status"] = "environment failed to build"
+        trace["cause"] = str(env.get("notes") or "No upstream Dockerfile or container image")
+        return trace
+
+    sandbox = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="dt_build_") as td:
+            td_path = Path(td)
+            inline_bytes = materialize_build_context(row, td_path, hf_token)
+
+            if env.get("type") == "dockerfile" and env.get("dockerfile"):
+                df_path = td_path / "Dockerfile"
+                df_path.write_text(env["dockerfile"], encoding="utf-8")
+                img = Image.from_dockerfile(str(df_path))
+                params = CreateSandboxFromImageParams(image=img, auto_stop_interval=10)
+                sandbox = daytona.create(params, timeout=240)
+            elif env.get("image"):
+                params = CreateSandboxFromImageParams(image=env["image"], auto_stop_interval=10)
+                sandbox = daytona.create(params, timeout=180)
+            else:
+                trace["status"] = "environment failed to build"
+                trace["cause"] = "Neither dockerfile nor image present in ENVIRONMENT"
+                return trace
+
+            # Upload inline ENVIRONMENT_FILES into sandbox (e.g. /setup_files/calibforge-initialize.sh)
+            if inline_bytes:
+                for rel_p, raw_b in inline_bytes.items():
+                    target_p = "/" + rel_p.lstrip("/")
+                    parent_p = str(Path(target_p).parent)
+                    sandbox.process.exec(f"mkdir -p '{parent_p}'", timeout=15)
+                    sandbox.fs.upload_file(raw_b, target_p)
+            elif env.get("type") == "image":
+                # For prebuilt image sandboxes (e.g. automation-adapter-envs), upload materialized
+                # ENVIRONMENT_FILES (e.g. inputs/merger_agreement.docx) into workdir.
+                wd_target = (row.get("WORKDIR") or "/workspace").rstrip("/") or "/workspace"
+                for fp in td_path.rglob("*"):
+                    if fp.is_file() and fp.name != "Dockerfile":
+                        rel = fp.relative_to(td_path)
+                        target_p = f"{wd_target}/{rel.as_posix()}"
+                        parent_p = str(Path(target_p).parent)
+                        sandbox.process.exec(f"mkdir -p '{parent_p}'", timeout=15)
+                        sandbox.fs.upload_file(fp.read_bytes(), target_p)
+
+            if env.get("setup"):
+                setup_res = sandbox.process.exec(env["setup"], timeout=300)
+                if getattr(setup_res, "exit_code", 0) != 0:
+                    trace["status"] = "environment failed to build"
+                    trace["cause"] = f"Setup command exited {setup_res.exit_code}: {str(getattr(setup_res, 'result', ''))[:300]}"
+                    return trace
+
+        h_res = run_harness_in_sandbox(sandbox, row["HARNESS"], row["TASK"], row["WORKDIR"], together_key, oc_bin, pi_tar)
+        trace["harness_result"] = h_res
+        if h_res["exit_code"] != 0 or not h_res["stdout"].strip():
+            trace["status"] = "harness error"
+            trace["cause"] = f"{row['HARNESS']} exited {h_res['exit_code']}: {h_res['stdout'][-350:]}"
+            return trace
+
+        try:
+            g_res = grade_with_llm(together_key, row["TASK"], row["GRADER"], h_res["stdout"], h_res["workspace_summary"])
+            trace["grade"] = g_res
+            trace["score"] = g_res["score"]
+            if not g_res["task_has_full_context"]:
+                trace["status"] = "task missing context"
+                trace["cause"] = g_res["reason"]
+            else:
+                trace["status"] = "ran OK"
+                trace["cause"] = g_res["reason"]
+        except Exception as ge:
+            trace["status"] = "grader error"
+            trace["cause"] = f"{type(ge).__name__}: {str(ge)[:250]}"
+            return trace
+
+    except Exception as e:
+        trace["status"] = "environment failed to build"
+        trace["cause"] = f"Daytona error ({type(e).__name__}): {str(e)[:350]}"
+        trace["traceback"] = traceback.format_exc()[-800:]
+    finally:
+        if sandbox is not None:
+            try:
+                daytona.delete(sandbox)
+            except Exception:
+                pass
+    return trace
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--s3-v2-prefix", required=True)
+    parser.add_argument("--only", nargs="*", default=None)
+    parser.add_argument("--workers", type=int, default=3)
+    parser.add_argument(
+        "--env-overrides",
+        default="",
+        help="JSON file mapping slug to an ENVIRONMENT object used instead of the parquet value",
+    )
+    parser.add_argument("--out-subdir", default="livecheck/agentic")
+    args = parser.parse_args()
+
+    daytona_key = read_secret("DAYTONA_DATA_API_KEY")
+    together_key = read_secret("TOGETHER_API_KEY")
+    hf_token = read_secret("HF_TOKEN", required=False) or None
+    daytona = SandboxClient(Daytona(DaytonaConfig(api_key=daytona_key)))
+
+    oc_bin, pi_tar = prepare_harness_bundles(Path("/tmp/harness_cache"))
+
+    fs, v2_root = fsspec.core.url_to_fs(args.s3_v2_prefix)
+    v2_root = v2_root.rstrip("/")
+    out_dir = f"{v2_root}/{args.out_subdir}"
+    fs.makedirs(out_dir, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="lc_agentic_") as td:
+        local_pq = Path(td) / "seed_tasks.parquet"
+        fs.get_file(f"{v2_root}/seed_tasks.parquet", str(local_pq))
+        tbl = pq.read_table(local_pq)
+
+    by_src: dict[str, list[int]] = {}
+    srcs = tbl["SOURCE"].to_pylist()
+    backs = tbl["BACKEND"].to_pylist()
+    tids = tbl["TASK_ID"].to_pylist()
+    for i, (s, b, tid) in enumerate(zip(srcs, backs, tids)):
+        if b != "daytona:data":
+            continue
+        slug = tid.split(":", 1)[0]
+        if args.only and slug not in args.only and s not in args.only:
+            continue
+        by_src.setdefault(slug, []).append(i)
+
+    overrides: dict[str, dict[str, Any]] = {}
+    if args.env_overrides:
+        overrides = json.loads(Path(args.env_overrides).read_text(encoding="utf-8"))
+        log.info("environment overrides for %s", sorted(overrides))
+
+    log.info("Running agentic live-check v4 on %d sources (3 tasks each)", len(by_src))
+
+    for slug in sorted(by_src):
+        idxs = by_src[slug]
+        rng = random.Random(int.from_bytes(hashlib.sha256(f"{SEED}:livecheck:{slug}".encode()).digest()[:8], "big"))
+        picked = sorted(rng.sample(idxs, min(3, len(idxs))))
+        rows = tbl.take(picked).to_pylist()
+        if slug in overrides:
+            for row in rows:
+                row["ENVIRONMENT"] = json.dumps(overrides[slug], ensure_ascii=False)
+                row["ENVIRONMENT_FILES"] = ""
+            log.info("[%s] using the partner environment override: %s", slug, overrides[slug].get("notes", ""))
+
+        traces = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(3, args.workers)) as ex:
+            futs = [ex.submit(check_one_task, r, daytona, together_key, hf_token, oc_bin, pi_tar) for r in rows]
+            for fut in concurrent.futures.as_completed(futs):
+                traces.append(fut.result())
+
+        statuses = [t["status"] for t in traces]
+        scores = [t["score"] for t in traces if t["score"] is not None]
+        rec = {
+            "slug": slug,
+            "source": rows[0]["SOURCE"],
+            "n_tasks": len(traces),
+            "statuses": statuses,
+            "scores": scores,
+            "mean_score": (sum(scores) / len(scores)) if scores else None,
+            "traces": traces,
+        }
+        with fs.open(f"{out_dir}/{slug}.json", "wb") as f:
+            f.write(json.dumps(rec, indent=2).encode("utf-8"))
+        log.info("[%s] statuses=%s scores=%s cause0=%s", slug, statuses, scores, traces[0].get("cause", "")[:140])
+
+    log.info("=== AGENTIC LIVECHECK V4 DONE: %d sources ===", len(by_src))
+
+
+if __name__ == "__main__":
+    main()

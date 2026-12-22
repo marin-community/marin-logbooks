@@ -1,0 +1,58 @@
+{
+  "nvidia_nemotron_rl_sysbench_v1": {
+    "type": "dockerfile",
+    "image": "python:3.12-slim",
+    "dockerfile": "FROM python:3.12-slim\nWORKDIR /workspace\nRUN mkdir -p /workspace\n",
+    "pullable_from_daytona_data": true,
+    "notes": "SysBench is system-prompt instruction following: the constraints sit in the prompt and the answer needs no files, so a bare Python image satisfies the source's own contract; the verifier is programmatic over the reply."
+  },
+  "nvidia_nemotron_rl_finance_tool_calling_v1": {
+    "type": "dockerfile",
+    "image": "python:3.12-slim",
+    "dockerfile": "FROM python:3.12-slim\nWORKDIR /workspace\nRUN mkdir -p /workspace\n",
+    "pullable_from_daytona_data": true,
+    "notes": "Partner probe: the rows ship tool schemas for the NeMo Gym Finance SEC Search server, which is not in the dataset. A bare image measures the task with no tool server at all."
+  },
+  "nvidia_nemotron_rl_agentic_finance_v1": {
+    "type": "dockerfile",
+    "image": "python:3.12-slim",
+    "dockerfile": "FROM python:3.12-slim\nWORKDIR /workspace\nRUN mkdir -p /workspace\n",
+    "pullable_from_daytona_data": true,
+    "notes": "Partner probe: rows are Responses-API calls against NeMo Gym SEC-filing services that are not shipped; a bare image measures the task without them."
+  },
+  "nvidia_nemotron_rl_litmus_bench_v0_3": {
+    "type": "dockerfile",
+    "image": "python:3.12-slim",
+    "dockerfile": "FROM python:3.12-slim\nWORKDIR /workspace\nRUN mkdir -p /workspace\n",
+    "pullable_from_daytona_data": true,
+    "notes": "Partner probe: litmus tasks that need BioNeMo-SynClaw or the litmus server have no shipped environment; a bare image measures the reasoning-only tiers."
+  },
+  "nvidia_nemotron_rl_agentic_conversational_tool_use_seed_v1": {
+    "type": "dockerfile",
+    "image": "python:3.12-slim",
+    "dockerfile": "FROM python:3.12-slim\nWORKDIR /workspace\nRUN mkdir -p /workspace\n",
+    "pullable_from_daytona_data": true,
+    "notes": "Partner probe: mock tool servers referenced by agent_ref are NeMo Gym code, not dataset content; a bare image measures the task without them."
+  },
+  "artillerywu_deepresearch_9k": {
+    "type": "dockerfile",
+    "image": "python:3.12-slim",
+    "dockerfile": "FROM python:3.12-slim\nWORKDIR /workspace\nRUN mkdir -p /workspace\n",
+    "pullable_from_daytona_data": true,
+    "notes": "Partner probe: research questions with reference answers, no search tool or web environment shipped; a bare image measures how much of the task stands without retrieval."
+  },
+  "alibaba_nlp_open_deepresearch": {
+    "type": "dockerfile",
+    "image": "python:3.12-slim",
+    "dockerfile": "FROM python:3.12-slim\nWORKDIR /workspace\nRUN mkdir -p /workspace\n",
+    "pullable_from_daytona_data": true,
+    "notes": "Partner probe: deep-research prompts with no shipped browser or search environment; a bare image measures the task without retrieval."
+  },
+  "fineenvs_geoguesser_tasks": {
+    "type": "dockerfile",
+    "image": "python:3.12-slim",
+    "dockerfile": "FROM python:3.12-slim\nWORKDIR /workspace\nRUN mkdir -p /workspace\n",
+    "pullable_from_daytona_data": true,
+    "notes": "Partner probe: rows carry panorama metadata only; the imagery comes from Mapillary at run time and the dataset ships none, so a bare image shows the task with no imagery."
+  }
+}

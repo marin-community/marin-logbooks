@@ -1,0 +1,9 @@
+{
+  "zhanli_li_dataworld_train_2k_part1": "cr.hf.co/open-athena/seedtasks-envs@sha256:08b5f47a1c4dd8c63e59faa37c6fbadd74f5f10c5fb9d9b6f6bfee859a496e59",
+  "envcommons_enigmadecrypt": "cr.hf.co/open-athena/seedtasks-envs@sha256:550d7d2716c99c4a12765e7097646075fb4c23dbdd68caea9e700bbb943098fa",
+  "baidu_frontier_research_officerl_500": "cr.hf.co/open-athena/seedtasks-envs@sha256:bd79703174d2789671fdf521a813f69d60310b7bebea211d090e2bd10324c9d5",
+  "silicon_evol_silicongym_data": "cr.hf.co/open-athena/seedtasks-envs@sha256:0bd8edb50c2a8c0f997b6116be37318dc1fbf784334775984bdb7c6bcaa00006",
+  "nvidia_nemotron_rl_litmus_bench_v0_3": "cr.hf.co/open-athena/seedtasks-envs@sha256:1250ffd9bb5121f91a80210430c4aa279bdd0c5d30405f598ab9d2cc4b795de7",
+  "nvidia_nemotron_rl_finance_tool_calling_v1": "cr.hf.co/open-athena/seedtasks-envs@sha256:6da210319635bcc9094acb90e1ecc7fb9927f7bfc94cce697417a9c1f3805408",
+  "nvidia_nemotron_rl_agentic_finance_v1": "cr.hf.co/open-athena/seedtasks-envs@sha256:6da210319635bcc9094acb90e1ecc7fb9927f7bfc94cce697417a9c1f3805408"
+}
