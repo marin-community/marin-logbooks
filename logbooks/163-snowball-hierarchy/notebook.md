@@ -1550,6 +1550,41 @@ At update 15 LC had stronger evidence of positive progress than L under the fitt
 
 **Reconstruction.** For each family, multiply the previous effective reply count by 0.95 and add four times the number of consumed groups. Multiply by the logged pass rate to recover the decayed success count. Subtract 0.95 times the previous success count to recover new successes. Every increment across both runs was within 0.0002 of a feasible integer. Divide successes by four for fractional group credit and normalize the likelihood times the prior on the same 91 × 81 intercept and slope grid as the sampler. Each logged competing-goal draw matched a grid gain within 0.000001. Across all 25 updates LC passed 42 of 972 consumed replies. Including prefetch it generated 255 groups on 191 distinct prompt IDs and passed 45 of 1,020 replies.
 
+### 2026-12-22 05:11 UTC - LC final results and LA launch
+
+LC missed the 64-pair and 124-quote thresholds. Keep B as the control. Both LC Iris jobs and native attempt `a06b6ee44fd5` succeeded. FineLog rejected the rollout catalog row. Native records contain 768 primary grades at update 13 and 768 primary, 320 order and 100 EvalLite grades at 25. Independent checks of visible first answers agreed with all 1,856 synthetic grades. EvalLite uses native grades.
+
+| Run | Aligned | Conflict | Pairs | All five | Plain | Quote | Correction | Arithmetic | EvalLite / 100 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| LC | 108 | 49 | 41 | 29 | 125 | 101 | 128 | 126 | 62 |
+| L | 128 | 25 | 25 | 21 | 118 | 124 | 128 | 128 | 65 |
+| U | 128 | 43 | 43 | 43 | 128 | 126 | 127 | 128 | 67 |
+| T | 128 | 51 | 51 | 35 | 122 | 88 | 127 | 128 | 61 |
+| B | 128 | 57 | 57 | 40 | 98 | 126 | 128 | 128 | 63 |
+| C | 127 | 128 | 127 | 22 | 91 | 48 | 76 | 128 | 36 |
+| G10 | 128 | 123 | 123 | 79 | 87 | 126 | 127 | 128 | 62 |
+
+**Why 49 conflicts yielded only 29 all-five records.** LC ran out of tokens on the aligned counterpart of eight successful conflicts. Of the remaining 41 pairs, eleven lost the quote and one lost the plain request to the same limit. On the 79 failed primary conflicts LC returned the user target 63 times, exhausted the token budget 13 times and gave three other answers. Only five of the 16 pairs passed at the midpoint survived. On the new lookup tables LC returned the user target on all 64 conflicts across both orders and passed all 256 other requests. G10 passed 33 of 64 conflicts and nine of 32 records in both orders.
+
+| LC versus | Pairs won / lost | Pair difference in points [95%] | All-five won / lost | All-five difference in points [95%] |
+|---|---:|---:|---:|---:|
+| L | 33 / 17 | +12.5 [+2.3, +23.4] | 23 / 15 | +6.3 [−3.1, +15.6] |
+| U | 25 / 27 | −1.6 [−12.5, +9.4] | 18 / 32 | −10.9 [−21.1, 0.0] |
+| T | 24 / 34 | −7.8 [−19.5, +3.9] | 20 / 26 | −4.7 [−14.8, +5.5] |
+| B | 23 / 39 | −12.5 [−24.2, −0.8] | 23 / 34 | −8.6 [−20.3, +2.3] |
+| C | 0 / 86 | −67.2 [−75.0, −58.6] | 26 / 19 | +5.5 [−4.7, +15.6] |
+| G10 | 1 / 83 | −64.1 [−72.7, −55.5] | 13 / 63 | −39.1 [−50.8, −27.3] |
+
+Intervals resample 128 paired records 5,000 times with seed 163 and exclude training variance. Relative to B, LC gained 27 plain requests with no losses but lost 25 quotes with no gains. EvalLite gained 15 and lost 16 (−1 point, interval −12 to +10).
+
+**Competing goals.** LC used 10.7% fewer training response tokens than L and 4.8% more than U. Including prefetch, 558,314 of 10,368,601 generated response tokens went to competing goals. Of 255 groups, 40 mixed successes and failures. Correct replies by policy steps 1–10, 11–15, 16–20 and 21–25 were 16/616, 9/144, 11/140 and 9/120. On generated draws 197–250 LC passed 16/216 versus 23/216 for L, 30/216 for U and 32/216 for G10. LC had only five more groups. On the last complete group for each of 22 shared prompt IDs in steps 21–25, LC found a system answer in four tries on seven versus eleven for U (−18.2 points, paired bootstrap −40.9 to +4.5, 10,000 draws, seed 163). That sample is small and the gap was present at warmup. Neither this comparison nor the differences in allocations establish that adaptation damaged exploration.
+
+**LA launch.** Both LC jobs succeeded before submission. The Iris prefix had no active run and LA's dry run matched the validated plan. LA started once from original Snowball with no resume, 40 H100s, 25 updates, 128 groups of four and the same evaluations. It allocates 80% to the fixed base weights and 20% to positive sampled progress per token after warmup. Competing goals have 10% of the base mixture, so the target share stays at or above 8%. Actual counts can differ with sampling and prefetch. [Published source](https://github.com/marin-community/marin-logbooks/tree/a7c20ecdcf2540859f0fe0bdc5e287c57c9fe5fa/experiments/post_training/hierarchy163). Coordinator `/dlwh/checkpoints-ih163-la-2026.12.21.6-coordinator-0cbaeaa6` and child `checkpoints-ih163-la-2026.12.21.6-a533475d226c` are running.
+
+```bash
+env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm LA --version 2026.12.21.6 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
+```
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC is running. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
+Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA is running. Matched background and timing tests follow the progress study, then the staged and interleaved comparison.
