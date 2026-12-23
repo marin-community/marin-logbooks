@@ -2091,3 +2091,20 @@ On public dev use `agent_budget` for d768→1024 and d1024→2048 at 128→256 a
 At the four 512-update forecasts alone, the two local points permit fitting a slope. Log and inverse root give G4 MAE .000071 and .000088 vs .000128 held. Neither difference excludes zero. For full loss the 50/50 mix of inverse root and transfer does better (.000502 vs .000742, improvement .000130–.000312). Use holding as the primary comparator whenever transferring the book/code rule. The public dev horizon and short baseline differ from those of OpenHands actions.
 
 The [launch ledger](launches.md) now maps all 1,205 attempts through the first two paired-view scores to 62 clean revisions and 21 input panels, including failed attempts and CPU checks. Running states are at the time of observation. No one trial is an independent training replicate by virtue of having multiple scoring jobs.
+
+### 2026-12-23 18:37 UTC - Check forecast selection and a 262K adjustment
+
+**Forecast selection.** Run `forecast_risk` on the archived 65K panel with `--design standard` (4×), then `factorial` (four arms omitting d1536), and `pair` (4× and 16× through the common available budget). Compare holding, increment from the next smaller available rung, inverse-root fit to all available prefix saves, an equal blend of increment and inverse root, and an equal blend of those two and holding. Choose among the five using only errors on smaller rungs for doublings ending at or before the current origin. Recompute the selector on the same document draws and when omitting an entire target width. Report gain, full and short risks for one and two doublings separately. This is a retrospective check on a small set of related trajectories.
+
+**Long books.** After 256 d1536 4× updates, G64 is .009225, 64K loss .846501 and full .837276. At 32 the rate anchor predicted .008652/.847624/.838972. Holding missed the gain by .003997, all-prefix inverse root by .00176, and log by .00414. The 75% interpolation effect on 24 is as follows, always relative to the same parent weights at standard 262K attention.
+
+| d1536 on 24 | G64 | ΔG64 | Δfull | Δ4K | Δ64K |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 75% at 128 | .006064 | .011567 | −.011673 | +.000397 | −.000107 |
+| 75% at 256 | .007478 | .012981 | −.012533 | +.000728 | +.000447 |
+| 100% at 256 | .009225 | .014727 | −.013701 | +.001312 | +.001026 |
+| Release | .011032 | .016534 | −.013792 | +.002458 | +.002742 |
+
+Only the 128-step blend clears the short-loss screen among these four. The 72-title comparison is still pending. At 65K the first two d768 adaptive checks at 8 and 32 differed in full by +.000165 and +.000071 with both intervals spanning zero. The d1024 handoff comparison at 768 in the previous entry persists with earlier inference (ΔG4 +.000880, Δ4K +.000744, Δfull −.000136).
+
+**One-pass attention test.** On 24 books using the 75% d768 4× 95-update model, keep QK 1.66 and compare log scaling with floor 65,536, alpha .10 and power 2 (current), power 1 with alpha .10, .15 or .20, and power 1 with an earlier floor 32,768 and alpha .10. This last option can affect 64K scores. Choose lowest full BPB among settings with positive G64, lower full than the parent and ≤.0005 regression at 4K and 64K. Include the current configuration in selection. Require .0005 improvement in full vs current before advancing a change. Check the same choice on the other 72 books at d768 and on d1024 at 254. Report failures. Use the public 65K parent at fixed standard 262K attention as the retention reference.
