@@ -273,3 +273,56 @@ status: active
   sources and the Goedel split are the first candidates to recheck;
   `atlas_relink.py --mode apply` re-runs the join and rewrites only these
   columns.
+
+### 2026-12-23 03:00 UTC - Setup files inlined into a new pool revision
+
+- **Question.** The rollout driver builds each agentic sandbox from the row's own
+  Dockerfile plus `ENVIRONMENT_FILES`, and accepts only a JSON object of path to
+  file content. Many pool rows instead name their build context externally. Which
+  of those contexts can be inlined into the pool, and what does the rest cost?
+- **Pins and inputs.** The pre-inline filtered pool
+  `s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/seed_tasks.filtered.parquet`
+  (sha256 `0504b6a5f4aa84a28286a8ac4ca0cc93048f44c4915f0adb644e72071b4177f9`).
+  Every reference is resolved at its own pinned revision: an HF dataset directory
+  at `@<commit>`, an HF archive plus subpath, a FACET zip plus task directory, a
+  GitHub `tar.gz/<commit>`, or a seed-file pointer's parquet row.
+  `inline_env_files.py` revision `35b00c406`.
+- **Material command.** In-region Iris CPU jobs on `cw-rno2a`:
+  `/benfeuer/seedtasks-env-inline-survey`, `-survey-r2`, `-survey-r4` (classify
+  and cost), `-apply-r2` (write; the first apply was cancelled before any write
+  because it began downloading DataWorld's several hundred thousand tiny files),
+  `-verify-r2` (read back), `-report-r2` (rebuild the docs).
+- **Result.** 9,057 rows across 6 sources were inlined (782 MB of files): FACET
+  6,020 at 15 files per task, OfficeRL-500 83 seed files uploaded at their
+  absolute `/workspace/...` paths, automation-adapter 1,372, termgrade 1,004,
+  six-gym-pg 460, ProgramGym 115 and DataWorld 3. 23,995 rows already carried an
+  inline map. The new pool is
+  `seed_tasks.filtered.v2.parquet` (747,523 rows, 1.0 GB, sha256
+  `ddf26a496444c46074f49055e7b156a0bbd1f0c0297f72c792b0c62df97949c9`). 15,730
+  rows keep their external reference because their context does not fit any
+  budget one row per teacher can hold: six-gym-sqlite 5,000, six-gym-pg 4,540,
+  WebUniverse 4,044, ProgramGym 1,533, DataWorld 586, automation-adapter 25 and
+  OfficeRL 2. Measured full-context cost is 212 GB (six-gym-sqlite), 200 GB
+  (DataWorld), 129 GB (six-gym-pg) and 74.6 GB (ProgramGym) rows weighted, with a
+  336 MB largest single file; WebUniverse is 1-8 MB of web-app files per task and
+  most of its references name a subpath its archive does not contain.
+- **Verification.** Same row count, identical `POOL_TASK_KEY` and `TASK_ID` order,
+  published sha256 equal to the recorded revision, exactly 9,057 changed rows as
+  the report counts, no held row changed, and unchanged `shard_id`, `n_tasks`,
+  `task_keys_sha256`, source, teacher, agentic flag and harness on all 7,616
+  shards. The 5,952,568 `(pool_task_key, teacher, shard_id)` triples are
+  unchanged (digest `23ccf5a6`), so resume and coverage identities survive
+  the revision. `execution_region` now equals `region` (teacher home) on every
+  shard and assignment row, per the 19:00 ruling.
+- **Limitation.** A context is inlined whole or not at all: a build context missing
+  one file would run the task broken and score a failure that belongs to the
+  environment. 896 of 7,616 shards (11.8%) therefore contain at least one held
+  row and cannot be dispatched until one of these exists: a prebuilt image per
+  source, a fetch-once-per-shard setup-file store, or a dedicated runner. The
+  held keys are in `env_inline_unresolved.parquet`, which the driver can subtract
+  from a shard's `task_keys`.
+- **Decision and next action.** The pool revision is final for this program;
+  `seed_tasks.filtered.parquet` and `env_inline/backup/` stay as the rollback
+  point. The four large sources need driver-side resolution, which the
+  coordinator ruled out for now, so the driver holds them; OfficeRL is blocked
+  only on the two rows whose seed file exceeds 32 MB.
