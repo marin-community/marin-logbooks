@@ -1022,3 +1022,17 @@ Use the same 16 GB200 devices (four four-device tasks, EP8, CP1) in each new d15
 Run `agent_report --caps 4k 16k SCORES...` and `agent_report --caps 16k 65k SCORES...` on complete files from [the frozen scorer](https://github.com/marin-community/marin-logbooks/commit/00bf5efa13b64db00ad2e25036c9da85e2ce2094). Use the 4× baseline first. Recompute ratios of sums in 4000 joint repository bootstrap draws, seed 169. Also compare 4K to 65K. Require frozen panel identity and exact pairing by session, repository, history and argument lengths.
 
 **d512 16K 4× growing.** Two worker attempts encountered nonfinite loss at absolute steps 3965 and 4001. Automatic restarts from the last permanent save reached 4058. At 32 the gain advantage over standard attention was +.002094 [.000876, .003328] with 4K −.000184 and full −.002278. This schedule has a stability concern even if the later endpoint passes. Treat the 32 result as a screening result and require a fresh run before moving it up the ladder.
+
+### 2026-12-23 11:39 UTC - Argument BPB and the effect of another doubling
+
+The [public-dev adaptation](https://github.com/marin-community/marin-logbooks/commit/88db164d8c51433a326b3681b0fbc196fce0d3db) gives the following pooled BPB using the authors' argument masks. Each cap uses half-window stride.
+
+| Model | 4K | 16K | 65K | 4K→16K gain | 16K→65K gain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| d1024 4× after 1024 | .259236 | .207044 | .184036 | .052192 | .023008 |
+| d1024 16× growing with early inference after 1024 | .259042 | .206777 | .183603 | .052265 | .023174 |
+| d2048 4× after 2048 in the first phase | .181447 | .143387 | — | .038060 | — |
+
+On d1024 the second-phase improvement in 4K→65K gain is +.000240 [.000173, .000323] or +.32%. Isolating 16K→65K gives +.000166 [.000103, .000260]. In the 4,965,040 bytes of calls beginning beyond 16K in both tokenizers (59 repositories), gain went from .031973 to .032206, difference +.000232 [.000145, .000357]. These improvements are considerably smaller than on books/code. The 4K and 16K controls improve too. Public dev, teacher forcing and the supplied tool name limit transfer to coding-task performance.
+
+**First-phase dose check.** d512 4× growing at 128 reached .028765 vs .026673 standard. The change was +.002092 [.001059, .003121] with −.001720 full and +.000372 short BPB. The inverse-root forecast at 256 is .029063 using 8/32/128.
