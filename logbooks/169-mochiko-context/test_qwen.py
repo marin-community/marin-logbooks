@@ -10,10 +10,58 @@ from transformers import PreTrainedTokenizerFast, Qwen3_5MoeConfig, Qwen3_5MoeFo
 torch = pytest.importorskip("torch")
 pytest.importorskip("accelerate")
 
-from .qwen import QwenScorer  # noqa: E402 - torch is optional on JAX workers.
+from . import qwen  # noqa: E402 - torch is optional on JAX workers.
 
 
-def test_moe_raw_target_scores_and_greedy_ids_match_multimodal_checkpoint(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("kernel", "tile", "length"), [(1, 4, 9), (2, 1, 3), (4, 2, 17), (4, 7, 14), (4, 7, 15), (7, 3, 4)]
+)
+def test_tiled_depthwise_conv_matches_full_output_with_strided_right_padded_inputs(kernel, tile, length):
+    channels = 5
+    padding = kernel - 1
+    budget = (tile + 3 * padding) * channels
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(17)
+        conv = torch.nn.Conv1d(channels, channels, kernel, padding=padding, groups=channels, dtype=torch.float64)
+        # Like projected QKV, time precedes channels in storage. Include an
+        # offset and gaps on both axes to catch unbounded views of each tile.
+        base = torch.randn(2, 2 * length + 1, 2 * channels, dtype=torch.float64)
+    x = base[:, 1::2, ::2].transpose(1, 2)
+    x[0, :, length // 2 :] = 0
+    expected = conv(x)
+    bounded = qwen._TiledConv1d(conv, budget)
+    with torch.inference_mode():
+        actual = bounded(x)
+        x[0, :, length // 2 :] = 10
+        changed = bounded(x)
+    torch.testing.assert_close(actual, expected, rtol=1e-12, atol=1e-12)
+    torch.testing.assert_close(actual[0, :, : length // 2], changed[0, :, : length // 2], rtol=0, atol=0)
+
+
+def test_262k_conv_tiles_fit_32_bit_indexing_including_the_padded_tail():
+    # Meta tensors exercise the real 35B geometry and module hooks without a
+    # multi-gigabyte allocation. Check the input backing storage as well as shape.
+    channels, length = 8192, 262144
+    conv = torch.nn.Conv1d(channels, channels, 4, groups=channels, padding=3, bias=False, device="meta")
+    x = torch.empty((1, length, channels), device="meta").transpose(1, 2)
+    sizes = []
+
+    def record(module, args, result):
+        (tile,) = args
+        assert tile.is_contiguous()
+        sizes.append(max(tile.untyped_storage().nbytes() // tile.element_size(), result.numel()))
+
+    with conv.register_forward_hook(record), torch.inference_mode():
+        output = qwen._TiledConv1d(conv, qwen._MAX_ELEMENTS)(x)
+    assert output.shape == (1, channels, length + 3)
+    assert max(sizes) < torch.iinfo(torch.int32).max
+
+
+@pytest.mark.parametrize("tile_budget", [qwen._MAX_ELEMENTS, 8192])
+def test_moe_raw_target_scores_and_greedy_ids_match_multimodal_checkpoint(tmp_path, monkeypatch, tile_budget):
+    # The smaller budget forces both convolutions and routed expert GEMMs
+    # through multiple tiles in every applicable layer of this tiny model.
+    monkeypatch.setattr(qwen, "_MAX_ELEMENTS", tile_budget)
     monkeypatch.chdir(tmp_path)
     repo = "Qwen/Qwen3.5-35B-A3B-Base"
     config = Qwen3_5MoeConfig(
@@ -51,7 +99,7 @@ def test_moe_raw_target_scores_and_greedy_ids_match_multimodal_checkpoint(tmp_pa
     tokenizer = Tokenizer(WordLevel({"[UNK]": 0, raw: 1, "é": 2}, unk_token="[UNK]"))
     tokenizer.normalizer = normalizers.NFC()
     PreTrainedTokenizerFast(tokenizer_object=tokenizer).save_pretrained(repo)
-    scorer = QwenScorer("35B-A3B", device="cpu")
+    scorer = qwen.QwenScorer("35B-A3B", device="cpu")
     assert scorer.tokenizer.decode(scorer.tokenizer.encode(raw, add_special_tokens=False)) == raw
 
     reference = Qwen3_5MoeForConditionalGeneration.from_pretrained(
@@ -65,7 +113,16 @@ def test_moe_raw_target_scores_and_greedy_ids_match_multimodal_checkpoint(tmp_pa
     targets = tokens[rows, positions + 1]
     for row, end in enumerate(positions[:, -1]):
         tokens[row, end + 1 :] = 0
-    scores, greedy = scorer.score_greedy(tokens, positions, targets)
+    # Bound the routed hidden states observed by the dispatched HF module.
+    routed_sizes = []
+
+    def record_routed_sizes(module, args):
+        hidden, indices, _ = args
+        routed_sizes.append(hidden.numel() * indices.shape[-1])
+
+    with scorer.model.model.layers[0].mlp.experts.experts.register_forward_pre_hook(record_routed_sizes):
+        scores, greedy = scorer.score_greedy(tokens, positions, targets)
+    assert max(routed_sizes) <= tile_budget
     with torch.inference_mode():
         ids = torch.from_numpy(tokens[:, : positions.max() + 1]).long()
         hidden = reference.model.language_model(input_ids=ids, use_cache=False).last_hidden_state

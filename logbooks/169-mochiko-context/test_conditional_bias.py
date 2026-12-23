@@ -76,11 +76,12 @@ def test_all_six_corrections_against_direct_fp64_softmax_for_padded_native_predi
         hidden = target_states(
             scorer.model, jax.device_put(tokens, scorer.sharding), jax.device_put(indices, scorer.sharding)
         )
+    states = np.asarray(hidden, dtype=np.float64)
     head = np.asarray(scorer.model.output_proj, dtype=np.float64)
     for row in np.flatnonzero(positions[:, 0] > guard):
         n = np.count_nonzero(positions[row])
         expected, entropy = _reference(
-            np.asarray(hidden[row], dtype=np.float64),
+            states[row],
             head,
             tokens[row],
             positions[row, :n],
@@ -132,4 +133,23 @@ def test_uniform_kernel_counts_partial_block_and_excludes_the_first_guarded_succ
     bias = np.log((np.array([256, 1, 0]) + 0.5) / (257 / 3 + 0.5))
     scales = np.array([sum(pair) for pair in ARMS.values()])
     expected = -np.log(3) - log_softmax(np.outer(bias, scales), axis=0)
+    np.testing.assert_allclose(np.asarray(changes)[0], expected, atol=2e-6)
+
+
+def test_262k_bank_uses_all_prompt_blocks_and_stops_before_the_target():
+    width = 262_144
+    first = width - 241
+    # Exact uniform probabilities and kernel weights isolate long indexing.
+    tokens = np.zeros((1, width), dtype=np.int32)
+    tokens[0, 65_537:131_073] = 1
+    tokens[0, 131_073 : first + 1] = 2
+    tokens[0, first + 1 :] = 3
+    positions = np.arange(first, first + 4, dtype=np.int32)[None]
+    labels = np.arange(4, dtype=np.int32)[None]
+    states = jnp.zeros((1, width, 4), dtype=jnp.bfloat16)
+    head = jnp.zeros((4, 4), dtype=jnp.bfloat16)
+    changes = jax.jit(_changes_shard)(states, tokens, positions, labels, head, 0)
+    counts = np.array([65_536, 65_536, first - 131_072, 0])
+    bias = np.log((counts + 0.5) / (first / 4 + 0.5))
+    expected = -np.log(4) - log_softmax(np.outer(bias, np.sum(list(ARMS.values()), axis=1)), axis=0)
     np.testing.assert_allclose(np.asarray(changes)[0], expected, atol=2e-6)

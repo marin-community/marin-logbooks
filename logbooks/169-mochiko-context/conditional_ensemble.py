@@ -4,9 +4,11 @@
 """Pair conditional corrections with a frozen causal mixture of two context windows.
 
 Run conditional_bias with --token-losses and --conditions 4k full, optionally
-including 16k and 32k. For each longer cap, mix just 4K and that cap, starting
+including 16k, 32k, 64k and 128k. Use --history-guard 0 on both commands
+for the 262K panels. For each longer cap, mix just 4K and that cap, starting
 from a fresh prior for every document. Both views use the same coefficients.
 The short loss for each combination is its own corrected or native 4K loss.
+G64 subtracts full BPB from 64K BPB. All deltas subtract the native control.
 
 The report pools bytes within sources, weights book and code equally, and
 resamples documents jointly across all variants. Negative loss changes and
@@ -28,6 +30,7 @@ from .residual_report import CAPS, GUARD
 RULE = Rule(0.5, 0.25, 0.9375)
 BLENDS = ("blend_0125", "primary")
 BLEND_ARMS = {ARMS[name][0]: name for name in BLENDS}
+LONG_CAPS = ("64k", "128k")
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,12 @@ class Result:
     delta_full: Estimate
     delta_gain: Estimate
     full_minus_ensemble: Estimate
+    bpb_64k: Estimate | None
+    delta_64k: Estimate | None
+    bpb_128k: Estimate | None
+    delta_128k: Estimate | None
+    g64: Estimate | None
+    delta_g64: Estimate | None
 
 
 def _token_losses(path: Path, base: dict[Key, Score], guard: int, temperature: float):
@@ -95,8 +104,8 @@ def _panel(scores: Path, corpus: Path, per_source: int):
     base = read_scores(scores)
     sources = sorted({row.source for row in base.values()})
     caps = {row.condition for row in base.values()} - {"full"}
-    if not set(sources) <= set(NATURAL) or not {"4k"} <= caps <= set(CAPS):
-        raise ValueError("Expected natural 4k/full pairs with optional 16k and 32k views")
+    if not set(sources) <= set(NATURAL) or not {"4k"} <= caps <= {*CAPS, *LONG_CAPS}:
+        raise ValueError("Expected natural 4k/full pairs with optional 16k, 32k, 64k and 128k views")
     _check_corpus(corpus, base, sorted(caps), sources, per_source)
     return base, sources, sorted(caps)
 
@@ -110,6 +119,7 @@ def _samples(base: dict[Key, Score], sources: list[str], caps: list[str], files:
             if any((source, uid, cap) not in base for uid in docs):
                 raise ValueError(f"Missing {cap} view for {source}")
             rows = [base[source, uid, cap] for uid in docs]
+            # Identical sorted UIDs and source-specific seed pair every cap on each draw.
             paired = _draws(rows, files, RESAMPLES, SEED)["micro"]
             views[cap], views["full"] = paired[:, ::2], paired[:, 1::2]
         samples[source] = views
@@ -128,6 +138,7 @@ def compare(scores: Path, corpus: Path, *, guard: int = GUARD, temperature: floa
     for source, sample in samples.items():
         short, full = sample["4k"], sample["full"]
         gain = short - full
+        g64 = sample["64k"] - full if "64k" in caps else None
         changes = {cap: x - x[:, :1] for cap, x in sample.items()}
         # The first two methods are the fixed native and ensemble-only controls.
         for i, (method, coefficient) in enumerate(variants):
@@ -145,6 +156,12 @@ def compare(scores: Path, corpus: Path, *, guard: int = GUARD, temperature: floa
                     delta_full=_estimate(changes["full"][:, i]),
                     delta_gain=_estimate(gain[:, i] - gain[:, 0]),
                     full_minus_ensemble=_estimate(full[:, i] - full[:, 1]),
+                    bpb_64k=_estimate(sample["64k"][:, i]) if "64k" in caps else None,
+                    delta_64k=_estimate(changes["64k"][:, i]) if "64k" in caps else None,
+                    bpb_128k=_estimate(sample["128k"][:, i]) if "128k" in caps else None,
+                    delta_128k=_estimate(changes["128k"][:, i]) if "128k" in caps else None,
+                    g64=_estimate(g64[:, i]) if g64 is not None else None,
+                    delta_g64=_estimate(g64[:, i] - g64[:, 0]) if g64 is not None else None,
                 )
             )
     return results
@@ -167,11 +184,17 @@ def main():
     results = compare(
         args.scores, args.corpus, guard=args.history_guard, temperature=args.similarity_scale, per_source=args.per_source
     )
+    extended = results[0].bpb_64k is not None or results[0].bpb_128k is not None
     if args.compact:
-        print("source method coefficient | Δ4K | Δ16K | Δ32K | Δfull | Δgain | full minus ensemble (paired 95% CI)")
+        extra = " | 64K | Δ64K | 128K | Δ128K | G64 | ΔG64" if extended else ""
+        print(
+            f"source method coefficient | Δ4K | Δ16K | Δ32K | Δfull | Δgain | full minus ensemble{extra} (paired 95% CI)"
+        )
     for row in results:
         if args.compact:
             values = row.delta_4k, row.delta_16k, row.delta_32k, row.delta_full, row.delta_gain, row.full_minus_ensemble
+            if extended:
+                values += row.bpb_64k, row.delta_64k, row.bpb_128k, row.delta_128k, row.g64, row.delta_g64
             print(f"{row.source} {row.method} {row.coefficient:g}", *map(_interval, values), sep=" | ")
         else:
             print(json.dumps(asdict(row), allow_nan=False))

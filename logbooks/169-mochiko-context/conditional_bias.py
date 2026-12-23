@@ -9,6 +9,8 @@ the continuation. The conditional counts have total mass equal to the effective
 sample size of the cosine kernel. With --token-losses, token_bits holds native
 losses and conditional.token_delta_bits holds changes [target, arm] in ARMS
 order. Use --conditions 4k full for just the two views in conditional_ensemble.
+For 262K books use --token-losses --history-guard 0 --conditions 4k 64k full
+or include 16k, 32k and 128k when those prompts are available.
 Add --entropy-coefficient 0.125 or 0.25 with --token-losses to record the
 entropy of one corrected predictive distribution per target for entropy_gate.
 """
@@ -27,7 +29,7 @@ from jax.sharding import get_abstract_mesh, reshard
 from rigging.filesystem.buckets import filesystem_for
 
 from .analysis import NATURAL
-from .conditional_ensemble import BLEND_ARMS
+from .conditional_ensemble import BLEND_ARMS, LONG_CAPS
 from .conditional_report import ARMS, TEMPERATURE, add_controls
 from .continuous_cache import _scores_and_states
 from .measure import Trial, _record, grouped_trials, load_scorer, pack, parse_args, read_examples
@@ -239,12 +241,17 @@ def main():
     sources = args.sources or ["book", "code"]
     conditions = args.conditions or [*CAPS, "full"]
     required = {"4k", "full"} if args.token_losses else {"4k", "16k", "full"}
-    if set(sources) - set(NATURAL) or not required <= set(conditions) <= {*CAPS, "full"}:
+    extended = set(conditions).intersection(LONG_CAPS)
+    if extended and (not args.token_losses or args.history_guard != 0):
+        raise ValueError("Use --token-losses --history-guard 0 for 64k and 128k views")
+    if set(sources) - set(NATURAL) or not required <= set(conditions) <= {*CAPS, *LONG_CAPS, "full"}:
         raise ValueError(f"Use book, code or agent with at least {sorted(required)}")
     fs, key = filesystem_for(args.out)
     if fs.exists(key):
         raise FileExistsError(args.out)
     digest, examples = read_examples(args.corpus, args.per_source, sources)
+    if extended and any(set(conditions) - ex.prompts.keys() for ex in examples):
+        raise ValueError(f"Missing a requested prompt in the 262K panel for {conditions}")
     scorer, config, _ = load_scorer(args)
     groups = grouped_trials(scorer.tokenizer, examples, conditions)
     rows = score(

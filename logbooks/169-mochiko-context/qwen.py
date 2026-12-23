@@ -18,6 +18,75 @@ _REVISIONS = {
     _MOE_SIZE: "0f0813072d2358973511097385626f21fcb6d422",
 }
 _PROJECTION_CHUNK = 512
+# At 262K the 35B model has 2**31 QKV elements before padding, and the
+# routed hidden states expand to 2**32. Keep each kernel below signed int32
+# indexing while retaining the original operations through 65,536 tokens.
+_MAX_ELEMENTS = 1 << 30
+
+
+class _TiledConv1d(torch.nn.Module):
+    """Evaluate the original causal convolution in time tiles, including its padded suffix."""
+
+    def __init__(self, conv: torch.nn.Conv1d, max_elements: int):
+        super().__init__()
+        if (
+            conv.groups != conv.in_channels
+            or conv.out_channels != conv.in_channels
+            or conv.padding != (conv.kernel_size[0] - 1,)
+            or conv.padding_mode != "zeros"
+            or conv.stride != (1,)
+            or conv.dilation != (1,)
+        ):
+            raise ValueError("Expected Qwen's unit-stride causal depthwise convolution")
+        self.conv = conv
+        self.max_elements = max_elements
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        batch, channels, length = x.shape
+        pad = self.conv.padding[0]
+        span = 1 + sum((n - 1) * stride for n, stride in zip(x.shape, x.stride(), strict=True))
+        if max(span, batch * channels * (length + 2 * pad)) <= self.max_elements:
+            return self.conv(x)
+
+        # One left halo of real tokens, plus both implicit zero pads. Clone
+        # after slicing so a transposed QKV view cannot retain oversized strides.
+        step = self.max_elements // channels - 3 * pad
+        if step <= 0:
+            raise ValueError("Convolution tile cannot fit one token and its halo")
+        output = x.new_empty((batch, channels, length + pad))
+        for row in range(batch):
+            for start in range(0, length, step):
+                stop = min(length, start + step)
+                left = max(0, start - pad)
+                tile = x[row : row + 1, :, left:stop].clone(memory_format=torch.contiguous_format)
+                values = self.conv(tile)
+                # Only the last tile owns the trailing zero-padded outputs.
+                end = stop + pad if stop == length else stop
+                output[row : row + 1, :, start:end] = values[:, :, start - left : end - left]
+                del tile, values  # Release both multi-GB buffers before the next allocation.
+        return output
+
+
+class _TiledExperts(torch.nn.Module):
+    """Bound grouped-MM temporaries after the router has selected experts per token."""
+
+    def __init__(self, experts: torch.nn.Module, max_elements: int):
+        super().__init__()
+        self.experts = experts
+        self.max_elements = max_elements
+
+    def forward(self, hidden: torch.Tensor, indices: torch.Tensor, weights: torch.Tensor) -> torch.Tensor:
+        width = max(hidden.shape[-1], 2 * self.experts.intermediate_dim)
+        step = self.max_elements // (indices.shape[-1] * width)
+        if step == 0:
+            raise ValueError("Expert tile cannot fit one routed token")
+        if len(hidden) <= step:
+            return self.experts(hidden, indices, weights)
+        output = torch.empty_like(hidden)
+        for start in range(0, len(hidden), step):
+            rows = slice(start, start + step)
+            output[rows] = self.experts(hidden[rows], indices[rows], weights[rows])
+        return output
 
 
 def _moe_device_map(num_layers: int, num_devices: int) -> dict[str, int]:
@@ -48,6 +117,12 @@ def _load_moe(repo: str, revision: str, device: str) -> Qwen3_5MoeForCausalLM:
     )
     if info["missing_keys"]:
         raise ValueError(f"Missing Qwen text weights in {repo}: {info['missing_keys']}")
+    # Wrap after dispatch and call the original modules so Accelerate still
+    # runs their device hooks. Attention itself always sees the entire history.
+    for layer in model.model.layers:
+        if layer.layer_type == "linear_attention" and layer.linear_attn.causal_conv1d_fn is None:
+            layer.linear_attn.conv1d = _TiledConv1d(layer.linear_attn.conv1d, _MAX_ELEMENTS)
+        layer.mlp.experts = _TiledExperts(layer.mlp.experts, _MAX_ELEMENTS)
     return model.eval()
 
 
