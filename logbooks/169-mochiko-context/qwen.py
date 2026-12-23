@@ -26,6 +26,8 @@ class QwenScorer:
         repo = f"Qwen/Qwen3.5-{size}-Base"
         self.checkpoint = f"{repo}@{revision}"
         self.tokenizer = AutoTokenizer.from_pretrained(repo, revision=revision)
+        # Preserve the exact UTF-8 strings, including decomposed accents in PG19.
+        self.tokenizer.backend_tokenizer.normalizer = None
         model = Qwen3_5ForCausalLM.from_pretrained(
             repo, revision=revision, dtype=torch.bfloat16, attn_implementation="sdpa"
         )

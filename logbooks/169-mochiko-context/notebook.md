@@ -90,3 +90,29 @@ The 16K natural gain after 16K training was 0.02579, 0.02333 and 0.02558 BPB on 
 Jobs use the prefix `cg169-e16-d{width}-{stage}-`, with stage in 4, 16, 65, 262 or 4q148 (the original weights evaluated at 1.48). The job suffix and snapshot were `a` on d512 and d768 ([26a2899](https://github.com/marin-community/marin-logbooks/commit/26a2899f32c4c7b06b217f4056f46cd443e7ed39)), `b` on d1024 ([7667dac](https://github.com/marin-community/marin-logbooks/commit/7667dac847cf1636596de2e5ce24c556af840a65)), and `a` on the d1536 and d2048 4K baselines ([2183daf](https://github.com/marin-community/marin-logbooks/commit/2183dafe2cf4f0eb1d94ef4ab5c73c40f182be9f)). All used one H100 with 16,384 batch tokens except d1024 and d1536 (32,768 batch tokens) and d2048 (four H100s). Each produced 1,096 verified scores. d1024's original one-row execution failed at KV head alignment. A two-row batch succeeded. [The singleton regression fix](https://github.com/marin-community/marin-logbooks/commit/b65aba1f2f71c0690ac25fce95920d12de207146) will cover longer sequences.
 
 Qwen 0.8B (`cg169-e16-q08-c`) scored 0.03710 natural gain and 0.53600 full BPB. Qwen 2B (`cg169-e16-q2b-a`) scored 0.03415 and 0.47855. Both got 64/64 lookup targets, as did d1024 after the 16K phase, despite different natural-context gains. The earlier 0.8B attempt with an explicit cache also failed. [Separating the JAX imports](https://github.com/marin-community/marin-logbooks/commit/7667dac847cf1636596de2e5ce24c556af840a65) prevented jax-triton from clearing the runtime's Triton cache setting. Both references use that revision and one H100.
+
+### 2026-12-23 06:02 UTC - Make a second forecast at a 65K evaluation window
+
+Generate the 65K panel with the same source and `--length 65536 --count 48`. The decompressed SHA-256 is `0e41b287efcad16403609c7b61e8a3c7766617ca598dc330aaedf709d8aa31af`. Only one OpenHands instance qualifies, so pass `--sources book code lookup mrcr` to both measure and forecast. Each checkpoint contributes 967 scores covering 48 books, 31 Python packages, 48 lookups and 48 MRCR queries. This panel changes the documents and the targets. Use within-panel changes between the 4K, 8K, 16K, 32K and full prompts for comparisons by distance.
+
+Use the log-active-parameter forecast above with the same three smaller models, changing only the evaluation panel. We still have no measurements of extended models larger than d1024. The table reports predicted 4K minus full BPB. The simple comparison carries each d1024 point forward. The two-rung backtest of the 16K-trained model on 65K code missed d1024 by +0.03169 BPB, making that particular extrapolation suspect.
+
+| Target | Training | Books | Code | MRCR |
+| --- | --- | ---: | ---: | ---: |
+| d1536 | 16K | 0.00479 | 0.00139 | 0.47014 |
+| d1536 | 65K | 0.01471 | 0.04231 | 0.49562 |
+| d1536 | 262K | 0.01424 | 0.04252 | 0.49963 |
+| d2048 | 16K | 0.00205 | −0.00377 | 0.45021 |
+| d2048 | 65K | 0.01267 | 0.04390 | 0.45787 |
+| d2048 | 262K | 0.01174 | 0.04302 | 0.45927 |
+| Carry d1024 | 16K | 0.00905 | 0.00199 | 0.48389 |
+| Carry d1024 | 65K | 0.01933 | 0.04079 | 0.54017 |
+| Carry d1024 | 262K | 0.01907 | 0.04332 | 0.54212 |
+
+The jobs `cg169-e65-d{width}-{stage}-a` use the e16 command with the source filter and 16,384 batch tokens. The d512 and d768 runs use [7667dac](https://github.com/marin-community/marin-logbooks/commit/7667dac847cf1636596de2e5ce24c556af840a65), d1024 uses [b65aba1](https://github.com/marin-community/marin-logbooks/commit/b65aba1f2f71c0690ac25fce95920d12de207146). All used one H100. `cg169-e65-q08-a` and `cg169-e65-q2b-a` failed the exact byte check for PG19 book 47068. Qwen's NFC normalization changes this book and the lookup derived from it. Disable that normalization to preserve the raw bytes. No 16K panel inputs differ under NFC.
+
+### 2026-12-23 06:02 UTC - Predefine a finite-budget prediction and mixture test
+
+[Training source](https://github.com/marin-community/marin-logbooks/commit/372bfb3bfdff6e2691120acafc43bdda9406b327). Run `python -m logbooks.169-mochiko-context.train --version 2026.12.23 --size d512 --phase 16k --updates 256 --at-update 8 --at-update 32 --at-update 128 --long-weight 1 --wandb-mode offline --run` and repeat at weight 16. Jobs `cg169-tr512-16-x1-a` and `cg169-tr512-16-x16-a` use eight H100s each. Both restore step 3930 and its optimizer with the same schedule, shuffle the existing d2048 sample at handoff and run 1,073,741,824 tokens. The intended shares from documents over 65,536 tokens are about 22% and 66%. Tiny cells whose streams cannot support epoch slicing remain intact. No change to the shared caches or the pipeline in #162.
+
+Fit gain after 8, 32 and 128 updates to an intercept plus the inverse square root of updates. Predict 256 updates. Compare absolute error to carrying 128 forward and extrapolating linearly in log updates. Score natural BPB as primary. Report MRCR separately and inspect short and full losses to detect spurious improvements. Experiment with other learning curves on small runs only before a second forecast at a larger width.
