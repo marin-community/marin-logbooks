@@ -236,3 +236,22 @@ The 128-step natural contrast of 16× versus 1× declines across widths, from 0.
 A second test at d512 starts from step 5083. Use `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64` at each weight. The runs `cg169-tr512-65-x{1,16}-a` save under `cg169-d512-65k-x1-128-de778bdb` and `cg169-d512-65k-x16-128-0f9db6a4` respectively. Each has four permanent checkpoints. Evaluate the 65K panel as `cg169-p65-d512-65x{1,16}-u{updates}-a` using the original 65K source filter.
 
 The [training intervention](https://github.com/marin-community/marin-logbooks/commit/6959018f849c207a1f74498c6dc6a5408fd4b092) adds `--attention growing` at weight 16 in both stages, with the same optimizer schedule, model checkpoint, token stream and budget. Jobs `cg169-tr512-{16,65}-x16-grow-a` retain the parent QK multiplier and increase global attention strength above the parent window. Evaluate these models with `--qk 1.3 --log-scale 4608 0.2 1` and `--qk 1.48 --log-scale 16384 0.2 1` respectively.
+
+### 2026-12-23 06:44 UTC - Freeze transfer predictions before reading controlled large-model scores
+
+At 256 updates the controlled d1024 results were 0.02292 (1×) and 0.02404 (16×), versus 0.02279 and 0.02339 forecast. The exposure contrast is +0.00112 [0.00060, 0.00167]. Full loss fell by 0.00073 while short loss rose by 0.00038. This trade is less favorable than at d512 and d768 where both losses fell. Across the six prospectively held 256-update endpoints, inverse-root extrapolation / carrying the update-128 value / log-update extrapolation have natural-gain MAE 0.000384 / 0.000674 / 0.001308. For MRCR the same MAEs are 0.00652 / 0.00415 / 0.01217. On this retrieval task simply carrying forward wins.
+
+Before measuring either **controlled** large-width trajectory, freeze a cross-width law. The pre-existing d1536 production checkpoints are known and have a different recipe and budget. The fit uses only the d512, d768 and d1024 controlled runs at both exposures and updates 8, 32, 128 and 256. Use the measured parent at the pilot's attention setting as G₀. Fit G(t) = A + (G₀ − A) / √(1 + t/T), T = 9.514 (active nonembedding parameters / 162M)^0.75 updates. The 1× and 16× plateaus are 0.02583 and 0.02751. Each update uses 4,194,304 tokens. This ansatz risks overestimating the persistence of unusually poor unextended gain, especially at d2048.
+
+| Width | Weight | 8 | 32 | 128 | 256 | 95% paired document interval at 256 | Log-size at 256 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| d1536 | 1 | 0.00186 | 0.00803 | 0.01518 | 0.01801 | 0.01220 to 0.02369 | 0.02023 |
+| d1536 | 16 | 0.00211 | 0.00865 | 0.01623 | 0.01923 | 0.01325 to 0.02501 | 0.02094 |
+| d2048 | 1 | −0.03292 | −0.02245 | −0.00601 | 0.00178 | −0.00912 to 0.01147 | 0.01887 |
+| d2048 | 16 | −0.03278 | −0.02203 | −0.00517 | 0.00283 | −0.00833 to 0.01279 | 0.01937 |
+
+Compare absolute errors across all four updates with log-size fits and copying d1024 at each update (0.02292 / 0.02404 at 256). Separately, after reading only through step 32, predict 128 and 256 by anchoring the same curve there, G(t) = A + (G₃₂ − A) √((T + 32)/(T + t)). Compare against carrying G₃₂. Document intervals omit training seed and misspecification uncertainty. A **retrospective** adjacent-width test fitting d512 and d768 to predict d1024 gave MAE 0.00051 / 0.00060 for the uncalibrated curve, 0.00134 / 0.00122 for copying d768 and 0.00670 / 0.00696 for log size. Two widths give a fragile slope.
+
+From [f9c6277](https://github.com/marin-community/marin-logbooks/commit/f9c62778b4ada90ed2743253607ae3cb592e80ef), run `uv run python -m logbooks.169-mochiko-context.scaling --root scratch/scores --corpus panel16.jsonl.gz --target d1536 --weight 1` for both widths and weights. Add `--calibrated` for the 32-step adaptation and `--verify` to include outcomes. Scores use their Iris job names as filenames with .jsonl.
+
+Also freeze 65K d512 forecasts for 128 updates from 8/32/64 through the same inverse-root budget extrapolation. Book / code / MRCR predictions are 0.02457 / 0.03795 / 0.63887 at 1× and 0.02713 / 0.04103 / 0.66681 at 16×. These outcomes use a different panel and start from the 16K handoff.
