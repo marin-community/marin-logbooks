@@ -27,7 +27,6 @@ order.
 from __future__ import annotations
 
 import argparse
-import functools
 import hashlib
 import json
 import logging
@@ -71,9 +70,14 @@ INVENTORY_SHARDS = 2
 DEFAULT_PER_LANGUAGE_TOKENS = 2.5e9
 
 
-@functools.lru_cache(maxsize=1)
+_TOKENIZER: PreTrainedTokenizer | None = None
+
+
 def tokenizer() -> PreTrainedTokenizer:
-    return AutoTokenizer.from_pretrained(marin_tokenizer)
+    global _TOKENIZER
+    if _TOKENIZER is None:
+        _TOKENIZER = AutoTokenizer.from_pretrained(marin_tokenizer)
+    return _TOKENIZER
 
 
 def language_code(language: str) -> str:

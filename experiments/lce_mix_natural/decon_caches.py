@@ -28,31 +28,39 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import functools
 import json
 import logging
 import os
 from collections import Counter
 from collections.abc import Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 from typing import Any
 
 import numpy as np
+import pyarrow as pa
 from fray.types import ResourceConfig
 from levanter.store.cache import TreeCache, consolidate_shard_cache_ledgers, write_levanter_cache
 from marin.datakit.decon import (
     ITEMS_SUBDIR,
     WINDOW,
     DeconKeys,
+    DeconScan,
+    _index,
     build_keys,
     mark_source,
-    scan_source,
     score_pairs,
 )
-from marin.datakit.decon_tables import read_table
+from marin.datakit.decon_keys import MAX_DOC_CHARS, Candidate, long_record_pairs, record_pairs
+from marin.datakit.decon_tables import read_table, write_table
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
 from rigging.filesystem.transfer import copy
 from transformers import AutoTokenizer, PreTrainedTokenizer
+from zephyr import counters
+from zephyr.context import ZephyrContext
+from zephyr.dataset import Dataset
+from zephyr.runners import InlineRunner
 
 from experiments.datakit.decontam.config import (
     CPU_SCORE_WORKERS,
@@ -82,6 +90,8 @@ COPY_WORKER = ResourceConfig(cpu=1, ram="4g", disk="4g")
 MARK_WORKER = ResourceConfig(cpu=2, ram="16g", disk="8g")
 # Tokens decoded per read window; a long document is decoded whole within its window's list.
 DECODE_WINDOW_TOKENS = 1_000_000
+# Tokens scanned per preemption-safe decode-batch task (~20-45s on 2 CPUs).
+SCAN_BATCH_TOKENS = 4_000_000
 KEYS_PER_CACHE = 1
 COMPONENTS = ("A", "B1", "B2", "C", "D")
 
@@ -112,29 +122,63 @@ def _input_ids_field(shard: str) -> tuple[Any, TreeCache]:
     return cache.store.tree["input_ids"], cache
 
 
-def iter_documents(shard: str) -> Iterator[tuple[int, np.ndarray]]:
-    """Each document of one shard as ``(row index, token ids)``, reading about a million tokens at a time."""
+def shard_decode_batches(shard: str, *, max_tokens: int = SCAN_BATCH_TOKENS) -> list[tuple[int, int]]:
+    """Partition one shard's documents into contiguous ``(start_row, stop_row)`` batches of up to *max_tokens*."""
     field, cache = _input_ids_field(shard)
     rows = int(field.num_rows)
     if rows <= 0:
-        return
+        return []
     offsets = np.asarray(asyncio.run(cache.flat_field_document_offsets("input_ids", 0, rows)), dtype=np.int64)
+    batches: list[tuple[int, int]] = []
     start = 0
     while start < rows:
         base = int(offsets[start])
-        stop = int(np.searchsorted(offsets, base + DECODE_WINDOW_TOKENS, side="right")) - 1
+        stop = int(np.searchsorted(offsets, base + max_tokens, side="right")) - 1
         stop = min(max(stop, start + 1), rows)
-        low, high = int(offsets[start]), int(offsets[stop])
-        data = np.asarray(field.data[low:high].read().result())
-        for row in range(start, stop):
-            yield row, data[int(offsets[row]) - low : int(offsets[row + 1]) - low]
+        batches.append((start, stop))
         start = stop
+    return batches
 
 
-@functools.lru_cache(maxsize=1)
+def iter_document_range(shard: str, start_row: int, stop_row: int) -> Iterator[tuple[int, np.ndarray]]:
+    """Documents ``[start_row, stop_row)`` of one shard as ``(row index, token ids)``, windowed by token count."""
+    if start_row >= stop_row:
+        return
+    field, cache = _input_ids_field(shard)
+    offsets = np.asarray(
+        asyncio.run(cache.flat_field_document_offsets("input_ids", start_row, stop_row)), dtype=np.int64
+    )
+    rel_start = 0
+    count = stop_row - start_row
+    while rel_start < count:
+        base = int(offsets[rel_start])
+        rel_stop = int(np.searchsorted(offsets, base + DECODE_WINDOW_TOKENS, side="right")) - 1
+        rel_stop = min(max(rel_stop, rel_start + 1), count)
+        low, high = int(offsets[rel_start]), int(offsets[rel_stop])
+        data = np.asarray(field.data[low:high].read().result())
+        for rel in range(rel_start, rel_stop):
+            yield start_row + rel, data[int(offsets[rel]) - low : int(offsets[rel + 1]) - low]
+        rel_start = rel_stop
+
+
+def iter_documents(shard: str) -> Iterator[tuple[int, np.ndarray]]:
+    """Each document of one shard as ``(row index, token ids)``, reading about a million tokens at a time."""
+    field, _cache = _input_ids_field(shard)
+    rows = int(field.num_rows)
+    if rows <= 0:
+        return
+    yield from iter_document_range(shard, 0, rows)
+
+
+_DECODER: PreTrainedTokenizer | None = None
+
+
 def decoder() -> PreTrainedTokenizer:
     """The Marin tokenizer, loaded once per worker process."""
-    return AutoTokenizer.from_pretrained(marin_tokenizer)
+    global _DECODER
+    if _DECODER is None:
+        _DECODER = AutoTokenizer.from_pretrained(marin_tokenizer)
+    return _DECODER
 
 
 def record_id(shard: str, row: int) -> str:
@@ -244,11 +288,16 @@ def _deliver_shard(task: tuple[str, str, list[str]]) -> dict:
     return {"target": target, "copied": False, "dropped": len(dropped), "written": written["count"]}
 
 
-@functools.lru_cache(maxsize=8)
+_DELIVER_CONTEXTS: dict[tuple[str, int], Any] = {}
+
+
 def _deliver_context(name: str, max_workers: int):
     from zephyr.context import ZephyrContext  # noqa: PLC0415  # a worker context per delivery
 
-    return ZephyrContext(name=name, resources=COPY_WORKER, max_workers=max_workers)
+    key = (name, max_workers)
+    if key not in _DELIVER_CONTEXTS:
+        _DELIVER_CONTEXTS[key] = ZephyrContext(name=name, resources=COPY_WORKER, max_workers=max_workers)
+    return _DELIVER_CONTEXTS[key]
 
 
 def deliver_cache(
@@ -274,6 +323,194 @@ def deliver_cache(
     }
 
 
+def _batch_tag(batch_idx: int, num_batches: int) -> str:
+    return f"batch-{batch_idx:05d}-of-{num_batches:05d}"
+
+
+def _scan_batch_task(
+    task: tuple[str, str, int, int, int, int, str, int, str, str, str],
+) -> dict:
+    """Scan one decode-batch ``[start_row, stop_row)`` of one shard, writing batch-level done markers."""
+    (
+        shard,
+        name,
+        batch_idx,
+        num_batches,
+        start_row,
+        stop_row,
+        locators_path,
+        width,
+        batch_pairs_dir,
+        batch_stats_dir,
+        stats_dir,
+    ) = task
+    shard_done = StoragePath(prefix_join(stats_dir, f"{name}.json"))
+    if shard_done.exists():
+        return {"file": name, "batch": batch_idx, "skipped": True}
+    tag = _batch_tag(batch_idx, num_batches)
+    batch_done = StoragePath(prefix_join(prefix_join(batch_stats_dir, name), f"{tag}.json"))
+    if batch_done.exists():
+        return json.loads(batch_done.read_text())
+    table, locators = _index(locators_path)
+    tok = decoder()
+    stats = {
+        "file": name,
+        "batch": batch_idx,
+        "records": 0,
+        "chars": 0,
+        "candidate_records": 0,
+        "pairs": 0,
+        "long_records": 0,
+    }
+    found: list[Candidate] = []
+    for row, tokens in iter_document_range(shard, start_row, stop_row):
+        text = tok.decode(tokens.tolist(), skip_special_tokens=True)
+        rec_id = record_id(shard, row)
+        stats["records"] += 1
+        stats["chars"] += len(text)
+        if len(text) > MAX_DOC_CHARS:
+            stats["long_records"] += 1
+            pairs = long_record_pairs(rec_id, text, table, locators, width)
+        else:
+            pairs = record_pairs(rec_id, text, table, locators, width)
+        stats["candidate_records"] += bool(pairs)
+        found += pairs
+    stats["pairs"] = len(found)
+    if found:
+        pair_out = prefix_join(prefix_join(batch_pairs_dir, name), f"{tag}.parquet")
+        StoragePath(pair_out).parent.mkdirs()
+        write_table(pa.Table.from_pylist([asdict(pair) for pair in found]), pair_out)
+    counters.pipeline.update_counter("decon/candidate_records", stats["candidate_records"])
+    counters.pipeline.update_counter("decon/pairs", stats["pairs"])
+    batch_done.parent.mkdirs()
+    batch_done.write_text(json.dumps(stats))
+    return stats
+
+
+def _merge_shard_batches(
+    name: str,
+    num_batches: int,
+    *,
+    pairs_dir: str,
+    stats_dir: str,
+    batch_pairs_dir: str,
+    batch_stats_dir: str,
+) -> dict:
+    """Combine one shard's decode-batch outputs into canonical ``pairs/<name>`` and ``stats/<name>.json``."""
+    shard_done = StoragePath(prefix_join(stats_dir, f"{name}.json"))
+    if shard_done.exists():
+        return json.loads(shard_done.read_text())
+    merged_stats = {"file": name, "records": 0, "chars": 0, "candidate_records": 0, "pairs": 0, "long_records": 0}
+    pair_tables: list[pa.Table] = []
+    for batch_idx in range(num_batches):
+        tag = _batch_tag(batch_idx, num_batches)
+        batch_done = StoragePath(prefix_join(prefix_join(batch_stats_dir, name), f"{tag}.json"))
+        if not batch_done.exists():
+            raise RuntimeError(f"missing scan batch marker {batch_done}")
+        part = json.loads(batch_done.read_text())
+        for key in ("records", "chars", "candidate_records", "pairs", "long_records"):
+            merged_stats[key] += int(part[key])
+        if part["pairs"]:
+            pair_path = prefix_join(prefix_join(batch_pairs_dir, name), f"{tag}.parquet")
+            pair_tables.append(read_table(pair_path))
+    if pair_tables:
+        write_table(pa.concat_tables(pair_tables), prefix_join(pairs_dir, name))
+    shard_done.parent.mkdirs()
+    shard_done.write_text(json.dumps(merged_stats))
+    return merged_stats
+
+
+def scan_cache_shards(
+    shards: Sequence[str],
+    keys: DeconKeys,
+    output_path: str,
+    *,
+    max_workers: int,
+    max_batch_tokens: int = SCAN_BATCH_TOKENS,
+    zephyr_context: ZephyrContext | None = None,
+) -> DeconScan:
+    """Scan *shards* in preemption-safe decode-batch tasks, writing canonical ``stats/<name>.json`` done markers."""
+    pairs_dir = prefix_join(output_path, "pairs")
+    stats_dir = prefix_join(output_path, "stats")
+    batch_pairs_dir = prefix_join(output_path, "pairs_batches")
+    batch_stats_dir = prefix_join(output_path, "stats_batches")
+
+    all_stats: dict[str, dict] = {}
+    pending: list[tuple[str, str]] = []
+    for shard in shards:
+        name = os.path.basename(os.path.normpath(shard))
+        done = StoragePath(prefix_join(stats_dir, f"{name}.json"))
+        if done.exists():
+            all_stats[name] = json.loads(done.read_text())
+        else:
+            pending.append((shard, name))
+
+    if pending:
+        with ThreadPoolExecutor(max_workers=min(16, len(pending))) as pool:
+            planned = list(pool.map(lambda item: shard_decode_batches(item[0], max_tokens=max_batch_tokens), pending))
+        batch_tasks: list[tuple[str, str, int, int, int, int, str, int, str, str, str]] = []
+        shard_counts: list[tuple[str, int]] = []
+        for (shard, name), batches in zip(pending, planned, strict=True):
+            if not batches:
+                empty = {"file": name, "records": 0, "chars": 0, "candidate_records": 0, "pairs": 0, "long_records": 0}
+                done = StoragePath(prefix_join(stats_dir, f"{name}.json"))
+                done.parent.mkdirs()
+                done.write_text(json.dumps(empty))
+                all_stats[name] = empty
+                continue
+            shard_counts.append((name, len(batches)))
+            for batch_idx, (start_row, stop_row) in enumerate(batches):
+                batch_tasks.append(
+                    (
+                        shard,
+                        name,
+                        batch_idx,
+                        len(batches),
+                        start_row,
+                        stop_row,
+                        keys.locators_path,
+                        keys.width,
+                        batch_pairs_dir,
+                        batch_stats_dir,
+                        stats_dir,
+                    )
+                )
+        if batch_tasks:
+            logger.info("scanning %d decode batches across %d pending shards", len(batch_tasks), len(shard_counts))
+            context = zephyr_context or ZephyrContext(
+                name="decon-scan",
+                resources=SHARD_WORKER,
+                max_workers=min(max_workers, len(batch_tasks)),
+                stage_runner_factory=InlineRunner,
+            )
+            context.execute(Dataset.from_list(batch_tasks).map(_scan_batch_task), map_task_resources=SHARD_WORKER)
+            with ThreadPoolExecutor(max_workers=min(16, len(shard_counts))) as pool:
+                merged = list(
+                    pool.map(
+                        lambda item: _merge_shard_batches(
+                            item[0],
+                            item[1],
+                            pairs_dir=pairs_dir,
+                            stats_dir=stats_dir,
+                            batch_pairs_dir=batch_pairs_dir,
+                            batch_stats_dir=batch_stats_dir,
+                        ),
+                        shard_counts,
+                    )
+                )
+            for row in merged:
+                all_stats[row["file"]] = row
+
+    return DeconScan(
+        pairs_dir=pairs_dir,
+        pair_files=sorted(name for name, st in all_stats.items() if st["pairs"]),
+        counters={
+            f"decon/{field}": sum(int(st[field]) for st in all_stats.values())
+            for field in ("records", "candidate_records", "pairs", "long_records")
+        },
+    )
+
+
 def decon_cache(
     cache_dir: str,
     shards: Sequence[str],
@@ -281,16 +518,16 @@ def decon_cache(
     *,
     max_workers: int,
     drop: bool,
+    scan_context: ZephyrContext | None = None,
 ) -> dict:
     """Scan, score, mark and (optionally) drop one cache over *shards*, returning its counts."""
     root = prefix_join(prefix_join(DECON_ROOT, "caches"), cache_key(cache_dir))
-    scan = scan_source(
+    scan = scan_cache_shards(
         shards=shards,
         keys=keys,
         output_path=prefix_join(root, "scan"),
-        worker_resources=SHARD_WORKER,
         max_workers=max_workers,
-        reader=decoded_records,
+        zephyr_context=scan_context,
     )
     scores = score_pairs(
         scan=scan,
@@ -313,6 +550,7 @@ def decon_cache(
             worker_resources=MARK_WORKER,
             max_workers=max_workers,
             reader=id_records,
+            zephyr_context=scan_context,
         )
         hits = contaminated_rows(marks.main_output_dir)
     delivered = deliver_cache(cache_dir, shards, hits, max_workers=max_workers) if drop else {}
@@ -341,6 +579,12 @@ def run_component(
     keys = load_keys(KEYS_ROOT)
     report: dict[str, Any] = {"component": component, "slice": [slice_index, slice_count], "caches": {}}
     selected = list(caches) if caches else component_caches((component,))
+    scan_context = ZephyrContext(
+        name=f"decon-{component}-{slice_index}",
+        resources=SHARD_WORKER,
+        max_workers=max_workers,
+        stage_runner_factory=InlineRunner,
+    )
     for cache_dir in selected:
         if not StoragePath(cache_dir).exists():
             logger.warning("cache missing, recorded as such: %s", cache_dir)
@@ -355,7 +599,9 @@ def run_component(
         if not mine:
             continue
         logger.info("%s: %d of %d shards", cache_dir, len(mine), len(found))
-        report["caches"][cache_key(cache_dir)] = decon_cache(cache_dir, mine, keys, max_workers=max_workers, drop=drop)
+        report["caches"][cache_key(cache_dir)] = decon_cache(
+            cache_dir, mine, keys, max_workers=max_workers, drop=drop, scan_context=scan_context
+        )
     write_report(report, prefix_join(prefix_join(DECON_ROOT, "reports"), f"{component}-{slice_index}-of-{slice_count}"))
     return report
 
