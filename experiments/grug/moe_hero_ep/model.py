@@ -11,7 +11,7 @@ import dataclasses
 import math
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Literal, NamedTuple
+from typing import Any, Literal, NamedTuple, Protocol, runtime_checkable
 
 import equinox as eqx
 import jax
@@ -1381,6 +1381,20 @@ def _long_layer_schedule(num_layers: int, global_every: int) -> jax.Array:
     return (((layer_indices + 1) % global_every) == 0) | (layer_indices == num_layers - 1)
 
 
+@runtime_checkable
+class AuxiliaryLoss(Protocol):
+    """Training-only scalar and diagnostics on the original normalized hidden states."""
+
+    def __call__(
+        self,
+        model: "Transformer",
+        hidden: jax.Array,
+        tokens: jax.Array,
+        loss_weight: jax.Array,
+        mask: AttentionMask,
+    ) -> tuple[jax.Array, dict[str, jax.Array]]: ...
+
+
 class Transformer(eqx.Module):
     token_embed: jax.Array
     embed_norm: RMSNorm
@@ -1585,6 +1599,7 @@ class Transformer(eqx.Module):
         logsumexp_weight: float | None = None,
         loss_dtype: jnp.dtype = jnp.float32,
         return_router_metrics: bool = False,
+        auxiliary_loss: AuxiliaryLoss | None = None,
     ) -> jax.Array | tuple[jax.Array, dict[str, jax.Array | SummaryStats]]:
         hidden, router_metrics = self(token_ids, mask=mask, replay_experts=replay_experts)
         labels = jnp.pad(token_ids[:, 1:], ((0, 0), (0, 1))).astype(jnp.int32)
@@ -1625,6 +1640,13 @@ class Transformer(eqx.Module):
         if return_router_metrics:
             summarized_metrics = _summarize_router_metrics(router_metrics)
             summarized_metrics["train/cross_entropy_loss"] = cross_entropy_loss
+            if auxiliary_loss is not None:
+                if reduction != "mean" or loss_weight is None or not isinstance(mask, AttentionMask):
+                    raise ValueError("Auxiliary training requires a weighted mean and an attention mask")
+                extra, diagnostics = auxiliary_loss(self, hidden, token_ids, loss_weight, mask)
+                loss = loss + extra
+                summarized_metrics["train/aux_loss"] = extra
+                summarized_metrics.update({f"train/aux/{name}": value for name, value in diagnostics.items()})
             num_moe_layers = router_metrics["router_z_loss_per_layer"].shape[0]
             summarized_metrics["train/router/z_loss_logging_only"] = (
                 jnp.sum(router_metrics["router_z_loss_per_layer"]) / num_moe_layers
@@ -1648,6 +1670,8 @@ class Transformer(eqx.Module):
                     router_metrics["routing_counts_per_layer"], axis=-1, dtype=jnp.int32
                 )
             return loss, summarized_metrics
+        if auxiliary_loss is not None:
+            raise ValueError("Auxiliary training requires return_router_metrics=True")
         return loss
 
 

@@ -74,6 +74,7 @@ from experiments.grug.moe_hero_ep.coordinated_gc import GC_TIME_METRIC, GC_WARMU
 from experiments.grug.moe_hero_ep.expert_placement import ExpertPlacement
 from experiments.grug.moe_hero_ep.model import (
     OFFLOAD_CARRY_REMAT_MODE,
+    AuxiliaryLoss,
     GrugModelConfig,
     RematMode,
     Transformer,
@@ -397,6 +398,7 @@ class GrugTrainerConfig:
     special_tokens: SpecialTokenInit | None = None
     # Renumber the routed experts of the placement's source checkpoint once, when the run restores it.
     expert_placement: ExpertPlacement | None = None
+    auxiliary_loss: AuxiliaryLoss | None = field(default=None, metadata={"fingerprint_omit_value": None})
 
     def __post_init__(self):
         if self.gc_interval is not None and self.gc_interval <= 0:
@@ -1127,7 +1129,7 @@ def balance_attention_rows(batch: GrugLmExample) -> GrugLmExample:
     )
 
 
-def _loss_and_grads(params, batch, mp: jmp.Policy, z_loss: float | None):
+def _loss_and_grads(params, batch, mp: jmp.Policy, z_loss: float | None, auxiliary_loss: AuxiliaryLoss | None = None):
     def loss_fn(model):
         compute_params = mp.cast_to_compute(model)
         return compute_params.next_token_loss(
@@ -1137,13 +1139,21 @@ def _loss_and_grads(params, batch, mp: jmp.Policy, z_loss: float | None):
             reduction="mean",
             logsumexp_weight=z_loss,
             return_router_metrics=True,
+            auxiliary_loss=auxiliary_loss,
         )
 
     return jax.value_and_grad(loss_fn, has_aux=True)(params)
 
 
-def _compute_diagnostic_watch_stats(params, batch, mp: jmp.Policy, z_loss: float | None, watch_config: WatchConfig):
-    (_, _), grads = _loss_and_grads(params, batch, mp, z_loss)
+def _compute_diagnostic_watch_stats(
+    params,
+    batch,
+    mp: jmp.Policy,
+    z_loss: float | None,
+    watch_config: WatchConfig,
+    auxiliary_loss: AuxiliaryLoss | None = None,
+):
+    (_, _), grads = _loss_and_grads(params, batch, mp, z_loss, auxiliary_loss)
     return compute_watch_stats(
         watch_targets=watch_config.watch_targets,
         include_norms=watch_config.include_norms,
@@ -1157,7 +1167,12 @@ def _compute_diagnostic_watch_stats(params, batch, mp: jmp.Policy, z_loss: float
 
 
 def _make_diagnostic_watch_step(
-    mp: jmp.Policy, *, z_loss_weight: float, watch_config: WatchConfig, balance_rows: bool = False
+    mp: jmp.Policy,
+    *,
+    z_loss_weight: float,
+    watch_config: WatchConfig,
+    balance_rows: bool = False,
+    auxiliary_loss: AuxiliaryLoss | None = None,
 ):
     watch_targets = (
         tuple(t.strip() for t in watch_config.watch_targets.split(","))
@@ -1175,7 +1190,7 @@ def _make_diagnostic_watch_step(
         params = apply_qb_betas(params, pending_qb_betas)
         if balance_rows:
             batch = balance_attention_rows(batch)
-        return _compute_diagnostic_watch_stats(params, batch, mp, z_loss, diagnostic_watch_config)
+        return _compute_diagnostic_watch_stats(params, batch, mp, z_loss, diagnostic_watch_config, auxiliary_loss)
 
     return diagnostic_watch_step
 
@@ -1210,6 +1225,7 @@ def _make_train_step(
     balance_rows: bool = False,
     router_bias_mode: RouterBiasMode = RouterBiasMode.UPDATE,
     special_tokens: SpecialTokenInit | None = None,
+    auxiliary_loss: AuxiliaryLoss | None = None,
 ):
     one = jnp.array(1, dtype=jnp.int32)
     z_loss = z_loss_weight if z_loss_weight > 0 else None
@@ -1247,7 +1263,7 @@ def _make_train_step(
         if balance_rows:
             # Moves rows between batch shards; see `balance_attention_rows` for its effect on the loss.
             batch = balance_attention_rows(batch)
-        (loss, summarized_metrics), grads = _loss_and_grads(qb_params, batch, mp, z_loss)
+        (loss, summarized_metrics), grads = _loss_and_grads(qb_params, batch, mp, z_loss, auxiliary_loss)
         metrics = {"train/loss": loss, **summarized_metrics}
         # The watch below reads the unclipped gradients, so grad/norm/* keep their pre-clip meaning.
         raw_grads = grads
@@ -1551,6 +1567,7 @@ def _run_grug_local(config: GrugRunConfig) -> None:
             z_loss_weight=config.trainer.z_loss_weight,
             watch_config=watch_config,
             balance_rows=config.trainer.balance_attention_rows,
+            auxiliary_loss=config.trainer.auxiliary_loss,
         )
         inline_watch_config = None
     train_step = _make_train_step(
@@ -1565,6 +1582,7 @@ def _run_grug_local(config: GrugRunConfig) -> None:
         balance_rows=config.trainer.balance_attention_rows,
         router_bias_mode=config.trainer.router_bias_mode,
         special_tokens=config.trainer.special_tokens,
+        auxiliary_loss=config.trainer.auxiliary_loss,
     )
 
     data_key, model_key = jax.random.split(jax.random.PRNGKey(trainer.seed), 2)

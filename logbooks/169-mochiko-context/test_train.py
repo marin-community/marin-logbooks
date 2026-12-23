@@ -698,6 +698,43 @@ def test_phase_rates_act_on_the_correct_tensors_with_existing_moments(tmp_path):
     assert np.any(changed["output_proj"] != regular["output_proj"])
 
 
+@pytest.mark.usefixtures("sample")
+def test_distillation_arms_share_rows_and_resume_only_their_own_checkpoints(tmp_path):
+    def build(distill=None, *, after=()):
+        step = train.pilot(
+            "d768",
+            phase="65k",
+            updates=256 if after else 128,
+            at_update=(8, 32, 64, 128) if after else (8, 32, 64),
+            continue_after=after,
+            direct_from_4k=True,
+            mix=train.LongMix(16.0),
+            attention=train.Attention.GROWING,
+            version="2026.12.23",
+            wandb_mode="offline",
+            distill=distill,
+        )
+        return materialized_config(step, str(tmp_path))
+
+    control = build()
+    paths = {control.trainer.trainer.checkpointer.base_path}
+    for mode in train.Distill:
+        objective = train.DistillObjective(mode)
+        pilot = build(objective)
+        resumed = build(objective, after=(128,))
+        assert pilot.data == control.data == resumed.data
+        assert pilot.trainer.auxiliary_loss == resumed.trainer.auxiliary_loss == objective
+        root = pilot.trainer.trainer.checkpointer.base_path
+        assert pilot.trainer.trainer.load_checkpoint_path == [
+            root,
+            pilot.trainer.trainer.checkpointer.temporary_base_path,
+            stage_model_and_checkpoint("d768", "ctx4k")[1],
+        ]
+        assert resumed.trainer.trainer.load_checkpoint_path[-1] == f"{root}/step-{pilot.stop_step}"
+        assert root not in paths
+        paths.add(root)
+
+
 @pytest.mark.parametrize("direct", [True, False])
 @pytest.mark.usefixtures("sample")
 def test_phase_optimizer_overrides_preserve_the_parent_and_resume_the_exact_recipe(tmp_path, direct):

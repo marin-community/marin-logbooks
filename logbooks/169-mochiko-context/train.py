@@ -40,6 +40,9 @@ At 65K, --tail-factor 3 redistributes loss above 16K toward predictions past 48K
 Alternatively, --prefix-factor 4 upweights a prediction if its four-token prefix last appeared
 over 16,384 tokens back in this document, for both matching and conflicting successors.
 Eligibility excludes the successor. The weight normalization still uses the entire training row.
+For a CP1 65K run use --distill ce, constant or adaptive. All three supervise the last
+64 predictions of one late 4K crop per eligible row. The last two also teach the full
+view to back off toward the short view with a constant or history-dependent weight.
 Add --audit-tail-rows 128 on a US-EAST-02A CPU worker to inspect the first two
 batches of this phase. This mode prints aggregate weights and exits before training.
 Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
@@ -106,6 +109,7 @@ from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, RouterBiasMode, WatchMode
 
 from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_loss
+from .distill import Distill, DistillObjective
 from .intact import Archive, IntactRows, with_intact_rows
 from .long_pool import LongPoolDataConfig, long_pool_report, with_long_pool
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
@@ -309,6 +313,7 @@ def pilot(
     mix: LongMix,
     attention: Attention = Attention.STANDARD,
     router_bias: RouterBiasMode = RouterBiasMode.UPDATE,
+    distill: DistillObjective | None = None,
     step_diagnostic: bool = False,
     gram_product: GramProduct = GramProduct.SYRK,
     accelerator: Accelerator = Accelerator.H100,
@@ -459,6 +464,11 @@ def pilot(
     if router_bias == RouterBiasMode.FROZEN:
         suffix += "-frozenqb"
         variant = (*variant, router_bias)
+    if distill is not None:
+        if phase != "65k" or history != History.DOCUMENT or layout.rung.global_device_count != layout.batch_shards:
+            raise ValueError("Paired distillation requires the 65K phase with document masks and CP1")
+        suffix += f"-distill{distill.mode}"
+        variant = (*variant, distill)
     if step_diagnostic:
         suffix += "-diag"
         variant = (*variant, "diagnostic")
@@ -618,7 +628,9 @@ def pilot(
             data = with_distant_loss(data, factor=distant_factor)
         return dataclasses.replace(
             template,
-            trainer=dataclasses.replace(execution, trainer=trainer, data_seed=data_seed, router_bias_mode=router_bias),
+            trainer=dataclasses.replace(
+                execution, trainer=trainer, data_seed=data_seed, router_bias_mode=router_bias, auxiliary_loss=distill
+            ),
             data=data,
             resources=ctx.runtime_arg("train_resources"),
             processes_per_task=resources.device.count,
@@ -693,6 +705,11 @@ def pilot(
     type=click.IntRange(min=1),
     multiple=True,
     help="Repeat for each prior endpoint in increasing order. Repeat all earlier --at-update saves.",
+)
+@click.option(
+    "--distill",
+    type=click.Choice([mode.value for mode in Distill]),
+    help="Add a short crop with CE alone or a constant or adaptive teacher weight.",
 )
 @click.option(
     "--router-bias",
@@ -783,6 +800,7 @@ def main(
     phase: str,
     attention: str,
     router_bias: str,
+    distill: str | None,
     step_diagnostic: bool,
     gram_product: str,
     accelerator: str,
@@ -841,6 +859,7 @@ def main(
         phase=phase,
         attention=Attention(attention),
         router_bias=RouterBiasMode(router_bias),
+        distill=DistillObjective(Distill(distill)) if distill else None,
         step_diagnostic=step_diagnostic,
         gram_product=GramProduct(gram_product),
         accelerator=Accelerator(accelerator),

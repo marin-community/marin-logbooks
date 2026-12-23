@@ -2006,3 +2006,15 @@ Run `fit_global train --rate .003 --save 0 1 --smoke` for one H100 memory and pa
 At 768 d1024 direct training reached .031219/.03370, vs the earlier d768-based .03018/.03133. For d2048 the realized direct d1024 128→768 change predicts G4 .03379, short .54164 and full .50785. The inverse root predicts .03302/.54425/.51123, log .04300/.54321/.50021, holding .02864/.54404/.51540.
 
 At d1024 262K, 25% and 50% interpolation had 4K costs −.000144 and +.000667. Only 25% passes the relative-loss rule. Its G64 change vs `65pub` is +.006471 but **absolute G64 remains negative** at −.005163 and full loss .979542 exceeds the unadjusted parent's .975617. Evaluate it on 72 as planned but keep searching for an operating point with positive absolute G64. Report both baselines. On 24 the parent in its original 65K setting beats the changed attention by .011203 full on d1024 but loses by .025736 at d1536. The response to attention scaling varies sharply across widths.
+
+### 2026-12-23 18:16 UTC - Test whether the long view can learn when to defer
+
+In the direct d768 65K 16× growing arm, add an auxiliary 4K view. Within each row use a reproducible draw from prefix tokens to choose an eligible late endpoint with >16K context in a single document. Predict the last 64 labels in this short view. At the same positions use the full model's original hidden states. Compare three modes, all with the original full-row loss and auxiliary short-view CE.
+
+* `--distill ce` adds just the supervised short loss.
+* `--distill constant` also adds KL(short || full) weighted by ⅓, detaching the teacher.
+* `--distill adaptive` uses the prior short probability ⅓ and updates the weight using only the earlier scored labels. Evidence is log p(full) minus log p(short), discounted by .25 on entry and multiplied by 15/16 for each further prediction. The resulting gate and the short teacher are detached.
+
+Use the same handoff, shuffle, optimizer, learning rate and 8/32/64/128 saves as the router test with router updates enabled. CP1. The coefficient on the auxiliary mean is .05 × sqrt(64/65536) = .0015625. This holds the gradient scale down on the sparse term. A row with no eligible target contributes zero. The auxiliary pass adds 6.25% model tokens plus projections and communication. Count its cost. Keep the original branch's routing statistics and quantile-bias update.
+
+Start with adaptive to test the training path, then CE and constant. Compare against baseline and both controls. Advance on ≥.0005 lower full BPB with positive G4 and G16 changes, and costs at all 4K–32K windows ≤.0005. Use d1024 and an exchanged-prefix test on a successful arm. Evaluate on the same 79 documents at training attention. The separate global output experiment uses its own fixed sample from the same Harrier pool. No prompts from the evaluation set are added to training.
