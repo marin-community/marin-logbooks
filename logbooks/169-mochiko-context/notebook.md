@@ -1926,3 +1926,16 @@ For direct d2048 65K, the 128-origin estimates from the staged d2048 increment a
 Using the same d2048 512-update arms on long action continuations (the original 65K OpenHands panel), compare 4× standard, 4× growing with earlier inference, 16× standard, and 16× growing with earlier inference. G4 was .153432 / .157981 / .152389 / .158619 and full BPB .613126 / .607815 / .613999 / .607491. The 4× attention change alone improved G4 by .004549 [.002767, .006287], reduced full loss by .005311 [.003455, .007128] and reduced 4K by .000762. For the joint change the corresponding numbers are .005187 [.003060, .007222], .005635 [.003660, .007509], and .000447. The 16× sampling change alone increased 16K loss by .001496 and reduced G4 by .001043 [−.002672, .000639]. The attention recipe explains most of the action effect. These targets differ from the tool arguments used by `agent_budget`.
 
 On the d768 parent after 256 updates of 16K, scores at 8/32/64 updates of 65K predict G4 at 128 of .02648/.03006 holding, .02635/.03026 inverse root, .02704/.03069 log (4× standard / 16× growing). At 256 and 512 use the curve through 128. The 256-update handoff ends later on the same decay than direct 65K. Compare their outcomes at equal total tokens.
+
+### 2026-12-23 17:49 UTC - Select a 262K interpolation and predict d1536
+
+[Interpolation](https://github.com/marin-community/marin-logbooks/commit/744a950cc21286b6c8466f59773f4cd5e6846489) on d768 standard 95 gives the following BPB changes from the published 65K parent at its own settings. Keep the pilot's standard 262K attention fixed for all blends. Use `interpolate --scope all --fraction .75` for the selected setting. Blend master parameters once in FP32 before BF16 inference. No extra forward pass is needed.
+
+| Fraction and scope | Δ4K | Δ64K | Δfull | ΔG64 |
+| --- | ---: | ---: | ---: | ---: |
+| 50% all | −.001005 | −.000628 | −.005669 | +.005041 |
+| 75% all | −.000474 | −.000781 | −.006621 | +.005841 |
+| 100% attention only | +.000671 | +.000102 | −.002587 | +.002690 |
+| Original, 100% all | +.000347 | +.000095 | −.006808 | +.006903 |
+
+Freeze 75% for the other 72 titles and d1024 at 254. This choice costs .000187 full vs the original on the 24 while reducing 4K loss by .000821. For d1536 4×, 4/8/16 updates imply a 32-update G64 forecast of .00214 held, .00369 inverse root, .00494 log and .00388 d1024 increment.
