@@ -13,6 +13,8 @@ subprocess.run(
 subprocess.run(["umoci", "unpack", "--image", f"{layout}:base", str(bundle)], check=True)
 rootfs = bundle / "rootfs"
 repair.prepare_rootfs_devices(rootfs)
+import shutil
+shutil.copy2("/etc/resolv.conf", rootfs / "etc" / "resolv.conf")
 environment = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/root", "DEBIAN_FRONTEND": "noninteractive"}
 
 
