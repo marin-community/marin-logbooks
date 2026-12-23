@@ -31,7 +31,7 @@ from .conditional_bias import _biases, _conditional_record
 from .conditional_ensemble import BLEND_ARMS
 from .conditional_report import ARMS, TEMPERATURE
 from .continuous_cache import _scores_and_states
-from .measure import Trial, grouped_trials, load_scorer, pack, parse_args, read_examples
+from .measure import Trial, add_global_kv, grouped_trials, load_scorer, pack, parse_args, read_examples
 from .native import BATCH_AXES, TOKENIZER_REVISION, NativeScorer
 from .newton_scores import FEATURES, HOLDOUT, RIDGES
 from .residual_bias import _probabilities
@@ -205,6 +205,7 @@ def score(scorer: NativeScorer, groups, batch_tokens: int, *, coefficient: float
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    add_global_kv(parser)
     parser.add_argument("--coefficient", type=float, choices=tuple(BLEND_ARMS), required=True)
     parser.add_argument("--history-guard", type=int, choices=(0,), default=0)
     parser.add_argument("--similarity-scale", type=float, choices=(TEMPERATURE,), default=TEMPERATURE)
@@ -238,6 +239,7 @@ def main():
                 log_scaling_alpha=config.log_scaling_alpha,
                 log_scaling_power=config.log_scaling_power,
             )
+            row.update(scorer.kv_metadata)
             output.write(json.dumps(row, allow_nan=False) + "\n")
     print("wrote", len(rows), args.out, flush=True)
 

@@ -41,7 +41,7 @@ from experiments.grug.moe_hero_ep.train import (
     RouterBiasMode,
     SpecialTokenInit,
     _make_train_step,
-    _place_restored_experts,
+    _prepare_restored_state,
     initial_state,
     permute_experts,
     reseed_special_token_columns,
@@ -420,20 +420,20 @@ def test_restore_places_only_the_source_and_trusts_only_a_matching_record(tmp_pa
         before = gate(state)
         layers = np.arange(2)[:, None]
         np.testing.assert_array_equal(
-            gate(_place_restored_experts(state, placement, loaded_checkpoint=source)),
+            gate(_prepare_restored_state(state, placement, loaded_checkpoint=source)),
             before[layers, np.asarray(placement.order)],
         )
         state = _trained_state(config, _optimizer(), mesh)
         np.testing.assert_array_equal(
-            gate(_place_restored_experts(state, placement, loaded_checkpoint=placed_save)), before
+            gate(_prepare_restored_state(state, placement, loaded_checkpoint=placed_save)), before
         )
-        np.testing.assert_array_equal(gate(_place_restored_experts(state, None, loaded_checkpoint=source)), before)
+        np.testing.assert_array_equal(gate(_prepare_restored_state(state, None, loaded_checkpoint=source)), before)
         with pytest.raises(ValueError, match="records no expert placement"):
-            _place_restored_experts(state, placement, loaded_checkpoint=unrecorded_save)
+            _prepare_restored_state(state, placement, loaded_checkpoint=unrecorded_save)
         with pytest.raises(ValueError, match=f"this run uses expert placement {placement.fingerprint}"):
-            _place_restored_experts(state, placement, loaded_checkpoint=other_save)
+            _prepare_restored_state(state, placement, loaded_checkpoint=other_save)
         with pytest.raises(ValueError, match="this run uses no expert placement"):
-            _place_restored_experts(state, None, loaded_checkpoint=placed_save)
+            _prepare_restored_state(state, None, loaded_checkpoint=placed_save)
 
 
 def _mochi_prepared_data(tmp_path, train_weights):

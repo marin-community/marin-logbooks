@@ -32,7 +32,7 @@ from .analysis import NATURAL
 from .conditional_ensemble import BLEND_ARMS, LONG_CAPS
 from .conditional_report import ARMS, TEMPERATURE, add_controls
 from .continuous_cache import _scores_and_states
-from .measure import Trial, _record, grouped_trials, load_scorer, pack, parse_args, read_examples
+from .measure import Trial, _record, add_global_kv, grouped_trials, load_scorer, pack, parse_args, read_examples
 from .native import BATCH_AXES, TOKENIZER_REVISION, NativeScorer
 from .residual_bias import BLOCK, _probabilities
 from .residual_report import CAPS, GUARD, SMOOTHING
@@ -231,6 +231,7 @@ def score(
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    add_global_kv(parser)
     add_controls(parser)
     parser.add_argument("--entropy-coefficient", type=float, choices=tuple(BLEND_ARMS))
     args = parse_args(parser=parser)
@@ -279,6 +280,7 @@ def main():
                 log_scaling_alpha=config.log_scaling_alpha,
                 log_scaling_power=config.log_scaling_power,
             )
+            row.update(scorer.kv_metadata)
             output.write(json.dumps(row, allow_nan=False) + "\n")
     print("wrote", len(rows), args.out, flush=True)
 

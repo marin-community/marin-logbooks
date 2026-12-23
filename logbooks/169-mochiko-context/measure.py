@@ -212,11 +212,20 @@ def scoring_parser(description: str) -> argparse.ArgumentParser:
     return parser
 
 
+def add_global_kv(parser: argparse.ArgumentParser) -> None:
+    """Enable native KV handoffs for workers that preserve their provenance."""
+    parser.add_argument(
+        "--global-kv",
+        choices=("clone", "expanded"),
+        help="Clone a tied parent for a parity check or load an expanded training checkpoint.",
+    )
+
+
 def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser | None = None) -> argparse.Namespace:
     """Read the common scoring options, with optional caller-specific arguments."""
     if parser is None:
         parser = argparse.ArgumentParser()
-    parser.set_defaults(tail_slope=None)
+    parser.set_defaults(tail_slope=None, global_kv=None)
     parser.add_argument("--corpus", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--size", required=True)
@@ -259,6 +268,8 @@ def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser
     parser.add_argument("--conditions", nargs="+")
     parser.add_argument("--sources", nargs="+")
     args = parser.parse_args(argv)
+    if args.global_kv is not None and (args.stage == "qwen" or args.query_adapter or args.tail_slope is not None):
+        parser.error("--global-kv requires native weights without tail or fitted query adapters")
     if args.tail_slope is not None and (
         not math.isfinite(args.tail_slope) or args.stage == "qwen" or args.query_adapter
     ):
@@ -317,6 +328,7 @@ def load_scorer(args: argparse.Namespace):
             depth_ramp=args.depth_ramp,
             uniform_ramp=args.uniform_ramp,
             tail_slope=args.tail_slope,
+            global_kv=args.global_kv,
         )
         if args.query_adapter:
             from .fit_adapter import load_adapter  # noqa: PLC0415 - JAX only.
@@ -329,7 +341,9 @@ def load_scorer(args: argparse.Namespace):
 
 
 def main():
-    args = parse_args(parser=scoring_parser(__doc__))
+    parser = scoring_parser(__doc__)
+    add_global_kv(parser)
+    args = parse_args(parser=parser)
     fs, key = filesystem_for(args.out)
     if fs.exists(key):
         raise FileExistsError(args.out)
@@ -366,6 +380,8 @@ def main():
             )
             if args.tail_slope is not None:
                 row.update(scorer.tail_metadata)
+            if args.global_kv is not None:
+                row.update(scorer.kv_metadata)
             output.write(json.dumps(row, allow_nan=False) + "\n")
     print("wrote", len(results), args.out, flush=True)
 

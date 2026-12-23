@@ -4,6 +4,7 @@
 """Teacher-forced log probabilities from a native Mochiko checkpoint."""
 
 import dataclasses
+import functools
 import json
 import math
 from collections.abc import Callable
@@ -50,10 +51,11 @@ from experiments.grug.moe_hero_ep.model import (
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
 from experiments.grug.moe_hero_ep.ops.vibe_check.sample import COMPUTE_POLICY, expected_logprobs
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
-from experiments.grug.moe_hero_ep.train import _move_tree_to_eval_mesh, expert_collapsed_eval_mesh
+from experiments.grug.moe_hero_ep.train import HANDOFF_METADATA_KEY, _move_tree_to_eval_mesh, expert_collapsed_eval_mesh
 from experiments.grug.moe_hero_ep.weights import restore_weights
 from experiments.marin_tokenizer import marin_tokenizer
 
+from .kv_expansion import GlobalKVExpansion
 from .query_adapter import RAMP_FLOOR, AdaptedModel, QueryParams, adapted_model
 
 MOCHIKO_PREFIX = "s3://marin-us-east-02a/marin"
@@ -203,8 +205,16 @@ type WeightLoader = Callable[[str, GrugModelConfig, jax.sharding.Mesh], Transfor
 
 def _compute_weights(checkpoint: str, model: GrugModelConfig, mesh: jax.sharding.Mesh) -> Transformer:
     metadata = json.loads((StoragePath(checkpoint) / "metadata.json").read_text())
+    if HANDOFF_METADATA_KEY in metadata:
+        raise ValueError("Checkpoint requires an explicit handoff layout. For expanded KV use --global-kv expanded")
+    return _load_compute_weights(checkpoint, model, mesh, metadata_digest=digest(metadata))
+
+
+def _load_compute_weights(
+    checkpoint: str, model: GrugModelConfig, mesh: jax.sharding.Mesh, *, metadata_digest: str
+) -> Transformer:
     # Release the FP32 masters leaf by leaf. Holding both complete copies would fill a d1536 worker.
-    arrays, structure = jax.tree.flatten(restore_weights(checkpoint, digest(metadata), model, mesh))
+    arrays, structure = jax.tree.flatten(restore_weights(checkpoint, metadata_digest, model, mesh))
     for index, array in enumerate(arrays):
         arrays[index] = jax.block_until_ready(COMPUTE_POLICY.cast_to_compute(array))
     return structure.unflatten(arrays)
@@ -223,6 +233,26 @@ def _restore(
     eval_mesh = expert_collapsed_eval_mesh(mesh)
     with jax.set_mesh(eval_mesh):
         return _move_tree_to_eval_mesh(weights, mesh), eval_mesh
+
+
+def _restore_global_kv(
+    checkpoint: str, model: GrugModelConfig, *, size: str, mode: str, expert_shards: int
+) -> tuple[Transformer, jax.sharding.Mesh, dict]:
+    """Verify a KV checkpoint, cloning only a tied parent requested for parity."""
+    metadata = json.loads((StoragePath(checkpoint) / "metadata.json").read_text())
+    expansion = GlobalKVExpansion.for_inference(mode, checkpoint, size, model, metadata)
+    fingerprint = digest(metadata)
+    weights, mesh = _restore(
+        checkpoint,
+        dataclasses.replace(model, global_kv_heads=expansion.target_heads),
+        expert_shards=expert_shards,
+        load_weights=functools.partial(_load_compute_weights, metadata_digest=fingerprint),
+    )
+    if mode == "clone":
+        with jax.set_mesh(mesh):
+            weights = expansion.expand_tree(weights)
+    recipe = dict(global_kv=mode, kv_handoff=expansion.checkpoint_metadata(), checkpoint_metadata_sha256=fingerprint)
+    return weights, mesh, dict(**recipe, adapter_sha256=digest(recipe))
 
 
 @eqx.filter_jit
@@ -270,6 +300,7 @@ class NativeScorer:
         depth_ramp: float = 0.0,
         uniform_ramp: float = 0.0,
         tail_slope: float | None = None,
+        global_kv: str | None = None,
         load_weights: WeightLoader = _compute_weights,
     ):
         model, default_checkpoint = stage_model_and_checkpoint(size, stage)
@@ -291,7 +322,17 @@ class NativeScorer:
         )
         # d2048's FP32 masters exceed one H100. Read contiguous blocks of the original EP8 shards.
         expert_shards = jax.device_count() if size == "d2048" else 1
-        weights, self.mesh = _restore(self.checkpoint, config, expert_shards=expert_shards, load_weights=load_weights)
+        self.kv_metadata = {}
+        if global_kv is None:
+            weights, self.mesh = _restore(
+                self.checkpoint, config, expert_shards=expert_shards, load_weights=load_weights
+            )
+        else:
+            if load_weights is not _compute_weights or tail is not None:
+                raise ValueError("global KV scoring requires native weights without tail overrides")
+            weights, self.mesh, self.kv_metadata = _restore_global_kv(
+                self.checkpoint, config, size=size, mode=global_kv, expert_shards=expert_shards
+            )
         with jax.set_mesh(self.mesh):
             self.model = with_query_ramp(weights, depth_ramp=depth_ramp, uniform_ramp=uniform_ramp)
             if tail is not None:

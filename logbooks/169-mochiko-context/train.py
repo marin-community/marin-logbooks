@@ -116,6 +116,7 @@ from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, G
 from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_loss
 from .distill import Distill, DistillObjective
 from .intact import Archive, IntactRows, with_intact_rows
+from .kv_expansion import GlobalKVExpansion
 from .long_pool import LongPoolDataConfig, long_pool_report, with_long_pool
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
 from .tail import PREFIX_KEYS, TAIL_KEYS, audit_mixture, with_tail_loss
@@ -329,6 +330,7 @@ def pilot(
     updates: int,
     mix: LongMix,
     attention: Attention = Attention.STANDARD,
+    expand_global_kv: bool = False,
     router_bias: RouterBiasMode = RouterBiasMode.UPDATE,
     expert_capacity: float | None = None,
     distill: DistillObjective | None = None,
@@ -483,6 +485,16 @@ def pilot(
         suffix += "-frozenqb"
         variant = (*variant, router_bias)
     model = lce_model(schedule.model, model_phase)
+    kv_parent = source
+    expansion = None
+    if expand_global_kv:
+        expansion = GlobalKVExpansion.for_model(final_checkpoint_path(source.name, start), start, size, model)
+        model = dataclasses.replace(model, global_kv_heads=expansion.target_heads)
+        suffix += f"-kv{expansion.source_heads}to{expansion.target_heads}"
+        variant = (*variant, source.version, expansion.checkpoint_metadata())
+        click.echo(
+            f"Global KV heads {expansion.source_heads} -> {expansion.target_heads}. Score with --global-kv expanded"
+        )
     if expert_capacity is not None and expert_capacity != model.capacity_factor:
         if not math.isfinite(expert_capacity) or expert_capacity <= 0:
             raise ValueError("--expert-capacity must be finite and positive")
@@ -648,6 +660,11 @@ def pilot(
         )
         resume_paths = checkpoint_resume_paths(ctx.output_path)
         resume_paths.append(final_checkpoint_path(ctx.artifact_path(source), source_step))
+        handoff = None
+        if expansion is not None:
+            handoff = dataclasses.replace(
+                expansion, source_checkpoint=final_checkpoint_path(ctx.artifact_path(kv_parent), start)
+            )
         trainer = dataclasses.replace(
             trainer, tracker=tracker, checkpointer=checkpointer, load_checkpoint_path=resume_paths
         )
@@ -669,7 +686,12 @@ def pilot(
         return dataclasses.replace(
             template,
             trainer=dataclasses.replace(
-                execution, trainer=trainer, data_seed=data_seed, router_bias_mode=router_bias, auxiliary_loss=distill
+                execution,
+                trainer=trainer,
+                data_seed=data_seed,
+                router_bias_mode=router_bias,
+                auxiliary_loss=distill,
+                checkpoint_handoff=handoff,
             ),
             data=data,
             resources=ctx.runtime_arg("train_resources"),
@@ -679,7 +701,8 @@ def pilot(
             eval=None,
         )
 
-    handle = dataclasses.replace(stage, deps=(source, SAMPLE), build_config=build_config)
+    deps = (source, SAMPLE, kv_parent) if expansion is not None and run.previous is not None else (source, SAMPLE)
+    handle = dataclasses.replace(stage, deps=deps, build_config=build_config)
     click.echo(f"Start at {final_checkpoint_path(source.path(PUBLISHED_PREFIX), source_step)}")
     new_tokens = (start + updates - source_step) * schedule.tokens_per_step
     click.echo(f"Train {new_tokens:,} tokens and save under {handle.name}/{run.version}")
@@ -696,6 +719,7 @@ def pilot(
     show_default=True,
 )
 @click.option("--phase", type=click.Choice(tuple(PHASES)), default="16k", show_default=True)
+@click.option("--expand-global-kv", is_flag=True, help="Untie repeated global KV heads once at the phase handoff.")
 @click.option(
     "--gram-product",
     type=click.Choice([option.value for option in GramProduct]),
@@ -844,6 +868,7 @@ def main(
     size: str,
     phase: str,
     attention: str,
+    expand_global_kv: bool,
     router_bias: str,
     expert_capacity: float | None,
     distill: str | None,
@@ -904,6 +929,7 @@ def main(
         size,
         phase=phase,
         attention=Attention(attention),
+        expand_global_kv=expand_global_kv,
         router_bias=RouterBiasMode(router_bias),
         expert_capacity=expert_capacity,
         distill=DistillObjective(Distill(distill)) if distill else None,

@@ -14,7 +14,7 @@ from collections.abc import Callable
 from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import Literal, NamedTuple
+from typing import Literal, NamedTuple, Protocol, runtime_checkable
 
 import equinox as eqx
 import jax
@@ -352,6 +352,18 @@ def verify_ragged_pjrt() -> None:
         )
 
 
+HANDOFF_METADATA_KEY = "grug_handoff"
+
+
+@runtime_checkable
+class CheckpointHandoff(Protocol):
+    """Transform a complete parent state once and validate the resulting layout on resume."""
+
+    def checkpoint_metadata(self) -> dict[str, object]: ...
+
+    def restore(self, state: "GrugTrainState", checkpoint: str, metadata: dict) -> "GrugTrainState": ...
+
+
 @dataclass(frozen=True)
 class GrugTrainerConfig:
     """Runtime knobs for grug training."""
@@ -399,12 +411,21 @@ class GrugTrainerConfig:
     # Renumber the routed experts of the placement's source checkpoint once, when the run restores it.
     expert_placement: ExpertPlacement | None = None
     auxiliary_loss: AuxiliaryLoss | None = field(default=None, metadata={"fingerprint_omit_value": None})
+    checkpoint_handoff: CheckpointHandoff | None = field(default=None, metadata={"fingerprint_omit_value": None})
 
     def __post_init__(self):
         if self.gc_interval is not None and self.gc_interval <= 0:
             raise ValueError("GC interval must be positive")
         if self.special_tokens is not None and self.master_param_mode != MasterParamMode.DEVICE:
             raise ValueError("special-token reseeding supports only MasterParamMode.DEVICE")
+        if self.checkpoint_handoff is not None and self.trainer.allow_partial_checkpoint:
+            raise ValueError("a checkpoint handoff requires complete checkpoint restoration")
+
+    def checkpoint_metadata(self) -> dict | None:
+        metadata = {} if self.expert_placement is None else self.expert_placement.checkpoint_metadata()
+        if self.checkpoint_handoff is not None:
+            metadata[HANDOFF_METADATA_KEY] = self.checkpoint_handoff.checkpoint_metadata()
+        return metadata or None
 
 
 def grug_trainer_mesh_config(context_axis_size: int) -> MeshConfig:
@@ -1482,15 +1503,24 @@ def _validate_expert_placement(placement: ExpertPlacement, config: GrugRunConfig
     )
 
 
-def _place_restored_experts(
-    state: GrugTrainState, placement: ExpertPlacement | None, *, loaded_checkpoint: str
+def _prepare_restored_state(
+    state: GrugTrainState,
+    placement: ExpertPlacement | None,
+    *,
+    loaded_checkpoint: str,
+    handoff: CheckpointHandoff | None = None,
 ) -> GrugTrainState:
-    """Place the routed experts of a restored checkpoint, or check that they are already placed.
+    """Apply checkpoint handoff and expert placement, or validate their recorded layouts on resume.
 
     Each checkpoint of a placed run records its placement in its metadata. The trainer places only the
     placement's source checkpoint, and refuses a checkpoint whose recorded placement is not the run's.
     """
-    recorded = ExpertPlacement.recorded_in(load_checkpoint_metadata(loaded_checkpoint))
+    metadata = load_checkpoint_metadata(loaded_checkpoint)
+    if handoff is not None:
+        state = handoff.restore(state, loaded_checkpoint, metadata)
+    elif HANDOFF_METADATA_KEY in metadata:
+        raise ValueError(f"{loaded_checkpoint} requires a matching checkpoint handoff")
+    recorded = ExpertPlacement.recorded_in(metadata)
     if recorded is not None:
         if placement is None or recorded.fingerprint != placement.fingerprint:
             run_placement = "no expert placement" if placement is None else f"expert placement {placement.fingerprint}"
@@ -1604,10 +1634,9 @@ def _run_grug_local(config: GrugRunConfig) -> None:
     progress_watchdog = trainer.progress_watchdog.create(process_index=jax.process_index())
 
     expert_placement = config.trainer.expert_placement
+    handoff = config.trainer.checkpoint_handoff
     checkpointer = (
-        trainer.checkpointer.create(
-            run_id, metadata=None if expert_placement is None else expert_placement.checkpoint_metadata()
-        )
+        trainer.checkpointer.create(run_id, metadata=config.trainer.checkpoint_metadata())
         if config.trainer.save_checkpoints
         else None
     )
@@ -1655,7 +1684,11 @@ def _run_grug_local(config: GrugRunConfig) -> None:
         if released_initial_state and restored_nothing:
             state = _init_state(model_key)
         if loaded_checkpoint is not None and not restored_nothing:
-            state = _place_restored_experts(state, expert_placement, loaded_checkpoint=loaded_checkpoint)
+            state = _prepare_restored_state(
+                state, expert_placement, loaded_checkpoint=loaded_checkpoint, handoff=handoff
+            )
+        elif handoff is not None:
+            raise ValueError("a checkpoint handoff requires a restored checkpoint")
         special_tokens = config.trainer.special_tokens
         # Reseeding at the start step is idempotent, so a restart that restores a save from that step stays exact.
         if special_tokens is not None and int(state.step) == special_tokens.start_step:

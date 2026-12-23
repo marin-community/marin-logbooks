@@ -750,6 +750,42 @@ def test_receiver_capacity_rejects_a_mesh_without_expert_parallelism():
 
 
 @pytest.mark.usefixtures("sample")
+@pytest.mark.parametrize(("size", "heads", "direct"), [("d1024", 2, True), ("d2048", 4, False)])
+def test_kv_expansion_resumes_its_own_artifact_and_keeps_the_original_parent(tmp_path, size, heads, direct):
+    def build(expand, *, after=()):
+        step = train.pilot(
+            size,
+            phase="65k",
+            updates=256 if after else 128,
+            at_update=(8, 32, 64),
+            continue_after=after,
+            direct_from_4k=direct,
+            from_16k=None if direct else train.Handoff16K(4.0, 128, (8, 32, 64)),
+            mix=train.LongMix(16.0),
+            attention=train.Attention.GROWING,
+            expand_global_kv=expand,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    control, split, resumed = build(False), build(True), build(True, after=(128,))
+    assert split.model == resumed.model == dataclasses.replace(control.model, global_kv_heads=heads)
+    assert split.data == resumed.data == control.data
+    assert split.optimizer == resumed.optimizer == control.optimizer
+    source = control.trainer.trainer.load_checkpoint_path[-1]
+    handoff = split.trainer.checkpoint_handoff
+    assert handoff.source_checkpoint == source == split.trainer.trainer.load_checkpoint_path[-1]
+    assert handoff.source_step == split.stop_step - 128
+    assert handoff == resumed.trainer.checkpoint_handoff
+    root = split.trainer.trainer.checkpointer.base_path
+    assert root != control.trainer.trainer.checkpointer.base_path
+    assert resumed.trainer.trainer.load_checkpoint_path[-1] == f"{root}/step-{split.stop_step}"
+    if direct:
+        assert source == stage_model_and_checkpoint(size, "ctx4k")[1]
+
+
+@pytest.mark.usefixtures("sample")
 def test_distillation_arms_share_rows_and_resume_only_their_own_checkpoints(tmp_path):
     def build(distill=None, *, after=()):
         step = train.pilot(

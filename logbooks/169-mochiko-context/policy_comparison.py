@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Compare frozen 65K policies on the same documents across two checkpoints.
+"""Compare frozen 65K or 262K policies on the same documents across two checkpoints.
 
 Use --panel CORPUS STANDARD JOINT [QWEN] once per disjoint group of domains.
 STANDARD and JOINT are positional labels for reference and candidate. They
@@ -11,19 +11,20 @@ checkpoints and attention settings as JSON lines before scoring. A null qk
 means the stage default. This mode checks model metadata only.
 
 Both Mochiko scores must include conditional token losses at 4K, 16K, 32K and
-full with history guard zero and similarity scale 16. Optional Qwen scores use
-measure --token-losses at those caps. The ensemble pairs 4K with each longer
-view independently on each model's own tokens. G4 and G16 subtract full BPB
-from the respective shorter BPB. A null reference gives levels. Differences
+full with history guard zero and similarity scale 16. Use --stage ctx262k
+for panels that also include 64K and 128K. Optional Qwen scores use measure
+--token-losses at those caps. The ensemble pairs 4K with each longer view
+independently on each model's own tokens. G4, G16 and G64 subtract full BPB
+from each policy's own shorter BPB. A null reference gives levels. Differences
 are candidate minus reference, so lower loss and higher gain favor the candidate.
 
-With --joint-newton 64 or 256, use prompt_newton scores for JOINT. Compare
+At 65K with --joint-newton 64 or 256, use prompt_newton scores for JOINT. Compare
 each fitted view alone (joint_newton_bias) and the causal pair of fitted 4K
 and longer views (joint_newton) at the same ridge and prior on every panel.
 
 Pool bytes within domains and average book and code equally. Paired 95%
 intervals resample documents, conditioning on the checkpoints. Qwen contrasts
-also take absolute G4 gaps after pooling each draw. Negative distance changes
+also take absolute G4 and G64 gaps after pooling each draw. Negative distance changes
 mean closer to Qwen. Percentile intervals near a zero gap are descriptive.
 """
 
@@ -39,27 +40,26 @@ from . import newton_scores
 from .analysis import (
     ATTENTION_FIELDS,
     NATURAL,
-    RESAMPLES,
-    SEED,
     Estimate,
     Key,
     Score,
     _check_corpus,
     _check_match,
-    _draws,
     _estimate,
     _select,
     attention_settings,
     read_scores,
 )
-from .conditional_ensemble import BLENDS, _interval, _token_losses, _variants
-from .conditional_report import ARMS, TEMPERATURE
+from .conditional_ensemble import BLEND_ARMS as BLEND
+from .conditional_ensemble import LONG_CAPS, _interval, _token_losses, _variants
+from .conditional_ensemble import _samples as _view_samples
+from .conditional_report import TEMPERATURE
 from .corpus import TOKENIZER_REVISION
 from .history_ensemble import _losses
 from .residual_report import CAPS
 
 type Panel = tuple[Path, Path, Path] | tuple[Path, Path, Path, Path]
-BLEND = {ARMS[name][0]: name for name in BLENDS}
+STAGE_CAPS = {"ctx65k": CAPS, "ctx262k": (*CAPS, *LONG_CAPS)}
 POLICIES = ("native", "bias", "ensemble", "both")
 NAMES = tuple(f"{recipe}_{policy}" for recipe in ("standard", "joint") for policy in POLICIES)
 NEWTON = ("joint_newton", "joint_newton_bias")
@@ -104,7 +104,11 @@ class Result:
     bpb_full: Estimate
     g4: Estimate
     g16: Estimate
+    bpb_64k: Estimate | None = None
+    bpb_128k: Estimate | None = None
+    g64: Estimate | None = None
     g4_distance: Distance | None = None
+    g64_distance: Distance | None = None
     ridge: int | None = None
 
 
@@ -146,8 +150,8 @@ def _policies(path: Path, base: dict[Key, Score], coefficient: float, *, joint_n
     return [variants[method, coefficient if method in ("bias", "both") else 0.0] for method in POLICIES] + extra
 
 
-def _qwen_policies(path: Path, standard: dict[Key, Score]):
-    base = _select(path, CAPS, None)
+def _qwen_policies(path: Path, standard: dict[Key, Score], caps: tuple[str, ...]):
+    base = _select(path, caps, None)
     # Token counts may differ. Match the full set of documents and exact UTF-8 inputs.
     _check_match(standard, base)
     try:
@@ -158,20 +162,15 @@ def _qwen_policies(path: Path, standard: dict[Key, Score]):
     return [variants[method, 0.0] for method in ("native", "ensemble")]
 
 
-def _samples(source: str, files: list[dict[Key, Score]]) -> tuple[int, np.ndarray]:
+def _samples(source: str, files: list[dict[Key, Score]], caps: tuple[str, ...] = CAPS) -> tuple[int, np.ndarray]:
     base = files[0]
-    docs = sorted(uid for src, uid, cap in base if src == source and cap == "full")
-    views = {}
-    for cap in CAPS:
-        if any((source, uid, cap) not in base for uid in docs):
-            raise ValueError(f"Missing {cap} view for {source}")
-        # Sorting and seeding by domain reproduces the same draw for every cap.
-        rows = [base[source, uid, cap] for uid in docs]
-        paired = _draws(rows, files, RESAMPLES, SEED)["micro"]
-        views[cap], views["full"] = paired[:, ::2], paired[:, 1::2]
+    count = sum(src == source and cap == "full" for src, _, cap in base)
+    views = _view_samples(base, [source], list(caps), files)[source]
     full = views["full"]
     metrics = [views[cap] for cap in CAPS] + [full, views["4k"] - full, views["16k"] - full]
-    return len(docs), np.stack(metrics, axis=-1)
+    if "64k" in views:
+        metrics.extend([views["64k"], views["128k"], views["64k"] - full])
+    return count, np.stack(metrics, axis=-1)
 
 
 def _distance(gains: dict[str, np.ndarray], candidate: str, reference: str) -> Distance:
@@ -184,12 +183,12 @@ def _distance(gains: dict[str, np.ndarray], candidate: str, reference: str) -> D
     )
 
 
-def _ordered_models(panels: list[Panel]) -> tuple[tuple, ...]:
+def _ordered_models(panels: list[Panel], stage: str) -> tuple[tuple, ...]:
     if {len(panel) for panel in panels} not in ({3}, {4}):
         raise ValueError("Supply CORPUS STANDARD JOINT and optionally QWEN on every panel")
     identities = None
     for _, standard, joint, *qwen in panels:
-        group = _identity(standard), _identity(joint), *(_identity(path, "qwen") for path in qwen)
+        group = _identity(standard, stage), _identity(joint, stage), *(_identity(path, "qwen") for path in qwen)
         if group[0][0] != group[1][0] or (identities is not None and group != identities):
             raise ValueError("Different model sizes or inconsistent ordered checkpoints across panels")
         identities = group
@@ -197,13 +196,18 @@ def _ordered_models(panels: list[Panel]) -> tuple[tuple, ...]:
     return identities
 
 
-def compare(panels: list[Panel], coefficient: float, *, joint_newton: int | None = None) -> list[Result]:
+def compare(
+    panels: list[Panel], coefficient: float, *, stage: str = "ctx65k", joint_newton: int | None = None
+) -> list[Result]:
     """Return paired policy levels and differences, optionally adding the JOINT prompt fits."""
     if coefficient not in BLEND:
         raise ValueError("Choose coefficient 0.125 or 0.25")
-    if joint_newton is not None and joint_newton not in newton_scores.RIDGES:
-        raise ValueError(f"Choose a Newton ridge from {newton_scores.RIDGES}")
-    identities = _ordered_models(panels)
+    if stage not in STAGE_CAPS:
+        raise ValueError(f"Unknown context stage {stage}")
+    if joint_newton is not None and (joint_newton not in newton_scores.RIDGES or stage != "ctx65k"):
+        raise ValueError(f"Newton fits require ctx65k with a ridge from {newton_scores.RIDGES}")
+    caps = STAGE_CAPS[stage]
+    identities = _ordered_models(panels, stage)
     with_qwen = len(panels[0]) == 4
     names = NAMES
     comparisons = COMPARISONS + QWEN_COMPARISONS if with_qwen else COMPARISONS
@@ -222,12 +226,12 @@ def compare(panels: list[Panel], coefficient: float, *, joint_newton: int | None
         sources = {row.source for row in a.values()}
         if not sources <= set(NATURAL) or sources.intersection(samples):
             raise ValueError("Expected disjoint natural domains across panels")
-        _check_corpus(corpus, a, CAPS, sorted(sources), 0)
+        _check_corpus(corpus, a, caps, sorted(sources), 0)
         files = _policies(standard, a, coefficient) + _policies(joint, b, coefficient, joint_newton=joint_newton)
         if qwen:
-            files.extend(_qwen_policies(qwen[0], a))
+            files.extend(_qwen_policies(qwen[0], a, caps))
         for source in sorted(sources):
-            samples[source] = _samples(source, files)
+            samples[source] = _samples(source, files, caps)
 
     if "book" in samples and "code" in samples:
         (n, book), (m, code) = samples["book"], samples["code"]
@@ -236,11 +240,11 @@ def compare(panels: list[Panel], coefficient: float, *, joint_newton: int | None
     results = []
     for source, (count, matrix) in samples.items():
         values = dict(zip(names, matrix.transpose(1, 2, 0), strict=True))
-        gains = {name: row[4] for name, row in values.items()}
+        g4 = {name: row[4] for name, row in values.items()}
+        g64 = {name: row[-1] for name, row in values.items()} if "64k" in caps else {}
         for candidate, reference in comparisons:
             metrics = values[candidate] if reference is None else values[candidate] - values[reference]
             size = identities[2][0] if candidate in QWEN else identities[0][0]
-            distance = _distance(gains, candidate, reference) if reference in QWEN else None
             results.append(
                 Result(
                     source,
@@ -250,7 +254,8 @@ def compare(panels: list[Panel], coefficient: float, *, joint_newton: int | None
                     candidate,
                     reference,
                     *map(_estimate, metrics),
-                    g4_distance=distance,
+                    g4_distance=_distance(g4, candidate, reference) if reference in QWEN else None,
+                    g64_distance=_distance(g64, candidate, reference) if g64 and reference in QWEN else None,
                     ridge=joint_newton if candidate in NEWTON else None,
                 )
             )
@@ -259,6 +264,7 @@ def compare(panels: list[Panel], coefficient: float, *, joint_newton: int | None
 
 def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage", choices=tuple(STAGE_CAPS), default="ctx65k")
     parser.add_argument("--panel", type=Path, nargs="+", action="append", required=True, metavar="PATH")
     parser.add_argument("--coefficient", type=float, choices=tuple(BLEND))
     parser.add_argument("--joint-newton", type=int, choices=newton_scores.RIDGES, help="Use prompt_newton for JOINT")
@@ -267,7 +273,7 @@ def main(argv: list[str] | None = None):
     output.add_argument("--identities", action="store_true", help="Print ordered checkpoint metadata only")
     args = parser.parse_args(argv)
     if args.identities:
-        models = _ordered_models(args.panel)
+        models = _ordered_models(args.panel, args.stage)
         fields = (
             "size",
             "checkpoint",
@@ -287,26 +293,54 @@ def main(argv: list[str] | None = None):
         return
     if args.coefficient is None:
         parser.error("--coefficient is required for policy comparison")
-    results = compare(args.panel, args.coefficient, joint_newton=args.joint_newton)
+    results = compare(args.panel, args.coefficient, stage=args.stage, joint_newton=args.joint_newton)
     if args.compact:
-        print("source n size coefficient candidate minus reference | BPB 4K | 16K | 32K | full | G4 | G16 (95% CI)")
+        caps = " | ".join(cap.upper() for cap in STAGE_CAPS[args.stage])
+        gains = ("G4", "G64") if args.stage == "ctx262k" else ("G4",)
+        extra = " | G64" if args.stage == "ctx262k" else ""
+        print(f"source n size coefficient candidate minus reference | BPB {caps} | full | G4 | G16{extra} (95% CI)")
         if len(args.panel[0]) == 4:
-            print("Qwen contrasts append absolute G4 gap | change vs standard_native | vs joint_native | vs native pair")
+            for gain in gains:
+                print(
+                    f"Qwen contrasts append absolute {gain} gap | change vs standard_native"
+                    " | vs joint_native | vs native pair"
+                )
     for row in results:
         if args.compact:
             label = row.candidate if row.reference is None else f"{row.candidate} - {row.reference}"
             if row.ridge is not None:
                 label += f" (ridge {row.ridge})"
-            values = [row.bpb_4k, row.bpb_16k, row.bpb_32k, row.bpb_full, row.g4, row.g16]
-            if gap := row.g4_distance:
-                values.extend(
-                    [gap.absolute, gap.change_vs_standard_native, gap.change_vs_joint_native, gap.change_vs_native_pair]
-                )
+            values = [
+                row.bpb_4k,
+                row.bpb_16k,
+                row.bpb_32k,
+                row.bpb_64k,
+                row.bpb_128k,
+                row.bpb_full,
+                row.g4,
+                row.g16,
+                row.g64,
+            ]
+            for gap in (row.g4_distance, row.g64_distance):
+                if gap is not None:
+                    values.extend(
+                        [
+                            gap.absolute,
+                            gap.change_vs_standard_native,
+                            gap.change_vs_joint_native,
+                            gap.change_vs_native_pair,
+                        ]
+                    )
             print(
-                f"{row.source} {row.n_docs} {row.size} {row.coefficient:g} {label}", *map(_interval, values), sep=" | "
+                f"{row.source} {row.n_docs} {row.size} {row.coefficient:g} {label}",
+                *(_interval(v) for v in values if v is not None),
+                sep=" | ",
             )
         else:
             record = asdict(row)
+            if row.g64 is None:
+                for key in ("bpb_64k", "bpb_128k", "g64", "g64_distance"):
+                    del record[key]
             if row.ridge is None:
                 del record["ridge"]
             print(json.dumps(record, allow_nan=False))

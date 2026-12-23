@@ -1,6 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import hashlib
 import json
 
 import pytest
@@ -15,8 +16,9 @@ SHIFT = {"4k": 0.03, "16k": 0.02, "32k": 0.01, "full": -0.01}
 FITTED = {"4k": [2, 1, 4], "16k": [4, 2, 2], "32k": [3, 4, 1], "full": [1, 1, 3]}
 
 
-def _panel(root, *sources):
-    prompts = {cap: cap for cap in SHIFT}
+def _panel(root, *sources, stage="ctx65k"):
+    shifts = {**SHIFT, "64k": 0.05, "128k": -0.02} if stage == "ctx262k" else SHIFT
+    prompts = {cap: cap for cap in shifts}
     examples = [
         Example("book", "a", prompts, "cat"),
         Example("book", "b", prompts, "échoes"),
@@ -32,17 +34,20 @@ def _panel(root, *sources):
         rows = []
         for ex in examples:
             for cap in prompts:
-                row = _row(ex, cap)
+                # Reuse the fixture's token distributions at the new caps, with distinct prompts.
+                row = _row(ex, {"64k": "32k", "128k": "16k"}.get(cap, cap))
                 row["conditional"]["temperature"] = 16
                 row.update(
+                    condition=cap,
+                    prompt_hash=hashlib.sha256(prompts[cap].encode()).hexdigest(),
                     checkpoint=recipe,
                     dataset_hash=digest,
-                    stage="ctx65k",
+                    stage=stage,
                     size="d2048",
                     tokenizer_revision=TOKENIZER_REVISION,
                 )
                 if recipe == "joint":
-                    change = row["n_bytes"] * SHIFT[cap]
+                    change = row["n_bytes"] * shifts[cap]
                     row["token_bits"][0] += change
                     row["bits"] += change
                     row["first_bits"] += change
@@ -121,14 +126,22 @@ def test_repeated_domain_cannot_overwrite_a_previous_panel(tmp_path):
         compare([_panel(tmp_path, "book", "agent"), _panel(tmp_path, "book", "code")], 0.125)
 
 
-def _qwen_panel(root, *sources):
-    corpus, standard, joint = _panel(root, *sources)
+def _qwen_panel(root, *sources, stage="ctx65k"):
+    corpus, standard, joint = _panel(root, *sources, stage=stage)
     qwen = standard.with_suffix(".qwen")
     rows = []
     for row in map(json.loads, standard.read_text().splitlines()):
         # Qwen uses two tokens per target, Mochiko uses three for the same bytes.
         offset = row["n_bytes"] * (0.01 if row["uid"] == "a" else 0.03)
-        tokens = {"4k": [4 + offset, 5], "16k": [1, 3], "32k": [4, 3], "full": [2, 4]}[row["condition"]]
+        long_offset = row["n_bytes"] * (0.02 if row["uid"] == "a" else 0.05)
+        tokens = {
+            "4k": [4 + offset, 5],
+            "16k": [1, 3],
+            "32k": [4, 3],
+            "64k": [3 + long_offset, 5],
+            "128k": [1, 4],
+            "full": [2, 4],
+        }[row["condition"]]
         del row["conditional"], row["tokenizer_revision"]
         row.update(
             checkpoint="Qwen/Qwen3.5-2B-Base@" + "a" * 40,
@@ -288,6 +301,64 @@ def test_absolute_gap_changes_after_pooled_gain_crosses_qwen(tmp_path):
     native = rows["code", "joint_both", "qwen_native"]
     assert native.g4_distance is not None
     assert native.g4_distance.change_vs_joint_native.value == pytest.approx(abs(native.g4.value) - 0.03)
+
+
+def test_262k_paired_g64_and_qwen_crossing_use_equal_domain_weights(tmp_path):
+    panels = [_qwen_panel(tmp_path, source, stage="ctx262k") for source in ("book", "code")]
+    rows = {(r.source, r.candidate, r.reference): r for r in compare(panels, 0.125, stage="ctx262k")}
+    native = rows["book_code", "standard_native", None]
+    assert native.n_docs == 3
+    assert native.bpb_64k.value == pytest.approx((16 / 10 + 8 / 20) / 2)
+    assert native.bpb_128k.value == pytest.approx((14 / 10 + 7 / 20) / 2)
+    assert native.g64.value == pytest.approx((4 / 10 + 2 / 20) / 2)
+    delta = rows["book_code", "joint_native", "standard_native"]
+    for metric, expected in ((delta.bpb_64k, 0.05), (delta.bpb_128k, -0.02), (delta.g64, 0.06)):
+        assert (metric.value, metric.low, metric.high) == pytest.approx([expected] * 3)
+    # Native trails by .02 on three book bytes and .05 on seven, then gains .06 on each.
+    change = rows["book", "joint_native", "qwen_native"].g64_distance.change_vs_standard_native
+    assert (change.value, change.low, change.high) == pytest.approx([-0.022, -0.04, 0.02])
+    pooled = rows["book_code", "joint_native", "qwen_native"]
+    assert pooled.g64.value == pytest.approx(0.06 - (0.041 + 0.02) / 2)
+    assert pooled.g64_distance.change_vs_native_pair.value == pytest.approx(-0.001)
+    assert pooled.g4_distance.change_vs_native_pair.value == pytest.approx(0.006)
+
+    # Both models pair each longer history with their own 4K token losses.
+    q64 = _mixture([4.2, 5], [3.4, 5]) / 20
+    qfull = _mixture([4.2, 5], [2, 4]) / 20
+    assert rows["code", "qwen_two", None].g64.value == pytest.approx(q64 - qfull)
+    comparison = rows["code", "joint_both", "qwen_two"]
+    m64 = _mixture([3.4, 2, 4], [2.8, 1, 5]) / 20
+    mfull = _mixture([3.4, 2, 4], [0.6, 3, 2]) / 20
+    g64 = (m64 - mfull) - (q64 - qfull)
+    assert comparison.g64.value == pytest.approx(g64)
+    assert comparison.g64_distance.absolute.value == pytest.approx(abs(g64))
+    assert comparison.g64_distance.change_vs_native_pair.value == pytest.approx(abs(g64) - 0.02)
+
+
+def test_262k_cli_requires_a_complete_matching_stage_and_keeps_65k_output(tmp_path, capsys):
+    panel = _panel(tmp_path, "book", stage="ctx262k")
+    args = ["--stage", "ctx262k", "--panel", *map(str, panel), "--coefficient", ".25"]
+    main([*args, "--identities"])
+    assert [r["stage"] for r in map(json.loads, capsys.readouterr().out.splitlines())] == ["ctx262k"] * 2
+    main(args)
+    rows = {(r["candidate"], r["reference"]): r for r in map(json.loads, capsys.readouterr().out.splitlines())}
+    assert rows["joint_native", "standard_native"]["g64"]["value"] == pytest.approx(0.06)
+    main([*args, "--compact"])
+    header, *lines = capsys.readouterr().out.splitlines()
+    assert "32K | 64K | 128K | full | G4 | G16 | G64" in header
+    assert all(line.count("|") == header.count("|") for line in lines)
+    with pytest.raises(ValueError, match="ctx65k"):
+        compare([panel], 0.25)
+    with pytest.raises(ValueError, match="ctx65k"):
+        compare([panel], 0.25, stage="ctx262k", joint_newton=64)
+    for path in panel[1:]:
+        lines = [line for line in path.read_text().splitlines() if json.loads(line)["condition"] != "128k"]
+        path.write_text("\n".join(lines))
+    with pytest.raises(ValueError, match="128k"):
+        main(args)
+    main(["--panel", *map(str, _panel(tmp_path, "code")), "--coefficient", ".25"])
+    for row in map(json.loads, capsys.readouterr().out.splitlines()):
+        assert {"bpb_64k", "bpb_128k", "g64", "g64_distance"}.isdisjoint(row)
 
 
 @pytest.mark.parametrize("error", ["bytes", "missing", "token_losses", "checkpoint"])
