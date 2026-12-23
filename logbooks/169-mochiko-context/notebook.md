@@ -678,3 +678,11 @@ At d768 65K 4× update 256 the standard checkpoint needed no extra training to g
 At d768 update 384 the earlier inference ramp on growing-trained weights gives .030945 (+.003111 [.001679, .004575] vs plain 4×), with short −.000155, 16K −.000164, 32K −.000927 and full −.003266. This is smaller than the heavier 16× growing contrast of .003917, but avoids the short and 16K point regressions. Standard 16× improves over standard 4× by .00120 [.00063, .00175] here despite being inconclusive at 128. In the completed d768 factorial, neither inverse root nor log updates consistently beats holding the last measured recipe difference.
 
 Try matching the earlier ramp at training time with `train --size d768 --phase 65k --version 2026.12.23 --wandb-mode offline --attention early --long-weight 4 --updates 128 --at-update 8 --at-update 32 --at-update 64 --run`. The scoring arguments are `--qk 1.48 --log-scale 5632 .113 1`. Use the same inference settings for the growing and early comparison. Check all intermediate lengths.
+
+### 2026-12-23 09:30 UTC - Test the fixed ramp at d1024 and the 16K parent at d2048
+
+At d1024 4× growing 128, G=.030067 (forecast .03022). Versus fixed 4×, the original ramp added only .000476 [−.000849, .001763] and hurt 16K BPB by .001599 [.000839, .002353]. The earlier ramp shrank that penalty to .000117 [−.000373, .000609], with short −.000186 and full −.000860 [−.002111, .000394]. The effect on G is +.000674 [−.000639, .001943]. The 16K correction transfers so far, but the evidence for greater full-context gain is weak.
+
+At d2048, the *256-update* 16K 4× pilot at 65K with frozen α=.20 improves book/code G by .00881/.03316 and MRCR by .09129 [.05698, .13153] over inference without scaling. Short BPB unchanged. The code gain beyond 16K reaches .01210, while the book result is −.00096. Random lookup gain decreases .13207 despite 46/48 greedy matches. The main pre-65K comparison uses the 2048-update parent.
+
+Predict the d768 tail-loss pilot at 128 from 8/32/64 with the inverse root. Book .01695, code .04278, mean .02987, MRCR .62394. The matched 4× growing control is .03045. Keep the first 128 and 384 checkpoints as the independent-shuffle comparisons at d768.
