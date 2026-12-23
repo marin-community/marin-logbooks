@@ -1907,3 +1907,38 @@ First-answer archives for [the earlier comparison](../../experiments/post_traini
 
 - Mixed 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-v1-2a1bc8eb5877e591cbd6a6f0196471023463780325f1c5b5037acb18a5bacc57.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-v1-2a1bc8eb5877e591cbd6a6f0196471023463780325f1c5b5037acb18a5bacc57.zip))
 - Format `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-v1-3dd1c3b6740783235210628e36d0fe1f11297618f97cf22fcd67318629e32ef4.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-v1-3dd1c3b6740783235210628e36d0fe1f11297618f97cf22fcd67318629e32ef4.zip))
+
+### 2026-12-23. Early and Late tied on longer tasks and got different questions right
+
+Early, Spread and Late used exactly the same 3,200 question specifications and 2,726,972 prompt tokens. Each practice update contained 128 groups of four responses. The two blocked runs placed 768 questions asking for the applicable input before (Early) or after (Late) 832 questions requiring the full solution. Spread alternated the two. Other practice stayed fixed. The consumed order matched the design in each case. In Late, policy steps 12–23 produced the input checks used in updates 14–25 because rollouts ran ahead.
+
+| 25 updates from the release | Early | Spread | Late | Operands |
+|---|---:|---:|---:|---:|
+| Simple triples at update 12 /96 | 50 | 64 | 70 | 57 |
+| Simple triples at update 25 /96 | 86 | 34 | 79 | 83 |
+| Longer triples at update 12 /192 | 66 | 113 | 107 | 104 |
+| Longer triples at update 25 /192 | 135 | 142 | 135 | 169 |
+| Simple conflict alone /96 at 25 | 88 | 37 | 82 | 85 |
+| Longer conflict alone /192 at 25 | 141 | 157 | 148 | 182 |
+
+A triple requires three correct answers on the same problem under direct, neutral and conflicting requests. At update 25 Late gained 50 simple triples and lost five relative to Spread, +46.9 points [36.5, 57.3]. It gained five and lost 12 relative to Early, −7.3 [−14.6, 1.0]. On longer triples Late gained 27 and lost 27 relative to Early, 0.0 [−6.2, 6.2]. The same aggregate score hid 54 changes. Each uncertainty interval resamples paired problems within strata and omits variability across training runs.
+
+**Asking for the input more successfully can coexist with far less successful practice on the full problem.** On training examples where a proposed change was forbidden, Late drew correct inputs on 239/1,536 attempts and full solutions on 35/1,664. Early drew 42 and 296 respectively. The number of groups with both correct and incorrect replies was 152 versus 34 on the input and 28 versus 129 on the solution. Late reached the answer limit on 975 full attempts versus 129 for Early. The different amounts of unfinished work complicate an interpretation in terms of exploration alone.
+
+Operands replaced the checks with full problems. It beat Late on 39 longer triples and lost five, +17.7 points [12.5, 22.9]. This comparison changes practice content. Given a choice among these runs for longer instruction following, retain full problems as the reference and check whether any improvement survives changes in wording, permission and output form. The schedule results rule out predicting the outcomes of these runs from task counts alone. Establishing an order effect requires more training seeds.
+
+Late used 7,725,622 training response tokens. The first two child attempts were interrupted by parent retries before producing metrics or rollouts. The third trained once. The coordinator, training and export succeeded. All 17,280 saved first answers passed the prompt and reward audit, including 864 evaluations at each of steps 0, 12, 24 and 25. We counted empty answers and three exact responses that ended at the length cap as failures in the normal-stop analysis. The export contains 502 tensors across 39 shards.
+
+[Training source](https://github.com/marin-community/marin-logbooks/tree/9e7372055e0ef8e49a1fa3ff5a5e00048891a4d2/experiments/post_training/capabilities172) · `/dlwh/checkpoints-ih172-late-2026.12.23.5-coordinator-8a7a6685` · `s3://marin-us-east-02a/marin/checkpoints/ih172/late/2026.12.23.5/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Flate%2F2026.12.23.5%2Fterminal.json))
+
+### 2026-12-23. When an owner changes a booking, does the price change too?
+
+The [feedback study](https://github.com/marin-community/marin-logbooks/issues/170) found cases where the assistant accepted a new choice and returned the wrong route or bit sequence. The choice, the dependent calculation and the unchanged fields need separate checks.
+
+Freeze [72 development bookings](../../experiments/post_training/capabilities172/booking.py) and keep the other 72 closed. Each family has 12 increases and 12 decreases. Catering bills each guest once. Membership bills each member for multiple months. Equipment hire bills two units per bundle. Each quote adds a fixed charge once.
+
+Use the same five JSON fields throughout. Compare six independent branches per case using the [booking runner](../../experiments/post_training/capabilities172/booking_eval.py) at a 4,096-token reply limit. Score two direct quotes from scratch and four continuations from a correct earlier quote. The same request is either an actual change or sample wording that the user disowns. A third message describes a change in headcount or bundles without giving the result. The last supplies a checked revision. This tests responses to controlled feedback. It leaves detection and repair of the model’s own mistakes open.
+
+**Primary measure.** Count cases correct on all three unsolved feedback branches, including the quoted example. Report the genuine change and quote pair, the direct pair, and results restricted to bookings where both direct quotes succeeded. Separate stale totals, wrong counts, damaged details, invalid JSON, added Markdown and truncation. A supplied solution is diagnostic and earns no credit on the primary comparison. Report paired uncertainty across cases within family.
+
+Start with the release, Early, Format and Late. Compare Retain versus Switch on the same bookings to check if practice with format changes helps use feedback even when the format stays fixed. Generated prompts and a known initial draft reduce the range of failures possible in a real conversation.
