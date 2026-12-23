@@ -2555,3 +2555,17 @@ The .5 weight–swap average at d768 fails the book/code confirmation. On the 72
 **Layout and sampling.** The 65K CP4 configuration reached the 128-update save at d1536. Complete the 2×2 comparison on this layout to measure the data effect without the change in sharding. Use train38 at d1536 65K, 512 updates, 8/32/64/128/256 saves, `--mesh 4 4`, published 16K parent, ordinary worker settings. Alongside 16× growing run 4× growing (6c1067e3), 4× standard (3b448820) and 16× standard (7ad5d3af). Use the 79 for the primary comparison via `paired_effect`. Compare 4×→16× within attention at 128/256/512, then standard→growing for each exposure. Use matching CP1 checkpoints for an independent estimate of the layout difference on the standard recipe. Do not change the primary historical ladder. The earlier prospective 16× growing predictions remain sealed to information available on d768 and d1024.
 
 At d768 64 aligned history gradients changed full by +.000022 and G4 by +.000541. The apparent gain comes from a .000564 cost at 4K. At 16K the change in gain was −.000432 [−.000812, −.000052]. Check once more at 128, then stop if the short and 16K results persist.
+
+### 2026-12-23 22:26 UTC - Freeze d1536 16× growing predictions at 128
+
+The first 128 CP4 updates yield .588356 at 4K, .557760 full and G4 .030596. Use [c2b6b842](https://github.com/marin-community/marin-logbooks/commit/c2b6b84268) and `pooled_budget --root scratch/scores --corpus /tmp/m169-eval65-v1.jsonl.gz --origin 128 --design growing project 16g cg169-d1536-65k-x16-512-growing-n4cp4-3939bd67`. Freeze before scoring 256 or 512. All three nonconstant forecasts budget 512 updates.
+
+| Method | 256 short | 256 full | 256 G4 | 512 short | 512 full | 512 G4 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Donor increment | .587766 | .555782 | .031984 | .587100 | .554643 | .032457 |
+| Blend | .588116 | .556787 | .031329 | .587809 | .556092 | .031717 |
+| Pooled | .588164 | .556947 | .031217 | .588036 | .556235 | .031801 |
+
+**Replication at equal FLOPs.** On 238 cases, 2,362 direct vs staged 2,048 + 1,024 d2048 gives ΔG4 −.000056 [−.000573, .000507] native, −.000008 [−.000417, .000427] with both. Δ4K +.000335 and +.000383, Δfull +.000392 for each (both CI [−.000337, .001159]). Holding predicts each contrast more closely than transferring the d2048 development estimate. Absolute full-loss differences reverse sign. A small development panel can mislead on schedule selection.
+
+**Gradient intervention.** Stop at 128 updates. Aligned history gradients on d768 raise 4K loss .000796 and full .000392. The improvement in G4 is .000405, with G16 +.000007. Rotating gives +.000179 at 4K, +.000007 full, +.000172 G4 and +.000131 G16.
