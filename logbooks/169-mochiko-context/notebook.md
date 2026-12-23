@@ -899,3 +899,18 @@ The d1024 improvement at 1024 updates with early inference transfers to the long
 Run `pool_audit --size d768 --updates 128 --long-weight 4 --long-pool-min 262144 --corpus FILES` on CPU in the cache region. Use 16K and 65K development and held-out panels, the 65K action set, and both package panels. Compare all 8192 mixture slots at their actual absolute offsets. Report full rows, fraction of weight after 49,152 and 64,512 visible keys, repeated rows and repeated sampled 64-token spans. Scan for exact matches to 64-token continuations anchored at the target end, adding preceding text for shorter targets. Report only aggregate counts. This checks for incremental exact overlap, with limited sensitivity to alternate formatting, partial matches or preceding pretraining. The audit is separate from the training job.
 
 Advance if the share of late predictions above 64,512 increases at least 10% relatively, with no extra matched targets, no increase above .01 in sampled repeat fraction and no increase above .01 in duplicate-row fraction. Fit d768 4× growing for 128 updates. Compare at the same inference scale and the practical earlier setting. Preserve the previous short-loss and gain checks.
+
+### 2026-12-23 10:50 UTC - Complete the two d512 extension phases
+
+Using the full 4× 16K pilot as a common parent, the 184-step 65K reference yielded G=.034041. Growing 4× reached .037523, a gain difference .003482 [.001405, .005584] vs predictions of .00408 inverse root and .00399 log. The observed level on both trajectories exceeded both forecasts. At 16K the growing schedule raised loss .001194 [.000326, .002103].
+
+| d512, growing training with early inference vs standard 4× | 128 | 184 |
+| --- | ---: | ---: |
+| Change in 4K BPB | −.000725 | −.000818 |
+| Change in 16K BPB | −.000184 | −.000038 |
+| Change in full BPB | −.005109 | −.004320 |
+| Change in gain | +.004384 | +.003502 |
+
+At 184 the gain difference has 95% interval [.001387, .005633]. The point estimate improves by **10.3%**. Upper bounds for 4K and 16K loss changes are −.000276 and +.000403. The earlier ramp fixed the intermediate-window regression in this setting at essentially the same full loss. This is a full-length pilot at the smallest width on the published Harrier sample.
+
+The [launch manifest](launches.md) now records 543 scripted attempts and 25 source snapshots. CPU input checks are listed separately. Status reflects the interval indicated there.
