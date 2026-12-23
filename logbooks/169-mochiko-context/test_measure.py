@@ -1,0 +1,26 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+import numpy as np
+
+from .corpus import Example
+from .measure import Trial, measure
+
+
+class Bigram:
+    """Deterministic conditional probabilities for a four-symbol alphabet."""
+
+    transition = np.array([[0.1, 0.1, 0.7, 0.1], [0.1, 0.7, 0.1, 0.1], [0.1, 0.4, 0.4, 0.1], [0.2, 0.4, 0.2, 0.2]])
+
+    def score_greedy(self, tokens, positions, targets):
+        rows = self.transition[np.take_along_axis(tokens, positions, axis=1)]
+        return np.log(np.take_along_axis(rows, targets[..., None], axis=-1)[..., 0]), rows.argmax(axis=-1)
+
+
+def test_only_continuation_contributes_under_different_prefixes():
+    ex = Example("lookup", "1", {"4k": "a", "full": "abc"}, "é!")
+    trials = [Trial(ex, "4k", [0], [1, 1]), Trial(ex, "full", [0, 2, 3], [1, 1])]
+    short, full = measure(Bigram(), {(4096, 16): trials}, batch_tokens=16384)
+    assert full["n_bytes"] == 3
+    np.testing.assert_allclose([short["bits"], full["bits"]], -np.log2([0.1 * 0.7, 0.4 * 0.7]))
+    assert not short["greedy_exact"] and full["greedy_exact"]
