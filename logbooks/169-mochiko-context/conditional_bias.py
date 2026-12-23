@@ -6,7 +6,9 @@
 Use the native measure flags. Each row holds exactly one document. Its bank
 contains (h[j], x[j+1]) with j < first_predictor - history_guard, frozen throughout
 the continuation. The conditional counts have total mass equal to the effective
-sample size of the cosine kernel. Only loss changes leave the device.
+sample size of the cosine kernel. With --token-losses, token_bits holds native
+losses and conditional.token_delta_bits holds changes [target, arm] in ARMS
+order. Use --conditions 4k full for just the two views in conditional_ensemble.
 """
 
 import argparse
@@ -24,7 +26,7 @@ from rigging.filesystem.buckets import filesystem_for
 from .analysis import NATURAL
 from .conditional_report import ARMS, TEMPERATURE, add_controls
 from .continuous_cache import _scores_and_states
-from .measure import _record, grouped_trials, load_scorer, pack, parse_args, read_examples
+from .measure import Trial, _record, grouped_trials, load_scorer, pack, parse_args, read_examples
 from .native import BATCH_AXES, TOKENIZER_REVISION, NativeScorer
 from .residual_bias import BLOCK, _probabilities
 from .residual_report import CAPS, GUARD, SMOOTHING
@@ -138,6 +140,24 @@ def predict(
     return np.asarray(logps), changes
 
 
+def _conditional_record(
+    trial: Trial, logps: np.ndarray, changes: np.ndarray, *, guard: int, temperature: float, token_losses: bool
+) -> dict:
+    row = _record(trial, logps, None, token_losses)
+    delta = changes[: len(trial.target_ids)]
+    row["conditional"] = dict(
+        guard=guard,
+        smoothing=SMOOTHING,
+        temperature=temperature,
+        arms=ARMS,
+        bank=max(0, len(trial.prompt_ids) - 1 - guard),
+        delta_bits=dict(zip(ARMS, delta.sum(axis=0).tolist(), strict=True)),
+    )
+    if token_losses:
+        row["conditional"]["token_delta_bits"] = delta.tolist()
+    return row
+
+
 def score(
     scorer: NativeScorer, groups, batch_tokens: int, *, guard: int, temperature: float, token_losses: bool = False
 ) -> list[dict]:
@@ -151,20 +171,12 @@ def score(
             logps, changes = predict(scorer, *inputs, guard=guard, temperature=temperature)
             if logps.shape != inputs[2].shape or not np.isfinite(logps).all() or logps.max() > 1e-4:
                 raise ValueError("Invalid native predictions")
-            for i, trial in enumerate(chunk):
-                row = _record(trial, logps[i], None, token_losses)
-                delta = changes[i, : len(trial.target_ids)]
-                row["conditional"] = dict(
-                    guard=guard,
-                    smoothing=SMOOTHING,
-                    temperature=temperature,
-                    arms=ARMS,
-                    bank=max(0, len(trial.prompt_ids) - 1 - guard),
-                    delta_bits=dict(zip(ARMS, delta.sum(axis=0).tolist(), strict=True)),
+            results.extend(
+                _conditional_record(
+                    trial, logps[i], changes[i], guard=guard, temperature=temperature, token_losses=token_losses
                 )
-                if token_losses:
-                    row["conditional"]["token_delta_bits"] = delta.tolist()
-                results.append(row)
+                for i, trial in enumerate(chunk)
+            )
     return results
 
 
@@ -176,8 +188,9 @@ def main():
         raise ValueError("Use a native checkpoint without additional logit interventions")
     sources = args.sources or ["book", "code"]
     conditions = args.conditions or [*CAPS, "full"]
-    if set(sources) - set(NATURAL) or not {"4k", "16k", "full"} <= set(conditions) <= {*CAPS, "full"}:
-        raise ValueError("Use book, code or agent with 4k, 16k, optional 32k and full")
+    required = {"4k", "full"} if args.token_losses else {"4k", "16k", "full"}
+    if set(sources) - set(NATURAL) or not required <= set(conditions) <= {*CAPS, "full"}:
+        raise ValueError(f"Use book, code or agent with at least {sorted(required)}")
     fs, key = filesystem_for(args.out)
     if fs.exists(key):
         raise FileExistsError(args.out)
