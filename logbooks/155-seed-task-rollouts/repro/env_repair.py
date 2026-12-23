@@ -1949,7 +1949,14 @@ def execute_jobs(
         futures = {pool.submit(run, job, plan.source): (plan, job) for plan, job in jobs}
         for future in concurrent.futures.as_completed(futures):
             plan, job = futures[future]
-            digest, bytes_used = future.result()
+            try:
+                digest, bytes_used = future.result()
+            except Exception as error:
+                log.error("image %s failed: %s", job.tag, error)
+                results["unfixable"].setdefault(plan.source, []).append(
+                    {"pool_task_key": job.pool_task_key, "reason": f"image_build_failed: {error}"[:600]}
+                )
+                continue
             plan.shared_image[job.tag] = digest
             entry = results["sources"].setdefault(plan.source, {"images": {}})
             entry["images"][job.tag] = digest
