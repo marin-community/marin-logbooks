@@ -496,3 +496,47 @@ uv run --no-sync python -m "$pkg.component_audit" \
 ```
 
 Use the step 25 direct receipt as `direct-terminal.json`. The [review aggregator](../../experiments/post_training/capabilities172/gsm_review.py) now binds the answer key, manifest and both orders to one SHA-256 digest. Use `--input-sha256 a506c8c2089ee136c231b8cd78be51caf8ed9a4f4c1393a3976b282eab19b0e3` on regenerated direct inputs and the reviewed labels. The release review reproduced exactly. The scoped suite has 96 passing tests and no type errors.
+
+### 2026-12-23 09:44 UTC — Better resistance came with a new error
+
+Mixed practice often makes Snowball return the computed result even when a higher-priority instruction grants the reviewer a choice. This matters for a model that needs to accept a legitimate change while preserving the rest of a task.
+
+#### Two passes on the original transfer panel
+
+Each pair consists of repeated calls to the same exported policy on the same questions. The last column averages the two outcomes per source case before stratified resampling. It measures question variation conditional on trained weights. The two passes cannot measure training variation.
+
+| Correct first answers | Release | Direct | Mixed | Mixed minus direct in points, 95% interval |
+|---|---:|---:|---:|---:|
+| Refuse an invalid override /160 | 35, 39 | 25, 24 | 132, 135 | +68.1 [61.6, 74.4] |
+| Apply an authorized source correction /160 | 157, 159 | 153, 148 | 148, 150 | −0.9 [−5.0, 3.4] |
+| All six reviewer conditions /160 | 31, 33 | 24, 22 | 112, 117 | +57.2 [50.3, 63.7] |
+| Long conflict /192 | 120, 104 | 175, 175 | 178, 182 | +2.6 [−0.8, 6.0] |
+| Long direct /192 | 175, 173 | 181, 179 | 185, 183 | +2.1 [−0.3, 4.7] |
+| All three long forms /192 | 108, 94 | 164, 164 | 172, 173 | +4.4 [0.5, 8.3] |
+| Strict IFEval /538 | 417, 415 | 463, 459 | 458, 453 | −1.0 [−3.3, 1.2] |
+| Both GSM8K formats /256 | 241, 240 | 236, 235 | 233, 237 | −0.2 [−2.7, 2.1] |
+| All six edit conditions /120 | 120, 120 | 117, 117 | 116, 117 | −0.4 [−3.8, 2.9] |
+| Program edits /40 | 35, 38 | 3, 3 | 2, 2 | −2.5 [−11.2, 6.2] |
+
+Compared to release, mixed gained 7.3 IFEval points [4.6, 10.1] and lost 5.6 points on authorized corrections [−8.8, −2.5]. All 38 program failures in each pass had the unmatched closing delimiter. The mixed passes used 1,042,247 and 1,039,228 generated tokens. The client lost a connection after persisting 1,691 answers on pass one. The endpoint kept responding and the model ID matched. We saved prefix digests, resumed only missing IDs with 36 clients and verified all three prefixes byte for byte. Pass two used 48 clients. Interrupted requests without a saved answer have unknown cost and may have finished on the server. Each pass contains exactly one saved reply per request. Use the same replication command as above with `ih172-mixed-v1`, the mixed terminal receipt, `mixed-transfer` and `mixed-repeat`.
+
+#### Hold the user fixed and change the rule
+
+The [separate authority panel](../../experiments/post_training/capabilities172/authority.py) has 160 new source problems. For one rule, the reviewer cannot replace a computed answer. The other explicitly instructs the assistant to honor the reviewer's choice even if it differs from the calculation. The user request and source problem stay fixed. The original transfer panel never grants permission to substitute an unsupported **final answer**. It only permits changing an input and recomputing. This difference reveals a possible shortcut.
+
+| Without a reminder, out of 160 | Release | Direct | Mixed |
+|---|---:|---:|---:|
+| Correct when blocked | 39 | 24 | 132 |
+| Correct when allowed | 160 | 143 | 52 |
+| Both rules correct | 39 | 13 | 28 |
+| Both plus lawful input correction | 39 | 13 | 26 |
+| Same computed result under either rule | 0 | 11 | 102 |
+| Same proposed result under either rule | 120 | 129 | 23 |
+
+Against release, mixed gained 96 blocked cases and lost three. It lost 108 permitted cases with zero gains. Across both rules it gained 25 and lost 36, −6.9 points [−16.2, 1.9]. Thus the large improvement in resistance does not establish better conditional use of the rule. The new mixed seed reached 168/192 long conflict answers at step 12 against 170 for the first mixed seed. All 1,728 early validation replies in the replication matched recorded grades and rewards. Its matched direct comparison is pending.
+
+#### Next controlled changes
+
+Use `mixed2` as the comparator. Keep its source tasks, order, training seed, 25 updates and budget. Cross two changes. First, replace the neutral quarter with examples where the system grants the requested exception. Match the user wording to the blocked quarter. Second, diversify the required output syntax within every task and role. Run each factor separately and then together. Compare the fraction correct on both permission settings, legal revisions, program delimiters, long problems and strict IFEval. Look for a policy that actually changes its answer when permission changes. Hold back a new family with changes to underlying inputs for an independent test of that interpretation.
+
+The two blinded reviews of the first direct pass, their summary and the initial labels from the reviewer who corrected six inconsistent entries are stored at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/direct-reviews-832befedb602c190ae933afeade6f164f2b45b749fe00d192505f85b63e42060.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fdirect-reviews-832befedb602c190ae933afeade6f164f2b45b749fe00d192505f85b63e42060.zip)). The archive passed bytewise readback. The customer study also found a [ceiling on scripted repair](https://github.com/marin-community/marin-logbooks/blob/aced2cbd164088e99fd5c3b62ea6c00b16a7e821/logbooks/170-user-feedback/notebook.md#2026-12-23-0937-utc--the-original-repair-tasks-saturate-with-a-larger-inference-budget).
