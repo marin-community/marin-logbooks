@@ -10,6 +10,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
+from click.testing import CliRunner
 from haliax import Axis
 from levanter.checkpoint import discover_checkpoint_candidates, save_checkpoint
 from levanter.data.dataset import ListAsyncDataset
@@ -138,6 +139,62 @@ def test_replay_pilot_keeps_sampling_and_continues_its_own_artifact(sample, tmp_
     assert control.optimizer == replay.optimizer == longer.optimizer
     with pytest.raises(ValueError, match="mutually exclusive"):
         build(0.02, distant_factor=4)
+
+
+@pytest.mark.usefixtures("sample")
+def test_relabel_cli_and_continuation_keep_three_distinct_direct_artifacts(tmp_path):
+    recipe = dict(
+        phase="65k",
+        direct_from_4k=True,
+        mix=train.LongMix(4.0),
+        attention=train.Attention.GROWING,
+        at_update=(8, 32, 64),
+        version="2026.12.23",
+        wandb_mode="offline",
+    )
+    flags = (
+        "--size d768 --version 2026.12.23 --phase 65k --direct-from-4k --attention growing "
+        "--long-weight 4 --updates 128 --at-update 8 --at-update 32 --at-update 64 --wandb-mode offline"
+    ).split()
+    runner = CliRunner()
+    configs = []
+    for mode in (None, train.Relabel.WEIGHT, train.Relabel.SWAP):
+        step = train.pilot("d768", **recipe, updates=128, relabel=mode)
+        plan = runner.invoke(train.main, flags + (["--relabel", mode.value] if mode else []), catch_exceptions=False)
+        assert plan.exit_code == 0 and f"{step.name}@2026.12.23" in plan.output
+        first = materialized_config(step, str(tmp_path))
+        configs.append(first)
+        resumed = materialized_config(
+            train.pilot("d768", **recipe, updates=384, continue_after=(128,), relabel=mode), str(tmp_path)
+        )
+        assert resumed.data == first.data
+        assert resumed.trainer.trainer.load_checkpoint_path[-1] == (
+            f"{first.trainer.trainer.checkpointer.base_path}/step-{first.stop_step}"
+        )
+    plain, weight, swap = configs
+    assert "cg169-d768-65k-x4-128-direct4k-growing-455bba8d/" in plain.trainer.trainer.checkpointer.base_path
+    assert len({config.trainer.trainer.checkpointer.base_path for config in configs}) == 3
+    assert len({canonical_json(config.data) for config in configs}) == 3
+    assert weight.data.relabel == train.Relabel.WEIGHT and swap.data.relabel == train.Relabel.SWAP
+    for config in (weight, swap):
+        assert config.trainer.trainer.load_checkpoint_path[-1] == plain.trainer.trainer.load_checkpoint_path[-1]
+        assert config.model == plain.model and config.optimizer == plain.optimizer
+        assert config.data.components == plain.data.components and config.data.train_weights == plain.data.train_weights
+
+    for conflict in (
+        {"phase": "16k"},
+        {"direct_from_4k": False},
+        {"attention": train.Attention.STANDARD},
+        {"history": train.History.ROW},
+        {"prefix_factor": 4},
+        {"distant_factor": 4},
+        {"replay_fraction": 0.02},
+        {"tail_factor": 3},
+        {"long_pool_min": 80_000},
+        {"distill": train.DistillObjective(train.Distill.CE)},
+    ):
+        with pytest.raises(ValueError, match="--relabel"):
+            train.pilot("d768", **(recipe | conflict), updates=128, relabel=train.Relabel.SWAP)
 
 
 def test_65k_tail_audit_matches_training_loader_at_phase_start_and_keeps_resume_paths(sample, tmp_path):

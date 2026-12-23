@@ -40,6 +40,9 @@ Repeat this option when extending the pilot with --continue-after.
 Repeat the multipliers on --continue-after. The --from-16k parent always uses the original rates.
 Use --replay-fraction 0.02 to replace about 2% of eligible long-document tokens with
 64-token copies from the same document, separated by at least 4,608 positions.
+With --phase 65k --direct-from-4k --attention growing, use --relabel swap to exchange
+matched word tokens within a document. Both swap and the --relabel weight control
+move first-mention loss to distant repeats for at most 2% of supervised tokens.
 At 65K, --tail-factor 3 redistributes loss above 16K toward predictions past 48K.
 Alternatively, --prefix-factor 4 upweights a prediction if its four-token prefix last appeared
 over 16,384 tokens back in this document, for both matching and conflicting successors.
@@ -118,6 +121,8 @@ from .distill import Distill, DistillObjective
 from .intact import Archive, IntactRows, with_intact_rows
 from .kv_expansion import GlobalKVExpansion
 from .long_pool import LongPoolDataConfig, long_pool_report, with_long_pool
+from .relabel import RECIPE as RELABEL_RECIPE
+from .relabel import Relabel, audit_relabel_mixture, with_relabel
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
 from .tail import PREFIX_KEYS, TAIL_KEYS, audit_mixture, with_tail_loss
 
@@ -341,6 +346,7 @@ def pilot(
     distant_factor: float = 1.0,
     prefix_factor: float | None = None,
     replay_fraction: float = 0.0,
+    relabel: Relabel | None = None,
     tail_factor: float = 1.0,
     long_pool_min: int | None = None,
     intact: IntactRows | None = None,
@@ -372,6 +378,23 @@ def pilot(
         raise ValueError("Disjoint source and replay blocks require a fraction between 0 and 0.5")
     if replay_fraction and distant_factor != 1:
         raise ValueError("--replay-fraction and --distant-factor are mutually exclusive")
+    if relabel is not None and (
+        phase != "65k"
+        or not direct_from_4k
+        or attention != Attention.GROWING
+        or history != History.DOCUMENT
+        or distant_factor != 1
+        or prefix_factor is not None
+        or replay_fraction
+        or tail_factor != 1
+        or long_pool_min is not None
+        or intact is not None
+        or distill is not None
+    ):
+        raise ValueError(
+            "--relabel requires --phase 65k --direct-from-4k --attention growing with document masks "
+            "and no other row or loss edits"
+        )
     if prefix_factor is not None:
         if not math.isfinite(prefix_factor) or prefix_factor <= 1:
             raise ValueError("--prefix-factor must be finite and greater than one")
@@ -551,6 +574,9 @@ def pilot(
     if replay_fraction:
         suffix += f"-replay{replay_fraction:g}".replace(".", "p")
         variant = (*variant, "replay", float(replay_fraction), BLOCK_SIZE, MIN_GAP)
+    if relabel is not None:
+        suffix += f"-relabel{relabel}"
+        variant = (*variant, "relabel", relabel, RELABEL_RECIPE)
     if tail_factor != 1:
         suffix += f"-tail{tail_factor:g}".replace(".", "p")
         variant = (*variant, "tail", float(tail_factor), PREFIX_KEYS, TAIL_KEYS)
@@ -693,6 +719,8 @@ def pilot(
             data = with_long_pool(data, min_tokens=long_pool_min, pilot_rows=updates * rows)
         elif replay_fraction:
             data = with_replay(data, fraction=replay_fraction)
+        elif relabel is not None:
+            data = with_relabel(data, mode=relabel)
         elif tail_factor != 1:
             data = with_tail_loss(data, factor=tail_factor)
         elif prefix_factor is not None:
@@ -869,6 +897,11 @@ def pilot(
     help="Target fraction of eligible document tokens replaced by distant copies. Exclusive with --distant-factor.",
 )
 @click.option(
+    "--relabel",
+    type=click.Choice([mode.value for mode in Relabel]),
+    help="On direct growing 65K runs, move first-mention loss to distant repeats, optionally swapping matched words.",
+)
+@click.option(
     "--long-pool-min",
     type=click.IntRange(min=65_537),
     help="Restrict sufficiently supplied long streams to documents above this token count.",
@@ -884,7 +917,7 @@ def pilot(
 @click.option(
     "--audit-tail-rows",
     type=click.IntRange(min=1),
-    help="Audit N initial mixture rows on CPU with --tail-factor or --prefix-factor, then exit.",
+    help="Audit N initial mixture rows on CPU with --tail-factor, --prefix-factor or --relabel, then exit.",
 )
 @click.option("--history", type=click.Choice([h.value for h in History]), default=History.DOCUMENT.value)
 @click.option("--intact-plan", nargs=2, help="Private slot archive URI and SHA-256 for same-cell intact replacements.")
@@ -909,6 +942,7 @@ def main(
     distant_factor: float,
     prefix_factor: float | None,
     replay_fraction: float,
+    relabel: str | None,
     tail_factor: float,
     long_pool_min: int | None,
     history: str,
@@ -951,9 +985,11 @@ def main(
             restore_update=from_16k_restore_update,
         )
     if audit_tail_rows and (
-        (tail_factor == 1 and prefix_factor is None) or click.get_current_context().params["do_run"]
+        (tail_factor == 1 and prefix_factor is None and relabel is None) or click.get_current_context().params["do_run"]
     ):
-        raise click.UsageError("--audit-tail-rows requires --tail-factor or --prefix-factor and excludes --run")
+        raise click.UsageError(
+            "--audit-tail-rows requires --tail-factor, --prefix-factor or --relabel and excludes --run"
+        )
     if pool_report and (long_pool_min is None or click.get_current_context().params["do_run"]):
         raise click.UsageError("--pool-report requires --long-pool-min and excludes --run")
     handle = pilot(
@@ -972,6 +1008,7 @@ def main(
         distant_factor=distant_factor,
         prefix_factor=prefix_factor,
         replay_fraction=replay_fraction,
+        relabel=Relabel(relabel) if relabel else None,
         tail_factor=tail_factor,
         long_pool_min=long_pool_min,
         intact=intact,
@@ -999,7 +1036,10 @@ def main(
     if audit_tail_rows:
         configure_coreweave_s3()
         config = materialized_config(handle, PUBLISHED_PREFIX)
-        audit = audit_prefix_mixture if prefix_factor is not None else audit_mixture
+        if relabel is not None:
+            audit = audit_relabel_mixture
+        else:
+            audit = audit_prefix_mixture if prefix_factor is not None else audit_mixture
         report = audit(config, rows=audit_tail_rows)
         click.echo(json.dumps(dataclasses.asdict(report), allow_nan=False))
         click.get_current_context().exit()
