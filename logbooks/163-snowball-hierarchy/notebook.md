@@ -1950,6 +1950,21 @@ H18 passed all aligned and arithmetic requests. It followed the user on 77 of 80
 
 The native record confirmed 25 finite updates and 1,411,644 training response tokens. All 3,200 consumed groups of four matched the rollout records. The last batch had no competing goals. Final evaluations and the terminal receipt are pending.
 
+### 2026-12-23 03:07 UTC - H18 stopped during final evaluation
+
+The H18 child ended around 03:02 UTC. Iris reported `killed` with “Terminated by user” on all five tasks. The coordinator failed and native attempt `add888e15a30` recorded failure. The status does not identify the initiator. All 25 training updates had finite losses and gradients, with 3,200 groups of four and 1,411,644 consumed response tokens.
+
+| Step 25 panel | Saved first attempts | Planned |
+|---|---:|---:|
+| Primary | 751 | 768 |
+| System swaps | 68 | 144 |
+| Order | 74 | 320 |
+| EvalLite | 22 | 100 |
+
+The visible-answer audit matched all 4,560 synthetic first answers at steps 0, 6, 12, 18 and 24 to the native grades. The 893 saved synthetic answers at step 25 also matched their rollout rewards. No complete step 25 evaluation was recorded. Completion order may select for shorter responses, so exclude those partial panels from comparisons. The run disabled periodic checkpoint saves and model export.
+
+Step 24 is the last complete comparison. H18 passed 48/128 pairs and 27/128 all-five records against 67 and 52 for R10 and 114 and 89 for I10 at equal cumulative exposure. Leave H18 unscored on the final screen, including order reversals and EvalLite. The staged and interleaved comparison is on hold.
+
 ## Final decision
 
-Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. R10 reached 21 of 24 conflict swap pairs but failed all lookup conflicts and missed 18 legitimate corrections. I10 clears the replication screen with 120 pairs, 99 all-five records and 20 of 32 lookup records correct in both orders. Prioritize a matched I10 and R10 replication. H18 is underway, followed by the staged and interleaved comparison.
+Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. R10 reached 21 of 24 conflict swap pairs but failed all lookup conflicts and missed 18 legitimate corrections. I10 clears the replication screen with 120 pairs, 99 all-five records and 20 of 32 lookup records correct in both orders. Prioritize a matched I10 and R10 replication. H18 stopped during final evaluation. Use step 24 for matched comparisons and keep the staged and interleaved runs on hold.
