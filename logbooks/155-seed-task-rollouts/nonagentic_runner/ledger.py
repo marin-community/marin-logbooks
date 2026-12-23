@@ -27,7 +27,7 @@ SUMMARY = LANE_DIR / "ledger_summary.json"
 MTIMES = LANE_DIR / "ledger_sources.json"
 
 COLUMNS = (
-    "shard_id", "teacher", "region", "root", "state", "rows_written", "failures", "pending",
+    "shard_id", "slot", "teacher", "region", "root", "state", "rows_written", "failures", "pending",
     "n_tasks", "pass", "attempts", "wall_seconds", "prompt_tokens", "completion_tokens",
     "first_started_at", "updated_at", "error", "sweep", "endpoint", "config",
 )

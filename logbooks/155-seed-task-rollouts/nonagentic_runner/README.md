@@ -61,11 +61,20 @@ uv run python submit.py --out-root s3://marin-rno2a/marin/users/benfeuer/seedtas
 
 # 3. Ledger and throughput, for coordinator check-ins.
 uv run python ledger.py --out-root s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/nonagentic
+
+# 4. Supervisor: refresh the ledger, requeue any slot whose job died with shards left.
+uv run python supervise.py --out-root s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/nonagentic
 ```
 
 `submit.py` submits through the federation hub with `IrisClient.submit`, so every job is detached and
 every root is printed and kept in `roots.json`. Block on a job with
 `uv run iris --cluster=marin job wait <root>`; never sleep-poll.
+
+`supervise.py` is the durable requeue path: it refreshes the ledger, then resubmits any slot whose root
+reached a terminal state while its queue still has shards without a complete record. A shard is complete
+whichever job ran it, so attribution never depends on the root. Iris retries preemption and failure on
+its own (`max_retries_preemption=1000`, `max_retries_failure=3`); the supervisor only catches a slot
+that exhausted those.
 
 The worker is a queue, not a single shard, so a requeue is the same submission with the same queue:
 shards already complete are skipped, shards left partial resume from their parquet.
