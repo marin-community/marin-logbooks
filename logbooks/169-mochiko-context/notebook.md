@@ -1488,3 +1488,21 @@ From 512 → 1024, individual d1024 increments were .000523 / .000961 / .001075 
 **One head step.** At d768 only 204.8 cleared the development screen. The head gained .000269 [.000040, .000499] and the intercept lost .000244. The next larger step cost .005503 full BPB on the head. Freeze 204.8 for both larger widths.
 
 **Direct 65K experiment.** Run `train --phase 65k --direct-from-4k --updates 768` with saves at 8, 32, 64, 128, 256, 384 and 512. On d768 use 4× standard and 16× growing. The 4K state is step 11,420. Compare to spending 256 steps on the same standard 4× 16K pilot as at 14:24. No schedule or learning rate override. These training variants spend 3.22B tokens each, with different attention costs.
+
+### 2026-12-23 15:26 UTC - Separate three kinds of transfer at the d1024 endpoint
+
+At update 1429 on shuffle 169, compare 4× with 16× growing at earlier inference. Run `mrcr analyze` with the five-condition 65K supplement and the two o65 scores. Use `mrcr._draws` once for both, pooling tokens inside each draw. On the 48 original OpenAI examples, score the reference response body given the worked examples and nonce.
+
+| MRCR condition | Standard PPL | Joint PPL | Paired difference [95%] |
+| --- | ---: | ---: | ---: |
+| Recent 4K | 6.08181 | 6.11901 | +.03720 [.02056, .05466] |
+| Full 65K | 1.12387 | 1.11272 | −.01115 [−.01451, −.00808] |
+| Remove matching turn | 5.94594 | 5.96762 | +.02168 [.00446, .03862] |
+| Matching turn only | 1.08380 | 1.08610 | +.00230 [.00089, .00378] |
+| Query | 6.25396 | 6.28026 | +.02630 [.00619, .04495] |
+
+Recovery increases .95047 → .95710, paired +.00663 [.00438, .00906]. This measures teacher-forced copy likelihood. On the 495 public AgenticBPB dev trajectories the 4K gain rises .075279 → .075438 (+.000160 [.000053, .000307]) while full loss falls .000114. For 16K → 65K the improvement is +.000112 [.000033, .000169]. Use `agent_report` with the agdev pair and the repository bootstrap. This transfer is much smaller than on the separate panel of long actions.
+
+**One step on the head did not transfer.** The selected 204.8 rate changed G by +.000164 [−.000075, .000388] on d1024 and −.000058 [−.000239, .000116] on d2048. Stop. In particular, the conditional result cannot be reproduced by the tested step on unnormalized residual counts.
+
+**Multiple histories.** A model might benefit by backing off to shorter history when extra context has been misleading on earlier tokens. Test a normalized probability mixture on 4K/8K/16K/32K/full views at all available caps. The initial mass for a view k steps shorter is proportional to r^k with r in {1/16, 1/8, 1/4, 1/2, 1}. At the start of each continuation reset to the prior. Test fixed probabilities, Bayesian updates and one-quarter learning rate with 15/16 retention. Evidence for target t stops at t−1. For each cap restrict to shorter or equal views. This uses up to five predictions per token. On d768 16× growing with earlier inference at 534 choose the lowest full BPB on books/code with improvement in both domains and 8K/16K/32K mean costs below .0005. If none qualify, stop. Otherwise test on d1024 shuffle 169 at 1429 and d2048 at 512. Require full improvement of at least .001 with no shorter cost above .0005 on d2048.
