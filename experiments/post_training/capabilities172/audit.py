@@ -98,10 +98,14 @@ def _first_answer(row: RolloutRecord, expected: Expected, max_prompt: int, max_r
         for grade in row.attempt.grades
     ]
     task_grades = [grade for grade in grades if grade["source"] == "task_grading"]
-    empty_length_failure = (
-        generation.stop_reason == "length"
-        and row.attempt.stop_reason == "length"
+    # A generation can stop normally without submitting any visible answer.
+    # Reconcile only explicit failures with a matching zero reward and grade.
+    empty_submission = (
+        generation.stop_reason in ("length", "stop")
+        and row.attempt.stop_reason == generation.stop_reason
         and not visible.strip()
+        and not exact
+        and (generation.stop_reason == "length" or not content.strip())
         and reward == 0.0
         and row.attempt.outcome.status.value == "submission_failure"
         and len(task_grades) == 1
@@ -128,7 +132,8 @@ def _first_answer(row: RolloutRecord, expected: Expected, max_prompt: int, max_r
         "native_reward": reward,
         "native_status": row.attempt.outcome.status.value,
         "native_grades": grades,
-        "empty_length_failure": empty_length_failure,
+        "empty_length_failure": empty_submission and generation.stop_reason == "length",
+        "empty_stop_failure": empty_submission and generation.stop_reason == "stop",
         "exact_at_limit": (
             exact
             and reward == 1.0
@@ -138,7 +143,7 @@ def _first_answer(row: RolloutRecord, expected: Expected, max_prompt: int, max_r
             and row.attempt.outcome.status.value == "graded"
         ),
         "task_grade_agrees_with_exact": (
-            empty_length_failure
+            empty_submission
             or (
                 len(task_grades) == 1
                 and task_grades[0]["status"] == "graded"
@@ -164,6 +169,7 @@ def _totals(answers: list[dict]) -> dict:
         "rollouts": len(answers),
         "missing_generation": len(answers) - len(complete),
         "prompt_mismatches": sum(not item["prompt_matched"] for item in complete),
+        "empty_stop_failures": sum(answer["empty_stop_failure"] for answer in complete),
         "empty_length_failures": sum(answer["empty_length_failure"] for answer in complete),
         "exact": sum(answer["exact_trimmed_visible"] for answer in complete),
         "normal_stop_exact": sum(answer["exact_and_normal_stop"] for answer in complete),

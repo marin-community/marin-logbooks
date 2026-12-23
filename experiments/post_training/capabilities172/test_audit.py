@@ -194,6 +194,37 @@ def test_empty_length_failure_must_have_matching_zero_score_and_status():
         assert not bad["task_grade_agrees_with_exact"]
 
 
+def test_a_normal_stop_can_be_an_empty_submission_but_never_a_success():
+    expected = audit.Expected("task", "arithmetic", "42")
+    blank = _record("generation", "u", "g", 0, "", 0.0)
+    failed = blank.attempt.grades[0].model_copy(update={"status": GradeStatus.SUBMISSION_FAILURE})
+    attempt = blank.attempt.model_copy(
+        update={
+            "stop_reason": "stop",
+            "grades": [failed],
+            "outcome": RolloutOutcome(status="submission_failure", reward=0.0),
+        }
+    )
+
+    def check(record, events):
+        return audit._first_answer(RolloutRecord(record, events), expected, 1024, 1024, 2048)
+
+    result = check(attempt, blank.conversations)
+    assert result["empty_stop_failure"] and not result["empty_length_failure"]
+    assert result["task_grade_agrees_with_exact"] and result["reward_agrees_with_exact"]
+    assert not result["exact_and_normal_stop"]
+    for change in [
+        {"stop_reason": "length"},
+        {"grades": []},
+        {"grades": [failed.model_copy(update={"score": 1.0})]},
+        {"outcome": RolloutOutcome(status="submission_failure", reward=1.0)},
+    ]:
+        assert not check(attempt.model_copy(update=change), blank.conversations)["task_grade_agrees_with_exact"]
+    for answer in ("42", "other", "<think>unfinished"):
+        supplied = _record("generation", "u", "g", 0, answer, 0.0)
+        assert not check(attempt, supplied.conversations)["task_grade_agrees_with_exact"]
+
+
 def test_matching_answer_on_last_token_counts_as_reward_but_misses_normal_stop(tmp_path):
     records = _fixture(tmp_path)
     tasks = {"task": audit.Expected("task", "arithmetic", "42")}
