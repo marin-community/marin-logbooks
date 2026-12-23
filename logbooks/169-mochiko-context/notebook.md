@@ -372,3 +372,22 @@ Use the [prefix exchange commands](https://github.com/marin-community/marin-logb
 Increasing the distant loss factor to 16 at d512 16K gave 0.02802 natural and 0.65237 MRCR. Against the 16× plain loss control, natural short and full losses rose by 0.00338 and 0.00295. Stop this intervention. Compare against the Harrier 4× sampling default before assessing practical gains.
 
 **Selection control.** Run [mrcr_swap](https://github.com/marin-community/marin-logbooks/commit/1835e4e7175870192c85e9b8e84f6b6287feac02) via `mrcr_swap build --corpus choice16.jsonl.gz --out reverse16.jsonl.gz` and the same for 65K. The digests are `620933b83c10e88ee90278c7c7034836dabf7ecc81e97b187276c5d6b7de43ac` (242 altered requests) and `6919b8e76163d4a0433a1b3cd099db2048ba703e24456cb357db8eadf8a25513` (176). These prompts alter only the final ordinal on real MRCR conversations. Keep them separate from official rows. Reuse `mrcr_choice score` with jobs named as before, replacing `c16` and `c65` by `r16` and `r65`. Analyze `mrcr_swap analyze --corpus choice16.jsonl.gz --swaps reverse16.jsonl.gz --pair ORIGINAL REVERSED`.
+
+### 2026-12-23 07:31 UTC - Measure whether changing an ordinal changes the answer
+
+For each real MRCR query and competing answer, condition on the common prefix, then take the difference in log₂ odds for the original versus competing first divergent token when asking for the original versus competing ordinal. Balance the two directions equally and average within each original query before averaging queries. "Both" requires the preferred token to flip correctly. Intervals resample original queries by needle count. All scores are teacher-forced. These edited controls supplement the answer-body perplexity on original rows.
+
+| Window | Base checkpoint | Shift in bits [95%] | Balanced accuracy | Both |
+|---|---|---:|---:|---:|
+| 16K | d1536 16K | 0.049 [−0.059, 0.165] | 49.89% | 1.73% |
+| 16K | d1536 65K | 0.117 [0.024, 0.218] | 51.05% | 4.04% |
+| 16K | Qwen 2B | 0.120 [−0.005, 0.243] | 49.93% | 1.88% |
+| 65K | d1536 16K with scaling | −0.005 [−0.084, 0.072] | 49.95% | 1.19% |
+| 65K | d1536 65K | −0.038 [−0.123, 0.049] | 50.15% | 0.89% |
+| 65K | Qwen 2B | 0.157 [0.019, 0.297] | 50.35% | 0.99% |
+
+At 65K Qwen shows a small response to ordinal changes. The gain in that response from additional history is 0.220 [0.040, 0.401] bits. Even there the requested answer almost never beats its competitor in both directions. These are exploratory comparisons on 66 and 48 queries with multiple models. Do not use low answer perplexity as evidence that the model follows the ordinal.
+
+**Training execution.** On [5df31e1](https://github.com/marin-community/marin-logbooks/commit/5df31e1dafc67e189d51e86486a09a2c7798a3eb), `cg169-tr1536-16-x1-c` used 32 H100s, `--mesh 4 1` and `--xla_gpu_shard_autotuning=false`. No checkpoint. Three NCCL snapshots 07:23–07:25 showed two EP8 groups each with one rank at 19 AllReduces and seven at 35. Zero missing ranks, zero tensor activity and no change in counters. Cancelled this run at 07:27. The `-d` retry also sets `--xla_gpu_enable_latency_hiding_scheduler=false --xla_gpu_disable_async_collectives=ALLCOLLECTIVES` to test ordering, at a possible throughput cost.
+
+For the d2048 holdout use the [published physical layout](https://github.com/marin-community/marin/blob/f37fbcfec545/experiments/grug/moe_hero_ep/launch_h100_scaling_ladder.py) with 16 four-GPU GB200 tasks in US-EAST-08A. Keep the US-EAST-02A S3 prefix, EP8, CP1, eight replicas, 4,194,304 tokens per update, and the same optimizer and data seed. Run `train --version 2026.12.23 --size d2048 --phase 16k --accelerator GB200 --updates 256 --at-update 8 --at-update 32 --at-update 128 --long-weight 1 --wandb-mode offline --run`, initially with `--xla_gpu_shard_autotuning=false`. Only the placement changes for the scale prediction. Score 8 and 32 before calibrating or scoring the later saves.

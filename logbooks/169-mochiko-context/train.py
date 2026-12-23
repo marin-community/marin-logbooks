@@ -13,6 +13,7 @@ The 16K and 65K arms start from the published 4K and 16K checkpoints respectivel
 --long-weight 1 and 16 with identical schedules, stream construction, data seed and token budgets.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
 The d2048 16K arm defaults to 64 H100s across eight nodes and the published GB200 run's logical mesh.
+Use --accelerator GB200 for 16 four-GPU nodes on the same logical mesh as the published d2048 run.
 Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
 Pass --attention growing to keep the parent's QK multiplier and scale global queries by visible
 document length. The plan prints the matching --qk and --log-scale options for measure.py.
@@ -23,6 +24,7 @@ import math
 from enum import StrEnum
 
 import click
+from fray.cluster import ResourceConfig
 from levanter.data.text.datasets import LengthSkewDatasetComponent, LmDataConfig
 from levanter.tracker.wandb import WandbConfig
 from marin.execution.build_context import resolve_version
@@ -84,6 +86,11 @@ SAMPLE = ArtifactStep.adopt(
 CODE_CLUSTERS = ("c14", "c28", "c32")
 AGENT_CLUSTER = "c13"
 PHASES = {"16k": LCE_16K, "65k": LCE_65K}
+
+
+class Accelerator(StrEnum):
+    H100 = "H100"
+    GB200 = "GB200"
 
 
 class Attention(StrEnum):
@@ -176,6 +183,7 @@ def pilot(
     updates: int,
     mix: LongMix,
     attention: Attention = Attention.STANDARD,
+    accelerator: Accelerator = Accelerator.H100,
     distant_factor: float = 1.0,
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
@@ -225,6 +233,9 @@ def pilot(
     if distant_factor != 1:
         name += f"-distant{distant_factor:g}"
         variant = (*variant, "distant", distant_factor)
+    if accelerator == Accelerator.GB200:
+        name += "-gb200"
+        variant = (*variant, accelerator)
     version = resolve_version(f"grug/{name}", version)
     identity = fingerprint_hash(
         canonical_json((version, source.version, SAMPLE.version, mix, data_seed, saves, wandb_mode, *variant))
@@ -252,10 +263,16 @@ def pilot(
         wandb_project=DEFAULT_WANDB_PROJECT,
         version=version,
     )
-    if size == "d2048":
+    resources = stage.runtime_args["train_resources"]
+    if accelerator == Accelerator.GB200:
+        # Each physical GB200 node hosts half of one eight-GPU replica (production d2048 at f37fbcfec5).
+        resources = ResourceConfig.with_gpu(
+            "GB200", count=4, cpu=32, ram="600g", disk="900g", replicas=layout.rung.global_device_count // 4
+        )
+    elif size == "d2048":
         # The four-GPU production tasks peaked at 314 GiB of host RAM with pinned masters and optimizer.
-        resources = dataclasses.replace(stage.runtime_args["train_resources"], ram="1t")
-        stage = dataclasses.replace(stage, runtime_args={**stage.runtime_args, "train_resources": resources})
+        resources = dataclasses.replace(resources, ram="1t")
+    stage = dataclasses.replace(stage, runtime_args={**stage.runtime_args, "train_resources": resources})
     # Read just the ladder recipe. This avoids resolving its retired store and validation artifacts.
     template: GrugRunConfig = stage.build_config(StepContext.for_fingerprint(stage.runtime_args.keys(), stage.deps))
 
@@ -285,6 +302,7 @@ def pilot(
                 sampled_data(ctx, schedule=schedule, phase=target_phase, mix=mix), factor=distant_factor
             ),
             resources=ctx.runtime_arg("train_resources"),
+            processes_per_task=resources.device.count,
             termination_grace_seconds=None if ctx.is_fingerprint else HERO_TERMINATION_GRACE_SECONDS,
             stop_after_steps=start + updates,
             eval=None,
@@ -299,6 +317,12 @@ def pilot(
 
 @click.command()
 @click.option("--size", type=click.Choice((*H100_LADDER_SIZES, "d2048")), required=True)
+@click.option(
+    "--accelerator",
+    type=click.Choice([gpu.value for gpu in Accelerator]),
+    default=Accelerator.H100.value,
+    show_default=True,
+)
 @click.option("--phase", type=click.Choice(tuple(PHASES)), default="16k", show_default=True)
 @click.option(
     "--attention",
@@ -311,8 +335,8 @@ def pilot(
     "--mesh",
     nargs=2,
     type=click.IntRange(min=1),
-    metavar="NODES CONTEXT_SHARDS",
-    help="Override the H100 layout while preserving the global batch and schedule.",
+    metavar="EIGHT_GPU_GROUPS CONTEXT_SHARDS",
+    help="Set the number of eight-GPU replicas and context shards. Keep the global batch and schedule.",
 )
 @click.option("--updates", type=click.IntRange(min=1), required=True)
 @click.option("--at-update", type=int, multiple=True, help="Save after N extension updates. Repeatable.")
@@ -334,6 +358,7 @@ def main(
     size: str,
     phase: str,
     attention: str,
+    accelerator: str,
     mesh: tuple[int, int] | None,
     distant_factor: float,
     updates: int,
@@ -348,6 +373,7 @@ def main(
         size,
         phase=phase,
         attention=Attention(attention),
+        accelerator=Accelerator(accelerator),
         mesh=Layout(*mesh) if mesh else None,
         distant_factor=distant_factor,
         updates=updates,

@@ -147,8 +147,11 @@ def test_growing_attention_matches_evaluator_and_resumes_its_own_arm(phase, qk, 
     assert int(restored["step"]) == start + 3
 
 
-def test_d2048_short_pilot_keeps_published_mesh_and_full_decay(tmp_path, sample):
-    step = train.pilot("d2048", phase="16k", updates=128, mix=train.LongMix(16), version="dev", wandb_mode="offline")
+@pytest.mark.parametrize(("gpu", "nodes", "devices"), [(train.Accelerator.H100, 8, 8), (train.Accelerator.GB200, 16, 4)])
+def test_d2048_short_pilot_keeps_published_mesh_and_full_decay(gpu, nodes, devices, tmp_path, sample):
+    step = train.pilot(
+        "d2048", phase="16k", updates=128, mix=train.LongMix(16), accelerator=gpu, version="dev", wandb_mode="offline"
+    )
     config = materialized_config(step, str(tmp_path))
     grug = config.trainer
     trainer = grug.trainer
@@ -166,8 +169,9 @@ def test_d2048_short_pilot_keeps_published_mesh_and_full_decay(tmp_path, sample)
     assert float(rate(295_863)) / config.optimizer.learning_rate == pytest.approx(0.01)
 
     resources = config.resources
-    assert resources.device.variant == "H100"
-    assert resources.device.count == config.processes_per_task == 8
+    assert resources.device.variant == gpu.value
+    assert resources.replicas == nodes
+    assert resources.device.count == config.processes_per_task == devices
     mesh = compact_grug_mesh_shape(
         process_count=resources.replicas * config.processes_per_task,
         local_device_count=1,
