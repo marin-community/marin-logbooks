@@ -5,11 +5,10 @@ from math import log2
 
 import pytest
 
-from . import test_budget_scorecard
 from .budget_scorecard import PARENTS, PILOTS
 from .paired_transfer import scorecard
+from .testing_budget import budget_panel
 
-panel = test_budget_scorecard.panel
 LEVELS = {
     "d768": {"4": 0.20, "16": 0.23, "4g": 0.32, "16g": 0.33},
     "d1024": {"4": 0.25, "16": 0.29, "4g": 0.35, "16g": 0.38},
@@ -19,8 +18,8 @@ LEVELS = {
 
 
 @pytest.fixture
-def pilots(panel):
-    corpus, save = panel
+def pilots(tmp_path):
+    corpus, save = budget_panel(tmp_path)
     continuations = {parent: child for child, parent in PARENTS.items()}
     for size, levels in LEVELS.items():
         later = {"d768": (256, 384), "d1024": (256, 512, 1024), "d1536": (), "d2048": (256, 512)}[size]

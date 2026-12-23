@@ -1,50 +1,19 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-import json
 
 import numpy as np
 import pytest
 
-from .corpus import Example
 from .history_profile import compare
-from .long_agents import write_panel
-from .prefix_swap import _hash
-
-
-def _panel(tmp_path, documents):
-    examples = []
-    for source, uid, target, scores in documents:
-        examples.append(Example(source, uid, {c: f"history {c}" for c in scores}, target))
-    path, corpus = tmp_path / "bits.jsonl", tmp_path / "data.gz"
-    digest = write_panel(corpus, examples)
-    with path.open("w") as output:
-        for ex, (_, _, _, scores) in zip(examples, documents, strict=True):
-            for cap, values in scores.items():
-                row = dict(
-                    source=ex.source,
-                    uid=ex.uid,
-                    condition=cap,
-                    bits=float(np.sum(values)),
-                    token_bits=list(values),
-                    n_tokens=len(values),
-                    n_bytes=len(ex.target.encode()),
-                    dataset_hash=digest,
-                    prompt_hash=_hash(ex.prompts[cap]),
-                    target_hash=_hash(ex.target),
-                    distance=None,
-                    needles=None,
-                    greedy_exact=None,
-                )
-                output.write(json.dumps(row) + "\n")
-    return path, corpus
+from .testing_policy import ordinary_panel
 
 
 def test_discounts_only_observed_evidence_and_resets_at_exact_token_boundaries(tmp_path):
     recent = np.ones(67)
     full = recent.copy()
     full[[0, 16, 64]] = 5
-    path, corpus = _panel(tmp_path, [("agent", "a", "x" * 67, {"4k": recent, "full": full})])
+    path, corpus = ordinary_panel(tmp_path, [("agent", "a", "x" * 67, {"4k": recent, "full": full})])
     rows = {r.token_range: r for r in compare(path, corpus, ("full",), ("agent",))}
 
     # Each exceptional token moves the next token's log odds down by one bit.
@@ -71,7 +40,7 @@ def test_discounts_only_observed_evidence_and_resets_at_exact_token_boundaries(t
 
 def test_cap_uses_only_recent_and_that_cap_with_separate_nested_comparison(tmp_path):
     losses = {"4k": [1], "8k": [4], "16k": [2], "32k": [1], "full": [3]}
-    path, corpus = _panel(tmp_path, [("book", "one", "t", losses)])
+    path, corpus = ordinary_panel(tmp_path, [("book", "one", "t", losses)])
     results = {r.cap: r for r in compare(path, corpus, sources=("book",)) if r.token_range == "all"}
     for cap in ("8k", "16k", "32k", "full"):
         native = losses[cap][0]
@@ -91,7 +60,7 @@ def test_all_bytes_denominator_and_paired_domain_draws_include_documents_with_em
     for source, token in (("book", "a"), ("code", "é")):
         for length in (1, 3):
             docs.append((source, str(length), token * length, {"4k": [1] * length, "full": [1] * (length - 1) + [2]}))
-    path, corpus = _panel(tmp_path, docs)
+    path, corpus = ordinary_panel(tmp_path, docs)
     rows = {(r.source, r.token_range): r for r in compare(path, corpus, ("full",))}
     per_doc = -np.log2((0.5 + 2 / 4) / 3) - 2
     assert rows["book", "all"].delta_loss.value == pytest.approx(2 * per_doc / 4)

@@ -13,7 +13,7 @@ from .corpus import encode
 from .holdout import Seen
 from .long_agents import write_panel
 from .project_code import MAX_HISTORY_CHARS, _history, records, select, trim_65k
-from .test_package_code import _tokenizer
+from .testing_corpus import code_tokenizer
 
 
 def _record(repo, size, *, commit="initial", completion=None):
@@ -31,7 +31,7 @@ def _record(repo, size, *, commit="initial", completion=None):
 
 
 def test_shared_windows_are_nested_at_both_token_budgets_and_end_at_the_same_file_cut():
-    marin, qwen = _tokenizer([("a", "b")]), _tokenizer([])
+    marin, qwen = code_tokenizer([("a", "b")]), code_tokenizer([])
     record = _record("owner/main", 265_000)
     [sample], stats = select([record], marin, qwen, Seen())
     assert stats["excluded_file_entries"] == 3
@@ -57,7 +57,7 @@ def test_shared_windows_are_nested_at_both_token_budgets_and_end_at_the_same_fil
 
 
 def test_select_prefers_long_support_per_repository_and_excludes_past_targets_and_repositories(tmp_path):
-    tok = _tokenizer([])
+    tok = code_tokenizer([])
     first = _record("org/one", 35_000)
     second = _record("org/two", 35_000)
     extended = _record("Org/One/", 135_000, commit="updated")
@@ -79,7 +79,7 @@ def test_select_prefers_long_support_per_repository_and_excludes_past_targets_an
 
 
 def test_copied_answer_and_insufficient_source_do_not_displace_later_valid_continuations():
-    tok = _tokenizer([])
+    tok = code_tokenizer([])
     copied = _record("repo", 35_000)
     copied["repo_snapshot"]["content"][0] = copied["completion_file"]["content"]
     rows = [

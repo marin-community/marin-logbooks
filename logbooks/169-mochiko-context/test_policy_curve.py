@@ -7,7 +7,7 @@ import pytest
 
 from .conditional_report import ARMS
 from .policy_curve import HELD, fit
-from .test_policy_comparison import _panel
+from .testing_policy import conditional_panel
 
 ROOT = "cg169-d2048-65k-x16-512-p2048-growing-gb200-aaaa9999"
 CHILD = "cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-bbbb9999"
@@ -17,7 +17,7 @@ TARGET = 2048
 
 @pytest.fixture
 def series(tmp_path):
-    corpus, path, _ = _panel(tmp_path, "book", "code")
+    corpus, path, _ = conditional_panel(tmp_path, "book", "code")
     paths = []
     for i, step in enumerate([*UPDATES, TARGET]):
         run = ROOT if step <= 512 else CHILD

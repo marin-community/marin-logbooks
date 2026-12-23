@@ -10,8 +10,7 @@ from scipy.special import softmax
 
 from .conditional_audit import _project, check_conditional
 from .conditional_report import ARMS
-from .test_continuous_cache import TinyScorer
-from .test_residual_audit import SHORT_GUARD, LeakedSuccessor
+from .testing_native import SHORT_GUARD, LeakedSuccessor, TinyScorer
 
 
 def _audit(scorer, guard, temperature):

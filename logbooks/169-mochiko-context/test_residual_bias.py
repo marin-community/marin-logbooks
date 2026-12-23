@@ -10,7 +10,7 @@ from scipy.special import log_softmax, softmax
 from .native import target_states
 from .residual_bias import _bank_shard, _donors, effects, predict
 from .residual_report import GUARD, STRENGTHS
-from .test_continuous_cache import TinyScorer
+from .testing_native import TinyScorer
 
 
 @pytest.fixture(scope="module")

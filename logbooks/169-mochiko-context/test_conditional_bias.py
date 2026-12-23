@@ -11,7 +11,7 @@ from .conditional_bias import _changes_shard, predict
 from .conditional_report import ARMS
 from .native import target_states
 from .residual_report import GUARD
-from .test_continuous_cache import TinyScorer
+from .testing_native import TinyScorer
 
 
 @pytest.fixture(scope="module")

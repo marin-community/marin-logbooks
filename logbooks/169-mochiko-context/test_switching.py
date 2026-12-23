@@ -7,9 +7,7 @@ import numpy as np
 import pytest
 
 from .switching import _policies, compare, long_weights, main
-from .test_conditional_ensemble import CORRECTED, NATIVE, _mixture
-from .test_history_profile import _panel as ordinary_panel
-from .test_policy_comparison import _panel as conditional_panel
+from .testing_policy import CORRECTED, NATIVE, conditional_panel, mixture_bits, ordinary_panel
 
 
 def _forward(short, long):
@@ -63,14 +61,14 @@ def test_switching_corrections_and_paired_g64_use_the_same_corrected_4k_view(tmp
         expected = _forward(short, full).sum() * factor
         assert level.bpb["full"].value == pytest.approx(expected)
         assert level.g4.value == pytest.approx(sum(short) * factor - expected)
-        assert frozen.bpb["full"].value == pytest.approx(expected - _mixture(short, full) * factor)
+        assert frozen.bpb["full"].value == pytest.approx(expected - mixture_bits(short, full) * factor)
         assert frozen.g4.value == pytest.approx(-frozen.bpb["full"].value)
         # The synthetic 64K and 128K views reuse 32K and 16K losses, respectively.
         for gain, cap in ((level.g16, "16k"), (level.g64, "32k")):
             assert gain.value == pytest.approx(_forward(short, bits[cap]).sum() * factor - expected)
         assert level.bpb["128k"].value == pytest.approx(level.bpb["16k"].value)
         assert frozen.g64.value == pytest.approx(
-            level.g64.value - (_mixture(short, bits["32k"]) - _mixture(short, full)) * factor
+            level.g64.value - (mixture_bits(short, bits["32k"]) - mixture_bits(short, full)) * factor
         )
 
 

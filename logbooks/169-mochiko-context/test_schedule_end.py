@@ -5,16 +5,14 @@ from math import log2
 
 import pytest
 
-from . import test_budget_scorecard
 from .budget_scorecard import ARMS, PARENTS, PILOTS
 from .schedule_end import ENDPOINTS, scorecard
-
-panel = test_budget_scorecard.panel
+from .testing_budget import budget_panel
 
 
 @pytest.fixture
-def pilots(panel):
-    corpus, save = panel
+def pilots(tmp_path):
+    corpus, save = budget_panel(tmp_path)
     children = {parent: child for child, parent in PARENTS.items()}
 
     def write(size, arm, *, endpoint=False, run=None):

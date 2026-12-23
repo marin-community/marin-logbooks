@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from .cache_audit import check_cache, reference_masses
-from .test_continuous_cache import TinyScorer
+from .testing_native import TinyScorer
 
 
 def test_fp64_reference_normalizes_by_token_and_excludes_the_immediate_successor():

@@ -17,31 +17,7 @@ from .conditional_report import ARMS
 from .corpus import Example
 from .long_agents import write_panel
 from .measure import Trial
-
-NATIVE = {"4k": [3, 2, 4], "16k": [4, 2, 1], "32k": [2, 1, 5], "full": [1, 3, 2]}
-CORRECTED = {"4k": [2, 2, 4], "16k": [3, 2, 1], "32k": [1, 1, 5], "full": [2, 1, 1]}
-
-
-def _row(ex, cap, *, token_losses=True):
-    trial = Trial(ex, cap, [1, 2, 3], [4, 5, 6])
-    # A large fourth value tests that right padding enters neither totals nor the mixture.
-    native = np.array([*NATIVE[cap], 90.0])
-    changes = np.zeros((4, len(ARMS)))
-    changes[:3, tuple(ARMS).index("primary")] = CORRECTED[cap] - native[:3]
-    # The other arm saves 0.01 BPB on every document in both views.
-    changes[0, tuple(ARMS).index("blend_0125")] = -0.01 * len(ex.target.encode())
-    changes[3] = 99
-    return _conditional_record(trial, -native * math.log(2), changes, guard=0, temperature=32, token_losses=token_losses)
-
-
-def _mixture(short, longer):
-    # Direct probability-space oracle. The full-view prior odds are two to one.
-    total = evidence = 0.0
-    for a, b in zip(short, longer, strict=True):
-        odds = 2 ** (1 + evidence)
-        total -= math.log2((2**-a + odds * 2**-b) / (1 + odds))
-        evidence = 0.9375 * evidence + 0.25 * (a - b)
-    return total
+from .testing_policy import CORRECTED, NATIVE, conditional_row, mixture_bits
 
 
 @pytest.fixture
@@ -58,7 +34,7 @@ def panel(tmp_path):
     rows = []
     for ex in examples:
         for cap in prompts:
-            row = _row(ex, cap)
+            row = conditional_row(ex, cap)
             row.update(checkpoint="tiny", dataset_hash=hashlib.sha256(data).hexdigest())
             rows.append(row)
     return tmp_path / "scores", corpus, rows
@@ -72,8 +48,8 @@ def _results(path, corpus, rows):
 
 def test_token_mode_preserves_ordinary_totals_and_strips_padding():
     ex = Example("book", "a", {"4k": "test"}, "cat")
-    plain = _row(ex, "4k", token_losses=False)
-    detailed = _row(ex, "4k")
+    plain = conditional_row(ex, "4k", token_losses=False)
+    detailed = conditional_row(ex, "4k")
     np.testing.assert_allclose(detailed.pop("token_bits"), NATIVE["4k"])
     changes = np.asarray(detailed["conditional"].pop("token_delta_bits"))
     assert changes.shape == (3, len(ARMS))
@@ -93,15 +69,15 @@ def test_both_corrected_histories_weight_current_tokens_using_only_past_evidence
     assert bias.delta_full.value == pytest.approx(-2 * factor)
     assert bias.delta_gain.value == pytest.approx(factor)
     assert ensemble.delta_4k.value == 0
-    mix = _mixture(NATIVE["4k"], NATIVE["full"])
-    adjusted = _mixture(CORRECTED["4k"], CORRECTED["full"])
+    mix = mixture_bits(NATIVE["4k"], NATIVE["full"])
+    adjusted = mixture_bits(CORRECTED["4k"], CORRECTED["full"])
     assert ensemble.full.value == pytest.approx(mix * factor)
     assert both.full.value == pytest.approx(adjusted * factor)
     assert both.short.value == pytest.approx(8 * factor)
     assert both.gain.value == pytest.approx((8 - adjusted) * factor)
     assert both.full_minus_ensemble.value == pytest.approx((adjusted - mix) * factor)
     for cap, estimate in [("16k", both.delta_16k), ("32k", both.delta_32k)]:
-        expected = _mixture(CORRECTED["4k"], CORRECTED[cap]) - sum(NATIVE[cap])
+        expected = mixture_bits(CORRECTED["4k"], CORRECTED[cap]) - sum(NATIVE[cap])
         assert estimate.value == pytest.approx(expected * factor)
     # Pairing leaves a constant contrast even though the book byte counts differ.
     weak = rows["book_code", "both", 0.125]
@@ -150,7 +126,7 @@ def test_262k_book_pairs_share_every_bootstrap_draw_and_reuse_only_4k(tmp_path, 
     bootstrap = np.random.default_rng([SEED, SOURCES.index("book")])
     draws = np.vstack((np.ones(count), bootstrap.multinomial(count, np.full(count, 1 / count), size=RESAMPLES)))
     sizes = np.array([len(book.target.encode()) for book in books])
-    mixed = np.array([[_mixture(doc[0], view) for view in doc] for doc in adjusted])
+    mixed = np.array([[mixture_bits(doc[0], view) for view in doc] for doc in adjusted])
     expected = draws @ mixed / (draws @ sizes[:, None])
     baseline = draws @ native.sum(axis=-1) / (draws @ sizes[:, None])
     base, sources, windows = _panel(scores, corpus, 0)

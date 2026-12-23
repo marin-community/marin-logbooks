@@ -19,7 +19,7 @@ from .analysis import read_scores
 from .corpus import Example
 from .measure import Trial, _record, pack, parse_args, scoring_parser
 from .native import BATCH_AXES, QueryTail, inference_attention, with_query_tail
-from .test_native import small_model
+from .testing_native import small_model
 
 
 @pytest.mark.parametrize(("floor", "alpha", "power"), [(16384, 0.20, 1), (5632, 0.113, 1), (65536, 0.10, 2)])

@@ -21,7 +21,7 @@ from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
 from .analysis import read_scores
 from .interpolate import Endpoint, Interpolation, Scope, parse_args
 from .native import BATCH_AXES, COMPUTE_POLICY, _restore, target_logprobs
-from .test_native import small_model
+from .testing_native import small_model
 
 
 def _save_pair(tmp_path, config):
@@ -42,7 +42,7 @@ def _save_pair(tmp_path, config):
         save_checkpoint(state, step=step, checkpoint_path=path, is_temporary=False)
         sources.append(Endpoint.open(path))
         references.append(apply_qb_betas(model, pending))
-    return sources, references
+    return (sources[0], sources[1]), references
 
 
 def _attention_branch(model):

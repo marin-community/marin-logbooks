@@ -6,13 +6,11 @@ import json
 import numpy as np
 import pytest
 
-from . import test_budget_scorecard
 from .corpus import Example
 from .history_ensemble import Rule, causal_bits, compare
 from .long_agents import write_panel
 from .prefix_swap import _hash
-
-panel = test_budget_scorecard.panel
+from .testing_budget import budget_panel
 
 
 def test_bayes_predictive_equals_marginal_likelihood_at_every_cap():
@@ -51,8 +49,8 @@ def test_extreme_odds_cannot_overflow():
     np.testing.assert_allclose(loss[1], [1.0, 49999.0], atol=1e-10)
 
 
-def test_frozen_byte_denominators_and_cross_domain_average(tmp_path, panel):
-    corpus, save = panel
+def test_frozen_byte_denominators_and_cross_domain_average(tmp_path):
+    corpus, save = budget_panel(tmp_path)
     save("d768", "4", [128], lambda t, doc: 0.5)
     path = tmp_path / "cg169-p65-d768-65x4-u128-a.jsonl"
     rows = list(map(json.loads, path.read_text().splitlines()))

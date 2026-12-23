@@ -7,12 +7,12 @@ import pytest
 
 from .conditional_report import ARMS, TEMPERATURE, compare
 from .residual_report import GUARD, SMOOTHING
-from .test_residual_report import _panel
+from .testing_policy import residual_panel
 
 
 @pytest.fixture
 def scores(tmp_path):
-    path, corpus = _panel(tmp_path)
+    path, corpus = residual_panel(tmp_path)
     rows = list(map(json.loads, path.read_text().splitlines()))
     for row in rows:
         previous = row.pop("residual")

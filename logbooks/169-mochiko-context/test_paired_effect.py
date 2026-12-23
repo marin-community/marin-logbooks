@@ -3,14 +3,12 @@
 
 import pytest
 
-from . import test_budget_scorecard
 from .paired_effect import effects
+from .testing_budget import budget_panel
 
-panel = test_budget_scorecard.panel
 
-
-def test_paired_domains_and_seeds_share_document_draws(tmp_path, panel):
-    corpus, save = panel
+def test_paired_domains_and_seeds_share_document_draws(tmp_path):
+    corpus, save = budget_panel(tmp_path)
     paths = []
     for arm, slope, offset in [("4", 0, 0), ("16g", 1, 0.08), ("16", 0, 0), ("4g", -1, 0.04)]:
 

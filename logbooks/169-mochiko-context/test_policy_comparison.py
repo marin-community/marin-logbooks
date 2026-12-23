@@ -1,67 +1,20 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-import hashlib
 import json
 
 import pytest
 
-from .corpus import TOKENIZER_REVISION, Example
-from .long_agents import write_panel
 from .newton_scores import FEATURES
 from .policy_comparison import compare, main
-from .test_conditional_ensemble import CORRECTED, NATIVE, _mixture, _row
+from .testing_policy import CORRECTED, NATIVE, SHIFT, conditional_panel, mixture_bits
 
-SHIFT = {"4k": 0.03, "16k": 0.02, "32k": 0.01, "full": -0.01}
 FITTED = {"4k": [2, 1, 4], "16k": [4, 2, 2], "32k": [3, 4, 1], "full": [1, 1, 3]}
 
 
-def _panel(root, *sources, stage="ctx65k"):
-    shifts = {**SHIFT, "64k": 0.05, "128k": -0.02} if stage == "ctx262k" else SHIFT
-    prompts = {cap: cap for cap in shifts}
-    examples = [
-        Example("book", "a", prompts, "cat"),
-        Example("book", "b", prompts, "échoes"),
-        Example("code", "a", prompts, "x" * 20),
-        Example("agent", "a", prompts, "y" * 8),
-    ]
-    examples = [ex for ex in examples if ex.source in sources]
-    prefix = "-".join(sources)
-    corpus = root / f"{prefix}.gz"
-    digest = write_panel(corpus, examples)
-
-    def scores(recipe):
-        rows = []
-        for ex in examples:
-            for cap in prompts:
-                # Reuse the fixture's token distributions at the new caps, with distinct prompts.
-                row = _row(ex, {"64k": "32k", "128k": "16k"}.get(cap, cap))
-                row["conditional"]["temperature"] = 16
-                row.update(
-                    condition=cap,
-                    prompt_hash=hashlib.sha256(prompts[cap].encode()).hexdigest(),
-                    checkpoint=recipe,
-                    dataset_hash=digest,
-                    stage=stage,
-                    size="d2048",
-                    tokenizer_revision=TOKENIZER_REVISION,
-                )
-                if recipe == "joint":
-                    change = row["n_bytes"] * shifts[cap]
-                    row["token_bits"][0] += change
-                    row["bits"] += change
-                    row["first_bits"] += change
-                rows.append(json.dumps(row) + "\n")
-        path = root / f"{prefix}-{recipe}.jsonl"
-        path.write_text("".join(rows if recipe == "standard" else reversed(rows)))
-        return path
-
-    return corpus, scores("standard"), scores("joint")
-
-
 def test_joint_offsets_stay_paired_across_caps_policies_and_split_panels(tmp_path):
-    single = _panel(tmp_path, "book", "code")
-    split = [_panel(tmp_path, "book", "agent"), _panel(tmp_path, "code")]
+    single = conditional_panel(tmp_path, "book", "code")
+    split = [conditional_panel(tmp_path, "book", "agent"), conditional_panel(tmp_path, "code")]
     rows = {(r.source, r.candidate, r.reference): r for r in compare(split, 0.125)}
     for r in compare([single], 0.125):
         assert r == rows[r.source, r.candidate, r.reference]
@@ -86,7 +39,7 @@ def test_joint_offsets_stay_paired_across_caps_policies_and_split_panels(tmp_pat
 
 
 def test_stronger_bias_uses_its_own_short_view_per_cap(tmp_path):
-    panel = _panel(tmp_path, "code")
+    panel = conditional_panel(tmp_path, "code")
     results = {(r.candidate, r.reference): r for r in compare([panel], 0.25)}
     row = results["joint_both", "joint_native"]
 
@@ -95,7 +48,7 @@ def test_stronger_bias_uses_its_own_short_view_per_cap(tmp_path):
             first, *rest = CORRECTED[view]
             return [first + SHIFT[view] * 20, *rest]
 
-        return _mixture(adjusted("4k"), adjusted(cap)) / 20
+        return mixture_bits(adjusted("4k"), adjusted(cap)) / 20
 
     assert row.bpb_full.value == pytest.approx(mixed("full") - (sum(NATIVE["full"]) / 20 + SHIFT["full"]))
     assert results["joint_both", None].g16.value == pytest.approx(mixed("16k") - mixed("full"))
@@ -106,7 +59,7 @@ def test_stronger_bias_uses_its_own_short_view_per_cap(tmp_path):
 
 @pytest.mark.parametrize("field", ["tokenizer_revision", "size", "prompt_hash", "checkpoint", "temperature"])
 def test_rejects_unmatched_settings_or_inputs_across_panels(tmp_path, field):
-    book, code = _panel(tmp_path, "book"), _panel(tmp_path, "code")
+    book, code = conditional_panel(tmp_path, "book"), conditional_panel(tmp_path, "code")
     path = code[2]
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     if field == "temperature":
@@ -123,11 +76,11 @@ def test_rejects_unmatched_settings_or_inputs_across_panels(tmp_path, field):
 
 def test_repeated_domain_cannot_overwrite_a_previous_panel(tmp_path):
     with pytest.raises(ValueError, match="disjoint"):
-        compare([_panel(tmp_path, "book", "agent"), _panel(tmp_path, "book", "code")], 0.125)
+        compare([conditional_panel(tmp_path, "book", "agent"), conditional_panel(tmp_path, "book", "code")], 0.125)
 
 
 def _qwen_panel(root, *sources, stage="ctx65k"):
-    corpus, standard, joint = _panel(root, *sources, stage=stage)
+    corpus, standard, joint = conditional_panel(root, *sources, stage=stage)
     qwen = standard.with_suffix(".qwen")
     rows = []
     for row in map(json.loads, standard.read_text().splitlines()):
@@ -192,7 +145,7 @@ def test_joint_newton_uses_fitted_short_and_long_views_and_preserves_fixed_contr
     rows = {(r.candidate, r.reference): r for r in extended if r.source == "book_code"}
     factor = (2 / 10 + 1 / 20) / 2
     expected = {
-        "joint_newton": {cap: _mixture(FITTED["4k"], view) * factor for cap, view in FITTED.items()},
+        "joint_newton": {cap: mixture_bits(FITTED["4k"], view) * factor for cap, view in FITTED.items()},
         "joint_newton_bias": {cap: sum(view) * factor for cap, view in FITTED.items()},
     }
     for candidate, loss in expected.items():
@@ -210,7 +163,7 @@ def test_joint_newton_uses_fitted_short_and_long_views_and_preserves_fixed_contr
 
 
 def test_optional_joint_newton_cli_uses_selected_ridge_without_qwen(tmp_path, capsys):
-    panel = _panel(tmp_path, "book")
+    panel = conditional_panel(tmp_path, "book")
     _add_newton(panel[2])
     args = ["--panel", *map(str, panel), "--coefficient", ".125"]
     main(args)
@@ -225,7 +178,7 @@ def test_optional_joint_newton_cli_uses_selected_ridge_without_qwen(tmp_path, ca
 
 
 def test_newton_requires_matching_calibration_on_every_joint_panel(tmp_path):
-    panels = [_panel(tmp_path, "book"), _panel(tmp_path, "code")]
+    panels = [conditional_panel(tmp_path, "book"), conditional_panel(tmp_path, "code")]
     _add_newton(panels[0][2])
     with pytest.raises(ValueError, match="prompt_newton scores"):
         compare(panels, 0.125, joint_newton=64)
@@ -290,9 +243,9 @@ def test_absolute_gap_changes_after_pooled_gain_crosses_qwen(tmp_path):
     assert pooled.change_vs_native_pair.value == pytest.approx(0.006)
     assert rows["code", "qwen_native", None].bpb_32k.value == pytest.approx(7 / 20)
     two = rows["code", "qwen_two", None]
-    full = _mixture([4.2, 5], [2, 4]) / 20
+    full = mixture_bits([4.2, 5], [2, 4]) / 20
     assert two.bpb_full.value == pytest.approx(full)
-    assert two.g16.value == pytest.approx(_mixture([4.2, 5], [1, 3]) / 20 - full)
+    assert two.g16.value == pytest.approx(mixture_bits([4.2, 5], [1, 3]) / 20 - full)
     for method in ("joint_both", "joint_ensemble"):
         delta = rows["code", method, "qwen_two"]
         assert delta.bpb_full.value == pytest.approx(rows["code", method, None].bpb_full.value - full)
@@ -323,12 +276,12 @@ def test_262k_paired_g64_and_qwen_crossing_use_equal_domain_weights(tmp_path):
     assert pooled.g4_distance.change_vs_native_pair.value == pytest.approx(0.006)
 
     # Both models pair each longer history with their own 4K token losses.
-    q64 = _mixture([4.2, 5], [3.4, 5]) / 20
-    qfull = _mixture([4.2, 5], [2, 4]) / 20
+    q64 = mixture_bits([4.2, 5], [3.4, 5]) / 20
+    qfull = mixture_bits([4.2, 5], [2, 4]) / 20
     assert rows["code", "qwen_two", None].g64.value == pytest.approx(q64 - qfull)
     comparison = rows["code", "joint_both", "qwen_two"]
-    m64 = _mixture([3.4, 2, 4], [2.8, 1, 5]) / 20
-    mfull = _mixture([3.4, 2, 4], [0.6, 3, 2]) / 20
+    m64 = mixture_bits([3.4, 2, 4], [2.8, 1, 5]) / 20
+    mfull = mixture_bits([3.4, 2, 4], [0.6, 3, 2]) / 20
     g64 = (m64 - mfull) - (q64 - qfull)
     assert comparison.g64.value == pytest.approx(g64)
     assert comparison.g64_distance.absolute.value == pytest.approx(abs(g64))
@@ -336,7 +289,7 @@ def test_262k_paired_g64_and_qwen_crossing_use_equal_domain_weights(tmp_path):
 
 
 def test_262k_cli_requires_a_complete_matching_stage_and_keeps_65k_output(tmp_path, capsys):
-    panel = _panel(tmp_path, "book", stage="ctx262k")
+    panel = conditional_panel(tmp_path, "book", stage="ctx262k")
     args = ["--stage", "ctx262k", "--panel", *map(str, panel), "--coefficient", ".25"]
     main([*args, "--identities"])
     assert [r["stage"] for r in map(json.loads, capsys.readouterr().out.splitlines())] == ["ctx262k"] * 2
@@ -356,7 +309,7 @@ def test_262k_cli_requires_a_complete_matching_stage_and_keeps_65k_output(tmp_pa
         path.write_text("\n".join(lines))
     with pytest.raises(ValueError, match="128k"):
         main(args)
-    main(["--panel", *map(str, _panel(tmp_path, "code")), "--coefficient", ".25"])
+    main(["--panel", *map(str, conditional_panel(tmp_path, "code")), "--coefficient", ".25"])
     for row in map(json.loads, capsys.readouterr().out.splitlines()):
         assert {"bpb_64k", "bpb_128k", "g64", "g64_distance"}.isdisjoint(row)
 

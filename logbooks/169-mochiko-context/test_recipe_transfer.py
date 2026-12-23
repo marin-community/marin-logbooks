@@ -3,17 +3,15 @@
 
 import pytest
 
-from . import test_budget_scorecard
 from .budget_scorecard import ARMS, PARENTS, PILOTS
 from .recipe_transfer import scorecard
 from .schedule_end import ENDPOINTS
-
-panel = test_budget_scorecard.panel
+from .testing_budget import budget_panel
 
 
 @pytest.fixture
-def pilots(panel):
-    corpus, save = panel
+def pilots(tmp_path):
+    corpus, save = budget_panel(tmp_path)
     children = {parent: child for child, parent in PARENTS.items()}
     for size in ("d768", "d1024", "d2048"):
         for i, arm in enumerate(ARMS):

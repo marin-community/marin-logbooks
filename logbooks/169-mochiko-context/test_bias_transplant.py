@@ -22,7 +22,7 @@ from .analysis import read_scores
 from .bias_transplant import BiasTransplant, parse_args
 from .interpolate import Endpoint
 from .native import BATCH_AXES, _restore, target_logprobs
-from .test_native import small_model
+from .testing_native import small_model
 
 
 def _save(tmp_path, model, step, pending, placement=None):

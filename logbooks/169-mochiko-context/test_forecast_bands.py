@@ -9,9 +9,8 @@ from .budget_scorecard import PILOTS
 from .corpus import Example
 from .forecast_bands import forecast, replay
 from .forecast_risk import CONTINUATIONS
-from .long_agents import write_panel
-from .prefix_swap import _hash
 from .schedule_end import ENDPOINTS
+from .testing_budget import budget_panel
 from .train import D2048_65K_NAME
 
 
@@ -19,22 +18,31 @@ from .train import D2048_65K_NAME
 def panel(tmp_path):
     prompts = {"4k": "recent", "full": "older recent"}
     docs = [Example(source, str(n), prompts, "y" * n) for source, n in (("book", 1), ("book", 3), ("code", 8))]
-    path = tmp_path / "panel.gz"
-    digest = write_panel(path, docs)
+    path, save = budget_panel(tmp_path, docs)
     child = {parent: run for run, parent in CONTINUATIONS.items()}
     # At steps 8, 32, 64, 128, 256 and 512 respectively.
     trajectories = {
-        "d512": (5083, [0, 0, 0, 0]),
-        "d768": (14769, [0, 0, 2, 3, 4, 6]),
-        "d1024": (39512, [0, 1, 4, 6, 10, 18]),
-        "d1536": (117386, [0, 0, 0, 3, 15, 16]),
-        "d2048": (222836, [0, 0, 0, 7, 9, 10]),
+        "d512": [0, 0, 0, 0],
+        "d768": [0, 0, 2, 3, 4, 6],
+        "d1024": [0, 1, 4, 6, 10, 18],
+        "d1536": [0, 0, 0, 3, 15, 16],
+        "d2048": [0, 0, 0, 7, 9, 10],
     }
-    for size, (start, changes) in trajectories.items():
+
+    def save_step(size, arm, t, delta, run):
+        # Domain means after pooling bytes are 3 and 1.
+        # Short/full slopes are (2,3) on 4x and (4,1) on 16x.
+        def short(_, doc):
+            slope = {1: 0, 3: 4, 8: 1}[len(doc.target)] * (1 if arm == "4" else 2)
+            return 1 + delta * slope / 1024
+
+        full = 1 + delta * (3 if arm == "4" else 1) / 1024
+        save(size, arm, [t], lambda u, doc: short(u, doc) - full, run=run, short_bpb=short)
+
+    for size, changes in trajectories.items():
         for arm in ("4", "16", "16g"):
             if size == "d1536" and arm == "16g":
                 continue
-            tag = "4f" if (size, arm) == ("d512", "4") else arm
             values = changes
             if arm == "16g" and size in ("d1024", "d2048"):
                 values = [*changes, 24 if size == "d1024" else 15]
@@ -46,36 +54,7 @@ def panel(tmp_path):
                     run = ENDPOINTS[size, arm]
                 elif t > 128 and "-128-" in run:
                     run = child[run]
-                with (tmp_path / f"cg169-p65-{size}-65x{tag}-u{t}-a.jsonl").open("w") as stream:
-                    for doc in docs:
-                        n = len(doc.target)
-                        # Domain means after pooling bytes are 3 and 1.
-                        # Short/full slopes are (2,3) on 4x and (4,1) on 16x.
-                        short = {1: 0, 3: 4, 8: 1}[n] * (1 if arm == "4" else 2)
-                        full = 3 if arm == "4" else 1
-                        for cap, slope in (("4k", short), ("full", full)):
-                            row = dict(
-                                size=size,
-                                stage="ctx65k",
-                                checkpoint=f"root/{run}/v/checkpoints/step-{start + t}",
-                                dataset_hash=digest,
-                                source=doc.source,
-                                uid=doc.uid,
-                                target_hash=_hash(doc.target),
-                                prompt_hash=_hash(prompts[cap]),
-                                condition=cap,
-                                n_tokens=n,
-                                n_bytes=n,
-                                bits=n * (1 + delta * slope / 1024),
-                                greedy_exact=None,
-                                needles=None,
-                                distance=None,
-                            )
-                            if arm == "16g":
-                                row.update(
-                                    qk=1.48, log_scaling_n_floor=16384, log_scaling_alpha=0.2, log_scaling_power=1.0
-                                )
-                            stream.write(json.dumps(row) + "\n")
+                save_step(size, arm, t, delta, run)
     return path
 
 

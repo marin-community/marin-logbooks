@@ -1,6 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import dataclasses
 import json
 
 import jax
@@ -11,43 +12,30 @@ from jax.sharding import PartitionSpec as P
 from levanter.grug.attention import AttentionMask, fa4_cute_segment_bounds
 from levanter.grug.sharding import compact_grug_mesh
 
-from experiments.grug.moe_hero_ep.model import GrugModelConfig, Transformer, _global_query_scale
+from experiments.grug.moe_hero_ep.model import Transformer, _global_query_scale
 
 from .analysis import read_scores
 from .corpus import Example
 from .measure import Trial, _record, parse_measure_args
 from .native import BATCH_AXES, COMPUTE_POLICY
 from .recent_attention import FLOORS, RecentBlend
+from .testing_native import small_model
 
 
 @pytest.fixture(scope="module")
 def packed():
-    cfg = GrugModelConfig(
-        vocab_size=64,
-        hidden_dim=32,
-        intermediate_dim=16,
-        shared_expert_intermediate_dim=16,
-        num_experts=4,
-        num_experts_per_token=2,
+    cfg = dataclasses.replace(
+        small_model(),
         num_layers=3,
-        num_heads=4,
-        num_kv_heads=2,
         local_kv_heads=2,
         global_kv_heads=1,
-        head_dim=8,
         max_seq_len=32,
         sliding_window=6,
-        global_every=2,
-        initializer_std=0.1,
         qk_mult=1.48,
         qk_mult_long_scale=1.07,
         log_scaling_n_floor=4,
         log_scaling_alpha=0.2,
         log_scaling_power=1.0,
-        sconv=True,
-        rope_fused=True,
-        attention_implementation="reference",
-        moe_implementation="scatter",
     )
     mesh = compact_grug_mesh(expert_axis_size=1, replica_axis_size=1)
     with jax.set_mesh(mesh):

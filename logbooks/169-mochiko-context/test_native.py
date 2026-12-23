@@ -14,7 +14,7 @@ from levanter.grug.attention import AttentionMask
 from levanter.grug.sharding import compact_grug_mesh
 from levanter.testing.devices import use_cpu_devices
 
-from experiments.grug.moe_hero_ep.model import GrugModelConfig, Transformer, apply_qb_betas
+from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
 
 from .measure import parse_args
 from .native import (
@@ -27,29 +27,7 @@ from .native import (
     target_states,
     with_query_ramp,
 )
-
-
-def small_model() -> GrugModelConfig:
-    return GrugModelConfig(
-        vocab_size=64,
-        hidden_dim=32,
-        intermediate_dim=16,
-        shared_expert_intermediate_dim=16,
-        num_experts=4,
-        num_experts_per_token=2,
-        num_layers=2,
-        num_heads=4,
-        num_kv_heads=2,
-        head_dim=8,
-        max_seq_len=16,
-        sliding_window=4,
-        global_every=2,
-        initializer_std=0.1,
-        attention_implementation="reference",
-        moe_implementation="scatter",
-        rope_fused=True,
-        sconv=True,
-    )
+from .testing_native import small_model
 
 
 def test_target_logprobs_match_full_causal_logits():

@@ -3,16 +3,14 @@
 
 import base64
 import hashlib
-import string
 
 import pytest
-from tokenizers import Tokenizer, decoders, models
-from transformers import PreTrainedTokenizerFast
 
 from .corpus import encode
 from .holdout import Seen
 from .long_agents import write_panel
 from .package_code import installed, modules, sample, trim_16k
+from .testing_corpus import code_tokenizer
 
 
 def _lock(name="numpy", version="1", registry="https://pypi.org/simple"):
@@ -32,13 +30,6 @@ def _wheel(site, sources, name="numpy"):
         record.append(f"{relative},sha256={digest},{len(raw)}\n")
     (info / "RECORD").write_text("".join(record))
     return info
-
-
-def _tokenizer(merges):
-    alphabet = [*string.printable, "é", "ab"]
-    backend = Tokenizer(models.BPE({c: i for i, c in enumerate(alphabet)}, merges))
-    backend.decoder = decoders.Fuse()
-    return PreTrainedTokenizerFast(tokenizer_object=backend)
 
 
 def test_reader_requires_public_locked_wheel_and_excludes_unsafe_or_non_source_records(tmp_path):
@@ -87,7 +78,7 @@ def test_paired_continuation_stays_inside_one_module_and_preserves_both_context_
     _wheel(tmp_path, {"numpy/b.py": tail.encode(), "numpy/a.py": b"ab" * 60_000})
     [(name, dist)] = installed(tmp_path, _lock())
     sources = list(modules(name, dist))
-    marin, qwen = _tokenizer([("a", "b")]), _tokenizer([])
+    marin, qwen = code_tokenizer([("a", "b")]), code_tokenizer([])
     result = sample(name, dist.version, sources, marin, qwen, Seen())
     assert result is not None
     assert result == sample(name, dist.version, sources, marin, qwen, Seen())

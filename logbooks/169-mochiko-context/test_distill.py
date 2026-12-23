@@ -26,7 +26,7 @@ from experiments.grug.moe_hero_ep.model import _BATCH_AXES
 
 from .distill import Distill, DistillObjective, crop_rows, paired_terms, short_probabilities
 from .history_ensemble import Rule, causal_bits
-from .test_native import small_model
+from .testing_native import small_model
 
 
 def test_distillation_arms_survive_worker_dispatch_and_tracker_encoding():

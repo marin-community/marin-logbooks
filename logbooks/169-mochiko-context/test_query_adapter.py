@@ -19,7 +19,7 @@ from experiments.grug.moe_hero_ep.model import Transformer
 from .fit_adapter import pack_adapter, unpack_adapter
 from .native import BATCH_AXES, COMPUTE_POLICY, target_logprobs, with_query_ramp
 from .query_adapter import HeadScale, Rank8, adapted_model, init_adapter, train_step
-from .test_native import small_model
+from .testing_native import small_model
 
 FLOOR = 4
 

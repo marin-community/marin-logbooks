@@ -5,26 +5,10 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from jax.sharding import NamedSharding
-from jax.sharding import PartitionSpec as P
-from levanter.grug.sharding import compact_grug_mesh
-
-from experiments.grug.moe_hero_ep.model import Transformer
 
 from .continuous_cache import _cache_shard, _probabilities, cache_scores
-from .native import BATCH_AXES, COMPUTE_POLICY, NativeScorer, target_states
-from .test_native import small_model
-
-
-class TinyScorer(NativeScorer):
-    """Run the real native scoring path on generated weights without loading a GPU checkpoint."""
-
-    def __init__(self):
-        self.mesh = compact_grug_mesh(expert_axis_size=1, replica_axis_size=1)
-        self.sharding = NamedSharding(self.mesh, P(BATCH_AXES, None))
-        with jax.set_mesh(self.mesh):
-            self.model = COMPUTE_POLICY.cast_to_compute(Transformer.init(small_model(), key=jax.random.key(772)))
-        self.query_params = None
+from .native import target_states
+from .testing_native import TinyScorer
 
 
 @pytest.fixture(scope="module")

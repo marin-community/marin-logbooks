@@ -1,16 +1,13 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-import json
-
 import pytest
 
 from .budget_scorecard import ARMS, PARENTS, PILOTS
 from .corpus import Example
 from .forecast_risk import scorecard
-from .long_agents import write_panel
-from .prefix_swap import _hash
 from .schedule_end import ENDPOINTS
+from .testing_budget import budget_panel
 
 # Changes over 128 to 256 and 256 to 512, in thousandths of a bit per byte.
 CHANGES = {"d512": (0, 0), "d768": (1, 2), "d1024": (6, 1), "d1536": (8, -2), "d2048": (-4, 6)}
@@ -20,59 +17,36 @@ CHANGES = {"d512": (0, 0), "d768": (1, 2), "d1024": (6, 1), "d1536": (8, -2), "d
 def panel(tmp_path):
     prompts = {"4k": "recent", "full": "earlier recent"}
     docs = [Example(s, str(n), prompts, "a" * n) for s, n in (("book", 1), ("book", 3), ("code", 9))]
-    corpus = tmp_path / "panel.gz"
-    digest = write_panel(corpus, docs)
+    corpus, write = budget_panel(tmp_path, docs)
     children = {parent: child for child, parent in PARENTS.items()}
     children[PILOTS["d1536", "4"]] = "cg169-d1536-65k-x4-1024-n4cp1-from128-21875b89"
     children[PILOTS["d1536", "16"]] = "cg169-d1536-65k-x16-1024-n4cp1-from128-4e41a03b"
 
     def save(size, arm="4", shock=0.0):
         parent = PILOTS[size, arm]
-        start = {"d512": 5083, "d768": 14769, "d1024": 39512, "d1536": 117386, "d2048": 222836}[size]
-        tag = arm.replace("4", "4f") if size == "d512" else arm
         one, two = CHANGES[size]
+
+        def gain_at(t, doc):
+            gain = 0.1
+            if t >= 128 and size != "d2048":
+                gain += 0.010
+                # d768's first change is .010 overall but .001 on draws
+                # containing only the short book and .013 on the long one.
+                if size == "d768" and doc.source == "book":
+                    gain += -0.018 if doc.uid == "1" else 0.006
+            if t >= 256:
+                gain += (one + (two if t == 512 else 0)) * (ARMS.index(arm) + 1) / 1000 + shock
+                if size == "d1024":
+                    gain += 0.02 if doc.source == "book" else -0.02
+            return gain
+
         for t in (8, 32, 64, 128, 256, 512):
             if size == "d512" and t > 128:
                 continue
             run = parent if t <= 128 else children.get(parent, parent)
             if size == "d768" and t == 512:
                 run = ENDPOINTS[size, arm]
-            path = tmp_path / f"cg169-p65-{size}-65x{tag}-u{t}-a.jsonl"
-            with path.open("w") as out:
-                for doc in docs:
-                    gain = 0.1
-                    if t >= 128 and size != "d2048":
-                        gain += 0.010
-                        # d768's first change is .010 overall but .001 on draws
-                        # containing only the short book and .013 on the long one.
-                        if size == "d768" and doc.source == "book":
-                            gain += -0.018 if doc.uid == "1" else 0.006
-                    if t >= 256:
-                        gain += (one + (two if t == 512 else 0)) * (ARMS.index(arm) + 1) / 1000 + shock
-                        if size == "d1024":
-                            gain += 0.02 if doc.source == "book" else -0.02
-                    for cap, prompt in prompts.items():
-                        n = len(doc.target)
-                        row = dict(
-                            size=size,
-                            stage="ctx65k",
-                            checkpoint=f"root/{run}/version/checkpoints/step-{start + t}",
-                            dataset_hash=digest,
-                            source=doc.source,
-                            uid=doc.uid,
-                            target_hash=_hash(doc.target),
-                            prompt_hash=_hash(prompt),
-                            condition=cap,
-                            n_tokens=n,
-                            n_bytes=n,
-                            bits=n * (1 if cap == "4k" else 1 - gain),
-                            greedy_exact=None,
-                            needles=None,
-                            distance=None,
-                        )
-                        if arm.endswith("g"):
-                            row.update(qk=1.48, log_scaling_n_floor=16384, log_scaling_alpha=0.2, log_scaling_power=1.0)
-                        out.write(json.dumps(row) + "\n")
+            write(size, arm, [t], gain_at, run=run, short_bpb=lambda t, doc: 1.0)
 
     for size in CHANGES:
         save(size)

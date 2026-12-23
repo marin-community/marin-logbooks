@@ -10,23 +10,7 @@ from scipy.special import softmax
 
 from .residual_audit import _reference_projection, check_residual
 from .residual_report import GUARD
-from .test_continuous_cache import TinyScorer
-
-SHORT_GUARD = 3
-
-
-class LeakedSuccessor(TinyScorer):
-    """Contaminate only the last observed count. Its predictor and every earlier hidden state stay intact."""
-
-    def __init__(self, source: str):
-        super().__init__()
-        self.source = source
-
-    def _inputs(self, tokens, positions, targets):
-        changed = tokens.copy()
-        p = int(positions[0, 0])
-        changed[:, p - SHORT_GUARD] = targets[:, 0] if self.source == "labels" else tokens[:, p + 1]
-        return super()._inputs(changed, positions, targets)
+from .testing_native import SHORT_GUARD, LeakedSuccessor, TinyScorer
 
 
 @pytest.mark.timeout(180)

@@ -1,7 +1,6 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-import hashlib
 import json
 import math
 from dataclasses import replace
@@ -12,8 +11,8 @@ import pytest
 
 from . import corpus
 from .corpus import Example
-from .long_agents import write_panel
-from .mrcr import CONDITIONS, summarize, supplement
+from .mrcr import summarize, supplement
+from .testing_corpus import mrcr_scores
 
 
 def test_oracle_keeps_every_repeated_pair_in_order_from_the_selected_official_row(tmp_path, monkeypatch):
@@ -59,39 +58,9 @@ def test_oracle_keeps_every_repeated_pair_in_order_from_the_selected_official_ro
         supplement([replace(frozen, prompts={**prompts, "full": "changed" + prompts["full"]})])
 
 
-def _scores(tmp_path, cases):
-    panel = tmp_path / "panel.gz"
-    rows, examples = [], []
-    for index, (needles, distance, tokens, full, isolated, distracted) in enumerate(cases):
-        uid = f"{needles}-0-{index}"
-        example = Example("mrcr", uid, {k: k for k in CONDITIONS}, "a" * tokens, distance, needles)
-        examples.append(example)
-        bpt = {"4k": 4, "query": 6, "full": full, "oracle": 6 - isolated, "remove_needle": full + distracted}
-        for name, bits in bpt.items():
-            rows.append(
-                dict(
-                    source="mrcr",
-                    uid=uid,
-                    condition=name,
-                    bits=bits * tokens,
-                    n_bytes=tokens,
-                    n_tokens=tokens,
-                    target_hash=hashlib.sha256(example.target.encode()).hexdigest(),
-                    prompt_hash=hashlib.sha256(name.encode()).hexdigest(),
-                    distance=distance,
-                    needles=needles,
-                    greedy_exact=None,
-                )
-            )
-    digest = write_panel(panel, examples)
-    path = tmp_path / "scores.jsonl"
-    path.write_text("".join(json.dumps(dict(row, dataset_hash=digest)) + "\n" for row in rows))
-    return panel, path
-
-
 def test_pooled_perplexity_and_recovery_use_token_totals_with_stratified_intervals(tmp_path):
     # The two 2-needle cases straddle the first distance boundary. Every stratum is a singleton.
-    panel, path = _scores(
+    panel, path = mrcr_scores(
         tmp_path,
         [
             (2, 32768, 1, 5, 3, 1.5),
@@ -118,7 +87,7 @@ def test_pooled_perplexity_and_recovery_use_token_totals_with_stratified_interva
 
 
 def test_paired_resampling_cancels_proportional_contrasts_without_clipping_recovery(tmp_path):
-    panel, path = _scores(tmp_path, [(2, 8192, 1, 1, 1, 2), (2, 8192, 5, 1, 3, 6)])
+    panel, path = mrcr_scores(tmp_path, [(2, 8192, 1, 1, 1, 2), (2, 8192, 5, 1, 3, 6)])
     overall = summarize(panel, [path])[0]
     assert overall.isolated_gain_nats.low < overall.isolated_gain_nats.high
     assert overall.recovery is not None
@@ -126,7 +95,7 @@ def test_paired_resampling_cancels_proportional_contrasts_without_clipping_recov
 
 
 def test_rare_zero_oracle_draws_invalidate_an_otherwise_positive_ratio(tmp_path):
-    panel, path = _scores(tmp_path, [(2, 8192, 1, 1, i % 2, 1) for i in range(8)])
+    panel, path = mrcr_scores(tmp_path, [(2, 8192, 1, 1, i % 2, 1) for i in range(8)])
     overall = summarize(panel, [path])[0]
     assert overall.isolated_gain_nats.low > 0
     assert 0.99 < overall.positive_fraction < 1

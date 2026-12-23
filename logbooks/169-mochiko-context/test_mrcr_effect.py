@@ -7,7 +7,7 @@ import pytest
 
 from .mrcr import summarize
 from .mrcr_effect import compare
-from .test_mrcr import _scores
+from .testing_corpus import mrcr_scores
 
 
 def _candidate(reference, name, transform):
@@ -26,7 +26,7 @@ def test_paired_changes_preserve_the_frozen_recovery_and_tokenizer_specific_perp
         (4, 16384, 2, 2, 1, 1),
         (8, 32768, 2, 2, 1, 1),
     ]
-    panel, base = _scores(tmp_path, cases)
+    panel, base = mrcr_scores(tmp_path, cases)
 
     def improve(row):
         # Save .25 BPB, retaining a .125 gain in the ratio for every possible sample.
@@ -67,7 +67,7 @@ def test_paired_changes_preserve_the_frozen_recovery_and_tokenizer_specific_perp
 
 def test_distance_bands_use_inclusive_generator_starts_and_extend_to_262k(tmp_path):
     distances = [4096, 16383, 16384, 32767, 32768, 65535, 65536, 131071, 131072]
-    panel, base = _scores(tmp_path, [(2, d, 1, i + 1, 1, 1) for i, d in enumerate(distances)])
+    panel, base = mrcr_scores(tmp_path, [(2, d, 1, i + 1, 1, 1) for i, d in enumerate(distances)])
     rows = compare(panel, base, [])
     assert {r.group: (r.conversations, r.full_bpb.value) for r in rows if r.group.startswith("distance")} == {
         "distance=[4096,16384)": (2, 1.5),
@@ -79,7 +79,7 @@ def test_distance_bands_use_inclusive_generator_starts_and_extend_to_262k(tmp_pa
 
 
 def test_recovery_change_needs_both_oracle_gates_even_if_point_ratios_are_finite(tmp_path):
-    panel, weak = _scores(tmp_path, [(2, 8192, 1, 1, i % 2, 1) for i in range(8)])
+    panel, weak = mrcr_scores(tmp_path, [(2, 8192, 1, 1, i % 2, 1) for i in range(8)])
 
     def clear_oracle(row):
         if row["condition"] == "oracle":
@@ -95,7 +95,7 @@ def test_recovery_change_needs_both_oracle_gates_even_if_point_ratios_are_finite
 
 
 def test_comparisons_require_identical_control_prompts(tmp_path):
-    panel, base = _scores(tmp_path, [(2, 8192, 2, 1, 1, 1)])
+    panel, base = mrcr_scores(tmp_path, [(2, 8192, 2, 1, 1, 1)])
 
     def alter_oracle(row):
         if row["condition"] == "oracle":
