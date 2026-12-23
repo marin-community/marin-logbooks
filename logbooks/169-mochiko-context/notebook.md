@@ -2227,3 +2227,17 @@ Use [LCA snapshots](https://huggingface.co/datasets/JetBrains-Research/lca-proje
 **Other checks.** The d2048 parent full loss at post-65K slope 0 / .10 / .20 / .30 is .741965 / .736565 / .735509 / .738404. Keep the inherited .20. All 48 shorter per-document losses are exactly unchanged under all three interventions. The main effect of borrowing frozen final biases averaged over the two training paths is −.001116 full at d768 and −.000337 at d1024. G4 changes +.000060 and +.000144. Holding the final bias fixed, the effect of training frozen is +.000403 full at d768 and −.000257 at d1024. No consistent context advantage.
 
 **Agentic BPB.** Before collecting scores on the completed direct d2048 step 2,048, `agent_budget` on direct 128/256/512/1,024 gives hold / inverse root / log G4 forecasts .054394 / .054476 / .054778. Full .126788 / .126106 / .125417. On real MRCR (189 conversations), request 128, 256 and 512 on the direct recipe at its training ramp, then forecast longer budgets in raw perplexity, log PPL ratio and gain using `mrcr_budget`. Keep the earlier ramp separate. Include the 24 real 262K conversations on the staged parent and at selected 262K checkpoints.
+
+### 2026-12-23 19:35 UTC - The plateau ends and a rate-matched test
+
+At d1536 standard 16× at 1,024 updates, G4 reached .032222, full .555363 and short .587586. The 512→1,024 transfer of the d1024 change predicted .032166, the blend .031801 vs .031091 held. The 256→1,024 blend gave .032098 with .555189 full. The longer-range 128-origin inverse-root forecast was .03133, better than .03014 held by .00118 [.00068, .00167]. For the 16× minus 4× contrast itself, holding predicted .00044, inverse root .00047 and actual .00066. Its error reduction vs holding [−.00035, .00042] remains unresolved.
+
+**Learning-rate test.** The reduced rate d2048 4× training launch is the 16th of 17 previously interrupted submissions. The direct d2048 65K trainer completed and released its 64 GB200s first. Before seeing any evaluation of the reduced rate, approximate exposure by multiplying updates by .31648 and linearly interpolating the unchanged 4× losses against log updates, using adjacent saved steps (8/32 for 32 and 64, 32/64 for 128). Compare with predicting the regular trajectory at the same update. A rough integrated-step proxy ignores schedule decay.
+
+| Updates | Equal count G4 | Rate matched G4 | Equal count full | Rate matched full |
+| ---: | ---: | ---: | ---: | ---: |
+| 32 | .031603 | .028144 | .512021 | .516206 |
+| 64 | .032040 | .030228 | .511779 | .513685 |
+| 128 | .031946 | .031752 | .511242 | .511939 |
+
+On the other 72 book and code targets the d768 1.35 capacity treatment gives Δfull −.000396 [−.000864, .000071], Δ4/16/32K −.000058/−.000155/−.000092, ΔG4 +.000338 [−.000068, .000737]. On the 32 agent targets full increases .000680 [−.000460, .001858]. Wait for the d1024 test.
