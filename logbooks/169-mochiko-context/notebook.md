@@ -2412,3 +2412,9 @@ Use `prefix_swap build --corpus PANEL --sources book --recent 4k --tokenizer mar
 | project65 | qwen | `63e394eb8000e857eefa1970807bf2f3b0a8cfad40530fef7f993530ce05c55a` |
 
 Original histories and targets are byte matched across models. Donors are assigned using the same seed and groupings. The cuts preserve exact token lengths separately in each tokenizer. The unchanged bridge above the 4K suffix contains 16–57 Qwen tokens for books and 16–94 for code. In Marin tokenization some pairs have quite different lengths. The bridge spans 16–7,978 and 16–9,589 tokens respectively. Keeping more real history under the exchange can reduce the estimated B and D together. Check sensitivity with smaller bridges before using this to compare architectures.
+
+### 2026-12-23 21:18 UTC - Freeze a check for unequal bridge lengths
+
+Use `exchange_gap` for the 65K prefix comparison with two `--panel` entries, one per domain. Include a sensitivity using only complete pairs where at most 4,096 additional UTF-8 bytes match at the suffix of the true and exchanged prompt for both members in both tokenizations. Accidental shared bytes also count. Use identical blocks for both models in all 4,000 resamples. Contrast Mochiko minus Qwen. Inspect each domain before the equally weighted mean. The original and exchanged corpus checks passed on synthetic cases.
+
+The spread vs recent-only gradient step at .001 changed corrected full BPB by −.000007 [−.000078, .000058]. At .004 it changed full by −.000161 [−.000447, .000100]. Stop this intervention.
