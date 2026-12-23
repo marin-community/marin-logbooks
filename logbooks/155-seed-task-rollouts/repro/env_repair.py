@@ -1814,22 +1814,30 @@ def inline_map(value: str) -> dict[str, str] | None:
     return parsed
 
 
-def required_sources(rules: list[tuple[str, str]], keys: list[str]) -> tuple[list[str], list[str]]:
-    """Which COPY sources are missing from a staged map as-is, and after stripping one leading directory."""
-    def satisfied(source: str, staged: list[str]) -> bool:
-        if source in {".", "./"}:
-            return True
-        cleaned = source.lstrip("./")
-        if cleaned.endswith("/"):
-            prefix = cleaned.rstrip("/")
-            return any(key == prefix or key.startswith(prefix + "/") for key in staged)
-        return any(key == cleaned for key in staged)
+def copy_source_satisfied(source: str, staged: list[str]) -> bool:
+    if source in {".", "./"}:
+        return True
+    cleaned = source.lstrip("./")
+    if cleaned.endswith("/"):
+        prefix = cleaned.rstrip("/")
+        return any(key == prefix or key.startswith(prefix + "/") for key in staged)
+    return any(key == cleaned for key in staged)
 
-    missing = [source for source, _ in rules if not satisfied(source, keys)]
-    leading = collections.Counter(key.split("/", 1)[0] for key in keys if "/" in key)
-    stripped = [key.split("/", 1)[1] for key in keys if "/" in key and leading[key.split("/", 1)[0]] == len(keys)]
-    missing_after = [source for source in missing if not satisfied(source, stripped)]
-    return missing, missing_after
+
+def strip_leading(keys: list[str], prefix: str) -> list[str]:
+    return [key[len(prefix) :] if key.startswith(prefix) else key for key in keys]
+
+
+def required_sources(
+    rules: list[tuple[str, str]], keys: list[str]
+) -> tuple[list[str], list[str], str]:
+    """Which COPY sources are missing as staged, which remain after stripping `environment/`, and that prefix."""
+    missing = [source for source, _ in rules if not copy_source_satisfied(source, keys)]
+    if not missing:
+        return [], [], ""
+    stripped = strip_leading(keys, "environment/")
+    remaining = [source for source in missing if not copy_source_satisfied(source, stripped)]
+    return missing, remaining, "environment/"
 
 
 def analyze_paths(fs: Any, workdir: Path) -> dict[str, Any]:
@@ -1851,7 +1859,7 @@ def analyze_paths(fs: Any, workdir: Path) -> dict[str, Any]:
         report["rows"] += 1
         rules = copy_rules(dockerfile)
         keys = sorted(staged)
-        missing, missing_after = required_sources(rules, keys)
+        missing, missing_after, prefix = required_sources(rules, keys)
         if not missing:
             continue
         report["by_source"][source] = report["by_source"].get(source, 0) + 1
@@ -1864,6 +1872,7 @@ def analyze_paths(fs: Any, workdir: Path) -> dict[str, Any]:
                     "missing_after_strip": missing_after[:6],
                     "keys": keys[:10],
                     "copy_sources": [item for item, _ in rules][:6],
+                    "strip": prefix,
                 }
             )
         if not missing_after:
