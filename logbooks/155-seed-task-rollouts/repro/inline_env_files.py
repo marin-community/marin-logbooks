@@ -787,13 +787,39 @@ def verify(fs: Any, workdir: Path) -> dict[str, Any]:
     for value in new_pool.column("ENVIRONMENT_FILES").to_pylist():
         kind = classify(value)
         kinds[kind] += 1
-        if kind == "inline" or kind == "hf_seed_files":
+        if kind == "inline":
             parsed = json.loads(value)
             if not all(isinstance(item, str) for item in parsed.values()):
                 raise ValueError("An inline setup map carries a non-string value")
+        if kind == "hf_seed_files":
+            parsed = json.loads(value)
+            strings = {path: item for path, item in parsed.items() if path != "__hf_seed_files__"}
+            if not all(isinstance(item, str) for item in strings.values()):
+                raise ValueError("A seed-file inline map carries a non-string value")
+            if not isinstance(parsed["__hf_seed_files__"], list):
+                raise ValueError("A seed-file map's pointer is not a list")
     unresolved = read_parquet(fs, UNRESOLVED)
     if unresolved.num_rows != report["env_inline"]["unresolved"]:
         raise ValueError("The unresolved sidecar does not match the report")
+    held = dict(
+        zip(
+            unresolved.column("pool_task_key").to_pylist(),
+            unresolved.column("value").to_pylist(),
+            strict=True,
+        )
+    )
+    old_values = old_pool.column("ENVIRONMENT_FILES").to_pylist()
+    new_values = new_pool.column("ENVIRONMENT_FILES").to_pylist()
+    keys = new_pool.column("POOL_TASK_KEY").to_pylist()
+    changed = 0
+    for index, key in enumerate(keys):
+        if old_values[index] != new_values[index]:
+            changed += 1
+            if key in held:
+                raise ValueError(f"A held row changed its setup reference: {key}")
+    inlined = sum(int(stats.get("rows_inlined", 0)) for stats in report["env_inline"]["per_source"].values())
+    if changed != inlined:
+        raise ValueError(f"{changed} rows changed but the report counts {inlined} inlined rows")
 
     shards = read_parquet(fs, SHARDS)
     old_shards = read_parquet(fs, f"{PREFIX}/env_inline/backup/shards.parquet")
