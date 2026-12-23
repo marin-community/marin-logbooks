@@ -4,7 +4,7 @@ The original measurements used Linux and Python 3.12 on CPU. Start in this archi
 
 ## MarinSkyRL
 
-The Marin base is [3e96f12](https://github.com/marin-community/marin/tree/3e96f12aa9ef043191a67baa3f514c9143df6941). The four test files cover buffer behavior, archival, batch assembly and a failure case in the advantage estimator. They do not exercise the distributed Levanter run branch.
+The Marin base is [3e96f12](https://github.com/marin-community/marin/tree/3e96f12aa9ef043191a67baa3f514c9143df6941). Use uv 0.13.5 or newer as required by the vendored project. The four test files cover buffer behavior, archival, batch assembly and a failure case in the advantage estimator. They do not exercise the distributed Levanter run branch.
 
 ```bash
 export PROBES="$PWD/logbooks/174-prime-rl/probes"
@@ -48,6 +48,10 @@ git clone --no-checkout https://github.com/PrimeIntellect-ai/prime-rl.git "$prim
 ```
 
 The first fixture compares credit for the same seven graded answers. Marin also sees an eighth, masked infrastructure failure. Prime uses its GRPO unit-test helper with no length shaping. The second passes a six-token tool interaction to Prime’s actual `build_sample`. The controller fixture supplies synthetic queue measurements and tests the pause and resume callbacks. The scripts assert the credit and mask expectations. A controller recommendation can change between releases.
+
+## Archived evidence
+
+From the logbook directory run `uv run --no-project --python 3.12 python probes/summarize.py` to print the aggregate counts and check the arithmetic of the two other tables. Statement and branch percentages are calculated separately. The [module table](../evidence/coverage.csv) includes the Prime orchestrator and transports trees and a selection of Marin modules. The [milestones](../evidence/paper_milestones.csv) record the observed merge dates alongside the paper links.
 
 ## Contributor sample
 

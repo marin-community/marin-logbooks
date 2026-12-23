@@ -1,0 +1,13 @@
+technique,paper_url,first_arxiv_date,repository,pr_url,merged_utc,elapsed_calendar_days
+Rollout routing replay,https://arxiv.org/abs/2510.11370,2025-10-13,PrimeIntellect-ai/prime-rl,https://github.com/PrimeIntellect-ai/prime-rl/pull/1807,2026-02-26T21:31:16Z,136
+Rollout routing replay,https://arxiv.org/abs/2510.11370,2025-10-13,THUDM/slime,https://github.com/THUDM/slime/pull/715,2025-11-13T07:23:48Z,31
+Rollout routing replay,https://arxiv.org/abs/2510.11370,2025-10-13,verl-project/verl,https://github.com/verl-project/verl/pull/5185,2026-02-06T04:02:13Z,116
+Rollout routing replay,https://arxiv.org/abs/2510.11370,2025-10-13,skyrl-project/SkyRL,https://github.com/skyrl-project/SkyRL/pull/1273,2026-03-14T00:08:28Z,152
+IcePop,https://arxiv.org/abs/2510.18855,2025-10-21,PrimeIntellect-ai/prime-rl,https://github.com/PrimeIntellect-ai/prime-rl/pull/3526,2026-09-13T00:51:42Z,327
+IcePop,https://arxiv.org/abs/2510.18855,2025-10-21,verl-project/verl,https://github.com/verl-project/verl/pull/5722,2026-03-24T12:49:01Z,154
+IcePop,https://arxiv.org/abs/2510.18855,2025-10-21,huggingface/trl,https://github.com/huggingface/trl/pull/4732,2026-06-11T08:21:21Z,233
+Score centering,https://arxiv.org/abs/2609.20807,2026-09-17,PrimeIntellect-ai/prime-rl,https://github.com/PrimeIntellect-ai/prime-rl/pull/4012,2026-10-20T13:24:29Z,33
+Score centering,https://arxiv.org/abs/2609.20807,2026-09-17,THUDM/slime,https://github.com/THUDM/slime/pull/2405,2026-09-23T03:58:35Z,6
+Score centering,https://arxiv.org/abs/2609.20807,2026-09-17,verl-project/verl,https://github.com/verl-project/verl/pull/8010,2026-10-01T14:52:05Z,14
+Score centering,https://arxiv.org/abs/2609.20807,2026-09-17,skyrl-project/SkyRL,https://github.com/skyrl-project/SkyRL/pull/2484,2026-10-26T19:01:44Z,39
+Score centering,https://arxiv.org/abs/2609.20807,2026-09-17,huggingface/trl,https://github.com/huggingface/trl/pull/7760,2026-10-26T11:20:32Z,39
