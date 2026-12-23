@@ -1411,6 +1411,7 @@ def programgym_profile(dockerfile: str) -> bytes:
     # and the recipe then switches HOME to the unprivileged agent user.
     environment["GOTOOLCHAIN"] = "local"
     environment["HOME"] = "/home/agent"
+    environment.setdefault("LD_LIBRARY_PATH", "/opt/gcc-13/libexec")
     lines = ["# Environment prepared by the ProgramGym recipe's harbor step"] + [
         f"export {key}={shlex.quote(value)}" for key, value in sorted(environment.items()) if "\n" not in value
     ]
@@ -2780,6 +2781,14 @@ def build_variant_bases(
 
         if prefix == "programgym":
             instructions = relax_apt_pins(instructions)
+            # The xpack GCC bundle keeps libiconv in libexec and its symlinked launcher loses the
+            # relative path; the runtime needs the directory on the loader path.
+            if instructions and instructions[0].upper().startswith("FROM"):
+                instructions = [
+                    instructions[0],
+                    "ENV LD_LIBRARY_PATH=/opt/gcc-13/libexec",
+                    *instructions[1:],
+                ]
 
         def mutate(rootfs: Path, instructions: list[str] = instructions) -> None:
             run_dockerfile_prefix(rootfs, instructions, context, authfile)
