@@ -228,13 +228,19 @@ def main() -> None:
     new_rows: list[dict[str, Any]] = []
     held: list[dict[str, Any]] = []
     dropped_shards: list[dict[str, Any]] = []
+    repeats: dict[str, int] = {}
     source_report: dict[str, Any] = {}
 
     for slug, source_rows in sorted(by_source.items()):
         source = source_rows[0]["source"]
         old_mode = "agentic" if source_rows[0]["agentic"] else "chat"
         task_keys = [key for row in source_rows for key in row["task_keys"]]
-        pairs = {(key, row["teacher"]): row["pass"] for row in source_rows for key in row["task_keys"]}
+        pair_counts = collections.Counter((key, row["teacher"]) for row in source_rows for key in row["task_keys"])
+        pairs = {pair: source_rows[0]["pass"] for pair in pair_counts}
+        for row in source_rows:
+            for key in row["task_keys"]:
+                pairs[(key, row["teacher"])] = row["pass"]
+        repeats[slug] = sum(pair_counts.values()) - len(pairs)
         mode_counts = collections.Counter(modes[key]["MODE"] for key in task_keys)
         held_keys = {key for key in task_keys if modes[key]["HELD"]}
         unchanged = set(mode_counts) == {old_mode} and not held_keys
@@ -384,6 +390,9 @@ def main() -> None:
         pq.write_table(table, stream)
     log.info("wrote %s with %d shards", args.out_shards, table.num_rows)
 
+    repeated = sum(repeats.values())
+    if repeated:
+        log.warning("the original manifest repeats %d (task, teacher) pairs: %s", repeated, dict(sorted(repeats.items(), key=lambda item: -item[1])[:10]))
     original_pairs = sum(row["n_tasks"] for row in rows)
     new_pairs = sum(row["n_tasks"] for row in all_rows)
     if new_pairs + len(held) != original_pairs:
