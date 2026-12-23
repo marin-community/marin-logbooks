@@ -555,3 +555,20 @@ At d768 65K, fill in the 4× growing and 16× standard controls. The latter runs
 **Diagnostic and validation plan.** Adapt the [Qiao et al. selector](https://arxiv.org/pdf/2610.29352#page=4) using an independent checkpoint and the paired recent suffix. Run `reference_tokens --corpus panel16.jsonl.gz --selector cg169-t16-q35-a.jsonl --reference cg169-t16-d2048-16x1-u256-a.jsonl --candidate cg169-t16-q2b-a.jsonl`. Keep only exact token-aligned byte spans for the subgroups and include the remainder separately to preserve the total. Qwen 35B and 2B share tokenizer and model family, so any advantage on the selected subset requires caution.
 
 On the untouched strict 16K panel, test the [blind budget prediction](https://github.com/marin-community/marin-logbooks/commit/3f59207b27c4ffd6629f7e29f2a715a24213f4db) by transferring only the predicted 256→2048 change (+.001171 gain, −.000180 short, −.001351 full), without adjusting the absolute level from development. Test against zero change with paired documents. For a positive predicted change c, this beats zero in absolute error exactly when the observation exceeds c/2. Record uncertainty on that comparison. Freeze recipes before scoring this panel.
+
+### 2026-12-23 08:47 UTC - Anchor the default d2048 trajectory
+
+The [blind interpolation](https://github.com/marin-community/marin-logbooks/commit/3f59207b27c4ffd6629f7e29f2a715a24213f4db) for 8 and 32 updates gave .012082 and .017268. Observed .012364 and .017374 (4K/full .443912/.426537 at 32). Plugging only that last gain into the two locked formulas gives:
+
+| 4× natural gain | 128 | 256 | 512 | 1024 | 2048 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Width-dependent recovery | .020530 | .022027 | .023258 | .024204 | .024902 |
+| Single mean, inverse root | .020717 | .021696 | .022389 | .022878 | .023224 |
+
+Use the five checkpoints to check curve shape. 2048 remains the main budget test. For d768 65K 4× growing, 8/32/64 → 128 predicts .01686 on books, .04261 on code (mean .02973) and .62449 on MRCR. The 16× standard run to 384 will complete the factorial comparison.
+
+**D1024 16K.** At 256 the Harrier 4× model gave .02320 natural (.02292 forecast) and .47682 MRCR. Versus this baseline 16× growing improved gain .00182 [.00118, .00246], but +.00130 [.00058, .00206] was higher short loss. Full BPB changed −.00051 [−.00121, .00020]. The short cost exceeds the proposed tolerance. Keep both quantities visible in all comparisons.
+
+**Logit scale.** The [two-pass grid](https://github.com/marin-community/marin-logbooks/commit/7de7deb3b58882e6193edbb8b53ee640437f7a3e) selects **.875** at d512 and d1024. Extra gain vs the native endpoint within the same job was .000095 [−.000318, .000475] and .000351 [.000080, .000628]. Increasing to 1.125 hurt by .000963 and .001165. Use `--context-scales 0 .875 1` at d2048 16× 256. The scale-one scores differ slightly (about .00002 at d1024) from the independent run with a different batch shape. Use the paired endpoint.
+
+**Operational update.** Explicit `-e CUDA_LAUNCH_BLOCKING 1` allowed the 32 H100 EP8 CP1 d1536 16K pilot to reach its first intermediate saves. Use this setting for both arms. The extra save at 16 distinguishes the new artifact and stays outside the original forecast.
