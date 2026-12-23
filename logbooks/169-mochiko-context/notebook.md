@@ -762,3 +762,31 @@ On d1024 at 65K, 256 updates, 16× growing training with the early inference ram
 Starting the alternative inference-only ramp at 32K kept the intermediate losses identical. Its benefit on d768 (+.00298) and cost at d1024 (−.00179 [−.00315, −.00042]) were very close to the ramp from 16K. Avoid training the later ramp. The endpoints matter here.
 
 **Independent test.** For the 142-document strict 16K mixture use `transfer --sources book code agent --forecast -0.000180 -0.001351 --reference U256 --candidate U2048 --corpus holdout16.jsonl.gz` on d2048 4×. This tests the frozen [256→2048 change](https://github.com/marin-community/marin-logbooks/commit/3f59207b27c4ffd6629f7e29f2a715a24213f4db) directly, with paired confidence intervals on error relative to zero. Keep the d2048 16× growing trajectory fixed through 2048 before reading this panel. Do not tune on it. Compare both endpoints with Qwen 2B and 35B. Reserve the 65K strict documents and independent paired packages until the d2048 65K decisions are frozen.
+
+### 2026-12-23 10:08 UTC - Verify the 8.59B-token d2048 prediction
+
+Verified the 4× run `cg169-d2048-16k-x4-2048-gb200-486cb765` through absolute step 222836. With 4,194,304 tokens per update, the increment from update 256 to 2048 was 7.52B tokens. Here are the predictions for natural context gain on the fixed 16K development panel. These are forecasts for this early slice of the d2048 phase.
+
+| Information at prediction | 512 | 1024 | 2048 | Absolute error at 2048 |
+| --- | ---: | ---: | ---: | ---: |
+| [Neighboring mixtures only, inverse root](https://github.com/marin-community/marin-logbooks/commit/3f59207b27c4ffd6629f7e29f2a715a24213f4db) | .022461 | .022905 | .023220 | .000285 |
+| Direct inverse root through 256 | .022538 | .022974 | .02328 | .00022 |
+| Direct log through 256 | .02476 | .02674 | .02874 | .00524 |
+| Carry 256 | .022134 | .022134 | .022134 | .001371 |
+| **Measured** | **.022718** | **.023365** | **.023504** | — |
+
+At 2048, using the 32-update anchor with the small-model mean asymptote and T=0 gave .023224. With the width-dependent time constant it gave .024902. The best method here used the actual mixture through 256. Its margin over holding the last value was .00115 [.00053, .00146]. Even the neighboring-mixture forecast beat holding its own estimate by .001171 [.000668, .001478]. The latter used no scores from 4× at any step. For the analysis, use `horizon` and the mixture interpolation above. Apply `transfer` to the original 4× panel at 256 and 2048 with the [frozen changes](https://github.com/marin-community/marin-logbooks/commit/5f728a5ee85e3d10e3709a669b4b79e9b3f6d1b6). These changes beat zero for gain and full BPB on this development sample. The independent panel remains sealed.
+
+**Decision.** Compared to 256, G rose .001371 [.000819, .001954], full loss fell .002177 [.001236, .003256] and short loss changed −.000806 [−.001927, .000098]. This meets the .001 practical gain target at the point estimate. The interval still admits a smaller gain. From 1024 to 2048 there was only .000139 more G. At d512 from 256 to 512, the inverse root overestimated gain by .00072. Holding 256 missed by only .000075. Both losses fell by about .0028. Retain last-value checks.
+
+| 16K, same target bytes | Recent BPB | Full BPB | Gain | MRCR gain |
+| --- | ---: | ---: | ---: | ---: |
+| d2048 4× 2048 | .44212 | .41861 | .02350 | .36846 |
+| Qwen3.5-2B-Base | .51270 | .47855 | .03415 | .43617 |
+| Qwen3.5-35B-A3B-Base | .40957 | .38068 | .02889 | .34400 |
+
+The natural gain gap vs 2B is .010644 [.008240, .013396]. Mochiko has lower full BPB by .05994 [.05377, .06728] and lower recent BPB by .07058. Against the larger Qwen, Mochiko trails by .03793 full BPB and .00539 gain. At the domain level, book/action/code gains were .01133/.01568/.04351.
+
+**OpenAI MRCR.** Recent/full PPL on the answer bodies changed from 3.6294/1.0433 at 256 to 3.6197/1.0416 at 2048. Gain changed −.00032 [−.00138, .00074]. The direct inverse root predicted .37592 (1.0171 full PPL), far worse than holding .36878. With the original oracle controls, d2048 4× recovery at 2048 is .9812 [.9747, .9870]. Qwen 2B gives .9813 [.9752, .9866]. On identical target bytes Mochiko's full loss is lower by .00189 [.00067, .00326] BPB. Qwen gains more because its short prompt loss is higher. Do not compare token perplexities directly between the two tokenizers.
+
+**65K replication.** At d768 384 the independent shuffle advantage of growing / early vs standard 4× was .003222 [.001647, .004826], close to .003111 on the original shuffle. At d1024 512, 16× growing / early improved gain by .001235 [.000026, .002457], with short loss −.000335, 16K −.000611 and full −.001570. For the d1024 256 prefix exchange the 16× growing / early effect on benefit was .00049 [−.00057, .00160], with the remaining .00099 coming from lower distraction.
