@@ -2437,3 +2437,17 @@ The estimated fraction due to benefit falls to 82% on the sensitivity for standa
 **Learning rate.** At 128 the d768 4× global attention rate changes full −.000547 [−.001189, .000080], 4K +.000302, 8K +.000089, 16K +.000108 and 32K −.000239. ΔG4 +.000849 [.000209, .001442] vs +.000844 predicted by extending the 1×→2× slope, ΔG16 +.000655. Holding the 2× full change was closer than extrapolating. Verify 4× on the 72 and the separate actions, carry the same change to d1024 at 128 and to d768 at 256 as a comparison with no effect. At d768 the 2× gain increase fell to .000113 [−.000356, .000553] at 256. At d1024 64 the 2× gain increase .000931 includes .000496 higher 4K loss.
 
 **Can a forecast save training?** Replay a 128-update decision on matched 4× and 16× trajectories with `budget_decision --root SCORES --corpus PANEL --design pair replay`. Use the nearest smaller width through 512 and the target's own 8, 32, 64 and 128 updates. Pick the first of 128, 256, 512 predicted to be within .0005 BPB of 512 on 4K loss, full loss and G4 simultaneously. Charge only regressions. Compare blend and transferred increment with holding, fixed 256, fixed 512 and a retrospective oracle. D768 lacks a complete smaller donor. Repeat with .001 and .002 as sensitivity. Also run the growing arm separately. A saved fraction counts 65K updates on the target model, including calibration. Donor cost is separate. The same check using `choose d2048` should work with every target file after 128 unavailable. Nine budget, risk and interval tests passed locally.
+
+### 2026-12-23 21:26 UTC - Stopping at 128 or 256
+
+[Budget code](https://github.com/marin-community/marin-logbooks/commit/a58ab6c5a98992c0ee77d48af25e2fc0bac89505). The blend's only short run at tolerance .0005 is d2048 16× standard at 256. Stopping there gives +.000689 at 4K, +.000927 full, and −.000237 G4 relative to 512. This meets only the gain criterion. In the table each entry is the mean fraction of target training saved, followed by the number of runs that miss any bound out of six. Oracle is the cheapest valid choice with full knowledge of the trajectory. Holding always chooses 128 and missed all six at .0005. Completing 512 always satisfies the reference.
+
+| Tolerance | Blend | Increment | Fixed 256 | Oracle |
+| --- | ---: | ---: | ---: | ---: |
+| .0005 | 8.3%, 1 | 8.3%, 1 | 50%, 5 | 8.3%, 0 |
+| .001 | 41.7%, 2 | 16.7%, 1 | 50%, 3 | 25%, 0 |
+| .002 | 70.8%, 4 | 62.5%, 3 | 50%, 0 | 58.3%, 0 |
+
+For 16× growing on d1024 and d2048, both increment and blend select 512 at .0005 and agree with the oracle. In every case the separate d2048 selection using only its prefix matched the recommendation inside replay. These checks argue against using gain accuracy alone to stop a run. Test the simpler rolling policy of always measuring through 256 and using one doubling to forecast 512 before deciding. Apply the same tolerances. The retrospective trials share documents, donors, and checkpoints.
+
+The Qwen3.5-35B-A3B reference on the same 159 cases at 262K gives 4K loss .481495, full .430777, G4 .050718 and G64 .020035. Relative to that model the d2048 65K parent with both inference changes trails by .002505 G64 and .004399 G4. Its full loss is .038982 higher. The smaller Qwen2B is the primary active-size comparison. The larger model's lower gain reinforces the need to report absolute losses.
