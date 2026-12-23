@@ -1842,15 +1842,18 @@ def required_sources(
     return missing, remaining, "environment/"
 
 
-def analyze_paths(fs: Any, workdir: Path) -> dict[str, Any]:
+def analyze_paths(fs: Any, workdir: Path, only: str) -> dict[str, Any]:
     """Find agentic rows whose staged files do not sit where their own Dockerfile copies from."""
     pool = read_parquet(fs, POOL)
+    wanted = set(only.split(",")) if only else None
     columns = {name: pool.column(name).to_pylist() for name in ("SOURCE", "POOL_TASK_KEY", "ENVIRONMENT", "ENVIRONMENT_FILES")}
     report: dict[str, Any] = {"rows": 0, "by_source": {}, "examples": {}, "fixable_by_strip": {},
-                              "unfixable": {}, "leading_component": {}}
+                              "unfixable": {}, "unfixable_examples": []}
     for source, key, environment, files_value in zip(
         columns["SOURCE"], columns["POOL_TASK_KEY"], columns["ENVIRONMENT"], columns["ENVIRONMENT_FILES"], strict=True
     ):
+        if wanted is not None and source not in wanted:
+            continue
         staged = inline_map(files_value)
         if staged is None:
             continue
@@ -1881,8 +1884,15 @@ def analyze_paths(fs: Any, workdir: Path) -> dict[str, Any]:
             report["fixable_by_strip"][source] = report["fixable_by_strip"].get(source, 0) + 1
         else:
             report["unfixable"][source] = report["unfixable"].get(source, 0) + 1
-            if len(report["examples"][source]) < 3:
-                report["examples"][source][-1]["still_missing"] = missing_after[:6]
+            report["unfixable_examples"].append(
+                {
+                    "pool_task_key": key,
+                    "missing_as_staged": missing[:8],
+                    "still_missing": missing_after[:8],
+                    "keys": keys[:20],
+                    "copy_sources": [item for item, _ in rules][:8],
+                }
+            )
     put_json(fs, report, f"{PREFIX}/env_repair/staged_paths.json", workdir)
     return report
 
@@ -2554,7 +2564,9 @@ def main() -> None:
             probe(fs, workdir, args.only)
             return
         if args.mode == MODE_PATHS:
-            log.info("PATHS_DONE %s", json.dumps(analyze_paths(fs, workdir), sort_keys=True)[:4000])
+            log.info(
+                "PATHS_DONE %s", json.dumps(analyze_paths(fs, workdir, args.only), sort_keys=True)[:4000]
+            )
             return
         if args.mode == MODE_APPLY_INLINE:
             log.info("APPLY_INLINE_DONE %s", json.dumps(apply_inline(fs, workdir, args.revision), sort_keys=True)[:4000])
