@@ -740,8 +740,10 @@ def run_command(command: list[str], timeout: int = 3600, check: bool = True) -> 
     return result
 
 
-def run_network_command(command: list[str], attempts: int = 4, timeout: int = 3600) -> None:
-    """Run a registry pull, retrying the transient gateway and rate-limit failures."""
+def run_network_command(
+    command: list[str], attempts: int = 4, timeout: int = 3600, base_delay: float = 5
+) -> None:
+    """Run a registry call, retrying transient gateway, rate-limit and timeouts with growing waits."""
     last = None
     for attempt in range(attempts):
         result = run_command(command, timeout=timeout, check=False)
@@ -749,8 +751,9 @@ def run_network_command(command: list[str], attempts: int = 4, timeout: int = 36
             return
         last = result
         if attempt < attempts - 1:
-            log.warning("network command failed (attempt %d/%d): %s", attempt + 1, attempts, result.stderr[-300:])
-            time.sleep(5 * (attempt + 1))
+            delay = min(base_delay * (2**attempt), 180)
+            log.warning("network command failed (attempt %d/%d, waiting %.0fs): %s", attempt + 1, attempts, delay, result.stderr[-300:])
+            time.sleep(delay)
     raise RuntimeError(f"{command[0]} failed after {attempts} attempts: {last.stderr[-1200:] if last else ''}")
 
 
@@ -809,7 +812,7 @@ class OciImage:
 def push_layout(layout: Path, layout_tag: str, destination: str, authfile: Path) -> str:
     """Push one tag of a local OCI layout and return the registry digest it landed on."""
     digest_file = layout / f"digest-{slug(layout_tag)}.txt"
-    run_command(
+    run_network_command(
         [
             "skopeo",
             "--insecure-policy",
@@ -820,7 +823,9 @@ def push_layout(layout: Path, layout_tag: str, destination: str, authfile: Path)
             str(digest_file),
             f"oci:{layout}:{layout_tag}",
             f"docker://{destination}",
-        ]
+        ],
+        attempts=12,
+        base_delay=15,
     )
     digest = digest_file.read_text().strip()
     digest_file.unlink(missing_ok=True)
@@ -2273,6 +2278,11 @@ def push_staged(stage_fs: Any, concurrency: int) -> dict[str, Any]:
     authfile = hf_authfile(BUILD_ROOT, push_token())
     paths = list(stage_fs.glob(f"{STAGE.replace('s3://', '')}/images/*.json"))
     metas = [json.loads(read_text(stage_fs, f"s3://{path}")) for path in paths]
+    pushed_paths = list(stage_fs.glob(f"{STAGE.replace('s3://', '')}/pushed/*.json"))
+    already = {json.loads(read_text(stage_fs, f"s3://{path}"))["tag"] for path in pushed_paths}
+    if already:
+        log.info("skipping %d images already pushed", len(already))
+        metas = [meta for meta in metas if meta["tag"] not in already]
     complete = sorted((meta for meta in metas if meta["kind"] == "complete"), key=lambda meta: meta["tag"])
     layers = sorted((meta for meta in metas if meta["kind"] == "layer"), key=lambda meta: meta["tag"])
     registry_bases = sorted(
@@ -2294,7 +2304,9 @@ def push_staged(stage_fs: Any, concurrency: int) -> dict[str, Any]:
                 for meta in group
             }
             for future in concurrent.futures.as_completed(futures):
-                future.result()
+                _meta = futures[future]
+                digest = future.result()
+                put_json(stage_fs, {"tag": _meta["tag"], "digest": digest}, f"{STAGE}/pushed/{_meta['tag']}.json", BUILD_ROOT)
                 done += 1
                 if done % 200 == 0:
                     log.info("pushed %d/%d images", done, len(metas))
