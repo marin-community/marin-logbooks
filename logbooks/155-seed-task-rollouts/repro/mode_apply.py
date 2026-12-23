@@ -133,7 +133,7 @@ def write_pool(fs: Any, source: str, target: str, modes: dict[str, dict[str, Any
                         environment_values.append(environment)
                 arrays = [
                     pa.array(environment_values, pa.string()) if index == environment_index else batch.column(index)
-                    for index in range(schema.num_columns)
+                    for index in range(len(schema))
                 ]
                 arrays.extend(
                     [
