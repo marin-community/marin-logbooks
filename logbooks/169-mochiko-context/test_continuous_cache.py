@@ -11,7 +11,7 @@ from levanter.grug.sharding import compact_grug_mesh
 
 from experiments.grug.moe_hero_ep.model import Transformer
 
-from .continuous_cache import _cache_shard, cache_scores
+from .continuous_cache import _cache_shard, _probabilities, cache_scores
 from .native import BATCH_AXES, COMPUTE_POLICY, NativeScorer, target_states
 from .test_native import small_model
 
@@ -107,7 +107,7 @@ def test_actual_16k_guard_boundary_and_large_temperature():
     hidden[0, :3] = [[0, 3], [2, 0], [4, 0]]
     tokens = np.full((1, size), 4, dtype=np.int32)
     tokens[0, 1] = 2
-    mass = jax.jit(_cache_shard)(
+    partitions = jax.jit(_cache_shard)(
         hidden,
         tokens,
         jnp.arange(guard, size)[None, :],
@@ -115,6 +115,7 @@ def test_actual_16k_guard_boundary_and_large_temperature():
         jnp.array([0.0, 1.0, 1000.0]),
         jnp.array([guard]),
     )
+    mass = _probabilities(np.asarray(partitions))
     assert np.isnan(mass[0, 0, 0]).all()
     np.testing.assert_allclose(mass[0, 1, 0], [1, 1, 1])
     np.testing.assert_allclose(mass[0, 2, 0], [0.5, np.e / (1 + np.e), 1], rtol=1e-6)

@@ -54,15 +54,23 @@ def _cache_shard(hidden, tokens, positions, targets, temperatures, guards):
                 # round it below the numerator for a nearly deterministic distribution.
                 matched = jnp.sum(jnp.where(hit, weights, 0.0), axis=-1)
                 missed = jnp.sum(jnp.where(hit, 0.0, weights), axis=-1)
-                total = matched + missed
-                return matched / jnp.where(indices > guard, total, jnp.nan)
+                return jnp.stack((matched, missed), axis=-1)
 
             return jax.lax.map(by_temperature, temperatures)
 
-        return jax.lax.map(by_guard, guards).transpose(2, 3, 0, 1)
+        return jax.lax.map(by_guard, guards).transpose(2, 3, 0, 1, 4)
 
     mass = jax.lax.map(query_block, (blocks(positions.astype(jnp.int32)), blocks(targets)))
-    return mass.swapaxes(0, 1).reshape(batch, -1, guards.size, temperatures.size)[:, :count]
+    return mass.swapaxes(0, 1).reshape(batch, -1, guards.size, temperatures.size, 2)[:, :count]
+
+
+def _probabilities(partitions: np.ndarray) -> np.ndarray:
+    """Normalize the two small reductions on the host, avoiding approximate GPU reciprocals."""
+    pairs = np.asarray(partitions, dtype=np.float64)
+    if not np.isfinite(pairs).all() or (pairs < 0).any():
+        raise ValueError("Invalid cache partition sums")
+    total = pairs.sum(axis=-1)
+    return pairs[..., 0] / np.where(total > 0, total, np.nan)
 
 
 @eqx.filter_jit
@@ -119,4 +127,4 @@ def cache_scores(
             jax.device_put(scales, replicated),
             jax.device_put(distances, replicated),
         )
-        return np.asarray(logps), np.asarray(masses)
+        return np.asarray(logps), _probabilities(np.asarray(masses))

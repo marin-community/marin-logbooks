@@ -1176,3 +1176,7 @@ Freeze the following 16× growing levels (effects vs predicted 4× in parenthese
 At d1536, 16× standard completed without interruption. Its 8/32/64 predictions for 128 are .019608 books and .040783 code (.030196 equal-weight gain). Retain d2048 4× growing and add 16× standard (`cg169-d2048-65k-x16-512-p2048-gb200-13e81c70`) to isolate the components. All four arms use the same schedule and save grid.
 
 **Cache precision.** The first GPU trial failed the probability range check. Independently reducing matched and total exponentials can round the denominator below the numerator. Form the denominator as matched + unmatched and retain the strict range check. Re-test.
+
+### 2026-12-23 12:54 UTC - Normalize cache partitions on the host
+
+The second GPU cache job also failed the probability check. The partition change alone did not fix it. Move the final ratio to float64 on CPU after transferring only the two per-target sums. Validate the partitions, layout, empty-memory mask and output probabilities. The four cache tests passed. Keep the same selection rule.
