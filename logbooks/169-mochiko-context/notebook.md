@@ -1635,3 +1635,24 @@ On the 26 books, 46 code packages and 32 secondary agent cases separately, d2048
 ### 2026-12-23 16:05 UTC - Compare the Qwen and Mochiko policies on identical bytes
 
 Extend the previous command with one Qwen token score file at the end of each `--panel`. Use the preset d2048 coefficient .125. Repeat with Qwen3.5-2B-Base and Qwen3.5-35B-A3B-Base as a separate larger reference, at both native and two-view inference. Compare G, full and short BPB paired on each document and the change in absolute G distance from standard native to joint with both corrections. A signed gap may cross zero. Bootstrap distance intervals near zero are descriptive. The Qwen reference gets its own evidence sequence from its tokenizer. Only the two-view comparison has matched policy, since the extra prompt correction is implemented only on Mochiko.
+
+### 2026-12-23 16:10 UTC - Qwen comparison on other books and packages
+
+[Comparison implementation](https://github.com/marin-community/marin-logbooks/commit/df9e0a30e21b9d457d66852eadbcc90db13bcd1e). Each row is the mean of the two domain-specific bits per byte. The 72 documents and continuations are identical for all the policies. d2048 has 512 extension updates at 65K for this fixed-budget comparison.
+
+| Model and policy | 4K | 16K | full | G from 4K | G from 16K |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| d2048 standard | .516093 | .498911 | .496703 | .019390 | .002207 |
+| d2048 joint + both | .516330 | .498566 | .492532 | .023798 | .006034 |
+| Qwen3.5-2B native | .638224 | .608923 | .595241 | .042983 | .013682 |
+| Qwen3.5-2B two views | .638224 | .609153 | .595257 | .042967 | .013896 |
+| Qwen3.5-35B-A3B native | .474307 | .455375 | .447090 | .027218 | .008285 |
+| Qwen3.5-35B-A3B two views | .474307 | .455226 | .446519 | .027788 | .008707 |
+
+The d2048 treatment closes 18.7% of the original gain gap to the active-size reference. The remaining difference in G is −.019184 [−.025585, −.013481]. Full loss is .102709 lower. Repeating against the larger model, the remaining G gap −.003419 [−.008491, .002233] is unresolved and the full loss is .045442 higher. The metric alone does not rank models by full accuracy. Against Qwen2B with the same two-view inference, the improvement in absolute gap from the original native comparison is .004424 [.003145, .005720] when Mochiko also gets the prompt correction.
+
+**Development as training continues.** With 1,024 updates, joint d2048 plus both gets G .038153, 4K .543481 and full .505329. This is .000701 worse at 4K than standard 512. Do not promote this unequal-budget comparison. On the original 48 MRCR prompts the early inference version gives 4K PPL 3.90054, full 1.04387 and recovery .970866. Versus 512 the change in full PPL is −.002165 [−.003380, −.001020]. Tool-argument BPB falls .000328 with negligible gain change +.000049 [−.000046, .000202].
+
+**MRCR panel.** Built with [the pinned generator](https://github.com/marin-community/marin-logbooks/commit/e90fe056b6ecea27dfc60be14bce43d24858b171) and the command at 15:59 UTC. The first offline attempt lacked a tokenizer config. Enabled Hugging Face downloads at the pinned revisions. Raw JSONL digest 16998f778c3f64e0565c21bcf77c3e4e3f40d19e67de43c7d08902d9056fc198. All 189 requested, 63 each at 2, 4 and 8 needles, fit both tokenizers. Full widths 33,527–63,661 Marin and 34,150–64,770 Qwen. The three distance bins have 21/21/21, 22/23/18 and 16/27/20 examples. Exclusions included 48 UIDs, one further duplicate target and 13 Qwen overflows. There are 5,309 repeated assistant bodies across conversations. Different answer bodies therefore do not imply entirely independent background text. Run `mrcr analyze` on r65 scores.
+
+**Forecast before d1024 direct 128.** Using 8/32/64, standard and growing targets are .02652 and .02743 by inverse root, .02441 and .02645 by holding and .03017 and .02920 by log. The three treatment predictions are +.00091, +.00204 and −.00097. At 256 of the staged arm, using the early inference ramp retains ΔG .002246 [.001080, .003433], with lower losses at all four shorter caps.
