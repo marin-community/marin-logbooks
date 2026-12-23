@@ -77,6 +77,16 @@ SOURCE_CAPS: dict[str, Caps] = {
     "harness-hub/automation-adapter-envs": Caps(file_bytes=1_000_000, task_bytes=4_000_000),
     "baidu-frontier-research/OfficeRL-500": Caps(file_bytes=16_000_000, task_bytes=32_000_000),
 }
+# A source whose every task carries a multi-megabyte build context is not inlined at
+# any budget a single parquet row per teacher can hold. Its rows keep their own
+# reference so a driver fails the shard instead of running a broken task.
+EXTERNAL_ONLY: dict[str, str] = {
+    "WebUniverse-NSL/WebUniverse-Env (fuzzed)": (
+        "every task's build context is the web app the task edits; across 24 sampled archives the "
+        "inline-sized files alone are 0.01-1.5 MB per task plus 0.3-10 MB of over-cap assets, and 13 of "
+        "the 24 name a subpath that the archive does not contain"
+    ),
+}
 # Directories a task's own Dockerfile never copies into the image; the pool builder
 # already dropped them from its archived contexts.
 IGNORED_DIRECTORIES = ("solution", "tests", "verifier")
@@ -271,31 +281,30 @@ class FileSource:
 def context_files(entries: list[tuple[str, int]], root: str, read: Any, caps: Caps) -> Resolution:
     """Inline the entries under `root` within its budget, keeping paths relative to the root."""
     resolution = Resolution()
+    candidates = [
+        (path[len(root) :].lstrip("/"), size)
+        for path, size in entries
+        if path.startswith(root) and not is_ignored(path, root)
+    ]
+    if not candidates:
+        resolution.error = "no files under the reference"
+        return resolution
+    # Decide from the listing alone: a context that cannot fit is never partly downloaded or partly built.
+    over = [(name, size) for name, size in candidates if size > caps.file_bytes]
+    if over or sum(size for _, size in candidates) > caps.task_bytes:
+        largest = max(over, key=lambda item: item[1]) if over else max(candidates, key=lambda item: item[1])
+        reason = "over_file_cap" if over else "over_task_cap"
+        resolution.skipped = [(name, size, reason) for name, size in over or candidates][:10]
+        resolution.error = (
+            f"{len(over) or len(candidates)} of {len(candidates)} files are over the inline budget "
+            f"(largest {largest[0]}, {largest[1]} B, {reason}); {len(candidates)} files total"
+        )
+        return resolution
     total = 0
-    for path, size in entries:
-        if not path.startswith(root) or is_ignored(path, root):
-            continue
-        relative = path[len(root) :].lstrip("/")
-        if size > caps.file_bytes:
-            resolution.skipped.append((relative, size, "over_file_cap"))
-            continue
-        if total + size > caps.task_bytes:
-            resolution.skipped.append((relative, size, "over_task_cap"))
-            continue
-        raw = read(path)
-        payload = encode_payload(raw)
+    for relative, _ in candidates:
+        payload = encode_payload(read(f"{root}{relative}"))
         resolution.files[relative] = payload
         total += len(payload)
-    if not resolution.files:
-        resolution.error = "no files under the reference"
-    elif resolution.skipped:
-        # All or nothing: a context missing one of its files builds a broken task.
-        largest = max(resolution.skipped, key=lambda item: item[1])
-        resolution.error = (
-            f"{len(resolution.skipped)} of {len(resolution.skipped) + len(resolution.files)} files are over the "
-            f"inline caps (largest {largest[0]}, {largest[1]} B, {largest[2]})"
-        )
-        resolution.files = {}
     resolution.bytes_inlined = total
     return resolution
 
@@ -548,6 +557,20 @@ def apply_pool(table: pa.Table, source: FileSource) -> tuple[pa.Table, dict[str,
             continue
         if kind == "inline":
             stats["rows_already_inline"] += 1
+            resolved.append(value)
+            continue
+        if name in EXTERNAL_ONLY:
+            stats["rows_unresolved"] += 1
+            unresolved.append(
+                {
+                    "task_id": task_ids[index],
+                    "pool_task_key": keys[index],
+                    "source": name,
+                    "kind": kind,
+                    "reason": EXTERNAL_ONLY[name],
+                    "value": value[:400],
+                }
+            )
             resolved.append(value)
             continue
         if value not in cache:
@@ -840,6 +863,9 @@ def main() -> None:
     log.info("inline_env_files %s revision=%s pool=%s", args.mode, args.revision, args.pool)
     # A stalled HF fetch must fail and retry instead of blocking the whole pass.
     os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "120")
+    # The hub logs every HTTP request at INFO, which would bury this pass's own record.
+    for name in ("httpx", "httpcore", "urllib3", "huggingface_hub", "filelock"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
     fs, _ = fsspec.core.url_to_fs(PREFIX)
     api = HfApi(token=token())
