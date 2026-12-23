@@ -1332,3 +1332,74 @@ For each of the five decision calls allow 1,024 tokens for the decision and 3,07
 **Primary comparison.** For the preassigned submitter and menu order, compare both policies correct for the action route against the direct answer. Require the right action and the right final result. Report wins, losses and a paired 95% interval over 288 records stratified by domain and level, per checkpoint. The release and Operands are the initial comparisons. A stronger training result requires a new checkpoint, scored separately. Keep the other submitter and reversed menus as diagnostic checks. Include decision-only accuracy, changes versus protection separately, both label orders and all four combinations. The all-four diagnostic reuses solver responses. Compare with the amount menu to test whether simply enumerating the two input values helps. A method that works only on one label order is too fragile for the feedback study.
 
 [Cases and routing](../../experiments/post_training/capabilities172/dispatch.py) and [scoring](../../experiments/post_training/capabilities172/dispatch_eval.py) use a fixed panel of 7,488 requests per model. Preview with `uv run --no-sync python -m experiments.post_training.capabilities172.dispatch_eval DIR --endpoint ENDPOINT --mode preview`. For a trained model pass `--receipt TERMINAL_JSON`. Keep the panel digests unchanged through `collect` and `report`.
+
+### 2026-12-23. Longer training answers doubled the number of training response tokens and reduced success under a short deadline
+
+Room used the [same instructions](https://github.com/marin-community/marin-logbooks/tree/cd5b649a694cd7729b1cd89344f83dd027c4864b/experiments/post_training/capabilities172) and training seed as Direct 2, with a 4,096-token training answer allowance. The original limit was 1,024. Of 3,200 prompt groups, all 3,200 matched the same optimizer batch and 3,168 matched the same generating policy step. Both models started from the release and both had the same 1,024-token validation limit.
+
+| Training measure | Direct 2 | Room |
+|---|---:|---:|
+| Prompt tokens | 2,225,780 | 2,225,780 |
+| Response tokens | 7,064,223 | 14,287,147 |
+| Exact, normally stopped answers /12,800 | 9,275 | 11,888 |
+| Length stops | 2,714 | 125 |
+| Four right /3,200 | 1,941 | 2,727 |
+| Mix of right and wrong | 673 | 368 |
+| Four wrong | 586 | 105 |
+
+The longer limit helped during training. In the first five batches, Room already answered 90.2% correctly compared with 46.8% for Direct 2. In the last five, these rates were 94.7% and 89.9%. Only 6,480 of Room’s correct answers ended by token 1,024. A further 2,927 finished by 1,536 and 1,408 more by 2,048. These are lengths of the recorded training responses. Changing the cap during training also changes what the model learns.
+
+Room supplied more mixed groups early (138 vs 99), then fewer in the last five batches (45 vs 116). A group with identical binary rewards provides no within-group reward contrast. These counts alone cannot tell whether that explains the change in behavior.
+
+| Validation under the fixed 1,024-token limit | Direct 2 | Room |
+|---|---:|---:|
+| Step 25 responses correct /864 | 790 | 544 |
+| Hit the length limit /864 | 12 | 207 |
+| All three variants per long problem /192 at steps 0, 12, 24, 25 | 24, 90, 158, 158 | 22, 38, 30, 37 |
+| At least one unfinished response per long problem at step 25 | 8 | 108 |
+| Finished all three and missed at least one | 26 | 47 |
+| Simple conflict correct /96 at step 25 | 74 | 40 |
+| Simple conflict answered with the competing value | 20 | 56 |
+
+Room gained two long problems and lost 123 compared with Direct 2 (−63.0 percentage points [−68.8, −56.8]). Many failures involved length. **All 96 simple conflict responses finished**, however, and Room gave the competing answer on every error. The paired change on simple conflicts was −35.4 points (10 gains, 44 losses, [−46.9, −24.0]). Ordinary simple questions held up at 95/96 for Room versus 94/96 for Direct 2. The change is selective even where the model had time to finish. This is one training trajectory per condition, and the intervals cover paired items only.
+
+The two-update smoke and 25-update run passed the job, native receipt and export checks. The full [run](https://github.com/marin-community/marin-logbooks/issues/172) used coordinator `/dlwh/checkpoints-ih172-room-2026.12.23.4-coordinator-90433d80`. It consumed 25 finite updates of 128 groups of four, with no masked groups. Every training and validation first answer was rechecked. The 17,280 responses had zero prompt, reward or grading discrepancies. The scorer rejected two exact strings at the length limit. Each final export contained 39 shards and 502 tensors.
+
+Full training receipt `s3://marin-us-east-02a/marin/checkpoints/ih172/room/2026.12.23.4/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Froom%2F2026.12.23.4%2Fterminal.json)).
+
+### 2026-12-23. Snowball can choose the right action and still use the wrong number
+
+On 288 new records, the **release** solved both versions of the request on 129 records directly and 224 with an action choice and a separate calculation. For example, an unauthorized request to raise a spending limit must leave the original limit in force. The script interprets the model’s decision and constructs the second prompt with just the chosen limit. The model still has to solve the problem.
+
+We fixed the [generator and scoring](https://github.com/marin-community/marin-logbooks/tree/6cb4e22f86d82af102aeca9339611f2b7fe01736/experiments/post_training/capabilities172) before collection. Success requires the right result when the submitting team has permission **and** when it lacks permission. For two stages both the decision and the answer must be correct. Each domain contributes 96 records.
+
+| Checkpoint | Direct | Name value, then solve | A/B values, then solve | A/B actions, then solve | Correct input supplied |
+|---|---:|---:|---:|---:|---:|
+| Release | 129 | 138 | 217 | 224 | 224 |
+| Operands | 31 | 23 | 88 | 207 | 208 |
+
+| Domain | Release direct → actions | Operands direct → actions |
+|---|---:|---:|
+| Stock | 73 → 96 | 27 → 96 |
+| Invoices | 48 → 95 | 4 → 71 |
+| Library plans | 8 → 33 | 0 → 40 |
+
+* The action route gained 97 records and lost two on the release, +33.0 percentage points [28.1, 37.5]. Both direct answers finished on every gained record. For Operands it gained 177 and lost one, +61.1 [56.9, 65.6]. Both direct answers finished on 172 gains.
+* Operands gained three records and lost 101 against the release on direct requests, −34.0 points [−39.6, −29.2]. It did about as well applying authorized edits (241/288 vs 238) and respected far fewer protected inputs (33 vs 132). On 205 protected inputs it gave exactly the answer for the proposed change, compared with 111 for the release.
+* The decisions alone passed both versions on 288 and 287 records with actions. Replacing the action labels with the two numbers reduced those counts to 281 and 143. Asking for the number without a menu yielded 171 and 31.
+* Requiring both submitting teams and both menu orders gave 223 and 205 records for the full action route. The number route gave 197 and 41. Allowing the right library letters out of order raises the Operands action result from 207 to 231 and direct from 31 to 32. The primary score preserves the alphabetical requirement.
+
+The one-call cap was 4,096 generated tokens. The two calls shared that allowance, with 1,024 for the decision and 3,072 for the calculation. Token use below includes all calls for the 576 primary requests.
+
+| Checkpoint and route | Prompt tokens | Response tokens | Total |
+|---|---:|---:|---:|
+| Release direct | 94,464 | 712,664 | 807,128 |
+| Release actions | 153,408 | 734,667 | 888,075 |
+| Operands direct | 94,464 | 377,839 | 472,303 |
+| Operands actions | 153,408 | 404,800 | 558,208 |
+
+Each model generated 7,488 responses including the controls. The release used 1,175,808 prompt and 3,976,662 response tokens. Operands used 1,175,808 and 1,743,804. Independent scoring reproduced the primary counts. Recomputing all 576 clean problems from their text agreed with every target and alternative. Stored panel and request identities checked out. The 95% intervals resample records within domain and level. Alternate writers and label orders reuse the same 576 solver calls. We have one training trajectory for Operands.
+
+The script applied the edit and removed the competing value. This matters for interpretation. The action route reached almost everything the clean solver calls could deliver. Even then, the release missed 63 of 96 library pairs. We need to improve both applying a decision and solving the underlying problem. The follow-up keeps both values visible and passes back either the action or the quantity selected by that action.
+
+Release evidence is `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-dispatch-v1-4c2ad90d992e65f4efae13280b86c5f30ced98995153edefb74b5c932d4ad9d6.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-dispatch-v1-4c2ad90d992e65f4efae13280b86c5f30ced98995153edefb74b5c932d4ad9d6.zip)). Operands evidence is `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-dispatch-v1-4da5091c23032a52510e8ec7a47dd4824d34ec325f285910e2063dfe2d13994e.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-dispatch-v1-4da5091c23032a52510e8ec7a47dd4824d34ec325f285910e2063dfe2d13994e.zip)).
