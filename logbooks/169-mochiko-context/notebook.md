@@ -1335,3 +1335,18 @@ The same-cell and natural intact-window changes reached .031128/.031114 vs predi
 | Natural minus same-cell | +.000432 | +.000392 | +.000040 | [−.000625, .000720] | −.000102 |
 
 Dropping both treatments. Exposure beyond 48K changed by 2.33 percentage points of training mass without a gain from 16K. This tests specific substitutions in 12.5% of rows for 128 updates. It does not evaluate the full natural mixture under development in #162.
+
+### 2026-12-23 13:52 UTC - Attenuation with width in the frequency response
+
+**The fixed correction fails at d2048.** With the d768-selected .5 on d2048 at 512 updates, mean gain changes on 4× standard and 16× growing with early inference were +.000536 [−.000075, .001170] and +.000319 [−.000264, .000931]. Both are under the target. Code gets worse by .000019 and .000124, and so does 32K loss on both domains. No adoption.
+
+**Secondary test.** Halving strength as width doubles gave:
+
+| d2048 with .25 | Δ4K and Δ16K | Δ32K | Δfull | ΔG, books | ΔG, code | Mean ΔG | Mean G |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standard | 0 | −.000452 | −.000828 | +.001353 | +.000302 | +.000828 [.000516, .001151] | .034526 |
+| Joint, earlier inference | 0 | −.000428 | −.000714 | +.001178 | +.000249 | +.000714 [.000418, .001027] | .035004 |
+
+This smaller effect is below .001. It is useful as a separate diagnostic. Corrected 65K loss for the joint arm is .508054 vs .509082 on standard without correction. Swapped biases at .25 increased full loss by .000424 and .000398. Native totals agreed exactly on both arms. Test .25 on the action panel. Keep the separate package test sealed for a recipe decision. The derivative of full loss at zero went from −.01680 at d768 to −.01023 at d1024 to −.00520 at d2048 on the selected inference runs. The latter two widths used different doses. There is less residual error of this kind for a bigger model to fix.
+
+**Conditional residuals.** Test whether more relevant earlier predictions give better corrections. Keep the same 16K exclusion. For each target predictor normalize weights over old predictors by softmax of 16 times the cosine similarity of the final hidden states. Multiply by the inverse sum of squared normalized weights to recover an effective count. Use this weight in both observed and expected histograms and add .5 before taking the log ratio. Test .25 times the sum of global and conditional biases on d768. Compare with .125 times the sum and with .25 or .5 of the conditional bias alone. Use the global settings already reported and the native distribution as controls. Advance a setting only if ΔG vs native exceeds .001 with positive lower bound, both domains improve, no 4K/16K change, ≤.0005 cost at 32K, and at least .0005 lower full loss than .5 global. Recheck at d1024 before d2048. This is additional inference compute, outside the matched training frontier.
