@@ -35,7 +35,7 @@ def _reference(states, head, tokens, positions, targets, guard, temperature):
     actual = np.eye(head.shape[1])[tokens[1 : stop + 1]]
     global_bias = np.log((actual.sum(axis=0) + 0.5) / (past.sum(axis=0) + 0.5))
     unit = states / np.linalg.norm(states, axis=-1, keepdims=True)
-    expected = []
+    expected, entropy = [], []
     for position, label in zip(positions, targets, strict=True):
         mass = softmax(temperature * (unit[:stop] @ unit[position]))
         weights = mass / (mass @ mass)
@@ -51,9 +51,10 @@ def _reference(states, head, tokens, positions, targets, guard, temperature):
             ]
         )
         base = log_softmax(logits[position])[label]
-        corrected = log_softmax(logits[position] + biases, axis=-1)[:, label]
-        expected.append((base - corrected) / np.log(2))
-    return np.asarray(expected)
+        corrected = log_softmax(logits[position] + biases, axis=-1)
+        expected.append((base - corrected[:, label]) / np.log(2))
+        entropy.append(-np.sum(np.exp(corrected) * corrected, axis=-1) / np.log(2))
+    return np.asarray(expected), np.asarray(entropy)
 
 
 @pytest.mark.timeout(180)
@@ -61,6 +62,11 @@ def _reference(states, head, tokens, positions, targets, guard, temperature):
 def test_all_six_corrections_against_direct_fp64_softmax_for_padded_native_predictions(scorer, guard, temperature):
     tokens, positions, targets = _batch(scorer)
     logps, changes = predict(scorer, tokens, positions, targets, guard=guard, temperature=temperature)
+    arm = "primary" if guard else "blend_0125"
+    _, detailed = predict(
+        scorer, tokens, positions, targets, guard=guard, temperature=temperature, entropy_coefficient=ARMS[arm][0]
+    )
+    np.testing.assert_allclose(detailed[..., :-1], changes, atol=2e-6)
     np.testing.assert_array_equal(logps, scorer.score(tokens, positions, targets))
     # Rows starting inside the guard keep an empty bank even for later queries.
     np.testing.assert_array_equal(changes[positions[:, 0] <= guard], 0)
@@ -73,7 +79,7 @@ def test_all_six_corrections_against_direct_fp64_softmax_for_padded_native_predi
     head = np.asarray(scorer.model.output_proj, dtype=np.float64)
     for row in np.flatnonzero(positions[:, 0] > guard):
         n = np.count_nonzero(positions[row])
-        expected = _reference(
+        expected, entropy = _reference(
             np.asarray(hidden[row], dtype=np.float64),
             head,
             tokens[row],
@@ -83,19 +89,33 @@ def test_all_six_corrections_against_direct_fp64_softmax_for_padded_native_predi
             temperature,
         )
         np.testing.assert_allclose(changes[row, :n], expected, atol=2e-6)
+        np.testing.assert_allclose(detailed[row, :n, -1], entropy[:, tuple(ARMS).index(arm)], atol=2e-6)
 
 
 @pytest.mark.timeout(180)
 def test_immediate_successor_and_later_suffix_are_invisible_to_each_query(scorer):
     tokens, positions, targets = _batch(scorer)
-    base, delta = predict(scorer, tokens, positions, targets, guard=3)
+    base, delta = predict(scorer, tokens, positions, targets, guard=0, entropy_coefficient=0.125)
+    _, relabeled = predict(scorer, tokens, positions, targets + 1, guard=0, entropy_coefficient=0.125)
+    np.testing.assert_array_equal(relabeled[..., -1], delta[..., -1])
     for i in range(3):
         changed = tokens.copy()
         changed[::4, positions[0, i] + 1 :] += 7
-        alternative, effect = predict(scorer, changed, positions, targets, guard=3)
+        alternative, effect = predict(scorer, changed, positions, targets, guard=0, entropy_coefficient=0.125)
         np.testing.assert_array_equal(alternative[:, : i + 1], base[:, : i + 1])
         np.testing.assert_array_equal(effect[:, : i + 1], delta[:, : i + 1])
         np.testing.assert_array_equal(effect[2::4], delta[2::4])
+
+
+@pytest.mark.timeout(180)
+def test_empty_bank_still_reports_the_native_predictive_entropy(scorer):
+    tokens, positions, _ = _batch(scorer)
+    labels = np.tile(np.arange(scorer.model.config.vocab_size, dtype=np.int32), (len(tokens), 1))
+    positions = np.broadcast_to(positions[:, :1], labels.shape)
+    logps, effects = predict(scorer, tokens, positions, labels, guard=GUARD, entropy_coefficient=0.25)
+    expected = -np.sum(np.exp(logps) * logps, axis=-1) / np.log(2)
+    np.testing.assert_array_equal(effects[..., :-1], 0)
+    np.testing.assert_allclose(effects[:, 0, -1], expected, atol=2e-6)
 
 
 @pytest.mark.parametrize("guard", [3, GUARD])

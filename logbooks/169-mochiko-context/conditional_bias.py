@@ -9,11 +9,14 @@ the continuation. The conditional counts have total mass equal to the effective
 sample size of the cosine kernel. With --token-losses, token_bits holds native
 losses and conditional.token_delta_bits holds changes [target, arm] in ARMS
 order. Use --conditions 4k full for just the two views in conditional_ensemble.
+Add --entropy-coefficient 0.125 or 0.25 with --token-losses to record the
+entropy of one corrected predictive distribution per target for entropy_gate.
 """
 
 import argparse
 import json
 import math
+from functools import partial
 from itertools import batched
 
 import jax
@@ -24,6 +27,7 @@ from jax.sharding import get_abstract_mesh, reshard
 from rigging.filesystem.buckets import filesystem_for
 
 from .analysis import NATURAL
+from .conditional_ensemble import BLEND_ARMS
 from .conditional_report import ARMS, TEMPERATURE, add_controls
 from .continuous_cache import _scores_and_states
 from .measure import Trial, _record, grouped_trials, load_scorer, pack, parse_args, read_examples
@@ -81,7 +85,7 @@ def _biases(hidden, tokens, positions, head, count, temperature):
     return global_bias, conditional_bias
 
 
-def _changes_shard(hidden, tokens, positions, labels, head, guard, temperature=TEMPERATURE):
+def _changes_shard(hidden, tokens, positions, labels, head, guard, temperature=TEMPERATURE, *, entropy_coefficient=None):
     count = jnp.maximum(positions[:, 0] - guard, 0)
     global_bias, conditional_bias = _biases(hidden, tokens, positions, head, count, temperature)
     queries = hidden[jnp.arange(len(hidden))[:, None], positions]
@@ -97,13 +101,22 @@ def _changes_shard(hidden, tokens, positions, labels, head, guard, temperature=T
     coefficients = jnp.asarray(tuple(ARMS.values()), dtype=jnp.float32)
     changes = jax.lax.map(change, coefficients).transpose(1, 2, 0)
     active = (count[:, None] > 0) & (positions >= positions[:, :1])
-    return jnp.where(active[..., None], changes, 0.0)
+    changes = jnp.where(active[..., None], changes, 0.0)
+    if entropy_coefficient is None:
+        return changes
+    # The same frozen prompt bank and current predictor determine all vocabulary
+    # probabilities before the next token is observed. An empty bank has zero bias.
+    bias = entropy_coefficient * global_bias + entropy_coefficient * conditional_bias
+    scaled = p * jnp.exp(bias)
+    corrected = scaled / jnp.sum(scaled, axis=-1, keepdims=True)
+    entropy = jnp.sum(jax.scipy.special.entr(corrected), axis=-1, keepdims=True)
+    return jnp.concatenate((changes, entropy), axis=-1)
 
 
-@jax.jit
-def _changes(hidden, tokens, positions, labels, head, guard, temperature):
+@partial(jax.jit, static_argnames=("entropy_coefficient",))
+def _changes(hidden, tokens, positions, labels, head, guard, temperature, entropy_coefficient):
     result = jax.shard_map(
-        _changes_shard,
+        partial(_changes_shard, entropy_coefficient=entropy_coefficient),
         mesh=get_abstract_mesh(),
         in_specs=(P(BATCH_AXES),) * 4 + (P(), P(), P()),
         out_specs=P(BATCH_AXES),
@@ -119,21 +132,30 @@ def predict(
     *,
     guard: int = GUARD,
     temperature: float = TEMPERATURE,
+    entropy_coefficient: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return native log probabilities and per-target increases in loss in bits, in ARMS order."""
+    """Return native log probabilities and loss changes in bits in ARMS order.
+
+    With entropy_coefficient, the final extra column is corrected entropy in bits.
+    """
     if guard < 0:
         raise ValueError("The history guard must be nonnegative")
-    changes = np.zeros((*positions.shape, len(ARMS)), dtype=np.float64)
-    if positions[:, 0].max() <= guard:
+    if entropy_coefficient is not None and entropy_coefficient not in BLEND_ARMS:
+        raise ValueError("Choose a supported blend coefficient for entropy")
+    width = len(ARMS) + int(entropy_coefficient is not None)
+    changes = np.zeros((*positions.shape, width), dtype=np.float64)
+    if entropy_coefficient is None and positions[:, 0].max() <= guard:
         return scorer.score(tokens, positions, targets), changes
     # Keep the native projection shape. Skip whole padded query tiles in the
     # conditional calculation, which retains a vocabulary vector per query.
-    last = int(np.flatnonzero(positions.any(axis=0))[-1])
+    last = int(np.flatnonzero(positions.any(axis=0)).max(initial=0))
     n = min(positions.shape[1], 1 << last.bit_length())
     with jax.set_mesh(scorer.mesh):
         ids, indices, labels = scorer._inputs(tokens, positions, targets)
         logps, hidden = _scores_and_states(scorer.scoring_model, ids, indices, labels)
-        delta = _changes(hidden, ids, indices[:, :n], labels[:, :n], scorer.model.output_proj, guard, temperature)
+        delta = _changes(
+            hidden, ids, indices[:, :n], labels[:, :n], scorer.model.output_proj, guard, temperature, entropy_coefficient
+        )
         changes[:, :n] = np.asarray(delta, dtype=np.float64) / math.log(2)
     if not np.isfinite(changes).all():
         raise ValueError("Nonfinite conditional changes")
@@ -141,10 +163,17 @@ def predict(
 
 
 def _conditional_record(
-    trial: Trial, logps: np.ndarray, changes: np.ndarray, *, guard: int, temperature: float, token_losses: bool
+    trial: Trial,
+    logps: np.ndarray,
+    changes: np.ndarray,
+    *,
+    guard: int,
+    temperature: float,
+    token_losses: bool,
+    entropy_coefficient: float | None = None,
 ) -> dict:
     row = _record(trial, logps, None, token_losses)
-    delta = changes[: len(trial.target_ids)]
+    delta = changes[: len(trial.target_ids), : len(ARMS)]
     row["conditional"] = dict(
         guard=guard,
         smoothing=SMOOTHING,
@@ -155,11 +184,21 @@ def _conditional_record(
     )
     if token_losses:
         row["conditional"]["token_delta_bits"] = delta.tolist()
+    if entropy_coefficient is not None:
+        row["conditional"]["entropy_coefficient"] = entropy_coefficient
+        row["conditional"]["entropy_bits"] = changes[: len(trial.target_ids), len(ARMS)].tolist()
     return row
 
 
 def score(
-    scorer: NativeScorer, groups, batch_tokens: int, *, guard: int, temperature: float, token_losses: bool = False
+    scorer: NativeScorer,
+    groups,
+    batch_tokens: int,
+    *,
+    guard: int,
+    temperature: float,
+    token_losses: bool = False,
+    entropy_coefficient: float | None = None,
 ) -> list[dict]:
     """Score all six interventions from one model pass per batch."""
     results = []
@@ -168,12 +207,20 @@ def score(
         print("scoring", len(trials), width, batch_size, flush=True)
         for chunk in batched(trials, batch_size):
             inputs = pack(chunk, batch_size)
-            logps, changes = predict(scorer, *inputs, guard=guard, temperature=temperature)
+            logps, changes = predict(
+                scorer, *inputs, guard=guard, temperature=temperature, entropy_coefficient=entropy_coefficient
+            )
             if logps.shape != inputs[2].shape or not np.isfinite(logps).all() or logps.max() > 1e-4:
                 raise ValueError("Invalid native predictions")
             results.extend(
                 _conditional_record(
-                    trial, logps[i], changes[i], guard=guard, temperature=temperature, token_losses=token_losses
+                    trial,
+                    logps[i],
+                    changes[i],
+                    guard=guard,
+                    temperature=temperature,
+                    token_losses=token_losses,
+                    entropy_coefficient=entropy_coefficient,
                 )
                 for i, trial in enumerate(chunk)
             )
@@ -183,7 +230,10 @@ def score(
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_controls(parser)
+    parser.add_argument("--entropy-coefficient", type=float, choices=tuple(BLEND_ARMS))
     args = parse_args(parser=parser)
+    if args.entropy_coefficient is not None and not args.token_losses:
+        raise ValueError("--entropy-coefficient requires --token-losses")
     if args.stage == "qwen" or args.continuous_cache or args.context_scales:
         raise ValueError("Use a native checkpoint without additional logit interventions")
     sources = args.sources or ["book", "code"]
@@ -204,6 +254,7 @@ def main():
         guard=args.history_guard,
         temperature=args.similarity_scale,
         token_losses=args.token_losses,
+        entropy_coefficient=args.entropy_coefficient,
     )
     with fs.open(key, "wt") as output:
         for row in rows:

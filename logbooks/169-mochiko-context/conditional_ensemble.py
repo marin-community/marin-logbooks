@@ -27,6 +27,7 @@ from .residual_report import CAPS, GUARD
 
 RULE = Rule(0.5, 0.25, 0.9375)
 BLENDS = ("blend_0125", "primary")
+BLEND_ARMS = {ARMS[name][0]: name for name in BLENDS}
 
 
 @dataclass(frozen=True)
@@ -90,28 +91,38 @@ def _variants(base: dict[Key, Score], native, corrected):
     return variants
 
 
-def compare(scores: Path, corpus: Path, *, guard: int = GUARD, temperature: float = TEMPERATURE, per_source: int = 0):
-    """Compute paired BPB changes for the native, bias-only, ensemble-only and combined methods."""
+def _panel(scores: Path, corpus: Path, per_source: int):
     base = read_scores(scores)
     sources = sorted({row.source for row in base.values()})
     caps = {row.condition for row in base.values()} - {"full"}
     if not set(sources) <= set(NATURAL) or not {"4k"} <= caps <= set(CAPS):
         raise ValueError("Expected natural 4k/full pairs with optional 16k and 32k views")
     _check_corpus(corpus, base, sorted(caps), sources, per_source)
-    variants = _variants(base, *_token_losses(scores, base, guard, temperature))
+    return base, sources, sorted(caps)
+
+
+def _samples(base: dict[Key, Score], sources: list[str], caps: list[str], files: list[dict[Key, Score]]):
     samples = {}
     for source in sources:
         docs = sorted(uid for src, uid, cap in base if src == source and cap == "full")
         views = {}
-        for cap in sorted(caps):
+        for cap in caps:
             if any((source, uid, cap) not in base for uid in docs):
                 raise ValueError(f"Missing {cap} view for {source}")
             rows = [base[source, uid, cap] for uid in docs]
-            paired = _draws(rows, list(variants.values()), RESAMPLES, SEED)["micro"]
+            paired = _draws(rows, files, RESAMPLES, SEED)["micro"]
             views[cap], views["full"] = paired[:, ::2], paired[:, 1::2]
         samples[source] = views
     if {"book", "code"} <= set(sources):
         samples["book_code"] = {cap: (samples["book"][cap] + samples["code"][cap]) / 2 for cap in (*caps, "full")}
+    return samples
+
+
+def compare(scores: Path, corpus: Path, *, guard: int = GUARD, temperature: float = TEMPERATURE, per_source: int = 0):
+    """Compute paired BPB changes for the native, bias-only, ensemble-only and combined methods."""
+    base, sources, caps = _panel(scores, corpus, per_source)
+    variants = _variants(base, *_token_losses(scores, base, guard, temperature))
+    samples = _samples(base, sources, caps, list(variants.values()))
 
     results = []
     for source, sample in samples.items():
