@@ -327,3 +327,41 @@ status: active
   point. The four large sources need driver-side resolution, which the
   coordinator ruled out for now, so the driver holds them; OfficeRL is blocked
   only on the two rows whose seed file exceeds 32 MB.
+
+### 2026-12-23 04:00 UTC - Repairing the 15,730 held setup references
+
+- **Question.** The inlining pass held 15,730 rows because their build context did not fit
+  one row's budget. What does each held task actually need, and what is the smallest faithful
+  way to make its sandbox runnable under the 10 GB Daytona disk cap?
+- **Pins and inputs.** The pool revision v2
+  `s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/seed_tasks.filtered.v2.parquet`
+  (sha256 `ddf26a49...`, 747,523 rows) and its `env_inline_unresolved.parquet` (15,730 keys).
+  `env_repair.py` at `2af5885be` (inspect and measure), `0de71fc35` (archive/recipe resolution
+  in the build pass), `85a88bd35` (umoci transport), `9e917a505` (chroot fallback).
+- **Measurement (Iris `/benfeuer/seed-envrepair-inspect`, revision `2af5885be`).** Per-task
+  subset and unique-by-sha256 content, not rows-weighted totals:
+
+  | source | rows | per-task min/median/max | unique content |
+  |---|---:|---|---|
+  | six-gym-sqlite | 5,000 | 184 KB / 7.7 MB / 257 MB | 578.9 MB in 13 files |
+  | six-gym-pg | 4,540 | 188 KB / 6.5 MB / 141 MB | 327.8 MB in 134 files |
+  | automation-adapter | 25 | 1.6 MB / 4.6 MB / 47 MB | 111.6 MB in 115 files |
+  | ProgramGym | 1,533 | 70 KB / 63 MB / 337 MB | 14.47 GB in 4,592 files |
+  | DataWorld | 586 | 289 KB / 64 MB / 5.89 GB | 86.5 GB in 272,855 files |
+
+  The rows-weighted costs reported by the inlining pass (212 GB six-gym-sqlite, 200 GB DataWorld,
+  129 GB six-gym-pg, 74.6 GB ProgramGym) were 2.3-3.7x the unique content because one reference
+  repeats across tasks and teachers. WebUniverse is one 1-8 MB app archive per task.
+- **A correction that changes the fix.** Both six-gym recipes end in `COPY . /workspace/`, so a
+  task's database files land flat in `/workspace`, not under the `database/` or `databases/`
+  directory the reference names. A shared image that kept the source layout would have run every
+  six-gym task with an empty workspace.
+- **Decision.** One digest-pinned image per task for DataWorld, ProgramGym, automation-adapter,
+  OfficeRL and WebUniverse, and one image per database directory for six-gym (13 sqlite, 15
+  postgres). Each image adds one deterministic layer to a pinned base: the task's own files at the
+  destinations its recipe copies to, the declared CPU/memory/disk unchanged, and `ENVIRONMENT_FILES`
+  emptied. Sources that share a whole toolchain or apt layer build it once per distinct recipe
+  variant (ProgramGym's five Go/rust toolchains, WebUniverse's node recipe variants).
+- **Limitation.** The image repository is `cr.hf.co/open-athena/seedtasks-envs`. A fine-grained
+  read-only token is the one mounted for this lane, so the push is blocked on a write-capable
+  token or another pullable registry; that request went to the coordinator.
