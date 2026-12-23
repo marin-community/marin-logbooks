@@ -686,3 +686,23 @@ At d1024 4× growing 128, G=.030067 (forecast .03022). Versus fixed 4×, the ori
 At d2048, the *256-update* 16K 4× pilot at 65K with frozen α=.20 improves book/code G by .00881/.03316 and MRCR by .09129 [.05698, .13153] over inference without scaling. Short BPB unchanged. The code gain beyond 16K reaches .01210, while the book result is −.00096. Random lookup gain decreases .13207 despite 46/48 greedy matches. The main pre-65K comparison uses the 2048-update parent.
 
 Predict the d768 tail-loss pilot at 128 from 8/32/64 with the inverse root. Book .01695, code .04278, mean .02987, MRCR .62394. The matched 4× growing control is .03045. Keep the first 128 and 384 checkpoints as the independent-shuffle comparisons at d768.
+
+### 2026-12-23 09:35 UTC - Score the complete 16K forecast grid
+
+At d1536 16× the final natural estimate is .022669 (forecast .022308). Book, code, agent and MRCR gain are .009464, .040236, .018306 and .401816. The final MRCR forecast missed by .001504 BPB. The full [scoring procedure](https://github.com/marin-community/marin-logbooks/commit/206dee9ebeca644c6dbdb2a2e039a1c3d8d525bf) uses d512–d1024 to learn the natural curve, then tests at d1536 and d2048, each with two mixtures. The MAE summary below is retrospective. The individual checks and dates above identify which forecasts were made before the measurements. The eight forecasts share four runs.
+
+| Natural BPB forecast | MAE at 128 and 256 | MAE at 256 |
+| --- | ---: | ---: |
+| Extrapolate the recovery curve from the 4K parent | .013704 | .011531 |
+| Copy d1024 at the same update | .001473 | .001483 |
+| Hold the target's update 32 | .004189 | .004720 |
+| Calibrate recovery at 32 | .000498 | .000499 |
+| Calibrate benefit and distractor cost separately at 32 | .000437 | .000496 |
+| Hold update 128 | — | .001062 |
+| Fit a + b / √u at updates 8, 32, 128 | — | .000313 |
+
+Use the calibrated recovery after 32 updates. Its mean absolute error falls by .003692 [.002439, .004813] versus holding 32 and by .000976 [−.000470, .002519] versus carrying d1024. Once update 128 is available, the direct inverse-root fit beats holding 128 by .000748 [.000489, .000866]. Its edge over the 32-update calibrated prediction is uncertain. Resample whole exchange blocks per domain and refit in each draw. The intervals describe these examples and training runs. Blind transfer across widths failed. A little training on the new width is valuable.
+
+At d1024 65K update 128 the 16× standard arm reached .030087 vs forecast .02960. The .10 inference-only setting on 4× raised full loss by .001594 [.000255, .002913]. This reverses the d768 improvement. Check the two remaining widths as planned, and avoid prescribing one inference-only multiplier. For update 1024, using the four 8–128 measurements with the inverse root predicts G=.03084, .03091, .03113, .03101 for 4×, 4× growing, 16×, 16× growing. Log fits give .03477, .03316, .03496, .03319. Use the complete factorial to check treatment effects separately from absolute predictions.
+
+To test the fits over a complete scheduled phase, finish d512 at 4× from its 256-step pilot. Use training snapshot train13, the same saves at 8/32/128 with `--continue-after 256 --updates 1153 --at-update 512 --at-update 1024`. Compare the direct forecast with holding 256 before scoring the later saves. Use the resulting parent for paired 184-update 65K pilots at 4×, standard and growing, with saves at 8/32/64/128 and the same data order.
