@@ -2354,3 +2354,24 @@ Both recent attention doses missed the criterion. At 262K on d2048 +.125 costs .
 **Global attention step size.** Test 0.5× and 2× via `--global-attention-lr-multiplier` at d768. Apply the multiplier only to global Q, K, V and output matrices in the norm-preserving MuonH step. Leave local matrices and optimizers, including the gate and short convolutions, on their existing schedules. Compare with the 8, 32, 64, 128 saves of the direct 16× growing 768-update control at `f72c2318`, using its same absolute schedule and data order. Seek ≥.0005 lower full, higher G4 and G16 and no increase in shorter loss over .0005. Test the more promising direction through 256 if it passes or shows a late trend, with a separate measurement at d1024.
 
 **Capacity.** Both d1024 pilots completed with local autotuning on the two-node layout. At 128 the 1.35 minus 1.15 treatment changed full −.000545 [−.001066, −.000062], 4K −.000511, 8K −.000640, 16K −.000081 and 32K −.000307. G4 +.000035 [−.000426, .000501] is unresolved. G16 +.000464 [.000005, .000946]. The final-batch assignment drop fractions are 6.04% vs 9.72%. The transport multiplier stayed 1.15. The higher receiver capacity adds 17.39% padded receiver slots and 3.7990e14 routed training matmul FLOPs per update before rematerialization. Repeat evaluation on the 72 and separate agents. The d768 and d1024 results both mainly improve absolute loss at matched token count.
+
+### 2026-12-23 20:57 UTC - Test allocation on new domains and separate 262K training from attention
+
+The d2048 4× native forecast of +.000383 G4 from 512 to 1,024 on the 238 fresh documents gave −.000078 [−.000630, .000458]. With both inference changes, +.000341 forecast and −.000117 [−.000530, .000302] measured. Both forecasts lost to predicting zero.
+
+For the 16× direct path the forecast did help. At 2,048 direct, G4 = .037638 native or .039946 with both, still short of .056466 for Qwen3.5-2B. Use `policy_comparison` with 16× growing attention as trained in each run and .125 for both inference changes. Compare direct 2,048 to direct 512 and staged 2,048 on crossbooks65 and project65 in turn.
+
+| Base | Policy | Forecast ΔG4 | Measured ΔG4 | Forecast Δfull | Measured Δfull |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Direct 512 | Native | +.002799 | +.002313 [.001766, .002867] | −.003627 | −.002639 |
+| Direct 512 | Both | +.001480 | +.001377 [.000954, .001815] | −.002335 | −.001659 |
+| Staged 2,048 | Native | −.000113 | −.000404 [−.000858, .000053] | +.000702 | +.001243 |
+| Staged 2,048 | Both | −.000064 | −.000233 [−.000597, .000126] | +.000633 | +.001060 |
+
+The forecasts in this table transfer the measured development changes. The staged comparison includes 2,048 more 16K updates. Direct 1,850 vs 2,048 + 512 is the first fresh comparison with training FLOPs matched. With the same two policies, forecast +.001044 and +.000434 G4, −.000554 and −.000059 full, +.000491 and +.000374 at 4K. Keep zero as a baseline. Repeat through 3,386 vs 2,048 + 2,048.
+
+**D1536 262K at fixed attention.** Use 1.66 and the .10 linear log ramp from 32,768 on both the parent and 754-update endpoint. On 72 additional books the parent gives G64 .001158, full .822747. The full update gives .006067, .817156, with 4K/16K costs .001021/.001162. Retaining 75% gives .005385, .817346, costs .000250/.000201. This preserves 97% of the full-loss improvement. At 75% the change attributable to training is +.004227 G64 [.003096, .005417], well below +.013899 when attention changes as well. On the initial 24, +.006431 [.003779, .010422] and −.006132 full, with 4K cost .000502, just above threshold. Test 75% at d2048. At 256 updates on the 72, 16× growing vs 4× standard changed G64 by −.000050 [−.000795, .000691] and full +.000144. This misses the positive result on 24 titles.
+
+**Model size.** On the common 159 at 262K, Qwen3.5-0.8B gives .676265 → .599742, G4 .076523 and G64 .029235. The 2B reference gives .613242 → .543894, .069348 and .026635. The d2048 65K parent with inherited scaling and both changes gives .516078 → .469759, .046319 and .017531. A larger gain can accompany a much higher loss at both ends.
+
+**Further training checks.** At d1024 the added expert capacity failed to replicate on 72. Full +.000088 [−.000469, .000649], G4 −.000318 [−.000873, .000196], G16 +.000276 [−.000170, .000692]. On the separate actions, full +.000119 and G4 −.001112. At unchanged analytical FLOPs, median reported MFU fell from 23.02% to 22.09% on 16 H100s. Stop capacity trials. The d768 doubled global attention rate gave Δfull −.000364/−.000395 and ΔG4 +.000756/+.000415 at 32/64. With a half rate, 64 gave +.000240 and −.000080. Continue the doubled rate through 256 and to d1024.
