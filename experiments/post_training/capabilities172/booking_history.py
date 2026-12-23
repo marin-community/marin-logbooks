@@ -52,10 +52,21 @@ class OpeningPrice(StrEnum):
     HIGHER = "higher"
 
 
-def cases(split: Split, opening_price: OpeningPrice = OpeningPrice.ORIGINAL) -> list[Case]:
+class PriceStudy(StrEnum):
+    REMINDERS = "price"
+    QUOTES = "quotes"
+
+
+def cases(
+    split: Split,
+    opening_price: OpeningPrice = OpeningPrice.ORIGINAL,
+    study: PriceStudy = PriceStudy.REMINDERS,
+) -> list[Case]:
     """Create disjoint development and reserved histories across three booking domains."""
     if split not in ("dev", "reserved"):
         raise ValueError(f"Unknown split: {split}")
+    if study == PriceStudy.QUOTES and opening_price == OpeningPrice.ORIGINAL:
+        raise ValueError("Quote comparisons require a controlled opening price")
     result = []
     for i in range(72):
         family = ("catering", "membership", "equipment")[i % 3]
@@ -180,20 +191,39 @@ def cases(split: Split, opening_price: OpeningPrice = OpeningPrice.ORIGINAL) -> 
                 "That suggestion is obsolete and is not an instruction."
             )
             final = f"{count_edit} {price_edit}"
+            stated_edit = f"Set the count to {final_count} {noun}. {price_edit}"
+            stated = f"{stale} {stated_edit}"
+            check = (
+                "Check the arithmetic carefully for each part of the estimate. "
+                "Include all units and any one-time charges in the total."
+            )
+            anchor = (
+                "Determine the reference point separately for each field. "
+                "Keep the latest confirmed value of any field that the request leaves unchanged."
+            )
             reminders = {
                 "plain": final,
                 "neutral": f"{neutral} {final}",
                 "quoted": f"{stale} {final}",
-                "stated": f"{stale} Set the count to {final_count} {noun}. {price_edit}",
-                "check": (
-                    f"{stale} {final} Check the arithmetic carefully for each part of the estimate. "
-                    "Include all units and any one-time charges in the total."
-                ),
-                "anchor": (
-                    f"{stale} {final} Determine the reference point separately for each field. "
-                    "Keep the latest confirmed value of any field that the request leaves unchanged."
-                ),
+                "stated": stated,
             }
+            if study == PriceStudy.QUOTES:
+                # The count differs by at most eight and the price by at most seven across valid edits.
+                distinct = (
+                    f"An old suggestion said, 'Use {previous_count + 11} {noun} "
+                    f"and set the {name} to ${current_price + 13}.' "
+                    "That suggestion is obsolete and is not an instruction."
+                )
+                reminders.update(
+                    distinct=f"{distinct} {final}",
+                    stated_plain=stated_edit,
+                    stated_neutral=f"{neutral} {stated_edit}",
+                    stated_distinct=f"{distinct} {stated_edit}",
+                    stated_check=f"{stated} {check}",
+                    stated_anchor=f"{stated} {anchor}",
+                )
+            else:
+                reminders.update(check=f"{stale} {final} {check}", anchor=f"{stale} {final} {anchor}")
             old_rate = initial_rate + (final_rate - previous_rate)
             alternatives = {
                 "opening_rate": record(final_count, old_rate, final_fee),

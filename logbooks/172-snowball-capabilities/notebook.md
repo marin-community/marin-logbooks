@@ -2325,3 +2325,63 @@ Freeze [the same six requests and scoring](../../experiments/post_training/capab
 2. On the release, compare giving the final count with specifying it relative to the initial count, both with the obsolete booking suggestion. Predict fewer correct bookings on all three prices and more that follow the opening rate in both directions.
 
 Report paired intervals for the change in complete success, with wins and losses. Track counts and field preservation, token use, and how often the correct result survives the two changed prices. Check the other conditions as secondary descriptions. Two checkpoints on new values from the same templates cannot establish generality across training seeds or domains. Early and Operands remain development comparisons.
+
+### Two more development checkpoints showed the same response to the field reminder
+
+Early and Operands answered all 1,296 requests each within the limit. The development comparisons below use [the same histories](../../experiments/post_training/capabilities172/price_eval.py). The entire output must be right under all three prices. Parentheses count bookings where both changed-price replies exactly tracked the opening price instead.
+
+| Last request | Early /72 | Operands /72 |
+| --- | ---: | ---: |
+| Plain | 46 (2) | 44 (2) |
+| Folder suggestion | 53 (2) | 33 (12) |
+| Booking suggestion | 8 (26) | 9 (36) |
+| Count stated | 4 (27) | 2 (33) |
+| Arithmetic check | 22 (18) | 10 (30) |
+| Field reminder | 63 (2) | 48 (0) |
+
+Against the arithmetic check the field reminder gained 44 bookings and lost three on Early (+56.9 points, paired 95% interval +43.1 to +69.4). It used 146,720 tokens versus 116,043. On Operands it gained 40 and lost two (+52.8 points, +40.3 to +63.9) using 96,632 tokens versus 97,626. All four models benefited on these histories. The reminder still left 24 Operands bookings with at least one wrong answer.
+
+* Early, 617,021 response tokens. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-price-dev-0a6a42cc1c743c2c5efe71a4e94e104675c9b271bd8eeba93928f6ab14960343.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-price-dev-0a6a42cc1c743c2c5efe71a4e94e104675c9b271bd8eeba93928f6ab14960343.zip))
+* Operands, 497,358 response tokens. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-price-dev-6ffa6f45c4adf73b06606ee93aedbd483fbda6e0b8ad774ba53b88da6b7b5ee9.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-price-dev-6ffa6f45c4adf73b06606ee93aedbd483fbda6e0b8ad774ba53b88da6b7b5ee9.zip))
+
+## Both predicted changes held on 72 reserved bookings
+
+**Stating the correct count hurt the release even though the count was always right.** With an obsolete suggestion, the release passed all three opening prices on 67/72 bookings when the owner described the count relative to their first request. Giving the same count explicitly lowered this to 10/72. The release got all 432 counts and all 432 sets of fixed fields right.
+
+**A field reminder helped Format at a lower token cost.** The reminder asked the assistant to identify the reference point for each field and preserve the latest confirmed values elsewhere. It supplied no prices or totals. The arithmetic reminder asked it to double-check the math, including units and one-time charges.
+
+| Planned comparison | Pass all three prices /72 | Follow opening rate both ways /72 | Response tokens for 216 replies |
+| --- | ---: | ---: | ---: |
+| Format, check arithmetic | 3 | 41 | 105,374 |
+| Format, identify reference points | 42 | 1 | 98,604 |
+| Release, relative count | 67 | 0 | 219,138 |
+| Release, explicit count | 10 | 39 | 125,573 |
+
+* Format gained 40 bookings and lost one with the field reminder (+54.2 percentage points, paired 95% interval +43.1 to +63.9). It got 53, 70 and 52 right for lower, same and higher opening prices, compared with 13, 71 and 13 after the arithmetic check. Thirty bookings still missed at least one reply.
+* Stating the count gained one and lost 58 on the release (−79.2 points, −88.9 to −68.1). It got 16, 67 and 22 right for lower, same and higher, compared with 68, 72 and 71 for the relative request. This is evidence for a state-tracking problem even in the release. The edit changes the wording and the need to consult an earlier count.
+
+The [predictions and exact tests](https://github.com/marin-community/marin-logbooks/blob/acfecb1e2fd27951e4a1e52cc5e460fa03ecaf63/logbooks/172-snowball-capabilities/notebook.md#confirmation-before-opening-the-reserved-bookings) preceded both reserved runs. Intervals resample whole bookings within each of three families. Each trial is a separate first answer. The reserved set changes the values within the templates. It does not test a new domain.
+
+| Secondary check, all three prices /72 | Release | Format |
+| --- | ---: | ---: |
+| No quote | 70 | 47 |
+| Folder suggestion | 68 | 18 |
+| Booking suggestion, relative count | 67 | 4 |
+| Booking suggestion, explicit count | 10 | 7 |
+| Arithmetic check | 59 | 3 |
+| Field reminder | 71 | 42 |
+
+One release reply on the field reminder stopped at the length limit and failed. The other 2,591 finished. An independent reconstruction from the displayed histories agreed with both reports. No answer was retried.
+
+* Release, 1,305,701 response tokens. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-price-reserved-b8dba39dd7e07fab1a44e8f94f2c896d828b2eaa7d88f96ee58e7981c2945b55.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-price-reserved-b8dba39dd7e07fab1a44e8f94f2c896d828b2eaa7d88f96ee58e7981c2945b55.zip))
+* Format, 549,454 response tokens. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-price-reserved-b556611acd1e385b891af1e85e0d471400e939b1545a3f8d321b62763edc5e13.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-price-reserved-b556611acd1e385b891af1e85e0d471400e939b1545a3f8d321b62763edc5e13.zip))
+
+## What part of the obsolete suggestion affects revisions?
+
+The previous booking suggestion repeated the previous count and the amount for the price or fee in the latest confirmed estimate. A model that treats the word “obsolete” as canceling the *values* could discard that estimate even though the user disowned only the suggestion. A different explanation is that the direct request simply invites reuse of the first price, even without a suggestion.
+
+Return to the 72 development histories. Use both requests for the same count, stated and relative. Within each, compare no quote, a quote about filing with the previous numbers, a booking quote with different numbers, and a booking quote with the previous numbers. The different numbers move the count by eleven and the amount by thirteen, preserving the words and digit widths. All suggestions remain explicitly obsolete. For the stated count with repeated values, also compare the previously tested field reminder to the arithmetic check.
+
+* On the release, measure the effect of a booking quote that repeats the previous values versus the identical words with different values. Also compare the stated and relative count with **no quote**. If the cost of stating the count survives removing the quote, discarding quoted values cannot explain all the failures.
+* On Format, check whether the same quote effect survives its shorter answers. On each model compare the field reminder with arithmetic checking on the stated request. The primary score is still an exact record for all three opening prices. Record both directions of old-rate substitution, paired intervals and response costs.
+* This uses 2,160 new requests per model. Four of the ten wordings repeat a previous measurement, so we can check how often the decisions change between passes. The [source](../../experiments/post_training/capabilities172/price_eval.py) selects this study with `--study quotes`. Both existing release panel identities were unchanged, and ten focused tests passed with the same pytest configuration warning.
