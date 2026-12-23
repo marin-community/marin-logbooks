@@ -735,6 +735,8 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
         "setup files never renames a task or a shard.\n"
     )
     text = text.replace("\n## Eval rule\n", section + "\n## Eval rule\n")
+    if "## Setup files" not in text or "seed_tasks.filtered.v2.parquet" not in text:
+        raise ValueError("The README did not have the anchors this pass rewrites")
     local = workdir / "README.md"
     local.write_text(text, encoding="utf-8")
     put_file(fs, local, README)
