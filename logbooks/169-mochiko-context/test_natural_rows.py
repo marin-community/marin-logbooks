@@ -18,7 +18,7 @@ VOCAB_SIZE = 128_256
 
 def _cache(root, shards: list[list[np.ndarray]]) -> TreeCache:
     """Write tiny local shards and construct their aggregate ledger without a distributed consolidation job."""
-    exemplar = {"input_ids": np.empty(0, dtype=np.int32)}
+    exemplar = {"input_ids": np.empty(0, dtype=shards[0][0].dtype)}
     rows, fields = {}, {}
     for i, documents in enumerate(shards):
         shard = f"part-{i:05d}"
@@ -41,7 +41,10 @@ def _cache(root, shards: list[list[np.ndarray]]) -> TreeCache:
 @pytest.mark.asyncio
 async def test_crops_preserve_content_alternate_sources_and_reproduce_the_manifest(tmp_path):
     ramp = np.arange(SEQUENCE + 512, dtype=np.int32) % 1000
-    left, right = [_cache(tmp_path / str(arm), [[ramp + arm * 10_000 + i * 1000] for i in range(5)]) for arm in (0, 1)]
+    left, right = [
+        _cache(tmp_path / str(arm), [[ramp.astype(dtype) + arm * 10_000 + i * 1000] for i in range(5)])
+        for arm, dtype in enumerate([np.int32, np.int64])
+    ]
 
     async def sample(seed):
         return await natural_rows(left, right, Anchors(), rows=8, seed=seed, eos_id=EOS, vocab_size=VOCAB_SIZE)

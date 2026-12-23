@@ -63,8 +63,8 @@ async def _candidates(
         first = int(offsets[eligible[0]])
         size = int(offsets[eligible[-1] + 1]) - first
         (tokens,) = await cache.get_flat_field_batch(FIELD, [first], size)
-        if tokens.shape != (size,) or tokens.dtype != np.int32:
-            raise ValueError(f"Invalid {FIELD} array at {cache.cache_dir}, expected {size} int32 tokens")
+        if tokens.shape != (size,) or not np.issubdtype(tokens.dtype, np.integer):
+            raise ValueError(f"Invalid {FIELD} array at {cache.cache_dir}, expected {size} integer tokens")
         counts["tokens_read"] += size
         for index in eligible:
             yield shard, start + int(index), tokens[offsets[index] - first : offsets[index + 1] - first]
@@ -98,6 +98,8 @@ async def natural_rows(
             if np.any(document[:-1] == eos_id):
                 counts["internal_eos"] += 1
                 continue
+            # Both published sources store int64. Narrow only after validating every token.
+            document = document.astype(np.int32, copy=False)
             record = hashlib.sha256(document).digest()
             if record in records:
                 counts["duplicate_record"] += 1
@@ -177,7 +179,7 @@ def main():
     anchors = panel_anchors(tokenizer, args.corpus)
     if not anchors.spans:
         raise ValueError("No screening anchors in the supplied panels")
-    exemplar = {FIELD: np.empty(0, dtype=np.int32)}
+    exemplar = {FIELD: np.empty(0, dtype=np.int64)}
     tokens, manifest = asyncio.run(
         natural_rows(
             TreeCache.load(LONGMINO, exemplar),
