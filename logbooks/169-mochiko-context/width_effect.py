@@ -25,7 +25,6 @@ in the launch records. Report a shortened d2048 parent as a separate schedule.
 
 import argparse
 import json
-import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -33,11 +32,9 @@ import numpy as np
 
 from .analysis import Estimate, _estimate, matched_draws
 from .forecast import ACTIVE
-from .horizon import _chain, _curves
+from .horizon import SCHEDULE, _chain, _curves
 
 type Pair = tuple[Path, Path]
-SCHEDULE = re.compile(r"-p\d+|-lr\d+(?:p\d+)?")
-HARDWARE = re.compile(r"-n\d+cp\d+|-gb200")
 
 
 @dataclass(frozen=True)
@@ -65,15 +62,7 @@ def _widths(pairs: list[Pair], update: int) -> list[str]:
             raise ValueError("Need two distinct 65K pilots per width")
         if SCHEDULE.findall(ref.recipe[1]) != SCHEDULE.findall(cand.recipe[1]):
             raise ValueError("Match parent duration and learning rate within each pair")
-        # Hardware changes with width. The shorter d2048 handoff can also
-        # have a common LR adjustment relative to the stock donors.
-        recipes = []
-        for arm in arms:
-            weight, variant = arm.recipe
-            if arm.size == "d2048":
-                variant = SCHEDULE.sub("", variant)
-            recipes.append((weight, HARDWARE.sub("", variant), arm.attention))
-        contrasts.add(tuple(recipes))
+        contrasts.add(tuple(arm.transfer_recipe() for arm in arms))
         widths.append(ref.size)
     if len(contrasts) != 1:
         raise ValueError("Recipe or inference settings changed across widths")

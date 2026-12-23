@@ -176,3 +176,35 @@ def test_pilot_handoff_measures_updates_from_the_actual_parent(panel, run, paren
     other = _scores(panel, run.replace(f"p{parent}", "p512"), 32)
     with pytest.raises(ValueError, match="outside the training segment"):
         fit({"trial": [prefix[0], other]}, panel, [8, 32], 128)
+
+
+def test_transfer_learns_changes_at_the_same_two_doses_and_verifies_both_lineages(panel):
+    donor_run = "cg169-d512-65k-x16-128-growing-aabb1234"
+    donor_more = "cg169-d512-65k-x16-184-growing-from128-aabb1235"
+    ref = "cg169-d512-65k-x1-184-aabb1236"
+    paths = {"base": [_scores(panel, BASE, t) for t in UPDATES], "candidate": [_scores(panel, GROW, t) for t in UPDATES]}
+    starts = {"base": _scores(panel, ref, 128), "candidate": _scores(panel, donor_run, 128)}
+    ends = {"base": _scores(panel, ref, 184), "candidate": _scores(panel, donor_more, 184, bonus=0.006)}
+    kwargs = dict(donors=starts, donor_ends=ends, parents={donor_more: donor_run})
+    forecasts = fit(paths, panel, UPDATES, 184, **kwargs)
+    # Donor effect .030 -> .036. The target effect starts at .020.
+    delta = _gain(forecasts, "candidate", "base", model="increment-d512-u128")
+    assert (delta.forecast.low, delta.forecast.high) == pytest.approx((0.026, 0.026))
+    assert _gain(forecasts, "candidate", "base", model="blend-d512-u128").forecast.value == pytest.approx(0.023)
+    checked = fit(
+        paths,
+        panel,
+        UPDATES,
+        184,
+        donors=starts,
+        donor_ends=ends,
+        verification={"base": _scores(panel, BASE_MORE, 184), "candidate": _scores(panel, GROW_MORE, 184, bonus=0.006)},
+        parents={donor_more: donor_run, BASE_MORE: BASE, GROW_MORE: GROW},
+    )
+    result = _gain(checked, "candidate", "base", model="increment-d512-u128")
+    assert result.forecast == delta.forecast
+    assert result.error.value == pytest.approx(0.0, abs=1e-12)
+    with pytest.raises(ValueError, match="Unverified continuation"):
+        fit(paths, panel, UPDATES, 184, donors=starts, donor_ends=ends)
+    with pytest.raises(ValueError, match="Expected update"):
+        fit(paths, panel, UPDATES, 256, **kwargs)

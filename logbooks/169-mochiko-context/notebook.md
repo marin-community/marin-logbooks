@@ -914,3 +914,15 @@ Using the full 4× 16K pilot as a common parent, the 184-step 65K reference yiel
 At 184 the gain difference has 95% interval [.001387, .005633]. The point estimate improves by **10.3%**. Upper bounds for 4K and 16K loss changes are −.000276 and +.000403. The earlier ramp fixed the intermediate-window regression in this setting at essentially the same full loss. This is a full-length pilot at the smallest width on the published Harrier sample.
 
 The [launch manifest](launches.md) now records 543 scripted attempts and 25 source snapshots. CPU input checks are listed separately. Status reflects the interval indicated there.
+
+### 2026-12-23 10:53 UTC - Forecast increments using a smaller rung
+
+The 65K dose curve differs across recipes. Test an empirical alternative with no fitted parameters. Starting from the day’s original 8/32/64/128 design, transfer the **change** in each loss between 128 and t from the matching d1024 trajectory to a larger model. In BPB this is
+
+`L(d,t) = L(d,128) + L(1024,t) − L(1024,128)`.
+
+Use it for short and long loss. Take differences for context gain and the 16× growing vs 4× effect. Also test a 50/50 average with the direct inverse-root prediction. Keep the original inverse root as the primary budget rule and hold/log as controls. Compare on d1536 and d2048 at 65K after 256 and 512 updates where available. The 512-update effect is the longer-horizon test. A usable model must predict full loss and short loss too. The donor change has no adjustment for d2048’s early handoff or faster learning rate. Tests on that handoff concern the actual pilot.
+
+Reproduce with `horizon`, specifying the donor 128 and endpoint files as `--donor NAME PATH --donor-end NAME PATH` for each arm, and the exact `--resume CHILD_ID PARENT_ID` pairs from the launch records. No donor endpoint from the target width is used. The change of handoff is allowed only across widths. Retain matched schedules within the target contrast.
+
+**Replication.** For d1024 repeat 4× and 16× growing with `--data-seed 169 --updates 1024` through one continuous run per arm using 8/32/64/128/256/512 saves. At equal horizons, test transferring the same-recipe changes from the original shuffle. Check the final effect against the original +.002099 gain and −.002315 full BPB, and the earlier inference setting against +.002145 and −.002361. Test long actions at the early setting. Two orders from one initialization test repeatability, leaving parent-seed uncertainty.

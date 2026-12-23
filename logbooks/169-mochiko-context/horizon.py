@@ -7,6 +7,10 @@ Supply only the observed prefixes in --series. Add --verify NAME PATH per arm
 after freezing predictions. Contrasts subtract the first arm. Optional --donor
 files transfer the contrast at a smaller width and a user-selected dose, e.g.
 128 steps at d512 for roughly equal tokens per parameter at d768 step 384.
+With --donor-end, supply the smaller arm at the last calibration update and
+the target update. Transfer that increment to the target width, estimating
+both absolute gains and treatment effects. Donors and targets can differ in
+hardware. For d2048, report differences in handoff and rate separately.
 Errors are forecast minus actual. Intervals resample documents, holding the
 training trajectories fixed.
 """
@@ -26,6 +30,8 @@ from .dose import extrapolate
 from .forecast import ACTIVE
 from .native import stage_model_and_checkpoint
 
+SCHEDULE = re.compile(r"-p\d+|-lr\d+(?:p\d+)?")
+HARDWARE = re.compile(r"-n\d+cp\d+|-gb200")
 PILOT = re.compile(r"cg169-(d\d+)-(16k|65k)-(x[\d.]+)-(\d+)(.*?)(?:-from(\d+))?-[0-9a-f]{8}")
 
 
@@ -40,6 +46,13 @@ class Checkpoint:
     update: int
     end: int
     resumed_at: int
+
+    def transfer_recipe(self) -> tuple:
+        """Group like-for-like interventions across hardware and the shorter d2048 handoff."""
+        weight, variant = self.recipe
+        if self.size == "d2048" and self.stage == "ctx65k":
+            variant = SCHEDULE.sub("", variant)
+        return (weight, HARDWARE.sub("", variant), self.attention)
 
 
 @dataclass(frozen=True)
@@ -144,15 +157,18 @@ def fit(
     verification: dict[str, Path] | None = None,
     parents: dict[str, str] | None = None,
     donors: dict[str, Path] | None = None,
+    donor_ends: dict[str, Path] | None = None,
     sources: Sequence[str] | None = None,
 ) -> list[Prediction]:
     """Fit each trajectory and its paired difference from the first trajectory."""
     if not series or any(len(paths) != len(updates) for paths in series.values()):
         raise ValueError("Provide one calibration path per update for every series")
-    for extra in (verification, donors):
+    for extra in (verification, donors, donor_ends):
         if extra and extra.keys() != series.keys():
             raise ValueError("Verification or donor paths must cover exactly the same series")
-    if donors and len(series) < 2:
+    if donor_ends and not donors:
+        raise ValueError("Supply a donor start for every donor endpoint")
+    if donors and not donor_ends and len(series) < 2:
         raise ValueError("Transfer a paired effect with at least two series")
 
     files = []
@@ -166,16 +182,26 @@ def fit(
         files.extend(group)
         if donors:
             donor = _checkpoint(donors[name])
-            if donor.stage != arm.stage or donor.recipe != arm.recipe or donor.attention != arm.attention:
+            matching = (
+                donor.transfer_recipe() == arm.transfer_recipe()
+                if donor_ends
+                else (donor.recipe, donor.attention) == (arm.recipe, arm.attention)
+            )
+            if donor.stage != arm.stage or not matching:
                 raise ValueError(f"Donor settings or recipe differ for {name}")
             if ACTIVE[donor.size] >= ACTIVE[arm.size] or donor.resumed_at:
                 raise ValueError("Donors must come from original pilots at a smaller width")
             transfers.add((donor.size, donor.update))
             files.append(donors[name])
+            if donor_ends:
+                _chain([donors[name], donor_ends[name]], [updates[-1], target], parents or {})
+                files.append(donor_ends[name])
 
     size, stage = arms[0].size, arms[0].stage
     if any((arm.size, arm.stage) != (size, stage) for arm in arms) or len(transfers) > 1:
         raise ValueError("Compare one width and phase, with a common donor width and dose")
+    if donor_ends and len({tuple(SCHEDULE.findall(arm.recipe[1])) for arm in arms}) > 1:
+        raise ValueError("Transfer requires the same rate and handoff within each comparison")
     if sources is None:
         sources = (*NATURAL, "mrcr") if stage == "ctx16k" else ("book", "code", "mrcr")
     samples = matched_draws(files, corpus, sources)
@@ -187,7 +213,12 @@ def fit(
         for name, reference, metric, data in _curves(draws, list(series)):
             calibration = data[:, : len(updates)]
             fits = extrapolate(updates, target, calibration)
-            if transfers and reference is not None:
+            if transfers and donor_ends:
+                width, step = next(iter(transfers))
+                estimate = calibration[:, -1] + (data[:, -1] - data[:, -2])
+                fits[f"increment-{width}-u{step}"] = estimate
+                fits[f"blend-{width}-u{step}"] = (estimate + fits["power-0.5"]) / 2
+            elif transfers and reference is not None:
                 width, step = next(iter(transfers))
                 fits[f"carry-effect-{width}-u{step}"] = data[:, -1]
             latest = fits["last"]
@@ -230,10 +261,11 @@ def main():
     parser.add_argument("--series", action="append", nargs="+", required=True, metavar=("NAME", "PATH"))
     parser.add_argument("--verify", action="append", nargs=2, default=[], metavar=("NAME", "PATH"))
     parser.add_argument("--donor", action="append", nargs=2, default=[], metavar=("NAME", "PATH"))
+    parser.add_argument("--donor-end", action="append", nargs=2, default=[], metavar=("NAME", "PATH"))
     parser.add_argument("--resume", action="append", nargs=2, default=[], metavar=("CHILD_ID", "PARENT_ID"))
     parser.add_argument("--sources", nargs="+", choices=SOURCES)
     args = parser.parse_args()
-    for entries in (args.series, args.verify, args.donor, args.resume):
+    for entries in (args.series, args.verify, args.donor, args.donor_end, args.resume):
         if len({key for key, *_ in entries}) != len(entries):
             parser.error("Duplicate series name or continuation ID")
     for row in fit(
@@ -244,6 +276,7 @@ def main():
         verification={key: Path(path) for key, path in args.verify},
         parents=dict(args.resume),
         donors={key: Path(path) for key, path in args.donor},
+        donor_ends={key: Path(path) for key, path in args.donor_end},
         sources=args.sources,
     ):
         print(json.dumps(asdict(row), allow_nan=False))
