@@ -375,6 +375,37 @@ Every other component stays under one pass: A 0.30–0.87, B1 0.27–0.63, C 0.9
 22.5B multilingual share is still 0.00B for the reason in the r1 table: the A band plan predates the
 `finepdfs` language subsets. The full 147-row table is in `research/mix-parity-2026-12-22-r2.md`.
 
+### Revision r3: the second B2 top-up, and the first mix with no cut above one pass (2026-12-22)
+
+#161 then published a second top-up, `prod_v1_band_topup_v5`: 1.156B measured Marin tokens in 5,803
+contexts, all inside (131,072, 262,144] and nothing in any other band. It is tokenized in region into
+a third B2 cache (`s3://marin-us-east-02a/marin/lcemix/caches/crossrepo/prod_v1_band_topup_v5@2026.12.22`,
+5,803 documents) and enters the mix as two extra cuts — the 128k stage's (128k, 256k] cut and the
+256k stage's 131k+ cut. B2's target re-splits by measured supply across all three caches by exactly
+the r2 rule: no cap, no resample, no stitching.
+
+Published as `2026.12.22-r3`: `s3://marin-us-east-02a/marin/lcemix/mix/2026.12.22-r3/`
+(`length_stats.json`, `data.json`, `data-262k.json`, `mix/SUMMARY.md`), measured by
+`/benfeuer/lcemix-stats-r3` over 92 cuts / 149 cut-stage rows and read back by
+`/benfeuer/lcemix-mixman-r3`.
+
+| B2 stage | r2 supply (B) | r3 supply (B) | r2 passes | r3 passes |
+| --- | --- | --- | --- | --- |
+| 32k | 6.21 | 6.21 | 0.97 | 0.97 |
+| 64k | 16.51 | 16.51 | 0.55 | 0.55 |
+| 128k | 9.33 | 10.49 | 1.07 | **0.95** |
+| 256k | 9.39 | 10.55 | 0.53 | 0.47 |
+
+The 128k stage lands where the coordinator projected: 10.49B of supply (6.81B prod_v1 + 2.52B first
+top-up + 1.16B v5) against the 10.0B target, so every B2 cut in that stage is read 0.95 times. The
+highest pass count anywhere in the mix is now 0.97 (B2's 32k cut and every C cut); r1's 6.90-pass B2
+32k cut and r2's 1.07-pass B2 128k cut are both retired.
+
+Per-component planned tokens are unchanged again (A 90.01B, B1 29.99B, B2 30.00B, C 30.00B, D 19.99B =
+199.99B; stages 49.99 / 60.00 / 60.00 / 29.99), which is the property that makes r3 a supply fix
+rather than a policy change. The full 149-row table is in `research/mix-parity-2026-12-22-r3.md`.
+The multilingual gap (0.00B of 22.5B) and the unrun mix-level decon scan are unchanged from r2.
+
 Rules that apply to the whole mix:
 1. **Length provenance is logged.** Every batch records the share of tokens drawn from a single
    document (`longest_document_token_fraction`). The acceptance criterion at 128k is ≥70% of

@@ -482,3 +482,36 @@ status: active
 - Decision and next action: publish r2 as the mix of record; request about 0.7B more unique
   (131,072, 262,144] tokens from #161 to bring the last stage to one pass; keep the 22.5B multilingual gap
   and the unrun mix-level decon scan recorded rather than papered over. No training launch.
+
+### 2026-12-23 04:45 UTC - r3: the second B2 top-up brings every cut to one pass or less, and corpus v8 seals
+
+- Question or hypothesis and reason for trying it: r2 closed B2's 32k stage to 0.97 passes but left its
+  128k stage at 1.07, 0.67B short of the 10.0B target. #161 then published a second top-up (`v5`,
+  1.156B measured Marin tokens, 5,803 contexts, all in (131,072, 262,144]). The question was whether
+  adding it as disjoint cuts alone brings the whole mix to one pass or less, with the decided shares
+  untouched.
+- Published source revision: Marin branch `lce-mix-natural` (two extra B2 cuts from the third cross-repo
+  cache; `mix.py` target re-split by measured supply, output prefix r3).
+- Command or material configuration: in-region BATCH CPU on `cw-us-east-02a`, every submission
+  `--no-wait` and no job timeouts: `lcemix-b2tok-v5` (`build_caches.py crossrepo` over
+  `prod_v1_band_topup_v5/data/128k-256k/*.parquet`), `lcemix-stats-r3` (`mix.py stats`),
+  `lcemix-mixman-r3` (`mix.py plan`), `lcemix-decon-v8-seal` (`prepare_eval_corpus.py` with the
+  read-only gated-dataset secret reference and `--secret-behavior isolate`).
+- External inputs and artifact references: `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1_band_topup_v5/`;
+  cache `s3://marin-us-east-02a/marin/lcemix/caches/crossrepo/prod_v1_band_topup_v5@2026.12.22`;
+  published `s3://marin-us-east-02a/marin/lcemix/mix/2026.12.22-r3/`.
+- Result, including failure or restart: the v5 cache tokenized completely (5,803 documents, 96 input
+  files, 4 min 53 s), and `lcemix-stats-r3` measured 92 cuts / 149 cut-stage rows in 5 min 13 s. B2 by
+  stage: 32k 0.97 (unchanged), 64k 0.55 (unchanged), 128k supply 9.33 → 10.49B and passes 1.07 → 0.95,
+  256k supply 9.39 → 10.55B and passes 0.53 → 0.47. Component totals are unchanged: A 90.01B, B1
+  29.99B, B2 30.00B, C 30.00B, D 19.99B = 199.99B; stages 49.99 / 60.00 / 60.00 / 29.99.
+- Evidence: `mix-parity-2026-12-22-r3.md` (149 rows), `mix/SUMMARY.md`, and the `lcemix-mixman-r3` log
+  read back from the published `length_stats.json`.
+- Interpretation and limitations: the highest pass count in the mix is now 0.97 (B2's 32k cut and all
+  five C cuts), so r3 has no supply warning at all. Because the planned tokens did not move, r3 is a
+  supply fix, not a policy change. Two gaps survive from r1: the 22.5B multilingual share is still
+  0.00B (the A band plan predates the `finepdfs` language subsets), and the mix-level decon scan over
+  the components has not been run, so A, B1, B2 and D are unmeasured against the eval corpus.
+- Decision and next action: r3 is the mix of record; publish it and report parity. The corpus v8 seal
+  runs as a separate in-region job so the decontamination corpus finally carries the full required
+  suite. No training launch.
