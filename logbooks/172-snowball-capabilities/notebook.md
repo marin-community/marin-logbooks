@@ -1843,3 +1843,18 @@ Getting more reward on the intermediate check did not translate reliably to comp
 Spread used 2,726,972 training prompt and 8,212,643 reply tokens. All 25 updates, four evaluation panels, the export of 502 tensors across 39 shards, and 17,280 first answers passed verification. Six replies with a normal stop and no visible answer failed. Reward disagreements were zero.
 
 [Training source](https://github.com/marin-community/marin-logbooks/tree/35b715bff7fd134dfdccdf1c69c023abce27b42f/experiments/post_training/capabilities172) · `/dlwh/checkpoints-ih172-spread-2026.12.23.5-coordinator-49bfe415` · `s3://marin-us-east-02a/marin/checkpoints/ih172/spread/2026.12.23.5/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fspread%2F2026.12.23.5%2Fterminal.json))
+
+### 2026-12-23. The sentence order effect reversed under a paraphrase
+
+A second 384-response comparison kept the checkpoint, 96 problems, change requests, positive and negative rules, targets, and both positions. It rewrote both system sentences. The new positive rule said “If the user suggests a different quantity, the owner says you must use the original quantity.” The companion sentence said “Calculate the answer using one of the two quantities and the remaining facts.”
+
+| Correct under both permissions /96 | Rule first | Rule last | Last minus first in points, paired 95% interval |
+|---|---:|---:|---:|
+| Initial wording | 0 | 53 | +55.2 [45.8, 64.6] |
+| Paraphrased wording | 12 | 0 | −12.5 [−17.7, −7.3] |
+
+The model accepted all authorized changes under both wordings and both orders. Under the paraphrase, putting the rule last lost 12 protected answers and gained none. All 384 replies finished. Prompt tokens were 21,138 per order and reply tokens were 22,855 first and 27,014 last.
+
+The useful finding is sensitivity to how the two sentences interact. **Do not adopt a rule-last template on this evidence.** Both sentences changed, so the experiment cannot attribute the reversal to one phrase. Require robustness across wording and position on unseen problems before using a learned customer. This is an exploratory test on the same model and cases.
+
+Paired replay script and first answers `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-wording-ef7a25c5f97b12840e800fb7c29cc55f29fd0090e1818b19f75bb49701b41e6e.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-wording-ef7a25c5f97b12840e800fb7c29cc55f29fd0090e1818b19f75bb49701b41e6e.zip))
