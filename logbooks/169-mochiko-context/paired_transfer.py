@@ -15,6 +15,7 @@ Transfer the donor's 16 minus 4 effect to 4, or 4g minus 16g to 16g.
 Compare with zero change from 4 or the same-attention reference, direct
 transfer relative to 4, and the donor's mean exposure effect over attention.
 Backtest d768 to d1024 at 128 and 256, and d1024 to d1536 at 128 for 16.
+Report 4g alone as the two direct and same-attention rules coincide for 16.
 
 Late forecasts add the completed smaller run's average gain per doubling
 after 128, scaled by log2(target/origin). Donors can run past the target.
@@ -24,6 +25,11 @@ origin. Compare with holding, inverse root, log, and their mean. Matched
 horizons also allow direct donor increments and their mean with inverse
 root. A contrast is an arm minus 4. Its forecast error also equals the
 candidate level error after substituting the measured target control.
+
+On the 4 and 16g pair, shared_slope adds the mean of the two donor rates
+to each arm per doubling. This preserves their latest measured contrast.
+The pair tables compare that challenger with separate rates on identical
+trials. The original slope remains primary for the prospective forecasts.
 
 Pool bytes within each domain and average domains before absolute error.
 Average trials equally within width and widths equally. Paired intervals
@@ -145,6 +151,9 @@ def _late(g: Gains, size: str, donor: str, arm: str, updates: tuple[int, ...], t
         "log": fit["log"],
         "mean_root_log": (fit["power-0.5"] + fit["log"]) / 2,
     }
+    if arm in REFERENCES:
+        change = np.mean([g[donor, a, end] - g[donor, a, 128] for a in REFERENCES], axis=0)
+        predictions["shared_slope"] = fit["last"] + np.log2(t / start) * change / np.log2(end / 128)
     if t in DONORS[donor]:
         predictions["increment"] = fit["last"] + (g[donor, arm, t] - g[donor, arm, start])
         predictions["blend"] = (predictions["increment"] + fit["power-0.5"]) / 2
@@ -185,6 +194,7 @@ def _evaluate(g: Gains, domain: str) -> tuple[list[Forecast], list[Benchmark]]:
     corners = [_corner(g, "d1024", "d768", arm, t) for arm in MISSING for t in (128, 256)]
     corners.append(_corner(g, "d1536", "d1024", "16", 128))
     tables = [_benchmark(domain, "corner", "exposure", corners)]
+    tables.append(_benchmark(domain, "corner_4g", "exposure", [r for r in corners if r.arm == "4g"]))
     for mode in ("fixed", "rolling"):
         levels = []
         for size, donor, arms, targets in (
@@ -198,6 +208,8 @@ def _evaluate(g: Gains, domain: str) -> tuple[list[Forecast], list[Benchmark]]:
                     updates = (*updates, t)
         for quantity, rows in (("level", levels), ("contrast", _contrasts(levels))):
             tables.append(_benchmark(domain, f"{mode}_{quantity}", "slope", rows))
+            pair = [r for r in rows if r.arm in REFERENCES]
+            tables.append(_benchmark(domain, f"{mode}_pair_{quantity}", "shared_slope", pair))
             if mode == "fixed":
                 subset = [r for r in rows if "increment" in r.predictions]
                 tables.append(_benchmark(domain, f"matched_{quantity}", "slope", subset))
@@ -213,6 +225,8 @@ def _evaluate(g: Gains, domain: str) -> tuple[list[Forecast], list[Benchmark]]:
         known = [r for r in rows if r.actual is not None]
         if known:
             tables.append(_benchmark(domain, f"verified_{quantity}", primary, known))
+            if quantity == "corner":
+                tables.append(_benchmark(domain, "verified_corner_4g", primary, [r for r in known if r.arm == "4g"]))
         for row in rows:
             estimate = row.predictions[primary]
             forecasts.append(
@@ -276,21 +290,26 @@ def main():
         payload = dict(forecasts=list(map(asdict, forecasts)), benchmarks=list(map(asdict, tables)))
         print(json.dumps(payload, allow_nan=False))
         return
-    print("d2048 book/code     arm   update   forecast    vs 4      actual      error")
+    print("d2048 book/code     arm   update   forecast    vs 4      actual      error       shared")
     for row in forecasts:
         if row.domain == "book_code":
             diff = "-" if row.corner_minus_4 is None else f"{row.corner_minus_4.value:+.8f}"
             actual = "-" if row.actual is None else f"{row.actual.value:.8f}"
             error = "-" if row.error is None else f"{row.error.value:+.8f}"
             point = row.predictions[row.primary].value
-            print(f"{row.quantity:18} {row.arm:4} {row.update:5}  {point:.8f} {diff:>11} {actual:>10} {error:>11}")
+            shared = row.predictions.get("shared_slope")
+            challenger = "-" if shared is None else f"{shared.value:.8f}"
+            print(
+                f"{row.quantity:18} {row.arm:4} {row.update:5}  {point:.8f} "
+                f"{diff:>11} {actual:>10} {error:>11} {challenger:>11}"
+            )
     print("Book/code benchmark, N, method, MAE, primary minus method [95%]. Use --json for separate domains.")
     for table in tables:
         if table.domain == "book_code":
             for key, result in table.methods.items():
                 d = result.primary_minus_method
                 ci = f"{d.value:+.8f} [{d.low:+.8f}, {d.high:+.8f}]"
-                print(f"{table.name:20} {table.trials:2} {key:16} {result.mae.value:.8f}  {ci}")
+                print(f"{table.name:22} {table.trials:2} {key:16} {result.mae.value:.8f}  {ci}")
 
 
 if __name__ == "__main__":

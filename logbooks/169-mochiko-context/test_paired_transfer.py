@@ -60,6 +60,9 @@ def test_transfer_uses_same_attention_and_pools_domains_before_scoring_widths(tm
     assert results["book"].value == pytest.approx((first + 0.10) / 2)
     assert results["code"].value == pytest.approx((first + 0.02) / 2)
     assert results["book_code"].value == pytest.approx((first + 0.04) / 2)
+    only_growing = next(t for t in tables if t.name == "corner_4g" and t.domain == "book_code")
+    assert only_growing.methods["exposure"].mae.value == pytest.approx(0.025)
+    assert only_growing.methods["direct_vs_4"].mae.value == pytest.approx(0.02)
 
 
 def test_frozen_and_rolling_doublings_keep_distinct_origins_and_matched_subsets(tmp_path, pilots):
@@ -75,6 +78,32 @@ def test_frozen_and_rolling_doublings_keep_distinct_origins_and_matched_subsets(
     assert scores["matched_contrast"].trials == 5
     assert "increment" not in fixed
     assert scores["matched_level"].methods["increment"].mae.value == pytest.approx((0.0125 + 0.015 * 1.5) / 2)
+
+
+def test_shared_slope_preserves_the_measured_pair_gap_on_every_draw(tmp_path, pilots):
+    corpus, _ = pilots
+    forecasts, tables = scorecard(tmp_path, corpus)
+    rates = {
+        (r.quantity, r.arm, r.update): r.predictions["shared_slope"]
+        for r in forecasts
+        if r.domain == "book_code" and r.quantity != "corner"
+    }
+    # The two d1024 donors gain .02 and .03 per doubling. Both target arms
+    # receive .025 per doubling from .37 and .47, their levels at 512.
+    for t, n in ((1024, 1), (2048, 2)):
+        assert rates["level", "4", t].value == pytest.approx(0.37 + n * 0.025)
+        assert rates["level", "16g", t].value == pytest.approx(0.47 + n * 0.025)
+        gap = rates["contrast", "16g", t]
+        assert [gap.low, gap.value, gap.high] == pytest.approx([0.10] * 3)
+
+    scores = {t.name: t for t in tables if t.domain == "book_code"}
+    assert scores["fixed_pair_level"].methods["shared_slope"].mae.value == pytest.approx(0.015 * 1.75)
+    assert scores["rolling_pair_level"].methods["shared_slope"].mae.value == pytest.approx(0.015)
+    # At d1024 the observed gap grows by .01 per doubling and at d2048 by .02.
+    fixed = scores["fixed_pair_contrast"].methods
+    assert fixed["shared_slope"].mae.value == pytest.approx((0.01 * 2 + 0.02 * 1.5) / 2)
+    assert fixed["slope"].primary_minus_method.low == pytest.approx(0.0075)
+    assert scores["rolling_pair_contrast"].methods["shared_slope"].mae.value == pytest.approx(0.015)
 
 
 def test_sealed_files_are_read_only_by_request_and_verification_does_not_refit(tmp_path, pilots):
