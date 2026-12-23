@@ -26,6 +26,7 @@ import dataclasses
 import hashlib
 import json
 import logging
+import os
 import re
 import tarfile
 import tempfile
@@ -527,9 +528,19 @@ def apply_pool(table: pa.Table, source: FileSource) -> tuple[pa.Table, dict[str,
     resolved: list[str] = []
     per_source: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
     unresolved: list[dict[str, Any]] = []
+    current = ""
     for index, value in enumerate(values):
         kind = classify(value)
         name = sources[index]
+        if name != current:
+            log.info(
+                "source %s starts at row %d (%d unresolved, %d distinct references)",
+                name,
+                index,
+                len(unresolved),
+                len(cache),
+            )
+            current = name
         stats = per_source[name]
         stats[f"rows_{kind}"] += 1
         if kind == "empty":
@@ -546,6 +557,8 @@ def apply_pool(table: pa.Table, source: FileSource) -> tuple[pa.Table, dict[str,
                 if kind == "inline"
                 else resolve(source, parse_reference(value), caps)
             )
+            if len(cache) % 200 == 0:
+                log.info("resolved %d distinct references (%d unresolved so far)", len(cache), len(unresolved))
         resolution = cache[value]
         if resolution.error:
             stats["rows_unresolved"] += 1
@@ -823,6 +836,8 @@ def main() -> None:
     parser.add_argument("--only", default="", help="comma-separated source names for a pilot run")
     args = parser.parse_args()
     log.info("inline_env_files %s revision=%s pool=%s", args.mode, args.revision, args.pool)
+    # A stalled HF fetch must fail and retry instead of blocking the whole pass.
+    os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "120")
 
     fs, _ = fsspec.core.url_to_fs(PREFIX)
     api = HfApi(token=token())
