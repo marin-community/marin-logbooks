@@ -1,12 +1,18 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Score an in-memory interpolation of a 65K parent and its 262K pilot.
+"""Score an in-memory interpolation of two Mochiko checkpoints.
 
 Use measure.py's arguments with --stage ctx262k --checkpoint PILOT --fraction 0.5.
 The parent defaults to the published 65K checkpoint at d512 through d1536.
 At d2048 pass --parent-checkpoint for the staged 16x growing pilot. Keep --qk
 and --log-scale fixed across fractions, including the zero-update control.
+
+For 65K comparisons between training variants, --parent-checkpoint gives
+the fraction-zero run and --checkpoint gives the fraction-one run. The
+two runs must share a training step, stage and model width. Neither needs
+to descend from the other. Use --scope attention --fraction 1 to transplant
+the entire attention branch from the second run into the first.
 
 Fraction 0 uses parent parameters, 1 uses pilot parameters. With --scope attention
 only the attention residual branch moves, including its input norms, gates and
@@ -181,23 +187,34 @@ class Interpolation:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Resolve the parent independently of the pilot's 262K attention policy."""
+    """Resolve 65K peers or the 65K parent of a 262K pilot."""
     parser = measure.scoring_parser(__doc__)
     parser.add_argument("--parent-checkpoint")
     parser.add_argument("--fraction", required=True, type=float)
     parser.add_argument("--scope", type=Scope, choices=list(Scope), default=Scope.ALL)
     args = measure.parse_args(argv, parser=parser)
-    if args.stage != "ctx262k" or args.size not in (*H100_LADDER_SIZES, "d2048") or not args.checkpoint:
-        parser.error("Supply --stage ctx262k and a Mochiko 262K pilot --checkpoint")
-    if not 0 <= args.fraction <= 1 or args.context_scales or args.continuous_cache:
+    if args.stage not in ("ctx65k", "ctx262k") or args.size not in (*H100_LADDER_SIZES, "d2048") or not args.checkpoint:
+        parser.error("Supply --stage ctx65k or ctx262k and a corresponding Mochiko pilot --checkpoint")
+    if not 0 <= args.fraction <= 1 or args.context_scales or args.continuous_cache or args.query_adapter:
         parser.error("Use --fraction in [0, 1] and ordinary single-pass scoring")
     if args.qk is not None and not (math.isfinite(args.qk) and args.qk > 0):
         parser.error("QK must be positive and finite")
     args.checkpoint = args.checkpoint.rstrip("/")
     parts = args.checkpoint.rsplit("/", 4)
     pilot = PILOT.fullmatch(parts[1]) if len(parts) == 5 else None
-    if not pilot or pilot.group(1, 2) != (args.size, "262k") or parts[-2] != "checkpoints":
+    if not pilot or pilot.group(1, 2) != (args.size, args.stage.removeprefix("ctx")) or parts[-2] != "checkpoints":
         parser.error("Pilot size or stage differs from the requested model")
+    if args.stage == "ctx65k":
+        if not args.parent_checkpoint:
+            parser.error("65K comparisons require an explicit --parent-checkpoint")
+        args.parent_checkpoint = args.parent_checkpoint.rstrip("/")
+        other = args.parent_checkpoint.rsplit("/", 4)
+        peer = PILOT.fullmatch(other[1]) if len(other) == 5 else None
+        if not peer or peer.group(1, 2) != pilot.group(1, 2):
+            parser.error("65K interpolation needs peers of the same size and stage")
+        if other[-2:] != parts[-2:] or not parts[-1].startswith("step-") or not parts[-1][5:].isdigit():
+            parser.error("65K peers must use the same checkpoint step")
+        return args
     if args.size == "d2048":
         expected = f"{D2048_65K_NAME}/{D2048_65K_VERSION}/checkpoints/step-{D2048_65K_STEP}"
         if not args.parent_checkpoint or f"s{D2048_65K_STEP}" not in pilot[5].split("-"):

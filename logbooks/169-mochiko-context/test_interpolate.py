@@ -63,6 +63,7 @@ def test_interpolation_uses_masters_and_pending_bias_and_casts_once(tmp_path):
             (1.0, Scope.ALL, child),
             (0.5, Scope.ALL, average),
             (0.5, Scope.ATTENTION, selective),
+            (1.0, Scope.ATTENTION, eqx.tree_at(_attention_branch, parent, _attention_branch(child))),
         ):
             blend = Interpolation(*sources, fraction, scope)
             actual, _ = _restore(sources[1].path, config, expert_shards=1, load_weights=blend.load)
@@ -138,6 +139,21 @@ def test_staged_d2048_needs_its_own_parent_not_the_same_step_direct_arm():
     parsed = parse_args([*args, "--parent-checkpoint", parent, "--scope", "attention"])
     assert parsed.parent_checkpoint == parent
     assert parsed.scope == Scope.ATTENTION
+
+
+def test_peer_interpolation_requires_the_same_step_and_width():
+    base = "root/grug/cg169-d768-65k-x16-128-direct4k-growing-relabelweight-75a69cd1/2026.12.23/checkpoints/step-11548"
+    donor = base.replace("relabelweight-75a69cd1", "relabelswap-e688949b")
+    args = (
+        f"--stage ctx65k --size d768 --corpus data --out out --checkpoint {donor} "
+        "--scope attention --fraction 1 --qk 1.48 --log-scale 16384 .20 1"
+    ).split()
+    parsed = parse_args([*args, "--parent-checkpoint", base])
+    assert (parsed.parent_checkpoint, parsed.checkpoint) == (base, donor)
+    assert parsed.log_scale.n_floor == 16384
+    for invalid in (base.replace("11548", "11547"), base.replace("d768", "d1024"), base.replace("65k", "262k")):
+        with pytest.raises(SystemExit):
+            parse_args([*args, "--parent-checkpoint", invalid])
 
 
 def test_analysis_rejects_mixed_interpolations_on_same_pilot(tmp_path):
