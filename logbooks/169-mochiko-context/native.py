@@ -94,15 +94,32 @@ def _restore(checkpoint: str, model: GrugModelConfig, *, expert_shards: int) -> 
 
 
 @eqx.filter_jit
-def target_logprobs(model: Transformer, tokens: jax.Array, positions: jax.Array, targets: jax.Array) -> jax.Array:
-    """Project just the requested causal predictor states and stream the vocabulary reduction."""
+def target_states(model: Transformer, tokens: jax.Array, positions: jax.Array) -> jax.Array:
+    """Read the final hidden state predicting each target."""
     hidden, _ = model(tokens)
     rows = jnp.arange(tokens.shape[0])[:, None]
-    selected = hidden.at[rows, positions].get(out_sharding=P(BATCH_AXES, None, None))
-    losses = fused_linear_softmax_cross_entropy_loss(
-        selected, model.output_proj, targets, reduction="none", implementation="xla"
-    )
+    return hidden.at[rows, positions].get(out_sharding=P(BATCH_AXES, None, None))
+
+
+def _project(hidden, head, targets):
+    losses = fused_linear_softmax_cross_entropy_loss(hidden, head, targets, reduction="none", implementation="xla")
     return jax.sharding.reshard(-losses, P())
+
+
+@eqx.filter_jit
+def target_logprobs(model: Transformer, tokens: jax.Array, positions: jax.Array, targets: jax.Array) -> jax.Array:
+    """Project just the requested causal predictor states and stream the vocabulary reduction."""
+    return _project(target_states(model, tokens, positions), model.output_proj, targets)
+
+
+@eqx.filter_jit
+def scaled_logprobs(short, full, head, targets, scale):
+    """Normalize the model after multiplying the full vs recent logit difference by scale."""
+    # The unembedding is linear. Combine states in FP32 and retain the native
+    # projection precision so the endpoint scores agree with unmodified runs.
+    base = short.astype(jnp.float32)
+    adjusted = base + scale * (full.astype(jnp.float32) - base)
+    return _project(adjusted.astype(full.dtype), head, targets)
 
 
 class NativeScorer:
@@ -156,6 +173,27 @@ class NativeScorer:
         """
         with jax.set_mesh(self.mesh):
             return np.asarray(target_logprobs(self.model, *self._inputs(tokens, positions, targets)))
+
+    def score_scales(self, recent, full, scales: tuple[float, ...]) -> np.ndarray:
+        """Get [scale, batch, target] log probabilities with two shared forward passes."""
+        if not np.array_equal(recent[2], full[2]):
+            raise ValueError("The target token IDs must be identical for both histories")
+        with jax.set_mesh(self.mesh):
+            st, sp, _ = self._inputs(*recent)
+            ft, fp, targets = self._inputs(*full)
+            a = target_states(self.model, st, sp)
+            b = target_states(self.model, ft, fp)
+            head = self.model.output_proj
+            return np.stack(
+                [
+                    np.asarray(
+                        scaled_logprobs(
+                            a, b, head, targets, jax.device_put(np.float32(v), NamedSharding(self.mesh, P()))
+                        )
+                    )
+                    for v in scales
+                ]
+            )
 
     def score_greedy(
         self, tokens: np.ndarray, positions: np.ndarray, targets: np.ndarray

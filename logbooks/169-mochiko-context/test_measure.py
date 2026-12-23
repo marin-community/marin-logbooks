@@ -46,3 +46,32 @@ def test_qwen_rejects_mochiko_scaling_before_loading_the_corpus(capsys):
     with pytest.raises(SystemExit):
         parse_args("--stage qwen --size qwen --corpus data --out scores --log-scale 4608 0.1 1".split())
     assert "native attention settings" in capsys.readouterr().err
+
+
+class EvidenceBigram:
+    def score_scales(self, recent, full, scales):
+        def last_token_distributions(batch):
+            tokens, positions, _ = batch
+            return Bigram.transition[np.take_along_axis(tokens, positions, axis=1)]
+
+        a, b = np.log(last_token_distributions(recent)), np.log(last_token_distributions(full))
+        logits = a + np.asarray(scales)[:, None, None, None] * (b - a)
+        normalized = logits - np.logaddexp.reduce(logits, axis=-1, keepdims=True)
+        return np.take_along_axis(normalized, full[2][None, ..., None], axis=-1)[..., 0]
+
+
+def test_evidence_grid_matches_by_document_and_discards_padding():
+    ex = Example("book", "1", {"4k": "a", "full": "ba"}, "aa")
+    other = Example("code", "2", {"4k": "b", "full": "ba"}, "b")
+    trials = [
+        Trial(other, "4k", [2], [0]),
+        Trial(ex, "full", [2, 0], [1, 1]),
+        Trial(ex, "4k", [1], [1, 1]),
+        Trial(other, "full", [0, 1], [0]),
+    ]
+    rows = measure(EvidenceBigram(), {(4096, 512): trials}, batch_tokens=16384, context_scales=(0.5, 1.0, 0.0))
+    short, full, _, _ = rows
+    assert full["uid"] == short["uid"] == "1"
+    np.testing.assert_allclose([short["bits"], full["bits"]], -np.log2([0.7 * 0.7, 0.1 * 0.7]))
+    mid = np.sqrt(Bigram.transition[0] * Bigram.transition[1])
+    assert dict(full["context_scale_bits"])[0.5] == pytest.approx(-np.log2(mid[1] / mid.sum() * 0.7))

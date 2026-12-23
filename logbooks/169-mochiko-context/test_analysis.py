@@ -8,6 +8,7 @@ import json
 import pytest
 
 from .analysis import Estimate, read_scores, summarize
+from .logit_scale import report
 
 
 def _scores(source, uid, target, losses, *, distance=None):
@@ -134,3 +135,26 @@ def test_corpus_detects_a_wholly_missing_document(tmp_path):
     with pytest.raises(ValueError, match="missing score"):
         summarize(path, corpus=corpus)
     assert summarize(path, corpus=corpus, per_source=1)[0].gain.value == -1
+
+
+def test_logit_adjustment_uses_the_same_bytes_and_unmodified_baseline(tmp_path):
+    corpus = tmp_path / "panel.jsonl.gz"
+    examples = [
+        dict(source="book", uid=uid, target=target, prompts={"4k": "4k", "full": "full"}, distance=None, needles=None)
+        for uid, target in (("a", "a"), ("b", "éa"))
+    ]
+    data = "".join(json.dumps(ex) + "\n" for ex in examples).encode()
+    corpus.write_bytes(gzip.compress(data))
+    rows = []
+    for ex, (a, b, c) in zip(examples, [(4.0, 1.0, 0.5), (6.0, 9.0, 4.5)], strict=True):
+        left, right = _scores("book", ex["uid"], ex["target"], {"4k": a, "full": b})
+        left["dataset_hash"] = right["dataset_hash"] = hashlib.sha256(data).hexdigest()
+        right["context_scale_bits"] = [[1, b], [0, a], [1.2, c]]
+        rows.extend([left, right])
+    adjustments = report(_write(tmp_path / "scores", rows), corpus, ("book",))
+    assert [r.extra_gain.value for r in adjustments] == pytest.approx([0, 0, 1.25])
+    assert adjustments[1].extra_gain == Estimate(0, 0, 0)
+    assert adjustments[-1].extra_gain.low == pytest.approx(0.5)
+    rows[-1]["context_scale_bits"][0][1] = 8.0
+    with pytest.raises(ValueError, match="Inconsistent native endpoint"):
+        report(_write(tmp_path / "changed", rows), corpus, ("book",))

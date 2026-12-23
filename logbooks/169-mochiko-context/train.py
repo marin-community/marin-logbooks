@@ -19,6 +19,8 @@ Use --accelerator GB200 for 16 four-GPU nodes on the same logical mesh as the pu
 For d2048 65K, use --from-16k 4 2048 to branch from a standard 16K pilot with long weight 4 after 2048 updates.
 Repeat its intermediate saves with --from-16k-at-update and its --from-16k-continue-after if applicable.
 The 65K arm starts a new shuffle at the pilot's final step and retains the joint learning-rate decay.
+Use --lr-multiplier to scale both learning rates for this phase. Repeat it on --continue-after.
+The --from-16k pilot always uses the original rates.
 Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
 Pass --attention growing to keep the parent's QK multiplier and scale global queries by visible
 document length. The plan prints the matching --qk and --log-scale options for measure.py.
@@ -260,6 +262,7 @@ def pilot(
     attention: Attention = Attention.STANDARD,
     accelerator: Accelerator = Accelerator.H100,
     distant_factor: float = 1.0,
+    lr_multiplier: float = 1.0,
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
     continue_after: int = 0,
@@ -269,6 +272,8 @@ def pilot(
     version: str | None = None,
 ) -> ArtifactStep[HeroThroughputResult]:
     """Bind the published model, optimizer and layout to a read-only subset of Harrier."""
+    if not math.isfinite(lr_multiplier) or lr_multiplier <= 0:
+        raise ValueError("Learning rate multiplier must be finite and positive")
     target_phase = PHASES[phase]
     layout = _extension_layout(size, target_phase, mesh)
     schedule = ladder_schedule(layout.rung)
@@ -332,6 +337,9 @@ def pilot(
     if distant_factor != 1:
         suffix += f"-distant{distant_factor:g}"
         variant = (*variant, "distant", distant_factor)
+    if lr_multiplier != 1:
+        suffix += f"-lr{lr_multiplier:g}".replace(".", "p")
+        variant = (*variant, "lr", float(lr_multiplier))
     run = _pilot_run(
         size,
         phase=phase,
@@ -360,7 +368,12 @@ def pilot(
         schedule=schedule,
         stage=LadderStage(
             model=lce_model(schedule.model, model_phase),
-            optimizer=dataclasses.replace(schedule.optimizer, schedule_extension=continuation.schedule_extension),
+            optimizer=dataclasses.replace(
+                schedule.optimizer,
+                schedule_extension=continuation.schedule_extension,
+                learning_rate=schedule.optimizer.learning_rate * lr_multiplier,
+                adam_lr=schedule.optimizer.adam_lr * lr_multiplier,
+            ),
             train_batch_size=schedule.tokens_per_step // target_phase.seq_len,
             stop_step=continuation.stop_step,
             steps_per_eval=max(1, round((continuation.stop_step - start) / 4)),
@@ -452,6 +465,13 @@ def pilot(
 )
 @click.option("--updates", type=click.IntRange(min=1), required=True, help="Total updates since the phase handoff.")
 @click.option(
+    "--lr-multiplier",
+    type=click.FloatRange(min=0, min_open=True),
+    default=1.0,
+    show_default=True,
+    help="Scale MuonH, AdamH and Adam rates for this phase while retaining the absolute decay schedule.",
+)
+@click.option(
     "--continue-after",
     type=click.IntRange(min=0),
     default=0,
@@ -494,6 +514,7 @@ def main(
     accelerator: str,
     mesh: tuple[int, int] | None,
     distant_factor: float,
+    lr_multiplier: float,
     updates: int,
     continue_after: int,
     from_16k: tuple[float, int] | None,
@@ -518,6 +539,7 @@ def main(
         accelerator=Accelerator(accelerator),
         mesh=Layout(*mesh) if mesh else None,
         distant_factor=distant_factor,
+        lr_multiplier=lr_multiplier,
         updates=updates,
         continue_after=continue_after,
         from_16k=handoff,

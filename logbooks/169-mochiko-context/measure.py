@@ -42,7 +42,8 @@ class Trial:
 
 def pack(trials: tuple[Trial, ...], batch_size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Right-pad sequences, causal predictor positions and targets for a static shape."""
-    seq_len, n_targets = trials[0].shape
+    seq_len = max(trial.shape[0] for trial in trials)
+    n_targets = trials[0].shape[1]
     tokens = np.zeros((batch_size, seq_len), dtype=np.int32)
     positions = np.zeros((batch_size, n_targets), dtype=np.int32)
     targets = np.zeros_like(positions)
@@ -107,14 +108,72 @@ def warn_if_short_scaled(groups, floor: int) -> None:
         )
 
 
-def measure(scorer, groups, batch_tokens: int, *, num_devices: int = 1, token_losses: bool = False) -> list[dict]:
+def _record(trial: Trial, logps: np.ndarray, predicted: np.ndarray | None, token_losses: bool) -> dict:
+    ex = trial.example
+    n = len(trial.target_ids)
+    scores = -logps[:n].astype(np.float64) / math.log(2)
+    raw = ex.target.encode()
+    # A greedy continuation is exact iff every next token along the reference path is its argmax.
+    exact = None if predicted is None else bool(np.array_equal(predicted[:n], trial.target_ids))
+    result = dict(
+        source=ex.source,
+        uid=ex.uid,
+        condition=trial.condition,
+        distance=ex.distance,
+        needles=ex.needles,
+        prompt_hash=hashlib.sha256(ex.prompts[trial.condition].encode()).hexdigest(),
+        target_hash=hashlib.sha256(raw).hexdigest(),
+        prompt_tokens=len(trial.prompt_ids),
+        n_bytes=len(raw),
+        n_tokens=n,
+        bits=float(scores.sum()),
+        first_bits=float(scores[0]),
+        greedy_exact=exact,
+    )
+    if token_losses:
+        result["token_bits"] = scores.tolist()
+    return result
+
+
+def measure(
+    scorer,
+    groups,
+    batch_tokens: int,
+    *,
+    num_devices: int = 1,
+    token_losses: bool = False,
+    context_scales: tuple[float, ...] = (),
+) -> list[dict]:
     results = []
+    controls = {}
+    if context_scales:
+        controls = {
+            (t.example.source, t.example.uid): t for trials in groups.values() for t in trials if t.condition == "4k"
+        }
+        # Score both endpoints and all interpolations in one paired batch.
+        groups = {shape: [t for t in trials if t.condition == "full"] for shape, trials in groups.items()}
     for (width, n_targets), trials in sorted(groups.items()):
         start = time.monotonic()
         batch_size = max(1, batch_tokens // width) * num_devices
         print("start", len(trials), (batch_size, width, n_targets), flush=True)
         for index, chunk in enumerate(batched(trials, batch_size)):
             tokens, positions, targets = pack(chunk, batch_size)
+            if context_scales:
+                recent = tuple(controls[t.example.source, t.example.uid] for t in chunk)
+                logps = scorer.score_scales(pack(recent, batch_size), (tokens, positions, targets), context_scales)
+                if (
+                    logps.shape != (len(context_scales), *targets.shape)
+                    or not np.isfinite(logps).all()
+                    or logps.max() > 1e-4
+                ):
+                    raise ValueError(f"Invalid paired probabilities at batch {index}")
+                for i, trial in enumerate(chunk):
+                    a = _record(recent[i], logps[context_scales.index(0), i], None, token_losses)
+                    b = _record(trial, logps[context_scales.index(1), i], None, token_losses)
+                    values = -logps[:, i, : len(trial.target_ids)].astype(np.float64).sum(axis=1) / math.log(2)
+                    b["context_scale_bits"] = list(zip(context_scales, values.tolist(), strict=True))
+                    results.extend((a, b))
+                continue
             predicted = None
             if chunk[0].example.source == "lookup":
                 logps, predicted = scorer.score_greedy(tokens, positions, targets)
@@ -123,31 +182,7 @@ def measure(scorer, groups, batch_tokens: int, *, num_devices: int = 1, token_lo
             if logps.shape != targets.shape or not np.isfinite(logps).all() or logps.max() > 1e-4:
                 raise ValueError(f"Invalid log probabilities at batch {index}")
             for i, trial in enumerate(chunk):
-                ex = trial.example
-                n = len(trial.target_ids)
-                scores = -logps[i, :n].astype(np.float64) / math.log(2)
-                raw = ex.target.encode()
-                # A greedy continuation is exact iff every next token along the reference path is its argmax.
-                exact = None if predicted is None else bool(np.array_equal(predicted[i, :n], targets[i, :n]))
-                results.append(
-                    dict(
-                        source=ex.source,
-                        uid=ex.uid,
-                        condition=trial.condition,
-                        distance=ex.distance,
-                        needles=ex.needles,
-                        prompt_hash=hashlib.sha256(ex.prompts[trial.condition].encode()).hexdigest(),
-                        target_hash=hashlib.sha256(raw).hexdigest(),
-                        prompt_tokens=len(trial.prompt_ids),
-                        n_bytes=len(raw),
-                        n_tokens=n,
-                        bits=float(scores.sum()),
-                        first_bits=float(scores[0]),
-                        greedy_exact=exact,
-                    )
-                )
-                if token_losses:
-                    results[-1]["token_bits"] = scores.tolist()
+                results.append(_record(trial, logps[i], None if predicted is None else predicted[i], token_losses))
             if index % 25 == 0:
                 print("batch", index, "elapsed", round(time.monotonic() - start, 2), flush=True)
         print("finished", width, n_targets, "elapsed", round(time.monotonic() - start, 2), flush=True)
@@ -171,12 +206,30 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--batch-tokens", type=int, default=16384)
     parser.add_argument("--token-losses", action="store_true", help="Include each teacher-forced target loss in bits.")
+    parser.add_argument(
+        "--context-scales",
+        nargs="+",
+        type=float,
+        default=[],
+        help="Scale the logit difference between full and recent histories. Include 0 and 1.",
+    )
     parser.add_argument("--per-source", type=int, default=0)
     parser.add_argument("--conditions", nargs="+")
     parser.add_argument("--sources", nargs="+")
     args = parser.parse_args(argv)
     if args.stage == "qwen" and any(x is not None for x in (args.checkpoint, args.qk, args.log_scale)):
         parser.error("Qwen uses the pinned checkpoint and native attention settings")
+    if args.context_scales:
+        scales = args.context_scales
+        if not {0, 1} <= set(scales) or len(set(scales)) != len(scales) or not all(map(math.isfinite, scales)):
+            parser.error("Use distinct finite context scales including 0 and 1")
+        if (
+            args.stage == "qwen"
+            or set(args.conditions or ()) != {"4k", "full"}
+            or not args.sources
+            or "lookup" in args.sources
+        ):
+            parser.error("Context scales require native models, --conditions 4k full and explicit non-lookup sources")
     if args.log_scale is not None:
         from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LogScaling  # noqa: PLC0415 - JAX only.
 
@@ -210,7 +263,14 @@ def main():
     floor = config.log_scaling_n_floor if config is not None else None
     if floor is not None:
         warn_if_short_scaled(groups, floor)
-    results = measure(scorer, groups, args.batch_tokens, num_devices=devices, token_losses=args.token_losses)
+    results = measure(
+        scorer,
+        groups,
+        args.batch_tokens,
+        num_devices=devices,
+        token_losses=args.token_losses,
+        context_scales=tuple(args.context_scales),
+    )
     with fs.open(key, "wt") as output:
         for row in results:
             row.update(

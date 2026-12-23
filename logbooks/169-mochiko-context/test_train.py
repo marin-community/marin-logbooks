@@ -235,6 +235,47 @@ def test_continuation_finds_existing_gb200_pilot_and_saves_at_absolute_steps(tmp
     assert sorted(c.step for c in checkpoints) == [221_300, 221_812, 222_836]
 
 
+def test_lr_multiplier_applies_to_restored_moments_at_the_original_clock(tmp_path, sample):
+    def config_for(multiplier):
+        step = train.pilot(
+            "d512",
+            phase="16k",
+            updates=256,
+            at_update=(8, 32, 128),
+            mix=train.LongMix(16.0),
+            lr_multiplier=multiplier,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    control = config_for(1.0)
+    scaled = config_for(2.0)
+    base = control.trainer.trainer
+    trial = scaled.trainer.trainer
+    assert base.load_checkpoint_path[-1] == trial.load_checkpoint_path[-1]
+    assert base.checkpointer.base_path != trial.checkpointer.base_path
+    assert base.checkpointer.keep == trial.checkpointer.keep
+    assert control.data == scaled.data
+    assert control.stop_step == scaled.stop_step == 4_186
+    assert base.num_train_steps == trial.num_train_steps == 3_930
+
+    # Accumulate nonzero Adam moments through the 4K handoff using a tiny embedding.
+    params = {"token_embed": jax.numpy.ones((2, 2))}
+    original = control.optimizer.build(base.num_train_steps)
+    faster = scaled.optimizer.build(trial.num_train_steps)
+    state = jax.lax.fori_loop(
+        0, base.num_train_steps, lambda _, s: original.update(params, s, params)[1], original.init(params)
+    )
+    updates, regular = original.update(params, state, params)
+    doubled, resumed = faster.update(params, state, params)
+    assert int(regular.count) == int(resumed.count) == 3_931
+    jax.tree.map(np.testing.assert_array_equal, regular.inner_state, resumed.inner_state)
+    np.testing.assert_allclose(doubled["token_embed"], 2 * updates["token_embed"])
+    assert float(resumed.hyperparams["learning_rate"]) == pytest.approx(0.10 * control.optimizer.learning_rate)
+    assert float(resumed.hyperparams["adam_lr"]) == pytest.approx(0.10 * control.optimizer.adam_lr)
+
+
 def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_retry(tmp_path, sample, monkeypatch):
     monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
 
@@ -298,8 +339,8 @@ def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_
     assert int(restore()["step"]) == retry_step
 
 
-@pytest.mark.parametrize("previous", [0, 256])
-def test_d2048_65k_branches_share_16k_state_schedule_and_fresh_stream(previous, tmp_path, sample):
+@pytest.mark.parametrize(("previous", "multiplier"), [(0, 1.0), (256, 1.0), (0, 0.31648)])
+def test_d2048_65k_branches_share_16k_state_schedule_and_fresh_stream(previous, multiplier, tmp_path, sample):
     source = train.Handoff16K(4.0, updates=2048, at_update=(8, 32, 128, 256, 512, 1024), continue_after=previous)
 
     def build(phase, weight, updates, saves, *, after=0, attention=train.Attention.STANDARD):
@@ -311,6 +352,7 @@ def test_d2048_65k_branches_share_16k_state_schedule_and_fresh_stream(previous, 
             at_update=saves,
             continue_after=after,
             from_16k=source if phase == "65k" else None,
+            lr_multiplier=multiplier if phase == "65k" else 1.0,
             mix=train.LongMix(weight),
             attention=attention,
             version="2026.12.23",
@@ -328,13 +370,27 @@ def test_d2048_65k_branches_share_16k_state_schedule_and_fresh_stream(previous, 
 
     assert first.trainer.trainer.load_checkpoint_path[-1] == final(parent)
     assert growing.trainer.trainer.load_checkpoint_path[-1] == final(parent)
+    if previous == 0:
+        assert "cg169-d2048-16k-x4-2048-gb200-486cb765/" in final(parent)
     assert final(first) != final(growing)
     assert longer.trainer.trainer.load_checkpoint_path[-1] == final(first)
     assert first.data.mixture_start_step == growing.data.mixture_start_step == parent.stop_step == 222_836
     assert longer.data == first.data
     assert longer.stop_step == 223_220
-    assert first.optimizer == growing.optimizer == longer.optimizer == parent.optimizer
+    assert first.optimizer == growing.optimizer == longer.optimizer
+    assert first.optimizer == dataclasses.replace(
+        parent.optimizer,
+        learning_rate=parent.optimizer.learning_rate * multiplier,
+        adam_lr=parent.optimizer.adam_lr * multiplier,
+    )
     assert first.trainer.trainer.num_train_steps == parent.trainer.trainer.num_train_steps == 220_788
+    for parent_peak, rate in (
+        (parent.optimizer.learning_rate, longer.optimizer.lr_scheduler(220_788)),
+        (parent.optimizer.adam_lr, longer.optimizer.lr_scheduler(220_788, override_lr=longer.optimizer.adam_lr)),
+    ):
+        for step in (222_836, 222_963, 222_964, 223_219, 295_863):
+            ratio = 0.05 - 0.04 * (step - 220_788) / 75_075
+            assert float(rate(step)) / parent_peak == pytest.approx(multiplier * ratio)
     assert first.trainer.data_seed is not None
     assert first.trainer.data_seed == growing.trainer.data_seed == longer.trainer.data_seed
     assert first.trainer.data_seed != parent.trainer.data_seed

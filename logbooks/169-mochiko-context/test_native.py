@@ -14,7 +14,15 @@ from levanter.testing.devices import use_cpu_devices
 from experiments.grug.moe_hero_ep.model import GrugModelConfig, Transformer, apply_qb_betas
 
 from .measure import parse_args
-from .native import BATCH_AXES, COMPUTE_POLICY, _restore, inference_attention, target_logprobs
+from .native import (
+    BATCH_AXES,
+    COMPUTE_POLICY,
+    _restore,
+    inference_attention,
+    scaled_logprobs,
+    target_logprobs,
+    target_states,
+)
 
 
 def small_model() -> GrugModelConfig:
@@ -57,6 +65,34 @@ def test_target_logprobs_match_full_causal_logits():
         logits = jax.jit(Transformer.logits)(model, inputs[0])
         expected = np.asarray(jax.nn.log_softmax(logits.astype(jnp.float32), axis=-1))[rows, positions, targets]
     np.testing.assert_allclose(scores, expected, rtol=1e-5, atol=1e-5)
+
+
+def test_normalized_logit_difference_matches_dense_distributions():
+    config = small_model()
+    mesh = compact_grug_mesh(expert_axis_size=1, replica_axis_size=1)
+    rng = np.random.default_rng(971)
+    batch = mesh.size
+    full = rng.integers(config.vocab_size, size=(batch, 16), dtype=np.int32)
+    short = full[:, 8:]
+    with jax.set_mesh(mesh):
+        model = Transformer.init(config, key=jax.random.key(216))
+        layout = NamedSharding(mesh, P(BATCH_AXES, None))
+        a, b = [jax.device_put(x, layout) for x in (short, full)]
+        positions = jax.device_put(np.tile(np.array([[1, 3, 6]], dtype=np.int32), (batch, 1)), layout)
+        targets = jax.device_put(short[:, [2, 4, 7]], layout)
+        prefix = target_states(model, a, positions)
+        extended = target_states(model, b, positions + 8)
+        logits = jax.jit(Transformer.logits)
+        left = np.asarray(logits(model, a))[:, [1, 3, 6]].astype(np.float64)
+        right = np.asarray(logits(model, b))[:, [9, 11, 14]].astype(np.float64)
+        for scale in [0.0, 0.5, 1.0, 1.5]:
+            logps = scaled_logprobs(
+                prefix, extended, model.output_proj, targets, jax.device_put(np.float32(scale), NamedSharding(mesh, P()))
+            )
+            dense = left + scale * (right - left)
+            normalized = dense - np.logaddexp.reduce(dense, axis=2, keepdims=True)
+            expected = np.take_along_axis(normalized, np.asarray(targets)[..., None], axis=2)[..., 0]
+            np.testing.assert_allclose(logps, expected, rtol=1e-5, atol=1e-5)
 
 
 def test_log_scaling_preserves_right_padded_controls_through_the_final_target():
