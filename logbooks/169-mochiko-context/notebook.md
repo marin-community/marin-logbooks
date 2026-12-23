@@ -327,3 +327,26 @@ For the new controls at [dbd1d61](https://github.com/marin-community/marin-logbo
 The second d1536 attempt `cg169-tr1536-16-x1-b` passed autotuning. It stalled in the first execution with no completed step or checkpoint and negligible tensor activity. Cancelled at 07:05 UTC. The previous [layout investigation](https://github.com/marin-community/marin/commit/46cd134213) reported stalls at four sequences per batch shard. Retry with `--mesh 4 1` on 32 H100s at d1536 and test `--mesh 8 2` on 64 H100s if memory requires it. Both have eight sequences per batch shard. The optimizer, batch of 256, schedule, data configuration and handoff checkpoint remain unchanged. Each layout writes to its own artifact. These are configuration checks pending real execution.
 
 The 4× distant-token pilot improved MRCR more than natural text at 128 updates. Relative to plain 16× sampling, the changes are +0.03006 MRCR, +0.00076 natural gain, +0.00059 short loss and −0.00017 full loss. Freeze 256-update predictions of **0.02881** natural and **0.62644** MRCR before scoring that endpoint.
+
+### 2026-12-23 07:13 UTC - Check discrimination and predict the intermediate data mixture
+
+**MRCR caveat.** With the matching turns supplied, d1536 after 16K training recovers 97.55% [96.51, 98.39] on the oracle-normalized 16K answer-body measure. In the [first-token comparison](https://github.com/marin-community/marin-logbooks/commit/dbd1d61d917243c1170c35d0382cca645bbdd9a6), the same weights prefer the requested continuation only 47.0% of the time. The prompt includes teacher-forced gold tokens through the prefix shared by both answers. Average comparisons within query, then average the 66 queries (22 each for 2, 4 and 8 matching requests). Full binary cross-entropy above one bit means assigning equal probabilities would have scored better. The correct answer was selected to be over 4K away. Competitors can be closer. Test this confound by reversing the ordinal and asking for the other response in the same conversation.
+
+| Model on 16K | 4K binary CE | Full binary CE | Preference for correct continuation [paired bootstrap 95%] |
+| --- | ---: | ---: | ---: |
+| d1536 4K | 2.868 | 2.652 | 41.2% [31.8, 50.9] |
+| d1536 16K | 2.892 | 1.923 | 47.0% [38.1, 56.1] |
+| d1536 65K | 2.932 | 1.805 | 51.6% [42.9, 60.4] |
+| d1536 262K | 2.759 | 1.687 | 50.4% [41.5, 59.4] |
+| Qwen 0.8B | 3.206 | 2.277 | 42.8% [33.8, 52.4] |
+| Qwen 2B | 4.357 | 2.903 | 38.7% [30.5, 47.5] |
+
+Use the commands above and `cg169-c16-d1536-{4,16,65,262}-a` and `cg169-c16-{q08,q2b}-a`, one H100 each at 16,384 batch tokens. Binary CE and answer PPL measure different abilities. No free generation is involved.
+
+**4× repetition loss is a false positive on natural gain.** At d512 16K and 256 updates it gives 0.02825 (forecast 0.02881) and MRCR 0.62807 (forecast 0.62644). Against 16× sampling with plain loss, natural gain rose 0.00067 [0.00023, 0.00112], while short and full BPB both **worsened**, by 0.00075 and 0.00009. MRCR full BPB fell by 0.02476. Do not advance this arm on the strength of its retrieval result. For the more aggressive `--distant-factor 16` forecast 0.02866 natural and 0.65373 MRCR at 256 from 8/32/128. Runs `cg169-p16-d512-16x16d{4,16}-u{updates}-a` use the [same scorer](https://github.com/marin-community/marin-logbooks/commit/dbd1d61d917243c1170c35d0382cca645bbdd9a6) and original attention.
+
+**d768 65K forecasts.** At [6959018](https://github.com/marin-community/marin-logbooks/commit/6959018f849c207a1f74498c6dc6a5408fd4b092) train 128 updates of d768 starting at 14,769 with the d512 65K command, only changing size. Jobs `cg169-tr768-65-x1-a` and `cg169-tr768-65-x16-grow-a` each use eight H100s. From 8/32/64 updates at weight 1 project book/code/MRCR gains of 0.01449/0.03669/0.59688 at 128. For 16× G/G the predictions are 0.01681/0.04299/0.62387. Check endpoints after locking these numbers.
+
+**Data interpolation.** The [Harrier default](https://github.com/marin-community/marin/blob/89f85850977656e822aa7c4cc4d9d006f56ba62e/experiments/grug/moe_hero_ep/harrier_long_context_mix.py) is **4×**. The 1× baseline above is an unskewed control. Include 4× explicitly before recommending a recipe. Compute expected long-document token share by summing wL/(S+wL) weighted by the original cell proportions, using w = 1 on cells skipped by the minimum-sequence guard in `sampled_data`. Here S and L count short and long tokens per cell in the frozen sample's length statistics. At d512 16K, weights 1/4/16/64 give approximately 22.0/43.3/66.1/82.7% long tokens. The shares for 65K are within 0.2 percentage points.
+
+Interpolate and extrapolate linearly in expected long share between the measured 1× and 16× S/S endpoints. Use slopes in units of the 16× minus 1× change of 0.48338 and 1.37569 at 16K, 0.48368 and 1.37320 at 65K. Freeze 4×/64× d512 16K forecasts of **0.02676/0.02819** natural and 0.58567/0.61589 MRCR. For 65K freeze **0.02504/0.02861** on books, **0.03999/0.04601** on code and 0.64851/0.68422 on MRCR. Compare to the closest observed endpoint in share. Reuse [6959018](https://github.com/marin-community/marin-logbooks/commit/6959018f849c207a1f74498c6dc6a5408fd4b092), changing `--long-weight` only.
