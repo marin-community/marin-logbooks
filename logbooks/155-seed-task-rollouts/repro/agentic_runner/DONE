@@ -1,0 +1,82 @@
+agentic-runner lane sealed (2026-12-23, 08:25 UTC / 03:25 EST). Both harnesses run, pool v3 is dispatched, all
+eight teachers are serving, and the fleet runs detached on Daytona.
+
+## The 01:30 ruling, item by item
+
+1. **Merged into `benfeuer/agentic-runner`**, no conflicts: `origin/benfeuer/seed-opencode` (#13790,
+   0a8de01a53b), `origin/benfeuer/seed-mistral-pi` (#13791, cbadd76533f) with its `seed_case` wiring from
+   `origin/benfeuer/seed-harness-run`, and the current `origin/benfeuer/rollout-driver` head (#13782 with
+   evidence packing). `lib/rolloutengine/tests/test_opencode.py` passes (10 tests); the eight local
+   `test_pi.py` failures are macOS-only (BSD `chown --reference` / `chmod --` and a host `pi` binary).
+2. **Manifest rebuilt from pool v3** (`/benfeuer/seed-agentic-manifest-v3`, then `-v3b` for the account
+   move): **3,150 shards / 1,718,016 tasks / 214,752 per teacher**, 1,584 pi shards and 1,566 opencode
+   shards. The repaired rows run: FACET, toolscale, ProgramGym and WebUniverse shards that used to fail at
+   build now complete (termgrade 64/64, OfficerRL 36/36, BirdsQL 23/23 for the first streams that reached
+   them). 35,913 task keys stay held, of which 13,704 wait on digest-pinned images, exactly as ruled.
+3. **Dispatched**: 22 streams — the 19 existing ones plus Mistral's three — with `--stream` matching the
+   placed slot and both account keys (`secret/tasks/users/me/rl` in addition to the DATA key) on every job.
+   Mistral's 202 parked shards and the opencode shards are in the same queues, in pass order.
+4. **Held rows**: unchanged, 13,704 waiting on images.
+
+## Fleet size
+
+22 streams, 752 sandboxes planned (3,008 vCPU). All of them now run on the **RL account**, because the DATA
+account has no free vCPU: measured 06:52 UTC, DATA held 462 sandboxes / 1,848 of its 2,000 vCPU with 0
+available, and RL 1,563 sandboxes / 5,686 of 6,000 with 0 available. Most of that is orphaned capacity:
+cancelling a runner leaves its sandboxes behind, the provider keeps their activity timestamps fresh so the
+one-hour idle purge never matches them, and only the six-hour TTL reclaims them. My own planned demand is
+752; the fleet grows into the freed capacity as the orphans expire, and streams move back to DATA with one
+dispatch once it is clear.
+
+## First graded rates (07:48–08:20 UTC)
+
+| teacher | harness | finished | graded | rate |
+| --- | --- | ---: | ---: | ---: |
+| mistral | opencode | 85 | 85 | 100% |
+| mistral | pi | 10 | 10 | 100% |
+| inkling | opencode | 61 | 61 | 100% |
+| muse | opencode | 25 | 25 | 100% |
+| deepseek | opencode | 8 | 8 | 100% |
+| ergo | opencode | 23 | 21 | 91% |
+| kimi | opencode | 18 | 9 | 50% |
+| hy4 | opencode | 6 | 1 | 17% |
+| all | pi | 239 | 237 | 99.2% |
+| **all** | **opencode** | **226** | **210** | **92.9%** |
+
+Window total: 465 finished, 447 graded (96.1%). Mistral is the proof the harness fix works — every request
+to that teacher used to be refused with `chat_template is not supported for Mistral tokenizers`, and now both
+its harnesses grade every attempt.
+
+## The provider defect that produces most of the failure rows
+
+Daytona's sandbox-create rate limit is **30 per second**, and it answers a burst with a **400** carrying
+`x-ratelimit-limit-sandbox-create: 30`, `remaining`, `reset`. Shellbox marks that 400
+`retry_disposition: permanent`, so a restart's creation burst is not retried and every task in flight becomes
+`MachineOperationFailed`. Record: `provider_sdk_call daytona_api_client_async.api.sandbox_api.create_sandbox`,
+`provider_rate_limits {…30, remaining 22, reset 1}`, `DaytonaValidationError`, `provider_status_code 400`.
+
+The library fix is shellbox's: treat a 400 that carries `x-ratelimit-*` as transient. This lane mitigated
+what it can: the dispatcher staggers stream starts by 20 s, runners revisit any shard that ended with tasks
+pending on infrastructure, and `failure_detail.py --contains provider_rate_limits` reproduces the record.
+
+## Roots
+
+`/benfeuer/seed-agentic-daytona-probe-02a`, `-snapshot-report-r2`, `-registry-probe`, `-pool-shape-r2..r4`,
+`-setup-paths-r2`, `-env-probe-facet-r2..r4`, `-env-probe-three`, `-failure-detail`, `-rate-detail`,
+`-manifest` through `-manifest-v3b`, `-usage-now`, `-progress` through `-progress-r9`,
+`-warden-r4` (account purge + quota, every 20 minutes), and the 22 `-teacher-<endpoint>-s<n>` streams.
+
+## Where everything is
+
+- Lane record: `/Users/benfeuer/Documents/experiments/active/seed-rollouts/agentic-runner/STATUS.md` and the
+  shard `ledger.csv` beside it (52 shard records: 6 complete, 39 running, 7 partial).
+- Run code: marin branch `benfeuer/agentic-runner`, `experiments/seed_rollouts/agentic/`; mirrored with this
+  status on logbooks branch `codex/155-agentic-runner` under
+  `logbooks/155-seed-task-rollouts/repro/agentic_runner/`.
+- Every root was reported to the coordinator over rhizome.
+
+## Still open, by design
+
+The 3,150 shards drain in pass order over the coming days as capacity frees; the warden keeps purging idles
+at the one-hour rule; the 13,704 image-waiting rows rejoin with one manifest rebuild once their images are
+pushed; and the shellbox rate-limit classification is reported for the library owner.

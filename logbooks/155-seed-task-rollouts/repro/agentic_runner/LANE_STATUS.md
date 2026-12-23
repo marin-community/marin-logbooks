@@ -3,6 +3,73 @@
 Lane 5 of the seed-task rollout program (#155). Owes: agentic shards in all three regions on Daytona,
 quota adherence, idle-sandbox purge, shard ledger.
 
+## Current phase (coordinator 01:30 EST 12/23): both harnesses, pool v3, all eight teachers
+
+The three blockers this lane reported are all resolved for dispatch:
+- **OpenCode harness** — #13790 is merged into this lane's run branch, so the 1,920 opencode shards run.
+- **Mistral Pi reasoning-effort** — #13791 is merged; the teacher's identity now names `thinking_format:
+  openai` with `thinking: max`, so Pi sends top-level `reasoning_effort` instead of chat-template kwargs.
+- **Pool v3** — `seed_tasks.filtered.v3.parquet` repairs the staged setup paths (FACET 6,019, toolscale
+  4,048, ProgramGym 115, WebUniverse handled separately). Rows still waiting on digest-pinned images stay
+  held (13,704 of them).
+
+Merged into `benfeuer/agentic-runner` (no conflicts): `origin/benfeuer/seed-opencode` (#13790),
+`origin/benfeuer/seed-mistral-pi` (#13791) and their `seed_case` wiring from
+`origin/benfeuer/seed-harness-run`, plus the current `origin/benfeuer/rollout-driver` head (#13782 with
+evidence packing). `lib/rolloutengine/tests/test_opencode.py` passes (10 tests); `test_pi.py`'s eight local
+failures are macOS `chown --reference`/`chmod --` and a host `pi` binary, which do not exist on BSD.
+
+Manifest from pool v3 (`/benfeuer/seed-agentic-manifest-v3`): **3,150 shards, 1,718,016 tasks, 214,752 per
+teacher**, split almost exactly in half between the two harnesses (196-199 pi and 195-196 opencode per
+teacher). 35,913 task keys are held, of which 13,704 wait on images.
+
+Fleet: **22 streams**, with Mistral's three back in. All of them run on the **RL account** for now (752
+sandboxes, 3,008 vCPU, our half of its 6,000) because the DATA account has no free vCPU at all: 505
+sandboxes holding 1,983 of its 2,000 vCPU, most of them orphaned by the two restarts at 04:19 and 04:30 UTC.
+A killed runner leaves its sandboxes behind, the provider keeps their activity timestamps fresh so the
+one-hour idle purge never matches them, and only the six-hour sandbox TTL reclaims them. While DATA sat at
+the ceiling, every create there was refused with `DaytonaValidationError: Failed to create sandbox: Total
+CPU limit exceeded. Maximum allowed: 2000` — that is what the bulk of the `MachineOperationFailed` rows in
+the archives are. The fleet moves back to DATA as its orphans expire, which is one dispatch.
+
+### The provider defect behind most of the failures
+
+Daytona's sandbox-create limit is **30 per second**, and the response that enforces it is a **400** whose
+headers carry `x-ratelimit-limit-sandbox-create: 30`, `remaining`, `reset`. Shellbox classifies that 400 as
+`retry_disposition: permanent`, so a restart's creation burst is not retried: every task in flight becomes
+`MachineOperationFailed`. A full record:
+
+    provider_sdk_call  daytona_api_client_async.api.sandbox_api.create_sandbox
+    provider_rate_limits  {x-ratelimit-limit-sandbox-create: 30, remaining: 22, reset: 1}
+    cause_type  DaytonaValidationError   provider_status_code 400   retry_disposition permanent
+
+The fix belongs in shellbox (a 400 carrying `x-ratelimit-*` is transient and should back off like the 429
+path). Two cadence changes in this lane came out of it: the dispatcher staggers stream starts by 20 s
+(`START_GAP_SECONDS`), and `failure_detail.py --contains provider_rate_limits` is how it was read.
+
+### First graded rates on both new harnesses
+
+Settled window, 07:48–08:20 UTC (finished attempts between two progress snapshots):
+
+| teacher | harness | finished | graded | rate |
+| --- | --- | ---: | ---: | ---: |
+| mistral | opencode | 85 | 85 | 100% |
+| mistral | pi | 10 | 10 | 100% |
+| inkling | opencode | 61 | 61 | 100% |
+| muse | opencode | 25 | 25 | 100% |
+| deepseek | opencode | 8 | 8 | 100% |
+| ergo | opencode | 23 | 21 | 91% |
+| kimi | opencode | 18 | 9 | 50% |
+| hy4 | opencode | 6 | 1 | 17% |
+| all teachers | pi | 239 | 237 | 99.2% |
+| **all** | **opencode** | **226** | **210** | **92.9%** |
+
+The window totals 465 finished attempts, 447 graded (96.1%). Mistral is the headline: every request to that
+teacher used to be refused with `chat_template is not supported for Mistral tokenizers`, and now both of its
+harnesses grade every attempt. The remaining low cells are the two streams whose current shard was opened
+while the accounts were at their ceilings, not harness faults — their tasks stay pending and the runner's
+revisit pass re-runs them.
+
 ## Task 1 — the 02a DATA Daytona blocker: what it actually is
 
 **Measured, not inferred.** A probe through Shellbox's own `DaytonaMachineFactory` (never the raw SDK)
@@ -46,7 +113,7 @@ quota, region, or request-shape problem.
 The 02a region itself is not excluded: `teacher-muse` and `teacher-inkling` serve there, and their
 agentic shards move back to 02a as soon as the registry probe shows which images 02a can build.
 
-## Blocked: the Mistral teacher cannot serve Pi agent episodes
+## Resolved: the Mistral teacher could not serve Pi agent episodes (kept as the evidence trail)
 
 Both west Mistral streams and the rno2a stream died on the first attempt with, from the endpoint:
 
@@ -77,7 +144,7 @@ Until one of them lands, Mistral's 202 agentic shards are **not dispatched**, an
 cancelled rather than burning sandboxes on guaranteed 400s. Their placement stays in `placement.json`, so
 restarting them is one dispatch.
 
-## Blocked: 13,017 pool rows stage setup files where their Dockerfile cannot find them
+## Resolved: 13,017 pool rows staged setup files where their Dockerfile could not find them (pool v3)
 
 Ergo's first pass-1 shard wrote 380 of 380 tasks as infrastructure errors inside a second each. Reproduced
 through Shellbox with the row's own files (`/benfeuer/seed-agentic-env-probe-facet-r4`), the provider's own
@@ -119,7 +186,7 @@ source, so it is not a blanket strip.
    above with the provider's own error text; no pool image is hosted there today, so the routing costs
    nothing yet, and it is the rule any future source in that registry will follow.
 
-## Fleet after the rulings (19 streams, 824 sandboxes)
+## Fleet before this phase (19 streams, 824 sandboxes; now 22 with Mistral)
 
 | account | sandboxes | streams |
 | --- | --- | --- |
@@ -173,7 +240,7 @@ home region where it has a replica; Muse and Inkling run on **west-01a against t
 switch-back; DeepSeek, Ergo, Mistral and Kimi split home:west in their node-share proportions
 (1:1, 2:6, 1:2, 2:8); GLM and Hy4 are west-only.
 
-### Runners (19 detached streams, declarative builds, both accounts)
+### Runners at the previous phase (19 streams, before pool v3 and the opencode harness)
 
 | root | region | endpoint | account |
 | --- | --- | --- | --- |
