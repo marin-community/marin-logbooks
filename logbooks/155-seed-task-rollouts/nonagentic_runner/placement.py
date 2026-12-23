@@ -140,6 +140,8 @@ def run_config(teacher: dict) -> dict:
             "tokenizer_revision": teacher["revision"],
             "context_window": context,
             "serving": {"max_model_len": str(context)},
+            # Kimi's tokenizer ships custom code; the driver loads it when the identity asks.
+            "trust_remote_code": bool(teacher.get("trust_remote_code", False)),
         },
         "max_tokens": min(MAX_TOKENS_CAP, max(1024, context // 8)),
         "generation_extra_body": dict(teacher["extra_gen_kwargs"]),
@@ -228,16 +230,12 @@ def main() -> None:
         raise ValueError(f"the manifest's teachers {sorted(by_teacher)} are not the fleet's {sorted(HOME_SHARES)}")
 
     config_names: dict[str, str] = {}
-    remote_code: dict[str, bool] = {}
     for teacher in sorted(by_teacher):
-        identity = teacher_identity(teacher)
-        config = run_config(identity)
+        config = run_config(teacher_identity(teacher))
         EvaluationRunConfig.model_validate(config)
         path = str(root / "configs" / f"{teacher}.json")
         StoragePath(path).write_text(json.dumps(config, indent=1) + "\n")
         config_names[teacher] = path
-        # A tokenizer that ships custom code needs it loaded; the run config refuses undeclared fields.
-        remote_code[teacher] = bool(identity.get("trust_remote_code", False))
 
     split = {teacher: split_regions(rows, teacher) for teacher, rows in by_teacher.items()}
     queues = assign_queues(split)
@@ -260,7 +258,6 @@ def main() -> None:
             "region": slot.region,
             "endpoint": slot.endpoint,
             "config": config_names[slot.teacher],
-            "trust_remote_code": remote_code[slot.teacher],
             "shards": [
                 {"shard_id": shard["shard_id"], "pass": shard["pass"], "n_tasks": shard["n_tasks"]}
                 for shard in queue
