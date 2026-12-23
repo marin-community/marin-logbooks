@@ -34,6 +34,7 @@ from experiments.grug.moe_hero_ep.train import build_train_dataset
 
 from . import horizon, train
 from .analysis import attention_settings
+from .cooldown import Cooldown
 from .distant import audit_prefix_mixture
 from .long_pool import LongPoolDataConfig
 from .measure import parse_measure_args
@@ -710,6 +711,127 @@ def test_lr_multiplier_applies_to_restored_moments_at_the_original_clock(tmp_pat
     assert float(resumed.hyperparams["adam_lr"]) == pytest.approx(0.10 * control.optimizer.adam_lr)
 
 
+@pytest.mark.parametrize(
+    ("size", "original", "start"),
+    [
+        ("d768", "f72c2318", 11_420),
+        ("d1024", "c986e1cf", 30_552),
+        ("d1536", "n4cp4-0ac666d2", 90_767),
+        ("d2048", "gb200-b696bd7f", 220_788),
+    ],
+)
+@pytest.mark.usefixtures("sample")
+def test_cooldown_cli_restores_the_saved_direct_parent_and_cools_both_schedules(tmp_path, size, original, start):
+    saves = (8, 32, 64, 128, 256, 384, 512)
+    updates, decay = 768, Cooldown(512, 64, 0.0155)
+    if size == "d2048":
+        saves += (768, 1024, 1466, 1536, 1594, 1850)
+        updates, decay = 2048, Cooldown(1850, 192, 0.0155)
+    recipe = dict(
+        phase="65k",
+        updates=updates,
+        at_update=saves,
+        mix=train.LongMix(16.0),
+        direct_from_4k=True,
+        attention=train.Attention.GROWING,
+        version="2026.12.23",
+        wandb_mode="offline",
+        mesh=train.Layout(4, 4) if size == "d1536" else None,
+        accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
+    )
+    parent = train.pilot(size, **recipe)
+    assert parent.name == f"grug/cg169-{size}-65k-x16-{updates}-direct4k-growing-{original}"
+    branch = train.pilot(size, **recipe, cooldown=decay)
+    assert branch.deps[0].read_only
+    plain = materialized_config(parent, str(tmp_path))
+    cooled = materialized_config(branch, str(tmp_path))
+    trainer = cooled.trainer.trainer
+    source = f"{parent.name}/2026.12.23/checkpoints/step-{start + decay.restore_update}"
+    assert trainer.checkpoint_search_paths(trainer.id)[-1] == str(tmp_path / source)
+    assert trainer.num_train_steps == cooled.data.mixture_start_step == start
+    assert cooled.stop_step == plain.stop_step == start + updates
+    assert cooled.model == plain.model and cooled.data == plain.data
+    assert cooled.trainer.data_seed == plain.trainer.data_seed
+    flags = (
+        f"--size {size} --version 2026.12.23 --phase 65k --updates {updates} --long-weight 16 "
+        f"--wandb-mode offline --direct-from-4k --attention growing --cooldown {decay.restore_update} "
+        f"{decay.duration} .0155"
+    ).split()
+    for saved in saves:
+        flags.extend(["--at-update", str(saved)])
+    if size == "d1536":
+        flags.extend(["--mesh", "4", "4"])
+    if size == "d2048":
+        flags.extend(["--accelerator", "GB200"])
+    plan = CliRunner().invoke(train.main, flags, catch_exceptions=False)
+    assert plan.exit_code == 0 and f"{branch.name}@2026.12.23" in plan.output
+    assert f"Start at {train.PUBLISHED_PREFIX}/{source}\n" in plan.output
+    assert f"Permanent steps [{cooled.stop_step}]" in plan.output
+
+    first = cooled.stop_step - decay.duration
+    for override in (None, plain.optimizer.adam_lr):
+        ordinary = plain.optimizer.lr_scheduler(start, override)
+        schedule = cooled.optimizer.lr_scheduler(start, override)
+        peak = plain.optimizer.learning_rate if override is None else override
+        prefix = jnp.arange(start, first + 1)
+        np.testing.assert_array_equal(jax.vmap(schedule)(prefix), jax.vmap(ordinary)(prefix))
+        expected = np.linspace(float(ordinary(first)), peak * decay.terminal_ratio, decay.duration)
+        # Interpolate in FP64 for comparison with the FP32 Optax schedule.
+        np.testing.assert_allclose(jax.vmap(schedule)(jnp.arange(first, cooled.stop_step)), expected, rtol=3e-7)
+        assert float(schedule(cooled.stop_step)) == float(schedule(cooled.stop_step - 1))
+
+
+def test_cooldown_identity_tracks_the_parent_save_and_terminal_schedule():
+    def branch(decay, *, saves=(32, 64), direct=True):
+        return train.pilot(
+            "d768",
+            phase="65k",
+            updates=128,
+            at_update=saves,
+            mix=train.LongMix(16.0),
+            direct_from_4k=direct,
+            cooldown=decay,
+            version="dev",
+        )
+
+    decay = Cooldown(64, 64, 0.0155)
+    arms = [
+        branch(decay),
+        branch(dataclasses.replace(decay, restore_update=32)),
+        branch(dataclasses.replace(decay, terminal_ratio=0.01)),
+        branch(dataclasses.replace(decay, duration=32)),
+        branch(decay, saves=(8, 32, 64)),
+    ]
+    assert len({arm.name for arm in arms}) == len(arms)
+    assert len({arm.deps[0].name for arm in arms}) == 2
+    with pytest.raises(ValueError, match="--at-update"):
+        branch(decay, saves=(32,))
+    with pytest.raises(ValueError, match="--direct-from-4k"):
+        branch(decay, direct=False)
+    with pytest.raises(ValueError, match="restore"):
+        branch(dataclasses.replace(decay, duration=65))
+    with pytest.raises(ValueError, match="terminal ratio"):
+        branch(dataclasses.replace(decay, terminal_ratio=0.05))
+
+
+def _rate_test_tensors():
+    matrix = jax.numpy.linspace(-0.015, 0.017, 12).reshape(3, 4)
+    params = {
+        "token_embed": matrix,
+        "output_proj": matrix,
+        "attn": {"w_q": matrix, "attn_gate": matrix},
+        "rms_attn": {"weight": matrix[0]},
+        "sconv_k": {"weight": matrix},
+        "mlp": {
+            "router": matrix,
+            "shared": {"w_up": matrix},
+            "expert_mlp": {name: matrix.reshape(1, 2, 2, 3) for name in ("w_up", "w_gate", "w_down")},
+        },
+    }
+    grads = jax.tree.map(lambda p: jax.numpy.sin(100 * p + 0.3), params)
+    return params, grads
+
+
 @pytest.mark.usefixtures("sample")
 def test_phase_rates_act_on_the_correct_tensors_with_existing_moments(tmp_path):
     def optimizer(**multipliers):
@@ -731,20 +853,7 @@ def test_phase_rates_act_on_the_correct_tensors_with_existing_moments(tmp_path):
     half = optimizer(lr_multiplier=0.5)
     # Restore the full rate on expert banks while reducing ordinary Adam to one eighth.
     treatment = optimizer(lr_multiplier=0.5, expert_bank_lr_multiplier=2.0, adam_lr_multiplier=0.25)
-    matrix = jax.numpy.linspace(-0.015, 0.017, 12).reshape(3, 4)
-    params = {
-        "token_embed": matrix,
-        "output_proj": matrix,
-        "attn": {"w_q": matrix, "attn_gate": matrix},
-        "rms_attn": {"weight": matrix[0]},
-        "sconv_k": {"weight": matrix},
-        "mlp": {
-            "router": matrix,
-            "shared": {"w_up": matrix},
-            "expert_mlp": {name: matrix.reshape(1, 2, 2, 3) for name in ("w_up", "w_gate", "w_down")},
-        },
-    }
-    grads = jax.tree.map(lambda p: jax.numpy.sin(100 * p + 0.3), params)
+    params, grads = _rate_test_tensors()
     state = jax.lax.fori_loop(0, 11_420, lambda _, s: control.update(grads, s, params)[1], control.init(params))
     regular, expected = control.update(grads, state, params)
     slower, _ = half.update(grads, state, params)
@@ -1013,14 +1122,82 @@ def _checkpoint_state(step):
     return {"step": jax.numpy.asarray(step), "opt_state": {"moment": jax.numpy.asarray(step * 2)}}
 
 
-def _restore_state(trainer):
+def _restore_state(trainer, template=None):
     return restore_grug_state_from_checkpoint(
-        _checkpoint_state(0),
+        _checkpoint_state(0) if template is None else template,
         checkpoint_search_paths=trainer.checkpoint_search_paths(trainer.id),
         load_checkpoint_setting=trainer.load_checkpoint,
         mesh=None,
         allow_partial=trainer.allow_partial_checkpoint,
     )
+
+
+@pytest.mark.usefixtures("sample")
+def test_cooldown_restores_real_optimizer_state_across_the_fork_and_mid_decay_retry(tmp_path, monkeypatch):
+    monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
+
+    def config(decay):
+        step = train.pilot(
+            "d768",
+            phase="65k",
+            direct_from_4k=True,
+            updates=8,
+            at_update=(2, 6),
+            continue_after=(1,),
+            cooldown=decay,
+            mix=train.LongMix(16.0),
+            attention=train.Attention.GROWING,
+            gram_product=train.GramProduct.DENSE,
+            version="dev",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    parent = config(None)
+    decay = Cooldown(2, 4, 0.0155)
+    branch = config(decay)
+    trainer = branch.trainer.trainer
+    start = trainer.num_train_steps
+    fork = start + decay.restore_update
+    params, grads = _rate_test_tensors()
+    plain = parent.optimizer.build(start)
+    cooled = branch.optimizer.build(start)
+    # Independent terminal reference through Grug's constant extension. MuonH and AdamH retract
+    # the weights after applying the rate, so their final updates need not scale linearly.
+    terminal = dataclasses.replace(
+        parent.optimizer,
+        min_lr_ratio=decay.terminal_ratio,
+        schedule_extension=dataclasses.replace(parent.optimizer.schedule_extension, final_lr_ratio=decay.terminal_ratio),
+    ).build(start)
+    saved = jax.lax.fori_loop(0, fork, lambda _, s: plain.update(grads, s, params)[1], plain.init(params))
+    template = {"step": jnp.asarray(0), "opt_state": cooled.init(params)}
+    assert jax.tree.map(lambda x: (x.shape, x.dtype), saved) == jax.tree.map(
+        lambda x: (x.shape, x.dtype), template["opt_state"]
+    )
+    root = parent.trainer.trainer.checkpointer.base_path
+    final = jax.lax.fori_loop(fork, parent.stop_step, lambda _, s: plain.update(grads, s, params)[1], saved)
+    save_checkpoint({"step": final.count, "opt_state": final}, parent.stop_step, f"{root}/step-{parent.stop_step}")
+    with pytest.raises(FileNotFoundError):
+        _restore_state(trainer, template)
+    save_checkpoint({"step": saved.count, "opt_state": saved}, fork, f"{root}/step-{fork}")
+    state = _restore_state(trainer, template)["opt_state"]
+    jax.tree.map(np.testing.assert_array_equal, state, saved)
+    for count in range(fork, branch.stop_step):
+        if count == branch.stop_step - 1:
+            retry = f"{trainer.checkpointer.temporary_base_path}/step-{count}"
+            save_checkpoint({"step": state.count, "opt_state": state}, count, retry)
+            state = _restore_state(trainer, template)["opt_state"]
+        assert int(state.count) == count
+        ordinary, expected = plain.update(grads, state, params)
+        actual, resumed = cooled.update(grads, state, params)
+        jax.tree.map(np.testing.assert_array_equal, resumed.inner_state, expected.inner_state)
+        if count <= branch.stop_step - decay.duration:
+            jax.tree.map(np.testing.assert_array_equal, actual, ordinary)
+        elif count == branch.stop_step - 1:
+            target, _ = terminal.update(grads, state, params)
+            jax.tree.map(np.testing.assert_array_equal, actual, target)
+            assert all(np.any(a != b) for a, b in zip(jax.tree.leaves(actual), jax.tree.leaves(ordinary), strict=True))
+        state = resumed
 
 
 @pytest.mark.parametrize(("prior", "direct"), [((), False), ((2,), False), ((2,), True)])

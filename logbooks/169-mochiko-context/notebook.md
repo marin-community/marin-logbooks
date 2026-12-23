@@ -2721,3 +2721,27 @@ On the 238 at d1024 direct 768 the updated log forecast at 512 passes (4K/full/G
 **Scaled terminal treatment.** Compare the direct run with an FP32 midpoint of two saves from the same training job. First test 128/256 and 512/768 on d768 and d1024, 512/768 on d1536, and 1850/2048 and 1536/2048 on d2048. Keep QK 1.48, log scaling .20 from 16384, 16× exposure and all ordinary heads. This changes the final weights at zero extra training steps. It uses extra checkpoint I/O. Compare 4K, 16K, 65K loss and gains at fixed final budget on the 79, and verify useful treatments on 72 or 238. Test the average of two independent shuffles separately at d1024, 4× and 16× growing at 128/256/512. Charge both shuffles in those tests. Compare with twice as many updates on the first shuffle.
 
 Ten interpolation tests (including the temporal path and the cross-variant step check) and four synthetic savings tests passed locally.
+
+### 2026-12-23 23:51 UTC - Scaling the terminal schedule and a direct test at d1536
+
+Freeze the following forecasts in BPB from the d1536 direct prefix through 128. Each triplet lists 4K loss, 65K loss and their difference G4. The development panel uses 79 books and projects. The other 238 consist of 96 different books and 142 different projects. Weight book and code equally after pooling bytes within each. All runs use 16× growing attention with a direct 4K handoff.
+
+| Panel and method | 256 | 512 | 768 |
+| --- | --- | --- | --- |
+| 79, raw change from d768 and d1024 | .597811/.569084/.028727 | .594461/.564558/.029903 | .593721/.562699/.031022 |
+| 79, same fraction of 4K steps | .598376/.568981/.029395 | .596788/.565819/.030969 | .596731/.564768/.031963 |
+| 79, d1024 blend | .598753/.569990/.028763 | .597683/.567645/.030038 | .597839/.566660/.031180 |
+| 238, d1024 blend | .572418/.537125/.035293 | .571346/.535357/.035989 | .571015/.534389/.036626 |
+
+For 32/64/128 → 256 the local log fit predicts .598224/.567806/.030418 on 79 and .571462/.535573/.035889 on 238. Inverse root gives .598531/.569651/.028880 and .571847/.536908/.034940. Run `normalized_transfer` and `direct_transfer` before verification. Also keep the d768 blend as a sensitivity test. Compare against holding the d1536 observation. Score both the errors for G4 and the largest absolute error across all three. Examine 16K loss separately.
+
+For the staged d1536 CP4 standard controls, the blends from 128 predicted .588128/.557919/.030209 at 4× and .587623/.556884/.030738 at 16× for 256. Measured .588259/.557973/.030286 and .587588/.556852/.030736 respectively. Predict 512 from 256 as follows.
+
+| Exposure | Log | Inverse root | Blend |
+| --- | --- | --- | --- |
+| 4× | .588316/.557076/.031240 | .588298/.557429/.030869 | .587968/.556986/.030983 |
+| 16× | .587350/.555739/.031611 | .587526/.556315/.031211 | .587283/.556142/.031141 |
+
+**Terminal decay experiment.** Let the direct budget at d1536 and d2048 be 20% of the nominal 65K-only allocation rounded to 256 updates, giving 768 and 2048. For the smaller widths use the existing 768 endpoint as a duration control. Use 10% of the pilot budget rounded to 64 steps as a linear cooldown ending at 1.55% of each parameter group’s peak. Hold the model, data order, attention, exposure, main schedule before the tail and number of trained tokens fixed. Retain all optimizer moments. At d768/1024/1536 use `--cooldown 512 64 .0155` and at d2048 use `--cooldown 1850 192 .0155` on the original unsplit direct run. Count replay and restart cost separately from the final model’s training cost.
+
+The d2048 working projection vs direct 2048 is −.000290/−.000225/−.000065, hence +.000299/+.000477/−.000178 vs staged 2048 + 2048. The full-loss projection lies only .000023 inside the point tolerance. Compare with the FP32 average and the standard direct endpoint. Check the predicted 1.15× token savings vs direct 2362 on the 238 as well as development, including uncertainty. Tests cover restart with an actual optimizer state, final parameter updates, four plan identities and pointwise schedules.

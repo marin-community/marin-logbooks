@@ -28,6 +28,9 @@ Repeat its intermediate saves with --from-16k-at-update and any prior endpoints 
 Use --from-16k-restore-update to branch at a saved update in the final 16K segment. Keep the
 source's full update count and save list so the original artifact remains identifiable.
 The two experimental 65K arms start the same shuffle at their own handoff and retain the joint learning-rate decay.
+To branch a direct 65K run, repeat the original flags including --updates and all --at-update
+saves. Add --cooldown 512 64 .0155 to restore update 512, replay up to the final 64 updates
+and linearly cool each rate from its ordinary value to 1.55% of its peak on the final update.
 Use --lr-multiplier to scale all rates for this phase. Then --expert-bank-lr-multiplier
 scales the MuonH step on routed expert matrices and --adam-lr-multiplier scales ordinary Adam
 on embeddings, router weights, attention gates, norm gains and short convolutions. Grug sets
@@ -119,6 +122,7 @@ from experiments.grug.moe_hero_ep.model import GrugModelConfig, HistoryDirection
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, RouterBiasMode, WatchMode
 
+from .cooldown import Cooldown
 from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_loss
 from .distill import Distill, DistillObjective
 from .intact import Archive, IntactRows, with_intact_rows
@@ -245,6 +249,7 @@ def _pilot_run(
     data_seed: int | None = None,
     suffix: str = "",
     variant: tuple[object, ...] = (),
+    cooldown: Cooldown | None = None,
 ) -> _PilotRun:
     """Reconstruct each completed segment's identity before binding the final restore point."""
     saves = sorted(set(at_update))
@@ -271,7 +276,14 @@ def _pilot_run(
             raise ValueError("Continuation endpoints must increase strictly between zero and total updates")
         previous = identify(start, end, previous).read_only_source()
         start = end
-    return identify(start, updates, previous)
+    parent = identify(start, updates, previous)
+    if cooldown is None:
+        return parent
+    if cooldown.restore_update not in parent.saves:
+        raise ValueError("--cooldown must select an interior --at-update in the final parent segment")
+    suffix += f"-cool{cooldown.duration}"
+    variant = (*variant, "cooldown", cooldown)
+    return identify(cooldown.restore_update, updates, parent.read_only_source())
 
 
 def sampled_data(
@@ -362,6 +374,7 @@ def pilot(
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
     continue_after: tuple[int, ...] = (),
+    cooldown: Cooldown | None = None,
     from_16k: Handoff16K | None = None,
     from_65k_16g: bool = False,
     direct_from_4k: bool = False,
@@ -419,6 +432,8 @@ def pilot(
     target_phase = PHASES[phase]
     if direct_from_4k and (target_phase != LCE_65K or from_16k is not None):
         raise ValueError("--direct-from-4k requires --phase 65k and excludes --from-16k")
+    if cooldown is not None and not direct_from_4k:
+        raise ValueError("--cooldown requires --phase 65k --direct-from-4k")
     if from_65k_16g and (size != "d2048" or target_phase != LCE_262K or from_16k is not None):
         raise ValueError("--from-65k-16g requires --size d2048 --phase 262k and excludes --from-16k")
     if size == "d2048" and target_phase == LCE_262K and not from_65k_16g:
@@ -632,13 +647,29 @@ def pilot(
         data_seed=data_seed,
         suffix=suffix,
         variant=variant,
+        cooldown=cooldown,
     )
 
     # Only the restore point advances. The optimizer and shuffled mixture keep their original phase origin.
     source_step = start
     if run.previous is not None:
         source = run.previous
-        source_step += continue_after[-1]
+        source_step += cooldown.restore_update if cooldown is not None else continue_after[-1]
+    optimizer = dataclasses.replace(
+        schedule.optimizer,
+        schedule_extension=continuation.schedule_extension,
+        use_syrk=gram_product == GramProduct.SYRK,
+        learning_rate=schedule.optimizer.learning_rate * lr_multiplier,
+        expert_bank_lr_multiplier=expert_bank_lr_multiplier,
+        global_attention_lr_multiplier=global_attention_lr_multiplier,
+        adam_lr=schedule.optimizer.adam_lr * lr_multiplier * adam_lr_multiplier,
+    )
+    if cooldown is not None:
+        optimizer = cooldown.optimizer(optimizer, updates)
+        click.echo(
+            f"Cooldown on counts {start + updates - cooldown.duration} through {start + updates - 1}, "
+            f"ending at {cooldown.terminal_ratio:g} of each peak rate"
+        )
     # Bind the same LCE recipe to the extra rung without changing Grug's published H100 ladder.
     stage = build_ladder_stage_run(
         run_id=run.run_id,
@@ -648,15 +679,7 @@ def pilot(
         schedule=schedule,
         stage=LadderStage(
             model=model,
-            optimizer=dataclasses.replace(
-                schedule.optimizer,
-                schedule_extension=continuation.schedule_extension,
-                use_syrk=gram_product == GramProduct.SYRK,
-                learning_rate=schedule.optimizer.learning_rate * lr_multiplier,
-                expert_bank_lr_multiplier=expert_bank_lr_multiplier,
-                global_attention_lr_multiplier=global_attention_lr_multiplier,
-                adam_lr=schedule.optimizer.adam_lr * lr_multiplier * adam_lr_multiplier,
-            ),
+            optimizer=optimizer,
             train_batch_size=rows,
             stop_step=start + budget,
             steps_per_eval=max(1, round(budget / 4)),
@@ -808,6 +831,12 @@ def pilot(
     help="Set the number of eight-GPU replicas and context shards. Keep the global batch and schedule.",
 )
 @click.option("--updates", type=click.IntRange(min=1), required=True, help="Total updates since the phase handoff.")
+@click.option(
+    "--cooldown",
+    type=(click.IntRange(min=1), click.IntRange(min=2), click.FloatRange(min=0, min_open=True)),
+    metavar="RESTORE_UPDATE DURATION TERMINAL_RATIO",
+    help="Branch a direct 65K pilot at an interior --at-update and cool each rate to a fraction of its peak.",
+)
 @click.option(
     "--lr-multiplier",
     type=click.FloatRange(min=0, min_open=True),
@@ -971,6 +1000,7 @@ def main(
     global_attention_lr_multiplier: float,
     adam_lr_multiplier: float,
     updates: int,
+    cooldown: tuple[int, int, float] | None,
     continue_after: tuple[int, ...],
     direct_from_4k: bool,
     from_65k_16g: bool,
@@ -1035,6 +1065,7 @@ def main(
         global_attention_lr_multiplier=global_attention_lr_multiplier,
         adam_lr_multiplier=adam_lr_multiplier,
         updates=updates,
+        cooldown=Cooldown(*cooldown) if cooldown is not None else None,
         continue_after=continue_after,
         direct_from_4k=direct_from_4k,
         from_65k_16g=from_65k_16g,
