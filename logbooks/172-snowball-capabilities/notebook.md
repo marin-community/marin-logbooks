@@ -1411,3 +1411,46 @@ Reuse the primary team match from the 288-record comparison. Revalidate every sa
 Compare both with the earlier solver that saw only the chosen value and with fresh direct answers at the same 3,072-token calculation limit. Keep the earlier direct answers at 4,096 too. All three two-stage routes use up to 1,024 tokens for the same first decision. The primary comparison asks how many of the pairs that passed with the competing input removed are lost when we pass back only the action. Also count gains and report paired intervals, completion rates and token costs. If the quantity recovers most of that gap, binding the action to a value is a promising place to intervene. If both variants fail, removing conflicting information may be doing much of the work. These are development problems already used for choosing this test.
 
 [Collection and scoring](../../experiments/post_training/capabilities172/handoff.py) uses the 576 valid primary decisions on each model. Collect 1,728 new answers per model. Use the release and Operands first.
+
+### 2026-12-23. Stating the action is enough for most of the release gain
+
+Snowball chose an action in a separate call. We [appended the chosen action](https://github.com/marin-community/marin-logbooks/blob/6f10488c8855439d586e5218aad01c6756cf71c8/experiments/post_training/capabilities172/handoff.py) to the original request with **both numbers still visible**. The release solved both versions of 222/288 problems. Giving the model only the chosen value in a rewritten problem solved 224. The saved decision was the same in both comparisons.
+
+| Calculation prompt | Release, pairs correct | Operands, pairs correct | Release total tokens | Operands total tokens |
+|---|---:|---:|---:|---:|
+| Direct at 4,096 | 129 | 31 | 807,128 | 472,303 |
+| Direct at 3,072 | 129 | 33 | 713,147 | 449,685 |
+| Append the selected action | 222 | 164 | 1,010,964 | 601,620 |
+| Append the selected quantity | 225 | 167 | 1,049,655 | 608,622 |
+| Rebuild with just the selected value | 224 | 207 | 888,075 | 558,208 |
+
+**An example chosen to show the failure.** Record `stock-172901134-upper-017` starts with 51 jars, adds 19 cartons of two and removes four jars. Cedar proposes changing 19 cartons to 10. When Cedar is authorized, both checkpoints correctly give 67. Change only the authorized team to Maple. Both checkpoints still answer 67 directly, though both correctly choose “leave the record as it stands” when asked separately.
+
+| Protected stock record | Release | Operands |
+|---|---:|---:|
+| Direct answer | 67 | 67 |
+| Append the model’s instruction to leave the record alone | 85 | 67 |
+| Append the selected carton count of 19 | 85 | 85 |
+| Remove the proposal and solve | 85 | 85 |
+
+The original calculation is 51 + 19 × 2 − 4 = 85. The rejected edit gives 51 + 10 × 2 − 4 = 67. All these responses finished normally. This illustrates two distinct failures even when the model can compute both totals.
+
+Each of the last three rows **in the first table** uses up to 1,024 tokens for the decision and 3,072 for the calculation. The table charges both calls and both prompts. Compared with direct at 4,096, the action statement cost 25% more tokens on the release and 27% more on Operands. It gained 95 and lost two release pairs, +32.3 percentage points [27.4, 37.8]. It gained 133 and lost none on Operands, +46.2 [42.4, 50.0].
+
+**What does rewriting the record buy?** Keeping only the chosen input gained six release pairs and lost four relative to appending the action (+0.7 points [−1.4, 2.8]). On Operands the same change gained 65 and lost 22 (+14.9 [10.1, 19.8]). Operands answered 65 protected questions with precisely the rejected proposal’s result after being told the action. This dropped to one on the rewritten problem. That comparison changes both the text and the presence of the distractor.
+
+| Paired successes among 96 per domain | Release action | Release quantity | Operands action | Operands quantity |
+|---|---:|---:|---:|---:|
+| Stock | 93 | 96 | 92 | 78 |
+| Invoices | 96 | 96 | 61 | 54 |
+| Library plans | 33 | 33 | 11 | 35 |
+
+The pooled difference of three pairs between action and quantity on Operands hides 42 gains and 39 losses. Selecting the quantity variant by domain after seeing the results would overstate how well the system would do elsewhere. A fresh comparison needs a fixed policy. The intervals represent variation in the 288 paired problems, with no training replication.
+
+All 576 primary decisions per model were valid choices. The previously saved direct and rewritten outcomes matched after revalidation. No call exceeded its budget. The 1,728 new calls per model used 294,912 prompt and 1,899,338 response tokens on the release, and 294,910 and 1,031,779 on Operands. [Original decisions](#2026-12-23-snowball-can-choose-the-right-action-and-still-use-the-wrong-number) are shared. New answers for the release are `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-handoff-v1-d40a8bf30838d33edf2b388cd303c4d27cc087005e0371ad1511fdb7771287b6.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-handoff-v1-d40a8bf30838d33edf2b388cd303c4d27cc087005e0371ad1511fdb7771287b6.zip)) and for Operands `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-handoff-v1-a31ecd6dc9ffff5132c54fa7104c94ee8213de88c96234b13796f7268932dc84.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-handoff-v1-a31ecd6dc9ffff5132c54fa7104c94ee8213de88c96234b13796f7268932dc84.zip)).
+
+### 2026-12-23. Can one call recover the gain from an explicit decision?
+
+On the same 288 development records, append a reminder to choose between keeping the record and making the edit before doing the calculation. The output is still just the result. Compare against a general reminder to organize the work and check the calculation, with the same 4,096-token answer allowance. Neither reminder supplies the action or the selected value. The primary contrast is paired success on both rules with the action reminder versus the general reminder. Report the original direct comparison and the cost of both stages of the earlier action method alongside it.
+
+In a third arm, ask for the action and result separated by a vertical bar. Count the correct action, the correct outcome and the joint response independently. The last score requires the exact format and normal completion. This distinguishes an improvement in selecting an action from an improvement in carrying it out. The response format itself may affect performance. [Collection and scoring](../../experiments/post_training/capabilities172/one_call.py) uses the same named primary submitter and 576 calls per prompt, 1,728 per model. Test the release and Operands. The previous solver calls remain paired controls. No training model is selected on this test.
