@@ -18,8 +18,6 @@ import pyarrow.parquet as pq
 from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer
 
-from experiments.marin_tokenizer import marin_tokenizer
-
 BASE = "89f85850977656e822aa7c4cc4d9d006f56ba62e"
 TOKENIZER_REVISION = "a5ca45f2feb6c959bd87b81689aa7279b5bdcaa2"
 PG19 = "d2f3c93e25bc848bd62bec2aa27a6bec14f4faf4"
@@ -218,6 +216,8 @@ def synthetic(tok, length: int, count: int) -> Iterator[Example]:
 
 
 def main():
+    from experiments.marin_tokenizer import marin_tokenizer  # noqa: PLC0415 - keep training dependencies out of scoring.
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--length", type=int, default=16384)
     parser.add_argument("--count", type=int, default=64)

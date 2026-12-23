@@ -17,7 +17,6 @@ import numpy as np
 from rigging.filesystem.buckets import filesystem_for
 
 from .corpus import Example, encode
-from .native import NativeScorer
 
 
 @dataclass(frozen=True)
@@ -161,6 +160,7 @@ def main():
         scorer = QwenScorer(args.size)
         devices = 1
     else:
+        from .native import NativeScorer  # noqa: PLC0415 - jax-triton clears the PyTorch kernel cache directory.
 
         scorer = NativeScorer(args.size, args.stage, args.checkpoint, qk_mult=args.qk)
         devices = scorer.mesh.size
