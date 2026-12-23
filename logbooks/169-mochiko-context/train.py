@@ -88,6 +88,7 @@ from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, WatchMode
 
 from .distant import with_distant_loss
+from .intact import Archive, IntactRows, with_intact_rows
 from .long_pool import LongPoolDataConfig, long_pool_report, with_long_pool
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
 from .tail import PREFIX_KEYS, TAIL_KEYS, audit_mixture, with_tail_loss
@@ -284,6 +285,7 @@ def pilot(
     replay_fraction: float = 0.0,
     tail_factor: float = 1.0,
     long_pool_min: int | None = None,
+    intact: IntactRows | None = None,
     lr_multiplier: float = 1.0,
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
@@ -395,6 +397,11 @@ def pilot(
             raise ValueError("The extended long pool would require a different supply guard")
         suffix += f"-pool{long_pool_min}"
         variant = (*variant, "long_pool", long_pool_min, blocks, _MIXTURE_BLOCK_SIZE)
+    if intact is not None:
+        if phase != "65k" or long_pool_min is not None or replay_fraction or distant_factor != 1 or tail_factor != 1:
+            raise ValueError("Intact windows require the regular 65K sampling pool and loss")
+        suffix += "-intact" if intact.replacement is None else "-natural"
+        variant = (*variant, "intact", intact)
     if lr_multiplier != 1:
         suffix += f"-lr{lr_multiplier:g}".replace(".", "p")
         variant = (*variant, "lr", float(lr_multiplier))
@@ -492,7 +499,9 @@ def pilot(
             trainer, tracker=tracker, checkpointer=checkpointer, load_checkpoint_path=resume_paths
         )
         data = sampled_data(ctx, schedule=schedule, phase=target_phase, start=start, mix=mix)
-        if long_pool_min is not None:
+        if intact is not None:
+            data = with_intact_rows(data, intact)
+        elif long_pool_min is not None:
             data = with_long_pool(data, min_tokens=long_pool_min, pilot_rows=updates * rows)
         elif replay_fraction:
             data = with_replay(data, fraction=replay_fraction)
@@ -614,6 +623,8 @@ def pilot(
     type=click.IntRange(min=1),
     help="Read N initial mixture rows on CPU, report tail weights and exit. Requires a non-unit --tail-factor.",
 )
+@click.option("--intact-plan", nargs=2, help="Private slot archive URI and SHA-256 for same-cell intact replacements.")
+@click.option("--intact-source", nargs=2, help="Alternate intact source URI and SHA-256 for the same planned slots.")
 @click.option("--code-weight", type=float, default=1.0, help="Relative weight of code and software clusters.")
 @click.option("--agent-weight", type=float, default=1.0, help="Relative weight of the agent transcript cluster.")
 @click.option("--wandb-mode", type=click.Choice(("online", "offline")), default="online", show_default=True)
@@ -630,6 +641,8 @@ def main(
     replay_fraction: float,
     tail_factor: float,
     long_pool_min: int | None,
+    intact_plan: tuple[str, str] | None,
+    intact_source: tuple[str, str] | None,
     pool_report: bool,
     audit_tail_rows: int | None,
     lr_multiplier: float,
@@ -647,6 +660,11 @@ def main(
 ) -> ArtifactStep[HeroThroughputResult]:
     if from_16k is None and (from_16k_at_update or from_16k_continue_after):
         raise click.UsageError("16K source saves require --from-16k LONG_WEIGHT UPDATES")
+    if intact_source and not intact_plan:
+        raise click.UsageError("--intact-source requires --intact-plan")
+    intact = None
+    if intact_plan:
+        intact = IntactRows(Archive(*intact_plan), Archive(*intact_source) if intact_source else None)
     handoff = None
     if from_16k is not None:
         handoff = Handoff16K(*from_16k, at_update=from_16k_at_update, continue_after=from_16k_continue_after)
@@ -666,6 +684,7 @@ def main(
         replay_fraction=replay_fraction,
         tail_factor=tail_factor,
         long_pool_min=long_pool_min,
+        intact=intact,
         lr_multiplier=lr_multiplier,
         updates=updates,
         continue_after=continue_after,
