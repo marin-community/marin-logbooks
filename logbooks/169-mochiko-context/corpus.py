@@ -155,8 +155,8 @@ def natural(tok, length: int, count: int) -> Iterator[Example]:
             break
 
 
-def retrieval(tok, length: int, count: int) -> Iterator[Example]:
-    """Keep full official conversations where the desired answer is outside the short window."""
+def retrieval_rows(tok, length: int, count: int | None = None) -> Iterator[tuple[Example, dict]]:
+    """Yield eligible MRCR examples with the original row for constructing exact turn controls."""
     for needles in (2, 4, 8):
         n = 0
         for shard in (1, 0):
@@ -181,12 +181,18 @@ def retrieval(tok, length: int, count: int) -> Iterator[Example]:
                     continue
                 prompts = paired_prompts(tok, prompt, length)
                 prompts["query"] = turns[0] + turns[-2] + turns[-1]
-                yield Example("mrcr", f"{needles}-{shard}-{index}", prompts, target, distance, needles)
+                yield Example("mrcr", f"{needles}-{shard}-{index}", prompts, target, distance, needles), row
                 n += 1
-                if n >= count:
+                if count is not None and n >= count:
                     break
-            if n >= count:
+            if count is not None and n >= count:
                 break
+
+
+def retrieval(tok, length: int, count: int) -> Iterator[Example]:
+    """Keep full official conversations where the desired answer is outside the short window."""
+    for example, _ in retrieval_rows(tok, length, count):
+        yield example
 
 
 def synthetic(tok, length: int, count: int) -> Iterator[Example]:
