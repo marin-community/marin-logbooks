@@ -286,3 +286,11 @@ The d1536 1× attempt `cg169-tr1536-16-x1-a` stalled before the first update. A 
 On the d512 16K 16× stream, try `--distant-factor 4` and `--distant-factor 16`. A training target is eligible if its exact five-token sequence ending there recurs in the same document and the nearest prior end is over 4096 tokens away. Normalize to preserve the loss mass in each packed row. This probes whether better use of the same distant evidence improves recall. Selecting targets on the gold token can bias learning toward copying. Check effects on both full and short text loss, and require confirmation on other domains and widths. Each pilot uses the same 256 updates with interior saves at 8, 32 and 128 as the original 16× control.
 
 For d512 16K with growing attention, fit the same budget rule to 8, 32 and 128 updates. Freeze predicted 256-update gains of 0.02947 natural and 0.60874 MRCR. The 128-update result is 0.02938 natural versus 0.02735 for the 16× fixed attention control.
+
+### 2026-12-23 06:53 UTC - Freeze the growing 65K endpoint and test a second extrapolation
+
+Use `dose` with `--updates 8 32 64 --target 128 --sources book code lookup mrcr` and the three corresponding `cg169-p65-d512-65x16g-u{update}-a` scores. At 128 updates predict 0.02751 books, 0.04833 code and 0.71346 MRCR on 65K. Compare with the 16× plateau under fixed attention and with the untrained 16K parent under the same log scaling. The two growing pilots train the model weights under a **fixed**, length-dependent scale. The coefficient itself is held constant.
+
+On the 262K MRCR oracle panel, compare the d1536 65K parent, the parent with the frozen 0.20 log slope above 65,536 keys, and the published 262K extension. Prediction before scoring is directional. A positive slope should help the parent recover the isolated needle effect, as it did at 65K. Check the full loss and ceiling separately.
+
+The development panels match raw text, with nominal lengths measured in Marin tokens. A full continuation can take the Qwen tokenizer over the nominal cap. No score truncates the text. Use the held-out panels whose complete continuations fit both tokenizers as a stricter test for the Qwen comparisons. Preserve the matched-text development series for the already frozen forecasts.
