@@ -117,3 +117,78 @@ def test_rejects_unmatched_settings_or_inputs_across_panels(tmp_path, field):
 def test_repeated_domain_cannot_overwrite_a_previous_panel(tmp_path):
     with pytest.raises(ValueError, match="disjoint"):
         compare([_panel(tmp_path, "book", "agent"), _panel(tmp_path, "book", "code")], 0.125)
+
+
+def _qwen_panel(root, *sources):
+    corpus, standard, joint = _panel(root, *sources)
+    qwen = standard.with_suffix(".qwen")
+    rows = []
+    for row in map(json.loads, standard.read_text().splitlines()):
+        # Qwen uses two tokens per target, Mochiko uses three for the same bytes.
+        offset = row["n_bytes"] * (0.01 if row["uid"] == "a" else 0.03)
+        tokens = {"4k": [4 + offset, 5], "16k": [1, 3], "32k": [4, 3], "full": [2, 4]}[row["condition"]]
+        del row["conditional"], row["tokenizer_revision"]
+        row.update(
+            checkpoint="Qwen/Qwen3.5-2B-Base@" + "a" * 40,
+            stage="qwen",
+            size="2B",
+            bits=sum(tokens),
+            n_tokens=2,
+            first_bits=tokens[0],
+            token_bits=tokens,
+        )
+        rows.append(row)
+        if row["condition"] == "16k":
+            rows.append(dict(row, condition="8k"))
+    qwen.write_text("".join(json.dumps(row) + "\n" for row in reversed(rows)))
+    return corpus, standard, joint, qwen
+
+
+def test_absolute_gap_changes_after_pooled_gain_crosses_qwen(tmp_path):
+    panels = [_qwen_panel(tmp_path, "book", "agent"), _qwen_panel(tmp_path, "code")]
+    rows = {(r.source, r.candidate, r.reference): r for r in compare(panels, 0.125)}
+    # Standard trails Qwen by .01 BPB on three bytes and .03 on seven bytes.
+    # Joint adds .04 BPB, crossing Qwen on both documents.
+    assert rows["book", "standard_native", "qwen_native"].g4.value == pytest.approx(-0.024)
+    joint = rows["book", "joint_native", "qwen_native"]
+    assert joint.g4.value == pytest.approx(0.016)
+    assert joint.g4_distance is not None
+    change = joint.g4_distance.change_vs_standard_native
+    assert (change.value, change.low, change.high) == pytest.approx([-0.008, -0.02, 0.02])
+    pooled = rows["book_code", "joint_native", "qwen_native"].g4_distance
+    assert pooled is not None
+    assert pooled.absolute.value == pytest.approx(0.023)
+    assert pooled.change_vs_native_pair.value == pytest.approx(0.006)
+    assert rows["code", "qwen_native", None].bpb_32k.value == pytest.approx(7 / 20)
+    two = rows["code", "qwen_two", None]
+    full = _mixture([4.2, 5], [2, 4]) / 20
+    assert two.bpb_full.value == pytest.approx(full)
+    assert two.g16.value == pytest.approx(_mixture([4.2, 5], [1, 3]) / 20 - full)
+    for method in ("joint_both", "joint_ensemble"):
+        delta = rows["code", method, "qwen_two"]
+        assert delta.bpb_full.value == pytest.approx(rows["code", method, None].bpb_full.value - full)
+        assert delta.g4_distance is not None
+        assert delta.g4_distance.change_vs_native_pair.value == pytest.approx(abs(delta.g4.value) - 0.01)
+    native = rows["code", "joint_both", "qwen_native"]
+    assert native.g4_distance is not None
+    assert native.g4_distance.change_vs_joint_native.value == pytest.approx(abs(native.g4.value) - 0.03)
+
+
+@pytest.mark.parametrize("error", ["bytes", "missing", "token_losses", "checkpoint"])
+def test_qwen_must_score_the_exact_same_utf8_panel(tmp_path, error):
+    panel = _qwen_panel(tmp_path, "book")
+    path = panel[-1]
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    if error == "bytes":
+        for row in rows:
+            row["n_bytes"] = 100
+    elif error == "missing":
+        rows.pop(next(i for i, row in enumerate(rows) if row["condition"] == "32k"))
+    elif error == "token_losses":
+        del rows[0]["token_bits"]
+    else:
+        for row in rows:
+            row["checkpoint"] = "Qwen/Qwen3.5-2B-Base@main"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    with pytest.raises(ValueError, match=r"Different evaluation|sets differ|token-losses|pinned tokenizer"):
+        compare([panel], 0.25)
