@@ -132,11 +132,11 @@ FLEET: tuple[Root, ...] = (
         name="teacher-hy4",
         model_config="RedHatAI/Hy4-NVFP4.yaml",
         cluster="cw-us-west-01a",
-        instances=4,
+        instances=6,
         max_in_flight=16,
         priority="batch",
         preemptible=True,
-        description="teacher-fleet: Hy4 NVFP4, 4 instances on west-01a (guarded)",
+        description="teacher-fleet: Hy4 NVFP4, 6 instances on west-01a (guarded)",
     ),
     Root(
         name="teacher-inkling-west",
