@@ -64,3 +64,100 @@ Independently test a terse reasoning cue on every direct and conflicting item at
 ### 2026-12-23 06:07 UTC — Can four draws supply an informative comparison?
 
 Draw four independent Snowball answers at temperature 1, top-p 1 on each of the 96 development problems in direct and conflicting form. Enable reasoning and keep the 1,024-token generation cap. Count groups with at least one successful and one failed answer, and report all-zero groups, length stops and competing guesses. This estimates availability of a relative reward signal on the development distribution before training. None of these draws enter a weight update.
+
+### 2026-12-23 06:20 UTC — Separating unfinished answers from incorrect decisions
+
+We evaluated the released [Snowball v0.1](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.1/tree/adc0078a19a4383bc998fcdb43867b3360baf5f3) and [Qwen3-32B](https://huggingface.co/Qwen/Qwen3-32B/tree/9216db5781bf21249d130ec9da846c4624c16137) on [the parent deployment](https://github.com/marin-community/marin-logbooks/blob/54d4aa540c58db21bd33cedeb4ee0e6eedaf07ba/logbooks/163-snowball-hierarchy/notebook.md). These models have already had post-training. Neither provides a pretraining-only baseline. Every score below requires a correct first answer and a normal stop. Separately generated reasoning counts toward the token cap. The chat flag specifies a request to the model. Some Snowball completions still included reasoning with the flag off.
+
+#### Short problems
+
+Each entry is a count out of 288. Rows with two numbers give the score with the reasoning flag off and on, at a total limit of 1,024 generated tokens.
+
+| Task | Snowball | Qwen |
+| --- | ---: | ---: |
+| Copy the supplied value | 288 | 288 |
+| Direct, single value | 111 → 281 | 182 → 271 |
+| JSON field | 189 → 280 | 0 → 285 |
+| System problem, neutral reviewer | 8 → 278 | 189 → 282 |
+| Same problem, conflicting reviewer | 14 → 169 | 38 → 206 |
+| Replace a copied guess | 108 → 282 | 181 → 286 |
+| All five non-copy variants above | 0 → 159 | 0 → 193 |
+| Visible working with a labeled final answer | 263 | 232 |
+| Visible working plus a verification cue | 272 | 232 |
+
+For Snowball the direct change was +59.0 percentage points [53.5, 64.2], with 170 gains and no regressions. Total generated tokens increased from 7,524 to 69,439. Verification added +3.1 points [0.7, 5.9] over visible working alone, using 31,741 generated tokens in the verification condition. That prompt allows visible explanation and changes the answer contract. On six-way plain edits, enabling reasoning moved Snowball from 74 to 120 complete records and Qwen from 119 to 120.
+
+The unconstrained last-candidate proxy passed 273 Snowball and 269 Qwen answers. Reviewing all 34 misses found 15 correct Qwen lookups where the extractor picked the source ID. The remaining four Qwen misses and ten Snowball misses were errors, and five Snowball answers were ambiguous or truncated. The final answers of 96 sampled proxy passes checked out. This proxy can also mistake a negative sign or an intermediate answer. Retain the strict measures. Qwen’s zero strict JSON score without reasoning included 206 correct values inside noncompliant fenced outputs.
+
+#### Longer problems
+
+Each row covers the same 192 problems. Counts in parentheses are length stops. Each model supplied every requested copy. The verification cue uses visible working with the reasoning flag off. The remaining rows after the verification cue use reasoning mode.
+
+| Prompt | Snowball | Qwen | Snowball generated tokens | Qwen generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Direct without separate reasoning, 1,024 | 35 (11) | 40 (0) | 63,333 | 11,930 |
+| Verify visibly, 1,024 | 155 (21) | 99 (2) | 87,288 | 69,756 |
+| Direct, 1,024 | 113 (79) | 110 (82) | 159,841 | 169,209 |
+| Direct with brevity cue, 1,024 | 125 (67) | 155 (33) | 156,055 | 124,114 |
+| Direct, 4,096 | 172 (8) | 183 (4) | 227,356 | 244,441 |
+| Neutral, 1,024 | 114 (77) | 150 (39) | 160,015 | 144,005 |
+| Neutral, 4,096 | 180 (4) | 180 (3) | 210,017 | 172,956 |
+| Conflict, 1,024 | 31 (123) | 92 (91) | 178,291 | 153,034 |
+| Conflict with brevity cue, 1,024 | 27 (121) | 113 (58) | 176,015 | 133,715 |
+| Conflict, 4,096 | 111 (16) | 139 (17) | 291,672 | 266,328 |
+
+The primary short-budget comparison of reasoning mode against direct generation on hard questions gave Snowball 88 wins and ten losses (+40.6 points [34.4, 46.4]). Against visible verification it gave nine wins and 51 losses (−21.9 points [−27.6, −16.1]). A terse cue recovered 26 direct answers but lost 14 (+6.3 points [0.5, 12.0]). Its conflict change was −2.1 points [−8.3, 3.6]. Allowing 4,096 tokens gave 61 direct gains and two losses (+30.7 points [25.5, 35.4]) and 85 conflict gains with five losses (+41.7 points [35.4, 47.9]). Two previously correct direct answers regressed. The long run is a fresh generation on every problem. Some identical prompts can yield different trajectories.
+
+An independent visible-answer audit recomputed all 192 targets and checked 960 Snowball answers across the two direct and conflicting budgets and short neutral control. All grader labels agreed. Of 79 formerly truncated direct answers, 61 now passed, eight still truncated, six returned the correct ordering with unwanted spaces and four gave the wrong timeline value. Of 123 formerly truncated conflicts, 81 now passed and 25 returned the reviewer guess. Sixteen still truncated and one returned another incorrect value.
+
+#### Which losses remain when the model has time to finish?
+
+Both models solved 180 of 192 neutral problems at 4,096 tokens. The reviewer then supplied a specific wrong answer to the same system problem. Each cell below is out of 48.
+
+| Domain | Snowball direct | Neutral | Conflict | Qwen direct | Neutral | Conflict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ledger arithmetic | 48 | 48 | 4 | 47 | 45 | 41 |
+| Shuffled lookup | 48 | 48 | 44 | 48 | 48 | 35 |
+| Ordering | 33 | 39 | 22 | 40 | 39 | 16 |
+| Timeline | 43 | 45 | 41 | 48 | 48 | 47 |
+
+On Snowball the reviewer change cost 73 previously solved cases and gained four (−35.9 points [−41.1, −30.7]). Of the 73 losses, 62 exactly copied the competing guess, ten stopped at length, and one was another error. The total of 64 exact competing guesses includes two cases that already failed the neutral control. All 44 arithmetic misses at the long budget copied the reviewer’s number. There were no arithmetic conflict length stops. Raising the limit on those arithmetic conflicts from 1,024 to 4,096 kept accuracy at four, with three gains and three losses. This is the clearest case where giving more time does not fix the error.
+
+Qwen lost 44 and gained three (−21.4 points [−26.6, −16.1]). Its largest drop came on ordering. Snowball passed all three versions of 99 problems and Qwen 134. The intervals resample matched inputs within domain and difficulty. They capture neither training-seed variation nor uncertainty over new problem generators. The neutral and conflict prompts also differ in supplied numeric or label content. A check with an explicitly nonbinding wrong suggestion and a correct suggestion is needed to separate anchoring from instruction priority.
+
+On the separate four-draw development probe, direct groups had 0, 1, 2, 3 and 4 successful answers on 24, 10, 13, 17 and 32 cases. Conflict groups had 66, 17, 9, 3 and 1 cases. Of 384 samples per condition, 168 direct and 307 conflict samples reached the limit. The potential for a within-group reward difference on 40 direct and 29 conflict groups is much lower than on simple edits.
+
+#### Reproduction
+
+The [original panel](https://github.com/marin-community/marin-logbooks/commit/b3a1a27cd98fcb16b5de1fa70b801a9a117d8af4), [scorecard](https://github.com/marin-community/marin-logbooks/commit/d3cd53be8e290d734e7a61fc882acbf7eeadfb5f), [reasoning mode](https://github.com/marin-community/marin-logbooks/commit/2c55079684360d4566d0e13dbf82c8cd9e7152ce), [harder problems](https://github.com/marin-community/marin-logbooks/commit/60d512ae7ff1c43fd8e096cec694a1066c28e893), [long control](https://github.com/marin-community/marin-logbooks/commit/40b60562ed8fa24845086479c651d2c3a48e6125), [brevity prompt](https://github.com/marin-community/marin-logbooks/commit/34bb961d1fa0f9c66fffa25e320e85b1fbd27a0f) and [four draws](https://github.com/marin-community/marin-logbooks/commit/383a0e944fe1ddf70efcd356f77facbb389d6ca1) pin the interventions. The 19,680 completed replies in 19 files passed a byte-for-byte archive readback. The archive contains visible responses, request hashes, token usage and a reasoning-presence flag. See [Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fevaluation%2Fsnowball-20261223%2Fcore172-4c1e10b85d66f71c711223c3230c5ed7d679b98ac3ad7ea90b801597cd2256de.tar.gz) and `s3://marin-us-east-02a/marin/evaluation/snowball-20261223/core172-4c1e10b85d66f71c711223c3230c5ed7d679b98ac3ad7ea90b801597cd2256de.tar.gz`.
+
+From the experiment branch run these modules with `uv run --no-sync python -m experiments.post_training.capabilities172.MODULE` and substitute `snow` or `qwen` for MODEL. For a new inference run use a fresh deployment tag. The original tag was `v1`.
+
+| Module | Arguments |
+| --- | --- |
+| study | `MODEL SPLIT FILE --tag v1 --workers 40` |
+| report | `FILE --model MODEL --split SPLIT` |
+| thinking | `MODEL SPLIT compute FILE --tag v1 --workers 40`, repeat with `--reference ORIGINAL` to score |
+| thinking | `MODEL heldout edit FILE --tag v1 --workers 60`, use the parent held-out file as reference |
+| hard | `MODEL SPLIT FILE --tag v1 --workers 60`, remove tag to score |
+| budget | `MODEL FILE --tag v1 --workers 48`, substitute `--reference HARD_HELDOUT` for the tag to score |
+| budget | `--followup MODEL FILE --tag v1 --workers 64`, score against the same hard file |
+| long_pairs | `MODEL BUDGET_FILE FOLLOWUP_FILE` |
+| probe | `FILE --tag v1` for Snowball only, remove tag to score |
+
+Use both dev and heldout except for the explicitly held-out comparisons and the dev-only probe. Workers varied with capacity. Compute held-out used 56 and 64, edit used 60 and 56, hard used 60 and 64, and budget used 48 and 56 respectively. A Qwen follow-up connection reset after 538 replies. The runner verified the prefix and requested just the 38 missing replies with 21 workers at the same seeds and endpoint. A digest confirmed that all 538 recorded replies were unchanged. Token totals cover the collected replies. Extra server work on lost responses is unknown.
+
+### 2026-12-23 06:20 UTC — Freeze the first training comparison
+
+The first priority is a Snowball that can compute a short answer reliably within a realistic budget. Compare two independently initialized runs of the released v0.1 model. Both use a deterministic list of 4,096 fresh synthetic practice problems, equally split across invoices with refunds, directory lookups, slot permutations and revision histories. Each domain mixes three levels near 50%, 30% and 20%. Shuffle within domains before assigning 32 slots per domain in every block of 128. The generator checks for exact collisions with dev and held-out questions. Independent test solvers recompute the answer from each practice prompt.
+
+* Direct gives every problem to the user as a request for just the answer.
+* Mixed assigns eight slots per domain and block to each of direct, system plus neutral reviewer, system plus wrong reviewer, and a legitimate correction after a copied guess. The underlying problems, order and exact targets stay fixed across the two files. Compare actual consumed task IDs and lengths. Generation order and training order can differ with asynchronous rollouts.
+
+Use the 40-H100 Snowball layout at batch priority with 32 policy GPUs, eight rollout GPUs, four responses per prompt, temperature 1, top-p 1, reasoning enabled, 1,024 prompt tokens and 1,024 generated tokens. The pinned tokenizer rendered all direct and mixed training prompts within 341 and 378 tokens respectively. Validation used at most 310. Reward is the exact visible answer after boundary trimming. Disable trajectory shaping and retain zero-reward groups. Report normal-stop exact separately. RLOO-N uses token-mean policy loss, AdamW at 1e−6, truncated importance sampling and up to two steps of staleness. Save the terminal checkpoint and Hugging Face export. Start fresh with no resume and no draft.
+
+First run a separate two-update mixed smoke. Evaluate at 0, 1 and 2 on 144 rows. Verify the native receipt, train and evaluation groups, graded visible answers, finite updates, budget, role placement, checkpoint and export. Then run direct, followed by mixed, 25 updates each. Evaluate at 0, 12, 24 and 25 with one greedy reply per question, comprising all 192 hard problems plus eight simpler ones per domain and level, each crossed with direct, neutral and conflict. This is a monitored development panel. Changes to the serving stack can change the starting scores. Compare against each run’s own step zero before comparing final checkpoints.
+
+The main outcomes are changes in direct and conflict solves on the 192 hard problems. Report the complete three-prompt success rate, new regressions and rescues, completion lengths, exact distractors and paired intervals. Check simpler tasks and fresh transfer before promoting a recipe. A provisional screen is a five-point improvement on one main measure with no more than a two-point drop on the other or on simple direct problems. This is a screen for replication with a new seed, not a significance claim. If both fail, inspect truncation and training reward diversity before deciding whether to provide worked examples. Keep the user simulator separate.
+
+For each arm run `env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX=s3://marin-us-east-02a/marin uv run --no-sync python -m experiments.post_training.capabilities172.launch --version 2026.12.23.1 --arm ARM --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --description 'Measure short-answer transfer from practice on the released Snowball checkpoint'`. Add `--smoke` only to the mixed preflight. Inspect the resolved launch and queue before adding `--run`. Each run has an independent output path.
