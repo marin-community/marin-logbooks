@@ -447,3 +447,38 @@ status: active
 - Decision and next action: publish the manifests as the deliverable; record the B2 32k warning, the
   multilingual gap and the unrun mix-level decon scan in STATUS rather than papering over them. No
   training launch.
+
+### 2026-12-23 02:00 UTC - r2: the B2 band top-up removes the seven-pass cut and leaves the 128k cut 0.67B short
+
+- Question or hypothesis and reason for trying it: r1 measured B2's 32k stage at 6.90 passes and its 128k
+  stage at 1.47. The user rejected resampling that short band, so #161 built a fresh top-up; the question
+  was whether fresh contexts, added as disjoint cuts, bring every B2 stage to one pass or less without
+  touching the decided band shares.
+- Published source revision: Marin branch `lce-mix-natural` at `63b0ec1565c` (three extra B2 cuts from a
+  second cache; `mix.py` target re-split by measured supply).
+- Command or material configuration: in-region BATCH CPU on `cw-us-east-02a`, no job timeouts:
+  `lcemix-b2tok-band` (`build_caches.py crossrepo` over `prod_v1_band_topup/data/{32k-64k,128k-256k}/*.parquet`),
+  `lcemix-bandcheck` (read-only band distribution of the new cache), `lcemix-stats-r2` (`mix.py stats`),
+  `lcemix-mixman-r2` (`mix.py plan`).
+- External inputs and artifact references: `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1_band_topup/`;
+  cache `s3://marin-us-east-02a/marin/lcemix/caches/crossrepo/prod_v1_band_topup@2026.12.22`; published
+  `s3://marin-us-east-02a/marin/lcemix/mix/2026.12.22-r2/` (`length_stats.json`, `data.json`,
+  `data-262k.json`, `mix/SUMMARY.md`).
+- Result, including failure or restart: the top-up cache holds 143,502 documents and 8.446B tokens (the two
+  source directories tokenized completely: 127,316 + 16,186). B2 by stage: 32k supply 0.87 → 6.21B and
+  passes 6.90 → 0.97; 64k unchanged at 0.55; 128k supply 6.81 → 9.33B and passes 1.47 → 1.07; 256k supply
+  6.86 → 9.39B and passes 0.73 → 0.53. One submission failed before running (`lcemix-mixman-r2` without
+  `--enable-extra-resources`); resubmitted, no data effect.
+- Evidence: `mix-parity-2026-12-22-r2.md` (147 cut-stage rows), `mix/SUMMARY.md`, the `lcemix-bandcheck`
+  line `{"documents": 143502, "total": 8445797089, "tokens_above": {"32768": 8129393218, "65536": 2789529022,
+  "131072": 2530081806, "262144": 8243428}}`.
+- Interpretation and limitations: the 32k warning is genuinely gone. The 128k cut stays above one pass by
+  7% because the top-up measures ~28% below the lane's own figures (7.19B → 5.34B; ≥3.5B → 2.52B), so
+  contexts they labelled 128k sit just under our 131,072-token threshold: 0.26B land in (65,536, 131,072]
+  and 0.32B below 32,768, where no cut wants them. Planned tokens are unchanged (199.99B; stages 49.99 /
+  60.00 / 60.01 / 29.99), so this is a supply fact, not a weight change. The alternative fixes were both
+  rejected: capping the cut dilutes the cross-repo signal the component exists for, and reading shorter
+  contexts at the 128k stage would blur the band the component is defined by.
+- Decision and next action: publish r2 as the mix of record; request about 0.7B more unique
+  (131,072, 262,144] tokens from #161 to bring the last stage to one pass; keep the 22.5B multilingual gap
+  and the unrun mix-level decon scan recorded rather than papered over. No training launch.

@@ -1,8 +1,9 @@
 # MIX-PROPOSAL — a new long-context-extension mix for Snowball and Mochi
 
-Status: **final mix, approved decisions 2026-12-20.** 200B tokens, all languages, 30% code
-(15% natural long code + 15% cross-repo), 15% synthetic (30B / ≈280k samples). **Proposal only:** no
-training run is launched until the coordinator relays the user's approval for the ablation.
+Status: **final mix, approved decisions 2026-12-20; built and re-published as `2026.12.22-r2`.** 200B
+tokens, all languages, 30% code (15% natural long code + 15% cross-repo), 15% synthetic (30B / ≈280k
+samples). **Proposal only:** no training run is launched until the coordinator relays the user's
+approval for the ablation.
 
 Program issue: [marin-logbooks#162](https://github.com/marin-community/marin-logbooks/issues/162).
 Cross-repo component: [#161](https://github.com/marin-community/marin-logbooks/issues/161).
@@ -285,6 +286,15 @@ a first-run share to grow, not a ceiling.
 
 Band split of the multilingual share: 5.0 / 6.0 / 7.0 / 4.5 across 32k / 64k / 128k / 256k.
 
+**As built (2026-12-22).** Component A's 32k stage is the only band that needed new prose caches
+(the 11 prose sources at 32k–64k); its 64k/128k/256k stages read the tokenized Longmino buckets,
+which already exceed every target. B2's 256k stage reads its 131,072+ population, because the
+cross-repo lane built 64k–128k and 128k–256k contexts and nothing above 262,144. The 22.5B
+multilingual share is **not** sourced: the 18 `finepdfs` language subsets were not in the A band
+plan, and adding them changes every prose source's sampling modulus, so it is a follow-up build
+rather than a reallocation. `mix.py` derives exactly the caches the plan built, so parity reports
+these as measured supply, not as intent.
+
 ### Measured parity of the built mix (2026-12-22)
 
 `mix.py stats` measured all 87 cuts and published `length_stats.json`, `data.json` (four-stage
@@ -330,8 +340,42 @@ Three results change what a training run should watch:
 The full 144-row cut-stage table, with per-cut lower/upper bounds and weights, is in
 `research/mix-parity-2026-12-22.md` and in the published `mix/SUMMARY.md`.
 
-Rules that apply to the whole mix:
+### Revision r2: the B2 band top-up (2026-12-22)
 
+The user rejected resampling B2's short band. The #161 lane therefore built a fresh top-up
+(`prod_v1_band_topup/`: 127,316 contexts in (32k, 64k] and 16,186 in (128k, 256k]), which is
+tokenized in region into a second B2 cache and enters the mix as three extra cuts — (32k, 64k] in the
+32k stage, (128k, 256k] in the 128k and 256k stages. B2's per-stage target is re-split across the old
+and new caches by measured supply, so the old cuts are simply read fewer times; nothing is capped,
+stitched, duplicated or resampled.
+
+Published as `2026.12.22-r2`: `s3://marin-us-east-02a/marin/lcemix/mix/2026.12.22-r2/`
+(`length_stats.json`, `data.json`, `data-262k.json`, `mix/SUMMARY.md`), measured by
+`/benfeuer/lcemix-stats-r2` over 90 cuts / 147 cut-stage rows. Per-component planned tokens are
+unchanged (A 90.01B, B1 29.99B, B2 30.00B, C 30.00B, D 19.99B = 199.99B; stages 49.99 / 60.00 / 60.01
+/ 29.99), so the §3 curriculum and shares still hold exactly.
+
+| B2 stage | r1 supply (B) | r2 supply (B) | r1 passes | r2 passes |
+| --- | --- | --- | --- | --- |
+| 32k | 0.87 | 6.21 | **6.90** | **0.97** |
+| 64k | 16.51 | 16.51 | 0.55 | 0.55 |
+| 128k | 6.81 | 9.33 | 1.47 | **1.07** |
+| 256k | 6.86 | 9.39 | 0.73 | 0.53 |
+
+The 32k cut is fixed: the r1 build warning (seven passes over 0.87B of short contexts) is gone. The
+128k cut improves from 1.47 to 1.07 passes and remains the only cut in the mix above one pass: it is
+0.67B short of the 10.0B target. The top-up's own measured distribution explains the gap — 143,502
+documents and 8.446B tokens split as 0.32B at ≤32,768; 5.34B in (32,768, 65,536]; 0.26B in
+(65,536, 131,072]; 2.52B in (131,072, 262,144]; 0.008B above 262,144 — so the lane's quoted 7.19B and
+≥3.5B run about 28% above what the Marin tokenizer measures, which puts contexts they labelled 128k
+just under our 131,072 threshold. Closing the 128k stage needs ~0.7B more unique
+(131,072, 262,144] tokens; it is a top-up request, not a reallocation.
+
+Every other component stays under one pass: A 0.30–0.87, B1 0.27–0.63, C 0.97, D 0.04–0.20. The
+22.5B multilingual share is still 0.00B for the reason in the r1 table: the A band plan predates the
+`finepdfs` language subsets. The full 147-row table is in `research/mix-parity-2026-12-22-r2.md`.
+
+Rules that apply to the whole mix:
 1. **Length provenance is logged.** Every batch records the share of tokens drawn from a single
    document (`longest_document_token_fraction`). The acceptance criterion at 128k is ≥70% of
    sequences with at least half their tokens from one document; at 256k, ≥80%.
@@ -555,17 +599,30 @@ disjoint from `openai/mrcr` rather than merely deduplicated against it.
 
 ### 7.1 Prerequisites (scope only — nothing here is built until the proposal is approved)
 
+Status 2026-12-22: all three are now implemented on `lce-mix-natural`; no smoke run has been
+launched from this data-only lane, so none has a validated score yet.
+
 1. **Add MRCR at 128k and 256k.** MRCR's protocol window is 73,728 today, and the declared window
    replaces the served window, so bins above 64k never run. Add `MRCR-128k` (`max_context=135232`)
    and `MRCR-256k` (`max_context=262144`) variants in
    `experiments/evaluation/benchmarks/long_context.py` and the catalog/YAML, and verify a 262k
-   model actually serves the 128k bins.
+   model actually serves the 128k bins. **Done:** they are protocols `128k` and `256k` of `mrcr`.
 2. **Add RULER.** It is absent repo-wide; it needs a pinned rendered task set (13 tasks over
    Paul Graham essays, SQuAD and HotpotQA), not an HF pin. Minimum viable subset: NIAH-multikey,
    NIAH-multivalue, variable tracking, aggregation, and the long-context QA tasks.
+   **Done as `ruler`:** `self-long/RULER-llama3-1M@5da49ee` (MIT) covers all 13 tasks at
+   32k/64k/128k (`202k` protocol) and 256k. The render is chat-templated, so the wrapper is
+   stripped back to RULER's own prompt bytes; the upstream `string_match_all` /
+   `string_match_part` metrics and per-task grouping are used. Scores are comparable across
+   Marin runs, not to the paper's table (its decode caps differ).
 3. **Add AA-LCR** to the eval catalog (importer + scorer + benchmark module + catalog line + YAML +
    tests). It is Apache-2.0 and already used as a decon source, so the pin exists; only the
-   evaluation path is missing.
+   evaluation path is missing. **Done as `aa-lcr`:** documents joined from the pinned
+   `extracted_text` archive, the publisher's version 1.1 equality-checker judge prompts used
+   verbatim, `requires_judge=True` with the Together binding in `evaluations.yaml`. The publisher
+   does not release its harness input format, so the document presentation is Marin's own and is
+   stated in the module docstring.
+
 
 ### 7.2 Primary metrics per run
 
