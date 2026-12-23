@@ -1270,6 +1270,8 @@ class ImageJob:
     workdir: str
     files: list[tuple[str, SourceFile, int]] = dataclasses.field(default_factory=list)
     pool_task_key: str = ""
+    script: str = ""
+    workspace_root: str = ""
 
 
 @dataclasses.dataclass
@@ -1609,13 +1611,20 @@ def collect_webuniverse(
             if not dockerfile:
                 dockerfile = result.get("dockerfile", "")
             instructions = docker_instructions(dockerfile)
-            non_copy = [
-                instruction
-                for instruction in instructions
-                if instruction.partition(" ")[0].upper() not in {"COPY", "ADD"}
-            ]
-            variant = content_sha256("\n".join(non_copy).encode())
-            variants.setdefault(variant, non_copy)
+            seen_copy = False
+            pre_copy: list[str] = []
+            post_runs: list[str] = []
+            for instruction in instructions:
+                head = instruction.partition(" ")[0].upper()
+                if head in {"COPY", "ADD"}:
+                    seen_copy = True
+                elif seen_copy:
+                    if head == "RUN":
+                        post_runs.append(instruction.partition(" ")[2])
+                else:
+                    pre_copy.append(instruction)
+            variant = content_sha256("\n".join(pre_copy).encode())
+            variants.setdefault(variant, pre_copy)
             infos.append(
                 {
                     "pool_task_key": row["POOL_TASK_KEY"],
@@ -1626,6 +1635,7 @@ def collect_webuniverse(
                     "members": members,
                     "variant": variant,
                     "workdir": row["WORKDIR"] or "/workspace",
+                    "script": " && ".join(post_runs),
                 }
             )
             if done % 500 == 0:
@@ -1653,6 +1663,8 @@ def webuniverse_jobs(infos: list[dict[str, Any]], variant_images: dict[str, str]
                 workdir=info["workdir"],
                 files=files,
                 pool_task_key=info["pool_task_key"],
+                script=info.get("script", ""),
+                workspace_root="workspace",
             )
         )
     return jobs
@@ -1729,6 +1741,53 @@ def build_job(job: ImageJob, bases: dict[str, OciImage], authfile: Path) -> tupl
         shutil.rmtree(work, ignore_errors=True)
 
 
+def job_workspace_entries(job: ImageJob, work: Path) -> list[tuple[str, Path, int]]:
+    """Lay a task's build context out in a real directory, run its remaining recipe, and list the image files."""
+    workspace = work / "workspace"
+    context = work / "context"
+    workspace.mkdir(parents=True, exist_ok=True)
+    context.mkdir(parents=True, exist_ok=True)
+    for destination, source, mode in job.files:
+        local = fetch_source(source, work)
+        cleaned = destination.strip("/")
+        if cleaned.startswith(job.workspace_root + "/") or cleaned == job.workspace_root:
+            target = workspace / cleaned[len(job.workspace_root) :].lstrip("/")
+        else:
+            target = context / cleaned
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(local, target)
+        target.chmod(mode)
+    if job.script:
+        command = job.script.replace("/workspace", str(workspace)).replace("/tmp/", str(context / "tmp") + "/")
+        environment = os.environ.copy()
+        environment.update(
+            {
+                "HOME": str(context),
+                "npm_config_cache": str(context / ".npm"),
+                "PIP_CACHE_DIR": str(context / ".pip"),
+                "GIT_CONFIG_GLOBAL": str(context / ".gitconfig"),
+            }
+        )
+        if "git commit" in command and not (workspace / ".git").exists():
+            subprocess.run(["git", "init", "-q"], cwd=workspace, check=True, env=environment)
+            subprocess.run(["git", "config", "user.email", "agent@local"], cwd=workspace, check=True, env=environment)
+            subprocess.run(["git", "config", "user.name", "Agent"], cwd=workspace, check=True, env=environment)
+        result = subprocess.run(["bash", "-lc", command], cwd=workspace, env=environment, capture_output=True, text=True, timeout=1800)
+        if result.returncode != 0:
+            raise RuntimeError(f"{job.tag}: recipe step failed rc={result.returncode}: {result.stderr[-800:]}{result.stdout[-300:]}")
+    entries: list[tuple[str, Path, int]] = []
+    for path in sorted(workspace.rglob("*")):
+        if path.is_dir():
+            continue
+        relative = path.relative_to(workspace)
+        resolved = path.resolve() if path.is_symlink() else path
+        if not resolved.is_file():
+            continue
+        mode = path.lstat().st_mode & 0o777 or 0o644
+        entries.append(("/workspace/" + str(relative), resolved, mode))
+    return entries
+
+
 def stage_job(
     job: ImageJob,
     bases: dict[str, OciImage],
@@ -1744,9 +1803,12 @@ def stage_job(
             return existing["manifest"]["digest"], int(existing["layer"]["size"])
     work = Path(tempfile.mkdtemp(prefix="job-", dir=BUILD_ROOT))
     try:
-        entries: list[tuple[str, Path, int]] = []
-        for destination, file_source, mode in job.files:
-            entries.append((destination, fetch_source(file_source, work), mode))
+        if job.script:
+            entries = job_workspace_entries(job, work)
+        else:
+            entries = []
+            for destination, file_source, mode in job.files:
+                entries.append((destination, fetch_source(file_source, work), mode))
         layer_path = work / "layer.tar.gz"
         layer = build_layer(entries, layer_path)
         info = base_meta.get(job.base_ref, {"kind": "registry", "tag": ""})
