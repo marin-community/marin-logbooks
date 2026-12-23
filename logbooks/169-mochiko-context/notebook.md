@@ -2669,3 +2669,9 @@ D1536 4× growing measured G4 .031020 at 256 against .031044 projected at 128. F
 | 768 | .641837 | .599222 | .042614 | .628009 | .028787 |
 
 Other 512 G4 forecasts are .040857 held, .044370 log, .041589 inverse root, .042751 increment, .042363 with the development donor in the blend and .042496 transferring the development blend change. Test 256 next. Before 512 also make the three-point log forecast.
+
+### 2026-12-23 23:15 UTC - Extrapolate budgets and widths separately
+
+Run `triple_forecast` on p65, with d768/1024/1536/2048 and raw width as primary, active non-embedding parameter count as sensitivity. Fit the intercept and slope on only three measurements. Evaluate absolute G4, 4K and full errors and errors in the recipe difference vs 4× standard. For 512 also add the mean increment across the three smaller models to a d2048 measurement at 128 or 256. Use matched trajectories for those comparisons. This replays known endpoints. The d1536 CP4 4× growing forecast above remains prospective.
+
+The four recipes form a controlled factorial comparison at each width. They do not choose a width-specific optimum. The d2048 16K parent uses a shorter extension, and growing attention at d1536 uses a different layout. Always distinguish a test using only smaller models from one that uses a short target-width run. For a budget decision allow losses up to .0005 higher and G4 up to .0005 lower. For accuracy report absolute errors.
