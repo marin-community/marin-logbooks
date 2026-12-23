@@ -1,7 +1,7 @@
 # Can Snowball give accurate customer feedback without disclosing private details?
 
 - Task issue — [#170](https://github.com/marin-community/marin-logbooks/issues/170)
-- Status — The focused user prompt passed 47 of 48 events on model review. With reasoning and 4,096 tokens the assistant repaired all 60 drafts on a generic retry, leaving no room to measure feedback value.
+- Status — In three passes over 24 owner decisions, Format updated all 72 changed choices and recomputed 64 results. Giving it the whole correct line led it to repeat the old draft 12 times. The release solved 70/72 short changes.
 - Research branch — [codex/170-user-feedback](https://github.com/marin-community/marin-logbooks/tree/codex/170-user-feedback)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/aced2cbd164088e99fd5c3b62ea6c00b16a7e821/logbooks/170-user-feedback/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/00dc52744d3b17ae21e31af89e99427075cc13f4/logbooks/170-user-feedback/notebook.md)
 - Marin contributions — None yet
