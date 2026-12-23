@@ -1045,6 +1045,7 @@ def prepare_rootfs_devices(rootfs: Path) -> None:
             if target.exists():
                 target.unlink()
             os.mknod(target, stat.S_IFCHR | 0o666, os.makedev(major, minor))
+            os.chmod(target, 0o666)
         except OSError:
             with target.open("wb"):
                 pass
