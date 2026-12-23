@@ -811,3 +811,11 @@ The two endpoint predictions imply very different treatment effects. Test the ga
 **Mechanism.** In the exchange test on 4× at d2048 16K, benefit changed from .02659 to .02595 between 256 and 2048 (−.00064 [−.00124, −.00001]). The cost of unrelated history fell more, from .00445 to .00244. The gain improved because the model was less sensitive to unrelated history in this test. Qwen 2B on its tokenizer-specific exchange scores benefit .03423, cost .00008. The paired MRCR recovery difference d2048 minus Qwen is −.000085 [−.004428, .004297] on the same 66 original examples, conditioning on their observed distance and needle strata.
 
 **65K before 65K training.** The same 4× d2048 2048-step checkpoint scored G=−.049254 at the default 16K attention scale, rising to .015475 with the frozen .20 log slope beyond 16K. Full loss fell .064730 [.055482, .074587], with 4K/8K/16K unchanged. Gain beyond 16K was only .001636. MRCR gain increased from .25587 to .41110. Compare these values to training on the same parent.
+
+### 2026-12-23 10:22 UTC - Check the early predictions
+
+d2048 growing measured .022419 at 128. Errors (forecast minus measured) were +.000033 for the width law and −.000593 for the common asymptote. The direct inverse root using 8, 32, 128 predicts .022708 for 256 (.009740 books, .042855 code, .015528 actions), and .370917 for MRCR. For d1024 4× early 65K, the same inverse root on 8/32/64 predicts .019482 books, .042547 code (mean .031015) and .544798 MRCR at 128.
+
+The d512 4× 16K continuation gave G=.026956 at 1024. The change from 256 was +.000273 [−.000256, .000788], full BPB −.008135 and short −.007862. Holding 256 again beat inverse root (.02771). Full-text quality improved without a clear rise in context gain. The d1536 65K retry with verified worker blocking saved at updates 8 and 16.
+
+On the longer action set before 65K training, applying the .20 slope to the d2048 4× 16K 2048 checkpoint increased 4K to full gain from −.020871 to .128441, a .149312 [.139267, .159506] drop in full loss. On books and code the prefix exchange shows why this helped. The cost of unrelated history fell .10250 → .02397 while the benefit of replacing it with real history also fell .03941 → .02561. Both remain far from the Qwen 2B combination (.00083 cost, .02801 benefit).
