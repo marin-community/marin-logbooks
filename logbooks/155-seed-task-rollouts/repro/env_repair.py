@@ -32,6 +32,7 @@ import shlex
 import shutil
 import statistics
 import subprocess
+import threading
 import tarfile
 import tempfile
 import time
@@ -311,9 +312,17 @@ def measure(fs: Any, workdir: Path) -> dict[str, Any]:
     return report
 
 
-def token() -> str | None:
-    secret = Path("/run/rigging/secrets/HF_TOKEN")
+def _secret(name: str) -> str | None:
+    secret = Path(f"/run/rigging/secrets/{name}")
     return secret.read_text(encoding="utf-8").strip() if secret.is_file() else None
+
+
+def token() -> str | None:
+    return _secret("HF_TOKEN") or _secret("HF_RESTRICTED_WRITE_TOKEN")
+
+
+def push_token() -> str | None:
+    return _secret("HF_RESTRICTED_WRITE_TOKEN") or _secret("HF_TOKEN")
 
 
 def docker_instructions(text: str) -> list[str]:
@@ -804,10 +813,10 @@ def push_layout(layout: Path, layout_tag: str, destination: str, authfile: Path)
     return digest
 
 
-def hf_authfile(root: Path) -> Path:
+def hf_authfile(root: Path, credential_token: str | None = None) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     path = root / "hf-auth.json"
-    credential = base64.b64encode(f"hf:{token()}".encode()).decode()
+    credential = base64.b64encode(f"hf:{credential_token or token()}".encode()).decode()
     path.write_text(json.dumps({"auths": {"cr.hf.co": {"auth": credential}}}))
     return path
 
@@ -2145,11 +2154,54 @@ def required_sources(
 
 
 def download_blob(fs: Any, digest: str, layout: Path) -> Path:
-    target = layout / "blobs" / "sha256" / digest.split(":", 1)[1]
+    """Link one staged blob into a layout, fetching it into a shared local cache once."""
+    hexdigest = digest.split(":", 1)[1]
+    cache = BUILD_ROOT / "blob-cache" / "sha256"
+    cache.mkdir(parents=True, exist_ok=True)
+    cached = cache / hexdigest
+    if not cached.exists():
+        handle, temporary = tempfile.mkstemp(dir=cache, prefix="blob-")
+        os.close(handle)
+        fs.get_file(f"{STAGE}/blobs/sha256/{hexdigest}", temporary)
+        os.replace(temporary, cached)
+    target = layout / "blobs" / "sha256" / hexdigest
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.exists():
-        fs.get_file(f"{STAGE}/blobs/sha256/{digest.split(':', 1)[1]}", str(target))
+        os.link(cached, target)
     return target
+
+
+_PULLED_BASES: dict[str, Path] = {}
+_PULL_LOCK = threading.Lock()
+
+
+def pull_registry_base(reference: str, authfile: Path) -> Path:
+    """Pull one registry base into a shared layout once; every image that uses it links its blobs."""
+    with _PULL_LOCK:
+        cached = _PULLED_BASES.get(reference)
+        if cached is not None:
+            return cached
+        directory = BUILD_ROOT / "pull-bases" / slug(reference)
+        if not (directory / "oci-layout").is_file():
+            if directory.exists():
+                shutil.rmtree(directory)
+            run_command(
+                [
+                    "skopeo",
+                    "--insecure-policy",
+                    "copy",
+                    "--override-os",
+                    "linux",
+                    "--override-arch",
+                    "amd64",
+                    "--src-authfile",
+                    str(authfile),
+                    f"docker://{reference}",
+                    f"oci:{directory}:base",
+                ]
+            )
+        _PULLED_BASES[reference] = directory
+        return directory
 
 
 def push_staged_image(
@@ -2172,27 +2224,11 @@ def push_staged_image(
             for layer in base_manifest["layers"]:
                 download_blob(fs, layer["digest"], layout)
         else:
-            pull = layout / "base"
-            run_command(
-                [
-                    "skopeo",
-                    "--insecure-policy",
-                    "copy",
-                    "--override-os",
-                    "linux",
-                    "--override-arch",
-                    "amd64",
-                    "--src-authfile",
-                    str(authfile),
-                    f"docker://{meta['base_ref']}",
-                    f"oci:{pull}:base",
-                ]
-            )
+            pull = pull_registry_base(meta["base_ref"], authfile)
             for blob in (pull / "blobs" / "sha256").iterdir():
                 target = layout / "blobs" / "sha256" / blob.name
                 if not target.exists():
                     os.link(blob, target)
-            shutil.rmtree(pull, ignore_errors=True)
         needed = [meta["config"]["digest"], meta["layer"]["digest"], meta["manifest"]["digest"]]
     for digest in needed:
         download_blob(fs, digest, layout)
@@ -2219,11 +2255,17 @@ def push_staged_image(
 def push_staged(stage_fs: Any, concurrency: int) -> dict[str, Any]:
     """Push every staged image, toolchain bases first so per-task layers reuse their blobs."""
     BUILD_ROOT.mkdir(parents=True, exist_ok=True)
-    authfile = hf_authfile(BUILD_ROOT)
+    authfile = hf_authfile(BUILD_ROOT, push_token())
     paths = list(stage_fs.glob(f"{STAGE.replace('s3://', '')}/images/*.json"))
     metas = [json.loads(read_text(stage_fs, f"s3://{path}")) for path in paths]
     complete = sorted((meta for meta in metas if meta["kind"] == "complete"), key=lambda meta: meta["tag"])
     layers = sorted((meta for meta in metas if meta["kind"] == "layer"), key=lambda meta: meta["tag"])
+    registry_bases = sorted(
+        {meta["base_ref"] for meta in layers if meta["base_kind"] != "staged"}
+    )
+    for reference in registry_bases:
+        pull_registry_base(reference, authfile)
+        log.info("pulled base %s for pushing", reference)
     log.info("Pushing %d staged toolchain images, then %d task images", len(complete), len(layers))
     done = 0
 
