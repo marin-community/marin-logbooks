@@ -58,6 +58,7 @@ if [[ "$submit" != --submit ]]; then
 fi
 
 uv run --no-sync iris --cluster=marin job run --no-wait --enable-extra-resources \
+  --exclude '^logbooks/.*[.]html$' \
   --target-cluster "$cluster" --priority batch --cpu 2 --memory 8GB --disk 32GB \
   --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/165 \
   --tracking-category pre-training \
