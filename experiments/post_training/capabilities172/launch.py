@@ -28,11 +28,13 @@ from experiments.post_training.snowball_rl import EVALUATIONS, P40, SNOWBALL
 
 MODEL_ID = "open-athena/Marin-Snowball-67B-A2B-v0.1"
 REVISION = "adc0078a19a4383bc998fcdb43867b3360baf5f3"
+RENO_CLUSTER = SNOWBALL.by_name["train-long-rno2a"].recipe.layout.cluster
+TRAINING_CLUSTERS = (P40.cluster, RENO_CLUSTER)
 FULL_UPDATES = 25
 SMOKE_UPDATES = 2
 
 
-def training_preset(smoke: bool) -> Preset:
+def training_preset(smoke: bool, training_cluster: str) -> Preset:
     """Run the published 40-GPU Snowball layout from the measured v0.1 revision."""
     base = SNOWBALL.by_name["data-medium"].with_updates(SMOKE_UPDATES if smoke else FULL_UPDATES)
     model = ArtifactHfModel(
@@ -41,8 +43,9 @@ def training_preset(smoke: bool) -> Preset:
         tokenizer_revision=REVISION,
         relative_path="",
     )
-    # Run the memory test and full treatment next to the checkpoint bucket.
-    layout = replace(base.recipe.layout, priority="batch", cluster=P40.cluster)
+    if training_cluster not in TRAINING_CLUSTERS:
+        raise ValueError(f"Unverified Snowball placement {training_cluster}")
+    layout = replace(base.recipe.layout, priority="batch", cluster=training_cluster)
     return replace(
         base,
         recipe=replace(base.recipe, layout=layout),
@@ -102,7 +105,9 @@ def recipe(preset: Preset, smoke: bool, treatment: PracticeArm) -> SkyRLRecipe:
     return SkyRLRecipe.from_document(config.merge(patch).merge(workload.evaluation_patch(count)).to_skyrl())
 
 
-def experiment(arm: str, smoke: bool, version: str | None = None) -> ArtifactStep:
+def experiment(
+    arm: str, smoke: bool, version: str | None = None, *, training_cluster: str = P40.cluster
+) -> ArtifactStep:
     """Create independent training and validation artifacts for a named run."""
     if arm not in ARMS:
         raise ValueError(arm)
@@ -110,7 +115,7 @@ def experiment(arm: str, smoke: bool, version: str | None = None) -> ArtifactSte
     name = f"checkpoints/ih172/{slug}"
     version = resolve_version(name, version)
     data = apply(f"datasets/ih172/{slug}", build_data, version=version, arm=arm, smoke=smoke, output=OUT)
-    preset = replace(training_preset(smoke), seed=ARMS[arm].trainer_seed)
+    preset = replace(training_preset(smoke, training_cluster), seed=ARMS[arm].trainer_seed)
     layout = preset.recipe.layout
     workload = layout.workload
     plan = workload.plan
@@ -135,10 +140,11 @@ def experiment(arm: str, smoke: bool, version: str | None = None) -> ArtifactSte
 @click.command()
 @click.option("--arm", required=True, type=click.Choice(tuple(ARMS)))
 @click.option("--smoke", is_flag=True)
+@click.option("--training-cluster", type=click.Choice(TRAINING_CLUSTERS), default=P40.cluster, show_default=True)
 @rl_build_options
-def main(arm: str, smoke: bool) -> ArtifactStep:
+def main(arm: str, smoke: bool, training_cluster: str) -> ArtifactStep:
     """Compare direct practice with practice under varied instruction roles."""
-    return experiment(arm, smoke)
+    return experiment(arm, smoke, training_cluster=training_cluster)
 
 
 if __name__ == "__main__":

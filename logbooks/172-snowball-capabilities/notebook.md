@@ -2068,3 +2068,14 @@ Twins and Apart have identical problem, prompt and answer sets. Of the 800 paire
 **Primary contrast.** Compare Twins to Apart on the opposite-rule pairs from the sentence experiment averaged over its eight phrasings on each of the 96 cases. Report wins and losses by form, intervals resampling whole cases by domain, and a sensitivity check excluding the assembly problems. These development data drove the hypotheses. Varied versus Operands estimates the effect of changing the policy text and moving it relative to the format instruction. Twins versus Varied changes both repetition and the number of distinct problems. Compare the new badge decisions, longer triples, reviewer questions, schedules, formatting regressions and token cost before choosing any run for confirmation.
 
 [Materialization](../../experiments/post_training/capabilities172/materialize.py) and [paired requests](../../experiments/post_training/capabilities172/operands.py) were checked by reconstructing answers from the printed edits. The local capability suite passed 219 tests. Pytest warned about the missing asyncio configuration plugin.
+
+### 2026-12-23. Two batch preemptions before Switch started training
+
+Iris stopped two five-node Switch attempts in the east queue to admit higher priority work. The scheduler reported one preemption and four halted peers each time. The respective coordinators failed. Both native training records show zero updates and zero rollouts. I count neither as a training result. The two datasets match byte for byte, and all 4,096 training and 864 validation records match a local replay.
+
+| Version | Coordinator | Training attempt |
+| --- | --- | --- |
+| 2026.12.23.7 | `/dlwh/checkpoints-ih172-switch-2026.12.23.7-coordinator-9b9091e4` | `a378a073878f` |
+| 2026.12.23.9 | `/dlwh/checkpoints-ih172-switch-2026.12.23.9-coordinator-7d277548` | `aedc653dc900` |
+
+The next Switch run will use version `2026.12.23.11` on `cw-rno2a`, where the original two-update smoke ran. [Launch](../../experiments/post_training/capabilities172/launch.py) now accepts `--training-cluster` with either tested H100 pool. The default remains `cw-us-east-02a`. Both use batch priority, five eight-GPU nodes and no automatic training retries. The dry configurations for Switch and Crewroom agree across pools except for the placement fields and per-attempt identifiers. Switch also matches the previous dry configuration after those fields are removed. I will compare the consumed prompts to Retain and report the pool difference alongside the single-seed comparison.
