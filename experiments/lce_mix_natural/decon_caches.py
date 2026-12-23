@@ -344,11 +344,15 @@ def finalize_component(component: str) -> dict:
     reports = sorted(
         str(entry) for entry in StoragePath(prefix_join(prefix_join(DECON_ROOT, "reports"), f"{component}-*")).glob()
     )
-    for report_path in reports:
-        part = json.loads(StoragePath(prefix_join(report_path, "report.json")).read_text())
+    parts = [json.loads(StoragePath(prefix_join(path, "report.json")).read_text()) for path in reports]
+    # A cache a later run scanned is real even if an earlier run reported it missing.
+    for part in parts:
         for name, row in part["caches"].items():
             if row.get("missing"):
                 merged["caches"].setdefault(name, {"cache": row["cache"], "missing": True})
+    for part in parts:
+        for name, row in part["caches"].items():
+            if row.get("missing"):
                 continue
             entry = merged["caches"].setdefault(
                 name,
@@ -361,6 +365,7 @@ def finalize_component(component: str) -> dict:
                     "delivered": Counter(),
                 },
             )
+            entry.pop("missing", None)
             if row.get("empty"):
                 entry["empty"] = True
                 continue
