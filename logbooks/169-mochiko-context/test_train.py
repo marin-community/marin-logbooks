@@ -557,7 +557,7 @@ def test_65k_pool_resume_reuses_the_pool_source_and_keeps_the_original_phase(sam
 
 
 def test_first_batch_probe_preserves_handoff_and_sampler(tmp_path, sample):
-    def build(probe):
+    def build(probe, product=train.GramProduct.SYRK):
         step = train.pilot(
             "d1536",
             phase="65k",
@@ -567,6 +567,7 @@ def test_first_batch_probe_preserves_handoff_and_sampler(tmp_path, sample):
             attention=train.Attention.GROWING,
             mesh=train.Layout(2, 1),
             step_diagnostic=probe,
+            gram_product=product,
             version="2026.12.23",
             wandb_mode="offline",
         )
@@ -581,3 +582,8 @@ def test_first_batch_probe_preserves_handoff_and_sampler(tmp_path, sample):
     assert diagnostic.data.mixture_start_step == original.data.mixture_start_step
     assert diagnostic.trainer.data_seed == original.trainer.data_seed
     assert diagnostic.stop_step == original.stop_step
+    dense = build(True, train.GramProduct.DENSE)
+    assert dense.trainer.trainer.id != changed.id
+    assert dense.optimizer == dataclasses.replace(diagnostic.optimizer, use_syrk=False)
+    assert dense.data == diagnostic.data
+    assert dense.model == diagnostic.model

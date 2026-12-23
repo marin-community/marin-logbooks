@@ -115,6 +115,11 @@ class Accelerator(StrEnum):
     GB200 = "GB200"
 
 
+class GramProduct(StrEnum):
+    SYRK = "syrk"
+    DENSE = "dense"
+
+
 class Attention(StrEnum):
     STANDARD = "standard"
     GROWING = "growing"
@@ -273,6 +278,7 @@ def pilot(
     mix: LongMix,
     attention: Attention = Attention.STANDARD,
     step_diagnostic: bool = False,
+    gram_product: GramProduct = GramProduct.SYRK,
     accelerator: Accelerator = Accelerator.H100,
     distant_factor: float = 1.0,
     replay_fraction: float = 0.0,
@@ -363,6 +369,9 @@ def pilot(
             f"Evaluate with --stage ctx{phase} --qk {qk:g} "
             f"--log-scale {scaling.n_floor} {scaling.alpha:g} {scaling.power:g}"
         )
+    if gram_product == GramProduct.DENSE:
+        suffix += "-dense"
+        variant = (*variant, gram_product)
     if step_diagnostic:
         suffix += "-diag"
         variant = (*variant, "diagnostic")
@@ -420,6 +429,7 @@ def pilot(
             optimizer=dataclasses.replace(
                 schedule.optimizer,
                 schedule_extension=continuation.schedule_extension,
+                use_syrk=gram_product == GramProduct.SYRK,
                 learning_rate=schedule.optimizer.learning_rate * lr_multiplier,
                 adam_lr=schedule.optimizer.adam_lr * lr_multiplier,
             ),
@@ -518,6 +528,12 @@ def pilot(
     show_default=True,
 )
 @click.option("--phase", type=click.Choice(tuple(PHASES)), default="16k", show_default=True)
+@click.option(
+    "--gram-product",
+    type=click.Choice(list(GramProduct)),
+    default=GramProduct.SYRK,
+    help="Compute Newton-Schulz Gram products with the specialized kernel or dense products.",
+)
 @click.option("--step-diagnostic", is_flag=True, help="Run a separate loss and gradient probe on the handoff step.")
 @click.option(
     "--attention",
@@ -607,6 +623,7 @@ def main(
     phase: str,
     attention: str,
     step_diagnostic: bool,
+    gram_product: str,
     accelerator: str,
     mesh: tuple[int, int] | None,
     distant_factor: float,
@@ -642,6 +659,7 @@ def main(
         phase=phase,
         attention=Attention(attention),
         step_diagnostic=step_diagnostic,
+        gram_product=GramProduct(gram_product),
         accelerator=Accelerator(accelerator),
         mesh=Layout(*mesh) if mesh else None,
         distant_factor=distant_factor,
