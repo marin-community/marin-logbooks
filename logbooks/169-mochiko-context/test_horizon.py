@@ -8,7 +8,7 @@ import math
 
 import pytest
 
-from .horizon import fit
+from .horizon import _checkpoint, fit
 
 BASE = "cg169-d768-65k-x1-128-aabb0011"
 GROW = "cg169-d768-65k-x16-128-growing-aabb0022"
@@ -41,11 +41,17 @@ def panel(tmp_path):
     return corpus
 
 
-def _scores(corpus, run, update, *, bonus=0.0, qk=None, wrong_prompt=False, handoff=None):
+def _scores(corpus, run, update, *, bonus=0.0, qk=None, log_scale=None, wrong_prompt=False, handoff=None):
     _, size, phase, weight, *_ = run.split("-")
-    start = {("d512", "16k"): 3930, ("d512", "65k"): 5083, ("d768", "65k"): 14769, ("d2048", "65k"): 222836}[size, phase]
-    if handoff is not None:
-        start = handoff
+    start = handoff
+    if start is None:
+        start = {
+            ("d512", "16k"): 3930,
+            ("d512", "65k"): 5083,
+            ("d768", "65k"): 14769,
+            ("d768", "262k"): 15303,
+            ("d2048", "65k"): 222836,
+        }[size, phase]
     text = gzip.decompress(corpus.read_bytes()).decode()
     path = corpus.parent / f"{run}-u{update}.jsonl"
     with path.open("w") as f:
@@ -78,6 +84,8 @@ def _scores(corpus, run, update, *, bonus=0.0, qk=None, wrong_prompt=False, hand
                     needles=doc["needles"],
                     greedy_exact=None,
                 )
+                if log_scale:
+                    row["log_scaling_n_floor"], row["log_scaling_alpha"], row["log_scaling_power"] = log_scale
                 f.write(json.dumps(row) + "\n")
     return path
 
@@ -99,6 +107,27 @@ def test_direct_schedule_uses_the_4k_step_and_rejects_mixed_parents(panel):
     mixed = run.replace("-direct4k", "-direct4k-p256")
     with pytest.raises(ValueError, match="exactly one 4K handoff"):
         fit({"direct": [_scores(panel, mixed, t, handoff=11420) for t in UPDATES]}, panel, UPDATES, 384)
+
+
+def test_262k_continuation_uses_the_65k_endpoint_and_effective_attention(panel):
+    pilot = "cg169-d768-262k-x4-32-growing-c36838b6"
+    resumed = "cg169-d768-262k-x4-95-growing-from32-33ba415f"
+    scaling = (65_536, 0.2, 1.0)
+    updates = [8, 16, 32]
+    paths = [_scores(panel, pilot, t, log_scale=scaling) for t in updates]
+    last = _scores(panel, resumed, 95, qk=1.66, log_scale=scaling)
+    metadata = _checkpoint(last)
+    assert metadata.stage == "ctx262k" and metadata.resumed_at == 32 and metadata.update == 95
+    assert metadata.recipe == ("x4", "-growing")
+    kwargs = dict(verification={"grow": last}, parents={resumed: pilot})
+    forecast = _gain(fit({"grow": paths}, panel, updates, 95, **kwargs), "grow")
+    assert forecast.actual.value == pytest.approx(0.13 - 0.12 / math.sqrt(95))
+    _scores(panel, resumed, 95, qk=1.66, log_scale=(65_536, 0.1, 2.0))
+    with pytest.raises(ValueError, match="Changed attention"):
+        fit({"grow": paths}, panel, updates, 95, **kwargs)
+    unsupported = _scores(panel, pilot.replace("d768", "d2048"), 8, handoff=295_863)
+    with pytest.raises(ValueError, match="no published 65K parent"):
+        _checkpoint(unsupported)
 
 
 def test_joint_forecasts_hold_verification_out_and_transfer_only_the_small_rung_effect(panel):

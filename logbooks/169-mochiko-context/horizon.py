@@ -25,6 +25,8 @@ from pathlib import Path
 
 import numpy as np
 
+from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LCE_262K
+
 from .analysis import NATURAL, SOURCES, Estimate, _estimate, attention_settings, matched_draws
 from .dose import extrapolate
 from .forecast import ACTIVE
@@ -32,7 +34,7 @@ from .native import stage_model_and_checkpoint
 
 SCHEDULE = re.compile(r"-p\d+|-lr\d+(?:p\d+)?")
 HARDWARE = re.compile(r"-n\d+cp\d+|-gb200")
-PILOT = re.compile(r"cg169-(d\d+)-(16k|65k)-(x[\d.]+)-(\d+)(.*?)(?:-from(\d+))?-[0-9a-f]{8}")
+PILOT = re.compile(r"cg169-(d\d+)-(16k|65k|262k)-(x[\d.]+)-(\d+)(.*?)(?:-from(\d+))?-[0-9a-f]{8}")
 
 
 @dataclass(frozen=True)
@@ -77,7 +79,9 @@ class Prediction:
 
 @cache
 def _handoff(size: str, stage: str) -> int:
-    previous = {"ctx16k": "ctx4k", "ctx65k": "ctx16k"}[stage]
+    if stage == "ctx262k" and size == "d2048":
+        raise ValueError("The d2048 pilot has no published 65K parent")
+    previous = {"ctx16k": "ctx4k", "ctx65k": "ctx16k", "ctx262k": "ctx65k"}[stage]
     _, checkpoint = stage_model_and_checkpoint(size, previous)
     return int(checkpoint.rsplit("/step-", 1)[1])
 
@@ -111,6 +115,9 @@ def _checkpoint(path: Path) -> Checkpoint:
     end, resumed_at = int(budget), int(resumed or 0)
     if not resumed_at < update <= end:
         raise ValueError(f"Checkpoint outside the training segment in {path}")
+    # The scorer records the CLI override for QK and the effective values for log scaling.
+    if stage == "ctx262k" and row.get("qk") is None:
+        row["qk"] = LCE_262K.qk_mult
     attention = attention_settings(row)
     return Checkpoint(name, size, stage, (root, version), (weight, variant), attention, update, end, resumed_at)
 

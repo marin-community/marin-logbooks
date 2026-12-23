@@ -10,7 +10,8 @@ Run on the US-EAST-02A Marin prefix. Omit --run for a plan. From the repository 
         --long-weight 16 --wandb-mode offline
 
 The 16K arms start from published 4K checkpoints. At 65K, use a published 16K parent, a pilot or
---direct-from-4k. To match total tokens, give the direct arm the sum of both staged update counts. Compare
+--direct-from-4k. To match total tokens, give the direct arm the sum of both staged update counts.
+At 262K, d512 through d1536 start from published 65K checkpoints on the published 262K meshes. Compare
 --long-weight 1 and 16 with identical schedules, stream construction, data seed and token budgets.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
 To lengthen a pilot, repeat its recipe and all intermediate saves. List each completed endpoint
@@ -37,8 +38,9 @@ Eligibility excludes the successor. The weight normalization still uses the enti
 Add --audit-tail-rows 128 on a US-EAST-02A CPU worker to inspect the first two
 batches of this phase. This mode prints aggregate weights and exits before training.
 Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
-Pass --attention growing to use QK 1.30 at 16K or 1.48 at 65K and scale global queries by visible
+Pass --attention growing to use QK 1.30 at 16K, 1.48 at 65K or 1.66 at 262K and scale global queries by visible
 document length. The plan prints the matching --qk and --log-scale options for measure.py.
+At 262K, standard uses the published 65,536-key floor, alpha 0.1 and power 2. Growing uses alpha 0.2 and power 1.
 Use --attention early at 65K to reach global QK 1.66 near 16K while matching growing at 65K.
 """
 
@@ -71,6 +73,7 @@ from experiments.grug.moe_hero_ep.hero_recipe import DEFAULT_WANDB_PROJECT, HERO
 from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import (
     LCE_16K,
     LCE_65K,
+    LCE_262K,
     LCEPhase,
     LogScaling,
     lce_continuation,
@@ -115,7 +118,7 @@ SAMPLE = ArtifactStep.adopt(
 # Dominant cluster topics in docs/reports/hero-mixture-log.md. These buckets contain mixed sources.
 CODE_CLUSTERS = ("c14", "c28", "c32")
 AGENT_CLUSTER = "c13"
-PHASES = {"16k": LCE_16K, "65k": LCE_65K}
+PHASES = {"16k": LCE_16K, "65k": LCE_65K, "262k": LCE_262K}
 # Harrier shuffles fixed-size token blocks across context lengths. Reusing the 16K shuffle at
 # the beginning of a fresh mixture would systematically replay its early blocks.
 HANDOFF_DATA_SEED = 65_536
@@ -144,6 +147,8 @@ class Attention(StrEnum):
 
 def _extension_layout(size: str, phase: LCEPhase, override: Layout | None) -> LadderLayout:
     if size == "d2048":
+        if phase == LCE_262K:
+            raise ValueError("262K requires a published 65K parent from d512 through d1536")
         # f37fbcfec5 uses 16 four-GPU tasks, EP8 and CP1 at both 16K and 65K.
         layout = override or Layout(8, 1)
         rung = H100LadderRung(SMALL_SHAPES[size], gpus_per_task=8, task_count=layout.nodes)
@@ -152,7 +157,7 @@ def _extension_layout(size: str, phase: LCEPhase, override: Layout | None) -> La
             raise ValueError("Context parallelism must divide the eight GPUs on a node")
         return LadderLayout(rung, expert_axis_size=rung.gpus_per_task // cp, batch_shards=rung.global_device_count // cp)
     layouts = MOCHIKO_LAYOUTS[size]
-    layout = override or (layouts.ctx16k if phase == LCE_16K else layouts.ctx65k)
+    layout = override or {LCE_16K: layouts.ctx16k, LCE_65K: layouts.ctx65k, LCE_262K: layouts.ctx262k}[phase]
     return ladder_layout(size, nodes=layout.nodes, context_axis_size=layout.context_axis_size)
 
 
@@ -381,7 +386,7 @@ def pilot(
             suffix = "-direct4k"
         elif size == "d2048" and target_phase == LCE_65K:
             raise ValueError("d2048 65K requires --from-16k LONG_WEIGHT UPDATES or --direct-from-4k")
-        parent = "ctx4k" if target_phase == LCE_16K or direct_from_4k else "ctx16k"
+        parent = "ctx4k" if direct_from_4k else {LCE_16K: "ctx4k", LCE_65K: "ctx16k", LCE_262K: "ctx65k"}[target_phase]
         source_name = f"grug/mochiko-{size}-{parent}"
         source = ArtifactStep.adopt(
             source_name,
@@ -401,13 +406,15 @@ def pilot(
     if attention == Attention.EARLY and target_phase != LCE_65K:
         raise ValueError("The early ramp is defined for the 65K extension")
     if attention != Attention.STANDARD:
-        qk = schedule.model.qk_mult if target_phase == LCE_16K else LCE_16K.qk_mult
+        qk, floor = {
+            LCE_16K: (schedule.model.qk_mult, 4_608),  # 4K conditioning plus 512 target tokens.
+            LCE_65K: (LCE_16K.qk_mult, LCE_16K.seq_len),
+            LCE_262K: (LCE_65K.qk_mult, LCE_65K.seq_len),
+        }[target_phase]
         if attention == Attention.EARLY:
             # Match the two global scales while keeping short inputs at the 16K QK.
             scaling = LogScaling(n_floor=5_632, alpha=0.113, power=1.0)
         else:
-            # Keep the 4K conditioning window plus 512 target tokens unscaled at 16K.
-            floor = 4_608 if target_phase == LCE_16K else LCE_16K.seq_len
             scaling = LogScaling(n_floor=floor, alpha=0.20, power=1.0)
         model_phase = dataclasses.replace(target_phase, qk_mult=qk, log_scaling=scaling)
         suffix += f"-{attention}"
@@ -616,7 +623,7 @@ def pilot(
     type=click.Choice([mode.value for mode in Attention]),
     default=Attention.STANDARD.value,
     show_default=True,
-    help="Growing and early log-scale global queries over QK 1.30 at 16K or 1.48 at 65K. Early starts at 5632 keys.",
+    help="Growing scales global queries over QK 1.30, 1.48 or 1.66 at 16K, 65K or 262K. Early is 65K only.",
 )
 @click.option(
     "--mesh",

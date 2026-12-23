@@ -18,10 +18,11 @@ from levanter.grug.sharding import compact_grug_mesh_shape
 from levanter.store.cache import write_levanter_cache
 from levanter.testing.tokenizer import stage_gpt2_tokenizer
 from levanter.tokenizers import load_tokenizer
-from marin.execution.lazy import materialized_config
+from marin.execution.lazy import StepContext, materialized_config
 
 from experiments.grug.checkpointing import restore_grug_state_from_checkpoint
 from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LogScaling
+from experiments.grug.moe_hero_ep.mochiko import mochiko_stages
 from experiments.grug.moe_hero_ep.train import build_train_dataset
 
 from . import train
@@ -86,11 +87,12 @@ def _sample_tokens(config, tokenizer, step, key):
     return [int(ex.tokens[0]) for ex in examples]
 
 
-def test_skew_redistributes_within_cell_and_keeps_tiny_cell_readable(sample, tmp_path):
+@pytest.mark.parametrize(("size", "phase"), [("d512", "16k"), ("d1536", "262k")])
+def test_skew_redistributes_within_cell_and_keeps_tiny_cell_readable(size, phase, sample, tmp_path):
     observed = []
     for multiplier in [1, 4]:
         step = train.pilot(
-            "d512", phase="16k", updates=8, mix=train.LongMix(multiplier), version="dev", wandb_mode="offline"
+            size, phase=phase, updates=8, mix=train.LongMix(multiplier), version="dev", wandb_mode="offline"
         )
         config = materialized_config(step, str(tmp_path))
         observed.append(Counter(_sample_tokens(config, sample, config.stop_step - 8, jax.random.PRNGKey(0))))
@@ -355,6 +357,93 @@ def test_d2048_short_pilot_keeps_published_mesh_and_full_decay(gpu, nodes, devic
     )
     assert mesh == (8, 1, 8, 1, 1)
     assert trainer.train_batch_size * config.model.max_seq_len == 4_194_304
+
+
+@pytest.mark.usefixtures("sample")
+@pytest.mark.parametrize(
+    ("size", "start", "end", "nodes", "cp"),
+    [
+        ("d512", 5_267, 5_300, 1, 4),
+        ("d768", 15_303, 15_398, 2, 8),
+        ("d1024", 40_941, 41_195, 2, 8),
+        ("d1536", 121_631, 122_385, 4, 4),
+    ],
+)
+def test_262k_pilot_keeps_published_layout_and_schedule_through_resume(size, start, end, nodes, cp, tmp_path):
+    def build(updates, attention, *, after=(), seed=None):
+        step = train.pilot(
+            size,
+            phase="262k",
+            updates=updates,
+            at_update=(8, 16),
+            continue_after=after,
+            attention=attention,
+            mix=train.LongMix(4.0),
+            data_seed=seed,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        assert step.deps[0].read_only
+        return materialized_config(step, str(tmp_path))
+
+    published = mochiko_stages(size, stop_after="ctx262k")[-1]
+    reference = published.build_config(StepContext.for_fingerprint(published.runtime_args.keys(), published.deps))
+    model, final = stage_model_and_checkpoint(size, "ctx262k")
+    assert final.endswith(f"/grug/mochiko-{size}-ctx262k/2026.12.11/checkpoints/step-{end}")
+    standard = build(end - start, train.Attention.STANDARD)
+    growing = build(32, train.Attention.GROWING, seed=17)
+    resumed = build(end - start, train.Attention.GROWING, after=(32,), seed=17)
+    grug = standard.trainer
+    trainer = grug.trainer
+    parent = stage_model_and_checkpoint(size, "ctx65k")[1]
+    assert parent.endswith(f"/grug/mochiko-{size}-ctx65k/2026.12.11/checkpoints/step-{start}")
+    assert trainer.load_checkpoint_path[-1] == growing.trainer.trainer.load_checkpoint_path[-1] == parent
+    assert standard.model == reference.model == model
+    assert (
+        growing.model
+        == resumed.model
+        == inference_attention(model, qk_mult=1.66, log_scale=LogScaling(65_536, 0.20, 1.0))
+    )
+    assert standard.optimizer == growing.optimizer == resumed.optimizer == reference.optimizer
+    assert trainer.num_train_steps == reference.trainer.trainer.num_train_steps
+    assert standard.stop_step == resumed.stop_step == reference.stop_step == end
+    assert grug.data_seed == reference.trainer.data_seed
+    assert growing.trainer.data_seed == resumed.trainer.data_seed == 17
+    assert standard.data.mixture_start_step == start
+    assert growing.data == resumed.data == standard.data
+    assert resumed.trainer.trainer.load_checkpoint_path[-1] == (
+        f"{growing.trainer.trainer.checkpointer.base_path}/step-{start + 32}"
+    )
+    assert trainer.train_batch_size == reference.trainer.trainer.train_batch_size == 16
+    assert standard.resources.replicas == nodes and standard.processes_per_task == 8
+    assert trainer.mesh == reference.trainer.trainer.mesh
+    mesh = compact_grug_mesh_shape(
+        process_count=nodes,
+        local_device_count=8,
+        replica_axis_size=grug.replica_axis_size,
+        expert_axis_size=grug.expert_axis_size,
+        context_axis_size=grug.context_axis_size,
+        model_axis_size=1,
+    )
+    assert mesh == (nodes, 1, 8 // cp, cp, 1)
+    with pytest.raises(ValueError, match=f"1 to {end - start} updates"):
+        build(end - start + 1, train.Attention.STANDARD)
+
+
+def test_262k_rejects_unsupported_parent_and_65k_only_treatments():
+    def build(size, **options):
+        return train.pilot(size, phase="262k", updates=8, mix=train.LongMix(4.0), version="dev", **options)
+
+    with pytest.raises(ValueError, match="published 65K parent"):
+        build("d2048")
+    with pytest.raises(ValueError, match="--from-16k"):
+        build("d768", from_16k=train.Handoff16K(4.0, 128))
+    with pytest.raises(ValueError, match="--direct-from-4k"):
+        build("d768", direct_from_4k=True)
+    with pytest.raises(ValueError, match="early ramp"):
+        build("d512", attention=train.Attention.EARLY)
+    with pytest.raises(ValueError, match="--tail-factor"):
+        build("d512", tail_factor=3)
 
 
 @pytest.mark.parametrize(("size", "nodes", "shards"), [("d1536", 4, 1), ("d1536", 8, 2), ("d2048", 8, 2)])
