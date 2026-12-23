@@ -1,7 +1,7 @@
 # Can Snowball solve a task and still follow the instruction when a reviewer disagrees?
 
 - Task issue — [#172](https://github.com/marin-community/marin-logbooks/issues/172)
-- Status — With the same total generation cap, choosing the amount before solving raised Cross from 11 to 30 of 96 library pairs. The release solved 39 invoice pairs this way versus 25 for Cross.
+- Status — Operands recognized both actions under both menu orders on 63/96 problems, but used every proposed input. Choice solved 63/96 independent plan pairs versus 45/96 for Direct 2 at 4,096 tokens. Longer budgets narrowed that gap.
 - Research branch — [codex/172-snowball-capabilities](https://github.com/marin-community/marin-logbooks/tree/codex/172-snowball-capabilities)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/b039fa33c106da45ef9f5e8c14369e682d066866/logbooks/172-snowball-capabilities/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/6d7c979abc620a2ea7b53c19bc49b8fc573b4e34/logbooks/172-snowball-capabilities/notebook.md)
 - Marin contributions — None yet
