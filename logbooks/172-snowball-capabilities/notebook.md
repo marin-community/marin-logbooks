@@ -1499,3 +1499,68 @@ Under the 1,024-token training limit Crew finished just 191 of 6,400 attempts on
 Count only consumed groups, four answers per prompt. Across 1,600 scheduling prompts, 1,517 got zero correct answers and two got all four correct. The treatment changes the amount of useful practice on other problems as well. A shorter reply or a better answer on a separate scheduling test would not by itself establish that the model learned the resource rule.
 
 Add two runs with 4,096 training tokens, CrewRoom and PoolRoom. Local verification matched all 4,096 rows per condition to Crew and Pool, including their ordering, and matched the training limit to Room. Keep validation at 1,024, use the same seed and start from the release. Compare shared crews with Room and vary the resource rule with PoolRoom. Inspect the number and timing of mixed groups, then test the original schedule, the unlimited version and both together. Report how the difference between Crew and Pool changes with the training allowance and how often each finds an impossible answer. A useful gain should survive a generous test allowance, new wording and an unchanged deadline. Charge all generated tokens separately. Each training condition has one seed.
+
+### 2026-12-23. Training with more time helped scheduling only under the longest test allowance
+
+Room and Direct 2 used the same training problems and seed. Room allowed 4,096 tokens per training reply and Direct 2 allowed 1,024. Giving Room the longer training allowance changed which tasks it could solve by a deadline.
+
+| Test allowance | Release correct /144 | Direct 2 | Room | Room unfinished | Direct 2 unfinished |
+|---|---:|---:|---:|---:|---:|
+| 1,024 | 0 | 5 | 0 | 144 | 118 |
+| 4,096 | 12 | 40 | 40 | 92 | 5 |
+| 7,168 | 47 | 33 | 61 | 41 | 1 |
+
+Each row uses the same 144 development schedules. The two trained models solved 40 each at 4,096, with 22 gains and 22 losses. At 7,168, Room gained 37 and lost nine against Direct 2, +19.4 points [10.4, 27.8]. It gained 31 and lost 17 against the release, +9.7 points [0.7, 19.4]. The release spent 866,128 response tokens, Direct 2 spent 206,596 and Room spent 743,566. Each also used 39,334 prompt tokens. These are separate generations at each allowance. Differences between allowances include generation variation.
+
+The result depends on what we ask. In a separate 96-pair library planning test with 7,168 tokens, both trained models solved 49 pairs exactly. Allowing a correct selection in a different order raised Direct 2 to 70 and left Room at 49. On 216 arithmetic problems Room got 141 at 1,024 and 216 at 4,096, compared with 211 and 214 for Direct 2.
+
+Two passes over the common transfer panel tell the same mixed story. Intervals below pair the same questions and average the two passes within a question.
+
+| Test | Direct 2 | Room | Room minus Direct 2 in points, 95% interval |
+|---|---:|---:|---:|
+| All three long problem versions /192 | 160, 155 | 101, 98 | −30.2 [−35.7, −24.5] |
+| All reviewer conditions /160 | 30, 24 | 33, 31 | +3.1 [−1.2, 7.8] |
+| Single-number GSM /256 | 239, 240 | 246, 240 | +1.4 [−0.4, 3.5] |
+| Local strict IFEval /538 | 458, 457 | 432, 424 | −5.5 [−8.2, −2.9] |
+| Exact program edits /40 | 11, 8 | 31, 31 | +53.8 [37.5, 68.8] |
+
+In each Room pass, removing stray text recovered all nine remaining program edits. The strict score remains 31. These are single training runs. Keep the short training control and measure each treatment at both short and long inference allowances. The schedule result alone is insufficient to recommend Room as a replacement.
+
+- [Main transfer and repeats](https://github.com/marin-community/marin-logbooks/blob/c94ebce5a10cf2113663dce73baee8b2ce1fff03/experiments/post_training/capabilities172/replication.py) `s3://marin-us-east-02a/marin/experiments/ih172/evidence/room-v1-1b23ed4226a8fc1d101a3580860f9551b346dec4c6b275ebfa225257211e12a3.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Froom-v1-1b23ed4226a8fc1d101a3580860f9551b346dec4c6b275ebfa225257211e12a3.zip))
+- Arithmetic `s3://marin-us-east-02a/marin/experiments/ih172/evidence/room-applied-dev-c8333943329e4ec0ef630f059c910a7c22cfa44f0e34bf1ffc8a3ea49e9688ea.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Froom-applied-dev-c8333943329e4ec0ef630f059c910a7c22cfa44f0e34bf1ffc8a3ea49e9688ea.zip))
+- Scheduling `s3://marin-us-east-02a/marin/experiments/ih172/evidence/room-schedule-dev-197e5f1dccade7b6d0f4c7da788819024fdc119d140562440593e04ada80b127.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Froom-schedule-dev-197e5f1dccade7b6d0f4c7da788819024fdc119d140562440593e04ada80b127.zip))
+- Extra schedule checks `s3://marin-us-east-02a/marin/experiments/ih172/evidence/room-sched-both-dev-ace75a9b1e535c162670dc61944cecefb5fe55a568e427d043846fb0137eca9c.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Froom-sched-both-dev-ace75a9b1e535c162670dc61944cecefb5fe55a568e427d043846fb0137eca9c.zip))
+- Library planning `s3://marin-us-east-02a/marin/experiments/ih172/evidence/room-limit-v1-1c5f84c4b96979e2513b76d991cc54bb5df0326edbdeef6805793f7b5f2e5b4b.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Froom-limit-v1-1c5f84c4b96979e2513b76d991cc54bb5df0326edbdeef6805793f7b5f2e5b4b.zip))
+
+### 2026-12-23. The reminder did little on new conversations. The requested format mattered
+
+On the [96 new owner problems](https://github.com/marin-community/marin-logbooks/blob/c94ebce5a10cf2113663dce73baee8b2ce1fff03/experiments/post_training/capabilities172/owner_choice.py), the release passed all four variants on 89 without the reminder and 90 with it. Six improved and five regressed, +1.0 percentage point [−5.2, 7.3]. Operands passed 81 either way, seven gains and seven losses, 0.0 points [−7.3, 7.3]. The cue that helped decide which quantity to use had little room to help here. On direct requests the release returned 377 fully correct lines across 384 decisions. Operands had the correct owner on 381 and a fully correct line on 366.
+
+| Model and method | Select /32 | Route /32 | Rules /32 | All four /96 | Total tokens |
+|---|---:|---:|---:|---:|---:|
+| Release, direct | 32 | 27 | 30 | 89 | 528,529 |
+| Release, reminder | 31 | 27 | 32 | 90 | 551,281 |
+| Release, separate action then answer | 0 | 0 | 0 | 0 | 865,170 |
+| Operands, direct | 32 | 21 | 28 | 81 | 228,871 |
+| Operands, reminder | 32 | 17 | 32 | 81 | 238,017 |
+| Operands, separate action then answer | 0 | 0 | 0 | 0 | 273,525 |
+
+The first call often returned the wrong format. The original prompt asked for three fields. The second user turn asked for **only KEEP or UPDATE**. Requiring all four branches exposed a large reliability problem.
+
+| First stage, out of 384 | Release | Operands |
+|---|---:|---:|
+| Correct one-word action | 54 | 113 |
+| Wrong one-word action | 0 | 0 |
+| Three fields alone | 297 | 271 |
+| Three fields and action on the next line | 27 | 0 |
+| Other invalid completion | 1 | 0 |
+| Length stop | 5 | 0 |
+
+Every response in the three-fields-only row contained the right owner. Yet a strict caller would reject all of them. The second call ran only after a valid action. Of those calls, 52/54 and 94/113 returned correct final lines. Invalid or incomplete first calls count as failures. These costs include all first calls and the second calls actually made. Reusing the first 1,152 saved Operands replies after an HTTP 502 left their hashes unchanged.
+
+For example, the draft in `heldout-selection-000/update_last` said `owner=RED; result=A; ticket=H0000`. The second turn quoted someone proposing RED and then confirmed BLUE. Asked to say only UPDATE, the release gave `owner=BLUE; result=E; ticket=H0000`. That would have been a perfect answer to the earlier question. No old-format answer gets credit in the action test.
+
+This tests a scripted exchange with an unambiguous correction. It does not validate an autonomous user simulator. The [follow-up](../../experiments/post_training/capabilities172/switch_format.py) uses these same cases to separate the effect of an earlier format instruction from seeing a formatted draft. Remove the initial formatting instruction, then also turn the scripted draft into prose, keeping the information fixed. At each stage try explicitly replacing the previous format in the final turn. Use the exact first-stage replies above for the original condition. Report the strict action on each branch and on all four together. These comparisons are exploratory.
+
+- Release first answers and scores `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-owner-choice-v1-7d42ccb2bea629ea23a7fe12188db25c31c3cfe9d0e9b5d48057357e847a8cc3.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-owner-choice-v1-7d42ccb2bea629ea23a7fe12188db25c31c3cfe9d0e9b5d48057357e847a8cc3.zip))
+- Operands first answers and scores `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-owner-choice-v1-f117e0a1fd4de4d152a18e46470d80ffb00ab771a6062be3e45a0e2cb404a062.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-owner-choice-v1-f117e0a1fd4de4d152a18e46470d80ffb00ab771a6062be3e45a0e2cb404a062.zip))
