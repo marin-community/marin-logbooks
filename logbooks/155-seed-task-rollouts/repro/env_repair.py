@@ -2018,19 +2018,28 @@ def push_staged(fs: Any, concurrency: int) -> dict[str, Any]:
     authfile = hf_authfile(BUILD_ROOT)
     paths = list(fs.glob(f"{STAGE.replace('s3://', '')}/images/*.json"))
     metas = [json.loads(read_text(fs, f"s3://{path}")) for path in paths]
-    metas.sort(key=lambda meta: (meta["kind"] != "complete", meta["tag"]))
-    log.info("Pushing %d staged images", len(metas))
+    complete = sorted((meta for meta in metas if meta["kind"] == "complete"), key=lambda meta: meta["tag"])
+    layers = sorted((meta for meta in metas if meta["kind"] == "layer"), key=lambda meta: meta["tag"])
+    log.info("Pushing %d staged toolchain images, then %d task images", len(complete), len(layers))
     done = 0
-    with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
-        futures = {
-            pool.submit(push_staged_image, fs, meta, authfile, Path(tempfile.mkdtemp(prefix="push-", dir=BUILD_ROOT))): meta
-            for meta in metas
-        }
-        for future in concurrent.futures.as_completed(futures):
-            future.result()
-            done += 1
-            if done % 100 == 0:
-                log.info("pushed %d/%d images", done, len(metas))
+
+    def run(group: list[dict[str, Any]], workers: int) -> None:
+        nonlocal done
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {
+                pool.submit(
+                    push_staged_image, fs, meta, authfile, Path(tempfile.mkdtemp(prefix="push-", dir=BUILD_ROOT))
+                ): meta
+                for meta in group
+            }
+            for future in concurrent.futures.as_completed(futures):
+                future.result()
+                done += 1
+                if done % 200 == 0:
+                    log.info("pushed %d/%d images", done, len(metas))
+
+    run(complete, max(1, min(4, concurrency)))
+    run(layers, concurrency)
     return {"pushed": len(metas), "repo": IMAGE_REPO}
 
 
