@@ -1,0 +1,167 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+r"""Forecast SWE-PreTrain public dev tool argument BPB on a single 65K trajectory.
+
+    uv run python -m logbooks.169-mochiko-context.agent_budget \
+        --series U128 U256 --updates 128 256 --target 512 \
+        --donor SMALLER_U256 SMALLER_U512 --verify U512
+
+Omit --verify for a blind forecast. Use --resume CHILD_ID PARENT_ID for each
+transition, including donor transitions. Start the target series on its
+original pilot. The two donor checkpoints may begin on a resumed segment.
+
+Gain is recent minus 65K BPB on all arguments. Use --condition 16k for the
+secondary view and --start 16384 to restrict to calls starting after 16K in
+both tokenizations. All estimates pool bytes within each joint repository
+draw. Errors are forecast minus observed. Negative absolute error differences
+favor the model over holding. Intervals condition on these trained runs.
+"""
+
+import argparse
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import numpy as np
+
+from .agent_report import paired_repositories, read
+from .analysis import Estimate, _estimate
+from .dose import extrapolate
+from .forecast import ACTIVE
+from .horizon import Checkpoint, _chain, _checkpoint
+
+
+@dataclass(frozen=True)
+class Curve:
+    size: str
+    series: str
+    donor: str | None
+    condition: str
+    cohort: dict[str, int]
+    metric: str
+    observed: dict[int, Estimate]
+    target: int
+    forecast: dict[str, Estimate]
+    forecast_change: dict[str, Estimate]
+    actual: Estimate | None
+    actual_change: Estimate | None
+    error: dict[str, Estimate] | None
+    absolute_error_minus_last: dict[str, Estimate] | None
+
+
+def _check_donor(donor: tuple[Path, Path], run: Checkpoint, last: int, target: int, parents: dict[str, str]) -> None:
+    # Only the increment is transferred. Its first save can already be on a continuation.
+    a, b = map(_checkpoint, donor)
+    if (a.update, b.update) != (last, target) or ACTIVE[a.size] >= ACTIVE[run.size]:
+        raise ValueError("Expected a smaller donor at the last calibration budget and the target")
+    if (a.size, a.location, a.recipe) != (b.size, b.location, b.recipe) or any(
+        c.stage != run.stage or c.transfer_recipe() != run.transfer_recipe() for c in (a, b)
+    ):
+        raise ValueError("Different donor trajectory, recipe or attention")
+    if a.name != b.name and (b.resumed_at != a.end or parents.get(b.name) != a.name):
+        raise ValueError("Unverified donor continuation")
+
+
+def _predict(updates: list[int], target: int, y: np.ndarray) -> dict[str, np.ndarray]:
+    if len(updates) >= 3:
+        return extrapolate(updates, target, y)
+    # With two points each fitted line passes exactly through both observations.
+    steps = np.array([*updates, target], dtype=float)
+    first, last = y.T
+    predictions = {"last": last}
+    for name, axis in (("log", np.log(steps)), ("power-0.5", steps**-0.5)):
+        past, future = np.diff(axis)
+        predictions[name] = last + (last - first) * (future / past)
+    return predictions
+
+
+def fit(
+    series: list[Path],
+    updates: list[int],
+    target: int,
+    *,
+    donor: tuple[Path, Path] | None = None,
+    verify: Path | None = None,
+    parents: dict[str, str] | None = None,
+    condition: str = "4k",
+    start: int = 0,
+) -> list[Curve]:
+    """Fit per-repository draws, reserving the optional target checkpoint for verification."""
+    n = len(updates)
+    if len(series) != n or n < 2 or updates[0] <= 0 or min(np.diff([*updates, target])) <= 0:
+        raise ValueError("Supply two or more increasing positive budgets below target and one score per budget")
+    paths = [*series, verify] if verify else list(series)
+    run = _chain(paths, [*updates, target] if verify else updates, parents or {})
+    if run.stage != "ctx65k" or condition not in ("4k", "16k") or start < 0:
+        raise ValueError("Expected a 65K run, a 4k or 16k comparison and a nonnegative history threshold")
+    if donor:
+        _check_donor(donor, run, updates[-1], target, parents or {})
+        paths.extend(donor)
+    arms = [read(path, (condition, "65k")) for path in paths]
+    cohort, draws = paired_repositories(arms, start)
+    recent, full = draws[..., 0], draws[..., 1]
+    results = []
+    for metric, data in (("gain", recent - full), ("full", full), ("recent", recent)):
+        fits = _predict(updates, target, data[:, :n])
+        last = fits["last"]
+        if donor:
+            fits["increment"] = last + (data[:, -1] - data[:, -2])
+            fits["blend"] = (fits["increment"] + fits["power-0.5"]) / 2
+        actual = change = errors = differences = None
+        if verify:
+            outcome = data[:, n]
+            actual = _estimate(outcome)
+            change = _estimate(outcome - last)
+            errors = {k: _estimate(v - outcome) for k, v in fits.items()}
+            differences = {k: _estimate(abs(v - outcome) - abs(last - outcome)) for k, v in fits.items()}
+        results.append(
+            Curve(
+                size=run.size,
+                series=series[-1].name,
+                donor=donor[1].name if donor else None,
+                condition=condition,
+                cohort=cohort,
+                metric=metric,
+                observed={t: _estimate(data[:, i]) for i, t in enumerate(updates)},
+                target=target,
+                forecast={k: _estimate(v) for k, v in fits.items()},
+                forecast_change={k: _estimate(v - last) for k, v in fits.items()},
+                actual=actual,
+                actual_change=change,
+                error=errors,
+                absolute_error_minus_last=differences,
+            )
+        )
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--series", type=Path, nargs="+", required=True)
+    parser.add_argument("--updates", type=int, nargs="+", required=True)
+    parser.add_argument("--target", type=int, required=True)
+    parser.add_argument("--donor", type=Path, nargs=2, metavar=("LAST", "TARGET"))
+    parser.add_argument("--verify", type=Path)
+    parser.add_argument("--resume", action="append", nargs=2, default=[], metavar=("CHILD_ID", "PARENT_ID"))
+    parser.add_argument("--condition", choices=("4k", "16k"), default="4k")
+    parser.add_argument("--start", type=int, default=0)
+    args = parser.parse_args()
+    parents = dict(args.resume)
+    if len(parents) != len(args.resume):
+        parser.error("Duplicate continuation ID")
+    for row in fit(
+        args.series,
+        args.updates,
+        args.target,
+        donor=args.donor,
+        verify=args.verify,
+        parents=parents,
+        condition=args.condition,
+        start=args.start,
+    ):
+        print(json.dumps(asdict(row), allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()
