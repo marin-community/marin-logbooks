@@ -1147,3 +1147,9 @@ The separate long actions panel gave .766557 → .653599 → .613126 at 4K, 16K 
 **16K.** d512 growing at 75% LR also hit nonfinite loss, at steps 4019, 3978 and 3964 on the first three attempts. Do not promote this variant. At d768, freeze inverse-root G=.023082 for 256 updates using 8/32/128. Check both 4K and 8K costs.
 
 **65K scheduling.** The d1536 diagnostic completed a separate forward and backward pass, then stalled in the integrated update with no count changes across 11 communicators between 12:20:33 and 12:22:44 UTC. Stopped it. [Test dense Gram products](https://github.com/marin-community/marin-logbooks/commit/f8fc4ff87cba018ccf34ee09ef6b4eed63dfc440) separately from the H100 exposure-only control. Do not combine optimizer variants in the estimate of a recipe effect.
+
+### 2026-12-23 12:40 UTC - Early d2048 joint prediction
+
+Using 8/32/64 updates of 16× with growing attention, predict G=.032304 at 128 (.020578 books, .044031 code). Compare to the earlier width-only prediction of a +.000654 change from standard, or .032600 using the measured .031946 reference. Use the original growing inference schedule for the scaling test, then apply the separate d1024-selected earlier ramp as an intervention.
+
+At d1536, replacing the Gram kernel did not resolve the integrated update stall. Both hosts reached the step read and all 11 communicator counts were unchanged across 12:38:43 and 12:39:57 UTC. Stopped this pilot. Standard attention continues to run at d1536 using 16× sampling on 32 H100. Prioritize that contrast and the full d2048 factorial. The d2048 matched-rate control will use 4×, standard attention, and a .31648 multiplier for 128 updates. Test longer budgets by resuming from step 223348 and saving after 1024 and 2048 total updates.
