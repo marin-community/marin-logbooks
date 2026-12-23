@@ -32,6 +32,7 @@ from experiments.post_training.capabilities172 import (
     operands,
     practice,
     record_practice,
+    sequence_practice,
     stretch,
     study,
 )
@@ -59,6 +60,8 @@ class PracticeArm:
         "late",
         "retain",
         "switch",
+        "recall",
+        "restated",
         "line",
         "file",
     ]
@@ -81,6 +84,8 @@ ARMS = {
     "mixed2": PracticeArm("mixed", 172002, 20261223),
     "allow": PracticeArm("permission", 172002, 20261223),
     "formatrep": PracticeArm("mixed", 172, 20261020, outputs="varied"),
+    "recall": PracticeArm("recall", 172002, 20261223, outputs="varied"),
+    "restated": PracticeArm("restated", 172002, 20261223, outputs="varied"),
     "line": PracticeArm("line", 172002, 20261223, outputs="varied"),
     "file": PracticeArm("file", 172002, 20261223, outputs="varied"),
     "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
@@ -175,7 +180,11 @@ def _presented_task(
 
 
 def _graded_task(
-    case: core_tasks.CoreCase, tag: str, seed: int, messages: tuple[dict[str, str], ...], target: str
+    case: core_tasks.CoreCase | sequence_practice.Example,
+    tag: str,
+    seed: int,
+    messages: tuple[dict[str, str], ...],
+    target: str,
 ) -> TaskSpec:
     return TaskSpec(
         id=f"ih172-{case.case_id}-{tag}",
@@ -311,9 +320,11 @@ def _follow_up(
     return _graded_task(case, tag, seed, messages, _target(value, current))
 
 
-def _record_edits(ordered: list[core_tasks.CoreCase], tasks: dict[str, TaskSpec], treatment: PracticeArm) -> None:
+def _replace_format_slots(
+    ordered: list[core_tasks.CoreCase], tasks: dict[str, TaskSpec], treatment: PracticeArm
+) -> None:
     """Trade one slot per practice domain and role for an edit, balancing the replaced formats."""
-    scope = record_practice.Scope[treatment.presentation.upper()]
+    arm = treatment.presentation
     seed = treatment.data_seed
     for start in range(0, len(ordered), 128):
         block = start // 128
@@ -331,9 +342,13 @@ def _record_edits(ordered: list[core_tasks.CoreCase], tasks: dict[str, TaskSpec]
                 positions.append(rng.choice(candidates))
         rng.shuffle(positions)
         for i, position in enumerate(positions):
-            case = record_practice.example(seed, block, i, scope)
-            messages = ({"role": "user", "content": case.question},)
-            tasks[position] = _graded_task(case, treatment.presentation, seed, messages, case.expected)
+            if arm in ("line", "file"):
+                document = record_practice.example(seed, block, i, record_practice.Scope[arm.upper()])
+                request = ({"role": "user", "content": document.question},)
+                tasks[position] = _graded_task(document, arm, seed, request, document.expected)
+            else:
+                revision = sequence_practice.example(seed, block, i, sequence_practice.Treatment(arm))
+                tasks[position] = _graded_task(revision, arm, seed, revision.messages, revision.expected)
 
 
 def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
@@ -403,8 +418,8 @@ def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
         for domain in core_tasks.DOMAINS:
             slots = edit_slots[domain, operands.Rule.UPDATE]
             tasks_by_case.update(_interleave_edits(schedule, slots, tasks_by_case))
-    if schedule in ("line", "file"):
-        _record_edits(ordered, tasks_by_case, treatment)
+    if schedule in ("line", "file", "recall", "restated"):
+        _replace_format_slots(ordered, tasks_by_case, treatment)
     if schedule in ("spread", "late"):
         for slots in edit_slots.values():
             tasks_by_case.update(_interleave_edits(schedule, slots, tasks_by_case))
