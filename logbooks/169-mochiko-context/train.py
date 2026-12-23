@@ -63,6 +63,8 @@ from experiments.grug.moe_hero_ep.mochiko import CONTEXT_STAGE_VERSION, MOCHIKO_
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig
 
+from .distant import with_distant_loss
+
 PUBLISHED_PREFIX = "s3://marin-us-east-02a/marin"
 # The d2048 recipe at f37fbcfec5 selects 20 evenly spaced shards per Harrier cell.
 SAMPLE_FRACTION = 20 / 384
@@ -164,6 +166,7 @@ def pilot(
     updates: int,
     mix: LongMix,
     attention: Attention = Attention.STANDARD,
+    distant_factor: float = 1.0,
     at_update: tuple[int, ...] = (),
     data_seed: int | None = None,
     wandb_mode: str = "online",
@@ -205,6 +208,9 @@ def pilot(
         click.echo(
             f"Evaluate with --stage ctx{phase} --qk {qk:g} --log-scale {floor} {scaling.alpha:g} {scaling.power:g}"
         )
+    if distant_factor != 1:
+        name += f"-distant{distant_factor:g}"
+        variant = (*variant, "distant", distant_factor)
     version = resolve_version(f"grug/{name}", version)
     identity = fingerprint_hash(
         canonical_json((version, source.version, SAMPLE.version, mix, data_seed, saves, wandb_mode, *variant))
@@ -261,7 +267,9 @@ def pilot(
         return dataclasses.replace(
             template,
             trainer=dataclasses.replace(template.trainer, trainer=trainer, data_seed=data_seed),
-            data=sampled_data(ctx, schedule=schedule, phase=target_phase, mix=mix),
+            data=with_distant_loss(
+                sampled_data(ctx, schedule=schedule, phase=target_phase, mix=mix), factor=distant_factor
+            ),
             resources=ctx.runtime_arg("train_resources"),
             termination_grace_seconds=None if ctx.is_fingerprint else HERO_TERMINATION_GRACE_SECONDS,
             stop_after_steps=start + updates,
@@ -291,6 +299,12 @@ def pilot(
 @click.option(
     "--long-weight", type=float, required=True, help="Weight tokens in documents over 65,536 within each cell."
 )
+@click.option(
+    "--distant-factor",
+    type=click.FloatRange(min=1.0),
+    default=1.0,
+    help="Relative loss weight for token repeats with a matching four-token prefix only beyond 4096 tokens.",
+)
 @click.option("--code-weight", type=float, default=1.0, help="Relative weight of code and software clusters.")
 @click.option("--agent-weight", type=float, default=1.0, help="Relative weight of the agent transcript cluster.")
 @click.option("--wandb-mode", type=click.Choice(("online", "offline")), default="online", show_default=True)
@@ -299,6 +313,7 @@ def main(
     size: str,
     phase: str,
     attention: str,
+    distant_factor: float,
     updates: int,
     at_update: tuple[int, ...],
     data_seed: int | None,
@@ -311,6 +326,7 @@ def main(
         size,
         phase=phase,
         attention=Attention(attention),
+        distant_factor=distant_factor,
         updates=updates,
         mix=LongMix(long_weight, code_weight, agent_weight),
         at_update=at_update,

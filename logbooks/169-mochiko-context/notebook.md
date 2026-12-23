@@ -255,3 +255,34 @@ Compare absolute errors across all four updates with log-size fits and copying d
 From [f9c6277](https://github.com/marin-community/marin-logbooks/commit/f9c62778b4ada90ed2743253607ae3cb592e80ef), run `uv run python -m logbooks.169-mochiko-context.scaling --root scratch/scores --corpus panel16.jsonl.gz --target d1536 --weight 1` for both widths and weights. Add `--calibrated` for the 32-step adaptation and `--verify` to include outcomes. Scores use their Iris job names as filenames with .jsonl.
 
 Also freeze 65K d512 forecasts for 128 updates from 8/32/64 through the same inverse-root budget extrapolation. Book / code / MRCR predictions are 0.02457 / 0.03795 / 0.63887 at 1× and 0.02713 / 0.04103 / 0.66681 at 16×. These outcomes use a different panel and start from the 16K handoff.
+
+### 2026-12-23 06:50 UTC - Check unseen 65K targets and the second training phase
+
+On fresh titles and tasks, the 16K d1536 checkpoint benefits from the frozen α = 0.20 setting at 65K. The short losses were the same with either inference setting. The shares below divide the gain from rescaling by the gain from training to 65K, each relative to the unscaled 16K model.
+
+| Fresh domain | Unscaled | Rescaled | 65K trained | Rescaled change [paired 95%] | Share | Qwen 0.8B | Qwen 2B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 26 books | −0.01819 | 0.01108 | 0.02033 | 0.02928 [0.02221, 0.03773] | 76% | 0.03926 | 0.03780 |
+| 32 A11 tasks | −0.01738 | 0.09490 | 0.11186 | 0.11227 [0.09787, 0.12824] | 87% | 0.20270 | 0.20473 |
+
+The two-domain average full losses were 0.87756, 0.80679, 0.79461, 0.85724 and 0.76963 in the same order. This leaves room for training to help even after temperature adjustment. Use `cg169-h65-d1536-{16,16l200,65}-a` and `cg169-eH65-{q08,q2b}-a` with [d80ba2c](https://github.com/marin-community/marin-logbooks/commit/d80ba2c012e554eb105ee35795b50d959b9a1d3d). Holdout SHA-256s from the build above are `11bd92f413ac9fc6f8c8db24b3ca1971d5c4fcd9ffaf6c979dd960064ccd0909` at 65K and `c9e353ecf6557bd25e39620e082fbbd6eb08a1cecacbdb6fe41036ade3a8fc6d` at 16K.
+
+For d512 after 128 updates at 65K the original 1× / 16× forecasts vs observations are below. Each column of changes describes 16× minus 1×.
+
+| Domain | 1× forecast → actual | 16× forecast → actual | Δ gain [paired 95%] | Δ short | Δ full |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Books | 0.02457 → 0.02309 | 0.02713 → 0.02711 | 0.00402 [0.00297, 0.00512] | +0.00043 | −0.00359 |
+| Code | 0.03795 → 0.03671 | 0.04103 → 0.04348 | 0.00677 [0.00513, 0.00844] | −0.00013 | −0.00690 |
+| MRCR | 0.63887 → 0.62909 | 0.66681 → 0.66924 | 0.04015 [0.03274, 0.04841] | +0.00100 | −0.03915 |
+
+The mean of book and code gains rose by 18%. Exact greedy lookup fell from 24/48 to 19/48 despite an increase in likelihood. A likelihood improvement need not change greedy decisions in the same direction.
+
+The secondary 16K reference [Qwen3.5-35B-A3B-Base](https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/tree/0f0813072d2358973511097385626f21fcb6d422) scored 0.02889 natural gain with 0.40957 short and 0.38068 full BPB. It has 34.66B text parameters and 2.44B active decoder parameters excluding embeddings. The primary d2048 comparison remains 2B Base by active size. Run `cg169-e16-q35-a` used [dbc99f8](https://github.com/marin-community/marin-logbooks/commit/dbc99f8d2748b089843c7b9b9abcfd5602abcf4e), two H100s, 16,384 batch tokens, and accelerate 1.12.0 added to the Qwen environment.
+
+The d1536 1× attempt `cg169-tr1536-16-x1-a` stalled before the first update. A native trace showed the GPU autotuner waiting on a distributed key-value read and telemetry showed zero device activity on all eight hosts. Cancelled this trial at 06:46 UTC. Retry `-b` at the [same revision](https://github.com/marin-community/marin-logbooks/commit/372bfb3bfdff6e2691120acafc43bdda9406b327) keeps the 64 H100 mesh and adds `-e XLA_FLAGS '--xla_gpu_shard_autotuning=false'` to the coordinator, as used on the original successful 16K run. Keep the flag for subsequent 64-H100 trials.
+
+### 2026-12-23 06:50 UTC - Test targeted loss and length-dependent training
+
+On the d512 16K 16× stream, try `--distant-factor 4` and `--distant-factor 16`. A training target is eligible if its exact five-token sequence ending there recurs in the same document and the nearest prior end is over 4096 tokens away. Normalize to preserve the loss mass in each packed row. This probes whether better use of the same distant evidence improves recall. Selecting targets on the gold token can bias learning toward copying. Check effects on both full and short text loss, and require confirmation on other domains and widths. Each pilot uses the same 256 updates with interior saves at 8, 32 and 128 as the original 16× control.
+
+For d512 16K with growing attention, fit the same budget rule to 8, 32 and 128 updates. Freeze predicted 256-update gains of 0.02947 natural and 0.60874 MRCR. The 128-update result is 0.02938 natural versus 0.02735 for the 16× fixed attention control.
