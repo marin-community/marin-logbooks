@@ -306,3 +306,35 @@ def test_data_config_encodes_four_stages_and_one_collapsed_vector(tmp_path, monk
     assert len(four_stage["train_weights"]) == 4
     assert len(collapsed["train_weights"]) == 1
     assert sum(collapsed["train_weights"][0][1].values()) == pytest.approx(1.0)
+
+
+def test_multilingual_languages_are_extra_cuts_of_every_a_band():
+    """Each finepdfs language subset is one A cut per band, so A's target re-splits without re-planning prose."""
+    cut_list = _fixture_cuts()
+    language_cuts = [cut for cut in cut_list if mix.MULTILINGUAL_CACHE_VERSION in cut.cache_dir]
+    assert len(language_cuts) == len(mix.MULTILINGUAL_SOURCES) * len(BAND_NAMES)
+    assert all(cut.component == "A" for cut in language_cuts)
+    for language in mix.MULTILINGUAL_SOURCES:
+        for stage, band in enumerate(BAND_NAMES):
+            (cut,) = [c for c in language_cuts if c.key == f"finepdfs_{language.replace('/', '_')}__{band}"]
+            assert cut.stages == (stage,)
+            assert cut.lower == BAND_LOWER_BOUNDS[stage]
+            assert cut.cache_dir.endswith("/train")
+            assert mix.MULTILINGUAL_CACHE_VERSION in cut.cache_dir
+    # The prose cuts the A plan already built keep their own caches and their own moduli.
+    assert mix.band_cache_dir("A", "dolma4pdfs", 0) == (
+        "s3://marin-us-east-02a/marin/lcemix/caches/a/dolma4pdfs/32k@2026.12.22/train"
+    )
+
+
+def test_r4_cuts_read_the_decontaminated_copy_of_every_cache():
+    """Every cut keeps its relative path under the r4 root, band caches and Longmino buckets alike."""
+    r4 = mix.r4_cuts(_fixture_paths(), estimates=_fixture_estimates())
+    assert len(r4) == len(_fixture_cuts())
+    assert all(cut.cache_dir.startswith(mix.R4_CACHE_ROOT) for cut in r4)
+    longmino = mix.r4_cache_dir("s3://marin-us-east-02a/marin/dolma3_longmino_marin/64k-128k/2026.12.19/train")
+    assert longmino == f"{mix.R4_CACHE_ROOT}/longmino/64k-128k/2026.12.19/train"
+    band = mix.r4_cache_dir("s3://marin-us-east-02a/marin/lcemix/caches/b1/swe-rebench-contree/128k@2026.12.22/train")
+    assert band == f"{mix.R4_CACHE_ROOT}/b1/swe-rebench-contree/128k@2026.12.22/train"
+    with pytest.raises(ValueError):
+        mix.r4_cache_dir("s3://elsewhere/cache/train")
