@@ -25,6 +25,12 @@ def test_only_continuation_contributes_under_different_prefixes():
     assert full["n_bytes"] == 3
     np.testing.assert_allclose([short["bits"], full["bits"]], -np.log2([0.1 * 0.7, 0.4 * 0.7]))
     assert not short["greedy_exact"] and full["greedy_exact"]
+    assert "token_bits" not in short
+    args = parse_args("--stage qwen --size qwen --corpus data --out scores --token-losses".split())
+    rows = measure(Bigram(), {(4096, 16): trials}, batch_tokens=args.batch_tokens, token_losses=args.token_losses)
+    for row, aggregate, probs in zip(rows, (short, full), ([0.1, 0.7], [0.4, 0.7]), strict=True):
+        np.testing.assert_allclose(row.pop("token_bits"), -np.log2(probs))
+        assert row == aggregate
 
 
 def test_short_control_warning_counts_preceding_target_tokens_but_excludes_padding():

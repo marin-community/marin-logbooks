@@ -107,7 +107,7 @@ def warn_if_short_scaled(groups, floor: int) -> None:
         )
 
 
-def measure(scorer, groups, batch_tokens: int, *, num_devices: int = 1) -> list[dict]:
+def measure(scorer, groups, batch_tokens: int, *, num_devices: int = 1, token_losses: bool = False) -> list[dict]:
     results = []
     for (width, n_targets), trials in sorted(groups.items()):
         start = time.monotonic()
@@ -146,6 +146,8 @@ def measure(scorer, groups, batch_tokens: int, *, num_devices: int = 1) -> list[
                         greedy_exact=exact,
                     )
                 )
+                if token_losses:
+                    results[-1]["token_bits"] = scores.tolist()
             if index % 25 == 0:
                 print("batch", index, "elapsed", round(time.monotonic() - start, 2), flush=True)
         print("finished", width, n_targets, "elapsed", round(time.monotonic() - start, 2), flush=True)
@@ -168,6 +170,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Override Mochiko global query scaling above FLOOR visible keys, including prior target tokens.",
     )
     parser.add_argument("--batch-tokens", type=int, default=16384)
+    parser.add_argument("--token-losses", action="store_true", help="Include each teacher-forced target loss in bits.")
     parser.add_argument("--per-source", type=int, default=0)
     parser.add_argument("--conditions", nargs="+")
     parser.add_argument("--sources", nargs="+")
@@ -207,7 +210,7 @@ def main():
     floor = config.log_scaling_n_floor if config is not None else None
     if floor is not None:
         warn_if_short_scaled(groups, floor)
-    results = measure(scorer, groups, args.batch_tokens, num_devices=devices)
+    results = measure(scorer, groups, args.batch_tokens, num_devices=devices, token_losses=args.token_losses)
     with fs.open(key, "wt") as output:
         for row in results:
             row.update(
