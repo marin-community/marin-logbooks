@@ -2511,3 +2511,17 @@ At d768 128 the swap arm costs +.002016 [.000851, .003145] full and +.002211 at 
 **New training test.** For each global head beyond 4,608 visible tokens, let d = F − N be the difference between ordinary exclusive attention and the same head restricted to the last 4,096. Keep the scaled queries fixed. Add 2d(d·g)/(‖d‖² + .01(‖F‖² + ‖N‖²) + 1e−8) to its output gradient g. Rotate just this added vector by 90 degrees for the control. This matches its norm at fixed activations and incoming gradient in exact arithmetic. The resulting updates and training trajectories can differ in norm. The extra recent attention forward occurs only during the backward pass. Evaluation and model size remain unchanged.
 
 At d768 direct 16× growing compare `--history-gradient aligned` and `--history-gradient rotated` against the native-gradient control at 8, 32, 64, 128 with identical data and schedules. Use the 79 development cases and G4/G16. Advance with full improvement ≥.0005, no shorter cost above .0005, both gains positive vs native and evidence for improvement vs rotation. Check the 72, AgenticBPB and d1024 for transfer. Keep the unmodified model if rotation is as helpful. A four-device BF16 CPU optimizer check and 30 other tests passed. Local gradients matched at fixed operation order, with up to 1.79e−7 difference under separate JIT compilation.
+
+### 2026-12-23 22:01 UTC - Better MRCR perplexity despite worse natural likelihood
+
+On 189 additional OpenAI MRCR examples, use `mrcr_effect` with repl65 and the three r65 d768 direct 16× growing endpoints at 128. Score the answer body by teacher forcing, supplying the nonce. Each task includes its two demonstrations. The ratios are with the answer in matched token units. The change in recovery is paired by task and stratified. Compare against the same unmodified protocol.
+
+| Training | 4K PPL | Full PPL | Full BPB | G4 | Normalized recovery |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Base | 8.781 | 1.18966 | .052061 | .599210 | .930327 |
+| Repeat weights | 8.783 | 1.18825 | .051706 | .599643 | .930501 |
+| Swap + weights | 8.848 | 1.17005 | .047079 | .606486 | .938425 |
+
+Swaps reduce full answer BPB by .004982 [.004059, .005981] and improve recovery by .008098 [.006461, .009902] compared with base. They also harm natural full BPB by .002016, so retain the natural guard. Test whether the attention component of the difference between swaps and matched weights carries retrieval while the remaining parameters account for the language cost. Use the unmodified data for all comparisons.
+
+The d1024 4× global attention learning rate hurts AgenticBPB at both ends despite +.000489 gain. All calls show +.000693 at 4K, +.000204 [.000144, .000273] full, +.000195 G16. Stop this trial. The [launch manifest](launches.md) includes 1,492 attempts, including the two gradient trials. Both use [2075470c](https://github.com/marin-community/marin-logbooks/commit/2075470cc1b3f3a2282947603bd569095e0044d3).
