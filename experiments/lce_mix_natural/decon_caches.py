@@ -33,7 +33,8 @@ import logging
 import os
 from collections import Counter
 from collections.abc import Iterator, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextvars import copy_context
 from dataclasses import asdict, replace
 from typing import Any
 
@@ -46,6 +47,7 @@ from marin.datakit.decon import (
     WINDOW,
     DeconKeys,
     DeconScan,
+    ScoreWorkers,
     _index,
     build_keys,
     mark_source,
@@ -67,6 +69,7 @@ from experiments.datakit.decontam.config import (
     CPU_SCORE_WORKERS,
     CUTOFF,
     FLAGGED_SAMPLE_SIZE,
+    GPU_SCORE_WORKERS,
     MODELS_VERSION,
     decon_models,
 )
@@ -96,6 +99,7 @@ MARK_WORKER = ResourceConfig(cpu=2, ram="16g", disk="8g")
 # The LCE cuts contain relatively few large pair files. Smaller score tasks spread them over
 # the available CPUs and checkpoint each completed file before a worker can be preempted.
 LCE_SCORE_WORKERS = replace(CPU_SCORE_WORKERS, pairs_per_worker=500, files_per_task=1)
+LCE_GPU_SCORE_WORKERS = replace(GPU_SCORE_WORKERS, max_workers=4, pairs_per_worker=50_000, files_per_task=4)
 # Tokens decoded per read window; a long document is decoded whole within its window's list.
 DECODE_WINDOW_TOKENS = 1_000_000
 # Tokens scanned per preemption-safe decode-batch task (~20-45s on 2 CPUs).
@@ -535,29 +539,24 @@ def scan_cache_shards(
     )
 
 
-def decon_cache(
+def finish_cache(
     cache_dir: str,
     shards: Sequence[str],
     keys: DeconKeys,
+    scan: DeconScan,
     *,
     max_workers: int,
     drop: bool,
+    score_workers: ScoreWorkers = LCE_SCORE_WORKERS,
     scan_context: ZephyrContext | None = None,
 ) -> dict:
-    """Scan, score, mark and (optionally) drop one cache over *shards*, returning its counts."""
+    """Score, mark and (optionally) drop a previously scanned cache, returning its counts."""
     root = prefix_join(prefix_join(DECON_ROOT, "caches"), cache_key(cache_dir))
-    scan = scan_cache_shards(
-        shards=shards,
-        keys=keys,
-        output_path=prefix_join(root, "scan"),
-        max_workers=max_workers,
-        zephyr_context=scan_context,
-    )
     scores = score_pairs(
         scan=scan,
         keys=keys,
-        scorer=replace(decon_models(), cpu_threads=LCE_SCORE_WORKERS.resources.cpu),
-        score_workers=LCE_SCORE_WORKERS,
+        scorer=replace(decon_models(), cpu_threads=score_workers.resources.cpu),
+        score_workers=score_workers,
         output_path=prefix_join(root, "scan"),
     )
     pair_names = set(scan.pair_files)
@@ -597,6 +596,7 @@ def run_component(
     slice_count: int,
     max_workers: int,
     drop: bool,
+    score_workers: ScoreWorkers = LCE_SCORE_WORKERS,
     caches: Sequence[str] | None = None,
     report_name: str | None = None,
 ) -> dict:
@@ -604,12 +604,16 @@ def run_component(
     keys = load_keys(KEYS_ROOT)
     report: dict[str, Any] = {"component": component, "slice": [slice_index, slice_count], "caches": {}}
     selected = list(caches) if caches else component_caches((component,))
-    with ZephyrContext(
-        name=f"decon-{component}-{slice_index}",
-        resources=SHARD_WORKER,
-        max_workers=max_workers,
-        stage_runner_factory=InlineRunner,
-    ) as scan_context:
+    completed: dict[str, Future[dict]] = {}
+    with (
+        ZephyrContext(
+            name=f"decon-{component}-{slice_index}",
+            resources=SHARD_WORKER,
+            max_workers=max_workers,
+            stage_runner_factory=InlineRunner,
+        ) as scan_context,
+        ThreadPoolExecutor(max_workers=1) as finishing,
+    ):
         for cache_dir in selected:
             if not StoragePath(cache_dir).exists():
                 raise FileNotFoundError(f"missing source cache: {cache_dir}")
@@ -623,9 +627,29 @@ def run_component(
             if not mine:
                 continue
             logger.info("%s: %d of %d shards", cache_dir, len(mine), len(found))
-            report["caches"][cache_key(cache_dir)] = decon_cache(
-                cache_dir, mine, keys, max_workers=max_workers, drop=drop, scan_context=scan_context
+            name = cache_key(cache_dir)
+            scan = scan_cache_shards(
+                mine,
+                keys,
+                prefix_join(DECON_ROOT, f"caches/{name}/scan"),
+                max_workers=max_workers,
+                zephyr_context=scan_context,
             )
+            # Keep the scan pool occupied while the previous cache's separate score workers run.
+            completed[name] = finishing.submit(
+                copy_context().run,
+                finish_cache,
+                cache_dir,
+                mine,
+                keys,
+                scan,
+                max_workers=max_workers,
+                drop=drop,
+                score_workers=score_workers,
+                scan_context=scan_context,
+            )
+        for name, future in completed.items():
+            report["caches"][name] = future.result()
     report_name = report_name or f"{component}-{slice_index}-of-{slice_count}"
     write_report(report, prefix_join(prefix_join(DECON_ROOT, "reports"), report_name))
     return report
@@ -750,6 +774,7 @@ def main() -> None:
     parser.add_argument("--exclude-multilingual", action="store_true")
     parser.add_argument("--language", default="", help="scan only the completed caches of this finepdfs language")
     parser.add_argument("--max-workers", type=int, default=48)
+    parser.add_argument("--score-device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--no-drop", action="store_true", help="scan, score and mark without writing the r4 copy")
     args = parser.parse_args()
     configure_coreweave_s3()
@@ -809,6 +834,7 @@ def main() -> None:
                 slice_count=count,
                 max_workers=args.max_workers,
                 drop=not args.no_drop,
+                score_workers=LCE_GPU_SCORE_WORKERS if args.score_device == "cuda" else LCE_SCORE_WORKERS,
                 caches=caches,
                 report_name=report_name,
             ),
