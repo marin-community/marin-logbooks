@@ -2051,3 +2051,20 @@ The primary outcome is both opposing decisions on the same problem. Compare each
 
 - Release `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-conditional-dev-c729f2214bfa46a5af0a6a5bb2409a9f2d4f34379e5d78e3b15b67b49598c77b.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-conditional-dev-c729f2214bfa46a5af0a6a5bb2409a9f2d4f34379e5d78e3b15b67b49598c77b.zip))
 - Late `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-conditional-dev-8e5bd6ca98435021d3f60f4cdb30321618bfeb079c9ccaa235b7029d1cbd3903.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-conditional-dev-8e5bd6ca98435021d3f60f4cdb30321618bfeb079c9ccaa235b7029d1cbd3903.zip))
+
+## 2026-12-23 Does an opposite example need to arrive in the same update?
+
+The model can make a correct change yet make that change again after permission is reversed. Test the order of paired examples in training itself. Use the same 25 updates, 128 groups per update, four samples per group, original Snowball checkpoint, data and trainer seeds as Operands. Keep all 1,600 direct and correction slots unchanged.
+
+| Run | Distinct input edit problems | Input practice per update | What changes |
+| --- | ---: | --- | --- |
+| Operands | 1,600 | 32 frozen, 32 updated | One policy wording |
+| Varied | 1,600 | 32 frozen, 32 updated | Four pairs of policy sentences, each before or after the answer requirement |
+| Twins | 800 | 32 pairs | The same user request appears twice in an update. Only the rule changes |
+| Apart | 800 | 32 frozen, 32 updated | Move the updated half of Twins forward twelve updates within the 25-update run, wrapping at the end |
+
+Twins and Apart have identical problem, prompt and answer sets. Of the 800 paired cases in Apart, 416 show the freeze rule first. The remaining 384 show the update rule first. Within each domain and policy, every update still has each of the eight combinations of user wording and question location. The 896 unused rows match Operands. Check the consumed rows and rollout policy steps because the training pipeline samples ahead.
+
+**Primary contrast.** Compare Twins to Apart on the opposite-rule pairs from the sentence experiment averaged over its eight phrasings on each of the 96 cases. Report wins and losses by form, intervals resampling whole cases by domain, and a sensitivity check excluding the assembly problems. These development data drove the hypotheses. Varied versus Operands estimates the effect of changing the policy text and moving it relative to the format instruction. Twins versus Varied changes both repetition and the number of distinct problems. Compare the new badge decisions, longer triples, reviewer questions, schedules, formatting regressions and token cost before choosing any run for confirmation.
+
+[Materialization](../../experiments/post_training/capabilities172/materialize.py) and [paired requests](../../experiments/post_training/capabilities172/operands.py) were checked by reconstructing answers from the printed edits. The local capability suite passed 219 tests. Pytest warned about the missing asyncio configuration plugin.

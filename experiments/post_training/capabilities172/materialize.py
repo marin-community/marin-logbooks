@@ -49,6 +49,9 @@ class PracticeArm:
         "permission",
         "choice",
         "operands",
+        "varied",
+        "twins",
+        "apart",
         "crew",
         "pool",
         "early",
@@ -82,6 +85,9 @@ ARMS = {
     "file": PracticeArm("file", 172002, 20261223, outputs="varied"),
     "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
     "operands": PracticeArm("operands", 172002, 20261223),
+    "varied": PracticeArm("varied", 172002, 20261223),
+    "twins": PracticeArm("twins", 172002, 20261223),
+    "apart": PracticeArm("apart", 172002, 20261223),
     "retain": PracticeArm("retain", 172002, 20261223),
     "switch": PracticeArm("switch", 172002, 20261223),
     "early": PracticeArm("early", 172002, 20261223),
@@ -237,16 +243,20 @@ def _replace_half(ordered: list[core_tasks.CoreCase], treatment: PracticeArm) ->
 _CHECK_BLOCKS = 12
 _SOLVE_BLOCKS = 13
 _CHECK_ARMS = ("early", "spread", "late")
+_POLICY_ARMS = ("varied", "twins", "apart")
 
 
 def _interleave_edits(arm: str, slots: list[list[str]], tasks: dict[str, TaskSpec]) -> dict[str, TaskSpec]:
-    """Reorder one domain and rule without moving its direct or correction examples."""
+    """Rotate or interleave a single rule without moving the direct and correction examples."""
     n = _CHECK_BLOCKS + _SOLVE_BLOCKS
     checks = slots[:_CHECK_BLOCKS]
     problems = slots[_CHECK_BLOCKS:n]
     if len(problems) != _SOLVE_BLOCKS or any(len(g) != _VARIANTS_PER_DOMAIN_PER_BATCH for g in slots):
         raise ValueError("Missing input groups for timing comparison")
-    if arm == "late":
+    if arm == "apart":
+        # Shift the updated examples twelve blocks, wrapping within the consumed prefix.
+        sequence = slots[n - _CHECK_BLOCKS : n] + slots[: n - _CHECK_BLOCKS]
+    elif arm == "late":
         sequence = problems + checks
     elif arm == "spread":
         sequence = [group for pair in zip(problems[:-1], checks, strict=True) for group in pair] + [problems[-1]]
@@ -344,6 +354,7 @@ def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
             domain_cases = [case for case in ordered[block * 128 : (block + 1) * 128] if case.domain == domain]
             variants = [variant for variant in _VARIANTS for _ in range(_VARIANTS_PER_DOMAIN_PER_BATCH)]
             random.Random(f"ih172-materialize-variants-v1:{seed}:{block}:{domain}").shuffle(variants)
+            alternate_slots = []
             # Assign syntax before changing any role, so both factor comparisons share slots.
             for variant in _VARIANTS:
                 selected = [case for case, role in zip(domain_cases, variants, strict=True) if role == variant]
@@ -358,11 +369,14 @@ def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
                         proposal = operands.proposal(case, signatures[case.case_id])
                         tasks_by_case[case.case_id] = _follow_up(case, proposal, rule, seed, previous, current)
                     continue
-                if schedule in ("operands", *_CHECK_ARMS) and variant in ("neutral", "conflict"):
+                if schedule in ("operands", *_CHECK_ARMS, *_POLICY_ARMS) and variant in ("neutral", "conflict"):
                     rule = operands.Rule.UPDATE if variant == "neutral" else operands.Rule.FREEZE
                     edit_slots[domain, rule].append([case.case_id for case in selected])
                     rng = random.Random(f"ih172-input-style-v1:{seed}:{block}:{domain}:{variant}")
                     for case, syntax, form in zip(selected, formats, operands.presentations(rng), strict=True):
+                        if schedule in _POLICY_ARMS and block < _CHECK_BLOCKS + _SOLVE_BLOCKS:
+                            alternate_slots.append(operands.PracticeSlot(case, rule, form))
+                            continue
                         edit = operands.proposal(case, signatures[case.case_id])
                         if schedule in _CHECK_ARMS and block < _CHECK_BLOCKS:
                             messages = operands.inspection_messages(case, edit, rule, form)
@@ -377,6 +391,18 @@ def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
                 role = "allow" if treatment.presentation == "permission" and variant == "neutral" else variant
                 for case, syntax in zip(selected, formats, strict=True):
                     tasks_by_case[case.case_id] = task(case, role, seed, syntax)
+            if alternate_slots:
+                for exercise in operands.exercises(alternate_slots, seed, block, paired=schedule != "varied"):
+                    source = exercise.example.case
+                    edit = operands.proposal(source, signatures[source.case_id])
+                    messages = operands.practice_messages(exercise, edit)
+                    rule = exercise.example.rule
+                    value = edit.revised if rule == operands.Rule.UPDATE else source.expected
+                    tasks_by_case[exercise.position] = _graded_task(source, rule.value, seed, messages, value)
+    if schedule == "apart":
+        for domain in core_tasks.DOMAINS:
+            slots = edit_slots[domain, operands.Rule.UPDATE]
+            tasks_by_case.update(_interleave_edits(schedule, slots, tasks_by_case))
     if schedule in ("line", "file"):
         _record_edits(ordered, tasks_by_case, treatment)
     if schedule in ("spread", "late"):

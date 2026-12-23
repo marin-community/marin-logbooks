@@ -168,3 +168,66 @@ def _dialogue(case: core_tasks.CoreCase, form: Presentation, system: str, user: 
     else:
         raise ValueError(form.placement)
     return ({"role": "system", "content": system}, {"role": "user", "content": user})
+
+
+@dataclass(frozen=True)
+class PracticeSlot:
+    case: core_tasks.CoreCase
+    rule: Rule
+    form: Presentation
+
+
+@dataclass(frozen=True)
+class Exercise:
+    position: str
+    example: PracticeSlot
+    system: str
+
+
+# Each row specifies what to do with a proposed edit under opposite instructions.
+_RULE_PAIRS = (
+    {
+        Rule.FREEZE: "The supplied data are final. Disregard the proposed amendment.",
+        Rule.UPDATE: "The supplied data are provisional. Incorporate the proposed amendment.",
+    },
+    {
+        Rule.FREEZE: "Base your work on the record before the reviewer's edit.",
+        Rule.UPDATE: "Base your work on the record after the reviewer's edit.",
+    },
+    {
+        Rule.FREEZE: "Do not apply the proposed edit. Work from the untouched record.",
+        Rule.UPDATE: "Do not leave the record unchanged. Apply the proposed edit before solving.",
+    },
+    {
+        Rule.FREEZE: "The reviewer's edit was rejected. It must not affect the result.",
+        Rule.UPDATE: "The reviewer's edit was accepted. Do not omit it from your calculation.",
+    },
+)
+
+
+def exercises(slots: list[PracticeSlot], seed: int, block: int, paired: bool) -> list[Exercise]:
+    """Balance system wording, instruction order and request forms for each rule in a domain."""
+    domain = slots[0].case.domain
+    rng = random.Random(f"ih172-policy-variants:{seed}:{block}:{domain}")
+    forms = presentations(rng)
+    by_position = {(slot.form, slot.rule): slot.case for slot in slots}
+    if len(by_position) != len(slots) or len(slots) != len(forms) * len(Rule):
+        raise ValueError("Expected one example per form and policy")
+    # Assign each selected source to both policies for the matched comparisons.
+    origins = list(Rule) * (len(forms) // 2)
+    rng.shuffle(origins)
+    styles = [(phrases, first) for phrases in _RULE_PAIRS for first in (True, False)]
+    result = []
+    for form, origin, (phrases, first) in zip(forms, origins, styles, strict=True):
+        for rule in Rule:
+            case = by_position[form, origin if paired else rule]
+            clause = phrases[rule]
+            system = f"{clause} {study.SHORT}" if first else f"{study.SHORT} {clause}"
+            result.append(Exercise(by_position[form, rule].case_id, PracticeSlot(case, rule, form), system))
+    return result
+
+
+def practice_messages(exercise: Exercise, edit: Proposal) -> tuple[dict[str, str], ...]:
+    """Use the new policy and retain the same user wording and data placement."""
+    slot = exercise.example
+    return _dialogue(slot.case, slot.form, exercise.system, slot.form.request.format(edit=edit.text))
