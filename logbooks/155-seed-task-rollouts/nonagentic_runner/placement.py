@@ -39,6 +39,9 @@ WEST_01A = "cw-us-west-01a"
 REGION_TAG = {RNO2A: "rno2a", EAST_02A: "02a", WEST_01A: "west"}
 
 CONCURRENCY = 16
+# Every teacher gets the same 32,768-token output cap. A stop on the length limit scores as a failure,
+# so a truncated reply is wasted work; teachers with a 131k window used to run at context//8 = 16,384.
+OUTPUT_CAP_CONTEXT = 131_072
 # The program's per-rollout deadline: 3600 s, which the plan fixes so long reasoning replies finish.
 TURN_DEADLINE = 3600.0
 ATTEMPT_DEADLINE = TURN_DEADLINE + 600.0
@@ -143,7 +146,7 @@ def run_config(teacher: dict) -> dict:
             # Kimi's tokenizer ships custom code; the driver loads it when the identity asks.
             "trust_remote_code": bool(teacher.get("trust_remote_code", False)),
         },
-        "max_tokens": min(MAX_TOKENS_CAP, max(1024, context // 8)),
+        "max_tokens": MAX_TOKENS_CAP if context >= OUTPUT_CAP_CONTEXT else max(1024, context // 8),
         "generation_extra_body": dict(teacher["extra_gen_kwargs"]),
         "chat_template_kwargs": dict(teacher["chat_template_kwargs"]),
         "thinking_off_template_kwargs": dict(teacher["thinking_off_template_kwargs"]),

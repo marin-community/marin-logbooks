@@ -19,8 +19,11 @@ replica table in the teacher-fleet lane's `STATUS.md`.
   cumulative task count, so slots carry similar work.
 - **Concurrency.** 16 in-flight attempts per slot, the calibrated batched setting. One slot per
   replica keeps every replica busy without oversubscribing a brokered endpoint.
-- **Deadlines.** 3600 s per rollout, as the plan fixes; a 900 s deadline truncates long reasoning
-  replies. `model_turn_timeout` and `total_turn_timeout` are both 3600 s.
+- **Deadlines and output cap.** 3600 s per rollout, as the plan fixes; a 900 s deadline truncates
+  long reasoning replies. `model_turn_timeout` and `total_turn_timeout` are both 3600 s. Every teacher
+  whose window is at least 131k runs `max_tokens = 32,768` (the coordinator's 05:30 ruling: a length
+  stop scores as a failure, so truncated replies are wasted work); Hy4 keeps `context//8` of its 98k
+  window.
 - **Priority.** west-01a at BATCH on preemptible capacity; rno2a and 02a interactive, never
   production.
 - **Failures.** A shard whose pass records infrastructure failures keeps every finished row and leaves
