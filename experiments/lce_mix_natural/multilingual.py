@@ -214,8 +214,9 @@ def build_language(language: str, modulus: int, *, max_workers: int) -> dict:
     for band, name in enumerate(BAND_NAMES):
         cache = multilingual_cache_dir(language, band)
         shard_dirs = sorted(str(entry) for entry in StoragePath(prefix_join(cache, "part-*-of-*")).glob())
-        if shard_dirs:
-            consolidate_shard_cache_ledgers(shard_cache_paths=shard_dirs, output_path=cache, exemplar=CACHE_EXEMPLAR)
+        # An empty band still gets its ledger, so the cut resolves and measures zero rather than
+        # failing a later preflight.
+        consolidate_shard_cache_ledgers(shard_cache_paths=shard_dirs, output_path=cache, exemplar=CACHE_EXEMPLAR)
         summary["bands"][name] = {
             "documents": sum(int(row["bands"].get(name, 0)) for row in outcomes),
             "shards": len(shard_dirs),

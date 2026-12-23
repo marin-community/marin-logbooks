@@ -88,10 +88,10 @@ def cache_key(cache_dir: str) -> str:
     return relative.rstrip("/").replace("/", "_").replace("@", "_")
 
 
-def cache_shards(cache_dir: str) -> list[str]:
+def cache_shards(cache_dir: str, *, allow_empty: bool = False) -> list[str]:
     """The shard directories of a finished flat cache, in ledger order."""
     shards = sorted(str(entry) for entry in StoragePath(prefix_join(cache_dir, "part-*-of-*")).glob())
-    if not shards:
+    if not shards and not allow_empty:
         raise FileNotFoundError(f"no shard directories under {cache_dir}")
     return shards
 
@@ -319,7 +319,11 @@ def run_component(
             logger.warning("cache missing, recorded as such: %s", cache_dir)
             report["caches"][cache_key(cache_dir)] = {"cache": cache_dir, "missing": True}
             continue
-        found = cache_shards(cache_dir)
+        found = cache_shards(cache_dir, allow_empty=True)
+        if not found:
+            logger.info("%s holds no documents; its r4 copy is an empty ledger", cache_dir)
+            report["caches"][cache_key(cache_dir)] = {"cache": cache_dir, "empty": True}
+            continue
         mine = [shard for position, shard in enumerate(found) if position % slice_count == slice_index]
         if not mine:
             continue
@@ -357,6 +361,9 @@ def finalize_component(component: str) -> dict:
                     "delivered": Counter(),
                 },
             )
+            if row.get("empty"):
+                entry["empty"] = True
+                continue
             entry["shards"] += row["shards"]
             entry["shards_with_hits"] += row["contaminated_shards"]
             entry["documents"] += row["contaminated_documents"]
@@ -366,8 +373,8 @@ def finalize_component(component: str) -> dict:
         if entry.get("missing"):
             continue
         target = r4_cache_dir(entry["cache"])
-        shards = cache_shards(target)
-        source_shards = cache_shards(entry["cache"])
+        shards = cache_shards(target, allow_empty=True)
+        source_shards = cache_shards(entry["cache"], allow_empty=True)
         if len(shards) != len(source_shards):
             raise ValueError(
                 f"{target} holds {len(shards)} shards against {len(source_shards)} in {entry['cache']}; "

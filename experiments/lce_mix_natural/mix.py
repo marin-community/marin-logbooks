@@ -446,7 +446,11 @@ def stage_weights(
     *,
     band_targets: Mapping[str, Sequence[float]] = BAND_TARGETS_TOKENS,
 ) -> list[tuple[int, dict[str, float]]]:
-    """Normalized weights per stage, each component's target split across cuts by supply."""
+    """Normalized weights per stage, each component's target split across cuts by supply.
+
+    A cut with no measured tokens in a stage is not in that stage's vector: it can contribute
+    nothing, and a band one language subset cannot fill must not become a zero-weight component.
+    """
     stages: list[tuple[int, dict[str, float]]] = []
     for stage in STAGES:
         weights: dict[str, float] = {}
@@ -454,7 +458,11 @@ def stage_weights(
             target = targets[stage]
             if target <= 0:
                 continue
-            group = [cut for cut in cut_list if cut.component == component and stage in cut.stages]
+            group = [
+                cut
+                for cut in cut_list
+                if cut.component == component and stage in cut.stages and measured_tokens(stats, cut) > 0
+            ]
             if not group:
                 raise ValueError(f"Component {component} has no cut in stage {BAND_NAMES[stage]}")
             available = sum(measured_tokens(stats, cut) for cut in group)
@@ -606,6 +614,8 @@ def data_config(
         raise ValueError(f"Stage steps must be increasing, got {stage_steps}")
     cut_list = cut_list if cut_list is not None else cuts(paths)
     stats = load_stats(stats_path)
+    weights = [weights for _, weights in stage_weights(stats, cut_list, band_targets=band_targets)]
+    funded = {key for vector in weights for key in vector}
     components = {
         cut.key: LengthBandDatasetComponent(
             child=DatasetComponent(
@@ -621,8 +631,8 @@ def data_config(
             stats_key=cut.key,
         )
         for cut in cut_list
+        if cut.key in funded
     }
-    weights = [weights for _, weights in stage_weights(stats, cut_list, band_targets=band_targets)]
     return LmDataConfig(
         tokenizer=marin_tokenizer,
         cache_dir=None,
