@@ -74,6 +74,7 @@ DEFAULT_CAPS = Caps(file_bytes=MAX_FILE_BYTES, task_bytes=MAX_TASK_BYTES)
 # would run the task broken and hide the loss, so such a row stays unresolved.
 SOURCE_CAPS: dict[str, Caps] = {
     "harness-hub/automation-adapter-envs": Caps(file_bytes=1_000_000, task_bytes=4_000_000),
+    "baidu-frontier-research/OfficeRL-500": Caps(file_bytes=16_000_000, task_bytes=32_000_000),
 }
 # Directories a task's own Dockerfile never copies into the image; the pool builder
 # already dropped them from its archived contexts.
@@ -208,6 +209,7 @@ class FileSource:
         self._trees: dict[str, list[tuple[str, int]]] = {}
         self._members: dict[str, tuple[Path, str]] = {}
         self._archives: dict[tuple[str, str, str], Path] = {}
+        self._seed_files: dict[tuple[str, str, str], dict[tuple[int, str], bytes]] = {}
 
     def repo_tree(self, repo: str, revision: str) -> list[tuple[str, int]]:
         key = f"{repo}@{revision}"
@@ -240,6 +242,28 @@ class FileSource:
             with urllib.request.urlopen(request, timeout=300) as response:
                 target.write_bytes(response.read())
         return target
+
+    def seed_files(self, repo: str, revision: str, parquet: str) -> dict[tuple[int, str], bytes]:
+        """The seed files a pool row's `__hf_seed_files__` pointer names, keyed by row and file name."""
+        key = (repo, revision, parquet)
+        if key not in self._seed_files:
+            local = hf_hub_download(repo, parquet, repo_type="dataset", revision=revision, token=self.token)
+            table = pq.read_table(local, columns=["extra_info"])
+            files: dict[tuple[int, str], bytes] = {}
+            for row_idx, raw in enumerate(table.column("extra_info").to_pylist()):
+                info = json.loads(raw) if isinstance(raw, str) else raw
+                task = (info.get("tools_kwargs") or {}).get("task") or {}
+                if isinstance(task, str):
+                    task = json.loads(task)
+                metadata = task.get("metadata") or {}
+                if isinstance(metadata, str):
+                    metadata = json.loads(metadata)
+                for seed in metadata.get("seed_files") or []:
+                    if seed.get("content_b64"):
+                        files[(row_idx, str(seed.get("name")))] = base64.b64decode(seed["content_b64"])
+            self._seed_files[key] = files
+            log.info("Loaded %d seed files from %s@%s/%s", len(files), repo, revision[:12], parquet)
+        return self._seed_files[key]
 
 
 def context_files(entries: list[tuple[str, int]], root: str, read: Any, caps: Caps) -> Resolution:
@@ -274,10 +298,47 @@ def context_files(entries: list[tuple[str, int]], root: str, read: Any, caps: Ca
     return resolution
 
 
+def resolve_seed_files(source: FileSource, reference: Reference, caps: Caps) -> Resolution:
+    """Inline a `__hf_seed_files__` map: its own inline entries plus the files it points at."""
+    parsed = json.loads(reference.raw)
+    files = {path: content for path, content in parsed.items() if isinstance(content, str)}
+    total = sum(len(content) for content in files.values())
+    resolution = Resolution(files=files)
+    for entry in parsed.get("__hf_seed_files__") or []:
+        path = str(entry.get("path") or "")
+        if not path.startswith("/"):
+            resolution.error = f"a `__hf_seed_files__` entry names a relative path ({path!r})"
+            resolution.files = {}
+            return resolution
+        content = source.seed_files(str(entry["hf_repo"]), str(entry["revision"]), str(entry["parquet"])).get(
+            (int(entry["row_idx"]), str(entry["seed_file_name"]))
+        )
+        if content is None:
+            resolution.skipped.append((path, 0, "missing_from_parquet"))
+            continue
+        if len(content) > caps.file_bytes or total + len(content) > caps.task_bytes:
+            resolution.skipped.append((path, len(content), "over_file_cap"))
+            continue
+        payload = encode_payload(content)
+        resolution.files[path] = payload
+        total += len(payload)
+    if resolution.skipped:
+        largest = max(resolution.skipped, key=lambda item: item[1])
+        resolution.error = (
+            f"{len(resolution.skipped)} seed files are over the inline caps or absent "
+            f"(largest {largest[0]}, {largest[1]} B, {largest[2]})"
+        )
+        resolution.files = {}
+    resolution.bytes_inlined = total
+    return resolution
+
+
 def resolve(source: FileSource, reference: Reference, caps: Caps) -> Resolution:
     """The inline map for one reference, or why it cannot be built."""
     if reference.kind == "inline":
         return Resolution(files=json.loads(reference.raw), bytes_inlined=len(reference.raw))
+    if reference.kind == "hf_seed_files":
+        return resolve_seed_files(source, reference, caps)
     if reference.kind == "hf_dir":
         root = reference.path.rstrip("/") + "/"
         entries = [
@@ -353,7 +414,7 @@ def survey(table: pa.Table, source: FileSource) -> dict[str, Any]:
         kinds = collections.Counter(classify(value) for _, value in entries)
         distinct = collections.Counter(value for _, value in entries if classify(value) not in {"empty", "inline"})
         samples = []
-        pick_all = kinds.get("hf_dir", 0) or kinds.get("facet_zip", 0)
+        pick_all = kinds.get("hf_dir", 0) or kinds.get("facet_zip", 0) or kinds.get("hf_seed_files", 0)
         picked = list(distinct.items())
         if not pick_all and len(picked) > ARCHIVE_SAMPLE_REFS:
             step = len(picked) / ARCHIVE_SAMPLE_REFS
@@ -471,14 +532,7 @@ def apply_pool(table: pa.Table, source: FileSource) -> tuple[pa.Table, dict[str,
             cache[value] = (
                 Resolution(files=json.loads(value))
                 if kind == "inline"
-                else (
-                    Resolution(
-                        error="its setup files are named by a `__hf_seed_files__` pointer, which the driver "
-                        "cannot fetch into a build context"
-                    )
-                    if kind == "hf_seed_files"
-                    else resolve(source, parse_reference(value), caps)
-                )
+                else resolve(source, parse_reference(value), caps)
             )
         resolution = cache[value]
         if resolution.error:
@@ -675,7 +729,8 @@ def main() -> None:
             report = survey(table, source)
             local = workdir / "survey.json"
             local.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-            put_file(fs, local, f"{PREFIX}/env_inline/survey.json")
+            slug = re.sub(r"[^a-z0-9]+", "-", args.only.lower()).strip("-")
+            put_file(fs, local, f"{PREFIX}/env_inline/survey{'-' + slug if slug else ''}.json")
             return
 
         new_table, inline_report, unresolved = apply_pool(table, source)
