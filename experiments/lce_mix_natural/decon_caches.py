@@ -367,6 +367,12 @@ def finalize_component(component: str) -> dict:
             continue
         target = r4_cache_dir(entry["cache"])
         shards = cache_shards(target)
+        source_shards = cache_shards(entry["cache"])
+        if len(shards) != len(source_shards):
+            raise ValueError(
+                f"{target} holds {len(shards)} shards against {len(source_shards)} in {entry['cache']}; "
+                "a slice did not finish, so the r4 cache is partial"
+            )
         consolidate_shard_cache_ledgers(shard_cache_paths=shards, output_path=target, exemplar=CACHE_EXEMPLAR)
         entry["r4_shards"] = len(shards)
     payload = {

@@ -428,9 +428,9 @@ def cuts(
     return tuple(result)
 
 
-def r4_cuts(paths: Mapping[str, str] | None = None) -> tuple[Cut, ...]:
+def r4_cuts(paths: Mapping[str, str] | None = None, **kwargs) -> tuple[Cut, ...]:
     """Every cut of the mix read from its decontaminated copy under :data:`R4_CACHE_ROOT`."""
-    return tuple(dataclasses.replace(cut, cache_dir=r4_cache_dir(cut.cache_dir)) for cut in cuts(paths))
+    return tuple(dataclasses.replace(cut, cache_dir=r4_cache_dir(cut.cache_dir)) for cut in cuts(paths, **kwargs))
 
 
 def measured_tokens(stats: BucketLengthStats, cut: Cut) -> float:

@@ -118,7 +118,10 @@ def inventory_language(language: str, *, documents: int, shards: int) -> dict:
     encoded_characters = 0
     encoded_tokens = 0
     lengths: list[int] = []
+    budget = documents * len(picked)
     for path in picked:
+        if documents_read >= budget:
+            break
         for record in load_file(InputFileSpec(path=path, columns=["id", "text"])):
             text = _text(record)
             documents_read += 1
@@ -128,7 +131,7 @@ def inventory_language(language: str, *, documents: int, shards: int) -> dict:
                 encoded_characters += len(text)
                 encoded_tokens += tokens
                 lengths.append(tokens)
-            if documents_read >= documents * len(picked):
+            if documents_read >= budget:
                 break
     above = {str(lower): sum(length for length in lengths if length > lower) for lower in BAND_LOWER_BOUNDS}
     scale = len(paths) / max(1, len(picked))
@@ -152,14 +155,17 @@ def inventory_language(language: str, *, documents: int, shards: int) -> dict:
     }
 
 
+def inventory_task(task: tuple[str, int, int]) -> dict:
+    """One language's inventory, as a task the job runner can ship by value."""
+    language, documents, shards = task
+    return inventory_language(language, documents=documents, shards=shards)
+
+
 def inventory(languages: Sequence[str], *, documents: int, shards: int, max_workers: int) -> dict:
     """Per language, the long supply of every band scaled to the whole subset."""
     context = ZephyrContext(resources=WORKER, max_workers=min(max_workers, len(languages)), name="ml-inventory")
-    measured = context.execute(
-        Dataset.from_list(list(languages)).map(
-            lambda language: inventory_language(language, documents=documents, shards=shards)
-        )
-    ).results
+    tasks = [(language, documents, shards) for language in languages]
+    measured = context.execute(Dataset.from_list(tasks).map(inventory_task)).results
     return {"languages": {row["language"]: row for row in measured}}
 
 
