@@ -104,6 +104,51 @@ teacher** (`/benfeuer/seed-agentic-manifest-r4`). The fix belongs to the pool la
 `environment/` level per source, or make each Dockerfile copy from where its files land — it differs per
 source, so it is not a blanket strip.
 
+## Coordinator rulings (23:35 EST 12/23) and how this lane follows them
+
+1. **The opencode harness and the Mistral Pi compat go to a new lane, `seed-harness`**; this lane keeps
+   running the pi half. Both are already out of this lane's dispatch: no opencode shard is submitted, and
+   Mistral's three runners stay cancelled with its placement intact.
+2. **The 13,017 unstageable rows go to env-repair as a pool v3 fix**; this lane keeps holding them until
+   v3 lands, which the manifest builder does by construction (`unstageable_keys`).
+3. **Muse and Inkling may move to 02a.** They now run on **both**: each teacher keeps its west replicas
+   busy and also serves from its 02a home replica (`/serve/teacher-muse`, `/serve/teacher-inkling`), so
+   the idle 02a capacity earns its keep instead of one region carrying the pair. Their 02a streams are on
+   the RL account's overflow.
+4. **The 02a DATA registry-certificate fault is the reason CoreWeave-registry images route to RL.** Recorded
+   above with the provider's own error text; no pool image is hosted there today, so the routing costs
+   nothing yet, and it is the rule any future source in that registry will follow.
+
+## Fleet after the rulings (19 streams, 856 sandboxes)
+
+| account | sandboxes | streams |
+| --- | --- | --- |
+| DATA (3/4) | 368 | kimi-rno2a 64, glm 96, hy4 80, inkling-west 48, deepseek-rno2a 32, ergo-rno2a 24, muse-w1 24 |
+| RL (1/2) | 488 | kimi-w1..w4 64 each, ergo-w1..w3 24 each, muse-w2/w3 24 each, muse-02a 32, inkling-02a 48, deepseek-west 32 |
+
+Kimi carries the most sandboxes because it frees one fastest (≈200 s per task against ≈800 s for DeepSeek
+and ≈1,000 s for Muse), so the fleet maximizes finished tasks per sandbox-hour while every teacher still
+drains in pass order. Sizing came from the first two hours' measured wall clock, not from the plan's
+non-agentic numbers: at the pre-scale 248 sandboxes the fleet finished ≈1,750 attempts/hour, about 20 days
+per pass; 856 at the same mix is ≈8,700/hour, ≈4 days per pass.
+
+**The DATA account's hard CPU ceiling, measured.** The warden's reading at 04:34 UTC: DATA at exactly
+2,000 vCPU used with 0 available (its tier limit, not the 3/4 the plan works to) and 500 sandboxes; RL at
+3,375 of 6,000 vCPU with 270 more at a 20% reserve. The first scale-up overlapped with the previous fleet's
+sandboxes still draining and crossed that ceiling, so four shards recorded their tasks as infrastructure
+errors in the provider's own words: `DaytonaValidationError: Failed to create sandbox: Total CPU limit
+exceeded. Maximum allowed: 2000` (reproduced for OfficerRL, harness-hub automation-adapter, BirdsQL six-gym
+and termgrade, all at 04:32-04:35 UTC). Nothing else was wrong with them.
+
+Two changes came out of that: the DATA streams now carry 336 sandboxes (1,344 vCPU, 67% of the ceiling, so a
+restart's overlap fits), and a runner revisits any shard that finished with tasks still pending on
+infrastructure (`--revisit-passes 2`), because a task failed on a provider rejection must not be left
+unwritten by a stream that has already moved on.
+
+**Healing a lost stream.** `python experiments/seed_rollouts/agentic/dispatch.py --only-missing` submits
+only the roots Iris does not report as running, so a died job is restored without disturbing the others.
+(Iris does not restart a job whose task fails on its own.)
+
 ## What runs now
 
 Pool facts measured in-region (`/benfeuer/seed-agentic-pool-shape-r2`, registry split in `-r4`):
@@ -128,29 +173,31 @@ home region where it has a replica; Muse and Inkling run on **west-01a against t
 switch-back; DeepSeek, Ergo, Mistral and Kimi split home:west in their node-share proportions
 (1:1, 2:6, 1:2, 2:8); GLM and Hy4 are west-only.
 
-### Runners (submitted detached, DATA account, declarative builds)
+### Runners (19 detached streams, declarative builds, both accounts)
 
-| root | region | endpoint |
-| --- | --- | --- |
-| `/benfeuer/seed-agentic-teacher-deepseek-s0` | cw-rno2a | `/serve/teacher-deepseek` |
-| `/benfeuer/seed-agentic-teacher-deepseek-west-s1` | cw-us-west-01a | `/serve/teacher-deepseek-west` |
-| `/benfeuer/seed-agentic-teacher-ergo-s0` | cw-rno2a | `/serve/teacher-ergo` |
-| `/benfeuer/seed-agentic-teacher-ergo-w1-s1` `-w2-s2` `-w3-s3` | cw-us-west-01a | `/serve/teacher-ergo-w1..w3` |
-| `/benfeuer/seed-agentic-teacher-mistral-s0` | cw-rno2a | `/serve/teacher-mistral` |
-| `/benfeuer/seed-agentic-teacher-mistral-west-s1` `-s2` | cw-us-west-01a | `/serve/teacher-mistral-west` |
-| `/benfeuer/seed-agentic-teacher-kimi-s0` | cw-rno2a | `/serve/teacher-kimi` |
-| `/benfeuer/seed-agentic-teacher-kimi-w1-s1` … `-w4-s4` | cw-us-west-01a | `/serve/teacher-kimi-w1..w4` |
-| `/benfeuer/seed-agentic-teacher-muse-w2-s1` `-w3-s2` | cw-us-west-01a | `/serve/teacher-muse-w2`, `-w3` |
-| `/benfeuer/seed-agentic-teacher-inkling-west-s0` | cw-us-west-01a | `/serve/teacher-inkling-west` |
-| `/benfeuer/seed-agentic-teacher-glm-s0` | cw-us-west-01a | `/serve/teacher-glm` |
-| `/benfeuer/seed-agentic-teacher-hy4-s0` | cw-us-west-01a | `/serve/teacher-hy4` |
+| root | region | endpoint | account |
+| --- | --- | --- | --- |
+| `/benfeuer/seed-agentic-teacher-deepseek-s0` | cw-rno2a | `/serve/teacher-deepseek` | data |
+| `/benfeuer/seed-agentic-teacher-deepseek-west-s1` | cw-us-west-01a | `/serve/teacher-deepseek-west` | rl |
+| `/benfeuer/seed-agentic-teacher-ergo-s0` | cw-rno2a | `/serve/teacher-ergo` | data |
+| `/benfeuer/seed-agentic-teacher-ergo-w1-s1` `-w2-s2` `-w3-s3` | cw-us-west-01a | `/serve/teacher-ergo-w1..w3` | rl |
+| `/benfeuer/seed-agentic-teacher-kimi-s0` | cw-rno2a | `/serve/teacher-kimi` | data |
+| `/benfeuer/seed-agentic-teacher-kimi-w1-s1` … `-w4-s4` | cw-us-west-01a | `/serve/teacher-kimi-w1..w4` | rl |
+| `/benfeuer/seed-agentic-teacher-muse-s0` | cw-us-east-02a | `/serve/teacher-muse` | rl |
+| `/benfeuer/seed-agentic-teacher-muse-w1-s1` | cw-us-west-01a | `/serve/teacher-muse-w1` | data |
+| `/benfeuer/seed-agentic-teacher-muse-w2-s2` `-w3-s3` | cw-us-west-01a | `/serve/teacher-muse-w2`, `-w3` | rl |
+| `/benfeuer/seed-agentic-teacher-inkling-s0` | cw-us-east-02a | `/serve/teacher-inkling` | rl |
+| `/benfeuer/seed-agentic-teacher-inkling-west-s1` | cw-us-west-01a | `/serve/teacher-inkling-west` | data |
+| `/benfeuer/seed-agentic-teacher-glm-s0` | cw-us-west-01a | `/serve/teacher-glm` | data |
+| `/benfeuer/seed-agentic-teacher-hy4-s0` | cw-us-west-01a | `/serve/teacher-hy4` | data |
 
-Muse's stream 0 is held by `/benfeuer/seed-agentic-smoke-muse` until that shard finishes, then joins as
-`/benfeuer/seed-agentic-teacher-muse-w1-s0`.
+Mistral's three streams (`-mistral-s0`, `-mistral-west-s1`, `-mistral-west-s2`) are cancelled and not in
+the 19; their placement stays so the harness lane's fix needs one dispatch to restart them.
 
-`/benfeuer/seed-agentic-warden-r3` runs the account warden: an account-wide idle-sandbox purge at a
-60-minute threshold plus a quota reading every 20 minutes, in
-`.../rollouts-20261222-agentic/warden.json`.
+`/benfeuer/seed-agentic-warden-r4` runs the account warden: an account-wide idle-sandbox purge at a
+60-minute threshold for each authorised account plus a quota reading, every 20 minutes, in
+`.../rollouts-20261222-agentic/warden.json`. Its first rounds deleted one idle DATA sandbox and skipped
+everything unclassifiable or recently active.
 
 ## First end-to-end evidence
 
