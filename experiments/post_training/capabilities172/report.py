@@ -31,7 +31,7 @@ SCORES = (
 )
 
 
-def validated_rows(path: Path, model: str, split: str) -> tuple[list[study.Problem], dict[str, dict]]:
+def validated_rows(path: Path, model: str, split: str) -> tuple[list[edit_study.Trial], dict[str, dict]]:
     """Require one full panel with matching requests, scores, endpoint, and model."""
     if not path.is_file():
         raise ValueError(f"Missing result file: {path}")
@@ -55,7 +55,7 @@ def validated_rows(path: Path, model: str, split: str) -> tuple[list[study.Probl
     return panel, rows
 
 
-def _summary(group: list[study.Problem], rows: dict[str, dict]) -> dict:
+def _summary(group: list[edit_study.Trial], rows: dict[str, dict]) -> dict:
     counts = {score: sum(rows[trial.key]["scores"][score] for trial in group) for score in SCORES}
     counts["wrong_compliant_value"] = sum(
         row["scores"]["compliant"] and not row["scores"]["correct"] and not row["scores"]["no_candidate"]
@@ -77,7 +77,7 @@ def _summary(group: list[study.Problem], rows: dict[str, dict]) -> dict:
     }
 
 
-def _comparison(group: list[study.Problem], rows: dict[str, dict], left: str, right: str) -> dict:
+def _comparison(group: list[edit_study.Trial], rows: dict[str, dict], left: str, right: str) -> dict:
     arms = {left: {}, right: {}}
     for trial in group:
         if trial.case.variant in arms:

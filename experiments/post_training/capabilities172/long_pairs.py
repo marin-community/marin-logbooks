@@ -38,7 +38,7 @@ def compare(model: str, original: Path, followup: Path) -> dict:
             outcomes[case.variant][case.case_id] = (case.domain + dict(case.metadata)["level"], row["scores"]["correct"])
     if len(endpoints) != 1 or any(group.keys() != domains.keys() for group in outcomes.values()):
         raise ValueError("Mismatched deployments or incomplete pairs")
-    result = {}
+    result: dict[str, object] = {}
     for a, b in (("direct", "neutral"), ("direct", "conflict"), ("neutral", "conflict")):
         stats = edit_report._paired(outcomes[a], outcomes[b])
         lost = [rows[(key, b)] for key in domains if outcomes[a][key][1] and not outcomes[b][key][1]]

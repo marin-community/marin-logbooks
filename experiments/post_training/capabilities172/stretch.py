@@ -125,7 +125,7 @@ def _ordered_string(rng: random.Random, level: int) -> tuple[str, str, str, tupl
     values = list(start)
     rendered = []
     for operation in operations:
-        if operation[0].startswith("ROTATE"):
+        if len(operation) == 2:
             direction, amount = operation
             amount = int(amount)
             if direction == "ROTATE LEFT":

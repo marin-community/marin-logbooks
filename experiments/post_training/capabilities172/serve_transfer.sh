@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+# Serve a released base or a specific successful export on the same backend.
+set -euo pipefail
+if [[ $# -lt 2 || $# -gt 3 || ! "$1" =~ ^[a-z0-9-]+$ || ( $# == 3 && "$3" != --dry-run ) ]]; then
+    echo 'Usage: serve_transfer.sh RUN_TAG base|TERMINAL_JSON [--dry-run]' >&2
+    exit 2
+fi
+unset HF_TOKEN WANDB_API_KEY
+base=open-athena/Marin-Snowball-67B-A2B-v0.1
+revision=adc0078a19a4383bc998fcdb43867b3360baf5f3
+if [[ "$2" == base ]]; then
+    model="$base"
+    flags=(--vllm-arg="--revision=$revision")
+else
+    model="$(uv run --no-sync python - "$2" <<'PY'
+import sys
+from pathlib import Path
+from experiments.post_training.capabilities172.transfer_eval import model
+
+binding = model(Path(sys.argv[1]))
+if not binding.api_model.startswith("s3://marin-us-east-02a/marin/checkpoints/ih172/"):
+    raise ValueError("Expected a Snowball #172 policy export in the serving region")
+print(binding.api_model)
+PY
+)"
+    flags=(--tokenizer "$base@$revision")
+fi
+uv run --no-sync marin-serve iris "$model" --served-model-name "$model" \
+    --name "ih172-$1" --cluster marin --target-cluster cw-us-east-02a --priority batch \
+    --gpu H100x4 --cpu 32 --memory 256g --disk 320g \
+    --tensor-parallel-size 1 --data-parallel-size 4 --vllm-source marin-fork \
+    --vllm-arg=--reasoning-parser=grug --vllm-arg=--enable-expert-parallel \
+    --vllm-arg=--load-format=runai_streamer --vllm-arg='--model-loader-extra-config={"distributed":true}' \
+    --max-model-len 8192 --max-num-batched-tokens 7168 \
+    --tracking-category inference --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 \
+    --description 'Check reasoning, instruction following and edit preservation on Snowball' \
+    --timeout-hours 0.75 --max-retries-preemption 0 --no-cache --no-wait "${flags[@]}" "${@:3}"

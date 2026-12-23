@@ -3,7 +3,7 @@
 
 """Audit native first answers, metrics, and optionally consumed group events.
 
-This reads local FineStore exports and local TaskSpec parquet only. Generated
+Read FineStore exports and local TaskSpec parquet files. Generated
 rollouts are never treated as optimizer batches without disposition evidence.
 """
 
@@ -17,7 +17,8 @@ import click
 import pyarrow.parquet as pq
 from finestore.rl.rollouts import RolloutRecord, iter_rollouts
 from finestore.rl.run_records import read_attempt_metrics, read_attempts, run_records_root
-from taskcompendium.models import StatedFormat, TaskSpec, VerifyitGrader
+from taskcompendium.models import ConversationInput, StatedFormat, TaskSpec, TextMessage, VerifyitGrader
+from verifyit.adapters.completion import final_text
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,7 @@ class Expected:
     task_id: str
     domain: str
     answer: str
+    prompt: tuple[tuple[str, str], ...] = ()
 
 
 def read_tasks(path: Path) -> dict[str, Expected]:
@@ -52,7 +54,14 @@ def read_tasks(path: Path) -> dict[str, Expected]:
                 raise ValueError(f"Unsupported exact-answer options: {task.id}")
             if task.id in result:
                 raise ValueError(f"Duplicate task ID in {path}: {task.id}")
-            result[task.id] = Expected(task.id, task.source.dataset.rsplit("/", 1)[-1], expected[0])
+            if not isinstance(task.context, ConversationInput) or not task.context.events:
+                raise ValueError(f"Missing prompt: {task.id}")
+            prompt = []
+            for event in task.context.events:
+                if not isinstance(event, TextMessage):
+                    raise ValueError(f"Expected a text-only prompt: {task.id}")
+                prompt.append((event.role, event.content))
+            result[task.id] = Expected(task.id, task.source.dataset.rsplit("/", 1)[-1], expected[0], tuple(prompt))
     if not result:
         raise ValueError(f"Empty task parquet: {path}")
     return result
@@ -64,11 +73,20 @@ def _first_answer(row: RolloutRecord, expected: Expected, max_prompt: int, max_r
     ]
     if not generations:
         return {"task_id": row.attempt.task_id, "missing_generation": True}
+    prompt = tuple(
+        (m.message.role, m.message.content)
+        for c in row.conversations
+        for m in c.messages
+        if not m.generation and m.message
+    )
     first = generations[0]
     generation = first.generation
     assert generation is not None
     content = first.message.content if first.message and first.message.content is not None else ""
-    exact = content.strip() == expected.answer.strip()
+    visible = final_text(content)
+    if "<|start_think|>" in visible or "<think>" in visible:
+        visible = ""
+    exact = visible.strip() == expected.answer.strip()
     raw_reward = row.attempt.outcome.reward
     reward = raw_reward if raw_reward is not None and math.isfinite(raw_reward) else None
     grades = [
@@ -80,10 +98,21 @@ def _first_answer(row: RolloutRecord, expected: Expected, max_prompt: int, max_r
         for grade in row.attempt.grades
     ]
     task_grades = [grade for grade in grades if grade["source"] == "task_grading"]
+    empty_length_failure = (
+        generation.stop_reason == "length"
+        and row.attempt.stop_reason == "length"
+        and not visible.strip()
+        and reward == 0.0
+        and row.attempt.outcome.status.value == "submission_failure"
+        and len(task_grades) == 1
+        and task_grades[0]["status"] == "submission_failure"
+        and task_grades[0]["score"] == 0.0
+    )
     prompt_tokens = len(generation.prompt_token_ids)
     response_tokens = len(generation.response_token_ids)
     return {
         "task_id": row.attempt.task_id,
+        "prompt_matched": prompt == expected.prompt,
         "native_uid": row.attempt.native_uid,
         "group_id": row.attempt.group_id,
         "policy_step": row.attempt.policy_step,
@@ -92,18 +121,22 @@ def _first_answer(row: RolloutRecord, expected: Expected, max_prompt: int, max_r
         "finish": generation.stop_reason,
         "attempt_finish": row.attempt.stop_reason,
         "generations": len(generations),
-        "visible": content,
+        "visible": visible,
         "expected": expected.answer,
         "exact_trimmed_visible": exact,
         "exact_and_normal_stop": exact and generation.stop_reason == "stop",
         "native_reward": reward,
         "native_status": row.attempt.outcome.status.value,
         "native_grades": grades,
+        "empty_length_failure": empty_length_failure,
         "task_grade_agrees_with_exact": (
-            len(task_grades) == 1
-            and task_grades[0]["status"] == "graded"
-            and task_grades[0]["score"] in (0.0, 1.0)
-            and bool(task_grades[0]["score"]) == exact
+            empty_length_failure
+            or (
+                len(task_grades) == 1
+                and task_grades[0]["status"] == "graded"
+                and task_grades[0]["score"] in (0.0, 1.0)
+                and bool(task_grades[0]["score"]) == exact
+            )
         ),
         "reward_agrees_with_exact": reward in (0.0, 1.0) and bool(reward) == exact,
         "reward_agrees_with_normal_stop_exact": (
@@ -122,6 +155,8 @@ def _totals(answers: list[dict]) -> dict:
     return {
         "rollouts": len(answers),
         "missing_generation": len(answers) - len(complete),
+        "prompt_mismatches": sum(not item["prompt_matched"] for item in complete),
+        "empty_length_failures": sum(answer["empty_length_failure"] for answer in complete),
         "exact": sum(answer["exact_trimmed_visible"] for answer in complete),
         "normal_stop_exact": sum(answer["exact_and_normal_stop"] for answer in complete),
         "reward_disagreements": sum(not answer["reward_agrees_with_exact"] for answer in complete),
@@ -331,7 +366,9 @@ def analyze(
         for key in (
             "missing_generation",
             "multiple_generations",
+            "prompt_mismatches",
             "reward_disagreements",
+            "normal_stop_disagreements",
             "task_grade_disagreements_or_missing",
             "prompt_over_budget",
             "response_over_budget",
@@ -346,7 +383,7 @@ def analyze(
             "The generated group count includes prefetched prompts.",
             "Mixed rewards indicate potential RLOO signal. Actual loss masks need separate evidence.",
             "The consumption join skips retried groups because the selected attempt is unknown.",
-            "Exact uses the recorded visible message after boundary trimming. Normal-stop exact is reported separately.",
+            "Exact uses the trimmed reply after inline reasoning. Normal-stop exact is separate.",
         ],
         "first_answers": {
             "all": total,
@@ -373,9 +410,33 @@ def analyze(
     }
 
 
+def decisions(
+    records: list[RolloutRecord],
+    train: dict[str, Expected],
+    evaluations: dict[str, dict[str, Expected]],
+    dispositions: list[dict],
+) -> list[dict]:
+    """Produce analysis rows from a verified one-answer run and its optimizer join."""
+    consumed = {(e["uid"], e["rollout_policy_step"]): e["batch_id"] for e in dispositions}
+    result = []
+    for row in records:
+        attempt = row.attempt
+        if attempt.retry_index:
+            continue
+        tasks = train if attempt.phase == "train" else evaluations[attempt.evaluation or ""]
+        answer = _first_answer(row, tasks[attempt.task_id], 1024, 1024, 2048)
+        batch = consumed.get((attempt.native_uid, attempt.policy_step)) if attempt.phase == "train" else None
+        answer.update(
+            phase=attempt.phase, evaluation=attempt.evaluation, evaluation_step=attempt.evaluation_step, batch=batch
+        )
+        result.append(answer)
+    return result
+
+
 @click.command()
-@click.option("--exports", type=click.Path(path_type=Path, exists=True, file_okay=False), required=True)
+@click.option("--exports", type=str, required=True)
 @click.option("--attempt-id", required=True)
+@click.option("--decision-output", type=click.Path(path_type=Path, dir_okay=False))
 @click.option("--train-parquet", type=click.Path(path_type=Path, exists=True, dir_okay=False), required=True)
 @click.option(
     "--evaluation", "evaluation_specs", multiple=True, required=True, help="PROFILE=LOCAL_PARQUET; repeat for each panel"
@@ -397,8 +458,9 @@ def analyze(
 @click.option("--max-response-tokens", type=click.IntRange(min=1), default=1024)
 @click.option("--max-request-tokens", type=click.IntRange(min=1), default=2048)
 def main(
-    exports: Path,
+    exports: str,
     attempt_id: str,
+    decision_output: Path | None,
     train_parquet: Path,
     evaluation_specs: tuple[str, ...],
     expected_evaluations: tuple[str, ...],
@@ -412,9 +474,9 @@ def main(
     max_response_tokens: int,
     max_request_tokens: int,
 ) -> None:
-    """Read a local native export and emit a JSON audit."""
+    """Audit one native export and emit the results as JSON."""
     try:
-        attempts = read_attempts(str(exports))
+        attempts = read_attempts(exports)
         if attempt_id not in attempts:
             raise ValueError(f"Unknown native attempt {attempt_id}")
         evaluations = {}
@@ -434,12 +496,13 @@ def main(
             if not child_job_id or not execution_id:
                 raise ValueError("Disposition events require --child-job-id and --execution-id")
             dispositions = _dispositions(dispositions_jsonl, child_job_id, execution_id)
-        records = list(iter_rollouts(run_records_root(str(exports)), attempt_id=attempt_id))
+        records = list(iter_rollouts(run_records_root(exports), attempt_id=attempt_id))
+        train = read_tasks(train_parquet)
         result = analyze(
             records,
-            read_tasks(train_parquet),
+            train,
             evaluations,
-            read_attempt_metrics(str(exports), attempt_id),
+            read_attempt_metrics(exports, attempt_id),
             updates,
             dispositions,
             groups_per_update,
@@ -458,6 +521,11 @@ def main(
         click.echo(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))
         if not result["verified"]:
             raise click.ClickException("Audit incomplete or contains discrepancies")
+        if decision_output:
+            assert dispositions is not None
+            with decision_output.open("x") as stream:
+                for answer in decisions(records, train, evaluations, dispositions):
+                    stream.write(json.dumps(answer, allow_nan=False) + "\n")
     except (ValueError, KeyError, json.JSONDecodeError) as error:
         raise click.ClickException(str(error)) from error
 

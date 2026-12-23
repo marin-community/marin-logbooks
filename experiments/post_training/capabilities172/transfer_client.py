@@ -1,0 +1,252 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Receipt-bound, resumable first-answer evaluations for an existing server."""
+
+import asyncio
+import hashlib
+import json
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+import aiohttp
+
+BASE_MODEL = "open-athena/Marin-Snowball-67B-A2B-v0.1"
+BASE_REVISION = "adc0078a19a4383bc998fcdb43867b3360baf5f3"
+Transport = Callable[[str, dict[str, Any] | None], Awaitable[dict[str, Any]]]
+
+
+def _digest(value: Any) -> str:
+    return hashlib.sha256(
+        json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+@dataclass(frozen=True)
+class Task:
+    """An independent test case, with its exact OpenAI-format conversation."""
+
+    id: str
+    messages: tuple[dict[str, str], ...]
+
+
+@dataclass(frozen=True)
+class Budget:
+    """Completion limit and limits checked against the server's token usage."""
+
+    max_completion_tokens: int
+    max_prompt_tokens: int
+    max_request_tokens: int
+
+    def __post_init__(self) -> None:
+        if min(self.max_completion_tokens, self.max_prompt_tokens, self.max_request_tokens) <= 0:
+            raise ValueError("Token budgets must be positive")
+        if self.max_completion_tokens > self.max_request_tokens:
+            raise ValueError("Completion budget exceeds request budget")
+
+
+@dataclass(frozen=True)
+class Binding:
+    """Identity from a successful terminal receipt or the pinned released base."""
+
+    api_model: str
+    revision: str | None
+    global_step: int | None
+    receipt_sha256: str | None
+    tokenizer_uri: str | None
+    tokenizer_revision: str | None
+
+    @classmethod
+    def exported(cls, receipt: dict[str, Any]) -> "Binding":
+        """Bind the API model ID to the exact exported policy in a successful receipt."""
+        result = receipt.get("result")
+        if not isinstance(result, dict) or result.get("state") != "succeeded":
+            raise ValueError("A successful terminal receipt is required")
+        model = result.get("model")
+        if not isinstance(model, dict):
+            raise ValueError("Receipt has no exported policy")
+        uri, step = model.get("policy_export_uri"), model.get("global_step")
+        if (
+            not isinstance(uri, str)
+            or not uri.startswith(("s3://", "gs://"))
+            or not isinstance(step, int)
+            or isinstance(step, bool)
+            or step < 0
+        ):
+            raise ValueError("Invalid exported policy URI or step")
+        return cls(uri, None, step, _digest(receipt), model.get("tokenizer_uri"), model.get("tokenizer_revision"))
+
+    @classmethod
+    def released_base(cls) -> "Binding":
+        """Bind to the specified published Snowball revision."""
+        return cls(BASE_MODEL, BASE_REVISION, None, None, BASE_MODEL, BASE_REVISION)
+
+
+def _request(task: Task, binding: Binding, budget: Budget) -> dict[str, Any]:
+    return {
+        "model": binding.api_model,
+        "messages": task.messages,
+        "temperature": 0,
+        "top_p": 1.0,
+        "max_tokens": budget.max_completion_tokens,
+        "chat_template_kwargs": {"enable_thinking": True},
+    }
+
+
+def _panel_identity(tasks: Sequence[Task], binding: Binding, budget: Budget, endpoint: str) -> str:
+    if (
+        not tasks
+        or len({task.id for task in tasks}) != len(tasks)
+        or any(not task.id or not task.messages for task in tasks)
+    ):
+        raise ValueError("Panel must have unique, nonempty task IDs and messages")
+    if not endpoint:
+        raise ValueError("Endpoint identity is required")
+    return _digest(
+        {"endpoint": endpoint, "binding": asdict(binding), "budget": asdict(budget), "tasks": [asdict(t) for t in tasks]}
+    )
+
+
+def load_rows(
+    path: Path, tasks: Sequence[Task], binding: Binding, budget: Budget, endpoint: str
+) -> dict[str, dict[str, Any]]:
+    """Load a partial panel, rejecting mixed receipts, inputs, budgets or endpoints."""
+    identity = _panel_identity(tasks, binding, budget, endpoint)
+    expected = {task.id: _digest(_request(task, binding, budget)) for task in tasks}
+    rows: dict[str, dict[str, Any]] = {}
+    if not path.exists():
+        return rows
+    for line in path.read_text().splitlines():
+        row = json.loads(line)
+        key = row["id"]
+        if (
+            key in rows
+            or key not in expected
+            or row["binding"] != asdict(binding)
+            or row["endpoint"] != endpoint
+            or row["panel_sha256"] != identity
+            or row["request_sha256"] != expected[key]
+        ):
+            raise ValueError(f"Duplicate or mismatched transfer result: {key}")
+        rows[key] = row
+    return rows
+
+
+def _visible(message: dict[str, Any]) -> tuple[str, bool, bool]:
+    content = message.get("content") or ""
+    if not isinstance(content, str):
+        raise ValueError("Expected text content")
+    has_reasoning = bool(message.get("reasoning") or message.get("reasoning_content"))
+    visible = ""
+    remaining = content.replace("<|start_think|>", "<think>").replace("<|end_think|>", "</think>")
+    unclosed = False
+    while "<think>" in remaining:
+        before, _, hidden = remaining.partition("<think>")
+        visible += before
+        _, close, remaining = hidden.partition("</think>")
+        has_reasoning = True
+        if not close:
+            unclosed = True
+            break
+    if "</think>" in remaining:
+        # A backend may return a closing tag without its opening tag.
+        _, _, remaining = remaining.rpartition("</think>")
+        has_reasoning = True
+    return visible + remaining, has_reasoning, unclosed
+
+
+async def run(
+    tasks: Sequence[Task],
+    binding: Binding,
+    budget: Budget,
+    endpoint: str,
+    output: Path,
+    transport: Transport,
+    *,
+    workers: int = 1,
+) -> dict[str, dict[str, Any]]:
+    """Run pending cases against an already running server, saving only visible answers.
+
+    Transport accepts a route and optional JSON body. The endpoint is a caller-provided
+    stable server identity; the API model listing does not attest to weight bytes.
+    """
+    if workers < 1:
+        raise ValueError("At least one worker is required")
+    rows = load_rows(output, tasks, binding, budget, endpoint)
+    models = await transport("/models", None)
+    if binding.api_model not in {item["id"] for item in models["data"]}:
+        raise ValueError("Server does not advertise the bound model ID")
+    identity = _panel_identity(tasks, binding, budget, endpoint)
+    pending = (task for task in tasks if task.id not in rows)
+    with output.open("a", encoding="utf-8") as stream:
+
+        async def worker() -> None:
+            for task in pending:
+                request = _request(task, binding, budget)
+                response = await transport("/chat/completions", request)
+                (choice,) = response["choices"]
+                answer, has_reasoning, unclosed_think = _visible(choice["message"])
+                finish = choice["finish_reason"]
+                usage = response["usage"]
+                prompt = usage["prompt_tokens"]
+                completion = usage["completion_tokens"]
+                if not all(
+                    isinstance(value, int) and not isinstance(value, bool) and value >= 0
+                    for value in (prompt, completion)
+                ):
+                    raise ValueError("Invalid token usage")
+                row = {
+                    "id": task.id,
+                    "panel_sha256": identity,
+                    "request_sha256": _digest(request),
+                    "binding": asdict(binding),
+                    "endpoint": endpoint,
+                    "answer": answer,
+                    "finish_reason": finish,
+                    "usage": {"prompt_tokens": prompt, "completion_tokens": completion},
+                    "flags": {
+                        "truncated": finish == "length",
+                        "reasoning_present": has_reasoning,
+                        "unclosed_think": unclosed_think,
+                        "prompt_budget_exceeded": prompt > budget.max_prompt_tokens,
+                        "completion_budget_exceeded": completion > budget.max_completion_tokens,
+                        "request_budget_exceeded": prompt + completion > budget.max_request_tokens,
+                    },
+                }
+                stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+                stream.flush()
+                rows[task.id] = row
+
+        if workers == 1:
+            await worker()
+        else:
+            async with asyncio.TaskGroup() as group:
+                for _ in range(min(workers, len(tasks))):
+                    group.create_task(worker())
+    if len(rows) != len(tasks):
+        raise ValueError("Incomplete evaluation panel")
+    return rows
+
+
+def iris_transport(session: aiohttp.ClientSession, hub: str, endpoint: str, token: Callable[[], str]) -> Transport:
+    """Construct an Iris proxy transport; callers own the session and token provider."""
+    url = f"{hub.rstrip('/')}/proxy/serve.{endpoint}/v1"
+
+    async def send(route: str, body: dict[str, Any] | None) -> dict[str, Any]:
+        credential = token()
+        if not credential:
+            raise RuntimeError("Iris login required")
+        async with session.request(
+            "GET" if body is None else "POST",
+            url + route,
+            headers={"cf-access-token": credential},
+            json=body,
+            allow_redirects=False,
+        ) as response:
+            if response.status != 200 or "json" not in response.content_type:
+                raise RuntimeError(f"Iris returned {response.status} {response.content_type}")
+            return await response.json()
+
+    return send

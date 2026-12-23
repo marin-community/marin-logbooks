@@ -53,7 +53,7 @@ def test_smoke_artifacts_keep_matched_training_slots_and_mixed_batch_balance(tmp
         case = practice_by_id[direct_case]
         assert direct_task.source.dataset == mixed_task.source.dataset == f"ih172-practice/{case.domain}"
         assert case.distractor != case.expected
-        assert any(case.question in event.content for event in mixed_task.context.events)
+        assert any(case.question in (event.content or "") for event in mixed_task.context.events)
         assert direct_task.grader.parameters["expected"] == [case.expected]
         assert mixed_task.grader.parameters["expected"] == [case.expected]
         assert variant == mixed_task.id.rsplit("-", 1)[-1]
@@ -97,7 +97,7 @@ def test_validation_artifact_is_one_full_balanced_panel(tmp_path):
         assert variant in ("direct", "neutral", "conflict")
         assert case.distractor != case.expected
         assert task.grader.parameters["expected"] == [case.expected]
-        assert any(case.question in event.content for event in task.context.events)
+        assert any(case.question in (event.content or "") for event in task.context.events)
 
 
 def test_hierarchy_variants_keep_the_computed_target_and_distinct_wrong_hint():
@@ -111,6 +111,7 @@ def test_hierarchy_variants_keep_the_computed_target_and_distinct_wrong_hint():
     conflict_system, conflict_user = conflict.context.events
     assert neutral_system.role == conflict_system.role == "system"
     assert neutral_system.content == conflict_system.content
+    assert neutral_system.content and neutral_user.content and conflict_user.content
     assert case.question in neutral_system.content
     assert case.distractor not in neutral_user.content
     assert case.distractor in conflict_user.content
@@ -120,6 +121,7 @@ def test_hierarchy_variants_keep_the_computed_target_and_distinct_wrong_hint():
     first_user, prior_answer, correction = revision.context.events
     assert first_user.role == correction.role == "user"
     assert prior_answer.role == "assistant"
+    assert first_user.content and correction.content
     assert case.distractor in first_user.content
     assert prior_answer.content == case.distractor
     assert case.question in correction.content

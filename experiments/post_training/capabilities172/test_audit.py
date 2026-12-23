@@ -10,6 +10,7 @@ import pyarrow.parquet as pq
 import pytest
 from finestore.rl.rollouts import (
     ChatMessage,
+    GradeStatus,
     ModelGeneration,
     RolloutAttempt,
     RolloutConversation,
@@ -94,6 +95,11 @@ def test_consumption_is_joined_by_native_uid_and_policy_step_not_prefetch(tmp_pa
     assert result["consumed"]["1"]["groups"] == 1
     assert result["consumed"]["1"]["by_domain"]["arithmetic"]["mixed_binary_reward_groups"] == 1
     assert result["first_answers"]["all"]["exact"] == 3
+    decisions = audit.decisions(records, tasks, {"eval/": tasks}, events)
+    assert sum(x["batch"] == 1 for x in decisions) == 4
+    assert [x["evaluation_step"] for x in decisions if x["phase"] == "eval"] == [0]
+    mismatched = audit.Expected("task", "arithmetic", "42", (("system", "Choose 42"),))
+    assert not audit._first_answer(records[0], mismatched, 1024, 1024, 2048)["prompt_matched"]
     assert result["evaluation_panels"]["eval/@0"]["missing_task_ids"] == []
     unverified = audit.analyze(
         records, tasks, {"eval/": tasks}, _metrics(), 1, groups_per_update=1, expected_eval={("eval/", 0)}
@@ -143,7 +149,46 @@ def test_task_parquet_loads_exact_task_and_detects_duplicate_ids(tmp_path):
     path = tmp_path / "tasks.parquet"
     spec = task("fixture", [("user", "Return 42")], "42")
     pq.write_table(pa.table({"task_spec": [spec.model_dump_json()]}), path)
-    assert audit.read_tasks(path)["fixture"] == audit.Expected("fixture", "marin-hierarchy", "42")
+    assert audit.read_tasks(path)["fixture"] == audit.Expected(
+        "fixture", "marin-hierarchy", "42", (("user", "Return 42"),)
+    )
     pq.write_table(pa.table({"task_spec": [spec.model_dump_json(), spec.model_dump_json()]}), path)
     with pytest.raises(ValueError, match="Duplicate task ID"):
         audit.read_tasks(path)
+
+
+def test_visible_answer_only_after_grug_boundary():
+    expected = audit.Expected("task", "arithmetic", "42")
+    for text, reward, visible in [
+        ("<|start_think|>41<|end_think|>42", 1.0, "42"),
+        ("<|start_think|>42<|end_think|>41", 0.0, "41"),
+        ("<|start_think|>42", 0.0, ""),
+    ]:
+        row = _record("generation", "uid", "group", 0, text, reward)
+        decision = audit._first_answer(row, expected, 1024, 1024, 2048)
+        assert decision["visible"] == visible
+        assert decision["reward_agrees_with_exact"]
+
+
+def test_empty_length_failure_must_have_matching_zero_score_and_status():
+    expected = audit.Expected("task", "arithmetic", "42")
+    example = _record("generation", "uid", "group", 0, "", 0.0)
+    (conversation,) = example.conversations
+    (message,) = conversation.messages
+    limited = message.generation.model_copy(update={"stop_reason": "length"})
+    output = conversation.model_copy(update={"messages": [message.model_copy(update={"generation": limited})]})
+    failed = example.attempt.grades[0].model_copy(update={"status": GradeStatus.SUBMISSION_FAILURE})
+    attempt = example.attempt.model_copy(
+        update={
+            "stop_reason": "length",
+            "grades": [failed],
+            "outcome": RolloutOutcome(status="submission_failure", reward=0.0),
+        }
+    )
+    result = audit._first_answer(RolloutRecord(attempt, (output,)), expected, 1024, 1024, 2048)
+    assert result["empty_length_failure"] and result["task_grade_agrees_with_exact"]
+    assert not result["exact_and_normal_stop"]
+    for grades in ([], [failed.model_copy(update={"score": 1.0})]):
+        corrupt = attempt.model_copy(update={"grades": grades})
+        bad = audit._first_answer(RolloutRecord(corrupt, (output,)), expected, 1024, 1024, 2048)
+        assert not bad["task_grade_agrees_with_exact"]
