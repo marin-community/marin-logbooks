@@ -46,6 +46,64 @@ quota, region, or request-shape problem.
 The 02a region itself is not excluded: `teacher-muse` and `teacher-inkling` serve there, and their
 agentic shards move back to 02a as soon as the registry probe shows which images 02a can build.
 
+## Blocked: the Mistral teacher cannot serve Pi agent episodes
+
+Both west Mistral streams and the rno2a stream died on the first attempt with, from the endpoint:
+
+    400 {'error': {'message': 'chat_template is not supported for Mistral tokenizers.
+                          (parameter=chat_template)'}}
+
+The teacher's own catalog entry says why: `mistralai/NemoChonk-Flash-422B-A24B-Preview.yaml` serves with
+`--tokenizer-mode mistral` and its header records that "mistral tokenizer mode rejects
+chat_template_kwargs"; reasoning effort is set by the top-level `reasoning_effort` request field
+instead. Pi's provider file always sends `chatTemplateKwargs` (`PiOptions.thinking_format` only selects
+between `chat-template` and `qwen-chat-template`, both of which write that key), so every Pi request to
+this teacher is rejected before a turn is served. It is not a load or region problem: the same request
+shape fails on rno2a (`/benfeuer/seed-agentic-teacher-mistral-s0`) and on west.
+
+Nobody had run an agentic Mistral episode before this lane: the driver's calibration ran only the
+non-agentic half for Mistral, and non-agentic requests carry no chat-template kwargs (`chat_template_kwargs`
+is empty for this teacher), which is why 250/250 passed there.
+
+Two ways out, both outside this lane's remit to choose:
+1. Serve Mistral with the HF tokenizer and chat template instead of mistral tokenizer mode. The
+   program's other Mistral entry (`Mistral-Large-4-1T-A52B.yaml`) already does exactly this, and records
+   the same reason: "Requests carry chat_template_kwargs, which vLLM's mistral tokenizer mode rejects, so
+   the repo's HF tokenizer and chat template render prompts."
+2. Give the Pi harness a provider compat that sends `reasoning_effort` instead of chat-template kwargs,
+   and serve this teacher with it.
+
+Until one of them lands, Mistral's 202 agentic shards are **not dispatched**, and their three runners are
+cancelled rather than burning sandboxes on guaranteed 400s. Their placement stays in `placement.json`, so
+restarting them is one dispatch.
+
+## Blocked: 13,017 pool rows stage setup files where their Dockerfile cannot find them
+
+Ergo's first pass-1 shard wrote 380 of 380 tasks as infrastructure errors inside a second each. Reproduced
+through Shellbox with the row's own files (`/benfeuer/seed-agentic-env-probe-facet-r4`), the provider's own
+chain is
+
+    MachineOperationFailed → DaytonaError: Failed to create sandbox:
+        Path does not exist: /tmp/task-build-*/build_scripts/ → FileNotFoundError
+
+The row stages its setup files as `environment/task_file/...` and `environment/build_scripts/...` while its
+Dockerfile says `COPY task_file/ ...` and `COPY build_scripts/ ...`. The pool's inlining pass kept the
+Hugging Face directory layout, so the build context has one extra `environment/` level and every `COPY`
+misses. Data, not infrastructure; retrying cannot help.
+
+Counted in-region (`/benfeuer/seed-agentic-setup-paths-r2`): of 37,098 agentic rows with inline files,
+**13,017 stage files under a path their own Dockerfile cannot copy** — FACET-Terminal 6,020 (all of it),
+TaskTrove `laion__toolscale-v4` 4,048, WebUniverse-NSL 2,374, ProgramGym 115. (460 more were flagged by a
+`COPY .` false positive and are fine. 11,684 rows still keep an external reference, which is the pool
+filter's held set.)
+
+The manifest builder now holds these rows the way the pool filter holds unresolved ones: a task enters a
+shard only when its staged files include every path its Dockerfile copies from. With 15,730 unresolved and
+13,017 unstageable keys (overlapping), the dispatchable set is **1,400 shards / 821,384 tasks / 102,673 per
+teacher** (`/benfeuer/seed-agentic-manifest-r4`). The fix belongs to the pool lanes: strip the extra
+`environment/` level per source, or make each Dockerfile copy from where its files land — it differs per
+source, so it is not a blanket strip.
+
 ## What runs now
 
 Pool facts measured in-region (`/benfeuer/seed-agentic-pool-shape-r2`, registry split in `-r4`):
@@ -56,7 +114,7 @@ from `cr.hf.co`, the rest from docker.io bases (`ubuntu:22.04`, `python:3.12-sli
 15,730 rows are held by the pool filter (external setup files) and are dropped from every shard.
 
 Manifest (`.../rollouts-20261222-agentic/manifest.parquet`, `/benfeuer/seed-agentic-manifest-r3`):
-**1,616 dispatchable shards, 202 per teacher, ~943k tasks**. The pool's 3,840 agentic shards reduce to
+**1,400 dispatchable shards, ~102,673 tasks per teacher (821,384 total)** after holding the unresolved and unstageable rows (see the section above; before the hold it was 1,616 shards and ~943k tasks).
 these because
 - the opencode-harness half (1,920 shards) needs a Harbor-package path main's rollout code does not
   have — reported, not runnable from this lane as it stands;
