@@ -16,7 +16,7 @@
 </style>
 <details id="ladder23"><summary>Onset of collapse · two d2048 runs and early Mochi checkpoints</summary>
 <div class="ltag">__FINDING__</div>
-<p>Each point is a frozen checkpoint. Both d2048 runs have top-8 routing. The 22-layer model has 384 experts and the 32-layer model has 512. They also differ in batch, learning rate and data history. Matching token counts leaves those differences in place.</p>
+<p>The norm and loss comparison covers nine frozen checkpoints, with all experts counted in the displayed layers. Loss averages 32 web and 32 code excerpts with 1,023 targets each. All evaluations retain every routed assignment. Both d2048 runs have top-8 routing. The 22-layer model has 384 experts and the 32-layer model has 512. They also differ in batch, learning rate and data history. Matching token counts leaves those differences in place.</p>
 <div class="lrow">
 <label>History <select id="lrange"><option value="tokens">Matched tokens · early</option><option value="steps">First 36k steps</option><option value="all">All 27 Mochi saves · log steps</option></select></label>
 <label>Layer <select id="llayer"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
@@ -27,20 +27,21 @@
 <div class="lscroll"><svg id="lgraph" class="lg" viewBox="0 0 1000 284"></svg></div>
 <p><span id="lcaption"></span> Lines connect measured saves. Hover for values. A lower input gain and a larger low-norm fraction can appear at different times.</p>
 <div class="lh">Before the first save · d2048 with 32 layers</div>
-<p>Layer 0’s gain peaks at step 350. Over steps 400–1,000, its routed down-projection gradient drops from 1.66× layer 16’s to 0.088×. The first checkpoint with a neuron count comes much later at 270.7B tokens.</p>
+<p>Layer 0’s gain peaks at step 350. Over steps 400–1,000, its routed down-projection gradient drops from 1.66× layer 16’s to 0.088×. The first permanent checkpoint comes much later at 270.7B tokens. The original run dropped 0.49% of assignments on average across the model over steps 400–999.</p>
 <div class="lrow"><label>Show <select id="lcut"><option value="25">First 25B tokens</option><option value="150">First 150B tokens</option><option value="560">Through 554B tokens</option></select></label> <span style="color:#b74d1d">● Gain or routed gradient</span><span style="color:#2364a1">● First shared expert’s gradient</span></div>
 <div class="lscroll"><svg id="lwatch" class="lg" viewBox="0 0 1000 284"></svg></div>
-<p>Source: <a href="https://wandb.ai/marin-community/marin_moe/runs/mvb-d2048-1-mochi">W&amp;B</a> every 10 steps. Gradient traces use an 11-point centered median of the ratio of corresponding down-projection gradient norms, excluding step zero. The display samples fewer points after step 1,200. The curves measure training dynamics. Individual neuron counts require weights.</p>
+<p><a href="https://wandb.ai/marin-community/marin_moe/runs/mvb-d2048-1-mochi">W&amp;B</a> records a measurement every 10 steps. Gradient traces use an 11-point centered median of the ratio of corresponding down-projection gradient norms, excluding step zero. The display samples fewer points after step 1,200. The curves measure training dynamics. Individual neuron counts require weights.</p>
 <div class="lh">Routed contribution on intact inputs</div>
 <div class="lscroll"><table id="ltable"></table></div>
-<p>Loss changes are in nats/token. The middle window mutes three routed outputs starting at half depth, with all earlier layers intact. Each ± value gives 1.96 paired standard errors across excerpts. It excludes training variation. Each run has one training seed.</p>
+<p>Loss changes are in nats/token. The middle window mutes only layers 11–13, 16–18 or 24–26 at depths 22, 32 or 48. A positive difference in the last column means the middle window costs more than layers 0–2. Each window starts with all preceding layers intact. Each ± value gives 1.96 paired standard errors across excerpts. It excludes training variation. Each run has one training seed.</p>
 <div class="lh">What happens when we mute both MLP paths?</div>
 <div class="lscroll"><table id="ljoint"></table></div>
 <p>All three masks cover layers 0–2. The last column measures what muting the routed path costs after muting shared. A large interaction can indicate sensitivity to unusual residual states.</p>
 <div class="lh">Prefix ablations</div>
 <div class="lrow"><label>Window <select id="lphase"><option value="1">~550B tokens</option><option value="0">~275B tokens</option></select></label><label>MLP path <select id="lpath"><option value="routed">Routed</option><option value="shared">Shared</option><option value="both">Both</option></select></label></div>
 <div class="lscroll"><svg id="lpref" class="lg" viewBox="0 0 1000 286"></svg></div>
-<p>Each dot shows the mean change from intact after muting the first N layers on the selected path. Attention and residual connections stay active. Large prefix penalties can be nonmonotonic.</p>
+<div class="lscroll"><table id="lcross"></table></div>
+<p>Each dot shows the mean change from intact after muting the first N layers on the selected path. The dashed line marks +0.01 nats/token. The table lists the first N at or above that threshold. Attention and residual connections stay active. At Mochi step 12,000 the routed penalty falls from +0.078 at N=5 to +0.020 at N=6. A crossing can be sensitive to the excerpt sample and interactions among layers.</p>
 </details>
 <script>
 (()=>{
@@ -67,7 +68,7 @@ function draw(){
  const mode=el('lrange').value, early=mode==='tokens', all=mode==='all';
  const src=early?data:data.filter(r=>r.name!=='full').concat(historyRows.filter(r=>all||r.step<=36000));
  const label=early?'Billions of tokens':all?'Thousands of steps · log scale':'Thousands of steps', max=early?700:all?400:36, ticks=early?7:all?[3,6,12,24,48,100,200,400]:6;
- el('lcaption').textContent=early?'The two Mochi checkpoints match the token budgets of the only two permanent 32-layer d2048 saves.':'Mochi uses the same six experts per layer across saves. The d2048 series cover all experts. The tables below retain the matched checkpoints.';
+ el('lcaption').textContent=early?'All experts counted. The two Mochi checkpoints are within 3% of the token budgets of the first two permanent 32-layer d2048 saves.':'Mochi uses the same six experts per layer across saves. The d2048 series cover all experts. The tables below use all experts at the two matched Mochi checkpoints.';
  const by=f=>groups.map(k=>[k,src.filter(r=>r.name===k&&r.norms[l]).map(r=>[early?r.tokens:r.step/1000,f(r.norms[l]),r.label+' · '+r.step+' steps'])]);
  let series=by(z=>z.gain), ymax=Math.ceil(Math.max(...series.flatMap(([,pts])=>pts.map(p=>p[1])))*5)/5;
  el('lgraph').innerHTML=plot(0,500,'Layer '+l+' · gain RMS',label,max,series,0,ymax,2,ticks)+plot(500,500,'Layer '+l+' · low-norm neurons (%)',label,max,by(z=>100*z[c]/z.count),0,100,0,ticks);
@@ -76,17 +77,25 @@ function draw(){
  const peak=Math.max(...wt.map(r=>Math.max(r[2],r[3])));
  el('lwatch').innerHTML=plot(0,500,'Layer '+l+' · gain RMS','Billions of tokens',cut,[trace(1,'new')],0,1.2,2,cut===560?7:5)+plot(500,500,'Layer '+l+' / layer 16 · gradient norm ratio','Billions of tokens',cut,[trace(3,'old'),trace(2,'new')],0,Math.ceil(peak*2)/2,2,cut===560?7:5);
  const head=cols=>'<thead><tr>'+cols.map(z=>'<th>'+z+'</th>').join('')+'</tr></thead>', cells=cols=>'<tr>'+cols.map(z=>'<td>'+z+'</td>').join('')+'</tr>';
- let table=head(['Model','Step','Tokens','Gain L'+l,'Low L'+l,'Intact','Δ routed L0','Δ routed L0–2','Δ middle']),joint=head(['Model','Step','Δ routed','Δ shared','Δ both','Δ routed given shared muted']);
+ let table=head(['Model','Step','Tokens','Gain L'+l,'Low L'+l,'Intact','Δ routed L0','Δ routed L1 alone','Δ routed L0–2','Δ middle','Middle − early']),joint=head(['Model','Step','Δ routed','Δ shared','Δ both','Δ routed given shared muted']);
  for(let r of data){
   const v=r.losses[dom],n=r.norms[l],lead=['<span style="color:'+colors[r.name]+'">'+r.label+'</span>',r.step.toLocaleString('en-US')], loss=k=>v?fmt(v[k][0])+' ± '+fmt(v[k][1]):'—';
-  table+=cells([...lead,fmt(r.tokens,1)+'B',n?fmt(n.gain,3):'—',n?fmt(100*n[c]/n.count,3)+'%':'—',v?fmt(v.intact[0]):'—',loss('routed-0-1'),loss('routed-0-3'),loss('routed-'+r.depth/2+'-'+(r.depth/2+3))]);
+  table+=cells([...lead,fmt(r.tokens,1)+'B',n?fmt(n.gain,3):'—',n?fmt(100*n[c]/n.count,3)+'%':'—',v?fmt(v.intact[0]):'—',loss('routed-0-1'),loss('routed-1-2'),loss('routed-0-3'),loss('routed-'+r.depth/2+'-'+(r.depth/2+3)),loss('middle_minus_early')]);
   joint+=cells([...lead,loss('routed-0-3'),loss('shared-0-3'),loss('both-0-3'),loss('conditional')]);
  }
  el('ltable').innerHTML=table;el('ljoint').innerHTML=joint;
  let p=el('lpath').value,t=+el('lphase').value?550:275;
  let pref=data.filter(r=>Math.abs(r.tokens-t)<12&&r.losses[dom]).map(r=>[r.name,Array.from({length:10},(_,j)=>[j,j?r.losses[dom][p+'-0-'+j][0]:0,r.label+' · N = '+j])]);
+ const threshold=.01;
+ const thresholdRows=pref.map(([k,pts])=>{
+  const r=data.find(r=>r.name===k&&Math.abs(r.tokens-t)<12),hit=pts.find(pt=>pt[1]>=threshold);
+  return cells(['<span style="color:'+colors[k]+'">'+r.label+'</span>',fmt(r.tokens,1)+'B',hit?hit[0]:'&gt;9',fmt(pts[1][1],5),fmt(pts[3][1],5),fmt(pts[6][1],5),fmt(pts[9][1],5)]);
+ });
+ el('lcross').innerHTML=head(['Model','Tokens','N at +0.01','Δ N=1','Δ N=3','Δ N=6','Δ N=9'])+thresholdRows.join('');
  const vals=pref.flatMap(([,pts])=>pts.map(q=>q[1]));
- el('lpref').innerHTML=plot(0,1000,'Change from intact (nats/token)','Number of initial layers muted',9,pref,Math.min(0,...vals),Math.max(.01,...vals)*1.06,3,9);
+ const low=Math.min(0,...vals), high=Math.max(.01,...vals)*1.06;
+ const lineY=218-173*(threshold-low)/(high-low);
+ el('lpref').innerHTML='<path d="M64 '+lineY+'H972" stroke="#7c4f88" stroke-width="1.5" stroke-dasharray="5 4"/>'+plot(0,1000,'Change from intact (nats/token)','Number of initial layers muted',9,pref,low,high,3,9);
 }
 document.querySelectorAll('#ladder23 select').forEach(e=>e.onchange=draw);
 draw();

@@ -1331,3 +1331,32 @@ bash "$study/replay.sh" md-replay32-1223
 ```
 
 Use `watch_source.py` to recover the training history. Place the small `dev/neurons-*.json` summaries under `replay/` beside the two history files and run `replay_readout.py` to produce per-layer paired measurements.
+
+### 2026-12-23 · Full Mochi is weak before threshold crossings, while d2048 retains useful routed outputs
+
+**Decision.** Use the 32-layer d2048 replay to study timing of norm shrinkage. Its early ablations give little support for using this rung to predict the functional effect of removing early experts from full Mochi. A training intervention that rescues norms alone still needs an intact-loss test.
+
+Each number below is a mean loss increase in nats/token on the same 64 Paloma excerpts. Mute only the routed outputs in layers 0–2 or, in a separate pass, the three layers starting halfway through the network. The last column gives the paired difference ±1.96 standard errors across excerpts. A positive difference means the middle window matters more. One seed per model leaves training variance unmeasured.
+
+| Model | Step | L0 below 0.3 | Intact loss | Early Δ | Middle Δ | Middle minus early |
+|---|---:|---:|---:|---:|---:|---:|
+| d2048 22L | 6,000 | 4.05% | 2.06140 | 0.21414 | 0.06864 | −0.14550 ± 0.03311 |
+| d2048 32L | 16,136 | 61.63% | 2.00332 | 0.06145 | 0.06591 | +0.00446 ± 0.00910 |
+| Mochi 48L | 6,000 | 0% | 1.91225 | 0.00164 | 0.02221 | +0.02056 ± 0.00354 |
+| d2048 22L | 12,000 | 3.94% | 1.96019 | 0.10353 | 0.06998 | −0.03355 ± 0.01584 |
+| d2048 32L | 32,272 | 62.46% | 1.93861 | 0.07202 | 0.05973 | −0.01229 ± 0.01063 |
+| Mochi 48L | 12,000 | 50.36% | 1.80561 | 0.00272 | 0.02013 | +0.01740 ± 0.00286 |
+
+**Mochi.** Zero out of 3,538,944 routed neurons in layers 0–2 fell below 0.3 at step 6,000. By 12,000, the respective fractions were 50.36%, 26.95% and 0.61%. All 384 experts in each of layers 0 and 1 had crossings. Zero units in layers 0–2 or 24–26 met the stricter criterion at either save. The drop in functional contribution relative to the middle is already visible before any observed 0.3 crossings. This rules out a requirement for concurrent threshold crossings. It cannot rule out earlier changes above the threshold or transient events between saves. At these early saves even joint routed plus shared ablation costs little (+0.00474 and +0.00600). The large joint penalty seen at the end of training is absent here.
+
+**d2048.** Both 32-layer checkpoints show substantial early routed penalties on web and code separately. The first +0.01 crossing is at N=1 then N=2. On the 22-layer ladder, all five saves cross at N=1. Both Mochi saves first cross at N=5. At step 6,000 the +0.01002 penalty at N=5 is borderline. At step 12,000 it goes from +0.07795 at N=5 down to +0.01988 at N=6, so cumulative ablation is sensitive to interactions.
+
+**Reproduction.** Both 4-H100 BATCH jobs succeeded on East-02a in about 14 minutes each including setup. Source [2f92f9e4bb3](https://github.com/marin-community/marin-logbooks/tree/2f92f9e4bb3/logbooks/165-mochi-dead-neurons/ladder). The [prefix](prefix-loss.html?study=ladder) and [isolated](isolated-loss.html?study=ladder) reports include all nine checkpoints, per-domain measurements and all three mask types. Compared all 9 × 34 × 64 losses in the logs against the result archives exactly. Cross-checked the earlier six-expert subsample counts against both full exports in each measured layer. The sampled layer-0 estimate at 12,000 was 53.75%. The early token view uses all experts, while the longitudinal view holds the sample fixed across 27 saves.
+
+```bash
+study=logbooks/165-mochi-dead-neurons/ladder
+bash "$study/eval.sh" us-east-02a md-ladder-a-1223 4 old:6000 new:16136 full:6000 old:3000 old:9000
+bash "$study/eval.sh" us-east-02a md-ladder-b-1223 4 old:12000 new:32272 full:12000 old:15000
+```
+
+The separate one-rack replay entered the BATCH queue at 21:18 UTC as `md-replay32-1223-coord/grug-train-md-replay32-1223`. It retains capacity factor 1.15 to match the historical baseline. Any future dropless comparison should use the same one-rack setup.
