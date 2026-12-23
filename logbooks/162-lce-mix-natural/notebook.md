@@ -571,3 +571,28 @@ status: active
 - Component C's two slices completed the 20 synthetic caches. The finalization job `/benfeuer/lcemix-decon-final-c` reconciled 393,001 scanned documents, 301,912 candidate pairs, zero marked documents and zero shards with hits. All 957 delivered shards were consolidated into the r4 cache ledgers. Report: `s3://marin-us-east-02a/marin/lcemix/decon/2026.12.23-r4/final-C/report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Flcemix%2Fdecon%2F2026.12.23-r4%2Ffinal-C%2Freport.json)).
 - Thirteen of eighteen multilingual slices had succeeded by 20:41 UTC, with 331,143 scanned documents, 380,636 candidate pairs and seven removals. The other five had complete scans, but their retried score coordinators had no live worker group; the existing workers were terminal. After terminating the stale coordinator children and finding the parent drivers still stuck, the five affected parent roots were checkpoint-resumed. By 21:00 UTC all five replacement roots had active score workers on the same persisted pairs. [Operational incident](https://marina.oa.dev/echo/wiki/1189).
 - The regional progress inventory at 20:39 UTC measured exact source ledger tokens and estimated unfinished decode tasks from the per-shard token counts, with partial shard progress excluded. A's slowest slice had about 6,281 estimated remaining tasks / 18.15B tokens, and D's about 13,907 estimated remaining tasks / 24.94B tokens. Observed scan rates around 0.9 tasks/s for A and 2.1 tasks/s for D imply about two more hours of scan work at those rates, with GPU scoring and cache delivery overlapping it. B2 was scanning its final cache. C and the language caches had finished the scans.
+
+
+### 2026-12-23 21:23 UTC — B2 and multilingual supply verified after decontamination
+
+- B2's two slices and finalizer reconciled 150 shards from the three cross-repo caches, 356,460 scanned documents, 938,329 candidate pairs, and 197 removals across 100 shards. The stage supply check read back the retained token ledgers. All four cut targets remain within the available unique tokens.
+  
+  | Stage | Retained supply (B tokens) | Target (B tokens) | Passes |
+  |---|---:|---:|---:|
+  | 32k | 6.2116 | 6 | 0.965930 |
+  | 64k | 16.4966 | 9 | 0.545567 |
+  | 128k | 10.4762 | 10 | 0.954546 |
+  | 256k | 10.5367 | 5 | 0.474533 |
+
+  Report: `s3://marin-us-east-02a/marin/lcemix/decon/2026.12.23-r4/final-B2/report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Flcemix%2Fdecon%2F2026.12.23-r4%2Ffinal-B2%2Freport.json)). Evidence: [retained supply check](https://github.com/marin-community/marin-logbooks/issues/162#issuecomment-8009165261).
+- All 18 multilingual slices succeeded, including the five checkpoint resumptions. The regional supply check reconciled all 72 language-band ledgers: 467,109 scanned documents, 674,891 candidate pairs, 16 removals, 467,093 retained documents and 45,389,867,263 retained Marin tokens. Each band has enough unique tokens to support its share of the 22.5B target.
+
+  | Stage | Retained supply (B tokens) | Quota (B tokens) | Retained docs |
+  |---|---:|---:|---:|
+  | 32k | 11.9480 | 5.0 | 263,675 |
+  | 64k | 11.2305 | 6.0 | 124,361 |
+  | 128k | 9.7169 | 7.0 | 54,114 |
+  | 256k | 12.4945 | 4.5 | 24,943 |
+
+  Evidence: [72-ledger parity check](https://github.com/marin-community/marin-logbooks/issues/162#issuecomment-8009376526).
+- Next: finish the fourteen ordinary slices (A: eight; B1: four; D: two), finalize their caches, measure the complete r4 manifest, and dry-plan and submit the approved Snowball continuation.
