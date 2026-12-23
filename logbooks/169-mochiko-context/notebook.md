@@ -716,3 +716,19 @@ At d768 the 3× tail-weighted arm at 128 reached .03056 vs the predicted .02987.
 The Qwen3.5-35B-A3B-Base reference at 65K reached .03528/.05432 for book/code, .04480 mean and .38836 on MRCR. It achieved lower full loss (.46760) than 2B (.58291) despite the smaller gain. Qwen 2B remains the active-size comparison for d2048.
 
 The first d1536 65K H100 run (4 nodes, CP4) produced no checkpoint in 13 minutes. Two native captures showed AllGather and AllToAll waits. The 40 NCCL communicator groups had unchanged collective counts at 09:43:09 and 09:44:02, without missing or mismatched ranks. Cancel the attempt, then repeat with the step counts and launch settings unchanged except `--mesh 4 1` (EP8 CP1). The dry plan uses step 117386 and saves 117394, 117418, 117450, 117514. Keep synchronous CUDA launches as in the completed 16K tests.
+
+### 2026-12-23 09:50 UTC - Test the d768 effect on another training shuffle
+
+All comparisons use 4×, 128 updates of 65K training from the same parent and the same evaluation documents. Columns are BPB differences from standard training at the same data seed. Positive gain and negative loss changes are better. The two shuffles estimate repeatability on these documents.
+
+| Attention in training / inference | Shuffle | Δ4K loss | Δ16K loss | Δ32K loss | Δfull loss | Δgain [95%] |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Growing / growing | original | −.000010 | +.001440 | −.000565 | −.003396 | +.003386 [.001833, .005038] |
+| Growing / growing | 169 | +.000108 | +.001670 | −.000305 | −.003349 | +.003457 [.001822, .005241] |
+| Growing / early | original | −.000010 | −.000131 | −.000740 | −.003388 | +.003379 [.001849, .005010] |
+| Growing / early | 169 | +.000108 | +.000053 | −.000724 | −.003436 | +.003544 [.001934, .005302] |
+| Early / early | original | +.000195 | +.000046 | −.000837 | −.003622 | +.003817 [.002512, .005270] |
+
+Early / early at d768 reaches .030886 vs .03027 predicted. Growing / early has a smaller short penalty at the point estimate. The additive gain difference from training with the earlier ramp is small. Check both on the previously scored long-action set and on the shuffled-prefix control, keeping the strict and package panels in reserve. At d1024 repeat the 128-step early / early recipe with `--size d1024`. Use the same reference and evaluate all windows. Check both versions on a larger width if the full-loss improvement transfers.
+
+For the full schedule d512 65K arms, the planned training outputs are `cg169-d512-65k-x4-184-p1153-a5c2447e` and `cg169-d512-65k-x4-184-p1153-growing-ed0cdeae`. The horizon check now accepts a custom 16K pilot endpoint at any width, still requiring the exact absolute training step to match.

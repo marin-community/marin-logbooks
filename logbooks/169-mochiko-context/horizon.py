@@ -84,7 +84,7 @@ def _checkpoint(path: Path) -> Checkpoint:
     start = _handoff(size, stage)
     trimmed = re.search(r"-p(\d+)(?:-|$)", variant)
     if trimmed:
-        if (size, stage) != ("d2048", "ctx65k"):
+        if stage != "ctx65k":
             raise ValueError("Unexpected phase for a custom 16K parent")
         base = _handoff(size, "ctx16k")
         if not 0 < int(trimmed[1]) <= start - base:

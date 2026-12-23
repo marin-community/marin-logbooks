@@ -165,11 +165,14 @@ def test_settings_and_panel_must_match_at_verification(panel):
             )
 
 
-def test_shortened_handoff_measures_updates_from_the_actual_parent(panel):
-    run = "cg169-d2048-65k-x4-128-p2048-gb200-769e30cc"
+@pytest.mark.parametrize(
+    ("run", "parent"),
+    [("cg169-d2048-65k-x4-128-p2048-gb200-769e30cc", 2048), ("cg169-d512-65k-x4-184-p1153-a5c2447e", 1153)],
+)
+def test_pilot_handoff_measures_updates_from_the_actual_parent(panel, run, parent):
     prefix = [_scores(panel, run, n) for n in (8, 32, 64)]
     rows = fit({"trial": prefix}, panel, [8, 32, 64], 128)
     assert _gain(rows, "trial").forecast.value == pytest.approx(0.13 - 0.12 / math.sqrt(128))
-    other = _scores(panel, run.replace("p2048", "p1024"), 32)
+    other = _scores(panel, run.replace(f"p{parent}", "p512"), 32)
     with pytest.raises(ValueError, match="outside the training segment"):
         fit({"trial": [prefix[0], other]}, panel, [8, 32], 128)
