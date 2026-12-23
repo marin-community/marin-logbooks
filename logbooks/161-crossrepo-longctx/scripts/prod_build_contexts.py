@@ -500,10 +500,19 @@ def main() -> None:
                                 dedup_rejected_vs_prior += 1
                                 continue
 
+                            # Fast prefilter + exact Jaccard > 0.50 dedup BEFORE running Marin tokenizer
+                            if marin_tok is not None and ctx.total_tokens < int(target_lo * 0.65):
+                                continue
+
+                            cset = frozenset(ctx.content_ids)
+                            if prior_jaccard[lang].has_near_duplicate(cset):
+                                dedup_rejected_vs_prior += 1
+                                continue
+                            if seen_jaccard[lang].has_near_duplicate(cset):
+                                dedup_rejected += 1
+                                continue
+
                             if marin_tok is not None:
-                                # Fast prefilter before running BPE tokenizer
-                                if ctx.total_tokens < int(target_lo * 0.65):
-                                    continue
                                 doc_tokens = len(marin_tok.encode(ctx.text, add_special_tokens=False))
                                 b = ""
                                 for bname, blo, bhi in BUCKETS:
@@ -523,15 +532,6 @@ def main() -> None:
                                     if not (safe_lo <= doc_tokens <= safe_hi):
                                         continue
                             if emitted_tokens[(lang, b)] >= quotas[(lang, b)]:
-                                continue
-
-                            # Exact Jaccard > 0.50 dedup against ALL prior build contexts + all emitted top-up contexts
-                            cset = frozenset(ctx.content_ids)
-                            if prior_jaccard[lang].has_near_duplicate(cset):
-                                dedup_rejected_vs_prior += 1
-                                continue
-                            if seen_jaccard[lang].has_near_duplicate(cset):
-                                dedup_rejected += 1
                                 continue
 
                             seen_jaccard[lang].add(cset)
@@ -572,7 +572,8 @@ def main() -> None:
                             if len(buffers[b]) >= args.flush_every:
                                 _flush_bucket(b)
 
-        if shards_scanned % 10 == 0 or _total_emitted_tokens() >= effective_target_tokens:
+        log_every = 2 if marin_tok is not None else 10
+        if shards_scanned % log_every == 0 or _total_emitted_tokens() >= effective_target_tokens:
             tot_c = sum(emitted_counts.values())
             tot_t = _total_emitted_tokens()
             print(
