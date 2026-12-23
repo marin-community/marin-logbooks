@@ -73,6 +73,8 @@ MODE_BUILD = "build"
 MODE_APPLY = "apply"
 MODE_VERIFY = "verify"
 MODE_PATHS = "paths"
+MODE_STAGE = "stage"
+MODE_PUSH = "push"
 MODE_APPLY_INLINE = "apply-inline"
 MODE_VERIFY_INLINE = "verify-inline"
 
@@ -697,6 +699,8 @@ def _probe_summary(value: dict[str, Any]) -> dict[str, Any]:
 
 IMAGE_REPO = "cr.hf.co/open-athena/seedtasks-envs"
 DRY_RUN = False
+STAGE = f"{PREFIX}/env_repair/stage"
+STAGED = f"{PREFIX}/env_repair/staged.json"
 DIGESTS = f"{PREFIX}/env_repair/digests.json"
 BUILD_ROOT = Path("/tmp/env_repair_build")
 OCI_MANIFEST_TYPE = "application/vnd.oci.image.manifest.v1+json"
@@ -875,19 +879,11 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def push_layer_image(
-    base: OciImage,
-    authfile: Path,
-    tag: str,
-    layer_path: Path,
-    layer: tuple[str, str, int, int],
-    config_updates: dict[str, Any],
-) -> str:
-    """Add one layer on top of a base image's layers and push the result as a pinned digest."""
+def write_image(
+    layout: Path, base: OciImage, tag: str, layer_path: Path, layer: tuple[str, str, int, int], config_updates: dict[str, Any]
+) -> dict[str, Any]:
+    """Write one image's layer, config and manifest into an OCI layout and describe them."""
     digest, diff_id, size, _ = layer
-    if DRY_RUN:
-        return digest.replace("sha256:", "sha256:dry-")
-    layout = BUILD_ROOT / "push" / tag
     if layout.exists():
         shutil.rmtree(layout)
     (layout / "blobs" / "sha256").mkdir(parents=True)
@@ -898,25 +894,15 @@ def push_layer_image(
     shutil.move(layer_path, layout / "blobs" / "sha256" / digest.split(":", 1)[1])
     config = json.loads(json.dumps(base.config))
     config["rootfs"]["diff_ids"].append(diff_id)
-    config.setdefault("history", []).append(
-        {"created": "1970-01-01T00:00:00Z", "created_by": "env-repair", "comment": tag}
-    )
+    config.setdefault("history", []).append({"created": "1970-01-01T00:00:00Z", "created_by": "env-repair", "comment": tag})
     for key, value in config_updates.items():
-        if key == "env" and value:
-            current = list(config["config"].get("Env") or [])
-            names = {item.split("=", 1)[0] for item in value}
-            config["config"]["Env"] = [item for item in current if item.split("=", 1)[0] not in names] + list(value)
-        else:
-            config["config"][key] = value
+        config["config"][key] = value
     config_digest, config_size = write_blob(layout, canonical_json(config))
     manifest = {
         "schemaVersion": 2,
         "mediaType": OCI_MANIFEST_TYPE,
         "config": {"mediaType": "application/vnd.oci.image.config.v1+json", "digest": config_digest, "size": config_size},
-        "layers": [
-            *base.layers,
-            {"mediaType": OCI_LAYER_TYPE, "digest": digest, "size": size},
-        ],
+        "layers": [*base.layers, {"mediaType": OCI_LAYER_TYPE, "digest": digest, "size": size}],
     }
     manifest_digest, manifest_size = write_blob(layout, canonical_json(manifest))
     index = {
@@ -932,27 +918,80 @@ def push_layer_image(
         ],
     }
     (layout / "index.json").write_text(json.dumps(index))
+    return {
+        "tag": tag,
+        "layer": {"digest": digest, "diff_id": diff_id, "size": size, "mediaType": OCI_LAYER_TYPE},
+        "config": {"digest": config_digest, "size": config_size},
+        "manifest": {"digest": manifest_digest, "size": manifest_size},
+    }
+
+
+def push_layer_image(
+    base: OciImage,
+    authfile: Path,
+    tag: str,
+    layer_path: Path,
+    layer: tuple[str, str, int, int],
+    config_updates: dict[str, Any],
+) -> str:
+    """Add one layer on top of a base image's layers and push the result as a pinned digest."""
+    digest = layer[0]
+    if DRY_RUN:
+        return digest.replace("sha256:", "sha256:dry-")
+    layout = BUILD_ROOT / "push" / tag
+    write_image(layout, base, tag, layer_path, layer, config_updates)
     remote = push_layout(layout, "image", f"{IMAGE_REPO}:{tag}", authfile)
     shutil.rmtree(layout)
     return remote
 
 
-def prepare_rootfs_devices(rootfs: Path) -> None:
-    """Give a bare rootfs the character devices a package manager expects."""
-    import stat
+def stage_blob(fs: Any, path: Path, digest: str) -> None:
+    """Upload one content-addressed blob to the staging store once."""
+    target = f"{STAGE}/blobs/sha256/{digest.split(':', 1)[1]}"
+    if not fs.exists(target):
+        fs.put_file(str(path), target)
 
-    devices = {"null": (1, 3), "zero": (1, 5), "random": (1, 8), "urandom": (1, 9)}
-    directory = rootfs / "dev"
-    directory.mkdir(parents=True, exist_ok=True)
-    for name, (major, minor) in devices.items():
-        target = directory / name
-        if target.exists():
-            continue
-        try:
-            os.mknod(target, stat.S_IFCHR | 0o666, os.makedev(major, minor))
-        except OSError:
-            target.write_bytes(b"")
-            target.chmod(0o666)
+
+def stage_layout(fs: Any, layout: Path, meta: dict[str, Any]) -> None:
+    """Upload every blob of a complete image layout and record its manifest."""
+    for blob in (layout / "blobs" / "sha256").iterdir():
+        stage_blob(fs, blob, "sha256:" + blob.name)
+    put_json(fs, meta, f"{STAGE}/images/{meta['tag']}.json", layout)
+
+
+def stage_layer_image(
+    fs: Any,
+    base: OciImage,
+    tag: str,
+    layer_path: Path,
+    layer: tuple[str, str, int, int],
+    config_updates: dict[str, Any],
+    base_ref: str,
+    base_kind: str,
+    base_tag: str,
+    source: str,
+    pool_task_key: str,
+) -> str:
+    """Stage one task's image layer in S3 so an authorized job can push it unchanged."""
+    layout = BUILD_ROOT / "stage" / tag
+    meta = write_image(layout, base, tag, layer_path, layer, config_updates)
+    for kind in ("layer", "config", "manifest"):
+        digest = meta[kind]["digest"]
+        stage_blob(fs, layout / "blobs" / "sha256" / digest.split(":", 1)[1], digest)
+    meta.update(
+        {
+            "kind": "layer",
+            "base_ref": base_ref,
+            "base_kind": base_kind,
+            "base_tag": base_tag,
+            "source": source,
+            "pool_task_key": pool_task_key,
+            "repo": IMAGE_REPO,
+        }
+    )
+    put_json(fs, meta, f"{STAGE}/images/{tag}.json", layout)
+    shutil.rmtree(layout)
+    return meta["manifest"]["digest"]
 
 
 def chroot_exec(rootfs: Path, command: str, environment: dict[str, str], timeout: int = 3600) -> None:
@@ -1074,6 +1113,7 @@ def mutate_image(
     authfile: Path,
     mutate: Any,
     copies: list[tuple[str, Path, int]],
+    stage_fs: Any | None = None,
 ) -> str:
     """Unpack a base image, run one mutation and file set, repack, and push as a pinned digest."""
     work = BUILD_ROOT / "mutate" / tag
@@ -1109,6 +1149,21 @@ def mutate_image(
     if DRY_RUN:
         shutil.rmtree(work, ignore_errors=True)
         return "sha256:dry-" + hashlib.sha256(tag.encode()).hexdigest()
+    if stage_fs is not None:
+        index = json.loads((layout / "index.json").read_text())
+        descriptor = index["manifests"][0]
+        stage_layout(
+            stage_fs,
+            layout,
+            {
+                "kind": "complete",
+                "tag": tag,
+                "repo": IMAGE_REPO,
+                "manifest": {"digest": descriptor["digest"], "size": descriptor["size"]},
+            },
+        )
+        shutil.rmtree(work)
+        return descriptor["digest"]
     remote = push_layout(layout, "base", f"{IMAGE_REPO}:{tag}", authfile)
     shutil.rmtree(work)
     return remote
@@ -1573,6 +1628,41 @@ def build_job(job: ImageJob, bases: dict[str, OciImage], authfile: Path) -> tupl
         shutil.rmtree(work, ignore_errors=True)
 
 
+def stage_job(
+    job: ImageJob,
+    bases: dict[str, OciImage],
+    authfile: Path,
+    fs: Any,
+    base_meta: dict[str, dict[str, str]],
+    source: str,
+) -> tuple[str, int]:
+    """Stage one task's image layer in S3 without pushing it."""
+    work = Path(tempfile.mkdtemp(prefix="job-", dir=BUILD_ROOT))
+    try:
+        entries: list[tuple[str, Path, int]] = []
+        for destination, source, mode in job.files:
+            entries.append((destination, fetch_source(source, work), mode))
+        layer_path = work / "layer.tar.gz"
+        layer = build_layer(entries, layer_path)
+        info = base_meta.get(job.base_ref, {"kind": "registry", "tag": ""})
+        digest = stage_layer_image(
+            fs,
+            bases[job.base_ref],
+            job.tag,
+            layer_path,
+            layer,
+            {"WorkingDir": job.workdir},
+            job.base_ref,
+            info["kind"],
+            info["tag"],
+            source,
+            job.pool_task_key,
+        )
+        return digest, layer[3]
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def unpacked_image_bytes(reference: str, authfile: Path, directory: Path) -> int:
     """The disk one base image occupies after unpack: measured by unpacking, or summed from its layers."""
     if directory.exists():
@@ -1642,6 +1732,8 @@ def execute_jobs(
     authfile: Path,
     concurrency: int,
     results: dict[str, Any],
+    stage_fs: Any | None = None,
+    base_meta: dict[str, dict[str, str]] | None = None,
 ) -> None:
     """Build every queued image on its base and record the digest each row will reference."""
     jobs: list[tuple[SourcePlan, ImageJob]] = []
@@ -1659,9 +1751,16 @@ def execute_jobs(
         )
         log.info("base %s occupies %d bytes unpacked", reference, results["base_unpacked_bytes"][reference])
     log.info("Building %d images on %d distinct bases", len(jobs), len(bases))
+    meta = base_meta or {}
     done = 0
+
+    def run(job: ImageJob, source: str) -> tuple[str, int]:
+        if stage_fs is None:
+            return build_job(job, bases, authfile)
+        return stage_job(job, bases, authfile, stage_fs, meta, source)
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
-        futures = {pool.submit(build_job, job, bases, authfile): (plan, job) for plan, job in jobs}
+        futures = {pool.submit(run, job, plan.source): (plan, job) for plan, job in jobs}
         for future in concurrent.futures.as_completed(futures):
             plan, job = futures[future]
             digest, bytes_used = future.result()
@@ -1839,6 +1938,100 @@ def required_sources(
     stripped = strip_leading(keys, "environment/")
     remaining = [source for source in missing if not copy_source_satisfied(source, stripped)]
     return missing, remaining, "environment/"
+
+
+def download_blob(fs: Any, digest: str, layout: Path) -> Path:
+    target = layout / "blobs" / "sha256" / digest.split(":", 1)[1]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.exists():
+        fs.get_file(f"{STAGE}/blobs/sha256/{digest.split(':', 1)[1]}", str(target))
+    return target
+
+
+def push_staged_image(
+    fs: Any, meta: dict[str, Any], authfile: Path, workdir: Path
+) -> str:
+    """Rebuild one staged image's OCI layout and push it, proving it lands on the recorded digest."""
+    tag = meta["tag"]
+    layout = workdir / f"push-{slug(tag)}"
+    if layout.exists():
+        shutil.rmtree(layout)
+    (layout / "blobs" / "sha256").mkdir(parents=True)
+    (layout / "oci-layout").write_text(json.dumps({"imageLayoutVersion": "1.0.0"}))
+    if meta["kind"] == "complete":
+        manifest = json.loads(download_blob(fs, meta["manifest"]["digest"], layout).read_text())
+        needed = [manifest["config"]["digest"]] + [layer["digest"] for layer in manifest["layers"]]
+    else:
+        if meta["base_kind"] == "staged":
+            base_meta = json.loads(read_text(fs, f"{STAGE}/images/{meta['base_tag']}.json"))
+            base_manifest = json.loads(download_blob(fs, base_meta["manifest"]["digest"], layout).read_text())
+            for layer in base_manifest["layers"]:
+                download_blob(fs, layer["digest"], layout)
+        else:
+            pull = layout / "base"
+            run_command(
+                [
+                    "skopeo",
+                    "--insecure-policy",
+                    "copy",
+                    "--override-os",
+                    "linux",
+                    "--override-arch",
+                    "amd64",
+                    "--src-authfile",
+                    str(authfile),
+                    f"docker://{meta['base_ref']}",
+                    f"oci:{pull}:base",
+                ]
+            )
+            for blob in (pull / "blobs" / "sha256").iterdir():
+                target = layout / "blobs" / "sha256" / blob.name
+                if not target.exists():
+                    os.link(blob, target)
+            shutil.rmtree(pull, ignore_errors=True)
+        needed = [meta["config"]["digest"], meta["layer"]["digest"], meta["manifest"]["digest"]]
+    for digest in needed:
+        download_blob(fs, digest, layout)
+    index = {
+        "schemaVersion": 2,
+        "mediaType": OCI_INDEX_TYPE,
+        "manifests": [
+            {
+                "mediaType": OCI_MANIFEST_TYPE,
+                "digest": meta["manifest"]["digest"],
+                "size": meta["manifest"]["size"],
+                "annotations": {"org.opencontainers.image.ref.name": "image"},
+            }
+        ],
+    }
+    (layout / "index.json").write_text(json.dumps(index))
+    remote = push_layout(layout, "image", f"{meta['repo']}:{tag}", authfile)
+    shutil.rmtree(layout, ignore_errors=True)
+    if remote != meta["manifest"]["digest"]:
+        raise ValueError(f"{tag} pushed as {remote} but the staged digest is {meta['manifest']['digest']}")
+    return remote
+
+
+def push_staged(fs: Any, concurrency: int) -> dict[str, Any]:
+    """Push every staged image, toolchain bases first so per-task layers reuse their blobs."""
+    BUILD_ROOT.mkdir(parents=True, exist_ok=True)
+    authfile = hf_authfile(BUILD_ROOT)
+    paths = list(fs.glob(f"{STAGE.replace('s3://', '')}/images/*.json"))
+    metas = [json.loads(read_text(fs, f"s3://{path}")) for path in paths]
+    metas.sort(key=lambda meta: (meta["kind"] != "complete", meta["tag"]))
+    log.info("Pushing %d staged images", len(metas))
+    done = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
+        futures = {
+            pool.submit(push_staged_image, fs, meta, authfile, Path(tempfile.mkdtemp(prefix="push-", dir=BUILD_ROOT))): meta
+            for meta in metas
+        }
+        for future in concurrent.futures.as_completed(futures):
+            future.result()
+            done += 1
+            if done % 100 == 0:
+                log.info("pushed %d/%d images", done, len(metas))
+    return {"pushed": len(metas), "repo": IMAGE_REPO}
 
 
 def analyze_paths(fs: Any, workdir: Path, only: str) -> dict[str, Any]:
@@ -2423,6 +2616,7 @@ def build_variant_bases(
     authfile: Path,
     context: dict[str, Path],
     after: str,
+    stage_fs: Any | None = None,
 ) -> dict[str, str]:
     """One base image per distinct set of shared build steps, so per-task images add only their files."""
     images: dict[str, str] = {}
@@ -2434,12 +2628,14 @@ def build_variant_bases(
             if after:
                 chroot_exec(rootfs, after, {"PATH": DEFAULT_PATH, "DEBIAN_FRONTEND": "noninteractive", "HOME": "/root"})
 
-        images[sha] = mutate_image(tag, from_reference(instructions), authfile, mutate, [])
+        images[sha] = mutate_image(tag, from_reference(instructions), authfile, mutate, [], stage_fs=stage_fs)
         log.info("built variant base %s -> %s", tag, images[sha])
     return images
 
 
-def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, digests_path: str) -> dict[str, Any]:
+def build(
+    fs: Any, workdir: Path, only: str, limit: int, concurrency: int, digests_path: str, stage: bool = False
+) -> dict[str, Any]:
     """Build the digest-pinned image every held row will reference."""
     held, _ = held_rows(fs)
     columns = {name: held.column(name).to_pylist() for name in held.column_names}
@@ -2462,7 +2658,10 @@ def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, diges
         "unfixable": {},
         "bases": {},
         "base_unpacked_bytes": {},
+        "staged": stage,
     }
+    stage_fs = fs if stage else None
+    base_meta: dict[str, dict[str, str]] = {}
 
     for source, prefix, base, setup in (
         (
@@ -2487,7 +2686,7 @@ def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, diges
             images[root] = (
                 "sha256:dry-" + content_sha256(tag.encode())
                 if DRY_RUN
-                else build_shared_image(tag, base, setup, files, authfile, "/workspace")
+                else build_shared_image(tag, base, setup, files, authfile, "/workspace", stage_fs=stage_fs)
             )
         results["shared"][source] = images
 
@@ -2521,6 +2720,13 @@ def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, diges
                     {"programgym-go.tar.gz": Path(go_archive)},
                     "id -u agent >/dev/null 2>&1 || useradd -m -s /bin/bash agent; mkdir -p /home/agent /workspace; "
                     "chown -R agent:agent /home/agent /workspace",
+                    stage_fs=stage_fs,
+                )
+                base_meta.update(
+                    {
+                        f"{IMAGE_REPO}@{digest}": {"kind": "staged", "tag": f"programgym-base-{sha[:10]}"}
+                        for sha, digest in variant_images.items()
+                    }
                 )
             results["bases"].update({f"programgym:{sha}": digest for sha, digest in variant_images.items()})
             source_plans.append(plan_programgym(tasks, variant_images))
@@ -2530,7 +2736,13 @@ def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, diges
         variant_images = (
             {sha: "sha256:dry-" + sha for sha in variants}
             if DRY_RUN
-            else build_variant_bases(variants, "webuniverse", authfile, {}, "")
+            else build_variant_bases(variants, "webuniverse", authfile, {}, "", stage_fs=stage_fs)
+        )
+        base_meta.update(
+            {
+                f"{IMAGE_REPO}@{digest}": {"kind": "staged", "tag": f"webuniverse-base-{sha[:10]}"}
+                for sha, digest in variant_images.items()
+            }
         )
         results["bases"].update({f"webuniverse:{sha}": digest for sha, digest in variant_images.items()})
         webuniverse = SourcePlan(source=SOURCE_WEBUNIVERSE, unfixable=unfixable)
@@ -2541,7 +2753,7 @@ def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, diges
             info["pool_task_key"]: info["mode"] for info in infos
         }
 
-    execute_jobs(source_plans, authfile, concurrency, results)
+    execute_jobs(source_plans, authfile, concurrency, results, stage_fs=stage_fs, base_meta=base_meta)
     for source_plan in source_plans:
         results["unfixable"].setdefault(source_plan.source, []).extend(source_plan.unfixable)
         results["sources"].setdefault(source_plan.source, {"images": {}}).setdefault("notes", source_plan.notes)
@@ -2559,6 +2771,7 @@ def build_shared_image(
     files: list[tuple[str, SourceFile, int]],
     authfile: Path,
     workdir: str,
+    stage_fs: Any | None = None,
 ) -> str:
     """One image that carries a whole source's shared asset set."""
     work = Path(tempfile.mkdtemp(prefix="shared-", dir=BUILD_ROOT))
@@ -2574,7 +2787,7 @@ def build_shared_image(
                 {"PATH": DEFAULT_PATH, "DEBIAN_FRONTEND": "noninteractive", "HOME": "/root"},
             )
 
-        digest = mutate_image(tag, base, authfile, mutate, copies)
+        digest = mutate_image(tag, base, authfile, mutate, copies, stage_fs=stage_fs)
         return digest
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -2591,6 +2804,8 @@ def main() -> None:
             MODE_MEASURE,
             MODE_PROBE,
             MODE_BUILD,
+            MODE_STAGE,
+            MODE_PUSH,
             MODE_PATHS,
             MODE_APPLY,
             MODE_VERIFY,
@@ -2634,6 +2849,12 @@ def main() -> None:
             return
         if args.mode == MODE_BUILD:
             build(fs, workdir, args.only, args.limit, args.concurrency, args.digests)
+            return
+        if args.mode == MODE_STAGE:
+            build(fs, workdir, args.only, args.limit, args.concurrency, args.digests, stage=True)
+            return
+        if args.mode == MODE_PUSH:
+            log.info("PUSH_DONE %s", json.dumps(push_staged(fs, args.concurrency), sort_keys=True)[:4000])
             return
         if args.mode == MODE_APPLY:
             log.info(
