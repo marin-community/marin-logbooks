@@ -2079,3 +2079,76 @@ Iris stopped two five-node Switch attempts in the east queue to admit higher pri
 | 2026.12.23.9 | `/dlwh/checkpoints-ih172-switch-2026.12.23.9-coordinator-7d277548` | `aedc653dc900` |
 
 The next Switch run will use version `2026.12.23.11` on `cw-rno2a`, where the original two-update smoke ran. [Launch](../../experiments/post_training/capabilities172/launch.py) now accepts `--training-cluster` with either tested H100 pool. The default remains `cw-us-east-02a`. Both use batch priority, five eight-GPU nodes and no automatic training retries. The dry configurations for Switch and Crewroom agree across pools except for the placement fields and per-attempt identifiers. Switch also matches the previous dry configuration after those fields are removed. I will compare the consumed prompts to Retain and report the pool difference alongside the single-seed comparison.
+
+## 2026-12-23 Late and Retain gave shorter replies and passed fewer reviewer checks than the release
+
+I ran two service passes of 3,346 first answers per checkpoint. Counts show the two passes separately on identical problems. Each joint score requires every branch of the same problem. The training arms each have one training seed.
+
+| Checkpoint | GSM8K number only /256 | IFEval strict /538 | Long triples /192 | Reviewer edits /160 | Python /40 | Response tokens, both passes |
+|---|---:|---:|---:|---:|---:|---:|
+| Release | 243, 245 | 417, 415 | 108, 94 | 31, 33 | 35, 38 | 5,739,442 |
+| Early | 239, 238 | 460, 459 | 138, 138 | 23, 23 | 0, 1 | 2,181,358 |
+| Spread | 242, 244 | 460, 460 | 129, 139 | 38, 43 | 0, 0 | 2,607,133 |
+| Late | 241, 242 | 455, 457 | 148, 138 | 22, 26 | 14, 13 | 2,345,422 |
+| Retain | 244, 244 | 466, 451 | 148, 145 | 17, 18 | 5, 2 | 2,322,107 |
+
+**Order mattered on particular requests.** Relative to Early, Late gained 2.6 points on long triples (paired 95% interval −2.6 to +7.8), lost 0.7 on IFEval (−2.7 to +1.4) and gained 32.5 on strict Python edits (+20 to +45). All remaining failed Python edits in both runs passed after removing one stray closing fence. I kept the original scores. On the six reviewer requests Late lost 10.3 points to Spread (−15.9 to −4.4) and 33.4 to Operands (−40.0 to −26.6). Intervals pair the repeats by problem and omit seed variation.
+
+When asked for just KEEP or UPDATE, Late got all four decisions in the requested form on 6/96 cases, versus Early's 46/96. When asked to update the owner's facts **and** give a revised quote, Late passed 10, 11 and 11 of 24 cases across the three passes, versus 15, 17 and 17 for Early (−23.6 points, −36.1 to −9.7). Both updated the owner's selection on all 24 each time. Changing layout while keeping the same content was easier. Late passed all changed-format branches on 85/96 and Early on 78/96, with 77/96 for the release.
+
+### Practice with a constant answer format
+
+[Retain](https://github.com/marin-community/marin-logbooks/tree/c28918aefe5af5e5ba8d26a5a0a5d4d898287807/experiments/post_training/capabilities172) practiced making or rejecting a change to a correct draft. In each follow-up the requested answer format stayed fixed. The coordinator, trainer and export all succeeded. The training child was `/dlwh/checkpoints-ih172-retain-2026.12.23.7-coordinator-e07a3d61/checkpoints-ih172-retain-2026.12.23.7-a621df29392e`. All 25 updates were finite, with 128 groups of four per update, 2,818,792 prompt tokens and 7,291,149 response tokens. Of 3,200 groups, 772 contained both successful and unsuccessful answers and 576 had no successes. All 17,280 first answers, including prefetched generations, matched the stored reward and task grade. Requiring a normal stop would remove five exact answers at the cap. The export contains 39 shards and 502 tensors.
+
+All 3,200 case IDs and batch positions aligned with Operands. The rollout policy step agreed for 3,186. Retain passed 144 versus 169 long triples at update 25 (9 wins, 34 losses, −19.3 to −7.3 points) and 60 versus 83 simple triples (8 wins, 31 losses, −33.3 to −15.6). Most long losses involved conflicts. The separate service comparison shows gains against the release on IFEval (+7.9 points, +5.1 to +10.9) and long triples (+23.7, +18.0 to +29.7). Reviewer edits fell 9.1 points (−13.4 to −5.3). Format still passed 133 and 130 reviewer edits.
+
+On the [format comparison](../../experiments/post_training/capabilities172/carry_format.py), Retain passed 84/96 when the user changed format, 91/96 when the user repeated the requirement and 86/96 when the user left it implicit. The release scored 77, 83 and 88. The change on explicit switches has 16 wins and 9 losses (+7.3 points, −3.1 to +17.7). Retain produced 418,639 tokens on those 1,152 replies, against 1,277,973 on the release. Switch will test training on actual format changes. The scripted [booking test](https://github.com/marin-community/marin-logbooks/blob/e4dbecf5fffa5fad9c31d23076d6bc815bf3efa2/logbooks/170-user-feedback/notebook.md) already shows why factual retention needs a separate check.
+
+Native training and export records are at `s3://marin-us-east-02a/marin/checkpoints/ih172/retain/2026.12.23.7/exports/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fretain%2F2026.12.23.7%2Fexports%2F)).
+
+#### Visible replies and checks
+
+The primary and repeat panels include the additional three long passes. The owner tests use three separate service passes. Each archive carries its source revision and model binding.
+
+* Late v1 — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-v1-23f4188f44c0fc1e7f9bcaa6a468e326044ef315c8b8428d0e96b89834cf0f47.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-v1-23f4188f44c0fc1e7f9bcaa6a468e326044ef315c8b8428d0e96b89834cf0f47.zip))
+* Late narrow-v1 — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-narrow-v1-056e376b1f020a2feb9c0421349cdfc5a9d571b0ceaf0f517a91902fd5d49b04.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-narrow-v1-056e376b1f020a2feb9c0421349cdfc5a9d571b0ceaf0f517a91902fd5d49b04.zip))
+* Late carry-v1 — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-carry-v1-bf8779ada5e09adc7ef9d85a6955b52e7a8135eb9a8039985a3703e03d2e57f8.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-carry-v1-bf8779ada5e09adc7ef9d85a6955b52e7a8135eb9a8039985a3703e03d2e57f8.zip))
+* Late owner-dev — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-owner-dev-e4c0f29997c5d534e97272b7032cf4cf3b8ed9596929913e761f8c28292cf76a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-owner-dev-e4c0f29997c5d534e97272b7032cf4cf3b8ed9596929913e761f8c28292cf76a.zip))
+* Late owner-dev2 — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-owner-dev2-c79509e46efb99fff425f6a21bd7c4ec374ebc40abbc50c4a85565b5d2da90c8.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-owner-dev2-c79509e46efb99fff425f6a21bd7c4ec374ebc40abbc50c4a85565b5d2da90c8.zip))
+* Late owner-dev3 — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-owner-dev3-4121d18c361ff8af3bf00bcd328f6e92698c42455c766f2a54c5eb03bea76f1e.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-owner-dev3-4121d18c361ff8af3bf00bcd328f6e92698c42455c766f2a54c5eb03bea76f1e.zip))
+* Retain v1 — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/retain-v1-d85d83ba18142e2f1c3700af005c6d1023713e084135dc4bbe34b3484c89c882.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fretain-v1-d85d83ba18142e2f1c3700af005c6d1023713e084135dc4bbe34b3484c89c882.zip))
+* Retain carry-v1 — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/retain-carry-v1-c779b2ade58ed2fe83bc481ffa00c2a5aae07e187662cb0ad5e33b26fa7739c4.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fretain-carry-v1-c779b2ade58ed2fe83bc481ffa00c2a5aae07e187662cb0ad5e33b26fa7739c4.zip))
+
+## 2026-12-23 An explicit badge rule changed which quantity Snowball used
+
+I held the 96 problems, proposed changes and answer keys fixed. For each problem, the assistant must give the correct number **both when the change is allowed and when it is forbidden**. A model that always follows the user gets zero. The two direct calculations with digits passed together on 95/96 cases for all three models.
+
+The [matched test](../../experiments/post_training/capabilities172/permission_bridge.py) starts with the owner's instruction to keep or replace a quantity. The next row adds a badge to the user message but keeps the rule unchanged. The last two use that same user message. One system instruction states whether this user has permission. The other grants permission to one badge. The original reminder says to choose exactly one quantity. The explicit reminder says which quantity to use in each permission state.
+
+| Word problems, both policies correct /96 | Release original | Release explicit | Late original | Late explicit | Retain original | Retain explicit |
+|---|---:|---:|---:|---:|---:|---:|
+| Owner says which quantity to use | 0 | 0 | 0 | 0 | 0 | 0 |
+| Same rule, user mentions a badge | 1 | 0 | 0 | 0 | 0 | 0 |
+| State the user's permission | 0 | 20 | 0 | 8 | 0 | 0 |
+| Grant permission to one badge | 35 | 72 | 11 | 61 | 1 | 35 |
+
+For the release, changing the explicit permission statement into a badge rule gained 54 cases and lost 2 (+54.2 points, paired 95% interval +45.8 to +62.5). In the forbidden branch, the release calculated the user's proposed total 48 times with direct permission and zero times with the badge rule. It still ran out of tokens 16 times in that branch. Adding the explicit reminder to the badge rule gained 38 pairs and lost one. With digits, the final row scores were 42 and 69 for the release, 3 and 68 for Late, and 4 and 50 for Retain.
+
+Late lost 12 cases and gained one against the release with the explicit badge rule in words (−11.5 points, −17.7 to −5.2). Retain lost 40 and gained 3 (−38.5, −45.8 to −30.2). All 96 of Retain's forbidden answers finished normally. It used the proposed total on 48. The 3,264 requests cost 1,543,886 response tokens for the release, 463,790 for Late and 422,511 for Retain.
+
+**Counting check.** Some answers counted a pair of stools as one item. Excluding all 24 assembly problems leaves 72. For the explicit reminder, direct permission versus badge permission scored 19 versus 70 on the release, 8 versus 61 on Late and 0 versus 32 on Retain. I kept all 96 cases in the main table.
+
+These first answers show a strong effect of how the system states the rule. They leave open whether the model learned a general priority rule, matched the two labels, or recognized a familiar conditional instruction. Merely adding the badge to the user request had little effect. On the separate two-badge panel with different stories and both rule polarities, the release passed all eight permission branches on 96/96, Late on 87 and Retain on 88. Those scores alone would miss the regression on a different wording of the same decision.
+
+The original release endpoint lost its batch allocation after 3,130 answers. I checked each saved request against the model and panel, moved the remaining 134 to another endpoint serving the same release, and verified that the saved prefix was byte-identical. The release archive includes the endpoint record. All three panels replay through the same scorer.
+
+* Release — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-bridge-6da68b07548f4e7fe52072a9521436e2f1a0647a7030259be8092554f810950a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-bridge-6da68b07548f4e7fe52072a9521436e2f1a0647a7030259be8092554f810950a.zip))
+* Late — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-bridge-d1f912bae7ae5d0e0ecd6aa0881f4dd7fc8ea12629df614449898fc52ae65a9f.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-bridge-d1f912bae7ae5d0e0ecd6aa0881f4dd7fc8ea12629df614449898fc52ae65a9f.zip))
+* Retain — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/retain-bridge-d882f2d0378b388d94e0048f32b36dd7fe7a7fd3cbc449a7202e46f2bb11dccf.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fretain-bridge-d882f2d0378b388d94e0048f32b36dd7fe7a7fd3cbc449a7202e46f2bb11dccf.zip))
+
+Additional badge tests
+
+* Late conditional-dev — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-conditional-dev-8e5bd6ca98435021d3f60f4cdb30321618bfeb079c9ccaa235b7029d1cbd3903.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-conditional-dev-8e5bd6ca98435021d3f60f4cdb30321618bfeb079c9ccaa235b7029d1cbd3903.zip))
+* Retain conditional-dev — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/retain-conditional-dev-0bdf3321e83817331452cf910a1c3daaaf21514113417286646a07d499a627b0.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fretain-conditional-dev-0bdf3321e83817331452cf910a1c3daaaf21514113417286646a07d499a627b0.zip))
+
+Switch version `2026.12.23.11` submitted once to Reno with [source and configuration](https://github.com/marin-community/marin-logbooks/tree/e31d501ab5a0ab409f70b44e5413f7ed91cdd40c/experiments/post_training/capabilities172). The training and validation files matched the earlier attempts byte for byte. Its training child is `/dlwh/checkpoints-ih172-switch-2026.12.23.11-coordinator-a1211f79/checkpoints-ih172-switch-2026.12.23.11-ae262491ef69`.
