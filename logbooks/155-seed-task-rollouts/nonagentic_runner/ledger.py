@@ -193,14 +193,14 @@ def main() -> None:
     SUMMARY.write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report["totals"], indent=1))
     header = (f"{'teacher':38} {'slots':>5} {'shards':>7} {'done':>6} {'part':>5} {'fail':>5} {'rows':>7} "
-              f"{'tok/s':>9} {'days left':>9} {'planned':>8}")
+              f"{'n':>3} {'tok/s':>9} {'days left':>9} {'planned':>8}")
     print(header)
     for teacher, entry in report["teachers"].items():
         print(
             f"{teacher:38} {entry['slots']:5d} {entry['shards']:7d} {entry['shards_complete']:6d} "
             f"{entry['shards_partial']:5d} {entry['shards_failed']:5d} {entry['rows_written']:7d} "
-            f"{entry['completion_tokens_per_second'] or 0:9.1f} {entry['remaining_days_at_rate'] or 0:9.1f} "
-            f"{entry['planned_days']:8.1f}"
+            f"{entry['measured_shards']:3d} {entry['completion_tokens_per_second'] or 0:9.1f} "
+            f"{entry['remaining_days_at_rate'] or 0:9.1f} {entry['planned_days']:8.1f}"
         )
 
 
