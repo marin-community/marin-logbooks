@@ -13,6 +13,8 @@ status: active
 ---
 # What can Snowball solve before extra instructions get in the way?
 
+See the [comparison of 16 training runs](#which-gains-survive-when-both-checkpoints-finish) for first-answer scores, token costs and paired intervals. [Customer feedback](https://github.com/marin-community/marin-logbooks/issues/170) tracks changes that span several messages.
+
 ## Decision
 
 Should the next training run target solving the underlying problems or carrying out instructions around problems Snowball can already solve? The [edit study](https://github.com/marin-community/marin-logbooks/issues/163) showed that copying a field can be easy. Computing its new value may be harder. [Customer feedback](https://github.com/marin-community/marin-logbooks/issues/170) and [multi-turn repair](https://github.com/marin-community/marin-logbooks/issues/158) depend on both.
@@ -2164,3 +2166,72 @@ Use [four different settings](../../experiments/post_training/capabilities172/se
 * Check all 3,200 consumed groups against the materialized order. The two arms have the same targets, drafts and operations. Restated adds text and repeats information, so a difference could come from either. A nearest-neighbor benefit on similar arithmetic alone would be insufficient evidence of general transfer. Retest any promising result with fresh cases and a second seed.
 
 [Offline replay](../../experiments/post_training/capabilities172/test_sequence_practice.py) solved the rendered histories, checked both supplied drafts and compared the two materialized files and validation panels. The pinned Snowball tokenizer preserved all five messages. The longest new prompts used 171 and 194 tokens. Each file fits the 1,024-token prompt cap. The first 3,200 prompts total 653,543 and 662,143 tokens before replication. The local capability suite passed 221 tests with an unrecognized pytest asyncio configuration warning.
+
+## Which gains survive when both checkpoints finish?
+
+**Format improved the response to reviewer overrides. Its IFEval gain came from finishing more answers.** The two measures would lead to very different conclusions about what training taught the model. I would keep the release as a baseline for customer conversations and treat Format as an intervention to test on new problems.
+
+### Sixteen training runs against the release
+
+Each number is the mean count correct over two greedy passes on the same source problems. A half means the two passes disagreed on the total. Long tasks require all three presentations. Reviewer and edit scores require all six branches. Python requires a usable answer to the file request, including its formatting. GSM8K requires only the requested number. Response tokens include reasoning and sum **both** passes of 3,346 requests, including the original GSM8K wording.
+
+| Model | GSM8K /256 | IFEval strict /538 | Long /192 | Reviewer /160 | Edits /120 | Python /40 | Response tokens, millions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 244 | 416 | 101 | 32 | 120 | 36.5 | 5.739 |
+| Mixed | 241 | 455.5 | 172.5 | 114.5 | 116.5 | 2 | 2.081 |
+| Mixed 2 | 240.5 | 446 | 152.5 | 107 | 112 | 33.5 | 2.515 |
+| Direct | 240.5 | 461 | 164 | 23 | 117 | 3 | 2.262 |
+| Direct 2 | 239.5 | 457.5 | 157.5 | 27 | 115.5 | 9.5 | 2.358 |
+| Allow | 242 | 464 | 161 | 97.5 | 117.5 | 3 | 2.188 |
+| Format | 240.5 | 459 | 164.5 | 131.5 | 118 | 23 | 2.339 |
+| Cross | 241 | 460 | 165.5 | 122.5 | 118.5 | 22 | 2.000 |
+| Choice | 240.5 | 451 | 162.5 | 36 | 116 | 10 | 2.024 |
+| Operands | 242.5 | 452.5 | 166 | 77.5 | 120 | 0 | 2.184 |
+| Crew | 242 | 458.5 | 129.5 | 21.5 | 119.5 | 35 | 2.685 |
+| Pool | 240.5 | 448 | 135 | 32.5 | 119.5 | 28.5 | 2.437 |
+| Room | 243 | 428 | 99.5 | 32 | 120 | 31 | 5.028 |
+| Early | 238.5 | 459.5 | 138 | 23 | 117.5 | 0.5 | 2.181 |
+| Spread | 243 | 460 | 134 | 40.5 | 120 | 0 | 2.607 |
+| Late | 241.5 | 456 | 143 | 24 | 115 | 13.5 | 2.345 |
+| Retain | 244 | 458.5 | 146.5 | 17.5 | 116.5 | 3.5 | 2.322 |
+
+[See the paired comparisons in Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foverview01-234d3567606d3a05d08610734ce2ecd55fcd8a74669786d6cb656273e7e72a22.png). The plotted estimates use the full panel and the subset where both models finished every branch in both passes. The axes use different scales.
+
+### Where the gains came from
+
+* **IFEval.** All 16 trained checkpoints beat the release on the full panel. All 16 lost ground on the consistently finished subset, which ranged from 382 to 398 prompts. Format went from 416 to 459 on the full 538 (+8.0 percentage points, paired 95% interval +5.4 to +10.7). It lost 9.5 passes on the 398 consistently finished prompts (−2.4 points, −4.5 to −0.3). Training changes which prompts finish. This comparison describes the outcome under a fixed budget and cannot identify an effect on instruction following in isolation.
+* **Reviewer edits.** Format gained 99.5 passes out of 160 (+62.2 points, +55.9 to +68.8). It gained 92 on the 147 consistently finished problems (+62.6 points, +56.1 to +69.4). On the first pass, the release gave a wrong, completed answer for the override branch on 102 of the 104 problems Format recovered. Fixing one kind of conflict can create another. On an authorized change from 312 to 348 grams per four portions, the release gave 522 for six portions. Mixed 2 used the original amount and gave 468 in both passes.
+* **Long tasks.** Format gained 63.5 triples on the full 192 and 56.5 on the 165 consistently finished triples. The effects vary by task. On the 40 Python files Format lost 13.5 deliveries overall (−33.8 points, −50.0 to −17.5). On GSM8K its estimated change was −1.4 points (−3.5 to +0.6). The program and word-problem scores give little reason to promote Format as a general upgrade.
+
+The [analysis](../../experiments/post_training/capabilities172/completion.py) also splits the full difference exactly. For each question cross both release answers with both candidate answers. Average the four differences in correctness, assigning each to either two completed answers or a change in completion. Two incomplete answers contribute zero. Format's IFEval gain of 43 splits into −12.5 and +55.5. Its reviewer gain of 99.5 splits into +95.25 and +4.25. This retains cases where a model finished only one pass. It uses a different denominator from conditioning on consistent completion.
+
+Intervals use 2,000 paired bootstrap draws of the source problems within strata. Both passes and all branches of a problem stay together. These are exploratory comparisons on a reused panel. Intervals omit training-seed variation and selection across models. Mixed versus Mixed 2 alone spans 2 to 33.5 successful Python deliveries, with changes to both the practice data and trainer seed. A second seed for Format is in the queue.
+
+### Reproduction and evidence
+
+All 113,764 replies matched their saved archive manifests. All 16 training receipts matched the objects in storage and all 112 panel comparisons reproduced their earlier counts, movements and intervals. Run `uv run --no-sync --with langdetect==1.0.9 python -m experiments.post_training.capabilities172.completion` with the pinned `--gsm` and `--ifeval` inputs. For each entry in `overview01-inputs.json` in order, pass `--run ENDPOINT RECEIPT FIRST SECOND` using local paths after unpacking the archives and downloading the receipts. Use `release` for the first receipt. The bundle includes the input hashes, chart source and results. The four focused tests passed with the existing pytest configuration warning.
+
+- Chart. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/overview01-234d3567606d3a05d08610734ce2ecd55fcd8a74669786d6cb656273e7e72a22.png` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foverview01-234d3567606d3a05d08610734ce2ecd55fcd8a74669786d6cb656273e7e72a22.png))
+- Analysis bundle. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/overview01-d44a73efbb420ae150545508039376b66349ccc902f918e4d36df2c7aa6ad206.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foverview01-d44a73efbb420ae150545508039376b66349ccc902f918e4d36df2c7aa6ad206.zip))
+
+
+### 2026-12-23 What held up Switch at step zero?
+
+The Switch training job on Reno and Retain in the east evaluated 864 prompts on the original weights. Both used eight inference GPUs and 32 policy GPUs. The run records for both are in the east.
+
+| At step zero | Retain in east | Switch in Reno |
+| --- | ---: | ---: |
+| First sample with 864 vLLM requests complete, seconds | 21 | 21 |
+| Generated tokens | 608,413 | 604,562 |
+| Time to complete the evaluation, seconds | 136 | 1,245 |
+| Logged conditional write failures at the run-records HEAD | 182 | 1,393 |
+| Median elapsed seconds at first failed attempt | 0.1 | 0.7 |
+| First update, seconds | 88 | 308 |
+| First update training work, seconds | 42 | 39 |
+
+The eight engine counters stayed at 864. From second 21 to the end of the Reno evaluation, all 808 available GPU utilization samples across the five assigned nodes read zero. The trainer spent 87% of its first update waiting for the rollout buffer. The [worker](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/task_worker.py) awaits a [durable archive write](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/archive.py) before releasing a group. An evaluation group contains a single answer. Independent writers can race on a [shared pointer](../../lib/finestore/src/finestore/commit.py) and retry. This is consistent with much slower cross-region recording. It does not isolate the network contribution from store load or compaction. Keep subsequent jobs in the same region as the output location.
+
+To reproduce, use the child job IDs below with the `marin-cw` Finelog deployment. Take the first 0/864 and 864/864 events in `log` as bounds, matching exact counts because 860/864 also rounded to 100%. Group `telemetry_v1.marinskyrl` by engine identity and sum the latest `e2e_request_latency_seconds_count` and `generation_tokens_total` per engine at one-second intervals. Discard samples older than eleven seconds. Match attempt-zero node names from `iris.controller_db__task_attempts` to `telemetry_v1.node_agent` for `gpu_utilization_percent`. The first updates come from the trainer's cycle and training timings. Count logged retries as events, since multiple attempts can refer to one group.
+
+- Switch, 22:41:17–23:02:02 UTC. `/dlwh/checkpoints-ih172-switch-2026.12.23.11-coordinator-a1211f79/checkpoints-ih172-switch-2026.12.23.11-ae262491ef69`
+- Retain, 21:22:05–21:24:22 UTC. `/dlwh/checkpoints-ih172-retain-2026.12.23.7-coordinator-e07a3d61/checkpoints-ih172-retain-2026.12.23.7-a621df29392e`
