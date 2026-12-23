@@ -72,6 +72,7 @@ MODE_PROBE = "probe"
 MODE_BUILD = "build"
 MODE_APPLY = "apply"
 MODE_VERIFY = "verify"
+MODE_PATHS = "paths"
 
 SOURCE_SQLITE = "birdsql/six-gym-sqlite"
 SOURCE_PG = "birdsql/six-gym-pg-1.5"
@@ -1800,6 +1801,81 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
     return {"sha256": _file_sha256(local)}
 
 
+def inline_map(value: str) -> dict[str, str] | None:
+    """The staged files of a row, or None when the row keeps an external reference."""
+    text = (value or "").strip()
+    if not text.startswith("{"):
+        return None
+    parsed = json.loads(text)
+    if not isinstance(parsed, dict):
+        return None
+    if "__hf_seed_files__" in parsed or not all(isinstance(item, str) for item in parsed.values()):
+        return None
+    return parsed
+
+
+def required_sources(rules: list[tuple[str, str]], keys: list[str]) -> tuple[list[str], list[str]]:
+    """Which COPY sources are missing from a staged map as-is, and after stripping one leading directory."""
+    def satisfied(source: str, staged: list[str]) -> bool:
+        if source in {".", "./"}:
+            return True
+        cleaned = source.lstrip("./")
+        if cleaned.endswith("/"):
+            prefix = cleaned.rstrip("/")
+            return any(key == prefix or key.startswith(prefix + "/") for key in staged)
+        return any(key == cleaned for key in staged)
+
+    missing = [source for source, _ in rules if not satisfied(source, keys)]
+    leading = collections.Counter(key.split("/", 1)[0] for key in keys if "/" in key)
+    stripped = [key.split("/", 1)[1] for key in keys if "/" in key and leading[key.split("/", 1)[0]] == len(keys)]
+    missing_after = [source for source in missing if not satisfied(source, stripped)]
+    return missing, missing_after
+
+
+def analyze_paths(fs: Any, workdir: Path) -> dict[str, Any]:
+    """Find agentic rows whose staged files do not sit where their own Dockerfile copies from."""
+    pool = read_parquet(fs, POOL)
+    columns = {name: pool.column(name).to_pylist() for name in ("SOURCE", "POOL_TASK_KEY", "ENVIRONMENT", "ENVIRONMENT_FILES")}
+    report: dict[str, Any] = {"rows": 0, "by_source": {}, "examples": {}, "fixable_by_strip": {},
+                              "unfixable": {}, "leading_component": {}}
+    for source, key, environment, files_value in zip(
+        columns["SOURCE"], columns["POOL_TASK_KEY"], columns["ENVIRONMENT"], columns["ENVIRONMENT_FILES"], strict=True
+    ):
+        staged = inline_map(files_value)
+        if staged is None:
+            continue
+        document = declared_environment(environment)
+        dockerfile = str(document.get("dockerfile") or "") if document.get("type") != "image" else ""
+        if not dockerfile:
+            continue
+        report["rows"] += 1
+        rules = copy_rules(dockerfile)
+        keys = sorted(staged)
+        missing, missing_after = required_sources(rules, keys)
+        if not missing:
+            continue
+        report["by_source"][source] = report["by_source"].get(source, 0) + 1
+        report["examples"].setdefault(source, [])
+        if len(report["examples"][source]) < 3:
+            report["examples"][source].append(
+                {
+                    "pool_task_key": key,
+                    "missing": missing[:6],
+                    "missing_after_strip": missing_after[:6],
+                    "keys": keys[:10],
+                    "copy_sources": [item for item, _ in rules][:6],
+                }
+            )
+        if not missing_after:
+            report["fixable_by_strip"][source] = report["fixable_by_strip"].get(source, 0) + 1
+        else:
+            report["unfixable"][source] = report["unfixable"].get(source, 0) + 1
+            if len(report["examples"][source]) < 3:
+                report["examples"][source][-1]["still_missing"] = missing_after[:6]
+    put_json(fs, report, f"{PREFIX}/env_repair/staged_paths.json", workdir)
+    return report
+
+
 def apply(fs: Any, workdir: Path, revision: str, digests_path: str) -> dict[str, Any]:
     """Publish the repaired pool revision and point the shard artifacts at it."""
     digests = json.loads(read_text(fs, digests_path))
@@ -2200,7 +2276,9 @@ def build_shared_image(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--mode", choices=(MODE_INSPECT, MODE_MEASURE, MODE_PROBE, MODE_BUILD, MODE_APPLY, MODE_VERIFY), required=True
+        "--mode",
+        choices=(MODE_INSPECT, MODE_MEASURE, MODE_PROBE, MODE_BUILD, MODE_PATHS, MODE_APPLY, MODE_VERIFY),
+        required=True,
     )
     parser.add_argument("--revision", default="")
     parser.add_argument("--only", default="", help="comma-separated source names for a pilot run")
@@ -2223,6 +2301,9 @@ def main() -> None:
             return
         if args.mode == MODE_PROBE:
             probe(fs, workdir, args.only)
+            return
+        if args.mode == MODE_PATHS:
+            log.info("PATHS_DONE %s", json.dumps(analyze_paths(fs, workdir), sort_keys=True)[:4000])
             return
         if args.mode == MODE_BUILD:
             build(fs, workdir, args.only, args.limit, args.concurrency, args.digests)
