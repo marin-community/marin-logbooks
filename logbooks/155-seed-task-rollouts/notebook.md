@@ -356,3 +356,27 @@ status: active
 - **Evidence.** Marin `benfeuer/nonagentic-runner` commit `695ec85cd1e` (tree `df2e5b7d089a`), run code
   in `logbooks/155-seed-task-rollouts/nonagentic_runner/`, lane ledger at
   `experiments/active/seed-rollouts/nonagentic-runner/ledger.parquet`, roots in `roots.json`.
+
+## 2026-12-22 23:45 EST — non-agentic runner handed over (lane 6)
+
+- **Change since dispatch.** #13782 grew two fixes the lane needed: `ModelIdentity.trust_remote_code`
+  (`4469e0231fa`) and a shard row merge keyed on `pool_task_key` (`a5fb5dcac3e`). The lane dropped its
+  own `execute_shard` mirror and declares the tokenizer setting on Kimi's model identity in the run
+  config, then resubmitted the 33 slots on `f8c2a37de16` (tree `7a104e6b93c`). The merge-key fix
+  matters for data: the pool repeats `task_id` across rows, so the old merge kept one of two tasks
+  sharing an id and left the other pending forever. Only Kimi's config identity changed, so the other
+  seven teachers resumed their archives.
+- **Validation.** Sampler across all eight teachers (one real production shard each, 3-19 tasks, west
+  endpoints): every row written, zero failures, including Kimi (3/3, 14,352 completion tokens). First
+  real-work rate: DeepSeek rno2a's 1,250-task VeriSciQA shard in 274 s for 144,798 completion tokens
+  (528 tok/s on one node). At handover: 18 shards complete across 12 sources, 5,383 rows, zero failed
+  shards, every completed parquet's row count equal to its `n_tasks`.
+- **Findings handed to the coordinator.** (1) Inkling runs at `max_tokens = 16,384` and 30 of its 126
+  finished rows stop exactly at the cap, so a quarter of its data is a truncated answer; three options
+  proposed, the calibration setting held pending the ruling. (2) The archive layout costs about six
+  small objects per finished rollout (3.7 GB in 114,319 objects for 5,381 rows), a program-level
+  storage and listing cost.
+- **Durable operation.** 30-minute supervisor (ledger refresh, requeue of a slot whose root is
+  terminal with shards that have no complete record) and a 3-hourly per-teacher throughput report, both
+  armed as automations; the supervisor's first run was clean. Lane `DONE` written with the ledger,
+  roots and status beside it.
