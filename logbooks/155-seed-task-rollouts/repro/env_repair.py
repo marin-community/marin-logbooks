@@ -1646,7 +1646,7 @@ def collect_webuniverse(
 def webuniverse_jobs(infos: list[dict[str, Any]], variant_images: dict[str, str]) -> list[ImageJob]:
     jobs: list[ImageJob] = []
     for info in infos:
-        if info["mode"] != "image":
+        if info["mode"] != "image" or info["variant"] not in variant_images:
             continue
         files = [
             (
@@ -2839,9 +2839,10 @@ def build_variant_bases(
     context: dict[str, Path],
     after: str,
     stage_fs: Any | None = None,
-) -> dict[str, str]:
+) -> tuple[dict[str, str], dict[str, str]]:
     """One base image per distinct set of shared build steps, so per-task images add only their files."""
     images: dict[str, str] = {}
+    failures: dict[str, str] = {}
     for sha, instructions in sorted(variants.items()):
         tag = f"{prefix}-base-{sha[:10]}"
         if stage_fs is not None:
@@ -2870,10 +2871,14 @@ def build_variant_bases(
             if after:
                 chroot_exec(rootfs, after, {"PATH": DEFAULT_PATH, "DEBIAN_FRONTEND": "noninteractive", "HOME": "/root"})
 
-        digest = mutate_image(tag, from_reference(instructions), authfile, mutate, [], stage_fs=stage_fs)
-        images[sha] = digest if digest.startswith(IMAGE_REPO) else f"{IMAGE_REPO}@{digest}"
-        log.info("built variant base %s -> %s", tag, images[sha])
-    return images
+        try:
+            digest = mutate_image(tag, from_reference(instructions), authfile, mutate, [], stage_fs=stage_fs)
+            images[sha] = digest if digest.startswith(IMAGE_REPO) else f"{IMAGE_REPO}@{digest}"
+            log.info("built variant base %s -> %s", tag, images[sha])
+        except Exception as error:
+            failures[sha] = str(error)[:600]
+            log.error("variant base %s failed: %s", tag, error)
+    return images, failures
 
 
 def build(
@@ -2981,15 +2986,24 @@ def build(
                     }
                 )
             results["bases"].update({f"programgym:{sha}": digest for sha, digest in variant_images.items()})
+            for task in tasks:
+                if task["variant"] not in variant_images:
+                    results["unfixable"].setdefault(SOURCE_PROGRAMGYM, []).append(
+                        {
+                            "pool_task_key": task["pool_task_key"],
+                            "reason": f"toolchain base failed: {variant_failures.get(task['variant'], '')[:400]}",
+                        }
+                    )
             source_plans.append(plan_programgym(tasks, variant_images))
 
     if SOURCE_WEBUNIVERSE in wanted:
         infos, variants, unfixable = collect_webuniverse(rows_by_source[SOURCE_WEBUNIVERSE])
-        variant_images = (
-            {sha: "sha256:dry-" + sha for sha in variants}
-            if DRY_RUN
-            else build_variant_bases(variants, "webuniverse", authfile, {}, "", stage_fs=stage_fs)
-        )
+        if DRY_RUN:
+            variant_images, variant_failures = {sha: "sha256:dry-" + sha for sha in variants}, {}
+        else:
+            variant_images, variant_failures = build_variant_bases(
+                variants, "webuniverse", authfile, {}, "", stage_fs=stage_fs
+            )
         base_meta.update(
             {
                 reference: {"kind": "staged", "tag": f"webuniverse-base-{sha[:10]}"}
@@ -2997,6 +3011,14 @@ def build(
             }
         )
         results["bases"].update({f"webuniverse:{sha}": digest for sha, digest in variant_images.items()})
+        for info in infos:
+            if info["mode"] == "image" and info["variant"] not in variant_images:
+                unfixable.append(
+                    {
+                        "pool_task_key": info["pool_task_key"],
+                        "reason": f"toolchain base failed: {variant_failures.get(info['variant'], '')[:400]}",
+                    }
+                )
         webuniverse = SourcePlan(source=SOURCE_WEBUNIVERSE, unfixable=unfixable)
         webuniverse.jobs = webuniverse_jobs(infos, variant_images)
         source_plans.append(webuniverse)
@@ -3006,6 +3028,15 @@ def build(
         }
 
     execute_jobs(source_plans, authfile, concurrency, results, stage_fs=stage_fs, base_meta=base_meta)
+    for entries in results["unfixable"].values():
+        seen = set()
+        unique = []
+        for entry in entries:
+            if entry["pool_task_key"] in seen:
+                continue
+            seen.add(entry["pool_task_key"])
+            unique.append(entry)
+        entries[:] = unique
     for source_plan in source_plans:
         results["unfixable"].setdefault(source_plan.source, []).extend(source_plan.unfixable)
         results["sources"].setdefault(source_plan.source, {"images": {}}).setdefault("notes", source_plan.notes)
