@@ -1,7 +1,7 @@
 # Can Snowball give accurate customer feedback without disclosing private details?
 
 - Task issue — [#170](https://github.com/marin-community/marin-logbooks/issues/170)
-- Status — The release handled four revisions on 70/72 bookings after two correct drafts. Late managed 51 and Retain 57. Some totals used an old rate or dropped a multiplier.
+- Status — On 72 booking revisions, the release answered every quoted request correctly. Five trained models missed 95 totals between them. All misses followed an earlier price change.
 - Research branch — [codex/170-user-feedback](https://github.com/marin-community/marin-logbooks/tree/codex/170-user-feedback)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/e4dbecf5fffa5fad9c31d23076d6bc815bf3efa2/logbooks/170-user-feedback/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/8357a7912d553b4abf15a2a44cc53e1336946e9d/logbooks/170-user-feedback/notebook.md)
 - Marin contributions — None yet

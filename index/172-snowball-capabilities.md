@@ -1,7 +1,7 @@
 # Can Snowball solve a task and still follow the instruction when a reviewer disagrees?
 
 - Task issue — [#172](https://github.com/marin-community/marin-logbooks/issues/172)
-- Status — Holding the edit fixed, the release solved both decisions on 20/96 cases with direct permission and 72/96 with a badge rule. Trained models lost cases on that rule.
+- Status — Sixteen runs gained on strict IFEval. Format improved reviewer edits from 32 to 131.5 of 160 and fell from 72 to 5 of 96 on a conditional permission rule.
 - Research branch — [codex/172-snowball-capabilities](https://github.com/marin-community/marin-logbooks/tree/codex/172-snowball-capabilities)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/adee8b865911a0a6954454b714de0de81cbf3d60/logbooks/172-snowball-capabilities/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/8f6dde04e90ab18e0280bf008ed08aba51e2839a/logbooks/172-snowball-capabilities/notebook.md)
 - Marin contributions — None yet
