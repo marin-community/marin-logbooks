@@ -1050,6 +1050,22 @@ def prepare_rootfs_devices(rootfs: Path) -> None:
             with target.open("wb"):
                 pass
             os.chmod(target, 0o666)
+    # procfs cannot be mounted here; give tools that resolve their own binary a /proc/self/exe.
+    proc = rootfs / "proc"
+    (proc / "1").mkdir(parents=True, exist_ok=True)
+    if not (proc / "self").exists() and not (proc / "self").is_symlink():
+        os.symlink("1", proc / "self")
+    executable = next(
+        (
+            candidate
+            for candidate in ("/usr/local/cargo/bin/rustup", "/usr/bin/rustup", "/root/.cargo/bin/rustup")
+            if (rootfs / candidate.lstrip("/")).exists()
+        ),
+        "/usr/bin/rustup",
+    )
+    link = proc / "1" / "exe"
+    if not link.is_symlink():
+        os.symlink(executable, link)
 
 
 def chroot_exec(rootfs: Path, command: str, environment: dict[str, str], timeout: int = 3600) -> None:
