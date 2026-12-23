@@ -16,7 +16,7 @@ STEPS = (512, 1536, 3072, 5120)
 
 
 # From the training logs. Steps refer to successive attempts of a single seed.
-NONFINITE = {("shift128", 10): [321], ("shift128", 11): [231, 2692]}
+NONFINITE = {("shift128", 10): [321], ("shift128", 11): [231, 2692], ("shift128", 14): [2856]}
 TERMINAL_FAILURES = {("shift128", 11)}
 
 

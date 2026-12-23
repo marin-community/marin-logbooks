@@ -1226,3 +1226,15 @@ To reproduce, save the four JSON summaries per run as `<run>-<step>.json` in one
 The six fresh width pairs on seeds 5–10 used GB200s. After several hours without spare GB200 hosts, the plan for seeds 11–20 is to use H100s for both the uniform two-stack control and the redistributed width. These seeds use the same mdh naming convention as the other H100 arms. Both backends ran these widths in the exploratory study. Report the pooled within-seed contrast and both hardware strata separately. Hardware and seed range vary together. The primary study is complete and unchanged.
 
 Record nonfinite attempts separately even when an automatic retry succeeds. Keep the successful attempt for the planned endpoint analysis and show a sensitivity estimate excluding those retries. If both attempts fail, leave the endpoint missing and count the failure. Retain that seed for unrelated comparisons. Do not replace failed seeds. The first two observed nonfinite losses in expert-count redistribution occurred on seed 10 at update 321 and seed 11 at update 231. Seed 11 failed again at update 2,692.
+
+### 2026-12-23 UTC · The short screen reverses the ranking
+
+The step-512 comparison favors temporary local attention, while the planned endpoint favors uniform residual warmup. Both use the same 28 fresh training seeds and fixed evaluation data. The reference is the intact control at the same step. All evaluations use the standard attention windows and fully open gates. Early probes are exploratory. Use the short screen to detect a weak routed path and the full proxy to rank training recipes.
+
+| Δ nats/token | Step 512 | Step 1,536 | Step 3,072 | Step 5,120 |
+| --- | ---: | ---: | ---: | ---: |
+| Uniform ramp | +0.03404 | −0.00029 | −0.00190 | −0.00539 |
+| Local 0–2 | −0.06214 | +0.00139 | −0.00445 | −0.00218 |
+| Staggered sigmoid | +0.13484 | +0.02579 | +0.01065 | +0.00946 |
+
+Use `pairs(folder, arm, "resbase", step, partial=False)` in [replication.py](replication.py) to reproduce each row. The secondary study remains incomplete. Expert-count redistribution also produced a nonfinite loss on the first attempt of seed 14 at update 2,856. Failures appeared in both Reno and East. See the fresh-seed panel in either report for attempt outcomes and sensitivity to including successful retries.
