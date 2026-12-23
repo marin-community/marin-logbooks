@@ -2418,3 +2418,22 @@ Original histories and targets are byte matched across models. Donors are assign
 Use `exchange_gap` for the 65K prefix comparison with two `--panel` entries, one per domain. Include a sensitivity using only complete pairs where at most 4,096 additional UTF-8 bytes match at the suffix of the true and exchanged prompt for both members in both tokenizations. Accidental shared bytes also count. Use identical blocks for both models in all 4,000 resamples. Contrast Mochiko minus Qwen. Inspect each domain before the equally weighted mean. The original and exchanged corpus checks passed on synthetic cases.
 
 The spread vs recent-only gradient step at .001 changed corrected full BPB by −.000007 [−.000078, .000058]. At .004 it changed full by −.000161 [−.000447, .000100]. Stop this intervention.
+
+### 2026-12-23 21:23 UTC - Most of the Qwen gap concerns useful evidence
+
+**The prefix exchange.** On the same 238 continuations Qwen2B gains .019371 BPB more than unmodified d2048 standard 512. Greater benefit from an intact prefix accounts for .017397 [.013692, .021390] of that difference, about 90%. Lower cost under a distractor accounts for .001974 [.000449, .003276]. On both domains Qwen benefits more when the true prefix replaces the unrelated prefix. Both Qwen losses are also higher on the original short and long inputs. The result compares reduction in uncertainty on these models. It does not imply Qwen has lower loss.
+
+Use [exchange_gap at a2ca26b8](https://github.com/marin-community/marin-logbooks/commit/a2ca26b82d239870345ebc9d253dcb437a680135) with `--panel` twice. Pair each of crossbooks65 and project65 with the original `cond` token file for Mochiko and `q2b-tok` for Qwen, plus the respective `sp4` scores. Values below are uncorrected and weight book and code equally. The shorter-bridge sensitivity retains 54 books and 88 projects.
+
+| Check | Mochiko B | Qwen B | Mochiko D | Qwen D | Gap in G4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard 512 | .042278 | .059674 | .005182 | .003208 | .019371 |
+| Standard 512, shorter bridge | .043531 | .059119 | .006514 | .003126 | .018977 |
+| Staged 16× early ramp 2,048 | .042843 | .059674 | .004780 | .003208 | .018404 |
+| Staged 16× early ramp 2,048, shorter bridge | .044109 | .059119 | .006067 | .003126 | .017952 |
+
+The estimated fraction due to benefit falls to 82% on the sensitivity for standard 512. The result motivates synthetic document-specific word associations. Compare against the same training loss allocation on the original words.
+
+**Learning rate.** At 128 the d768 4× global attention rate changes full −.000547 [−.001189, .000080], 4K +.000302, 8K +.000089, 16K +.000108 and 32K −.000239. ΔG4 +.000849 [.000209, .001442] vs +.000844 predicted by extending the 1×→2× slope, ΔG16 +.000655. Holding the 2× full change was closer than extrapolating. Verify 4× on the 72 and the separate actions, carry the same change to d1024 at 128 and to d768 at 256 as a comparison with no effect. At d768 the 2× gain increase fell to .000113 [−.000356, .000553] at 256. At d1024 64 the 2× gain increase .000931 includes .000496 higher 4K loss.
+
+**Can a forecast save training?** Replay a 128-update decision on matched 4× and 16× trajectories with `budget_decision --root SCORES --corpus PANEL --design pair replay`. Use the nearest smaller width through 512 and the target's own 8, 32, 64 and 128 updates. Pick the first of 128, 256, 512 predicted to be within .0005 BPB of 512 on 4K loss, full loss and G4 simultaneously. Charge only regressions. Compare blend and transferred increment with holding, fixed 256, fixed 512 and a retrospective oracle. D768 lacks a complete smaller donor. Repeat with .001 and .002 as sensitivity. Also run the growing arm separately. A saved fraction counts 65K updates on the target model, including calibration. Donor cost is separate. The same check using `choose d2048` should work with every target file after 128 unavailable. Nine budget, risk and interval tests passed locally.

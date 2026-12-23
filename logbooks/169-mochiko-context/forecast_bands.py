@@ -86,7 +86,8 @@ def _widths(design: str) -> list[str]:
     return [s for s in sorted(ACTIVE, key=ACTIVE.__getitem__) if all((s, arm) in PILOTS for arm in DESIGNS[design])]
 
 
-def _curves(root: Path, corpus: Path, limits: dict[str, int], arms: tuple[str, ...]) -> dict[str, Curve]:
+def paired_curves(root: Path, corpus: Path, limits: dict[str, int], arms: tuple[str, ...]) -> dict[str, Curve]:
+    """Load observed and jointly resampled 65K trajectories, with shape [draw, arm, metric]."""
     # The all-width scorecard scans every trajectory. Open only these prefixes
     # so a sealed recipient or larger rung can coexist with its calibration data.
     files = {}
@@ -105,13 +106,19 @@ def _curves(root: Path, corpus: Path, limits: dict[str, int], arms: tuple[str, .
                 raise ValueError(f"Unexpected inference settings for {size} {arm}")
             files.update({(size, arm, t): path for t, path in zip(steps, paths, strict=True)})
     samples = matched_draws(list(files.values()), corpus, ("book", "code"))
-    # Use observed values only. Document draws cannot add training trajectories.
-    pooled = (samples["book"][0] + samples["code"][0]) / 2
-    values = dict(zip(files, np.column_stack((pooled, pooled[:, 0] - pooled[:, 1])), strict=True))
+    pooled = (samples["book"] + samples["code"]) / 2
+    short, full = pooled[..., 0], pooled[..., 1]
+    values = dict(zip(files, np.stack((short, full, short - full), axis=-1).swapaxes(0, 1), strict=True))
     return {
-        size: {t: np.stack([values[size, arm, t] for arm in arms]) for t in (*EARLY, *TARGETS) if t <= end}
+        size: {t: np.stack([values[size, arm, t] for arm in arms], axis=1) for t in (*EARLY, *TARGETS) if t <= end}
         for size, end in limits.items()
     }
+
+
+def _curves(root: Path, corpus: Path, limits: dict[str, int], arms: tuple[str, ...]) -> dict[str, Curve]:
+    # Document draws cannot provide extra training trajectories for the historical error range.
+    sampled = paired_curves(root, corpus, limits, arms)
+    return {size: {t: rows[0] for t, rows in curve.items()} for size, curve in sampled.items()}
 
 
 def _predict(run: Curve, donor: Curve, origin: int, target: int) -> dict[str, np.ndarray]:
