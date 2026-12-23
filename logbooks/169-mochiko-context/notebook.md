@@ -1070,3 +1070,27 @@ On development the paired intervals for the first three differences are [.000443
 **AgenticBPB public dev.** On all 66 repositories the 16× growing recipe improves both 4K (.181447 → .179983) and 16K (.143387 → .142065) tool argument BPB. Gain changes by −.000142 [−.000274, .000012]. Qwen3.5-2B gives .220108 → .159853 → .132900 at 4K → 16K → 65K, or .060255 and .026953 for the two increments. Its 4K→65K gain .087208 exceeds that of d1024 growing with earlier inference by .011768 [.008413, .014044]. Different starting losses matter throughout.
 
 **Layer depth intervention.** Drop all four global query ramps. Each preserved loss through 16K exactly as intended. At 65K, full loss changes for depth +.08/−.08, uniform +.08/−.08 were respectively +.000771/+.002134/+.002316/+.000806 at d768 and +.000370/+.000714/+.001548/+.001226 at d1024. None met the carry-forward criterion.
+
+### 2026-12-23 12:00 UTC - Lock three more forecasts and decompose the 65K effect
+
+Using only updates 8/32/64 in d2048 65K 4×, inverse root predicts update 128 gain .020835 on books, .045354 on code, **.033094** equally weighted and .423987 on MRCR. The d512 16K shuffle replication using updates 8/32/128 predicts .027694 standard and .029305 growing at 256, difference +.001611. Freeze before scoring endpoints.
+
+**D1024 at 65K, update 1024.** All four corners of the original factorial are now scored. Averaging equally over the two attention recipes or the two exposure settings gives these paired estimates. Interactions are the growing effect at 16× minus that at 4×. These intervals resample documents at fixed weights and training seeds.
+
+| Change | Δ4K | Δ16K | Δ65K | Δgain [95%] |
+| --- | ---: | ---: | ---: | ---: |
+| 4× to 16× | −.000311 | −.000539 | −.001273 | +.000962 [.000338, .001592] |
+| Standard to growing | +.000095 | +.000921 | −.001041 | +.001137 [.000193, .002092] |
+| Interaction | −.000169 | −.000144 | +.000049 | −.000218 [−.000722, .000279] |
+
+Both changes contributed. Using earlier inference on the growing checkpoints reduces the 16K penalty to +.000292 [−.000125, .000723]. With that correction the marginal gains are +.000942 exposure and +.001204 attention, interaction −.000260 [−.000774, .000252]. 16× standard alone improved full loss .001298 [.000407, .002210]. The combined corrected arm improved full .002361 [.001201, .003537] and gain .002145 [.001015, .003272].
+
+The frozen through-128 inverse-root forecasts for 4×, 4× growing, 16× and 16× growing were .03084/.03091/.03113/.03101. Actuals were .03171/.03296/.03278/.03381. Extrapolating gain for 8× more updates missed low in all four cases. Holding 128 missed by more, but for the combined treatment difference holding (+.00090) beat inverse root (+.00017) with observed +.00210. This limits the simple law to short-range budget planning. Continue to test transfer of incremental gains from smaller completed rungs.
+
+### 2026-12-23 12:01 UTC - Fit only the last global queries
+
+A fixed scalar or a linear slope across global layers hurt both small models at 65K. Test whether adapting the direction of the query can help. Freeze the model through the penultimate block. Add a rank-eight residual to the query projection before RMS normalization, multiplied by clip(log4(visible keys / 16,384), 0, 1). Compare to a separately fitted per-head log scale with the same gate. Both start at zero effect and keep shorter predictions fixed by construction. Neither updates model weights. Test the initialization with the actual native scoring code.
+
+Use the next-token loss from same-document predictors beyond 16K in 512 distinct intact 65K rows of Harrier. Sample from a new permutation (seed 170) of the d768 16× stream. Discard rows that hit a 64-token evaluation anchor using the existing overlap screen. This only screens for exact excerpts. It cannot establish novel pretraining data. The same frozen sequence of rows feeds all arms. For this pilot use one row per optimization step (65,536 tokens), 32/128/512 steps, Adam with global gradient clipping at 1, rank-eight rates .0005 and .002 and log-scale rate .01. This is a small add-on compute budget. Comparing with another 8 ordinary updates at 4.19M tokens each roughly matches tokens, with larger backprop cost and different training mix.
+
+Screen on d768 4× growing at 128 with the earlier inference ramp. Use identical recent, 16K and full book/code suffixes, then MRCR and lookup. Require stable shorter losses, at least .0005 BPB lower full loss and a positive lower paired bound before transferring to d1024. If none clears, report the null and stop expanding this arm. If one clears, test the corresponding terminal run on d1024 on the same training stream, then verify correct-history dependence, action loss and fresh documents before recommending it.
