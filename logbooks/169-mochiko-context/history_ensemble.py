@@ -84,13 +84,17 @@ def _losses(path: Path, base: dict[Key, Score]) -> dict[Key, np.ndarray]:
     return losses
 
 
-def compare(path: Path, corpus: Path, caps: tuple[str, ...]) -> list[Result]:
+def compare(
+    path: Path, corpus: Path, caps: tuple[str, ...], sources: tuple[str, ...] = ("book", "code")
+) -> list[Result]:
     """Resample documents jointly across histories and rules, pooling bytes within domains."""
-    sources = ("book", "code")
-    if len(caps) < 2 or caps[0] != "4k" or caps[-1] != "full" or caps != tuple(c for c in CAPS if c in caps):
-        raise ValueError("Supply an ordered subset of caps including 4k and full")
-    base = _select(path, caps, sources)
-    _check_corpus(corpus, base, caps, sources, 0)
+    if len(caps) < 2 or caps[-1] != "full" or caps != tuple(c for c in CAPS if c in caps):
+        raise ValueError("Supply an ordered subset of at least two caps ending in full")
+    # With only 16K/full models the 4K score is an unmodified reference.
+    # It must not contribute probability mass to either prediction.
+    report = tuple(dict.fromkeys(("4k", *caps)))
+    base = _select(path, report, sources)
+    _check_corpus(corpus, base, report, sources, 0)
     tokens = _losses(path, base)
     variants = [base.copy() for _ in RULES]
     for row in base.values():
@@ -105,13 +109,14 @@ def compare(path: Path, corpus: Path, caps: tuple[str, ...]) -> list[Result]:
 
     samples = {}
     for source in sources:
-        for cap in caps[:-1]:
+        for cap in report[:-1]:
             rows = [r for _, r in sorted(base.items()) if r.source == source and r.condition == cap]
             pooled = _draws(rows, [base, *variants], RESAMPLES, SEED)["micro"]
             samples[source, cap] = pooled[:, ::2]
             samples[source, "full"] = pooled[:, 1::2]
-    for cap in caps:
-        samples["book_code", cap] = (samples["book", cap] + samples["code", cap]) / 2
+    if {"book", "code"} <= set(sources):
+        for cap in report:
+            samples["book_code", cap] = (samples["book", cap] + samples["code", cap]) / 2
     results = []
     for (source, cap), values in samples.items():
         short = samples[source, "4k"]
@@ -135,9 +140,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scores", type=Path, required=True)
     parser.add_argument("--corpus", type=Path, required=True)
-    parser.add_argument("--caps", nargs="+", choices=CAPS, default=CAPS)
+    parser.add_argument("--caps", nargs="+", choices=CAPS, default=CAPS, help="Active views, shortest first")
+    parser.add_argument("--sources", nargs="+", choices=("book", "code", "agent"), default=("book", "code"))
     args = parser.parse_args()
-    for result in compare(args.scores, args.corpus, tuple(args.caps)):
+    for result in compare(args.scores, args.corpus, tuple(args.caps), tuple(args.sources)):
         print(json.dumps(asdict(result), allow_nan=False))
 
 

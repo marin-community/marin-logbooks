@@ -96,7 +96,11 @@ def _checkpoint(path: Path) -> Checkpoint:
         raise ValueError(f"Checkpoint does not match scorer size or phase in {path}")
     start = _handoff(size, stage)
     trimmed = re.search(r"-p(\d+)(?:-|$)", variant)
-    if trimmed:
+    if "direct4k" in variant.split("-"):
+        if stage != "ctx65k" or trimmed:
+            raise ValueError("Expected exactly one 4K handoff for the direct 65K arm")
+        start = _handoff(size, "ctx16k")
+    elif trimmed:
         if stage != "ctx65k":
             raise ValueError("Unexpected phase for a custom 16K parent")
         base = _handoff(size, "ctx16k")

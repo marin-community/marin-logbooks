@@ -41,9 +41,11 @@ def panel(tmp_path):
     return corpus
 
 
-def _scores(corpus, run, update, *, bonus=0.0, qk=None, wrong_prompt=False):
+def _scores(corpus, run, update, *, bonus=0.0, qk=None, wrong_prompt=False, handoff=None):
     _, size, phase, weight, *_ = run.split("-")
     start = {("d512", "16k"): 3930, ("d512", "65k"): 5083, ("d768", "65k"): 14769, ("d2048", "65k"): 222836}[size, phase]
+    if handoff is not None:
+        start = handoff
     text = gzip.decompress(corpus.read_bytes()).decode()
     path = corpus.parent / f"{run}-u{update}.jsonl"
     with path.open("w") as f:
@@ -87,6 +89,16 @@ def _gain(rows, series, reference=None, domain="book_code", model="power-0.5"):
         if (row.series, row.reference, row.domain, row.metric, row.model) == (series, reference, domain, "gain", model)
     ]
     return result
+
+
+def test_direct_schedule_uses_the_4k_step_and_rejects_mixed_parents(panel):
+    run = "cg169-d768-65k-x4-768-direct4k-ea09aa31"
+    paths = [_scores(panel, run, t, handoff=11420) for t in UPDATES]
+    result = _gain(fit({"direct": paths}, panel, UPDATES, 384), "direct")
+    assert result.forecast.value == pytest.approx(0.13 - 0.12 / math.sqrt(384))
+    mixed = run.replace("-direct4k", "-direct4k-p256")
+    with pytest.raises(ValueError, match="exactly one 4K handoff"):
+        fit({"direct": [_scores(panel, mixed, t, handoff=11420) for t in UPDATES]}, panel, UPDATES, 384)
 
 
 def test_joint_forecasts_hold_verification_out_and_transfer_only_the_small_rung_effect(panel):

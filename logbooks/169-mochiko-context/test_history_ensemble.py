@@ -7,7 +7,10 @@ import numpy as np
 import pytest
 
 from . import test_budget_scorecard
+from .corpus import Example
 from .history_ensemble import Rule, causal_bits, compare
+from .long_agents import write_panel
+from .prefix_swap import _hash
 
 panel = test_budget_scorecard.panel
 
@@ -68,3 +71,33 @@ def test_frozen_byte_denominators_and_cross_domain_average(tmp_path, panel):
     path.write_text("".join(json.dumps(r) + "\n" for r in rows))
     with pytest.raises(ValueError, match="Inconsistent"):
         compare(path, corpus, ("4k", "full"))
+
+
+def test_unused_recent_baseline_cannot_affect_the_two_active_views(tmp_path):
+    corpus = tmp_path / "three.gz"
+    path = tmp_path / "three.jsonl"
+    prompts = {"4k": "a", "16k": "b a", "full": "c b a"}
+    digest = write_panel(corpus, [Example("book", "one", prompts, "t")])
+    with path.open("w") as output:
+        for cap, value in (("4k", 40), ("16k", 1), ("full", 2)):
+            row = dict(
+                source="book",
+                uid="one",
+                condition=cap,
+                bits=value,
+                token_bits=[value],
+                n_tokens=1,
+                n_bytes=1,
+                dataset_hash=digest,
+                prompt_hash=_hash(prompts[cap]),
+                target_hash=_hash("t"),
+                distance=None,
+                needles=None,
+                greedy_exact=None,
+            )
+            output.write(json.dumps(row) + "\n")
+    results = compare(path, corpus, ("16k", "full"), ("book",))
+    selected = {r.cap: r for r in results if r.rule == Rule(1, 1, 1)}
+    assert selected["full"].delta_loss.value == pytest.approx(-np.log2(0.375) - 2)
+    assert selected["4k"].delta_loss.value == 0
+    assert selected["16k"].delta_loss.value == 0
