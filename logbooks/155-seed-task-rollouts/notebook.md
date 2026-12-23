@@ -365,3 +365,33 @@ status: active
 - **Limitation.** The image repository is `cr.hf.co/open-athena/seedtasks-envs`. A fine-grained
   read-only token is the one mounted for this lane, so the push is blocked on a write-capable
   token or another pullable registry; that request went to the coordinator.
+
+### 2026-12-23 05:40 UTC - v3: staged setup paths moved under the Dockerfile's context root
+
+- **Question.** The agentic runner found 13,017 rows whose staged setup files sit where their own
+  Dockerfile cannot copy them: the inlining pass kept the Hugging Face layout (`environment/...`)
+  while the recipe copies from the build-context root. Which rows, and what is each source's real
+  context root?
+- **Pins and inputs.** Pool v2 (`ddf26a49...`), `env_repair.py` at `5fd20d318` (audit) and
+  `d2c33936b` (apply). The runner's counts are at `/benfeuer/seed-agentic-setup-paths-r2`; the
+  affected set was recomputed from the pool and each row's `ENVIRONMENT` Dockerfile rather than
+  trusted from the count.
+- **Result.** 6,019 FACET-Terminal, 4,048 `TaskTrove:laion__toolscale-v4` and 115 ProgramGym rows
+  have at least one `COPY` source missing from their staged map as written. All 10,182 are repaired
+  by stripping the one extra `environment/` level: FACET copies `task_file/` and `build_scripts/`,
+  Toolscale copies `toolscale_runtime.py`, ProgramGym copies `download.sh`, `workspace.tar.gz`,
+  `executable` and the harbor scripts. One FACET task also copies a slash-less directory name;
+  counting a copied directory as its contents repairs it.
+- **WebUniverse's 2,374.** These are an external-reference false positive: the runner's audit
+  parsed the archive pointer's JSON keys (`archive`, `decontam`, ...) as staged file paths. The
+  honest no-image repairs are the 1,670 rows whose archive carries no setup files (the dead
+  reference is cleared) and the rows whose context fits the inline budget (it is carried with
+  context-relative keys). The rest need v4 images.
+- **Unfixable.** `zhanli_li_dataworld_train_2k_part1:dataworld-p000360-cause-3` and its
+  `-consequence-3` twin share a 5.9 GB asset set; with the 5.26 GB `seedtasks-dataworld` base they
+  need 11.2 GB, above the 10 GiB sandbox disk. Recorded, not changed.
+- **Verification.** Same row count, `POOL_TASK_KEY` and `TASK_ID` order, published sha256 equal to
+  the recorded revision, every changed row's map satisfying every `COPY` source of its own
+  recipe, unchanged shard identity columns and unchanged assignment triples.
+- **Limitation.** Image-based repairs (the other 14,696 held rows' 6,163 images) wait on registry
+  write authorization; the build is validated end to end in dry run but stops before the push.
