@@ -85,7 +85,7 @@ from experiments.grug.moe_hero_ep.mochiko import (
     Layout,
 )
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
-from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig
+from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, WatchMode
 
 from .distant import with_distant_loss
 from .long_pool import LongPoolDataConfig, long_pool_report, with_long_pool
@@ -272,6 +272,7 @@ def pilot(
     updates: int,
     mix: LongMix,
     attention: Attention = Attention.STANDARD,
+    step_diagnostic: bool = False,
     accelerator: Accelerator = Accelerator.H100,
     distant_factor: float = 1.0,
     replay_fraction: float = 0.0,
@@ -362,6 +363,9 @@ def pilot(
             f"Evaluate with --stage ctx{phase} --qk {qk:g} "
             f"--log-scale {scaling.n_floor} {scaling.alpha:g} {scaling.power:g}"
         )
+    if step_diagnostic:
+        suffix += "-diag"
+        variant = (*variant, "diagnostic")
     if mesh is not None:
         suffix += f"-n{mesh.nodes}cp{mesh.context_axis_size}"
         variant = (*variant, mesh)
@@ -448,7 +452,20 @@ def pilot(
     def build_config(ctx: StepContext) -> GrugRunConfig:
         # Levanter saves at absolute multiples. Each interval ends on its one requested checkpoint.
         keep = [{"every": start + offset, "until": start + offset} for offset in run.saves]
-        trainer = template.trainer.trainer
+        execution = template.trainer
+        trainer = execution.trainer
+        if step_diagnostic:
+            # Force one standalone loss/gradient computation on the real phase handoff batch.
+            # This separates stalls in the model from those requiring the complete optimizer step.
+            watch = dataclasses.replace(
+                trainer.watch,
+                interval=start,
+                watch_targets=["grads"],
+                include_per_parameter_norms=False,
+                split_scan_layers=False,
+            )
+            trainer = dataclasses.replace(trainer, watch=watch)
+            execution = dataclasses.replace(execution, watch_mode=WatchMode.DIAGNOSTIC)
         assert isinstance(trainer.tracker, WandbConfig)
         tracker = dataclasses.replace(
             trainer.tracker, mode=wandb_mode, group="mochiko-context-169", replicate_path=ctx.output_path
@@ -475,7 +492,7 @@ def pilot(
             data = with_distant_loss(data, factor=distant_factor)
         return dataclasses.replace(
             template,
-            trainer=dataclasses.replace(template.trainer, trainer=trainer, data_seed=data_seed),
+            trainer=dataclasses.replace(execution, trainer=trainer, data_seed=data_seed),
             data=data,
             resources=ctx.runtime_arg("train_resources"),
             processes_per_task=resources.device.count,
@@ -501,6 +518,7 @@ def pilot(
     show_default=True,
 )
 @click.option("--phase", type=click.Choice(tuple(PHASES)), default="16k", show_default=True)
+@click.option("--step-diagnostic", is_flag=True, help="Run a separate loss and gradient probe on the handoff step.")
 @click.option(
     "--attention",
     type=click.Choice([mode.value for mode in Attention]),
@@ -588,6 +606,7 @@ def main(
     size: str,
     phase: str,
     attention: str,
+    step_diagnostic: bool,
     accelerator: str,
     mesh: tuple[int, int] | None,
     distant_factor: float,
@@ -622,6 +641,7 @@ def main(
         size,
         phase=phase,
         attention=Attention(attention),
+        step_diagnostic=step_diagnostic,
         accelerator=Accelerator(accelerator),
         mesh=Layout(*mesh) if mesh else None,
         distant_factor=distant_factor,

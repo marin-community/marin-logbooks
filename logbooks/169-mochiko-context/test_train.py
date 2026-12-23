@@ -554,3 +554,30 @@ def test_65k_pool_resume_reuses_the_pool_source_and_keeps_the_original_phase(sam
         resumed.trainer.trainer.load_checkpoint_path[-1] == f"{pool.trainer.trainer.checkpointer.base_path}/step-14897"
     )
     assert resumed.data == dataclasses.replace(pool.data, pilot_rows=384 * 64)
+
+
+def test_first_batch_probe_preserves_handoff_and_sampler(tmp_path, sample):
+    def build(probe):
+        step = train.pilot(
+            "d1536",
+            phase="65k",
+            updates=512,
+            accelerator=train.Accelerator.GB200,
+            mix=train.LongMix(16.0),
+            attention=train.Attention.GROWING,
+            mesh=train.Layout(2, 1),
+            step_diagnostic=probe,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    original, diagnostic = build(False), build(True)
+    base, changed = original.trainer.trainer, diagnostic.trainer.trainer
+    assert base.checkpoint_search_paths(base.id)[-1] == changed.checkpoint_search_paths(changed.id)[-1]
+    assert changed.id != base.id
+    assert diagnostic.trainer.watch_mode == train.WatchMode.DIAGNOSTIC
+    assert changed.watch.is_enabled and changed.watch.interval == original.data.mixture_start_step
+    assert diagnostic.data.mixture_start_step == original.data.mixture_start_step
+    assert diagnostic.trainer.data_seed == original.trainer.data_seed
+    assert diagnostic.stop_step == original.stop_step
