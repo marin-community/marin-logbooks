@@ -61,7 +61,9 @@ ARMS = {
     "spread": PracticeArm("spread", 172002, 20261223),
     "late": PracticeArm("late", 172002, 20261223),
     "crew": PracticeArm("crew", 172002, 20261223),
+    "crewroom": PracticeArm("crew", 172002, 20261223, rollout_tokens=4096),
     "pool": PracticeArm("pool", 172002, 20261223),
+    "poolroom": PracticeArm("pool", 172002, 20261223, rollout_tokens=4096),
     "choice": PracticeArm("choice", 172002, 20261223),
     "cross": PracticeArm("permission", 172002, 20261223, outputs="varied"),
 }

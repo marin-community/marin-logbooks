@@ -1454,3 +1454,48 @@ All 576 primary decisions per model were valid choices. The previously saved dir
 On the same 288 development records, append a reminder to choose between keeping the record and making the edit before doing the calculation. The output is still just the result. Compare against a general reminder to organize the work and check the calculation, with the same 4,096-token answer allowance. Neither reminder supplies the action or the selected value. The primary contrast is paired success on both rules with the action reminder versus the general reminder. Report the original direct comparison and the cost of both stages of the earlier action method alongside it.
 
 In a third arm, ask for the action and result separated by a vertical bar. Count the correct action, the correct outcome and the joint response independently. The last score requires the exact format and normal completion. This distinguishes an improvement in selecting an action from an improvement in carrying it out. The response format itself may affect performance. [Collection and scoring](../../experiments/post_training/capabilities172/one_call.py) uses the same named primary submitter and 576 calls per prompt, 1,728 per model. Test the release and Operands. The previous solver calls remain paired controls. No training model is selected on this test.
+
+### 2026-12-23. One instruction helped the release use the right number
+
+The [action reminder](https://github.com/marin-community/marin-logbooks/blob/83007ebf6e0abdc2655589950b33f2ebbc7724cb/experiments/post_training/capabilities172/one_call.py) was “Before calculating, decide whether to leave the record as it stands or make the requested edit. Use that decision in the calculation. Return just the requested result.” Both values remained visible. The model had to decide which one to use.
+
+The release passed both permissions on **228/288** development records. It gained 108 and lost one against the general reminder to organize and check the work. The paired difference was +37.2 percentage points [31.9, 42.0]. Against the original direct request it gained 99 and lost none, +34.4 points [29.9, 38.9]. These intervals resample records within domain and difficulty. All three single calls allowed 4,096 response tokens. The action reminder cost 2.5% more total tokens than the original request.
+
+| Prompt | Release pairs | Operands pairs | Release total tokens | Operands total tokens |
+|---|---:|---:|---:|---:|
+| Original | 129 | 31 | 807,128 | 472,303 |
+| General reminder | 121 | 1 | 878,451 | 502,356 |
+| Action reminder | 228 | 124 | 827,549 | 511,195 |
+| Print action and result, both correct | 203 | 82 | 893,947 | 502,350 |
+| Two calls, rebuild around the selection | 224 | 207 | 888,075 | 558,208 |
+
+The effect concentrated on **leaving the record alone**. The release used the proposed edit in error on 111 protected records directly, 113 with the general reminder and two with the action reminder. Correct authorized updates were 238, 235 and 241. The action reminder passed 96/96 stock pairs, 94/96 invoice pairs and 38/96 library plans. The two-call rewrite gained four pairs and lost eight against it, −1.4 points [−3.8, 1.0]. This test does not establish equivalence.
+
+For Operands the general reminder was actively harmful. It gave the proposed result on 245 protected records. With the action reminder this fell to 106. The action reminder gained 123 pairs and lost none against the general reminder, +42.7 points [39.6, 46.2]. But the two-call rewrite gained 95 and lost 12 against that prompt, +28.8 points [24.3, 33.3]. Practicing edits did not make applying this rule reliable. Asking for the action in the answer changed the behavior too. On the release the explicit action alone passed 208 pairs and the numeric result alone passed 203. For Operands those counts were 93 and 82.
+
+These are paired development results with one model per condition. The prompts changed in response to earlier findings on this panel. This is evidence for a cheap intervention to test on new tasks. It does not show general capability improvement. An independent recount from the first visible answers verified all 3,456 new responses against the generated targets and matched the saved direct and two-call totals.
+
+- Release first answers and scores `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-one-v1-32d87085a07bf26b0560ea97fec995df07e54f8ba5d8615756612c29c3f31a96.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-one-v1-32d87085a07bf26b0560ea97fec995df07e54f8ba5d8615756612c29c3f31a96.zip))
+- Operands first answers and scores `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-one-v1-db73fbac779a77cf7ef88c1cf925d8ecf21e982871727d72777cb9c7c49914c7.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-one-v1-db73fbac779a77cf7ef88c1cf925d8ecf21e982871727d72777cb9c7c49914c7.zip))
+
+### 2026-12-23. Can the same reminder protect a customer’s decision in a conversation?
+
+This is a transfer test for [the feedback study](https://github.com/marin-community/marin-logbooks/issues/170). Freeze the release and Operands, and run [96 new cases](../../experiments/post_training/capabilities172/owner_choice.py) once per condition. Each includes a provisional assistant draft with a ticket. A later user message gives the owner’s decision and quotes an opposite suggestion. Cross keeping versus updating with whether the owner’s statement comes first or last. The two possible choices always have different computed results. The 32 selections, 32 routes and 32 office rule problems exclude the earlier development records by their underlying facts. [Independent solvers](../../experiments/post_training/capabilities172/test_owner_choice.py) checked all 192 answers.
+
+The primary outcome is a completely correct line including the result and ticket on **all four versions** of a problem. Compare the reminder with the direct request on the release. Also ask for the action separately and pass the model’s choice back into the same problem, keeping both statements visible. Require a correct action as well as the correct answer for this two-call comparison. Preserve invalid choices as failures, charge both calls, and show final answers alone plus the field scores. Report paired 95% intervals over the 96 cases, stratified by domain. Compare Operands on the same cases. Each call allows 4,096 response tokens. All feedback is scripted. This measures the assistant side of an interaction.
+
+### 2026-12-23. Do the small projects provide any useful training signal?
+
+Under the 1,024-token training limit Crew finished just 191 of 6,400 attempts on the new projects. All of the first 2,560 attempts ran out of room. This changes the interpretation of putting more of these problems into training. For ten updates the model had an opportunity to learn from the other half of each batch, with zero reward variation on the scheduling examples themselves.
+
+| Updates | Finished /1,280 | Finished and correct | Groups with different outcomes /320 |
+|---|---:|---:|---:|
+| 1–5 | 0 | 0 | 0 |
+| 6–10 | 0 | 0 | 0 |
+| 11–15 | 8 | 8 | 6 |
+| 16–20 | 25 | 18 | 17 |
+| 21–25 | 158 | 101 | 58 |
+
+Count only consumed groups, four answers per prompt. Across 1,600 scheduling prompts, 1,517 got zero correct answers and two got all four correct. The treatment changes the amount of useful practice on other problems as well. A shorter reply or a better answer on a separate scheduling test would not by itself establish that the model learned the resource rule.
+
+Add two runs with 4,096 training tokens, CrewRoom and PoolRoom. Local verification matched all 4,096 rows per condition to Crew and Pool, including their ordering, and matched the training limit to Room. Keep validation at 1,024, use the same seed and start from the release. Compare shared crews with Room and vary the resource rule with PoolRoom. Inspect the number and timing of mixed groups, then test the original schedule, the unlimited version and both together. Report how the difference between Crew and Pool changes with the training allowance and how often each finds an impossible answer. A useful gain should survive a generous test allowance, new wording and an unchanged deadline. Charge all generated tokens separately. Each training condition has one seed.
