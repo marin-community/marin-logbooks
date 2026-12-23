@@ -168,6 +168,53 @@ def test_copy_clean_shard(tmp_path: Path) -> None:
     assert [value.tolist() for _, value in decon_caches.iter_documents(str(target))] == [tokens.tolist()]
 
 
+def test_component_finishes_multiple_caches_on_the_shared_pool(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("MARIN_PREFIX", str(tmp_path))
+    monkeypatch.setattr(decon_caches, "decoder", lambda: _CharTokenizer())
+    monkeypatch.setattr(decon_caches, "DECON_ROOT", str(tmp_path / "decon"))
+    monkeypatch.setattr(decon_caches, "r4_cache_dir", lambda cache: str(tmp_path / "r4" / Path(cache).name))
+
+    needle = text_stream("unrelatedbenchmarkquestionstring12345")
+    key_hash = int(decon_caches.record_pairs.__globals__["window_hashes"](needle[:WINDOW], WINDOW)[0])
+    locators = tmp_path / "locators.parquet"
+    values = [
+        pa.array(["item"]),
+        pa.array(["question"]),
+        pa.array(["eval"]),
+        pa.array([key_hash], type=pa.uint64()),
+        pa.array([needle[:WINDOW]]),
+        pa.array([0]),
+        pa.array([needle]),
+        pa.array([len(needle)]),
+    ]
+    write_table(pa.table(dict(zip(LOCATOR_COLUMNS, values, strict=True))), str(locators))
+    keys = DeconKeys(
+        keys_path=str(tmp_path / "keys.parquet"),
+        locators_path=str(locators),
+        items_dir=str(tmp_path / "items"),
+        width=WINDOW,
+        counters={},
+    )
+    monkeypatch.setattr(decon_caches, "load_keys", lambda _: keys)
+
+    caches = [tmp_path / "source" / name for name in ("a", "b")]
+    for cache in caches:
+        shard = cache / "part-00000-of-00001"
+        write_levanter_cache([{"input_ids": _encode("A standalone clean document.")}], str(shard), metadata={})
+        consolidate_finished_shards([str(shard)], str(cache))
+
+    report = decon_caches.run_component(
+        "A", slice_index=0, slice_count=1, max_workers=2, drop=True, caches=[str(cache) for cache in caches]
+    )
+    for cache in caches:
+        counts = report["caches"][decon_caches.cache_key(str(cache))]
+        assert counts["scan"]["decon/records"] == 1
+        assert counts["contaminated_documents"] == 0
+        assert counts["delivered"]["copied"] == 1
+        target = tmp_path / "r4" / cache.name / "part-00000-of-00001"
+        assert decon_caches.shard_records(str(target)) == 1
+
+
 def test_locator_batches_match_original_eval_wide_templates(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(key_locators, "LOCATOR_BATCH_ROWS", 2)
     items = tmp_path / "items"

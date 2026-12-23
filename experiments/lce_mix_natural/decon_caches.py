@@ -33,7 +33,8 @@ import logging
 import os
 from collections import Counter
 from collections.abc import Iterator, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextvars import copy_context
 from dataclasses import asdict, replace
 from typing import Any
 
@@ -538,25 +539,19 @@ def scan_cache_shards(
     )
 
 
-def decon_cache(
+def finish_cache(
     cache_dir: str,
     shards: Sequence[str],
     keys: DeconKeys,
+    scan: DeconScan,
     *,
     max_workers: int,
     drop: bool,
     score_workers: ScoreWorkers = LCE_SCORE_WORKERS,
     scan_context: ZephyrContext | None = None,
 ) -> dict:
-    """Scan, score, mark and (optionally) drop one cache over *shards*, returning its counts."""
+    """Score, mark and (optionally) drop a previously scanned cache, returning its counts."""
     root = prefix_join(prefix_join(DECON_ROOT, "caches"), cache_key(cache_dir))
-    scan = scan_cache_shards(
-        shards=shards,
-        keys=keys,
-        output_path=prefix_join(root, "scan"),
-        max_workers=max_workers,
-        zephyr_context=scan_context,
-    )
     scores = score_pairs(
         scan=scan,
         keys=keys,
@@ -609,12 +604,16 @@ def run_component(
     keys = load_keys(KEYS_ROOT)
     report: dict[str, Any] = {"component": component, "slice": [slice_index, slice_count], "caches": {}}
     selected = list(caches) if caches else component_caches((component,))
-    with ZephyrContext(
-        name=f"decon-{component}-{slice_index}",
-        resources=SHARD_WORKER,
-        max_workers=max_workers,
-        stage_runner_factory=InlineRunner,
-    ) as scan_context:
+    completed: dict[str, Future[dict]] = {}
+    with (
+        ZephyrContext(
+            name=f"decon-{component}-{slice_index}",
+            resources=SHARD_WORKER,
+            max_workers=max_workers,
+            stage_runner_factory=InlineRunner,
+        ) as scan_context,
+        ThreadPoolExecutor(max_workers=1) as finishing,
+    ):
         for cache_dir in selected:
             if not StoragePath(cache_dir).exists():
                 raise FileNotFoundError(f"missing source cache: {cache_dir}")
@@ -628,15 +627,29 @@ def run_component(
             if not mine:
                 continue
             logger.info("%s: %d of %d shards", cache_dir, len(mine), len(found))
-            report["caches"][cache_key(cache_dir)] = decon_cache(
+            name = cache_key(cache_dir)
+            scan = scan_cache_shards(
+                mine,
+                keys,
+                prefix_join(DECON_ROOT, f"caches/{name}/scan"),
+                max_workers=max_workers,
+                zephyr_context=scan_context,
+            )
+            # Keep the scan pool occupied while the previous cache's separate score workers run.
+            completed[name] = finishing.submit(
+                copy_context().run,
+                finish_cache,
                 cache_dir,
                 mine,
                 keys,
+                scan,
                 max_workers=max_workers,
                 drop=drop,
                 score_workers=score_workers,
                 scan_context=scan_context,
             )
+        for name, future in completed.items():
+            report["caches"][name] = future.result()
     report_name = report_name or f"{component}-{slice_index}-of-{slice_count}"
     write_report(report, prefix_join(prefix_join(DECON_ROOT, "reports"), report_name))
     return report
