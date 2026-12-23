@@ -207,7 +207,7 @@ def main() -> None:
     SUMMARY.write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report["totals"], indent=1))
     header = (f"{'teacher':38} {'slots':>5} {'shards':>7} {'done':>6} {'part':>5} {'fail':>5} {'rows':>7} "
-              f"{'n':>3} {'tok/s':>9} {'days left':>9} {'planned':>8} {'len%':>5} {'obj/shard':>9}")
+              f"{'n':>3} {'tok/s':>9} {'shard-days':>10} {'planned':>8} {'len%':>5} {'obj/shard':>9}")
     print(header)
     for teacher, entry in report["teachers"].items():
         print(

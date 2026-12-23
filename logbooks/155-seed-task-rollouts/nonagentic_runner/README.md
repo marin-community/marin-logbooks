@@ -92,6 +92,12 @@ pick up a code-only change.
 
 ## Reading the ledger
 
+The ledger's per-teacher rate is a shard measurement: it uses only shards that finished under the
+current code and ran at least two minutes, so it lags for teachers whose first shards take hours (its
+`n` column is the number of measured shards). For a serving-side rate, read vLLM
+`generation_tokens_total` deltas from Finelog (`marin-cw`); a teacher with one finished 3-task shard
+reads as tens of tokens/s there while its engines are running at plan.
+
 `ledger.parquet` (and `ledger.csv`) beside this file carry one row per shard:
 `shard_id, teacher, region, root, state, rows_written, failures, pending, n_tasks, pass, ...`, where
 `state` is `running`, `complete`, `partial` (some tasks still pending) or `failed`.

@@ -39,6 +39,10 @@ WEST_01A = "cw-us-west-01a"
 REGION_TAG = {RNO2A: "rno2a", EAST_02A: "02a", WEST_01A: "west"}
 
 CONCURRENCY = 16
+# Hy4's KV pool is the smallest in the fleet (0.11M tokens) and its mean completion is 5,048 tokens, so
+# at 16 in flight its generations overrun the serving gateway's 180 s forwarding budget and come back as
+# 504s. Four in flight keeps a request near 40-60 s on one engine.
+CONCURRENCY_BY_TEACHER = {"hy4-nvfp4-h100": 4}
 # Every teacher gets the same 32,768-token output cap. A stop on the length limit scores as a failure,
 # so a truncated reply is wasted work; teachers with a 131k window used to run at context//8 = 16,384.
 OUTPUT_CAP_CONTEXT = 131_072
@@ -153,7 +157,7 @@ def run_config(teacher: dict) -> dict:
         "agent_extra_body": dict(teacher["agent_extra_body"]),
         "pi_thinking_format": teacher["thinking_format"],
         "terminus_interleaved_thinking": bool(teacher["interleaved_thinking"]),
-        "concurrency": CONCURRENCY,
+        "concurrency": CONCURRENCY_BY_TEACHER.get(teacher["label"], CONCURRENCY),
         "limits": {
             "max_turns": None,
             "max_total_tokens": None,
