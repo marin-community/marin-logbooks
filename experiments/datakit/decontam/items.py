@@ -90,7 +90,12 @@ ITEMS_STEP_NAME = "datakit/decontam/items"
 # Parts of the build; each loads its share of the lm-eval tasks. A part resumes at the eval it had not
 # written yet, so more parts also mean less repeated Hub loading when a worker is preempted.
 ITEM_PARTS = 16
-PART_RESOURCES = ResourceConfig(cpu=4, ram="32g", disk="200g")
+# The AA, Uncheatable and pinned-reference suites are read in each part's own worker; RULER's rendered
+# haystacks are about a megabyte per row, so a worker that materializes one of those benchmarks needs
+# the room for the source rows, the records, the item rows and the parquet table at once.
+PART_RESOURCES = ResourceConfig(cpu=4, ram="192g", disk="200g")
+# Which part reads which non-lm-eval suite, so no single part holds all three at once.
+EXTRA_SUITES = {0: "aa", 1: "uncheatable", 2: "coverage"}
 
 WINDOWS = (10, 13, 16, WINDOW)
 LENGTH_BINS = (0, 10, 20, 30, 50, 70, 100, 200, 10**9)
@@ -393,7 +398,7 @@ def aa_rows() -> Iterator[EvalRows]:
         if cfg.record_type != AARecordType.ROW:
             # Multi-part tasks (SciCode steps, tau3 tasks, Terminal-Bench tasks): the record text is the item.
             for record in records:
-                rows.append(item_row(record["id"], cfg.name, "aa", record["text"], prompt=record["text"]))
+                rows.append(item_row(record["id"], cfg.name, "aa", record["text"]))
             yield EvalRows(cfg.name, rows, "")
             continue
         answers = _answer_fields(cfg.text_fields)
@@ -513,6 +518,31 @@ def _recovered_report(output_path: str, name: str) -> dict[str, Any] | None:
     return entry
 
 
+def extra_names(part: int, coverage_manifest_path: str) -> set[str]:
+    """The evals of the suite *part* reads, so a part owns only what it can actually build."""
+    suite = EXTRA_SUITES.get(part)
+    if suite == "aa":
+        return {cfg.name for cfg in AA_EVALS}
+    if suite == "uncheatable":
+        return {f"uncheatable-{subset}" for subset in UNCHEATABLE_RECORDS}
+    if suite == "coverage":
+        manifest = json.loads(StoragePath(coverage_manifest_path).read_text())
+        return {entry["name"] for entry in manifest["benchmarks"]}
+    return set()
+
+
+def extra_rows(part: int, coverage_manifest_path: str) -> Iterator[EvalRows]:
+    """The non-lm-eval suite one part reads, so the three large suites never share a worker."""
+    suite = EXTRA_SUITES.get(part)
+    if suite == "aa":
+        return aa_rows()
+    if suite == "uncheatable":
+        return uncheatable_rows()
+    if suite == "coverage":
+        return coverage_rows(coverage_manifest_path)
+    return iter(())
+
+
 def _make_part(lmh_manifest_path: str, coverage_manifest_path: str, output_path: str, parts: int):
     """A ``map_shard`` function over part numbers: each part writes the items of its share of the required lm-eval
     tasks (part 0 also AA, Uncheatable and the pinned references) and its report.
@@ -525,12 +555,12 @@ def _make_part(lmh_manifest_path: str, coverage_manifest_path: str, output_path:
         manifest = json.loads(StoragePath(lmh_manifest_path).read_text())
         leaves_of = manifest["required_tasks"]
         expected = expected_records(lmh_manifest_path, coverage_manifest_path)
-        lmh_leaves = {leaf for leaves in leaves_of.values() for leaf in leaves}
         for part in numbers:
             requested = sorted(leaves_of)[part::parts]
             part_names = {leaf for task in requested for leaf in leaves_of[task]}
-            extras = part == 0
-            owned = {name for name in expected if name in part_names or (extras and name not in lmh_leaves)}
+            extras = part in EXTRA_SUITES
+            owned_extra = extra_names(part, coverage_manifest_path) if extras else set()
+            owned = {name for name in expected if name in part_names or name in owned_extra}
             report = {name: entry for name in owned if (entry := _recovered_report(output_path, name)) is not None}
             needed = {name for name in owned if not StoragePath(_eval_items_path(output_path, name)).exists()}
             if not needed:
@@ -540,7 +570,7 @@ def _make_part(lmh_manifest_path: str, coverage_manifest_path: str, output_path:
             tasks = [task for task in requested if any(leaf in needed for leaf in leaves_of[task])]
             sources = [lmh_rows(tasks, leaves_of)] if tasks else []
             if extras:
-                sources += [aa_rows(), uncheatable_rows(), coverage_rows(coverage_manifest_path)]
+                sources += [extra_rows(part, coverage_manifest_path)]
             for source in sources:
                 for result in source:
                     if result.name not in needed:
