@@ -184,7 +184,7 @@ def chunk(task_keys: list[str]) -> list[list[str]]:
     if remainder:
         sizes.append(remainder)
     if len(sizes) > 1 and sizes[-1] < SHARD_TARGET // 4:
-        sizes[-2] += sizes.pop()
+        sizes[-1] += sizes.pop()
     out: list[list[str]] = []
     offset = 0
     for size in sizes:
