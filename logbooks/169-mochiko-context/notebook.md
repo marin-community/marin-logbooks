@@ -1208,3 +1208,36 @@ At update 1024 on d1024 16× growing + early inference, the frozen cache setting
 The lighter weight 1/64 (cosine multiplier 32, guard 0) reduces 4K, 16K and full by .000631/.000878/.001410 on 16× growing + early inference. The corresponding reductions are .000603/.000978/.001581 on standard 4×. Freeze **1/64** for d2048 standard and the practical treatment at 512. This is a fresh transfer test after the first setting failed. Require full improvement and no significant short harm. Continue to label cache evaluations separately.
 
 At d2048 update 256 the practical 16× growing + early-inference treatment gave ΔG=+.000588 [−.000662, .001774], Δ4K −.000116, Δ16K +.000553, Δ32K +.000685 and Δfull −.000703. G from 16K improved by .001256 [.000143, .002346], with part of the change due to the 16K cost. Keep the 512 test and secondary evaluations fixed.
+
+### 2026-12-23 13:13 UTC - Training transfers to long actions and stalls on book/code
+
+At 512 updates of d2048, 16× growing gave G=.034055, ΔG=+.000357 [−.001117, .001774], full −.000078 and 4K +.000279. Relative to 4× standard the original contrast predictions all missed low. Transferring the increment was closest at −.00042 (absolute error .00077), compared with .00103 from holding. The level errors differed a lot more, .00040 log, .00093 transfer, .00119 blend, .00145 inverse root and .00279 hold. For each extrapolation the paired error difference vs hold excluded zero on the level but included zero on the effect. Width and budget extrapolation have yet to resolve a sub-millibit recipe choice.
+
+| d2048, 512 updates | 4K | 16K | 32K | Full | G from 4K | G from 16K |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Books/code, standard | .542780 | .527387 | .521489 | .509082 | .033698 | .018305 |
+| Books/code, 16× growing + early inference | .543058 | .527710 | .522289 | .508768 | .034291 | .018942 |
+| Actions, standard | .766557 | .653599 | .620151 | .613126 | .153432 | .040473 |
+| Actions, 16× growing + early inference | .766110 | .652696 | .618526 | .607491 | .158619 | .045204 |
+
+On books/code, the earlier inference schedule gives ΔG=+.000593 [−.000884, .002071]. The cost at 32K is .000800. No adoption at this horizon. The 16K exchange benefit changed from .02475 to .02556 and the interference penalty from .00644 to .00662. On actions, ΔG=+.005187 [.003060, .007222], ΔG from 16K=+.004731 [.002928, .006408], Δfull=−.005635 [−.007509, −.003660]. This motivates a separate tool-argument check. On real MRCR, recent → full PPL was 3.911 → 1.046, removed 3.818, oracle 1.032. Paired recovery Δ=−.00140 [−.00480, .00176] vs standard.
+
+**Cache transfer fails again.** At d2048, 1/64 increased 4K/16K/full loss by .001040/.000915/.001048 on standard and .001034/.000935/.001096 on the joint arm. Both full costs have positive lower bounds. Even the best exploratory setting on the joint arm reduces full loss only .000125. No promotion. Native totals agreed exactly across both 237-row checks. The [GPU causal tests](https://github.com/marin-community/marin-logbooks/commit/e9e99000fdbbae12dd128a92fcb6bd057239e3d9) changed each suffix including its first token at four cuts on a full book and package per model. Native log probabilities and cache masses on preceding targets were invariant at d768 and d2048. Maximum absolute errors vs host FP64 were 2.93e−6 and 3.12e−6.
+
+**New inputs.** The repaired same-region worker selected 1024 windows per source. Screening upstream cross-repo records against 2256 anchors rejected nine of 1033 checked records. All 1024 checked Longmino records passed. The private archive SHA-256 is `b75b3a286f41ff743b01eb3da84944a8ade431617c70041fa41fccb8761b9834`. This screen checks sampled exact matches. It cannot exclude prior model exposure or partial overlap.
+
+### 2026-12-23 13:16 UTC - Conditional predictions for the two remaining d2048 recipes
+
+The 4× standard and 16× growing endpoints are available. Before scoring either remaining arm at 128 and beyond, predict the missing cells from an exposure change under the same attention schedule at d1024 and the same update. For standard, add (16× − 4×) at d1024 to the d2048 4× endpoint. For growing, subtract (16× growing − 4× growing) at d1024 from the d2048 16× growing endpoint. This uses two measured d2048 endpoints, with no measurement from the target arm. It tests whether the effect of a data change transfers. Keep this test separate from forecasting a later checkpoint within a trajectory.
+
+| Update | 16× standard | vs 4× standard | 4× growing | vs 4× standard |
+| ---: | ---: | ---: | ---: | ---: |
+| 128 | .03244315 | +.00049684 | .03084618 | −.00110013 |
+| 256 | .03389094 | +.00102172 | .03263655 | −.00023268 |
+| 512 | .03421734 | +.00051914 | .03370195 | +.00000375 |
+
+Compare with zero exposure effect, carrying the whole treatment effect vs 4× from d1024 and holding the latest within-width effect. Split books and code to check cancellation. The small d768→d1024 and d1024→d1536 backtest suggested much better aggregate than individual-domain accuracy. Treat this as a new rule selected on small rungs.
+
+**AgenticBPB.** d2048 16× growing + early inference at 512 yielded .181325/.142372/.126356 BPB at 4K/16K/full. G=.054969, +.000629 [.000433, .000747] vs 4× standard. Δfull −.000976, Δ4K −.000347. G from 16K rose .000226 [.000114, .000296] and .000313 [.000155, .000404] on the common late calls. Improvements are smaller than on the separate action panel. This recovers about 1.9% of the 4K→65K gain gap to Qwen2B.
+
+**Intact windows.** The planner found 5450 long slots among 8192 d768 training rows, including 1533 fragmented slots. A deterministic sample of 1024 unique slots across 111 cells (12.5% of all rows) has 241/256/256/271 slots by quarter. The same-cell substitutions should increase the share of within-document prediction weight above 48K from .13200 to .15528 and above 63K from .00752 to .00944. The plan and the natural donor archive have matching anchor digests. Verify with the [training reader](https://github.com/marin-community/marin-logbooks/commit/fa882f95b1ccc43368166370c076bc5100c92a90).
