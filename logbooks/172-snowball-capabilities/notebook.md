@@ -1564,3 +1564,28 @@ This tests a scripted exchange with an unambiguous correction. It does not valid
 
 - Release first answers and scores `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-owner-choice-v1-7d42ccb2bea629ea23a7fe12188db25c31c3cfe9d0e9b5d48057357e847a8cc3.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-owner-choice-v1-7d42ccb2bea629ea23a7fe12188db25c31c3cfe9d0e9b5d48057357e847a8cc3.zip))
 - Operands first answers and scores `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-owner-choice-v1-f117e0a1fd4de4d152a18e46470d80ffb00ab771a6062be3e45a0e2cb404a062.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-owner-choice-v1-f117e0a1fd4de4d152a18e46470d80ffb00ab771a6062be3e45a0e2cb404a062.zip))
+
+### 2026-12-23. Snowball kept obeying an earlier request after the user changed the answer format
+
+The release correctly said only KEEP or UPDATE on **54/384** turns when the first request specified three fields. Deleting that request’s format sentence raised the count to **376/384**, even though the same three fields were still visible in the assistant’s draft. A caller who cannot rewrite the history has another option. Explicitly retiring the previous format lifted the count to **354/384**.
+
+The [test](../../experiments/post_training/capabilities172/switch_format.py) reuses the preceding 96 problems, with four decisions each. Each cell shows exact first answers out of 384, cases correct on all four branches out of 96 and total prompt plus reply tokens. “Replace” appends “For this turn, replace the previous output format with the choice-only response requested here.” to the last user turn. No change to evidence or correct action.
+
+| History | Final instruction | Release | Operands |
+|---|---|---:|---:|
+| Original request and draft | Plain | 54 · 0 · 776,810 | 113 · 0 · 196,513 |
+| Original request and draft | Replace | 354 · 72 · 484,578 | 259 · 23 · 196,579 |
+| Drop the initial format sentence | Plain | 376 · 89 · 451,139 | 364 · 76 · 140,843 |
+| Drop the initial format sentence | Replace | 383 · 95 · 392,795 | 349 · 65 · 159,324 |
+| Also turn the draft into prose | Plain | 356 · 71 · 398,426 | 382 · 95 · 131,232 |
+| Also turn the draft into prose | Replace | 380 · 92 · 315,771 | 378 · 90 · 153,746 |
+
+On all four branches, deleting just the first format sentence gained 89 cases and lost zero on release, +92.7 percentage points [87.5, 97.9]. Operands gained 76 and lost zero, +79.2 [71.9, 86.5]. Explicit replacement with the original history gained 72 cases on release and 23 on Operands, +75.0 [66.7, 82.3] and +24.0 [16.7, 32.3]. The release still gave 25 old-format replies to this explicit request. All 25 picked the right owner. Operands gave 119, of which 118 picked the right owner.
+
+The draft matters differently across models. After deleting the first format sentence, turning the draft into prose cost the release 18 net cases (5 gains, 23 losses) and gained Operands 19 (19 gains, zero losses). Retaining a structured example is compatible with following a new instruction. The first request itself explains much of the failure on these histories. We have no estimate of how often this happens in ordinary conversations.
+
+These exploratory intervals resample the 96 problems together with their branches. They describe variation across cases conditional on one checkpoint and these prompts. The original answers were reused. The five changes each received one new answer per turn. Test a training intervention on fresh conversations and check whether it damages the ability to retain instructions the user leaves in effect.
+
+- [Scoring and prompts](https://github.com/marin-community/marin-logbooks/blob/2508fa419f3c71d2cd14029815c75325e8e5841d/experiments/post_training/capabilities172/switch_format.py)
+- Release changes and scores `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-switch-v1-2820dc4dff9fe5645cf99b2713e0dab55127a05d6bc296fe520ce8b95854cdcd.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-switch-v1-2820dc4dff9fe5645cf99b2713e0dab55127a05d6bc296fe520ce8b95854cdcd.zip))
+- Operands changes and scores `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-switch-v1-de7d843aa12bd737bd27dbfc2b892cdf6e5be137b3613a10f94898c31cf7a007.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-switch-v1-de7d843aa12bd737bd27dbfc2b892cdf6e5be137b3613a10f94898c31cf7a007.zip))
