@@ -1155,9 +1155,15 @@ def mutate_image(
     if stage_fs is not None:
         index = json.loads((layout / "index.json").read_text())
         descriptor = index["manifests"][0]
+        # Keep the built base where the per-task jobs will look for it, then stage it.
+        cache = BUILD_ROOT / "bases" / slug(f"{IMAGE_REPO}@{descriptor['digest']}")
+        if cache.exists():
+            shutil.rmtree(cache)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(layout), str(cache))
         stage_layout(
             stage_fs,
-            layout,
+            cache,
             {
                 "kind": "complete",
                 "tag": tag,
@@ -1165,7 +1171,7 @@ def mutate_image(
                 "manifest": {"digest": descriptor["digest"], "size": descriptor["size"]},
             },
         )
-        shutil.rmtree(work)
+        shutil.rmtree(work, ignore_errors=True)
         return descriptor["digest"]
     remote = push_layout(layout, "base", f"{IMAGE_REPO}:{tag}", authfile)
     shutil.rmtree(work)
