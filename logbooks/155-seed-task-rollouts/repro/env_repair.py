@@ -73,6 +73,8 @@ MODE_BUILD = "build"
 MODE_APPLY = "apply"
 MODE_VERIFY = "verify"
 MODE_PATHS = "paths"
+MODE_APPLY_INLINE = "apply-inline"
+MODE_VERIFY_INLINE = "verify-inline"
 
 SOURCE_SQLITE = "birdsql/six-gym-sqlite"
 SOURCE_PG = "birdsql/six-gym-pg-1.5"
@@ -1722,7 +1724,7 @@ def rewrite_manifest(fs: Any, pool_path: str, pool_revision: str, syntax: dict[s
     manifest["pool"] = pool_path
     manifest["filtered_parquet"] = pool_path
     manifest["pool_revision"] = pool_revision
-    manifest["env_repair"] = syntax["env_repair"]
+    manifest["env_repair"] = syntax.get("env_repair") or syntax.get("env_repair_inline")
     for row in manifest["shard_rows"]:
         row["pool"] = pool_path
         row["pool_revision"] = pool_revision
@@ -1736,7 +1738,7 @@ def rewrite_audit(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir: 
     audit = json.loads(read_text(fs, AUDIT))
     audit["filtered_parquet"] = POOL_V3
     audit["filtered_parquet_sha256"] = pool_revision
-    audit["env_repair"] = syntax["env_repair"]
+    audit["env_repair"] = syntax.get("env_repair") or syntax.get("env_repair_inline")
     if "shards" in syntax:
         audit["shards"]["parquet_sha256"] = syntax["shards"]["sha256"]
         audit["shards"]["execution_regions"] = syntax["shards"]["execution_regions"]
@@ -2007,6 +2009,236 @@ def apply(fs: Any, workdir: Path, revision: str, digests_path: str) -> dict[str,
     report = {**syntax, "manifest": manifest, "audit": audit, "readme": readme}
     put_json(fs, report, REPORT, workdir)
     return report
+
+
+KEY_FIX_SOURCES = {
+    "FACET-Terminal:FACET-Terminal/FACET-Terminal-Tasks-6k",
+    "TaskTrove:laion__toolscale-v4",
+    SOURCE_PROGRAMGYM,
+}
+DATAWORLD_BASE_BYTES = 5_263_625_530
+DATAWORLD_DISK_CAP = 10 * 1024**3
+
+
+def inline_satisfies(environment: str, staged: dict[str, str]) -> tuple[bool, list[str]]:
+    """Whether every path the row's own Dockerfile copies is present in its staged map."""
+    document = declared_environment(environment)
+    dockerfile = str(document.get("dockerfile") or "")
+    if not dockerfile:
+        return True, []
+    missing = [source for source, _ in copy_rules(dockerfile) if not copy_source_satisfied(source, list(staged))]
+    return not missing, missing
+
+
+def apply_inline(fs: Any, workdir: Path, revision: str) -> dict[str, Any]:
+    """Publish pool v3: staged files moved under the paths their Dockerfile copies, plus the no-image WebUniverse rows."""
+    pool = read_parquet(fs, POOL)
+    names = pool.column_names
+    columns = {name: pool.column(name).to_pylist() for name in names}
+    held = set(read_parquet(fs, UNRESOLVED).column("pool_task_key").to_pylist())
+    environments: list[str] = []
+    files: list[str] = []
+    changed = collections.Counter()
+    staged_fix = collections.Counter()
+    webuniverse_modes = collections.Counter()
+    still_held = collections.Counter()
+    unfixable: dict[str, str] = {}
+    for source, key, environment, files_value in zip(
+        columns["SOURCE"], columns["POOL_TASK_KEY"], columns["ENVIRONMENT"], columns["ENVIRONMENT_FILES"], strict=True
+    ):
+        new_files = files_value
+        if source in KEY_FIX_SOURCES:
+            staged = inline_map(files_value)
+            if staged is not None:
+                missing, remaining, prefix = required_sources(copy_rules(declared_environment(environment).get("dockerfile") or ""), sorted(staged))
+                if missing and not remaining and prefix:
+                    staged = {strip_leading([name], prefix)[0]: value for name, value in staged.items()}
+                    new_files = json.dumps(staged, ensure_ascii=False)
+                elif missing:
+                    unfixable[key] = f"staged paths cannot be repaired by stripping: missing {missing[:5]}"
+        elif source == SOURCE_WEBUNIVERSE:
+            result = probe_webuniverse(files_value)
+            if not result.get("root"):
+                unfixable[key] = f"no environment directory: layout {result.get('layout', [])[:6]}"
+            else:
+                members = webuniverse_members(Path(result["archive_local"]), result["root"], result.get("copy_rules", []))
+                total = sum(len(payload) for _, _, payload, _ in members)
+                largest = max((len(payload) for _, _, payload, _ in members), default=0)
+                if not members:
+                    new_files = ""
+                    webuniverse_modes["empty"] += 1
+                elif largest <= INLINE_FILE_BYTES and total <= INLINE_TASK_BYTES:
+                    new_files = webuniverse_inline_map(Path(result["archive_local"]), result["root"])
+                    webuniverse_modes["inline"] += 1
+                else:
+                    webuniverse_modes["images_pending"] += 1
+        if new_files != files_value:
+            changed[source] += 1
+            if source in KEY_FIX_SOURCES:
+                staged_fix[source] += 1
+        elif key in held and source != SOURCE_WEBUNIVERSE:
+            still_held[source] += 1
+        environments.append(environment)
+        files.append(new_files)
+    for key in (
+        "zhanli_li_dataworld_train_2k_part1:dataworld-p000360-cause-3",
+        "zhanli_li_dataworld_train_2k_part1:dataworld-p000360-consequence-3",
+    ):
+        if key in held:
+            unfixable[key] = (
+                "over_disk_cap: 5.9 GB of task assets plus the 5.3 GB seedtasks-dataworld base image "
+                "exceed the 10 GiB sandbox disk"
+            )
+    new_table = pool.set_column(names.index("ENVIRONMENT"), "ENVIRONMENT", pa.array(environments, type=pa.string()))
+    new_table = new_table.set_column(names.index("ENVIRONMENT_FILES"), "ENVIRONMENT_FILES", pa.array(files, type=pa.string()))
+    if new_table.column("POOL_TASK_KEY").to_pylist() != columns["POOL_TASK_KEY"]:
+        raise ValueError("POOL_TASK_KEY changed while repairing staged paths")
+    local = workdir / "seed_tasks.filtered.v3.parquet"
+    pq.write_table(new_table, local, compression="zstd", row_group_size=10_000)
+    pool_revision = _file_sha256(local)
+    put_file(fs, local, POOL_V3)
+    log.info("Wrote %s (%d rows, sha256 %s)", POOL_V3, new_table.num_rows, pool_revision)
+
+    for path in (SHARDS, ASSIGNMENTS, MANIFEST, AUDIT, README):
+        backup(fs, path, workdir)
+    backup(fs, POOL, workdir)
+    syntax: dict[str, Any] = {
+        "env_repair_inline": {
+            "pool": POOL_V3,
+            "pool_revision": pool_revision,
+            "code_revision": revision,
+            "staged_path_fix": dict(staged_fix),
+            "webuniverse": dict(webuniverse_modes),
+            "still_held_for_images": dict(still_held),
+            "unfixable": unfixable,
+            "per_source_changed": dict(changed),
+        }
+    }
+    syntax["shards"] = rewrite_shards(fs, POOL_V3, pool_revision, workdir)
+    syntax["assignments"] = rewrite_assignments(fs, workdir)
+    manifest = rewrite_manifest(fs, POOL_V3, pool_revision, syntax, workdir)
+    audit = rewrite_audit(fs, pool_revision, syntax, workdir)
+    readme = rewrite_readme_inline(fs, pool_revision, syntax, workdir)
+    report = {**syntax, "manifest": manifest, "audit": audit, "readme": readme}
+    put_json(fs, report, REPORT, workdir)
+    return {**syntax["env_repair_inline"], "rows": new_table.num_rows}
+
+
+def rewrite_readme_inline(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir: Path) -> dict[str, Any]:
+    text = read_text(fs, README)
+    repair = syntax["env_repair_inline"]
+    staged = repair["staged_path_fix"]
+    modes = repair["webuniverse"]
+    held = repair["still_held_for_images"]
+    unfixable = repair["unfixable"]
+    total_fix = sum(staged.values())
+    section = (
+        f"{total_fix:,} agentic rows staged their setup files one directory too deep: the inlining pass\n"
+        "kept the Hugging Face layout (`environment/task_file/...`) while the task's own Dockerfile copies\n"
+        "from the build-context root (`COPY task_file/ ...`). The keys were rewritten so every `COPY`\n"
+        "source resolves against the context each Dockerfile assumes. No row's environment, task text or\n"
+        "declared resources changed.\n\n"
+        "| source | rows with staged paths repaired |\n| --- | ---: |\n"
+        + "\n".join(f"| `{source}` | {count:,} |" for source, count in sorted(staged.items()))
+        + "\n\nFor `WebUniverse-NSL/WebUniverse-Env (fuzzed)`, whose reference is an archive rather than a\n"
+        f"staged map, {modes.get('empty', 0):,} rows whose archive carries no setup files had the dead\n"
+        f"reference cleared, and {modes.get('inline', 0):,} rows whose files fit the inline budget carry them\n"
+        f"with context-relative keys. {modes.get('images_pending', 0):,} WebUniverse rows and\n"
+        f"{sum(held.values()):,} other rows are still held for the digest-pinned images that need registry\n"
+        "write access; they keep their reference unchanged.\n"
+        f"{len(unfixable):,} rows are recorded unfixable. `zhanli_li_dataworld_train_2k_part1:dataworld-p000360-cause-3`\n"
+        "and `...:dataworld-p000360-consequence-3` share a 5.9 GB asset set, and with the 5.3 GB\n"
+        "`seedtasks-dataworld` base image they need 11.2 GB, above the 10 GB sandbox disk cap.\n"
+    )
+    text = replace_markdown_section(text, "Staged setup paths", section, "Setup files")
+    local = workdir / "README.md"
+    local.write_text(text, encoding="utf-8")
+    put_file(fs, local, README)
+    return {"sha256": _file_sha256(local)}
+
+
+def verify_inline(fs: Any, workdir: Path) -> dict[str, Any]:
+    """Prove pool v3 keeps every pool-filter identity and repairs only staged paths and the no-image WebUniverse rows."""
+    report = json.loads(read_text(fs, REPORT))["env_repair_inline"]
+    pool_revision = report["pool_revision"]
+    old_pool = read_parquet(fs, f"{BACKUP}/seed_tasks.filtered.v2.parquet")
+    new_pool = read_parquet(fs, POOL_V3)
+    if old_pool.num_rows != new_pool.num_rows:
+        raise ValueError("The repaired pool changes the row count")
+    for column in ("POOL_TASK_KEY", "TASK_ID"):
+        if old_pool.column(column).to_pylist() != new_pool.column(column).to_pylist():
+            raise ValueError(f"The repaired pool changes {column} or its order")
+    local = workdir / "seed_tasks.filtered.v3.parquet"
+    fs.get_file(POOL_V3, str(local))
+    if _file_sha256(local) != pool_revision:
+        raise ValueError("The published pool sha256 does not match the recorded pool_revision")
+    old_env = old_pool.column("ENVIRONMENT").to_pylist()
+    old_files = old_pool.column("ENVIRONMENT_FILES").to_pylist()
+    new_env = new_pool.column("ENVIRONMENT").to_pylist()
+    new_files = new_pool.column("ENVIRONMENT_FILES").to_pylist()
+    sources = new_pool.column("SOURCE").to_pylist()
+    keys = new_pool.column("POOL_TASK_KEY").to_pylist()
+    changed = collections.Counter()
+    for index, key in enumerate(keys):
+        if old_env[index] != new_env[index]:
+            raise ValueError(f"A repaired row changed its environment: {key}")
+        if old_files[index] == new_files[index]:
+            continue
+        changed[sources[index]] += 1
+        if key in report["unfixable"]:
+            raise ValueError(f"An unfixable row changed: {key}")
+        if sources[index] in KEY_FIX_SOURCES:
+            staged = inline_map(new_files[index])
+            if staged is None:
+                raise ValueError(f"A staged-path repair is not an inline map: {key}")
+            ok, missing = inline_satisfies(new_env[index], staged)
+            if not ok:
+                raise ValueError(f"A staged-path repair still misses {missing}: {key}")
+        elif sources[index] == SOURCE_WEBUNIVERSE:
+            if new_files[index] == "":
+                continue
+            staged = inline_map(new_files[index])
+            if staged is None:
+                raise ValueError(f"A WebUniverse inline repair is not a map: {key}")
+            ok, missing = inline_satisfies(new_env[index], staged)
+            if not ok:
+                raise ValueError(f"A WebUniverse inline repair still misses {missing}: {key}")
+        else:
+            raise ValueError(f"An unexpected row changed: {sources[index]}: {key}")
+    if dict(changed) != report["per_source_changed"]:
+        raise ValueError(f"The pool changes {dict(changed)} rows but the report counts {report['per_source_changed']}")
+    held = set(read_parquet(fs, UNRESOLVED).column("pool_task_key").to_pylist())
+    unresolved = set(report["unfixable"])
+    changed_keys = {keys[index] for index in range(len(keys)) if old_files[index] != new_files[index]}
+    leftover = held - changed_keys - unresolved
+    waiting = sum(report["still_held_for_images"].values()) + report["webuniverse"].get("images_pending", 0)
+    if len(leftover) != waiting:
+        raise ValueError(f"{len(leftover)} held rows still carry external references but the report says {waiting}")
+    shards = read_parquet(fs, SHARDS)
+    old_shards = read_parquet(fs, f"{BACKUP}/shards.parquet")
+    columns = {name: shards.column(name).to_pylist() for name in shards.column_names}
+    before = {name: old_shards.column(name).to_pylist() for name in old_shards.column_names}
+    for name in ("shard_id", "n_tasks", "task_keys_sha256", "source", "teacher", "agentic", "harness"):
+        if columns[name] != before[name]:
+            raise ValueError(f"The shard table changes {name}")
+    if set(columns["pool"]) != {POOL_V3} or set(columns["pool_revision"]) != {pool_revision}:
+        raise ValueError("A shard row does not point at the repaired pool")
+    assignments = read_parquet(fs, ASSIGNMENTS)
+    old_assignments = read_parquet(fs, f"{BACKUP}/assignments.parquet")
+    triple = list(zip(assignments.column("pool_task_key").to_pylist(), assignments.column("teacher").to_pylist(), assignments.column("shard_id").to_pylist(), strict=True))
+    old_triple = list(zip(old_assignments.column("pool_task_key").to_pylist(), old_assignments.column("teacher").to_pylist(), old_assignments.column("shard_id").to_pylist(), strict=True))
+    if triple != old_triple:
+        raise ValueError("The assignment table changes a (task, teacher, shard) triple")
+    return {
+        "pool_rows": new_pool.num_rows,
+        "pool_revision": pool_revision,
+        "changed_rows": dict(changed),
+        "unfixable_rows": len(unresolved),
+        "waiting_for_images": sum(report["still_held_for_images"].values()) + report["webuniverse"].get("images_pending", 0),
+        "shards": shards.num_rows,
+        "assignments": assignments.num_rows,
+        "assignment_digest": content_sha256("\n".join(f"{key}|{teacher}|{shard}" for key, teacher, shard in triple).encode()),
+    }
 
 
 def verify(fs: Any, workdir: Path) -> dict[str, Any]:
@@ -2286,7 +2518,17 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--mode",
-        choices=(MODE_INSPECT, MODE_MEASURE, MODE_PROBE, MODE_BUILD, MODE_PATHS, MODE_APPLY, MODE_VERIFY),
+        choices=(
+            MODE_INSPECT,
+            MODE_MEASURE,
+            MODE_PROBE,
+            MODE_BUILD,
+            MODE_PATHS,
+            MODE_APPLY,
+            MODE_VERIFY,
+            MODE_APPLY_INLINE,
+            MODE_VERIFY_INLINE,
+        ),
         required=True,
     )
     parser.add_argument("--revision", default="")
@@ -2313,6 +2555,12 @@ def main() -> None:
             return
         if args.mode == MODE_PATHS:
             log.info("PATHS_DONE %s", json.dumps(analyze_paths(fs, workdir), sort_keys=True)[:4000])
+            return
+        if args.mode == MODE_APPLY_INLINE:
+            log.info("APPLY_INLINE_DONE %s", json.dumps(apply_inline(fs, workdir, args.revision), sort_keys=True)[:4000])
+            return
+        if args.mode == MODE_VERIFY_INLINE:
+            log.info("VERIFY_INLINE_OK %s", json.dumps(verify_inline(fs, workdir), sort_keys=True)[:4000])
             return
         if args.mode == MODE_BUILD:
             build(fs, workdir, args.only, args.limit, args.concurrency, args.digests)
