@@ -890,7 +890,9 @@ def write_image(
     (layout / "oci-layout").write_text(json.dumps({"imageLayoutVersion": "1.0.0"}))
     for descriptor in base.layers:
         source = base.directory / "blobs" / "sha256" / descriptor["digest"].split(":", 1)[1]
-        os.link(source, layout / "blobs" / "sha256" / descriptor["digest"].split(":", 1)[1])
+        target = layout / "blobs" / "sha256" / descriptor["digest"].split(":", 1)[1]
+        if not target.exists():
+            os.link(source, target)
     shutil.move(layer_path, layout / "blobs" / "sha256" / digest.split(":", 1)[1])
     config = json.loads(json.dumps(base.config))
     config["rootfs"]["diff_ids"].append(diff_id)
