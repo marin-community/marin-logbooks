@@ -327,3 +327,32 @@ status: active
   point. The four large sources need driver-side resolution, which the
   coordinator ruled out for now, so the driver holds them; OfficeRL is blocked
   only on the two rows whose seed file exceeds 32 MB.
+
+## 2026-12-22 23:10 EST — non-agentic runner dispatched (lane 6)
+
+- **Question.** Get every non-agentic (task, teacher) pair into rollouts, in the region where the
+  teacher has replicas, keeping every replica busy without waiting on a human between shards.
+- **Design.** One slot per serving replica; one long-lived Iris job per slot that works its own queue of
+  shards. The driver's per-shard parquet is the resume point, so a preemption loses only the shard in
+  flight. 33 slots for 3,776 shards and 3,921,440 pairs: rno2a 4 (deepseek, ergo, mistral, kimi), 02a 2
+  (muse, inkling), west-01a 27 (glm 6, hy4 4, inkling-west 4, mistral-west 2, deepseek-west 1,
+  muse-w1..w3, ergo-w1..w3, kimi-w1..w4).
+- **Placement.** Each teacher's shards split between its home region and west-01a by teacher-fleet's
+  node share (inkling 1:4, muse 2:6, ergo 2:6, kimi 2:8, deepseek 1:1, mistral 1:2, glm/hy4 all west),
+  spread evenly across every prefix of the pass order so pass 1 lands at its share immediately. Within
+  a region, shards are dealt to slots by cumulative task count. 16 in-flight attempts per slot, the
+  calibration's batched setting; 3600 s rollout deadline.
+- **Smoke, then scale.** Three one-shard roots first. Inkling 3/3 rows in 120 s, hy4 3/3 rows and 15.8k
+  completion tokens in 139 s, and the ledger and state records read back correctly, then 33 roots.
+- **Findings.** (1) The six home-region teacher jobs were killed externally at 02:38-02:44 UTC and
+  resubmitted by teacher-fleet once asked; the 843k home pairs were held rather than re-placed onto
+  west. (2) In-cluster probes are the only way to see endpoint registration: the hub lists neither
+  rno2a nor 02a nor west endpoints, while each cluster's own controller lists its own. Endpoint names
+  are literal `/serve/<name>`. (3) A configuration fault burns a queue fast: Kimi failed all 378 of its
+  west shards in two minutes because the driver's `execute_shard` pins `trust_remote_code=False` and
+  Kimi's tokenizer ships custom code. The lane's worker now mirrors `execute_shard` with the flag from
+  the slot queue and stops a slot after three consecutive fast failures. 373 bogus `failed` records
+  were deleted so the ledger reports those shards as pending.
+- **Evidence.** Marin `benfeuer/nonagentic-runner` commit `695ec85cd1e` (tree `df2e5b7d089a`), run code
+  in `logbooks/155-seed-task-rollouts/nonagentic_runner/`, lane ledger at
+  `experiments/active/seed-rollouts/nonagentic-runner/ledger.parquet`, roots in `roots.json`.
