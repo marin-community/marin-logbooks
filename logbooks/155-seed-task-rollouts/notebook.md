@@ -286,7 +286,8 @@ status: active
   Every reference is resolved at its own pinned revision: an HF dataset directory
   at `@<commit>`, an HF archive plus subpath, a FACET zip plus task directory, a
   GitHub `tar.gz/<commit>`, or a seed-file pointer's parquet row.
-  `inline_env_files.py` revision `35b00c406`.
+  `inline_env_files.py` at `35b00c406`; the apply ran revision `2011f4be2` and
+  the verify `3ac956ce9`.
 - **Material command.** In-region Iris CPU jobs on `cw-rno2a`:
   `/benfeuer/seedtasks-env-inline-survey`, `-survey-r2`, `-survey-r4` (classify
   and cost), `-apply-r2` (write; the first apply was cancelled before any write
