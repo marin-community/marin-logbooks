@@ -68,7 +68,7 @@ def _biases(hidden, tokens, positions, head, count, temperature):
         keep = start + jnp.arange(block)[None, :] < count[:, None]
         global_total += jnp.sum(jnp.where(keep[..., None], probabilities, 0.0), axis=1, keepdims=True)
         tile = jax.lax.dynamic_slice_in_dim(weights, start, block, axis=2)
-        conditional_total += jnp.matmul(tile, probabilities, precision=jax.lax.Precision.HIGH)
+        conditional_total += jnp.matmul(tile, probabilities, precision=jax.lax.Precision.HIGHEST)
         return global_total, conditional_total
 
     steps = (count.max() + block - 1) // block
