@@ -624,3 +624,21 @@ status: active
 - B1-1 completed after the single-batch repair, with 275,659 scanned documents, 508,506 candidate pairs and 237 removals. All 36 slice scans are complete.
 - Regional finalization job `/benfeuer/lcemix-decon-final-b1` verified the ledger and delivery counts across all 28 B1 caches. The four slice reports cover 20,917 source shards, 1,101,827 scanned documents, 2,049,152 candidate pairs and 966 removals (0.0877%). The reconciled report counts 908 shards with hits. Report: `s3://marin-us-east-02a/marin/lcemix/decon/2026.12.23-r4/final-B1/report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Flcemix%2Fdecon%2F2026.12.23-r4%2Ffinal-B1%2Freport.json)).
 - The C, B2 and B1 component finalizers succeeded. The remaining ten slices (ordinary A and D) have complete scans and are draining scores, marking, and delivery. After their finalizers, measure the r4 curriculum and fixed 262K manifest and dry-plan the approved training continuation.
+
+
+### 2026-12-23 23:51 UTC — all r4 decontamination ledgers reconciled
+
+All 36 slice reports and five component finalizers completed. A5 recovered one unscored file (338 pairs) from its persisted checkpoint after a score-future failure. A6's recovered score pools completed Longmino and both PDF caches. The last A6 slice report was complete at 23:47 UTC; the A finalizer succeeded at 23:50:48. D finalized at 23:42:48.
+
+| Component | Caches | Source shards | Scanned docs | Candidate pairs | Removed docs | Hit shards |
+|---|---:|---:|---:|---:|---:|---:|
+| A, including multilingual | 88 | 25,665 | 2,683,038 | 28,255,622 | 2,369 | 1,498 |
+| B1 | 28 | 20,917 | 1,101,827 | 2,049,152 | 966 | 908 |
+| B2 | 3 | 150 | 356,460 | 938,329 | 197 | 100 |
+| C | 20 | 957 | 393,001 | 301,912 | 0 | 0 |
+| D | 19 | 27,787 | 15,904,318 | 7,485,082 | 1,736 | 1,652 |
+| **Total** | **158** | **75,476** | **20,438,644** | **39,030,097** | **5,268** | **4,158** |
+
+The overall document removal rate is 0.0258%. The 18 multilingual language builds contribute 467,109 of A's scanned documents and 16 removals. Each reconciled component report resides at `s3://marin-us-east-02a/marin/lcemix/decon/2026.12.23-r4/final-<component>/report.json` ([A](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Flcemix%2Fdecon%2F2026.12.23-r4%2Ffinal-A%2Freport.json), [D](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Flcemix%2Fdecon%2F2026.12.23-r4%2Ffinal-D%2Freport.json)). The [final decontamination table](https://github.com/marin-community/marin-logbooks/issues/162#issuecomment-8013578618) is recorded on #162.
+
+Regional `/benfeuer/lcemix-stats-r4` began at 23:51 UTC to preflight the completed ledgers, measure post-drop length stats, and publish the four-stage and fixed-262K manifests. The validated parity and preset plan follow.
