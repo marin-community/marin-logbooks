@@ -2675,3 +2675,21 @@ Other 512 G4 forecasts are .040857 held, .044370 log, .041589 inverse root, .042
 Run `triple_forecast` on p65, with d768/1024/1536/2048 and raw width as primary, active non-embedding parameter count as sensitivity. Fit the intercept and slope on only three measurements. Evaluate absolute G4, 4K and full errors and errors in the recipe difference vs 4× standard. For 512 also add the mean increment across the three smaller models to a d2048 measurement at 128 or 256. Use matched trajectories for those comparisons. This replays known endpoints. The d1536 CP4 4× growing forecast above remains prospective.
 
 The four recipes form a controlled factorial comparison at each width. They do not choose a width-specific optimum. The d2048 16K parent uses a shorter extension, and growing attention at d1536 uses a different layout. Always distinguish a test using only smaller models from one that uses a short target-width run. For a budget decision allow losses up to .0005 higher and G4 up to .0005 lower. For accuracy report absolute errors.
+
+### 2026-12-23 23:20 UTC - Timing, model size, and a direct three-save test
+
+The d1024 direct blend at 256 on 238 met the 4K and full tolerances but missed G4 by −.000665. At 512, from only 64/128/256, freeze these forecasts before scoring. Regress loss on log update or inverse square root of update with an intercept. Use paired bytes as in `direct_transfer`. The original 128-origin forecast remains primary.
+
+| 238 documents | 4K | Full | G4 | 16K | G16 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Carry 256 | .644375 | .602040 | .042335 | .630826 | .028787 |
+| Inverse root | .644444 | .601459 | .042985 | .630514 | .029055 |
+| Log | .644435 | .600778 | .043657 | .630159 | .029381 |
+
+The [three-save replay](https://github.com/marin-community/marin-logbooks/commit/01c12cd7688a16b2d1875a4c9e7fcc159fbddd4c) across 55 targets found inverse-root G4 MAE .000521 vs .000772 held. The paired improvement is .000252 [.000126, .000310]. Log wins on the 15 forecasts at 512 but its reduction there spans zero. Across 40 recipe differences the inverse-root reduction is .000028 [−.000094, .000090]. Width-only log MAE .001797 across 23 trials. Anchor at d2048/256 and add the mean 256→512 change from three smaller widths instead. On the three complete arms G4/full/4K MAE becomes .000283/.000380/.000295. Only two arms meet .0005 for all errors. From 128 none do. The 4× growing arm at d1536 is pending at this cutoff.
+
+**What scales.** Use `ladder_schedule` and `lce_continuation` as in `exposure._clock` with the actual optimizer count. 4K budgets scale with active parameters and peak rates follow the Mochiko heuristic. Nominal 65K budgets are 534/1429/4245/10326 for d768 through d2048. The common 512 updates represent 96/36/12/5% respectively. The actual 16K parents received 3349/8960/26619/2048 updates, the last vs 64749 nominal. Thus d2048 starts at 4.891% peak instead of 1.550%. The .31648 control at 128 above underperforms. Compare equal update budget and equal fractional progress on the direct path, starting at 5% peak at all widths.
+
+**Checkpoint timing.** The durable metadata marker in each checkpoint plus Iris task start allows measuring time to a save. From outer task start to save, d1536 CP4 16× growing reached 256 after 1998 s and 512 after 3688 s. The 2× update opportunity corresponds to 1.846× elapsed time. Training proceeded to 512 to check the prediction.
+
+**D2048 direct.** In a retrospective scan of direct updates 2048/2176/2304/2362/2560/3072 against 16× growing staged 2048 + 2048, 2362 is the first to meet all three point limits on p65. Δ4K/65K/G4 = +.000082/+.000317/−.000235. On 238 already scored, +.000063/+.000421/−.000358. The latter full-loss interval [−.000282, .001167] crosses the tolerance. Estimated 1.434× by training FLOPs, 1.734× by tokens. Measured 15341.224 / 10485.985 = 1.463× to the saves including startup. Count full elapsed time of any preceding segments. GPU task time through the saves is 260.238 / 183.426 = 1.419× on GB200. The shorter staged 2048 + 512 finishes in 8604.28 s and is faster still. Check whether the larger margin at 3072 repeats on 238. Keep the earlier fixed equal-FLOP and equal-token tests separate.
