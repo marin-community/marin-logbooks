@@ -17,7 +17,7 @@ from experiments.models import ModelConfig, download_model
 from experiments.post_training.capabilities172.materialize import SMOKE_ROWS, VALIDATION_ROWS, build_data
 from experiments.post_training.rl_compose import _training_config, run_step
 from experiments.post_training.rl_presets import NO_DRAFT, Preset
-from experiments.post_training.snowball_rl import EVALUATIONS, SNOWBALL
+from experiments.post_training.snowball_rl import EVALUATIONS, P40, SNOWBALL
 
 MODEL_ID = "open-athena/Marin-Snowball-67B-A2B-v0.1"
 REVISION = "adc0078a19a4383bc998fcdb43867b3360baf5f3"
@@ -37,7 +37,9 @@ def training_preset(smoke: bool) -> Preset:
         tokenizer_revision=REVISION,
         relative_path="",
     )
-    layout = replace(base.recipe.layout, priority="batch")
+    # Keep the smoke reproducible and place both full runs next to the checkpoint bucket.
+    cluster = base.recipe.layout.cluster if smoke else P40.cluster
+    layout = replace(base.recipe.layout, priority="batch", cluster=cluster)
     return replace(
         base,
         recipe=replace(base.recipe, layout=layout),

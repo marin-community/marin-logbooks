@@ -192,3 +192,46 @@ def test_empty_length_failure_must_have_matching_zero_score_and_status():
         corrupt = attempt.model_copy(update={"grades": grades})
         bad = audit._first_answer(RolloutRecord(corrupt, (output,)), expected, 1024, 1024, 2048)
         assert not bad["task_grade_agrees_with_exact"]
+
+
+def test_matching_answer_on_last_token_counts_as_reward_but_misses_normal_stop(tmp_path):
+    records = _fixture(tmp_path)
+    tasks = {"task": audit.Expected("task", "arithmetic", "42")}
+    events = [{"uid": "uid-a", "rollout_policy_step": 1, "batch_id": 1, "trajectory_count": 4, "response_tokens": 4}]
+    first = next(row for row in records if row.attempt.rollout_id == "rollout-1")
+    conversation = first.conversations[0]
+    message = conversation.messages[0]
+    assert message.generation is not None
+    limited = message.generation.model_copy(update={"stop_reason": "length"})
+    output = conversation.model_copy(update={"messages": [message.model_copy(update={"generation": limited})]})
+    attempt = first.attempt.model_copy(update={"stop_reason": "length"})
+    rows = [RolloutRecord(attempt, (output,)) if row is first else row for row in records]
+    result = audit.analyze(
+        rows,
+        tasks,
+        {"eval/": tasks},
+        _metrics(),
+        1,
+        events,
+        groups_per_update=1,
+        max_response=1,
+        expected_eval={("eval/", 0)},
+    )
+    assert result["verified"], result["issues"]
+    scores = result["first_answers"]["training"]
+    assert scores["exact"] == 2 and scores["normal_stop_exact"] == 1
+    assert scores["normal_stop_disagreements"] == scores["exact_at_limit"] == 1
+    assert result["first_answers"]["disagreements"][0]["native_reward"] == 1.0
+    early = audit.analyze(
+        rows,
+        tasks,
+        {"eval/": tasks},
+        _metrics(),
+        1,
+        events,
+        groups_per_update=1,
+        max_response=2,
+        expected_eval={("eval/", 0)},
+    )
+    assert not early["verified"]
+    assert any("outside a verified exact answer" in issue for issue in early["issues"])

@@ -129,6 +129,14 @@ def _first_answer(row: RolloutRecord, expected: Expected, max_prompt: int, max_r
         "native_status": row.attempt.outcome.status.value,
         "native_grades": grades,
         "empty_length_failure": empty_length_failure,
+        "exact_at_limit": (
+            exact
+            and reward == 1.0
+            and generation.stop_reason == "length"
+            and row.attempt.stop_reason == "length"
+            and response_tokens == max_response
+            and row.attempt.outcome.status.value == "graded"
+        ),
         "task_grade_agrees_with_exact": (
             empty_length_failure
             or (
@@ -161,6 +169,7 @@ def _totals(answers: list[dict]) -> dict:
         "normal_stop_exact": sum(answer["exact_and_normal_stop"] for answer in complete),
         "reward_disagreements": sum(not answer["reward_agrees_with_exact"] for answer in complete),
         "task_grade_disagreements_or_missing": sum(not answer["task_grade_agrees_with_exact"] for answer in complete),
+        "exact_at_limit": sum(answer["exact_at_limit"] for answer in complete),
         "normal_stop_disagreements": sum(not answer["reward_agrees_with_normal_stop_exact"] for answer in complete),
         "multiple_generations": sum(answer["generations"] != 1 for answer in complete),
         "finish": dict(Counter(answer["finish"] for answer in complete)),
@@ -361,6 +370,9 @@ def analyze(
     eval_rows = [answer for by_task in eval_answers.values() for answer in by_task.values()]
     all_answers = training_answers + eval_rows
     total = _totals(all_answers)
+    # The training contract compares the visible text. The evaluation also requires a normal stop.
+    if total["normal_stop_disagreements"] != total["exact_at_limit"]:
+        issues.append("Reward differs from normal-stop scoring outside a verified exact answer at the token cap")
     if any(
         total[key]
         for key in (
@@ -368,7 +380,6 @@ def analyze(
             "multiple_generations",
             "prompt_mismatches",
             "reward_disagreements",
-            "normal_stop_disagreements",
             "task_grade_disagreements_or_missing",
             "prompt_over_budget",
             "response_over_budget",
@@ -393,6 +404,7 @@ def analyze(
                 answer
                 for answer in all_answers
                 if answer.get("missing_generation")
+                or not answer.get("reward_agrees_with_normal_stop_exact", False)
                 or not answer.get("reward_agrees_with_exact", False)
                 or not answer.get("task_grade_agrees_with_exact", False)
             ][:20],

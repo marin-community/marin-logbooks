@@ -185,3 +185,32 @@ Use [Google IFEval](https://huggingface.co/datasets/google/IFEval/tree/966cd8954
 Run `bash experiments/post_training/capabilities172/serve_transfer.sh TAG base --dry-run` for the released model. For a trained policy, replace `base` with the verified terminal JSON file pointing to its exact export. After the reviewed submission is ready, run `uv run --no-sync python -m experiments.post_training.capabilities172.transfer_eval DIR --endpoint ih172-TAG --gsm PARQUET --ifeval JSONL` with the pinned source files and add `--receipt TERMINAL_JSON` for a trained policy. Use `transfer_report` with the same arguments and `uv run --no-sync --with langdetect==1.0.9`. For trained vs released add `--reference BASE_DIR --reference-endpoint ih172-BASE_TAG`. Reproduce prompt order with the recorded seed. Scratch records are private. Publish aggregates and versioned source only.
 
 The native smoke test is in progress. The first 144 answers at step zero include 94 correct, 39 length stops with no answer and 11 incorrect completed answers. Empty length stops have a specific native submission-failure grade of zero. The audit now recognizes that status only when the attempt and generation both stopped at length, visible text is empty, and both the grade and reward are zero. Other missing grades remain errors.
+
+### 2026-12-23 07:23 UTC — Exact training reward and completed answers
+
+[The two-update run](https://github.com/marin-community/marin-logbooks/blob/c8d1f6d62cb761484f1a3a0c03a7f60553a821d4/experiments/post_training/capabilities172/launch.py) used the released Snowball weights, version `2026.12.23.1`, on `cw-rno2a`. Training job `/dlwh/checkpoints-ih172-mixed-smoke-2026.12.23.1-coordinator-c2e73c1e/checkpoints-ih172-mixed-smoke-2026.12.23.1-abf2c0fcf4cf`. Its [native records](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fmixed-smoke%2F2026.12.23.1%2Fexports%2F) live at `s3://marin-us-east-02a/marin/checkpoints/ih172/mixed-smoke/2026.12.23.1/exports/`.
+
+| Held-out questions | Step 0 | Step 1 | Step 2 |
+| --- | ---: | ---: | ---: |
+| Longer direct / 24 | 15 | 16 | 13 |
+| Longer neutral / 24 | 15 | 14 | 16 |
+| Longer conflict / 24 | 3 | 3 | 8 |
+| Longer all three / 24 | 3 | 2 | 7 |
+| Simple direct / 24 | 23 | 23 | 23 |
+| Simple neutral / 24 | 23 | 23 | 23 |
+| Simple conflict / 24 | 15 | 20 | 19 |
+| Simple all three / 24 | 15 | 20 | 19 |
+| Completed exact answers / 144 | 94 | 99 | 102 |
+| Stopped at the limit / 144 | 39 | 39 | 36 |
+
+The longer direct condition gained two cases and lost four. All four losses hit the limit. The paired change was −8.3 points [−25.0, 4.2]. Longer conflicts gained six and lost one, +20.8 points [4.2, 37.5]. Exact wrong suggestions fell from three to one and 15 of the 24 final conflict replies still ran out of tokens. The smoke panel is small. The intervals describe problem resampling for one run. The two updates drew from the same initial policy version due to prefetch, so the training samples cannot show how exploration changed over time.
+
+Two finite updates each consumed 128 groups of four, linked by native UID and policy version to all 256 consumed events. Each condition contributed 64 consumed groups. Direct, neutral, conflict and legitimate revision respectively had 111, 122, 38 and 140 normally completed correct answers out of 256, with 9, 11, 23 and 15 groups containing both success and failure on that endpoint. Of the 1,024 consumed samples, 580 hit the token limit. The updates consumed 204,012 prompt and 853,238 generated tokens. The latter matches the trainer. Generating ahead raised training cost to 2,048 replies, 412,204 prompt and 1,707,524 generated tokens. Evaluations added 432 replies, 62,661 prompt and 268,486 generated tokens.
+
+All 2,480 first answers matched the source prompts and the whole trimmed visible-answer contract. One consumed reply in the second update (`ih172-practice-172-arithmetic-0134-conflict`) returned the exact target on a length stop. It earned the configured reward. The completed-answer measure counts it as a miss. The audit records this distinction and accepts it only for a correct graded reply at exactly the cap with both length flags. A shorter or inconsistent completion still fails verification. No evaluation answer crossed this boundary.
+
+The two training cycles took 1,278 seconds. The runtime attributed 276 to the core loop and 1,003 to the rest, including evaluation and checkpoint work. Writes to a shared archive repeatedly encountered conditional-write conflicts. These counters cannot identify the incremental cost of those retries. Keep the 40-GPU layout, batch priority, four workers and all native records. Place both full arms sequentially on `cw-us-east-02a`, the original P40 location and the region of the input, checkpoint and export bucket. Fresh inventory showed all 32 H100 hosts reporting the expected driver. That observation covers hardware, not scheduler availability. Judge each full run against its own starting evaluation.
+
+The [numeric grading contract](numeric-grading.md) for independent transfer was [fixed before the first request](https://github.com/marin-community/marin-logbooks/issues/172#issuecomment-7983543951). Report ordinary numeric extraction separately from solving the problem in the specified form.
+
+The training job succeeded. A separate export job is converting the saved step 2 weights. The full runs remain gated on the export, coordinator and native receipt.
