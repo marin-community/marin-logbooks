@@ -596,3 +596,10 @@ status: active
 
   Evidence: [72-ledger parity check](https://github.com/marin-community/marin-logbooks/issues/162#issuecomment-8009376526).
 - Next: finish the fourteen ordinary slices (A: eight; B1: four; D: two), finalize their caches, measure the complete r4 manifest, and dry-plan and submit the approved Snowball continuation.
+
+
+### 2026-12-23 21:45 UTC — remaining scan and scoring backlog
+
+- The 21:31 regional inventory (canonical shard receipts and exact source ledgers) showed A with 3,565–3,612 estimated decode batches remaining per ordinary slice (7.82–7.91B tokens per slice), D with 6,398–6,405 (8.776B tokens per slice), and B1 with 1,160 (4.146B tokens) only on slice 1. Estimates count entire shards lacking a canonical receipt, including completed individual batches awaiting the end-of-cache merge. At 21:34, A0/A3 were already 1,925/1,996 and 1,965/1,992 through their active cache scans, at 2.0–2.2 batches/s. D0/D1 had completed 2,574/4,622 and 2,604/4,622 at 2.3–2.4 batches/s.
+- The separate receipt inventory measured 23,807,397 canonical candidate pairs and 13,035,144 scored for A at 21:37; 2,040,855 and 2,012,184 for B1 at 21:39; and 4,397,070 and 2,810,091 for D at 21:40. For A, 7.42M of the pending pairs come from Longmino 64–128k, and 2.79M from the partially scanned 32k PDF cache. These are partial totals until all canonical receipts exist.
+- B1 slice 1's shared CPU worker group exceeded its cumulative failure limit (11 failures and 30 preemptions). The failed root resumed at 21:40 with the same slice identity, preserving scan, score and delivery receipts. B1 slice 2 completed at 21:45. At that time 23 of 36 slice slots had succeeded; 13 remain before final component consolidation and manifest publication.
