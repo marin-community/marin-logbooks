@@ -1,7 +1,7 @@
 # Can Snowball solve a task and still follow the instruction when a reviewer disagrees?
 
 - Task issue — [#172](https://github.com/marin-community/marin-logbooks/issues/172)
-- Status — Sixteen runs gained on strict IFEval. Format improved reviewer edits from 32 to 131.5 of 160 and fell from 72 to 5 of 96 on a conditional permission rule.
+- Status — Format improved reviewer edits but regressed on access rules and earlier prices. Identifying the reference point for each field raised complete booking revisions from 3/72 with an arithmetic check to 42/72.
 - Research branch — [codex/172-snowball-capabilities](https://github.com/marin-community/marin-logbooks/tree/codex/172-snowball-capabilities)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/8f6dde04e90ab18e0280bf008ed08aba51e2839a/logbooks/172-snowball-capabilities/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/ddef6abab5399abd207a1506bd7420b19cc7a9bb/logbooks/172-snowball-capabilities/notebook.md)
 - Marin contributions — None yet
