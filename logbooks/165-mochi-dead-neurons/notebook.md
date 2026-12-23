@@ -1280,3 +1280,31 @@ The penalty for muting late routed outputs grew in every arm. Its ordering persi
 All 20 workers finished on West in one attempt, with 98.03 H100-hours in total. The first worker started at 17:27:26 UTC and the last finished at 18:42:52 UTC. Median duration was 73.54 minutes. All 280 summaries passed the zero-drop and finite-loss checks for 162 masks × 128 excerpts each. No model checkpoints were retained. The older secondary screen is separate. It now has 11 fresh seeds through seed 15, including a successful retry on shift128 seed 14 and one missing shift128 endpoint on seed 11. Width has eight pairs through seed 12.
 
 Use the [pinned launcher](https://github.com/marin-community/marin-logbooks/tree/f8248e2ffa2/logbooks/165-mochi-dead-neurons) and the schedule above. To reproduce the analysis, save each summary as `<run>-<step>.json` in a single directory. Run `uv run logbooks/165-mochi-dead-neurons/warmup_horizon.py results --csv trajectories.csv`. In either HTML report, expand **Longer training** to see the paired curves and download the CSV.
+
+### 2026-12-23 — Early collapse at d2048 in a second Mochi run
+
+The 32-layer d2048 run already has 61.6% of layer 0 below a joint norm of 0.3 at its first permanent save. Layers 0 and 1 account for 93.9% of all crossings in that checkpoint. At the second save 313,099 of those 323,106 low-norm layer-0 units still meet the criterion. We missed the onset in this run. The fraction of low-norm units in layer 0 of the 22-layer model stays near 4% from step 6,000 onward.
+
+| Run | Step | Tokens (B) | L0 gain RMS | L0 below 0.3 | L1 below 0.3 | L2 below 0.3 | L0 all three below 0.01 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 22L | 3,000 | 138.4 | 0.6055 | 3.418% | 0.005% | 0.000% | 0.059% |
+| 22L | 6,000 | 276.8 | 0.5351 | 4.048% | 0.010% | 0.000% | 2.411% |
+| 22L | 9,000 | 415.2 | 0.5243 | 4.016% | 0.012% | 0.001% | 3.327% |
+| 22L | 12,000 | 553.6 | 0.5294 | 3.935% | 0.011% | 0.001% | 3.591% |
+| 22L | 15,000 | 692.1 | 0.5404 | 3.885% | 0.010% | 0.001% | 3.670% |
+| 32L | 16,136 | 270.7 | 0.0515 | 61.628% | 24.258% | 3.562% | 51.179% |
+| 32L | 32,272 | 541.4 | 0.0593 | 62.458% | 24.563% | 3.778% | 57.630% |
+
+In the 32-layer run 315 of 512 layer-0 experts have a majority of their units below the joint threshold at step 16,136. At step 32,272 that number is 322. The fraction with each of the three norms under 0.01 rises by 6.45 percentage points. The first threshold alone understates how much the small vectors continue to shrink.
+
+The 22-layer rung had a smaller but widespread signal. At step 15,000 its eight-expert estimate of 2.03% becomes 3.88% over all 384 experts. The two integer counts agree exactly with the earlier public-export sample for all 226 expert and checkpoint combinations. We read the authoritative FP32 weights and rounded them to BF16 to compare to that export.
+
+Compare the [original d2048 ladder](https://huggingface.co/open-athena/Marin-Mochi-Ladder-Base-d2048) and [BF16 run 1 of Mochi vs Belay](https://github.com/marin-community/marin/issues/13705). The two runs use 384 vs 512 routed experts, batch 11,264 vs 4,096 at sequence length 4,096, different learning rates, and different Harrier builds and schedules. The original has 22 layers and the second has 32. Fixed token counts give the deeper run 2.75 times as many updates. The comparison cannot identify a causal effect of depth.
+
+The CPU counts ran from a working copy before archival. [Archived source](https://github.com/marin-community/marin-logbooks/tree/8eb2e8b9414/logbooks/165-mochi-dead-neurons/ladder) includes formatting and portable job arguments. Use the two permanent checkpoint series in the script and collect the small per-expert summaries from the attempt outputs. The old run was preempted once and Iris retried it. Repeated rows agree. No new training.
+
+```bash
+study=logbooks/165-mochi-dead-neurons/ladder
+bash "$study/count.sh" old md-ladder-old-count-1223
+bash "$study/count.sh" new md-ladder-new-count-1223
+```

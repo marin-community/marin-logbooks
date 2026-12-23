@@ -1,0 +1,82 @@
+<!-- ladder23 start -->
+<style>
+#ladder23{background:#fff;border:1px solid #b4c6ce;color:#213542;border-radius:10px;padding:14px 16px;margin:16px 0;font:14px/1.5 system-ui;max-width:100%}
+#ladder23 summary{cursor:pointer;font-weight:650;font-size:16px}
+#ladder23 .ltag{margin:12px 0 8px;background:#e9f3f0;border-radius:5px;padding:12px;max-width:1040px}
+#ladder23 .lrow{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:12px 0}
+#ladder23 label,#ladder23 p{font:inherit;color:inherit;max-width:100ch;margin:6px 0}
+#ladder23 select{font:inherit;background:white;color:inherit;border:1px solid #abc1c9;border-radius:5px;padding:4px}
+#ladder23 .lscroll{overflow:auto;max-width:100%}
+#ladder23 table{font:13px/1.45 system-ui;font-variant-numeric:tabular-nums;border-collapse:collapse;min-width:900px;width:100%;max-width:1150px;white-space:nowrap}
+#ladder23 td,#ladder23 th{text-align:right;padding:6px 9px;border-bottom:1px solid #dfe6e7}
+#ladder23 td:first-child,#ladder23 th:first-child{text-align:left}
+#ladder23 .lg{display:block;min-width:650px;width:100%;max-width:1090px;height:auto}
+#ladder23 .lkey{font-weight:600;margin-right:16px;white-space:nowrap}
+#ladder23 .lh{font-size:16px;font-weight:650;margin:16px 0 6px}
+</style>
+<details id="ladder23"><summary>Onset of collapse · two d2048 runs and early Mochi checkpoints</summary>
+<div class="ltag">__FINDING__</div>
+<p>Each point is a frozen checkpoint. Both d2048 runs have top-8 routing. The 22-layer model has 384 experts and the 32-layer model has 512. They also differ in batch, learning rate and data history. Matching token counts leaves those differences in place.</p>
+<div class="lrow">
+<label>Layer <select id="llayer"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
+<label>Neuron criterion <select id="lcriterion"><option value="below">Joint norm &lt; 0.3</option><option value="strict">Each norm &lt; 0.01</option></select></label>
+<label>Excerpts <select id="ldomain"><option value="both">All 64</option><option value="web">32 web</option><option value="code">32 code</option></select></label>
+</div>
+<div id="llegend"></div>
+<div class="lscroll"><svg id="lgraph" class="lg" viewBox="0 0 1000 284"></svg></div>
+<p>Horizontal axis in billions of training tokens. Lines connect measured saves. Hover for values. A lower input gain and a larger low-norm fraction can appear at different times.</p>
+<div class="lh">Routed contribution on intact inputs</div>
+<div class="lscroll"><table id="ltable"></table></div>
+<p>Loss changes are in nats/token. The middle window mutes three routed outputs starting at half depth, with all earlier layers intact. Each ± value gives 1.96 paired standard errors across excerpts. It excludes training variation. Each run has one training seed.</p>
+<div class="lh">What happens when we mute both MLP paths?</div>
+<div class="lscroll"><table id="ljoint"></table></div>
+<p>All three masks cover layers 0–2. The last column measures what muting the routed path costs after muting shared. A large interaction can indicate sensitivity to unusual residual states.</p>
+<div class="lh">Prefix ablations</div>
+<div class="lrow"><label>Window <select id="lphase"><option value="1">~550B tokens</option><option value="0">~275B tokens</option></select></label><label>MLP path <select id="lpath"><option value="routed">Routed</option><option value="shared">Shared</option><option value="both">Both</option></select></label></div>
+<div class="lscroll"><svg id="lpref" class="lg" viewBox="0 0 1000 286"></svg></div>
+<p>Each dot shows the mean change from intact after muting the first N layers on the selected path. Attention and residual connections stay active. Large prefix penalties can be nonmonotonic.</p>
+</details>
+<script>
+(()=>{
+const data=__DATA__;
+const el=k=>document.getElementById(k), colors={old:'#2364a1',new:'#b74d1d',full:'#00766a'},fmt=(v,n=4)=>Number(v).toFixed(n);
+const groups=Object.keys(colors).filter(k=>data.some(r=>r.name===k));
+el('llegend').innerHTML=groups.map(k=>'<span class="lkey" style="color:'+colors[k]+'">● '+data.find(r=>r.name===k).label+'</span>').join('');
+function plot(x,w,title,xlabel,xmax,series,lo,hi,prec,ticks){
+ const sx=v=>x+64+(w-92)*v/xmax,sy=v=>218-173*(v-lo)/(hi-lo);
+ let s='<g font-family="system-ui" fill="#334756" font-size="12">';
+ const text=(a,b,t,pos='middle',size=12)=>'<text x="'+a+'" y="'+b+'" text-anchor="'+pos+'" font-size="'+size+'">'+t+'</text>';
+ s+=text(x+64,20,title,'start',15);
+ for(let i=0;i<=4;i++){let v=lo+(hi-lo)*i/4; s+='<path stroke="#d6e1e5" d="M'+sx(0)+' '+sy(v)+'H'+sx(xmax)+'"/>'+text(x+55,sy(v)+4,fmt(v,prec),'end');}
+ for(let i=0;i<=ticks;i++){let v=xmax*i/ticks;s+=text(sx(v),238,fmt(v,0));}
+ s+=text(x+w/2,267,xlabel,'middle',13);
+ for(const [k,pts] of series){
+  s+='<polyline fill="none" stroke="'+colors[k]+'" stroke-width="2.6" points="'+pts.map(([a,b])=>sx(a)+','+sy(b)).join(' ')+'"/>';
+  for(let [a,b,l] of pts)s+='<circle cx="'+sx(a)+'" cy="'+sy(b)+'" r="4.8" stroke="white" stroke-width="1.4" fill="'+colors[k]+'"><title>'+l+' · '+fmt(b,5)+'</title></circle>';
+ }
+ return s+'</g>';
+}
+function draw(){
+ const l=+el('llayer').value,c=el('lcriterion').value,dom=el('ldomain').value;
+ const by=f=>groups.map(k=>[k,data.filter(r=>r.name===k&&r.norms[l]).map(r=>[r.tokens,f(r.norms[l]),r.label+' · '+r.step+' steps'])]);
+ let series=by(z=>z.gain), ymax=Math.ceil(Math.max(...series.flatMap(([,pts])=>pts.map(p=>p[1])))*5)/5;
+ el('lgraph').innerHTML=plot(0,500,'Layer '+l+' · gain RMS','Billions of tokens',700,series,0,ymax,2,7)+plot(500,500,'Layer '+l+' · low-norm neurons (%)','Billions of tokens',700,by(z=>100*z[c]/z.count),0,100,0,7);
+ const head=cols=>'<thead><tr>'+cols.map(z=>'<th>'+z+'</th>').join('')+'</tr></thead>', cells=cols=>'<tr>'+cols.map(z=>'<td>'+z+'</td>').join('')+'</tr>';
+ let table=head(['Model','Step','Tokens','Gain L'+l,'Low L'+l,'Intact','Δ routed L0','Δ routed L0–2','Δ middle']),joint=head(['Model','Step','Δ routed','Δ shared','Δ both','Δ routed given shared muted']);
+ for(let r of data){
+  const v=r.losses[dom],n=r.norms[l],lead=['<span style="color:'+colors[r.name]+'">'+r.label+'</span>',r.step.toLocaleString('en-US')], loss=k=>v?fmt(v[k][0])+' ± '+fmt(v[k][1]):'—';
+  table+=cells([...lead,fmt(r.tokens,1)+'B',n?fmt(n.gain,3):'—',n?fmt(100*n[c]/n.count,3)+'%':'—',v?fmt(v.intact[0]):'—',loss('routed-0-1'),loss('routed-0-3'),loss('routed-'+r.depth/2+'-'+(r.depth/2+3))]);
+  joint+=cells([...lead,loss('routed-0-3'),loss('shared-0-3'),loss('both-0-3'),loss('conditional')]);
+ }
+ el('ltable').innerHTML=table;el('ljoint').innerHTML=joint;
+ let p=el('lpath').value,t=+el('lphase').value?550:275;
+ let pref=data.filter(r=>Math.abs(r.tokens-t)<12&&r.losses[dom]).map(r=>[r.name,Array.from({length:10},(_,j)=>[j,j?r.losses[dom][p+'-0-'+j][0]:0,r.label+' · N = '+j])]);
+ const vals=pref.flatMap(([,pts])=>pts.map(q=>q[1]));
+ el('lpref').innerHTML=plot(0,1000,'Change from intact (nats/token)','Number of initial layers muted',9,pref,Math.min(0,...vals),Math.max(.01,...vals)*1.06,3,9);
+}
+document.querySelectorAll('#ladder23 select').forEach(e=>e.onchange=draw);
+draw();
+if(new URLSearchParams(location.search).get('study')==='ladder'||location.hash==='#ladder23')el('ladder23').open=true;
+})();
+</script>
+<!-- ladder23 end -->
