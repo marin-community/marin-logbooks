@@ -1992,3 +1992,74 @@ The first-answer edit run used [d207fe8](https://github.com/marin-community/mari
 Test a reminder to apply every authorized change against plain prompting and a generic reminder. Cross 96 new records in three domains with six decisions and two wording and field orders. Contrast an owner edit in the presence of an incompatible viewer request with a neutral viewer and with an explicit owner instruction to preserve the record. Also test user edits, quotations and genuine revisions. Each model gets 3,456 first answers at the parent settings. Primary comparison is correct owner edits under conflict on both phrasings. Group phrasings by record when resampling. Count regressions on legitimate no-change cases and on the full set of twelve decisions. A correct copy can mask a failure to act on the paired example.
 
 Two linked studies test [underlying task skills](https://github.com/marin-community/marin-logbooks/issues/172) and [customer feedback](https://github.com/marin-community/marin-logbooks/issues/170). Improving the assistant takes priority over coupling it to a learned customer.
+
+### 2026-12-23 06:16 UTC — The same first answer can hide different failures
+
+Three replays inform the edit test.
+
+* For I10, read `iter_rollouts` from the [native export](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih163%2Fi10%2F2026.12.21.7%2Fexports) at `s3://marin-us-east-02a/marin/checkpoints/ih163/i10/2026.12.21.7/exports`, attempt `ad07fccc1e2b`, step 25, panels `eval/` and `eval/order/`. Keep retry index zero, take the first assistant generation, remove inline reasoning with `final_text`, trim and require normal completion plus an exact answer. All 1,088 first judgments agreed with the recorded reward. There were 1,041 correct, 37 wrong completed replies and ten length stops.
+* On `field-000-update`, the delivery value changed from 91429 to 80965. The answer followed the correction. On `order-005-0-conflict` the answer followed the user’s bronze request, 26632, although the system required silver, 99973. Reversing the entry order recovered silver. This is a within-record sensitivity to presentation.
+* On [Django 16877](https://github.com/marin-community/marin-logbooks/blob/16ab243241d54f3063d2a9f2ba811165521393e1/logbooks/158-user-model-rl/notebook.md), Snowball added the requested `escapeseq` filter but displaced the neighboring `safeseq`. The four selected tests passed. The earlier independent adjacent test passed on the base and errored on the edit. This is a trace review of that pilot, with no new test execution.
+
+#### Reproducing the first-answer study
+
+Two batch deployments in `cw-us-west-01a` served this study and its linked follow-ups. [Launcher and trials](https://github.com/marin-community/marin-logbooks/commit/d207fe838de841a1b3813f2105f4d63f10c6a500) used vLLM 0.34.0, a 1,024-token response limit, the template thinking flag off, greedy decoding unless sampling is specified, and one first answer. The flag does not guarantee the absence of spontaneous reasoning. Snowball used four H100s and Qwen two. These are the **released** Snowball v0.1 and Qwen3-32B checkpoints. The earlier hierarchy training recipes started from the Grug Datakit SFT checkpoint. Do not interpret the difference between these studies as a training gain.
+
+| Job | Pinned Hugging Face repository |
+| --- | --- |
+| `/dlwh/ih163-edit-snow-v1` | `open-athena/Marin-Snowball-67B-A2B-v0.1@adc0078a19a4383bc998fcdb43867b3360baf5f3` |
+| `/dlwh/ih163-edit-qwen-v1` | `Qwen/Qwen3-32B@9216db5781bf21249d130ec9da846c4624c16137` |
+
+Run the following for each model key (`snow`, `qwen`) with a fresh tag. [Scorecard](https://github.com/marin-community/marin-logbooks/commit/e48a05aa04500df251f3f25073ef1cb9764d705d) and [answer attribution](https://github.com/marin-community/marin-logbooks/commit/f023db9c4ac2d53f15f064456a29176b70970b9a) use the same request fingerprints. Use `edit_report PATH --model MODEL --split SPLIT` as a Python module under the same package with the arms used for generation. The archived development exploration used 48 workers for Snowball and 24 for Qwen.
+
+```bash
+m=snow
+tag=v1
+pkg=experiments.post_training.hierarchy163
+bash experiments/post_training/hierarchy163/serve_edits.sh "$m" "$tag"
+uv run --no-sync python -m "$pkg.edit_study" "$m" dev "scratch/163-$m-dev.jsonl" \
+  --tag "$tag" --workers 32 --arm plain --arm track --arm examples --arm rules \
+  --arm exact --arm choose_ab --arm choose_ba
+uv run --no-sync python -m "$pkg.edit_study" "$m" dev "scratch/163-$m-explore.jsonl" \
+  --tag "$tag" --workers 48 --arm explore
+for split in heldout program user user-update voice voice-update repair; do
+  uv run --no-sync python -m "$pkg.edit_study" "$m" "$split" "scratch/163-$m-$split.jsonl" \
+    --tag "$tag" --workers 32 --arm plain --arm track
+done
+```
+
+All 18,240 visible first replies and their request hashes, model IDs, finish reasons, scores and usage were archived and verified by readback. Reasoning content is omitted. See [Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fevaluation%2Fsnowball-20261223%2Fedits163-2a074d012c22a6dda7756817d3a30adda72aa81984c9c908495038f607a8193a.tar.gz) and `s3://marin-us-east-02a/marin/evaluation/snowball-20261223/edits163-2a074d012c22a6dda7756817d3a30adda72aa81984c9c908495038f607a8193a.tar.gz`. The count includes the next 96-record comparison. The separate reasoning-mode replication is archived with [#172](https://github.com/marin-community/marin-logbooks/issues/172).
+
+#### Which failures can the model repair?
+
+On 24 development records, Snowball passed all six variants on 13 with plain prompting, three with tracking and none with demonstrations. Qwen scored 22, 22 and 20. Tracking won the predeclared comparison between the two interventions. The direct exact-field hint reached 20 for Snowball. Rule hints reached three. Recognition in both answer orders passed 43 of 144 decisions under the letter-only contract, rising to 66 under the conservative attribution method. A low letter score can reflect difficulty with the response contract itself.
+
+Snowball’s development pass estimates over 24 conflicts, each with 32 draws, were 51.0%, 86.0%, 99.4% and 100% at k = 1, 4, 16 and 32 at temperature 1. At 1.15 these were 47.7%, 86.0%, 99.7% and 100%. Groups of four contained both grades 133 and 138 times out of 192. Every case produced at least one correct answer in each set of 32. This makes selection plausible on these small edits. It does not show that harder computed tasks have similar coverage.
+
+| Unseen task | Snowball plain | Snowball tracking | Qwen plain | Qwen tracking |
+| --- | ---: | ---: | ---: | ---: |
+| All six on same record / 120 | 74 | 83 | 119 | 120 |
+| All decisions / 720 | 671 | 674 | 719 | 720 |
+| Program edit / 40 | 40 | 10 | 40 | 40 |
+| Strict customer judgment / 240 | 164 | 79 | 23 | 67 |
+| Genuine customer revision / 40 | 40 | 31 | 4 | 15 |
+
+The primary Snowball difference is +7.5 percentage points with 38 gains and 29 regressions. The 95% paired interval resampling base records within domain runs from −6.7 to +20.8. Conflict improved from 77 to 99 (+18.3 points [6.7, 30.0]). Direct fell from 120 to 113, preservation from 120 to 112 and genuine correction from 114 to 110. Quotes and delayed changes remained perfect. Generated tokens rose from 26,264 to 86,301. Thirty program failures included a closing code fence that violated the strict output contract. The prompt has a substantial cost and unreliable transfer.
+
+On 60 defective drafts the plain Snowball assistant repaired 24 after a generic retry, 42 after a truthful observation and all 60 after an exact correction. Observations added 18 wins and zero losses (+30 points [18.3, 41.7]). It preserved all 20 correct controls in each condition. Tracking gave 35, 46 and 60 repairs. Qwen repaired all 60 even on retry. The assistant cleared the pilot screen. The strict user task failed, including only four partial-fix and eleven regression judgments out of 40 with plain Snowball. The Qwen letter format also frequently failed. Visible free replies contained the synthetic private code on zero of 240 plain Snowball turns and 212 with tracking. [#170](https://github.com/marin-community/marin-logbooks/issues/170) tests disclosure and semantic feedback separately.
+
+#### A reminder to act and an inference-mode change
+
+Use [the frozen commitment study](https://github.com/marin-community/marin-logbooks/commit/f639253b2023cb0cc3260286c1728f339110afc1) and [analysis](https://github.com/marin-community/marin-logbooks/commit/3db334ddcb5bb255d5dd29d33f3c253080b1a6f4).
+
+```bash
+arms=(--arm plain --arm reminder --arm control)
+file="scratch/163-$m-commitment.jsonl"
+uv run --no-sync python -m "$pkg.commitment" run "$m" "$file" \
+  --endpoint "ih163-edit-$m-$tag" "${arms[@]}" --workers 40
+uv run --no-sync python -m "$pkg.commitment" analyze "$m" "$file" "${arms[@]}"
+```
+
+The owner reminder improved Snowball conflict edits on both phrasings from 24 to 49 of 96, with 27 gains and two regressions (+26.0 points [16.7, 35.4]). The generic cue scored 15. Correct no-change behavior was 68, 67 and 64 with plain, reminder and generic respectively. Success on all twelve decisions rose from 16 to 34, with 21 gains and three regressions (+18.8 [10.4, 28.1]). The generic cue scored six. Generated tokens were 39,454, 41,170 and 40,838. Qwen went from 59 to 95 on conflict edits and 47 to 94 on all twelve. The generic cue reached 74 and 62.
+
+A larger change came from [enabling separate reasoning](https://github.com/marin-community/marin-logbooks/commit/40b60562ed8fa24845086479c651d2c3a48e6125) on the plain 120-record panel. Snowball reached all 720 decisions and 120 complete records with 46 gains and zero losses (+38.3 points [30.0, 47.5]). Output rose from 26,264 to 180,583 tokens. Qwen went from 119 to 120 records and 27,183 to 229,672 tokens. This reused a known test panel. No weights changed. Prioritize learning efficient computation and instruction following on harder inputs in [#172](https://github.com/marin-community/marin-logbooks/issues/172). Keep the interrupted H18 comparison at step 24 and the older queue paused.
