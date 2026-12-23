@@ -869,3 +869,11 @@ Rerun the [augmented scorecard](https://github.com/marin-community/marin-logbook
 Use `train --size d768 --phase 65k --long-weight 4 --attention growing --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-pool-min 262144 --pool-report` and repeat at 131072. These read only Harrier length metadata. Compute integer per-stream draws for the full shuffle block covering this pilot. Replace a long stream only if its longer-document candidate has enough complete 65K rows **after** the simulated epoch slice. Otherwise keep that stream unchanged. The new threshold applies strictly to source documents longer than the requested token count. Sampling mass, short document eligibility, packing, attention and the inherited optimizer stay fixed. Different non-overlapping rows can still come from the same source document.
 
 Use the higher threshold if it covers at least three quarters of long-stream slots. Otherwise check the lower threshold. Reject if neither reaches half. Check realized exposure and overlap before fitting. Local CPU tests cover the actual Levanter reader, shuffle allocation, fallback cells and a continuation from the same pilot.
+
+### 2026-12-23 10:38 UTC - A gain curve can beat the last point yet miss the treatment effect
+
+At d1024 65K update 1024 the 1×, 4× and 16× growing trajectories scored .03020/.03171/.03381 on books and code. Inverse root through 128 predicted .02916/.03084/.03101, closer than holding on all three. The **effect** of 16× growing over 4× reached +.00210, compared with +.00017 for the inverse root, +.00090 for hold and −.00158 for log. Inverse root lost to holding the effect by .00073 [.00013, .00129]. Log predicted the single growing trajectory well and the contrast poorly. Keep a separate benchmark for predicting recipe differences.
+
+At d2048 16K step 512, 16× growing gave .024254 vs .02352 forecast. This is +.001536 [.000969, .002086] over 4×, with full −.000698 and short +.000837. MRCR full PPL was 1.04034, again closer to holding (1.04344) than inverse root (1.03347).
+
+In the two full-schedule d512 trials, using observations through 64 to predict 128 at 65K, 4× standard forecasts .025082 books, .040362 code (.032722 mean), .670800 MRCR. Growing 4× forecasts .026181, .047182 (.036681 mean) and .713404 MRCR.
