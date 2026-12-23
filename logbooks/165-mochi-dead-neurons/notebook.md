@@ -1184,3 +1184,22 @@ Primary outcome is each treatment's intact loss minus its seed-matched control a
 Fix the main confirmation sample at 28 fresh seeds (5–32) per arm. At a paired standard deviation of 0.015 nats/token, a two-sided paired t test at 0.05/3 has about 83% power for a true difference of 0.010. Report the three simultaneous Bonferroni intervals and the unadjusted direct comparison. Plan 16 fresh seeds (5–20) for the secondary schedule, local-attention, auxiliary-loss and allocation contrasts. Reuse controls on identical seeds except for the two-stack width treatment, which requires its own two-stack control. Report the secondary contrasts separately with uncertainty. Treat an inconclusive interval as uncertainty about the effect, including when the point estimate is near zero.
 
 H100 confirmation IDs are `mdh-confirm-{variant}-s{seed}-1223`. The primary variants are resbase, resequal, ressig and local3. The additional H100 variants on seeds 5–20 are reslin, resrev, resfloor, local16, local1k, llal and shift128. The two GB200 width variants use `mdu-confirm-{width256,width128}-s{seed}-1223` for those same 16 seeds. These are 256 planned runs at four GPUs per job with roughly 0.5 GB of summaries in total. Each block is subject to batch capacity. Use the same roots, steps, probe file names and launch commands as above with the new run IDs, variant and seed. All initial confirmation launches use the revision linked above.
+
+### 2026-12-23 UTC · Five exploratory seeds for residual warmup
+
+[Source and protocol](https://github.com/marin-community/marin-logbooks/tree/e004669c42bbfb4c15a45f415efc45378983cc49/logbooks/165-mochi-dead-neurons). The uniform ramp gave the lowest average intact loss. It beat the staggered sigmoid on all five seeds. The largest uniform gain over control came on seed 1 (−0.03153 nats/token). Removing that seed leaves a mean of −0.00264. Every single treatment's paired interval against control includes zero. Use the fresh comparisons above to assess whether the advantage holds up.
+
+| Schedule | Intact | Paired change ± 95% half-width | Routed 0–2 penalty | Mean isolated penalty in 0–11 | First N at +0.01 | Below 0.3 in 0–11 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Uniform | 3.67340 | −0.00842 ± 0.01654 | 0.00224 | 0.02118 | 5 | 12.52% |
+| Staggered sigmoid | 3.67957 | −0.00225 ± 0.02194 | 0.02017 | 0.02593 | 2 | 9.64% |
+| Shallow-first linear | 3.68154 | −0.00028 ± 0.01797 | 0.01143 | 0.02520 | 3 | 10.88% |
+| Full-strength control | 3.68181 | reference | 0.00035 | 0.00999 | 9 | 27.34% |
+| Deep-first linear | 3.68210 | +0.00029 ± 0.01503 | 0.00042 | 0.00574 | 9 | 25.84% |
+| Sigmoid with floor | 3.68229 | +0.00047 ± 0.01631 | 0.01380 | 0.02894 | 3 | 9.16% |
+
+Losses are nats/token on 128 fixed excerpts. Intervals are unadjusted paired t intervals on seeds 0–4. N is the first crossing of the mean routed prefix penalty. The isolated column averages four separate three-layer ablations. The last column uses joint neuron weight norm.
+
+**Depth order changes where the model relies on experts.** Reversing the linear ramp holds the aggregate schedule fixed. Shallow-first increased the mean isolated penalty by 0.01946 ± 0.00538 compared with deep-first. Their intact difference was −0.00057 ± 0.00995. Against the uniform ramp the shallow-first linear schedule cost +0.00814 ± 0.00558. Sigmoid minus linear gave −0.00197 ± 0.00627. Adding the floor changed sigmoid loss by +0.00272 ± 0.00778. These contrasts are exploratory. They give no reason to select a schedule by neuron counts alone.
+
+All 30 jobs completed. The 120 summaries passed the finite-loss and assignment checks. Each contains 162 masks × 128 examples. Twenty-two H100 attempts were preempted. For all affected jobs use the summaries from the successful attempt, including the repeated step-512 probes. Worker time was about 29.75 GB200-hours and 31.92 H100-hours including preemptions. In either HTML report use **Vs baseline → Residual warmup** for paired curves or **MLP paths** for individual arms.
