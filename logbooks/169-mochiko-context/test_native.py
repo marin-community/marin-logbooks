@@ -13,7 +13,8 @@ from levanter.testing.devices import use_cpu_devices
 
 from experiments.grug.moe_hero_ep.model import GrugModelConfig, Transformer, apply_qb_betas
 
-from .native import BATCH_AXES, COMPUTE_POLICY, _restore, target_logprobs
+from .measure import parse_args
+from .native import BATCH_AXES, COMPUTE_POLICY, _restore, inference_attention, target_logprobs
 
 
 def small_model() -> GrugModelConfig:
@@ -58,7 +59,34 @@ def test_target_logprobs_match_full_causal_logits():
     np.testing.assert_allclose(scores, expected, rtol=1e-5, atol=1e-5)
 
 
+def test_log_scaling_preserves_right_padded_controls_through_the_final_target():
+    args = parse_args("--corpus data --out scores --stage ctx4k --size d512 --log-scale 8 0.5 2".split())
+    mesh = compact_grug_mesh(expert_axis_size=1, replica_axis_size=1)
+    rng = np.random.default_rng(170)
+    config = small_model()
+    # Row 0's three targets see 6, 7 and 8 keys. Row 1 shares the same padded width but crosses the floor.
+    tokens = rng.integers(config.vocab_size, size=(2, 16), dtype=np.int32)
+    positions = np.array([[5, 6, 7], [7, 8, 14]], dtype=np.int32)
+    targets = tokens[np.arange(2)[:, None], positions + 1]
+    tokens[0, 8:] = 0
+    tokens[1, 15:] = 0
+    with jax.set_mesh(mesh):
+        sharding = NamedSharding(mesh, P(BATCH_AXES, None))
+        inputs = [jax.device_put(np.tile(x, (mesh.size, 1)), sharding) for x in (tokens, positions, targets)]
+
+        def scores(cfg):
+            model = COMPUTE_POLICY.cast_to_compute(Transformer.init(cfg, key=jax.random.key(18)))
+            return np.asarray(target_logprobs(model, *inputs))
+
+        base = scores(config)
+        scaled = scores(inference_attention(config, log_scale=args.log_scale))
+    np.testing.assert_allclose(scaled[0], base[0], rtol=1e-5, atol=1e-5)
+    np.testing.assert_allclose(scaled[1, 0], base[1, 0], rtol=1e-5, atol=1e-5)
+    assert abs(scaled[1, -1] - base[1, -1]) > 1e-4
+
+
 @pytest.mark.multidevice
+@pytest.mark.timeout(180)
 def test_restore_keeps_experts_sharded_and_preserves_predictions(tmp_path):
     checkpoint = str(tmp_path / "checkpoint")
     config = small_model()

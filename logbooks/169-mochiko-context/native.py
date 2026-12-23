@@ -20,7 +20,7 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 from transformers import AutoTokenizer
 
-from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LCE_PHASES, lce_continuation, lce_model
+from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LCE_PHASES, LogScaling, lce_continuation, lce_model
 from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import (
     H100LadderRung,
     final_checkpoint_path,
@@ -59,6 +59,22 @@ def stage_model_and_checkpoint(size: str, stage: str) -> tuple[GrugModelConfig, 
     return config.model, final_checkpoint_path(run.path(MOCHIKO_PREFIX), config.stop_after_steps)
 
 
+def inference_attention(
+    model: GrugModelConfig, *, qk_mult: float | None = None, log_scale: LogScaling | None = None
+) -> GrugModelConfig:
+    """Keep the stage's attention settings unless an inference override is supplied."""
+    if qk_mult is not None:
+        model = dataclasses.replace(model, qk_mult=qk_mult)
+    if log_scale is None:
+        return model
+    return dataclasses.replace(
+        model,
+        log_scaling_n_floor=log_scale.n_floor,
+        log_scaling_alpha=log_scale.alpha,
+        log_scaling_power=log_scale.power,
+    )
+
+
 def _restore(checkpoint: str, model: GrugModelConfig, *, expert_shards: int) -> tuple[Transformer, jax.sharding.Mesh]:
     """Read training shards, then fold them into the batch mesh for dropless inference."""
     metadata = json.loads((StoragePath(checkpoint) / "metadata.json").read_text())
@@ -92,8 +108,17 @@ def target_logprobs(model: Transformer, tokens: jax.Array, positions: jax.Array,
 class NativeScorer:
     """Single-host dropless Mochiko inference, using the ladder's H100 evaluation backend."""
 
-    def __init__(self, size: str, stage: str, checkpoint: str | None = None, *, qk_mult: float | None = None):
+    def __init__(
+        self,
+        size: str,
+        stage: str,
+        checkpoint: str | None = None,
+        *,
+        qk_mult: float | None = None,
+        log_scale: LogScaling | None = None,
+    ):
         model, default_checkpoint = stage_model_and_checkpoint(size, stage)
+        model = inference_attention(model, qk_mult=qk_mult, log_scale=log_scale)
         self.checkpoint = default_checkpoint if checkpoint is None else checkpoint
         if jax.default_backend() != "gpu":
             raise RuntimeError("Native Mochiko scoring requires the JAX GPU extra")
@@ -102,7 +127,6 @@ class NativeScorer:
         self.tokenizer = AutoTokenizer.from_pretrained(marin_tokenizer, revision=TOKENIZER_REVISION)
         config = dataclasses.replace(
             model,
-            qk_mult=model.qk_mult if qk_mult is None else qk_mult,
             moe_implementation="sonic",
             expert_chunks=1,
             shadow_experts=None,

@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 import time
+import warnings
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from itertools import batched
@@ -27,9 +28,13 @@ class Trial:
     target_ids: list[int]
 
     @property
+    def max_visible_keys(self) -> int:
+        """The last prediction sees the prompt and all preceding target tokens."""
+        return len(self.prompt_ids) + len(self.target_ids) - 1
+
+    @property
     def shape(self) -> tuple[int, int]:
-        length = len(self.prompt_ids) + len(self.target_ids) - 1
-        width = 1 << max(12, (length - 1).bit_length())
+        width = 1 << max(12, (self.max_visible_keys - 1).bit_length())
         if self.example.source == "lookup":
             return width, 16
         return width, 1 << max(9, (len(self.target_ids) - 1).bit_length())
@@ -43,7 +48,7 @@ def pack(trials: tuple[Trial, ...], batch_size: int) -> tuple[np.ndarray, np.nda
     targets = np.zeros_like(positions)
     for i, trial in enumerate(trials):
         prompt, target = trial.prompt_ids, trial.target_ids
-        end = len(prompt) + len(target) - 1
+        end = trial.max_visible_keys
         tokens[i, :end] = prompt + target[:-1]
         positions[i, : len(target)] = np.arange(len(prompt) - 1, end)
         targets[i, : len(target)] = target
@@ -88,6 +93,18 @@ def grouped_trials(tokenizer, examples: list[Example], conditions: list[str] | N
     if not groups:
         raise ValueError("No conditions matched")
     return groups
+
+
+def warn_if_short_scaled(groups, floor: int) -> None:
+    """Flag controls whose teacher-forced continuation enters the scaled region."""
+    short = [trial.max_visible_keys for trials in groups.values() for trial in trials if trial.condition == "4k"]
+    affected = sum(length > floor for length in short)
+    if affected:
+        warnings.warn(
+            f"Log scaling affects {affected}/{len(short)} 4k controls. Use a floor of at least {max(short)} "
+            "to cover every prompt and its teacher-forced continuation.",
+            stacklevel=2,
+        )
 
 
 def measure(scorer, groups, batch_tokens: int, *, num_devices: int = 1) -> list[dict]:
@@ -135,7 +152,7 @@ def measure(scorer, groups, batch_tokens: int, *, num_devices: int = 1) -> list[
     return results
 
 
-def main():
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--corpus", required=True)
     parser.add_argument("--out", required=True)
@@ -143,11 +160,32 @@ def main():
     parser.add_argument("--stage", required=True, choices=("ctx4k", "ctx16k", "ctx65k", "ctx262k", "qwen"))
     parser.add_argument("--checkpoint")
     parser.add_argument("--qk", type=float)
+    parser.add_argument(
+        "--log-scale",
+        nargs=3,
+        type=float,
+        metavar=("FLOOR", "ALPHA", "POWER"),
+        help="Override Mochiko global query scaling above FLOOR visible keys, including prior target tokens.",
+    )
     parser.add_argument("--batch-tokens", type=int, default=16384)
     parser.add_argument("--per-source", type=int, default=0)
     parser.add_argument("--conditions", nargs="+")
     parser.add_argument("--sources", nargs="+")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.stage == "qwen" and any(x is not None for x in (args.checkpoint, args.qk, args.log_scale)):
+        parser.error("Qwen uses the pinned checkpoint and native attention settings")
+    if args.log_scale is not None:
+        from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LogScaling  # noqa: PLC0415 - JAX only.
+
+        floor, alpha, power = args.log_scale
+        if not floor.is_integer() or not all(math.isfinite(x) and x > 0 for x in args.log_scale):
+            parser.error("--log-scale requires a positive integer floor and positive finite alpha and power")
+        args.log_scale = LogScaling(int(floor), alpha, power)
+    return args
+
+
+def main():
+    args = parse_args()
     fs, key = filesystem_for(args.out)
     if fs.exists(key):
         raise FileExistsError(args.out)
@@ -155,21 +193,33 @@ def main():
     if args.stage == "qwen":
         from .qwen import QwenScorer  # noqa: PLC0415 - PyTorch is optional on JAX workers.
 
-        if args.checkpoint or args.qk:
-            raise ValueError("Qwen uses the pinned checkpoint and native attention settings")
         scorer = QwenScorer(args.size)
+        config = None
         devices = 1
     else:
         from .native import NativeScorer  # noqa: PLC0415 - jax-triton clears the PyTorch kernel cache directory.
 
-        scorer = NativeScorer(args.size, args.stage, args.checkpoint, qk_mult=args.qk)
+        scorer = NativeScorer(args.size, args.stage, args.checkpoint, qk_mult=args.qk, log_scale=args.log_scale)
+        config = scorer.model.config
         devices = scorer.mesh.size
     print("loaded", scorer.checkpoint, flush=True)
     groups = grouped_trials(scorer.tokenizer, examples, args.conditions)
+    floor = config.log_scaling_n_floor if config is not None else None
+    if floor is not None:
+        warn_if_short_scaled(groups, floor)
     results = measure(scorer, groups, args.batch_tokens, num_devices=devices)
     with fs.open(key, "wt") as output:
         for row in results:
-            row.update(dataset_hash=digest, checkpoint=scorer.checkpoint, stage=args.stage, qk=args.qk, size=args.size)
+            row.update(
+                dataset_hash=digest,
+                checkpoint=scorer.checkpoint,
+                stage=args.stage,
+                qk=args.qk,
+                size=args.size,
+                log_scaling_n_floor=floor,
+                log_scaling_alpha=config.log_scaling_alpha if config is not None else None,
+                log_scaling_power=config.log_scaling_power if config is not None else None,
+            )
             output.write(json.dumps(row, allow_nan=False) + "\n")
     print("wrote", len(results), args.out, flush=True)
 
