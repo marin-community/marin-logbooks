@@ -173,3 +173,30 @@ The [owner scorer](https://github.com/marin-community/marin-logbooks/blob/1a145a
 - Operands pass 1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-owner-dev-8d3c46bd0c331c9176f06f94b66e998b9a7c153876c064c332888767e8c0e33a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-owner-dev-8d3c46bd0c331c9176f06f94b66e998b9a7c153876c064c332888767e8c0e33a.zip))
 - Operands pass 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-owner-dev2-a840d7f04314659e90cd39450cb31a4b1e0b1befb8e6ce942271cc76da444bc2.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-owner-dev2-a840d7f04314659e90cd39450cb31a4b1e0b1befb8e6ce942271cc76da444bc2.zip))
 - Operands pass 3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-owner-dev3-4ff904759e7121b7fbffdf0c7ec68ff2371835ad22e1a7366a31c888883b8806.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-owner-dev3-4ff904759e7121b7fbffdf0c7ec68ff2371835ad22e1a7366a31c888883b8806.zip))
+
+### 2026-12-23. The assistant understood the owner and often kept the old answer format
+
+A new conversation test in [the capability study](https://github.com/marin-community/marin-logbooks/blob/2508fa419f3c71d2cd14029815c75325e8e5841d/logbooks/172-snowball-capabilities/notebook.md) crossed two owner decisions with two orders for a quoted suggestion. Each of 96 cases started with a complete, correct provisional draft. A later user message stated which decision was real and which statement was only an example. The script held the draft fixed while changing the decision. It tested selection, routing and office rules on new records.
+
+| Strict success on all four versions | Release | Operands |
+|---|---:|---:|
+| Return the updated three-field answer | 89/96 | 81/96 |
+| Remind the assistant to decide before answering | 90/96 | 81/96 |
+| Ask for just KEEP or UPDATE in the next turn | 0/96 | 0/96 |
+
+The reminder's paired effect was +1.0 percentage point [−5.2, 7.3] on the release and 0.0 [−7.3, 7.3] on Operands. The last row exposed a different failure. On 297/384 branches the release answered with the earlier three-field line, each time identifying the correct owner. It gave the requested action alone only 54 times, all correct. Operands used the old format 271 times and the requested word 113 times. **All 384 of those replies implied the right decision.** The assistant had enough information to follow the owner while failing the caller's format contract.
+
+In one example, the customer changed RED to BLUE. The release returned `owner=BLUE; result=E; ticket=H0000` when the caller needed only `UPDATE`. A reward that reads the first field alone misses the error. A reward for just emitting UPDATE would miss the risk of computing the wrong result. Score the intended decision, the recomputed result and the requested form separately before evaluating generated user feedback.
+
+On the older 24 problems, Room got 70 of 72 real changes, equal to the release across three passes. It passed both real and quoted decisions 57 times versus 64 for the release, −9.7 points [−20.8, 2.8] resampling the 24 problems. This comparison is uncertain. The new panel combines opposing statements in one message, so its scores should be compared within that panel.
+
+The [source and independent answer checks](https://github.com/marin-community/marin-logbooks/tree/c94ebce5a10cf2113663dce73baee8b2ce1fff03/experiments/post_training/capabilities172) and [saved-response evidence](https://github.com/marin-community/marin-logbooks/blob/2508fa419f3c71d2cd14029815c75325e8e5841d/logbooks/172-snowball-capabilities/notebook.md#2026-12-23-the-reminder-did-little-on-new-conversations-the-requested-format-mattered) support the new comparison. Keep the owner scripted for now. Next isolate the effect of seeing a formatted draft from that of receiving its earlier formatting instruction.
+
+<details>
+<summary>Room on the earlier development cases</summary>
+
+- Pass 1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/room-owner-dev-e630bb113b3f2dcbc1479b4993470c2fedaee929cbcce3d67510300a127c0679.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Froom-owner-dev-e630bb113b3f2dcbc1479b4993470c2fedaee929cbcce3d67510300a127c0679.zip))
+- Pass 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/room-owner-dev2-c3979cc2cc59c9f14cf44677fec293df30c6d1d1420fb54e665457c7383ccdbd.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Froom-owner-dev2-c3979cc2cc59c9f14cf44677fec293df30c6d1d1420fb54e665457c7383ccdbd.zip))
+- Pass 3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/room-owner-dev3-4ef64418afd16a1eee5ed17859aa19b3d339c1148f1ef8c437d9431fa14de74e.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Froom-owner-dev3-4ef64418afd16a1eee5ed17859aa19b3d339c1148f1ef8c437d9431fa14de74e.zip))
+
+</details>
