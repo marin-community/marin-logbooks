@@ -10,6 +10,8 @@ r"""Forecast SWE-PreTrain public dev tool argument BPB on a single 65K trajector
 Omit --verify for a blind forecast. Use --resume CHILD_ID PARENT_ID for each
 transition, including donor transitions. Start the target series on its
 original pilot. The two donor checkpoints may begin on a resumed segment.
+For --updates 128 --target 256 --donor SMALLER_U128 SMALLER_U256, compare
+only the transferred increment and holding. A single point gives no slope.
 
 The separate 17:34 UTC forecast uses --series DIRECT128 DIRECT256 DIRECT512
 --updates 128 256 512 --target 1024 --staged-donor STAGED512 STAGED1024.
@@ -91,6 +93,8 @@ def _check_staged_donor(
 
 
 def _predict(updates: list[int], target: int, y: np.ndarray) -> dict[str, np.ndarray]:
+    if len(updates) == 1:
+        return {"last": y[:, 0]}
     if len(updates) >= 3:
         return extrapolate(updates, target, y)
     # With two points each fitted line passes exactly through both observations.
@@ -117,8 +121,10 @@ def fit(
 ) -> list[Curve]:
     """Fit per-repository draws, reserving the optional target checkpoint for verification."""
     n = len(updates)
-    if len(series) != n or n < 2 or updates[0] <= 0 or min(np.diff([*updates, target])) <= 0:
-        raise ValueError("Supply two or more increasing positive budgets below target and one score per budget")
+    if len(series) != n or not n or updates[0] <= 0 or min(np.diff([*updates, target])) <= 0:
+        raise ValueError("Supply increasing positive budgets below target and one score per budget")
+    if n == 1 and (updates != [128] or target != 256 or not donor):
+        raise ValueError("A single anchor is reserved for 128 to 256 with a smaller donor")
     paths = [*series, verify] if verify else list(series)
     run = _chain(paths, [*updates, target] if verify else updates, parents or {})
     if run.stage != "ctx65k" or condition not in ("4k", "16k") or start < 0:
@@ -141,7 +147,7 @@ def fit(
         last = fits["last"]
         if transfer:
             fits["staged_increment" if staged_donor else "increment"] = last + (data[:, -1] - data[:, -2])
-        if donor:
+        if donor and n > 1:
             fits["blend"] = (fits["increment"] + fits["power-0.5"]) / 2
         actual = change = errors = differences = None
         if verify:

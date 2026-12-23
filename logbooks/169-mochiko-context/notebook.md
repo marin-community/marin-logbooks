@@ -1958,3 +1958,11 @@ At d2048, 512 direct updates on 65K examples reached G4 .032493, short .543396 a
 These start at 512 with all seven saves (8, 32, 64, 128, 256, 384, 512). The staged forecasts transfer the change from the same width starting 2,048 optimizer updates later. In addition to each raw error, compare jointly resampled absolute errors with holding, at fixed origin.
 
 At d1024, direct 512 minus the 128 + 384 handoff measured +.000373 G [−.000487, .001235], −.000662 short and −.001036 full, vs the frozen .000759, −.001506 and −.002265. The difference in gain is still unresolved.
+
+### 2026-12-23 17:57 UTC - A short-loss fix at one width and its failure to transfer
+
+At d768 the 75% interpolation improved G64 over the fixed-attention parent by .004373 [.003478, .005321] on the other 72 titles. Full BPB fell .005706 [.004672, .006760], 64K fell .001333 and 4K fell .000324. This retains 94% of the original increase in G64 and clears the short-loss rule. At d1024 the original 254-update 4× endpoint improved full by .018308 and G64 by .017188 on 24 titles but cost .001890 at 4K. The same 75% interpolation still costs .001317 at 4K, with ΔG64 +.015238 [.012341, .018054] and Δfull −.016380. It fails at this width. Try 25% and 50% at d1024 as an explicit second round, using the same selection rule. Check the selection and the original 75% on the 72. Do not count this as another blind test of the transfer.
+
+The 256-update d768 handoff yielded .02590/.03084 G4 on the next 128 updates at 65K. At 256 and 512, inverse root predicts .02640/.03078 and .02658/.03095, log .02705/.03144 and .02773/.03209. At d1536 and 262K, the 4× 32-update value .00523 exceeds the .00388 d1024 increment forecast and .00369 inverse root. From 32, the respective 64 and 128 forecasts are .00592/.01003 and .00590/.00682. Log predicts .00788/.01063. Compare `exposure` from this same 32-update origin and report the comparison with no further fitting. For d1536 16× against 4× at 65K forecast from the first 128 updates of the new 16× continuation before evaluating its later checkpoints.
+
+The retry of the d1536 16× 65K continuation launched at 17:54 UTC. Of the 17 original interrupted submissions the remaining two are d2048 4× controls, scheduled after the current GB200 training segment.

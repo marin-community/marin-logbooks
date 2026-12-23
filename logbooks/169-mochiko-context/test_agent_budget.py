@@ -57,6 +57,19 @@ def _scores(root, run, t, gain, full, *, shifted=False, ramp=None):
     return path
 
 
+def test_one_anchor_128_to_256_compares_only_increment_and_hold(tmp_path):
+    small = "cg169-d768-65k-x16-128-growing-abcdef12"
+    donor = (_scores(tmp_path, small, 128, 0.09, 0.53), _scores(tmp_path, DONOR, 256, 0.10, 0.50))
+    series = [_scores(tmp_path, PILOT, 128, 0.04, 0.40)]
+    actual = _scores(tmp_path, CHILD, 256, 0.06, 0.37)
+    gain, full, _ = fit(series, [128], 256, donor=donor, parents={DONOR: small, CHILD: PILOT}, verify=actual)
+    assert gain.error is not None and set(gain.error) == {"last", "increment"}
+    assert gain.error["last"].value == pytest.approx(-0.02)
+    assert gain.error["increment"].value == pytest.approx(-0.01)
+    assert full.absolute_error_minus_last is not None
+    assert full.absolute_error_minus_last["increment"].high == pytest.approx(-0.03)
+
+
 def test_two_point_forecast_transfers_resumed_increment_with_joint_repository_draws(tmp_path):
     series = [_scores(tmp_path, PILOT, 128, 0.04, 0.40), _scores(tmp_path, CHILD, 256, 0.06, 0.37)]
     donor = (_scores(tmp_path, DONOR, 256, 0.10, 0.50), _scores(tmp_path, END, 512, 0.11, 0.48))
