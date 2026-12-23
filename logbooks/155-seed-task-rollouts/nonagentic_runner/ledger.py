@@ -145,7 +145,8 @@ def main() -> None:
     configure_coreweave_s3()
     seen = json.loads(MTIMES.read_text()) if MTIMES.exists() else {}
     fresh, current = read_state(arguments.out_root, seen)
-    records = load_ledger()
+    present = {Path(path).stem for path in current}
+    records = {key: row for key, row in load_ledger().items() if key in present}
     records.update({row["shard_id"]: row for row in fresh if row["shard_id"]})
     write_ledger(records)
     MTIMES.write_text(json.dumps(current))
