@@ -52,3 +52,22 @@ The natural aggregate weights the first three domains equally, pooling bytes wit
 [The LCE mix project](https://github.com/marin-community/marin-logbooks/issues/162) already builds long documents, synthetic instructions, cross-repository code and short replay. Leave that pipeline and its artifacts intact. Prioritize measurements across training stages and isolate the change in attention temperature. Use existing caches read-only for targeted tests if needed.
 
 The [standard d512 pilot](https://github.com/marin-community/marin-logbooks/commit/7b7248c448244570de05bb706d5f9bd780fdff97), `cg169-tr512-base-a`, failed in coordinator secret initialization before training. Arguments were `--version 2026.12.23 --size d512 --updates 256 --at-update 32 --at-update 128 --run`. The original Harrier store has also moved. Do not interpret a successful dry run as evidence of readable training data.
+
+### 2026-12-23 05:44 UTC - Compare the first extension to the starting model
+
+[Source 26a2899](https://github.com/marin-community/marin-logbooks/commit/26a2899f32c4c7b06b217f4056f46cd443e7ed39), one US-EAST-02A H100 per checkpoint. The d512 runs `cg169-e16-d512-4-a` and `cg169-e16-d512-16-a` used the same panel and command above with `--stage ctx4k` (step 3930) and `--stage ctx16k` (step 5083). Both succeeded with 1,096 distinct scores. Use `uv run python -m logbooks.169-mochiko-context.analysis AFTER --reference BEFORE --corpus panel16.jsonl.gz --conditions 4k` from [9836d10](https://github.com/marin-community/marin-logbooks/commit/9836d10a400d85d5de699025af286f92c39e0749). The check pairs every prompt hash, target hash and byte count. The 95% intervals use 4,000 bootstrap draws of documents, paired across all conditions and checkpoints.
+
+| Gain in BPB | 4K checkpoint | 16K checkpoint | Change [95% interval] |
+| --- | ---: | ---: | ---: |
+| Natural | 0.00316 | 0.02579 | +0.02264 [0.01956, 0.02595] |
+| Books | −0.00272 | 0.00898 | +0.01170 [0.00900, 0.01482] |
+| Code | 0.00890 | 0.04372 | +0.03483 [0.02884, 0.04070] |
+| Actions | 0.00330 | 0.02467 | +0.02138 [0.01521, 0.02940] |
+| MRCR | 0.33322 | 0.57555 | +0.24233 [0.21454, 0.27398] |
+| Lookup | 0.88926 | 2.19786 | +1.30860 [1.18553, 1.42179] |
+
+Average natural short BPB improved from 0.75541 to 0.74218 and full BPB from 0.75225 to 0.71639. Greedy lookup rose from 9/64 to 37/64. At step 5083 the 4K-only and conflicting-value controls both scored 0/64. MRCR rewards copying after the model has seen some correct answer tokens. It cannot establish free generation accuracy.
+
+The full recipe changes 1,153 updates of training and QK scale (1.30 to 1.48). Measure the original weights at 1.48 to separate their effects. The Qwen job `cg169-e16-q08-a` failed while creating the Triton cache. `cg169-e16-q08-b` sets a writable cache under /tmp. No scores from failed jobs enter comparisons.
+
+A [separate d2048 branch](https://github.com/marin-community/marin/commit/f37fbcfec5) now has a 4K checkpoint at step 220788 and an ongoing 16K run. Hold out its extension outcomes as an additional prospective check. It uses a sample of the original store. Include that difference when interpreting transfer.
