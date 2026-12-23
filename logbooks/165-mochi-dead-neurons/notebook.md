@@ -1203,3 +1203,20 @@ Losses are nats/token on 128 fixed excerpts. Intervals are unadjusted paired t i
 **Depth order changes where the model relies on experts.** Reversing the linear ramp holds the aggregate schedule fixed. Shallow-first increased the mean isolated penalty by 0.01946 ± 0.00538 compared with deep-first. Their intact difference was −0.00057 ± 0.00995. Against the uniform ramp the shallow-first linear schedule cost +0.00814 ± 0.00558. Sigmoid minus linear gave −0.00197 ± 0.00627. Adding the floor changed sigmoid loss by +0.00272 ± 0.00778. These contrasts are exploratory. They give no reason to select a schedule by neuron counts alone.
 
 All 30 jobs completed. The 120 summaries passed the finite-loss and assignment checks. Each contains 162 masks × 128 examples. Twenty-two H100 attempts were preempted. For all affected jobs use the summaries from the successful attempt, including the repeated step-512 probes. Worker time was about 29.75 GB200-hours and 31.92 H100-hours including preemptions. In either HTML report use **Vs baseline → Residual warmup** for paired curves or **MLP paths** for individual arms.
+
+### 2026-12-23 UTC · Uniform warmup improves intact loss in 28 fresh seed pairs
+
+**Advance the uniform ramp to a scale check.** Scaling both residual writes by min(1, t / 500) at update t improved intact held-out loss by 0.00539 nats/token on this proxy. The staggered sigmoid worsened it by 0.00946 even though it made the early routed outputs more important. A lower fraction of small weights and greater sensitivity to ablation are insufficient criteria for selecting a recipe.
+
+| Arm | Intact | Δ intact vs control | Simultaneous 95% interval | Lower loss | Routed 0–2 penalty | Mean isolated penalty in 0–11 | Below norm 0.3 in 0–11 |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| Uniform ramp | 3.67016 | −0.00539 | [−0.00861, −0.00217] | 24/28 | 0.00257 | 0.02110 | 12.07% |
+| Local 0–2, 256 steps | 3.67337 | −0.00218 | [−0.00694, +0.00257] | 16/28 | 0.01656 | 0.02123 | 9.41% |
+| Control | 3.67555 | 0 | reference | — | 0.00092 | 0.01146 | 25.69% |
+| Staggered sigmoid | 3.68501 | +0.00946 | [+0.00471, +0.01421] | 4/28 | 0.02363 | 0.03025 | 8.33% |
+
+Uniform beat sigmoid on **28/28** seeds. The mean paired difference was −0.01485 nats/token (unadjusted 95% interval [−0.01806, −0.01164]). Uniform versus control improved web by 0.00753 and code by 0.00326. Sigmoid worsened web by 0.00522 and code by 0.01369. Local attention showed an early advantage of 0.06214 at step 512 that had disappeared at 1,536. Its final interval is consistent with a modest gain or a small loss. These secondary observations use the same fixed documents.
+
+This independent-seed replication used the [specified sample sizes](https://github.com/marin-community/marin-logbooks/tree/b5238c5fa08/logbooks/165-mochi-dead-neurons), seeds 5–25 on west-01a and 26–32 on Reno. Within each seed all four arms used the same H100 backend and region. Uniform beat control on average within each region (−0.00642 and −0.00233). Seeds and regions vary together, so this split cannot estimate a region effect. The original five seeds are excluded. The 28-seed endpoint is fixed despite interim monitoring. All 112 runs and 448 probe summaries passed the checks. Ten Reno runs had 18 preempted attempts in total. Use only the successful attempts. All four arms executed every layer for 5,120 updates. No claim of speedup, generalization beyond the fixed 128 excerpts or transfer to larger models follows from this study.
+
+To reproduce, save the four JSON summaries per run as `<run>-<step>.json` in one directory. Use `uv run logbooks/165-mochi-dead-neurons/replication.py results --partial` while secondary pairs are arriving. Both HTML reports include **Fresh seeds** with individual observations and a CSV.
