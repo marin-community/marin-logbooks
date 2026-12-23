@@ -706,6 +706,21 @@ def rewrite_audit(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir: 
     return {"sha256": file_sha256(local)}
 
 
+def replace_markdown_section(text: str, heading: str, body: str, before: str) -> str:
+    """Replace every copy of one `## <heading>` section and place the new one before `## <before>`."""
+    marker = f"## {heading}"
+    while marker in text:
+        start = text.index(marker)
+        rest = text[start + len(marker) :]
+        match = re.search(r"^## ", rest, flags=re.MULTILINE)
+        text = text[:start] + rest[match.start() :] if match else text[:start]
+    anchor = f"## {before}"
+    if anchor not in text:
+        raise ValueError(f"The README has no `{anchor}` heading to insert before")
+    index = text.index(anchor)
+    return text[:index] + f"{marker}\n\n{body.strip()}\n\n" + text[index:]
+
+
 def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir: Path) -> dict[str, Any]:
     text = read_text(fs, README)
     inline = syntax["env_inline"]
@@ -725,12 +740,13 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
         "`seed_tasks.filtered.v2.parquet` | the v4 parquet with eval-rule rows removed, setup files "
         "inlined, and a derived unique `POOL_TASK_KEY` (the manifest's pool) |",
     )
-    text = text.replace(
-        "| `atlas/api_sources.json` | immutable copy of the live Atlas response |",
-        "| `atlas/api_sources.json` | immutable copy of the live Atlas response |\n"
-        "| `env_inline_report.json` | per-source setup-file counts, budget, references and outcomes |\n"
-        "| `env_inline_unresolved.parquet` | every row whose context stays external, with its reason |",
-    )
+    if "env_inline_report.json" not in text:
+        text = text.replace(
+            "| `atlas/api_sources.json` | immutable copy of the live Atlas response |",
+            "| `atlas/api_sources.json` | immutable copy of the live Atlas response |\n"
+            "| `env_inline_report.json` | per-source setup-file counts, budget, references and outcomes |\n"
+            "| `env_inline_unresolved.parquet` | every row whose context stays external, with its reason |",
+        )
     text = text.replace(
         "  parquet in this prefix and `pool_revision` is its sha256; `source_pool` and\n"
         "  `source_pool_sha256` name the original v4 artifact.",
@@ -739,7 +755,6 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
         "  v4 artifact. `seed_tasks.filtered.parquet` is the pre-inline revision.",
     )
     section = (
-        "\n## Setup files\n\n"
         f"{inlined:,} rows were given an inline setup map ({inlined_bytes / 1e6:.0f} MB of files), and\n"
         f"{already:,} already carried one. {unresolved:,} rows keep their own external reference\n"
         "instead, because their build context does not fit the inline budget: a context that loses one\n"
@@ -765,8 +780,8 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
         "`POOL_TASK_KEY` is derived from the v4 row content before inlining, so inlining a row's\n"
         "setup files never renames a task or a shard.\n"
     )
-    text = text.replace("\n## Eval rule\n", section + "\n## Eval rule\n")
-    if "## Setup files" not in text or "seed_tasks.filtered.v2.parquet" not in text:
+    text = replace_markdown_section(text, "Setup files", section, "Eval rule")
+    if "seed_tasks.filtered.v2.parquet" not in text:
         raise ValueError("The README did not have the anchors this pass rewrites")
     local = workdir / "README.md"
     local.write_text(text, encoding="utf-8")
