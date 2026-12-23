@@ -18,13 +18,19 @@
 <div class="ltag">__FINDING__</div>
 <p>Each point is a frozen checkpoint. Both d2048 runs have top-8 routing. The 22-layer model has 384 experts and the 32-layer model has 512. They also differ in batch, learning rate and data history. Matching token counts leaves those differences in place.</p>
 <div class="lrow">
+<label>History <select id="lrange"><option value="tokens">Matched tokens · early</option><option value="steps">First 36k steps</option><option value="all">All 27 Mochi saves · log steps</option></select></label>
 <label>Layer <select id="llayer"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
 <label>Neuron criterion <select id="lcriterion"><option value="below">Joint norm &lt; 0.3</option><option value="strict">Each norm &lt; 0.01</option></select></label>
 <label>Excerpts <select id="ldomain"><option value="both">All 64</option><option value="web">32 web</option><option value="code">32 code</option></select></label>
 </div>
 <div id="llegend"></div>
 <div class="lscroll"><svg id="lgraph" class="lg" viewBox="0 0 1000 284"></svg></div>
-<p>Horizontal axis in billions of training tokens. Lines connect measured saves. Hover for values. A lower input gain and a larger low-norm fraction can appear at different times.</p>
+<p><span id="lcaption"></span> Lines connect measured saves. Hover for values. A lower input gain and a larger low-norm fraction can appear at different times.</p>
+<div class="lh">Before the first save · d2048 with 32 layers</div>
+<p>Layer 0’s gain peaks at step 350. Over steps 400–1,000, its routed down-projection gradient drops from 1.66× layer 16’s to 0.088×. The first checkpoint with a neuron count comes much later at 270.7B tokens.</p>
+<div class="lrow"><label>Show <select id="lcut"><option value="25">First 25B tokens</option><option value="150">First 150B tokens</option><option value="560">Through 554B tokens</option></select></label> <span style="color:#b74d1d">● Gain or routed gradient</span><span style="color:#2364a1">● First shared expert’s gradient</span></div>
+<div class="lscroll"><svg id="lwatch" class="lg" viewBox="0 0 1000 284"></svg></div>
+<p>Source: <a href="https://wandb.ai/marin-community/marin_moe/runs/mvb-d2048-1-mochi">W&amp;B</a> every 10 steps. Gradient traces use an 11-point centered median of the ratio of corresponding down-projection gradient norms, excluding step zero. The display samples fewer points after step 1,200. The curves measure training dynamics. Individual neuron counts require weights.</p>
 <div class="lh">Routed contribution on intact inputs</div>
 <div class="lscroll"><table id="ltable"></table></div>
 <p>Loss changes are in nats/token. The middle window mutes three routed outputs starting at half depth, with all earlier layers intact. Each ± value gives 1.96 paired standard errors across excerpts. It excludes training variation. Each run has one training seed.</p>
@@ -38,29 +44,37 @@
 </details>
 <script>
 (()=>{
-const data=__DATA__;
+const telemetry=__WATCH__,data=__DATA__,historyRows=__HISTORY__;
 const el=k=>document.getElementById(k), colors={old:'#2364a1',new:'#b74d1d',full:'#00766a'},fmt=(v,n=4)=>Number(v).toFixed(n);
 const groups=Object.keys(colors).filter(k=>data.some(r=>r.name===k));
-el('llegend').innerHTML=groups.map(k=>'<span class="lkey" style="color:'+colors[k]+'">● '+data.find(r=>r.name===k).label+'</span>').join('');
+el('llegend').innerHTML=groups.map(k=>'<span class="lkey" style="color:'+colors[k]+'">● '+data.find(r=>r.name===k).label.replace(' (sample)','')+'</span>').join('');
 function plot(x,w,title,xlabel,xmax,series,lo,hi,prec,ticks){
- const sx=v=>x+64+(w-92)*v/xmax,sy=v=>218-173*(v-lo)/(hi-lo);
+ const log=Array.isArray(ticks);const sx=v=>x+64+(w-92)*(log?Math.log(v/3)/Math.log(xmax/3):v/xmax),sy=v=>218-173*(v-lo)/(hi-lo);
  let s='<g font-family="system-ui" fill="#334756" font-size="12">';
  const text=(a,b,t,pos='middle',size=12)=>'<text x="'+a+'" y="'+b+'" text-anchor="'+pos+'" font-size="'+size+'">'+t+'</text>';
  s+=text(x+64,20,title,'start',15);
- for(let i=0;i<=4;i++){let v=lo+(hi-lo)*i/4; s+='<path stroke="#d6e1e5" d="M'+sx(0)+' '+sy(v)+'H'+sx(xmax)+'"/>'+text(x+55,sy(v)+4,fmt(v,prec),'end');}
- for(let i=0;i<=ticks;i++){let v=xmax*i/ticks;s+=text(sx(v),238,fmt(v,0));}
+ for(let i=0;i<=4;i++){let v=lo+(hi-lo)*i/4; s+='<path stroke="#d6e1e5" d="M'+sx(log?3:0)+' '+sy(v)+'H'+sx(xmax)+'"/>'+text(x+55,sy(v)+4,fmt(v,prec),'end');}
+ for(let v of log?ticks:Array.from({length:ticks+1},(_,i)=>xmax*i/ticks))s+=text(sx(v),238,fmt(v,0));
  s+=text(x+w/2,267,xlabel,'middle',13);
  for(const [k,pts] of series){
   s+='<polyline fill="none" stroke="'+colors[k]+'" stroke-width="2.6" points="'+pts.map(([a,b])=>sx(a)+','+sy(b)).join(' ')+'"/>';
-  for(let [a,b,l] of pts)s+='<circle cx="'+sx(a)+'" cy="'+sy(b)+'" r="4.8" stroke="white" stroke-width="1.4" fill="'+colors[k]+'"><title>'+l+' · '+fmt(b,5)+'</title></circle>';
+  for(let [a,b,l] of pts)s+='<circle cx="'+sx(a)+'" cy="'+sy(b)+'" r="'+(pts.length>50?1.6:4.8)+'" stroke="white" stroke-width="1.4" fill="'+colors[k]+'"><title>'+l+' · '+fmt(b,5)+'</title></circle>';
  }
  return s+'</g>';
 }
 function draw(){
  const l=+el('llayer').value,c=el('lcriterion').value,dom=el('ldomain').value;
- const by=f=>groups.map(k=>[k,data.filter(r=>r.name===k&&r.norms[l]).map(r=>[r.tokens,f(r.norms[l]),r.label+' · '+r.step+' steps'])]);
+ const mode=el('lrange').value, early=mode==='tokens', all=mode==='all';
+ const src=early?data:data.filter(r=>r.name!=='full').concat(historyRows.filter(r=>all||r.step<=36000));
+ const label=early?'Billions of tokens':all?'Thousands of steps · log scale':'Thousands of steps', max=early?700:all?400:36, ticks=early?7:all?[3,6,12,24,48,100,200,400]:6;
+ el('lcaption').textContent=early?'The two Mochi checkpoints match the token budgets of the only two permanent 32-layer d2048 saves.':'Mochi uses the same six experts per layer across saves. The d2048 series cover all experts. The tables below retain the matched checkpoints.';
+ const by=f=>groups.map(k=>[k,src.filter(r=>r.name===k&&r.norms[l]).map(r=>[early?r.tokens:r.step/1000,f(r.norms[l]),r.label+' · '+r.step+' steps'])]);
  let series=by(z=>z.gain), ymax=Math.ceil(Math.max(...series.flatMap(([,pts])=>pts.map(p=>p[1])))*5)/5;
- el('lgraph').innerHTML=plot(0,500,'Layer '+l+' · gain RMS','Billions of tokens',700,series,0,ymax,2,7)+plot(500,500,'Layer '+l+' · low-norm neurons (%)','Billions of tokens',700,by(z=>100*z[c]/z.count),0,100,0,7);
+ el('lgraph').innerHTML=plot(0,500,'Layer '+l+' · gain RMS',label,max,series,0,ymax,2,ticks)+plot(500,500,'Layer '+l+' · low-norm neurons (%)',label,max,by(z=>100*z[c]/z.count),0,100,0,ticks);
+ const cut=+el('lcut').value, wt=telemetry[l].filter(row=>row[0]*16777216/1e9<=cut);
+ const trace=(j,k)=>[k,wt.map(row=>[row[0]*16777216/1e9,row[j],'Step '+row[0]+' · '+(row[0]*16777216/1e9).toFixed(2)+'B tokens'])];
+ const peak=Math.max(...wt.map(r=>Math.max(r[2],r[3])));
+ el('lwatch').innerHTML=plot(0,500,'Layer '+l+' · gain RMS','Billions of tokens',cut,[trace(1,'new')],0,1.2,2,cut===560?7:5)+plot(500,500,'Layer '+l+' / layer 16 · gradient norm ratio','Billions of tokens',cut,[trace(3,'old'),trace(2,'new')],0,Math.ceil(peak*2)/2,2,cut===560?7:5);
  const head=cols=>'<thead><tr>'+cols.map(z=>'<th>'+z+'</th>').join('')+'</tr></thead>', cells=cols=>'<tr>'+cols.map(z=>'<td>'+z+'</td>').join('')+'</tr>';
  let table=head(['Model','Step','Tokens','Gain L'+l,'Low L'+l,'Intact','Δ routed L0','Δ routed L0–2','Δ middle']),joint=head(['Model','Step','Δ routed','Δ shared','Δ both','Δ routed given shared muted']);
  for(let r of data){
@@ -77,6 +91,7 @@ function draw(){
 document.querySelectorAll('#ladder23 select').forEach(e=>e.onchange=draw);
 draw();
 if(new URLSearchParams(location.search).get('study')==='ladder'||location.hash==='#ladder23')el('ladder23').open=true;
+if(new URLSearchParams(location.search).get('history')==='all'){el('lrange').value='all';draw();}
 })();
 </script>
 <!-- ladder23 end -->

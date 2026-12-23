@@ -1,0 +1,154 @@
+--- a/experiments/grug/moe_hero_ep/train.py
++++ b/experiments/grug/moe_hero_ep/train.py
+@@ -6,6 +6,7 @@
+ import gc
+ import importlib.metadata
+ import itertools
++import json
+ import logging
+ import math
+ import os
+@@ -1529,6 +1530,64 @@
+     return bool(broadcast_one_to_all(jnp.array(committed, dtype=jnp.bool_)))
+
+
++@jax.jit
++def _replay_norms(gate, up, down, gain):
++    """Count neurons on device before reducing across the sharded expert axis."""
++
++    def square_norm(x, axis):
++        rounded = x.astype(jnp.bfloat16).astype(jnp.float32)
++        return jnp.square(rounded).sum(axis=axis)
++
++    g = square_norm(gate, -2)
++    u = square_norm(up, -2)
++    d = square_norm(down, -1)
++    joint = jnp.sqrt(g + u + d)
++    small = joint < 0.3
++    return {
++        "gain": jnp.sqrt(jnp.square(gain.astype(jnp.float32)).mean(axis=1)),
++        "below": small.sum(axis=(1, 2)),
++        "strict": (jnp.maximum(jnp.maximum(g, u), d) < 0.0001).sum(axis=(1, 2)),
++        "experts": small.any(axis=2).sum(axis=1),
++        "minimum": joint.min(axis=(1, 2)),
++        **{f"below{i:02}": (joint < i / 10).sum(axis=(1, 2)) for i in (1, 2, 4, 5, 6, 7, 8, 9, 10)},
++    }
++
++
++def _replay_snapshot(params):
++    mlp = params.stacked_blocks.stacked.mlp
++    bank = mlp.expert_mlp
++    norms = _replay_norms(bank.w_gate, bank.w_up, bank.w_down, mlp.latent_norm.weight)
++    jax.block_until_ready(norms)
++    return norms
++
++
++def _record_replay(root, step, norms, metrics=None, watch=None):
++    """Pair the pre-update snapshot with gradients from that same forward pass."""
++    if jax.process_index() != 0:
++        return
++
++    def host(x):
++        if not x.is_fully_replicated:
++            raise ValueError(f"Expected per-layer reductions, got {x.sharding}")
++        return np.asarray(x.addressable_data(0)).tolist()
++
++    row = {"step": step, "count": 512 * 1024, **jax.tree.map(host, norms)}
++    if metrics is not None:
++        row["loss"] = host(metrics["train/loss"])
++        row["grad_norm"] = host(metrics[GRAD_NORM_METRIC])
++        if MOE_DROPPED_ASSIGNMENTS_METRIC in metrics:
++            row["dropped"] = host(metrics[MOE_DROPPED_ASSIGNMENTS_METRIC])
++            row["valid"] = host(metrics[MOE_VALID_ASSIGNMENTS_METRIC])
++        row["grad"] = {
++            f"grad/norm/stacked_blocks.{layer}.{key}": host(watch[f"grad/norm/stacked_blocks.{layer}.{key}"])
++            for layer in range(32)
++            for key in ("mlp.expert_mlp.w_down", "shared.0.w_down")
++        }
++    payload = json.dumps(row, allow_nan=False)
++    StoragePath(f"{root}/dev/neurons-{step:04}.json").write_text(payload)
++    logger.info("REPLAY32 step=%d below=%s gain=%s", step, row["below"][:3], row["gain"][:3])
++
++
+ def _run_grug_local(config: GrugRunConfig) -> None:
+     """Entry point for the grug template training loop."""
+     if config.model.moe_implementation == RAGGED_MOE_IMPLEMENTATION:
+@@ -1776,6 +1835,9 @@
+         last_step_duration = 0.0
+
+         current_step = int(state.step)
++        replay = run_id.startswith("md-replay32-")
++        if replay:
++            replay_root = str(trainer.checkpointer.base_path).removesuffix("/checkpoints")
+         gc_start_step = current_step + GC_WARMUP_STEPS
+
+         # Main optimization loop.
+@@ -1800,6 +1862,8 @@
+                     jax.block_until_ready(watch_stats)
+                 else:
+                     watch_stats = None
++                if replay and watch_due:
++                    replay_norms = _replay_snapshot(state.params)
+                 step_start = time.perf_counter()
+                 state_callbacks.emit_event(callbacks.ProgressEvent.TRAIN_STEP_STARTED)
+                 state, metrics, inline_watch_stats = train_step(state, batch)
+@@ -1855,6 +1919,10 @@
+                     if watch_stats is not None:
+                         levanter.tracker.log(watch_stats, step=step)
+
++                if replay and watch_due:
++                    _record_replay(replay_root, step, replay_norms, metrics, watch_stats)
++                if replay and current_step == stop_step:
++                    _record_replay(replay_root, current_step, _replay_snapshot(state.params))
+                 preempted = preemption.should_stop(current_step)
+                 checkpoint_start = time.perf_counter()
+                 if checkpointer is not None and not preempted:
+--- a/experiments/grug/moe_hero_ep/launch_scaling_ladder.py
++++ b/experiments/grug/moe_hero_ep/launch_scaling_ladder.py
+@@ -61,6 +61,7 @@
+ from levanter.callbacks.progress_watchdog import ProgressWatchdogConfig
+ from levanter.callbacks.watch import WatchConfig
+ from levanter.checkpoint import CheckpointerConfig
++from levanter.tracker.tracker import NoopConfig
+ from levanter.tracker.wandb import WandbConfig
+ from marin.execution.build_context import resolve_version
+ from marin.execution.lazy import ArtifactStep, StepContext
+@@ -482,7 +483,7 @@
+             ),
+             context_axis_size=context_axis_size,
+         )
+-        return GrugRunConfig(
++        config = GrugRunConfig(
+             model=model,
+             termination_grace_seconds=None if ctx.is_fingerprint else HERO_TERMINATION_GRACE_SECONDS,
+             flops_baseline=flops_baseline,
+@@ -530,6 +531,29 @@
+             max_task_failures=LADDER_MAX_TASK_FAILURES,
+         )
+
++        if not run_id.startswith("md-replay32-"):
++            return config
++        if (size, num_layers, num_experts, dp_racks, batch_size, num_steps, max_grad_norm, data_store) != (
++            "d2048",
++            32,
++            512,
++            1,
++            4096,
++            80680,
++            1.0,
++            "2026.08.16-us-east-06a",
++        ) or initialize_from_checkpoint is not None:
++            raise ValueError("Expected the 32-layer d2048 replay from initialization")
++        replay_trainer = dataclasses.replace(trainer, tracker=NoopConfig(), load_checkpoint=False)
++        return dataclasses.replace(
++            config,
++            trainer=dataclasses.replace(config.trainer, trainer=replay_trainer, save_checkpoints=False),
++            stop_after_steps=1200,
++            eval=None,
++            max_retries_failure=0,
++            max_task_failures=1,
++        )
++
+     return ArtifactStep(
+         name=user_namespaced_name(name, version),
+         version=version,

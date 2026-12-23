@@ -1308,3 +1308,26 @@ study=logbooks/165-mochi-dead-neurons/ladder
 bash "$study/count.sh" old md-ladder-old-count-1223
 bash "$study/count.sh" new md-ladder-new-count-1223
 ```
+
+### 2026-12-23 · When do individual routed neurons start shrinking?
+
+The [32-layer training history](https://wandb.ai/marin-community/marin_moe/runs/mvb-d2048-1-mochi) puts the steepest early decline in routed gradient signal well before any saved weights. In layer 0, routed down-projection gradient norm relative to layer 16 falls from 1.66 at step 400 to 0.088 at step 1,000. The first shared expert still has a ratio of 1.44 at 1,000. These are 11-point centered medians of ratios at ten-step intervals. The latent RMSNorm gain peaks around step 350 and its RMS falls to 0.67 by step 1,200. Model-wide dropped assignment fraction averages 0.49% over steps 400–999. Whole-bank parameter norms under MuonH say little about individual neurons.
+
+**Test.** Replay steps 0–1,200 (20.13B tokens) of [run 1](https://github.com/marin-community/marin/issues/13705) on one rack. Keep seed 0, 4,096 sequences of length 4,096 per update, EP64, 512 experts, the original 1.15 receiver capacity, optimizer, clip, the August 16 Harrier store with the August 18 mix and the full 80,680-step schedule. Compare with the original two-rack traces before interpreting onset. One rack doubles the tokens per expert group and can change drops and gradients. Numerical equivalence is unverified.
+
+Count all 524,288 routed units per layer every ten updates, including initialization and the final state, at joint norms below 0.1 to 1.0 in 0.1 increments. Count separately units with all three norms below 0.01. Round weights to BF16 and reduce in FP32. Join each pre-update snapshot to loss, gradients and per-layer assignment drops for that batch. The final state has no subsequent batch. If the left tail shifts while the 0.3 count stays at zero, identify the early shift separately. If both stay flat, the gradient decline precedes detectable shrinkage within this window. Neither ordering establishes causality.
+
+**Prepared, awaiting capacity.** One batch job, 16 hosts of four GB200s each, estimated 3–4 hours from admission. No checkpoints. The CPU preflight matched original model, data and optimizer configs and compared sharded counts with a NumPy reference. A CPU shape trace with reference attention and generic matrix products verified the watch keys and per-layer drop shapes. GPU memory fit and kernels remain untested at this batch per device.
+
+From a Marin checkout, set `study` to the absolute path of this logbook's `ladder` directory and `IRIS_USER` to your authorized identity. Use a fresh archive for the original training code. The command below runs CPU checks only. The launch takes a separate `--submit` after allocation.
+
+```bash
+replay=$(mktemp -d)
+export UV_PROJECT_ENVIRONMENT="$PWD/.venv"
+git archive 6a904a52e706a0474157964ba51f1ce80b2bbc64 | tar -x -C "$replay"
+cd "$replay"
+git apply "$study/replay.patch"
+bash "$study/replay.sh" md-replay32-1223
+```
+
+Use `watch_source.py` to recover the training history. Place the small `dev/neurons-*.json` summaries under `replay/` beside the two history files and run `replay_readout.py` to produce per-layer paired measurements.
