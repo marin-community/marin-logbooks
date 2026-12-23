@@ -831,3 +831,19 @@ Take all arms from step 222836 of 4× at 16K. Use [train10](https://github.com/m
 | Growing, 4× | `cg169-d2048-65k-x4-512-p2048-growing-gb200-bfcdf408` | Effect of attention at fixed sampling |
 
 The width-only 128-step prediction stays +.000654 gain, +.000089 short and −.000566 full for 16× growing over 4× standard. Compare with zero change, carrying the neighboring width, and changes observed at update 64. The primary budget rule is the per-trajectory 8/32/64 inverse root for 128, then 8/32/64/128 for 256 and 512. Log and last are controls. Use equal-weight books and code for these forecasts. Evaluate 4K, 8K, 16K, 32K and full separately. Retain 16× growing with early inference as the prespecified practical candidate across widths, with long actions and 16K-prefix exchange as separate tests. Assess effects on new documents after locking choices on development scores. Do not mix active-parameter strata or transfer a scaled-per-token PPL between tokenizers.
+
+### 2026-12-23 10:28 UTC - Distinguish gain from lower full loss on d2048 at 16K
+
+16× growing reached G=.023474 at 256. Forecast errors were −.000594 blind from neighboring standard mixtures and the smaller-model adjustment, +.000335 for the width rule using 32, −.000993 for the common asymptote using 32, and −.000766 for inverse root through 128. The +.001340 [.000752, .001928] difference from standard 4× splits into −.000671 [−.001206, −.000148] full BPB and **+.000669** [.000172, .001178] short BPB. At 128 the changes were −.000429 full and +.000711 short. The short cost exceeds the .0005 adoption limit at both point estimates.
+
+Freeze all four d2048 endpoints for the independent 16K comparison. Compare 4× at 256/2048 and 16× growing at 256/2048, plus Qwen 2B and 35B. The original 4× prediction on new documents is primary. For 16× growing, use `transfer --forecast 0.000084 -0.000514` within recipe (256 to 2048) and `--forecast 0.001080 0.000291` across recipe at 2048 (standard 4× to 16× growing). These are direct inverse-root predictions for changes from the development set. The cross-recipe prediction would fail the utility test even with a higher gain.
+
+| Update | Last | Inverse root through 256 | Log through 256 | Inverse root effect vs 4× |
+| --- | --- | --- | --- | --- |
+| 512 | .023474 | .02352 | .02521 | +.00099 |
+| 1024 | .023474 | .02384 | .02669 | +.00087 |
+| 2048 | .023474 | .024071 | .02817 | +.000789 |
+
+At 2048 the [step-32 forecasts](https://github.com/marin-community/marin-logbooks/commit/b48f046b8eb61cbc8345dab8e45653d1de9aefe9) differ by .002912. The width rule beats the common asymptote on absolute error for development G > .024958, with both predictions treated as fixed. Also recompute paired draws that vary the 32-step input. Keep this comparison separate from the prediction using observations through 256.
+
+**MRCR PPL.** At 256, recent/full were 3.63049/1.04344 with G=.368824. Predict 3.62940/1.02607 and .373702 at 2048 via inverse root. Check against holding 256. Raw log extrapolation predicts 0.97674 full PPL, which violates the lower bound of one.
