@@ -1260,3 +1260,18 @@ For d2048 4× growing at 128 use .031700 G from updates 8/32/64 (.018987 books a
 | 2048 | 16× growing | .03405 | .03375 | .03641 | .036270 |
 
 Here the two fitted curves use 8/32/64/128/256/512. They can predict a decline under a monotone fit if the most recent observation exceeds the fit. Include their arithmetic mean as a baseline. For 1024 also use the exact 512→1024 donor increment. The new rule's estimated changes vs standard are +.000756 and +.001156. This is a post-hoc candidate selected on earlier horizons. A slope from a donor with less than one doubling performed poorly, so test the rule only with enough donor history.
+
+### 2026-12-23 13:27 UTC - Predict 4× growing beyond 128
+
+Measured .031408 G on d2048, Δ−.000538 [−.001789, .000613] vs standard. The inverse root overpredicted by .000292. The other-arm exposure rule underpredicted by .000562. With the first four points in hand the following budget forecasts are fixed.
+
+| Update | Quantity | Last | Inverse root | Log | d1024 increment | Blend |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 256 | G | .03141 | .03207 | .03325 | .03283 | .03245 |
+| 256 | Δ vs standard | −.00054 | −.00095 | −.00074 | +.00040 | −.00027 |
+| 512 | G | .03141 | .03243 | .03457 | .03334 | .03288 |
+| 512 | Δ vs standard | −.00054 | −.00092 | −.00060 | −.00021 | −.00057 |
+
+**One additional baseline for later budgets.** Pool the two d1024 slopes from 128→1024 and hold the d2048 treatment difference at its 512 value. That adds .000907 per doubling to each arm. Predictions are .034605/.034962 at 1024 and .035512/.035869 at 2048 (standard/joint). Keep the independent slopes as the primary. The [paired transfer scorer](https://github.com/marin-community/marin-logbooks/commit/4bcb5bcd08416c95411be4017b01470aa6f19735) reproduces the earlier forecasts. The direct and same-attention exposure rules coincide for 16× standard. Only the two 4× growing points at d1024 distinguish these rules in the five-point exploratory backtest.
+
+**Reader verification.** All 8192 training rows matched the d768 plan in both arms. The interventions raised intact windows from 3917 to 4941, 48K+ prediction weight from .13200 to .15528 and 63K+ from .00752 to .00944 at constant target masks. Repeated row count stayed at 21. No matches to the 2256 sampled anchors. Proceed to both 128-update pilots.
