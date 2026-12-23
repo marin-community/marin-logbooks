@@ -956,3 +956,25 @@ Advance `cg169-d768-65k-x4-128-growing-pool262144-16679cbc`, setting `--long-poo
 The first d1536 synchronous-collectives request was mistakenly sent to US-EAST-08A, which supplies four-GPU GB200 nodes. This request needed eight-GPU H100 nodes. The Iris task view confirmed all four tasks stayed gated through cancellation. They never allocated devices or trained. The rest of the training submission scripts matched their intended regions. Use US-EAST-02A for the H100 retry with an extra save at 80, yielding `cg169-d1536-65k-x16-128-growing-n4cp1-ceb2771f`. Keep the runtime flags and model settings unchanged.
 
 At d2048 16K update 1024, growing 16× measured .02422 gain vs .02384 forecast. The advantage over 4× was .00086 vs .00087 predicted. Inverse root missed both absolute gains by about .00039. On OpenAI MRCR the growing arm had 3.62287 recent and 1.04050 full perplexity, slightly closer to holding the 256 estimate than to the extrapolation.
+
+### 2026-12-23 11:12 UTC - Short context guardrails and tool arguments
+
+**16K.** No inference setting at d1024 passed the 4K retention screen. The 4× reference at 256 updates had .565420 short and .542223 full BPB. The table gives changes against that reference.
+
+| 16× training, growing attention | 4K | 16K |
+| --- | ---: | ---: |
+| Training setting | +.001302 | −.000514 |
+| Fixed | +.007237 | +.009380 |
+| Midpoint | +.002537 | +.001531 |
+| Early | +.001165 | −.000490 |
+| Late | +.007237 | +.007158 |
+
+Skip transfer of these inference settings to d2048. Isolate the effect of growing attention in training by changing only this setting on d512 4× for 256 steps with 8/32/128 saves (`cg169-d512-16k-x4-256-growing-e47430a8`). Compare full and short loss to 4× at equal tokens. Only move up the ladder with lower full loss and at least .001 more gain at a short cost of at most .0005.
+
+**65K.** Early attention in d1024 4× training raised gain .001511 [.000539, .002545] at 256 updates, reducing full BPB by .001572, 4K by .000061 and 16K by .000067. Check 512 and the prespecified 1024 endpoint.
+
+The corrected d1536 16× growing pilot started on four H100 nodes. Three NCCL snapshots at 11:09:01, 11:10:08 and 11:10:50 UTC had identical rank counts with a disagreement within one communicator. Sampled Python processes were in the first train step under cuKernelSetAttribute in cuBLASLt. No save occurred by 11:11:34. Stopped this pilot. Try the same data, EP8 and CP1 on one node (`cg169-d1536-65k-x16-128-growing-n1cp1-b8405f53`). Varying sharding can change numerics and routing, so also check the standard arm on the matching mesh if this works.
+
+**Agent metric correction.** [SWE-PreTrain's AgenticBPB](https://wenhaochai.com/exps/swe-pretrain.html) matches the earlier reference more closely than decisive-action BPB. Use the [public dev builder and scoring rules](https://github.com/wenhaochai/swe-pretrain/tree/56d3f1b7a168a9f55cf4dd4d633fe63f387365ea) on [NVIDIA Open-SWE-Traces v1.1](https://huggingface.co/datasets/nvidia/Open-SWE-Traces/tree/4fa4c2ae9afc6b397bc50391d43450c79993c138) with Flash trajectories only. The authors attribute tasks to Scale-SWE and SWE-rebench-V2, completions to DeepSeek-V4-Flash-0731 and code to the original repositories. See their [data notices](https://github.com/wenhaochai/swe-pretrain/blob/56d3f1b7a168a9f55cf4dd4d633fe63f387365ea/DATA_LICENSE.md). Run `data/convert.py --source flash --raw-dir RAW --out-dir NORMAL --workers 4` then `data/build_splits_fast.py --preset dev --work-dir NORMAL --out SPLITS --workers 4 --no-tokenize`. Use only dev for scoring. No training on these sessions.
+
+Require 495 sessions, 66 repository groups, 65,555,631 rendered bytes and 6,968,299 argument bytes. Score complete rendered sessions with no added BOS, charging a token according to its last character. Evaluate the published half-window stride at 4096, 16384 and, for the second phase, 65536. Report total bits per argument byte at each cap and paired differences by repository. This is an adaptation to pretrained models, outside their from-scratch competition. It measures predictability of recorded tool arguments with the tool name provided. Keep our separate SWE-Gym whole-action metric.
