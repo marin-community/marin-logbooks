@@ -528,3 +528,20 @@ At d1024 16K, 16× growing gained .02501 at 256 versus .02430 predicted. Against
 [Qiao et al.](https://arxiv.org/pdf/2610.29352) fit long-context performance on reference-selected tokens. Our main endpoint remains paired loss on all bytes. Use the new `--lr-multiplier` to probe optimization speed separately from data exposure, retaining moments, step, relative rates and schedule. Try d512 at 2× on the standard 16× mixture first. A second d2048 65K rate control of .31648 matches mean rate over the first 128 updates of stock 65K.
 
 **Execution.** The d1536 16K H100 EP2 CP4 test stalled before update 8 with six communicators reporting mismatches and identical progress snapshots 40 seconds apart. Canceled at 08:31. One further EP8 CP1 control uses explicit CUDA launch blocking on the coordinator to test whether overlap is responsible. No change to vLLM settings.
+
+### 2026-12-23 08:39 UTC - Can two neighboring mixtures predict 7.52B more tokens?
+
+Before reading any d2048 4× score, lock a prediction for the 2048-update endpoint. The 8- and 32-update evaluators have been submitted. The 128+ evaluations are still withheld. At each of t = 8, 32, 128, 256, estimate 4× by interpolation `x1 + .48338 * (x16 - x1)` with the original standard-query trials. Use `analysis.matched_draws` and `dose.extrapolate` on that series. The four inferred gains are .0120817, .0172682, .0211372 and .0220487. All values below use the same original 16K panel and no new targets.
+
+| Forecast | G512 | G1024 | G2048 | Short BPB at 2048 | Full BPB at 2048 | MRCR gain at 2048 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hold interpolated 256 | .022049 | .022049 | .022049 | .443047 | .420999 | .367993 |
+| Inverse root | .022461 | .022905 | .023220 | .442867 | .419648 | .375276 |
+| Log updates | .024712 | .026736 | .028761 | .441727 | .412967 | .394921 |
+| Width law at interpolated 32 | .023220 | .024176 | .024882 | | | |
+
+**Primary decision.** Does 2048 vs 256 buy at least .001 natural gain, with lower full BPB and at most +.0005 short BPB? These are proposed engineering tolerances for this study. Use the paired intervals to distinguish evidence from a borderline point estimate. The inverse-root model predicts yes (+.001171, −.001351 full, −.000180 short). Report the absolute error difference versus the hold forecast under paired resampling. Use 512 and 1024 as descriptive checks only.
+
+**Calibration.** The width model interpolates the two plateaus, A = .02664533, T = 41.93306. Forecast by A + (G32 − A) √((T + 32)/(T + t)). Repeat with the actual 4× step-32 score. A simpler alternative sets T = 0 and A = .02406 (mean endpoint of the six small 16K pilots). This rival was suggested after seeing the other d2048 runs and needs the prospective check. For 16× growing use the same size time constant and the 16× standard plateau plus .00048, measuring the anchor under the growing settings. Also compare to directly fitting each measured trajectory through 256 without updating that fit at 512 or 1024. Keep the 16× growing recipe effect separate from the extra-update decision.
+
+**Intermediate 65K check.** At d1024 step 256 the book/code gains were .02902 (1×), .03007 (4×), .03188 (16× growing). The latter advantage over 4× was .00181 [.00041, .00324], with short −.00009 and full −.00189. The previously locked 1024-step predictions remain unchanged.
