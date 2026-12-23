@@ -346,6 +346,7 @@ def pilot(
     history: History = History.DOCUMENT,
     lr_multiplier: float = 1.0,
     expert_bank_lr_multiplier: float = 1.0,
+    global_attention_lr_multiplier: float = 1.0,
     adam_lr_multiplier: float = 1.0,
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
@@ -358,7 +359,12 @@ def pilot(
     version: str | None = None,
 ) -> ArtifactStep[HeroThroughputResult]:
     """Bind the published model, optimizer and layout to a read-only subset of Harrier."""
-    rates = (("lr", lr_multiplier), ("bank", expert_bank_lr_multiplier), ("adam", adam_lr_multiplier))
+    rates = (
+        ("lr", lr_multiplier),
+        ("bank", expert_bank_lr_multiplier),
+        ("gattn", global_attention_lr_multiplier),
+        ("adam", adam_lr_multiplier),
+    )
     if any(not math.isfinite(value) or value <= 0 for _, value in rates):
         raise ValueError("Learning rate multipliers must be finite and positive")
     if not 0 <= replay_fraction <= 0.5:
@@ -603,6 +609,7 @@ def pilot(
                 use_syrk=gram_product == GramProduct.SYRK,
                 learning_rate=schedule.optimizer.learning_rate * lr_multiplier,
                 expert_bank_lr_multiplier=expert_bank_lr_multiplier,
+                global_attention_lr_multiplier=global_attention_lr_multiplier,
                 adam_lr=schedule.optimizer.adam_lr * lr_multiplier * adam_lr_multiplier,
             ),
             train_batch_size=rows,
@@ -763,6 +770,13 @@ def pilot(
     help="Additional MuonH multiplier for routed expert gate, up and down matrices only.",
 )
 @click.option(
+    "--global-attention-lr-multiplier",
+    type=click.FloatRange(min=0, min_open=True),
+    default=1.0,
+    show_default=True,
+    help="Additional MuonH multiplier for Q, K, V and output projections in global layers only.",
+)
+@click.option(
     "--adam-lr-multiplier",
     type=click.FloatRange(min=0, min_open=True),
     default=1.0,
@@ -888,6 +902,7 @@ def main(
     audit_tail_rows: int | None,
     lr_multiplier: float,
     expert_bank_lr_multiplier: float,
+    global_attention_lr_multiplier: float,
     adam_lr_multiplier: float,
     updates: int,
     continue_after: tuple[int, ...],
@@ -946,6 +961,7 @@ def main(
         history=History(history),
         lr_multiplier=lr_multiplier,
         expert_bank_lr_multiplier=expert_bank_lr_multiplier,
+        global_attention_lr_multiplier=global_attention_lr_multiplier,
         adam_lr_multiplier=adam_lr_multiplier,
         updates=updates,
         continue_after=continue_after,

@@ -14,6 +14,7 @@ from levanter.utils.jax_utils import leaf_key_paths
 
 from experiments.grug.moe_hero_ep.adamh import scale_by_adamh
 from experiments.grug.moe_hero_ep.grugmuon_hero import _grug_scale_with_muon_hero, _target_named_sharding
+from experiments.grug.moe_hero_ep.model import Transformer, _long_layer_schedule
 
 
 class ExpertNormalization(StrEnum):
@@ -76,16 +77,27 @@ def _scale_invariant_hyperball_updates(
     learning_rate: float,
     expert_normalization: ExpertNormalization,
     expert_bank_learning_rate: float | None = None,
+    global_attention_learning_rate: float | None = None,
 ):
     """MuonH hyperball step: move along the orthogonalized direction, then project back to the
     parameter's Frobenius sphere (scale-invariant update).
 
     ``expert_bank_learning_rate`` replaces ``learning_rate`` for the routed expert banks only, in both
-    the scanned 4-D and the pipeline 3-D layouts.
+    the scanned 4-D and the pipeline 3-D layouts. The optional global attention rate selects
+    Q/K/V/O in the scanned transformer's full-context layers before the norm retraction.
     """
     direction_updates = _match_named_sharding_to_params(direction_updates, params)
 
     paths = leaf_key_paths(params)
+    projection_rates = {}
+    if global_attention_learning_rate is not None:
+        if not isinstance(params, Transformer):
+            raise ValueError("A global attention rate requires the complete scanned EP Transformer")
+        cfg = params.config
+        is_global = _long_layer_schedule(cfg.num_layers, cfg.global_every)
+        rates = jnp.where(is_global, global_attention_learning_rate, learning_rate)[:, None, None]
+        attn = paths.stacked_blocks.stacked.attn
+        projection_rates = dict.fromkeys((attn.w_q, attn.w_k, attn.w_v, attn.w_o), rates)
 
     def scale_invariant_update(param, update, path):
         if update is None:
@@ -97,7 +109,7 @@ def _scale_invariant_hyperball_updates(
         # sharded reductions do not over-count (issue #8073).
         param_f32 = param.astype(jnp.float32)
         update_f32 = update.astype(jnp.float32)
-        step_size = learning_rate
+        step_size = projection_rates.get(path, learning_rate)
         if param.ndim == 2:
             axes = (0, 1)
         elif path.endswith(_EXPERT_BANK_SUFFIXES):
@@ -194,6 +206,7 @@ def scale_with_grug_muonh(
     expert_normalization: ExpertNormalization = ExpertNormalization.ALL_EXPERTS,
     expert_bank_learning_rate: float | None = None,
     momentum_dtype: jnp.dtype | None = None,
+    global_attention_learning_rate: float | None = None,
 ) -> optax.GradientTransformation:
     """MuonH transform for the stacked hero model: Newton-Schulz direction + Frobenius hyperball step."""
     expert_normalization = ExpertNormalization(expert_normalization)
@@ -215,7 +228,12 @@ def scale_with_grug_muonh(
             raise ValueError("scale_with_grug_muonh requires params for norm-preserving updates")
         muon_updates, next_state = muon_transform.update(updates, state, params)
         muonh_updates = _scale_invariant_hyperball_updates(
-            params, muon_updates, learning_rate, expert_normalization, expert_bank_learning_rate
+            params,
+            muon_updates,
+            learning_rate,
+            expert_normalization,
+            expert_bank_learning_rate,
+            global_attention_learning_rate,
         )
         return muonh_updates, next_state
 
@@ -258,6 +276,7 @@ class GrugMoeMuonHConfig(OptimizerConfig):
     ``bank_optimizer`` can route the scanned 4-D expert banks to Adam.
     ``expert_bank_lr_multiplier`` scales the scheduled MuonH rate for the routed expert banks
     only (scanned 4-D and pipeline 3-D), so it requires the scanned banks on MuonH.
+    ``global_attention_lr_multiplier`` scales only the scanned global Q/K/V/O matrices.
     ``momentum_dtype`` names the dtype the MuonH momentum is stored in, by default the parameters'.
     """
 
@@ -279,9 +298,12 @@ class GrugMoeMuonHConfig(OptimizerConfig):
         default=BankOptimizer.MUONH, metadata={"fingerprint_omit_value": BankOptimizer.MUONH}
     )
     expert_bank_lr_multiplier: float = field(default=1.0, metadata={"fingerprint_omit_value": 1.0})
+    global_attention_lr_multiplier: float = field(default=1.0, metadata={"fingerprint_omit_value": 1.0})
     momentum_dtype: str | None = field(default=None, metadata={"fingerprint_omit_value": None})
 
     def __post_init__(self):
+        if not math.isfinite(self.global_attention_lr_multiplier) or self.global_attention_lr_multiplier <= 0:
+            raise ValueError("global_attention_lr_multiplier must be positive and finite")
         if not math.isfinite(self.expert_bank_lr_multiplier) or self.expert_bank_lr_multiplier <= 0:
             raise ValueError(
                 f"expert_bank_lr_multiplier must be positive and finite, got {self.expert_bank_lr_multiplier}"
@@ -330,6 +352,11 @@ class GrugMoeMuonHConfig(OptimizerConfig):
                         expert_bank_learning_rate=(
                             learning_rate * self.expert_bank_lr_multiplier
                             if self.expert_bank_lr_multiplier != 1.0
+                            else None
+                        ),
+                        global_attention_learning_rate=(
+                            learning_rate * self.global_attention_lr_multiplier
+                            if self.global_attention_lr_multiplier != 1.0
                             else None
                         ),
                         momentum_dtype=None if self.momentum_dtype is None else jnp.dtype(self.momentum_dtype),

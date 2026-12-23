@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 import pytest
 from haliax import Axis
@@ -15,8 +16,9 @@ from levanter.data.dataset import ListAsyncDataset
 from levanter.data.text.datasets import CausalLmDataset, DirectDatasetComponent
 from levanter.data.text.formats import TextLmDatasetFormat, preprocessor_for_format
 from levanter.data.text.length_bucket import BucketLengthStats, DocumentLengthStats
-from levanter.grug.sharding import compact_grug_mesh_shape
+from levanter.grug.sharding import compact_grug_mesh, compact_grug_mesh_shape
 from levanter.store.cache import write_levanter_cache
+from levanter.testing.devices import use_cpu_devices
 from levanter.testing.tokenizer import stage_gpt2_tokenizer
 from levanter.tokenizers import load_tokenizer
 from marin.execution.lazy import StepContext, materialized_config
@@ -24,6 +26,8 @@ from marin.execution.lazy import StepContext, materialized_config
 from experiments.grug.checkpointing import restore_grug_state_from_checkpoint
 from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LogScaling
 from experiments.grug.moe_hero_ep.mochiko import mochiko_stages
+from experiments.grug.moe_hero_ep.model import Transformer
+from experiments.grug.moe_hero_ep.optimizer import GrugMoeMuonHConfig
 from experiments.grug.moe_hero_ep.train import build_train_dataset
 
 from . import horizon, train
@@ -31,6 +35,7 @@ from .distant import audit_prefix_mixture
 from .long_pool import LongPoolDataConfig
 from .native import inference_attention, stage_model_and_checkpoint
 from .tail import LossMass, audit_mixture, mixture_rows
+from .testing_native import small_model
 
 
 @pytest.fixture
@@ -844,6 +849,9 @@ def test_phase_optimizer_overrides_preserve_the_parent_and_resume_the_exact_reci
 
     control = build()
     bank = build(expert_bank_lr_multiplier=0.25)
+    slow = build(global_attention_lr_multiplier=0.5)
+    fast = build(global_attention_lr_multiplier=2.0)
+    fast_resume = build(global_attention_lr_multiplier=2.0, after=(128,))
     adam = build(adam_lr_multiplier=0.25)
     both = build(expert_bank_lr_multiplier=0.25, adam_lr_multiplier=0.25)
     frozen = build(router_bias=train.RouterBiasMode.FROZEN)
@@ -856,7 +864,18 @@ def test_phase_optimizer_overrides_preserve_the_parent_and_resume_the_exact_reci
     else:
         assert source.endswith("cg169-d768-16k-x4-128-54fd1d59/2026.12.23/checkpoints/step-11548")
         assert "cg169-d768-65k-x4-128-p128-growing-4770c046/" in control.trainer.trainer.checkpointer.base_path
-    pilots = (control, bank, adam, both, frozen)
+    pilots = (control, bank, adam, both, frozen, slow, fast)
+    assert fast_resume.trainer.trainer.load_checkpoint_path[-1] == (
+        f"{fast.trainer.trainer.checkpointer.base_path}/step-{fast.stop_step}"
+    )
+    assert fast_resume.data == fast.data == slow.data == control.data
+    assert fast_resume.model == fast.model == slow.model == control.model
+    assert (
+        fast_resume.optimizer
+        == fast.optimizer
+        == dataclasses.replace(control.optimizer, global_attention_lr_multiplier=2.0)
+    )
+    assert slow.optimizer == dataclasses.replace(control.optimizer, global_attention_lr_multiplier=0.5)
     assert frozen.trainer.router_bias_mode == frozen_resume.trainer.router_bias_mode == train.RouterBiasMode.FROZEN
     assert control.trainer.router_bias_mode == train.RouterBiasMode.UPDATE
     assert frozen.optimizer == control.optimizer
@@ -875,10 +894,59 @@ def test_phase_optimizer_overrides_preserve_the_parent_and_resume_the_exact_reci
         == both.optimizer
         == dataclasses.replace(control.optimizer, expert_bank_lr_multiplier=0.25, adam_lr=control.optimizer.adam_lr / 4)
     )
-    for flag in ("expert_bank_lr_multiplier", "adam_lr_multiplier"):
+    for flag in ("expert_bank_lr_multiplier", "global_attention_lr_multiplier", "adam_lr_multiplier"):
         for value in (0.0, -1.0, float("inf"), float("nan")):
             with pytest.raises(ValueError, match="finite and positive"):
                 build(**{flag: value})
+
+
+@pytest.mark.multidevice
+@pytest.mark.timeout(180)
+@pytest.mark.parametrize("multiplier", [0.5, 2.0])
+def test_only_scanned_global_projections_follow_the_changed_muonh_rate(multiplier):
+    # The five-layer model attends globally in layer 3 and again in the final incomplete group.
+    cfg = dataclasses.replace(small_model(), num_layers=5, global_every=3, local_kv_heads=2, global_kv_heads=1)
+    recipe = GrugMoeMuonHConfig(learning_rate=0.03125, adam_lr=0.004, warmup=0, use_syrk=False)
+    treatment = dataclasses.replace(recipe, global_attention_lr_multiplier=multiplier)
+    reference = dataclasses.replace(recipe, learning_rate=recipe.learning_rate * multiplier)
+
+    @jax.jit
+    def compare(params, state):
+        grads = jax.tree.map(lambda w: jnp.sin(10 * w + 0.3), params)
+        # Continue all three optimizers from the same nonzero momentum and schedule count.
+        _, state = recipe.build(100).update(grads, state, params)
+        return tuple(c.build(100).update(grads, state, params) for c in (recipe, treatment, reference))
+
+    with use_cpu_devices(2), jax.set_mesh(compact_grug_mesh(expert_axis_size=2, replica_axis_size=1)):
+        params = jax.jit(lambda key: Transformer.init(cfg, key=key))(jax.random.key(4))
+        state = recipe.build(100).init(params)
+        (baseline, expected_state), (changed, actual_state), (scaled, _) = compare(params, state)
+        assert jax.tree.structure(actual_state) == jax.tree.structure(expected_state) == jax.tree.structure(state)
+        for actual, expected in zip(jax.tree.leaves(actual_state), jax.tree.leaves(expected_state), strict=True):
+            np.testing.assert_array_equal(actual, expected)
+
+        projections = 0
+        for (path, param), base, actual, ref in zip(
+            jax.tree_util.tree_leaves_with_path(params),
+            jax.tree.leaves(baseline),
+            jax.tree.leaves(changed),
+            jax.tree.leaves(scaled),
+            strict=True,
+        ):
+            name = jax.tree_util.keystr(path)
+            if not name.endswith((".attn.w_q", ".attn.w_k", ".attn.w_v", ".attn.w_o")):
+                np.testing.assert_array_equal(actual, base, err_msg=name)
+                continue
+            projections += 1
+            update = np.asarray(actual)
+            np.testing.assert_array_equal(update[[0, 1, 3]], np.asarray(base)[[0, 1, 3]], err_msg=name)
+            np.testing.assert_array_equal(update[[2, 4]], np.asarray(ref)[[2, 4]], err_msg=name)
+            assert np.all(np.any(update[[2, 4]] != np.asarray(base)[[2, 4]], axis=(1, 2)))
+            # A post-hoc multiple of the optimizer update would leave the original Frobenius sphere.
+            before = np.linalg.norm(np.asarray(param, dtype=np.float64), axis=(1, 2))
+            after = np.linalg.norm((np.asarray(param) + update).astype(np.float64), axis=(1, 2))
+            np.testing.assert_allclose(after, before, rtol=2 * np.finfo(np.float32).eps, err_msg=name)
+        assert projections == 4
 
 
 def _checkpoint_state(step):

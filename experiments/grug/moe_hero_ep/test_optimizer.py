@@ -157,7 +157,9 @@ def test_bank_lr_multiplier_only_changes_routed_banks(multiplier, normalization)
 def test_unit_multiplier_keeps_the_recipe_fingerprint():
     default = canonical_json(GrugMoeMuonHConfig())
     assert "expert_bank_lr_multiplier" not in default
+    assert "global_attention_lr_multiplier" not in default
     assert canonical_json(GrugMoeMuonHConfig(expert_bank_lr_multiplier=10.0)) != default
+    assert canonical_json(GrugMoeMuonHConfig(global_attention_lr_multiplier=2.0)) != default
 
 
 def test_bank_lr_multiplier_rejects_banks_on_adam():
