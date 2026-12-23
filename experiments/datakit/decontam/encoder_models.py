@@ -36,6 +36,7 @@ class EncoderModels:
 
     paths: tuple[str, ...]
     version: str
+    cpu_threads: int | None = None
 
     def load(self, items_dir: str, device: str) -> Callable[[pd.DataFrame], np.ndarray]:
         import torch  # noqa: PLC0415  # optional dep: torch, needed only on the score workers
@@ -45,6 +46,8 @@ class EncoderModels:
                 raise RuntimeError("the score workers have a GPU but torch has no CUDA; see ScoreWorkers.environment")
             # The cuDNN attention backend builds no plan for these padded bf16 batches; the others do.
             torch.backends.cuda.enable_cudnn_sdp(False)
+        elif self.cpu_threads is not None:
+            torch.set_num_threads(self.cpu_threads)
         models, tokenizers = [], []
         for path in self.paths:
             with tempfile.TemporaryDirectory() as directory:

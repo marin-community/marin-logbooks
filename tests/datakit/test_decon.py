@@ -142,13 +142,15 @@ def _source(tmp_path: Path) -> NormalizedData:
     return NormalizedData(main_output_dir=str(tmp_path / "normalized"), dup_output_dir="", counters={})
 
 
-def _mark(tmp_path: Path, keys: DeconKeys, scorer: QuestionInExcerpt):
+def _mark(tmp_path: Path, keys: DeconKeys, scorer: QuestionInExcerpt, *, files_per_task: int = 16):
     """The scan, score and mark stages of one source, as the pipeline's three steps run them."""
     normalized = _source(tmp_path)
     scan = scan_source(
         normalized=normalized, keys=keys, output_path=str(tmp_path / "scan"), worker_resources=RESOURCES, max_workers=2
     )
-    workers = ScoreWorkers(resources=RESOURCES, max_workers=1, pairs_per_worker=100, extras=())
+    workers = ScoreWorkers(
+        resources=RESOURCES, max_workers=1, pairs_per_worker=100, extras=(), files_per_task=files_per_task
+    )
     scores = score_pairs(scan=scan, keys=keys, scorer=scorer, score_workers=workers, output_path=str(tmp_path / "score"))
     return mark_source(
         normalized=normalized,
@@ -168,10 +170,14 @@ def test_keys_cover_every_item(tmp_path):
     assert set(locators["item"]) == {"planets-0", "ducks-0"}
 
 
-def test_marks_follow_the_input_shards_and_flag_only_the_record_holding_an_item(tmp_path):
+@pytest.mark.parametrize(("files_per_task", "expected_calls"), [(1, 2), (16, 1)])
+def test_marks_follow_the_input_shards_and_flag_only_the_record_holding_an_item(
+    tmp_path, files_per_task, expected_calls
+):
     calls = tmp_path / "calls"
     calls.mkdir()
-    attributes = _mark(tmp_path, _keys(tmp_path), QuestionInExcerpt(str(calls)))
+    attributes = _mark(tmp_path, _keys(tmp_path), QuestionInExcerpt(str(calls)), files_per_task=files_per_task)
+    assert len(list(calls.iterdir())) == expected_calls
     main = Path(attributes.main_output_dir)
     assert sorted(path.name for path in main.glob("*.parquet")) == [
         "part-00000-of-00002.parquet",
