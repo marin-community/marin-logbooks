@@ -12,6 +12,7 @@ Run on the US-EAST-02A Marin prefix. Omit --run for a plan. From the repository 
 The 16K and 65K arms start from the published 4K and 16K checkpoints respectively. Compare
 --long-weight 1 and 16 with identical schedules, stream construction, data seed and token budgets.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
+The d2048 16K arm uses eight eight-GPU H100 nodes and the published GB200 run's logical mesh.
 """
 
 import dataclasses
@@ -34,22 +35,28 @@ from experiments.grug.moe_hero_ep.harrier_long_context_mix import (
     read_length_tokens,
 )
 from experiments.grug.moe_hero_ep.harrier_mix_2026_08_18 import TOTAL_TOKENS
-from experiments.grug.moe_hero_ep.hero_recipe import HeroThroughputResult
+from experiments.grug.moe_hero_ep.hero_recipe import DEFAULT_WANDB_PROJECT, HERO_MAX_GRAD_NORM, HeroThroughputResult
 from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import (
     LCE_16K,
     LCE_65K,
     LCEPhase,
-    build_h100_ladder_lce_run,
     lce_continuation,
+    lce_model,
 )
 from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import (
     H100_LADDER_SIZES,
+    H100LadderRung,
+    InitialCheckpoint,
+    LadderLayout,
     LadderSchedule,
+    LadderStage,
+    build_ladder_stage_run,
     final_checkpoint_path,
     ladder_layout,
     ladder_schedule,
 )
-from experiments.grug.moe_hero_ep.mochiko import MOCHIKO_LAYOUTS, MOCHIKO_MIXTURE_SWITCH_FRACTION, mochiko_stages
+from experiments.grug.moe_hero_ep.mochiko import CONTEXT_STAGE_VERSION, MOCHIKO_LAYOUTS, MOCHIKO_MIXTURE_SWITCH_FRACTION
+from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig
 
 PUBLISHED_PREFIX = "s3://marin-us-east-02a/marin"
@@ -65,6 +72,18 @@ SAMPLE = ArtifactStep.adopt(
 CODE_CLUSTERS = ("c14", "c28", "c32")
 AGENT_CLUSTER = "c13"
 PHASES = {"16k": LCE_16K, "65k": LCE_65K}
+
+
+def _extension_layout(size: str, phase: LCEPhase) -> LadderLayout:
+    if size == "d2048":
+        if phase != LCE_16K:
+            raise ValueError("The d2048 pilot starts from the published 4K checkpoint and extends to 16K")
+        # f37fbcfec5 uses 16 four-GPU tasks. Put each eight-GPU expert group on one H100 node.
+        rung = H100LadderRung(SMALL_SHAPES[size], gpus_per_task=8, task_count=8)
+        return LadderLayout(rung, expert_axis_size=8, batch_shards=rung.global_device_count)
+    layouts = MOCHIKO_LAYOUTS[size]
+    layout = layouts.ctx16k if phase == LCE_16K else layouts.ctx65k
+    return ladder_layout(size, nodes=layout.nodes, context_axis_size=layout.context_axis_size)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -141,10 +160,9 @@ def pilot(
     version: str | None = None,
 ) -> ArtifactStep[HeroThroughputResult]:
     """Bind the published model, optimizer and layout to a read-only subset of Harrier."""
-    layouts = MOCHIKO_LAYOUTS[size]
-    layout, parent = {"16k": (layouts.ctx16k, "ctx4k"), "65k": (layouts.ctx65k, "ctx16k")}[phase]
     target_phase = PHASES[phase]
-    schedule = ladder_schedule(ladder_layout(size, nodes=layout.nodes, context_axis_size=layout.context_axis_size).rung)
+    layout = _extension_layout(size, target_phase)
+    schedule = ladder_schedule(layout.rung)
     continuation = lce_continuation(schedule.steps, target_phase)
     start = continuation.start_step
     if not 0 < updates <= continuation.stop_step - start:
@@ -153,25 +171,47 @@ def pilot(
     if any(n <= 0 or n >= updates for n in saves):
         raise ValueError("Intermediate saves must fall strictly between the handoff and the final update")
 
-    original = mochiko_stages(size, stop_after=parent)[-1]
+    parent = "ctx4k" if target_phase == LCE_16K else "ctx16k"
+    source_name = f"grug/mochiko-{size}-{parent}"
     source = ArtifactStep.adopt(
-        original.name, original.version, original.path(PUBLISHED_PREFIX), kind=HeroThroughputResult, read_only=True
+        source_name,
+        CONTEXT_STAGE_VERSION,
+        f"{PUBLISHED_PREFIX}/{source_name}/{CONTEXT_STAGE_VERSION}",
+        kind=HeroThroughputResult,
+        read_only=True,
     )
     name = f"cg169-{size}-{phase}-x{mix.long_weight:g}-{updates}"
     version = resolve_version(f"grug/{name}", version)
     identity = fingerprint_hash(
-        canonical_json((version, original.version, SAMPLE.version, mix, data_seed, saves, wandb_mode))
+        canonical_json((version, source.version, SAMPLE.version, mix, data_seed, saves, wandb_mode))
     )
-    stage = build_h100_ladder_lce_run(
+    # Bind the same LCE recipe to the extra rung without changing Grug's published H100 ladder.
+    stage = build_ladder_stage_run(
         run_id=f"{name}-{identity}",
         size=size,
-        phase=target_phase,
-        initialize_from=source,
+        layout=layout,
+        context_axis_size=layout.rung.global_device_count // layout.batch_shards,
+        schedule=schedule,
+        stage=LadderStage(
+            model=lce_model(schedule.model, target_phase),
+            optimizer=dataclasses.replace(schedule.optimizer, schedule_extension=continuation.schedule_extension),
+            train_batch_size=schedule.tokens_per_step // target_phase.seq_len,
+            stop_step=continuation.stop_step,
+            steps_per_eval=max(1, round((continuation.stop_step - start) / 4)),
+            max_grad_norm=HERO_MAX_GRAD_NORM,
+            initialize_from=InitialCheckpoint(source, start),
+            long_context_start_step=None,
+        ),
+        seed=0,
         mixture_switch_fraction=MOCHIKO_MIXTURE_SWITCH_FRACTION,
-        nodes=layout.nodes,
-        context_axis_size=layout.context_axis_size,
+        checkpoint_every=None,
+        wandb_project=DEFAULT_WANDB_PROJECT,
         version=version,
     )
+    if size == "d2048":
+        # The four-GPU production tasks peaked at 314 GiB of host RAM with pinned masters and optimizer.
+        resources = dataclasses.replace(stage.runtime_args["train_resources"], ram="1t")
+        stage = dataclasses.replace(stage, runtime_args={**stage.runtime_args, "train_resources": resources})
     # Read just the ladder recipe. This avoids resolving its retired store and validation artifacts.
     template: GrugRunConfig = stage.build_config(StepContext.for_fingerprint(stage.runtime_args.keys(), stage.deps))
 
@@ -212,7 +252,7 @@ def pilot(
 
 
 @click.command()
-@click.option("--size", type=click.Choice(H100_LADDER_SIZES), required=True)
+@click.option("--size", type=click.Choice((*H100_LADDER_SIZES, "d2048")), required=True)
 @click.option("--phase", type=click.Choice(tuple(PHASES)), default="16k", show_default=True)
 @click.option("--updates", type=click.IntRange(min=1), required=True)
 @click.option("--at-update", type=int, multiple=True, help="Save after N extension updates. Repeatable.")

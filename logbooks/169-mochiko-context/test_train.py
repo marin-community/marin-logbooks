@@ -11,6 +11,7 @@ import pytest
 from levanter.checkpoint import discover_checkpoint_candidates
 from levanter.data.text.formats import TextLmDatasetFormat, preprocessor_for_format
 from levanter.data.text.length_bucket import BucketLengthStats, DocumentLengthStats
+from levanter.grug.sharding import compact_grug_mesh_shape
 from levanter.store.cache import write_levanter_cache
 from levanter.testing.tokenizer import stage_gpt2_tokenizer
 from levanter.tokenizers import load_tokenizer
@@ -19,6 +20,7 @@ from marin.execution.lazy import materialized_config
 from experiments.grug.moe_hero_ep.train import build_train_dataset
 
 from . import train
+from .native import stage_model_and_checkpoint
 
 
 @pytest.fixture
@@ -97,3 +99,36 @@ def test_checkpoint_slices_follow_phase_handoff(phase, tmp_path, sample):
     checkpointer.save_final_checkpoint(tree=tree, step=config.stop_step)
     checkpoints = discover_checkpoint_candidates(str(Path(step.path(str(tmp_path))) / "checkpoints"))
     assert sorted(c.step - start for c in checkpoints) == [3, 7, 10]
+
+
+def test_d2048_short_pilot_keeps_published_mesh_and_full_decay(tmp_path, sample):
+    step = train.pilot("d2048", phase="16k", updates=128, mix=train.LongMix(16), version="dev", wandb_mode="offline")
+    config = materialized_config(step, str(tmp_path))
+    grug = config.trainer
+    trainer = grug.trainer
+    _, checkpoint = stage_model_and_checkpoint("d2048", "ctx4k")
+    model, _ = stage_model_and_checkpoint("d2048", "ctx16k")
+    assert trainer.load_checkpoint_path[-1] == checkpoint
+    assert config.model == model
+    assert config.data.mixture_start_step == trainer.num_train_steps == 220_788
+    assert config.stop_step == 220_916
+    assert config.data.experiment_budget == 926_051_991_552
+    assert config.data.target_budget == 976_562_500_000
+    # A prefix must retain the original decay through the end of 65K, even for the last pilot update.
+    rate = config.optimizer.lr_scheduler(trainer.num_train_steps)
+    assert float(rate(config.stop_step)) / config.optimizer.learning_rate == pytest.approx(0.0499318, abs=1e-7)
+    assert float(rate(295_863)) / config.optimizer.learning_rate == pytest.approx(0.01)
+
+    resources = config.resources
+    assert resources.device.variant == "H100"
+    assert resources.device.count == config.processes_per_task == 8
+    mesh = compact_grug_mesh_shape(
+        process_count=resources.replicas * config.processes_per_task,
+        local_device_count=1,
+        expert_axis_size=grug.expert_axis_size,
+        replica_axis_size=grug.replica_axis_size,
+        context_axis_size=grug.context_axis_size,
+        model_axis_size=1,
+    )
+    assert mesh == (8, 1, 8, 1, 1)
+    assert trainer.train_batch_size * config.model.max_seq_len == 4_194_304
