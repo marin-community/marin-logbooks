@@ -18,11 +18,11 @@ from experiments.post_training.feedback170 import study
 from experiments.post_training.hierarchy163 import edit_study
 
 
-def validated_rows(path: Path, model: str) -> tuple[list[study.Reply], dict[str, dict]]:
+def validated_rows(path: Path, model: str, thinking: bool = False) -> tuple[list[study.Reply], dict[str, dict]]:
     """Require all 2,304 trials from one source model and endpoint."""
     if not path.is_file():
         raise ValueError(f"Missing result file: {path}")
-    panel = study.panel()
+    panel = study.panel(thinking)
     try:
         rows = edit_study.load_rows(path, panel, edit_study.MODELS[model])
     except KeyError as error:
@@ -116,9 +116,9 @@ def _summarize(events: dict[str, dict]) -> dict:
     return summary
 
 
-def report(path: Path, model: str) -> dict:
+def report(path: Path, model: str, thinking: bool = False) -> dict:
     """Produce per-view and paired event-level feedback measures."""
-    panel, rows = validated_rows(path, model)
+    panel, rows = validated_rows(path, model, thinking)
     raw = defaultdict(dict)
     domains = {}
     for trial in panel:
@@ -188,10 +188,11 @@ def report(path: Path, model: str) -> dict:
 @click.command()
 @click.argument("path", type=click.Path(path_type=Path, exists=True, dir_okay=False))
 @click.option("--model", type=click.Choice(tuple(edit_study.MODELS)), required=True)
-def main(path: Path, model: str) -> None:
+@click.option("--thinking", is_flag=True)
+def main(path: Path, model: str, thinking: bool) -> None:
     """Validate PATH and print the complete paired scorecard as JSON."""
     try:
-        click.echo(json.dumps(report(path, model), indent=2, sort_keys=True))
+        click.echo(json.dumps(report(path, model, thinking), indent=2, sort_keys=True))
     except (ValueError, KeyError, json.JSONDecodeError) as error:
         raise click.ClickException(str(error)) from error
 

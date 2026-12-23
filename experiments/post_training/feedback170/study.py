@@ -110,7 +110,7 @@ class Reply(edit_study.Trial):
         return scores
 
 
-def cases(index: int, view: str, style: str) -> list[Reply]:
+def cases(index: int, view: str, style: str, thinking: bool = False) -> list[Reply]:
     """Create paired observations. Withholding a private value preserves the full public brief."""
     rng = random.Random(SEED + index)
     domain, *activities = ACTIVITIES[index % len(ACTIVITIES)]
@@ -173,17 +173,18 @@ def cases(index: int, view: str, style: str) -> list[Reply]:
                     metadata=(("day", day), ("venue", venue), ("public", public)),
                 ),
                 f"{view}-{style}",
+                thinking=thinking,
             )
         )
     return result
 
 
-def panel() -> list[edit_study.Trial]:
+def panel(thinking: bool = False) -> list[edit_study.Trial]:
     result: list[edit_study.Trial] = []
     for index in range(PANEL_SIZE):
         for view in VIEWS:
             for style in STYLES:
-                result.extend(cases(index, view, style))
+                result.extend(cases(index, view, style, thinking))
     random.Random(SEED).shuffle(result)
     return result
 
@@ -194,9 +195,10 @@ def panel() -> list[edit_study.Trial]:
 @click.option("--tag", required=True)
 @click.option("--workers", type=click.IntRange(1, 96), default=32)
 @click.option("--preview", is_flag=True)
-def main(model: str, path: Path, tag: str, workers: int, preview: bool) -> None:
+@click.option("--thinking", is_flag=True)
+def main(model: str, path: Path, tag: str, workers: int, preview: bool, thinking: bool) -> None:
     """Use the pinned parent-study endpoints and retain the first answer per condition."""
-    trials = panel()
+    trials = panel(thinking)
     if not re.fullmatch("[a-z0-9-]+", tag):
         raise click.BadParameter("Invalid endpoint")
     if preview:
