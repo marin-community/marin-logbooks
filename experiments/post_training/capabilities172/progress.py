@@ -111,7 +111,7 @@ def compare(before: dict[str, list[Outcome]], after: dict[str, list[Outcome]]) -
 
 def native_panels(rows: Iterable[dict], smoke: bool) -> dict[int, dict[str, dict[str, list[Outcome]]]]:
     """Verify the native validation panel and map each decision to its source."""
-    cases = materialize._validation_cases(172, smoke)
+    cases = materialize._validation_cases(smoke)
     hard = {c.case_id for c in stretch.cases("heldout")}
     expected = {
         f"ih172-{c.case_id}-{variant}": (c, variant) for c in cases for variant in ("direct", "neutral", "conflict")

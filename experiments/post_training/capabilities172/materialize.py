@@ -5,6 +5,8 @@
 
 import random
 from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Literal
 
 from finestore.rl.strata import TaskStrata
 from rigging.filesystem.storage_path import prefix_join
@@ -24,6 +26,21 @@ from experiments.post_training.capabilities172 import core_tasks, stretch, study
 from experiments.post_training.capabilities172.practice import cases
 from experiments.post_training.task_curation.selection import TASK_SCHEMA, task_records
 
+
+@dataclass(frozen=True)
+class PracticeArm:
+    presentation: Literal["direct", "mixed"]
+    data_seed: int
+    trainer_seed: int
+
+
+ARMS = {
+    "direct": PracticeArm("direct", 172, 20261020),
+    "mixed": PracticeArm("mixed", 172, 20261020),
+    "direct2": PracticeArm("direct", 172002, 20261223),
+    "mixed2": PracticeArm("mixed", 172002, 20261223),
+}
+_VALIDATION_SEED = 172
 VALIDATION_ROWS = (len(stretch.cases("heldout")) + 96) * 3
 SMOKE_ROWS = (2 * len(core_tasks.DOMAINS) * 3 * 2) * 3
 _VARIANTS = ("direct", "neutral", "conflict", "revision")
@@ -97,7 +114,7 @@ def _training_tasks(seed: int, arm: str) -> list[TaskSpec]:
     return [task(case, variants_by_case[case.case_id], seed) for case in ordered]
 
 
-def _validation_cases(seed: int, smoke: bool) -> list[core_tasks.CoreCase]:
+def _validation_cases(smoke: bool) -> list[core_tasks.CoreCase]:
     stretch_panel = stretch.cases("heldout")
     core_count = _SMOKE_CASES_PER_CELL if smoke else _CORE_VALIDATION_CASES_PER_CELL
     core_panel = _balanced_first_cases(core_tasks.cases("heldout"), core_count)
@@ -115,8 +132,10 @@ def _balanced_first_cases(panel: list[core_tasks.CoreCase], count: int) -> list[
     ]
 
 
-def _validation_tasks(seed: int, smoke: bool) -> list[TaskSpec]:
-    return [task(case, variant, seed) for case in _validation_cases(seed, smoke) for variant in _VALIDATION_VARIANTS]
+def _validation_tasks(smoke: bool) -> list[TaskSpec]:
+    return [
+        task(case, variant, _VALIDATION_SEED) for case in _validation_cases(smoke) for variant in _VALIDATION_VARIANTS
+    ]
 
 
 def write_panel(output: str, filename: str, tasks: Iterable[TaskSpec]) -> None:
@@ -130,9 +149,9 @@ def write_panel(output: str, filename: str, tasks: Iterable[TaskSpec]) -> None:
 
 def build_data(arm: str, smoke: bool, output: str) -> None:
     """Materialize training and one balanced validation parquet file."""
-    seed = 172
-    train = _training_tasks(seed, arm)
-    validation = _validation_tasks(seed, smoke)
+    treatment = ARMS[arm]
+    train = _training_tasks(treatment.data_seed, treatment.presentation)
+    validation = _validation_tasks(smoke)
     expected_train = 4096
     expected_validation = SMOKE_ROWS if smoke else VALIDATION_ROWS
     if len(train) != expected_train or len(validation) != expected_validation:

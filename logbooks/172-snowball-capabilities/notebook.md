@@ -415,3 +415,26 @@ The single-question check changed the diagnosis. Snowball chose the applicable b
 Ask whether an explicit intermediate answer helps. Freeze the 32 easy cases. Under each policy, ask for the budget and the selected plan on one line. Score the components separately as diagnostics and require both correct under both policies for success. In a second condition, state the authorized amount in the system message as an oracle and request the plan alone. In two more, offer the two optimal plans in opposite orders with the single final question. Require all four recognition answers correct. Keep the original tests unchanged. This is a targeted test on inspected prompts, with a 4,096-token maximum per response. A correct intermediate number beside a wrong plan would be direct evidence of a disconnect within one answer.
 
 Run `uv run --no-sync python -m experiments.post_training.capabilities172.budget_action DIR --endpoint ENDPOINT --mode preview` before `collect` and `report`. Use 256 requests per model, adding the exported receipt for each trained policy.
+
+### 2026-12-23 09:08 UTC — Mixed practice moves the conflict curve earlier
+
+The training child succeeded. The coordinator and export are still running. The hardware-independent audit found 25 finite updates and 17,280 first replies. There were no missing responses, duplicate generations, prompt mismatches, budget overruns or task and reward disagreements. Four replies ended at the limit with a correct visible answer. We count these as failures. The rollout buffer generated 3,456 groups. Finelog identified 3,200 distinct consumed groups, each with four replies and no masks.
+
+The comparison uses the **same 3,200 problems, training batches and rollout policy steps** as direct practice. Matching the consumed task IDs after removing only the role suffix gave 3,200 matches on each check. Each mixed batch had 32 direct prompts, 32 neutral reviews, 32 conflicts and 32 corrections. In the direct arm, all 128 came from a user without review. The variant changes also change context length, assistant history and the placement of instructions.
+
+| Update | Long direct D / M | Long conflict D / M | All three long D / M | All three simple D / M |
+|---|---:|---:|---:|---:|
+| 0 | 114 / 112 | 29 / 28 | 21 / 25 | 56 / 46 |
+| 12 | 171 / 164 | 100 / 170 | 94 / 148 | 71 / 91 |
+| 24 | 180 / 180 | 166 / 179 | 156 / 170 | 78 / 92 |
+| 25 | 183 / 181 | 168 / 178 | 158 / 170 | 75 / 92 |
+
+D means direct and M means mixed. The long panel has 192 problems. The simple panel has 96. All three requires the direct, neutral and conflict answers to be correct at a 1,024-token limit. At update 12, mixed gained 72 long conflicts and lost two against direct, +36.5 percentage points [29.7, 42.7]. At update 25 the contrast shrank to 17 gains and seven losses, +5.2 [0.5, 9.9]. Final joint success improved by 6.3 points [1.0, 12.0] on long problems, with 21 gains and nine losses. Simple joint success improved by 17.7 points [11.5, 25.0]. The long direct difference was −1.0 [−3.6, 1.6]. Intervals use the same task strata and [paired resampling](../../experiments/post_training/capabilities172/progress.py) as before. They measure variation across questions for this pair of trained models.
+
+Mixed practice moved from 489 to 823 correct out of 864. Of 343 gains, 258 came from a length stop and 85 from a completed error. Nine previously correct answers regressed. Prompt tokens consumed went from 2,225,560 in D to 2,577,724 in M. Response tokens consumed rose from 6,800,950 to 7,148,800 (+5.1%). Mixed had 729 groups with both binary outcomes, compared to 642 in direct. The mixed final evaluation used 228,522 response tokens compared with 603,960 at step zero. Variation at step zero despite identical validation inputs is one reason to run a second matched pair.
+
+#### Independent replication
+
+Use the same initial Snowball revision. Reverse the order of training the two conditions, beginning with `mixed2` and following with `direct2`. Launch each only after checking its predecessor and published source. Use the previous command with `--version 2026.12.23.2` and the corresponding arm name. The training data seed changes from 172 to 172002 and the trainer seed from 20261020 to 20261223. The same two new seeds apply to both arms. This measures stability across new problems and stochastic trajectories together. The 4,096 new questions share no exact question with the 4,096 old training examples or the validation questions. The validation parquet SHA-256 stays `64f81f615b88aef36a18a1487d7e969d616771f9e27ca89135e0764a8ad03570`. The offline generators and launch specifications passed the scoped checks.
+
+Keep the primary outcomes fixed. Does the advantage on the long conflict panel appear by step 12, and does joint performance improve at step 25 without sacrificing direct solves? For transfer, retain strict IFEval, both math formats, the reviewer conditions, whole program edits, exact wrappers, the paired budget questions and the two policy choices. Do not pool inference repeats as independent training runs. A gain on the original validation set alone does not justify deployment.

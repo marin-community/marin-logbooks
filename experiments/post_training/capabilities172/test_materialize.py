@@ -126,3 +126,25 @@ def test_hierarchy_variants_keep_the_computed_target_and_distinct_wrong_hint():
     assert prior_answer.content == case.distractor
     assert case.question in correction.content
     assert revision.grader.parameters["expected"] == [case.expected]
+
+
+def test_replication_rotates_problems_but_keeps_controls_and_validation_fixed(tmp_path):
+    first = {case.question for case in practice.cases(materialize.ARMS["direct"].data_seed)}
+    second = {case.question for case in practice.cases(materialize.ARMS["direct2"].data_seed)}
+    evaluation = {case.question for case in materialize._validation_cases(False)}
+    assert len(first) == len(second) == 4096
+    assert first.isdisjoint(second)
+    assert evaluation.isdisjoint(first | second)
+    for arm in ("direct2", "mixed2"):
+        materialize.build_data(arm, smoke=False, output=str(tmp_path / arm))
+    direct = _read_tasks(tmp_path / "direct2" / "train.parquet")
+    mixed = _read_tasks(tmp_path / "mixed2" / "train.parquet")
+    assert [t.id.rsplit("-", 1)[0] for t in direct] == [t.id.rsplit("-", 1)[0] for t in mixed]
+    assert all(t.id.endswith("-direct") for t in direct)
+    for start in range(0, len(mixed), 128):
+        roles = Counter(t.id.rsplit("-", 1)[-1] for t in mixed[start : start + 128])
+        assert roles == {role: 32 for role in TRAIN_VARIANTS}
+    for arm in ("direct2", "mixed2"):
+        validation = _read_tasks(tmp_path / arm / "validation.parquet")
+        assert validation == materialize._validation_tasks(False)
+        assert {t.source.revision for t in validation} == {"seed-172"}

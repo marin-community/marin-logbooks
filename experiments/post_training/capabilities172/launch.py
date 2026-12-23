@@ -14,14 +14,13 @@ from marin.rl.skyrl import ArtifactDataSource, ArtifactHfModel, SkyRLSpec, SkyRL
 from skyrlrecipe import ContextBudget, RecipePatch, SkyRLRecipe, sections
 
 from experiments.models import ModelConfig, download_model
-from experiments.post_training.capabilities172.materialize import SMOKE_ROWS, VALIDATION_ROWS, build_data
+from experiments.post_training.capabilities172.materialize import ARMS, SMOKE_ROWS, VALIDATION_ROWS, build_data
 from experiments.post_training.rl_compose import _training_config, run_step
 from experiments.post_training.rl_presets import NO_DRAFT, Preset
 from experiments.post_training.snowball_rl import EVALUATIONS, P40, SNOWBALL
 
 MODEL_ID = "open-athena/Marin-Snowball-67B-A2B-v0.1"
 REVISION = "adc0078a19a4383bc998fcdb43867b3360baf5f3"
-ARMS = ("direct", "mixed")
 REPLY_TOKENS = 1024
 PROMPT_TOKENS = 1024
 FULL_UPDATES = 25
@@ -104,7 +103,7 @@ def experiment(arm: str, smoke: bool, version: str | None = None) -> ArtifactSte
     name = f"checkpoints/ih172/{slug}"
     version = resolve_version(name, version)
     data = apply(f"datasets/ih172/{slug}", build_data, version=version, arm=arm, smoke=smoke, output=OUT)
-    preset = training_preset(smoke)
+    preset = replace(training_preset(smoke), seed=ARMS[arm].trainer_seed)
     layout = preset.recipe.layout
     workload = layout.workload
     plan = workload.plan
@@ -127,7 +126,7 @@ def experiment(arm: str, smoke: bool, version: str | None = None) -> ArtifactSte
 
 
 @click.command()
-@click.option("--arm", required=True, type=click.Choice(ARMS))
+@click.option("--arm", required=True, type=click.Choice(tuple(ARMS)))
 @click.option("--smoke", is_flag=True)
 @rl_build_options
 def main(arm: str, smoke: bool) -> ArtifactStep:
