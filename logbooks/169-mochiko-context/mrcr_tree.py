@@ -33,7 +33,7 @@ from pathlib import Path
 import numpy as np
 
 from .analysis import RESAMPLES, SEED, _estimate
-from .mrcr_choice import CONDITIONS, NEEDLES, Choice, read_panel
+from .mrcr_choice import CONDITIONS, NEEDLES, Choice, SummaryRow, read_panel
 from .mrcr_swap import _scores, swaps
 
 
@@ -122,7 +122,7 @@ def summarize(corpus: str, alternate: str, pairs: Sequence[tuple[Path, Path]]) -
             full_minus_uniform_children_bits=full[:, :, 0] - full[:, :, 2],
         )
         for m, (path, _) in enumerate(pairs):
-            row = dict(
+            row: SummaryRow = dict(
                 model=str(path),
                 needles=n,
                 conversations=len(idx),

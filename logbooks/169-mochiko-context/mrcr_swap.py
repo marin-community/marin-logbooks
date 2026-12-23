@@ -22,7 +22,7 @@ import numpy as np
 
 from .analysis import ATTENTION_FIELDS, RESAMPLES, SEED, _estimate
 from .long_agents import write_panel
-from .mrcr_choice import CONDITIONS, NEEDLES, Choice, read_panel
+from .mrcr_choice import CONDITIONS, NEEDLES, Choice, SummaryRow, read_panel
 
 ORDINALS = ("1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th")
 REQUEST = re.compile(
@@ -156,7 +156,9 @@ def summarize(corpus: str, alternate: str, pairs: Sequence[tuple[Path, Path]]) -
             for k, metric in enumerate(("shift_bits", "ce_bits", "accuracy", "both_correct")):
                 metrics[f"{condition}_{metric}"] = samples[:, :, c, k]
         for m, (path, _) in enumerate(pairs):
-            row = dict(model=str(path), needles=n, queries=len(idx), comparisons=sum(len(groups[i]) for i in idx))
+            row: SummaryRow = dict(
+                model=str(path), needles=n, queries=len(idx), comparisons=sum(len(groups[i]) for i in idx)
+            )
             for name, draws in metrics.items():
                 row[name] = asdict(_estimate(draws[:, m]))
                 if m:

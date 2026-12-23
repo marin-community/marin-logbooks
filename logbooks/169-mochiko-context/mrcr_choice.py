@@ -30,6 +30,7 @@ from .measure import grouped_trials, pack, parse_args, read_examples, warn_if_sh
 CONDITIONS = ("4k", "full")
 NEEDLES = (2, 4, 8)
 PAIR_COLUMNS = 2 * max(NEEDLES)
+type SummaryRow = dict[str, str | int | float | None | dict[str, float]]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -238,7 +239,7 @@ def summarize(corpus: str, paths: Sequence[Path]) -> list[dict]:
             full_accuracy=full[:, :, 1],
         )
         for j, path in enumerate(paths):
-            row = dict(model=str(path), needles=n, queries=len(indices))
+            row: SummaryRow = dict(model=str(path), needles=n, queries=len(indices))
             for key, draws in metrics.items():
                 row[key] = asdict(_estimate(draws[:, j]))
                 if j:

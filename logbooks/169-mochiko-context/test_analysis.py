@@ -4,6 +4,7 @@
 import gzip
 import hashlib
 import json
+from typing import NotRequired, TypedDict
 
 import pytest
 
@@ -11,9 +12,26 @@ from .analysis import Estimate, read_scores, summarize
 from .logit_scale import report
 
 
-def _scores(source, uid, target, losses, *, distance=None):
+class _ScoreRow(TypedDict):
+    source: str
+    uid: str
+    condition: str
+    bits: float
+    n_bytes: int
+    n_tokens: int
+    target_hash: str
+    prompt_hash: str
+    dataset_hash: str
+    distance: int | None
+    needles: int | None
+    greedy_exact: bool | None
+    checkpoint: str
+    context_scale_bits: NotRequired[list[list[float]]]
+
+
+def _scores(source, uid, target, losses, *, distance=None) -> list[_ScoreRow]:
     return [
-        dict(
+        _ScoreRow(
             source=source,
             uid=uid,
             condition=condition,

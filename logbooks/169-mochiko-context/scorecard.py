@@ -66,7 +66,7 @@ def _errors(parents: np.ndarray, grid: np.ndarray) -> dict[int, dict[str, list[n
     by_mix = gain[:, :n, :, UPDATES.index(256)].mean(axis=1)
     common = by_mix.mean(axis=1)
     anchor = UPDATES.index(32)
-    errors = {step: defaultdict(list) for step in HORIZONS}
+    errors: dict[int, dict[str, list[np.ndarray]]] = {step: defaultdict(list) for step in HORIZONS}
     for i, size in enumerate(component.TARGETS, start=n):
         blind = scaling.predict(width, size, _gain(parents[:, i : i + 1]))
         calibrated = scaling.predict(width, size, gain[:, i, :, anchor], start=32)

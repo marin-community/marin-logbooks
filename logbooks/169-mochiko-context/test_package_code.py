@@ -88,8 +88,10 @@ def test_paired_continuation_stays_inside_one_module_and_preserves_both_context_
     [(name, dist)] = installed(tmp_path, _lock())
     sources = list(modules(name, dist))
     marin, qwen = _tokenizer([("a", "b")]), _tokenizer([])
-    row, metadata = sample(name, dist.version, sources, marin, qwen, Seen())
-    assert (row, metadata) == sample(name, dist.version, sources, marin, qwen, Seen())
+    result = sample(name, dist.version, sources, marin, qwen, Seen())
+    assert result is not None
+    assert result == sample(name, dist.version, sources, marin, qwen, Seen())
+    row, metadata = result
     assert metadata.target_file == "numpy/b.py"
     assert metadata.file_sha256 == hashlib.sha256(tail.encode()).hexdigest()
     assert tail.startswith(row.target, metadata.target_offset_chars)
