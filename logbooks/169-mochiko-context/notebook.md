@@ -877,3 +877,11 @@ At d1024 65K update 1024 the 1×, 4× and 16× growing trajectories scored .0302
 At d2048 16K step 512, 16× growing gave .024254 vs .02352 forecast. This is +.001536 [.000969, .002086] over 4×, with full −.000698 and short +.000837. MRCR full PPL was 1.04034, again closer to holding (1.04344) than inverse root (1.03347).
 
 In the two full-schedule d512 trials, using observations through 64 to predict 128 at 65K, 4× standard forecasts .025082 books, .040362 code (.032722 mean), .670800 MRCR. Growing 4× forecasts .026181, .047182 (.036681 mean) and .713404 MRCR.
+
+### 2026-12-23 10:41 UTC - Separate practical checks from the original forecasts
+
+**d1024, 65K at 1024 updates.** 16× growing with the early inference ramp achieved .033858 gain vs .031713 for 4×. The paired change is +.002145 [.001015, .003272] or +6.8%. Full BPB fell .002361 [.001201, .003537]. The 4K, 8K, 16K and 32K estimates changed −.000216, −.000462, −.000196 and −.000534 BPB. The 4K and 16K upper bounds were +.000578 and +.000793. Both point estimates pass, with uncertainty about the noninferiority margin. The fixed growing ramp under the original prediction yielded .033812.
+
+**Supply.** [The metadata test](https://github.com/marin-community/marin-logbooks/commit/b7faf2937dcc0976d02c328d58060f2d3909eace) found 3535 expected long rows among 8192 at d768. The higher and lower thresholds can redirect 2969 and 3206 of them (84% and 91%) while covering the full 49,152-row shuffle block. Select 262,144.
+
+**d1536.** The 16× growing run with verified blocking at the worker stopped before the first checkpoint. NCCL RAS reported unchanged collective counts across all 13 groups at 10:38:32, 10:39:43 and 10:40:51. All four hosts showed collective waits. Worker blocking alone does not resolve this reliably. Cancel this attempt. Keep EP8/CP1, four nodes and the same schedule, use synchronous XLA collectives with overlap 1 instead of host CUDA blocking, add a save at 96 for a distinct output and retain all prior tests. The new runtime flags are `--xla_gpu_shard_autotuning=false --xla_gpu_disable_async_collectives=ALLCOLLECTIVES --xla_gpu_experimental_parallel_collective_overlap_limit=1`.
