@@ -530,8 +530,8 @@ def pilot(
 @click.option("--phase", type=click.Choice(tuple(PHASES)), default="16k", show_default=True)
 @click.option(
     "--gram-product",
-    type=click.Choice(list(GramProduct)),
-    default=GramProduct.SYRK,
+    type=click.Choice([option.value for option in GramProduct]),
+    default=GramProduct.SYRK.value,
     help="Compute Newton-Schulz Gram products with the specialized kernel or dense products.",
 )
 @click.option("--step-diagnostic", is_flag=True, help="Run a separate loss and gradient probe on the handoff step.")
