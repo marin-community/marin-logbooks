@@ -999,6 +999,24 @@ def stage_layer_image(
     return meta["manifest"]["digest"]
 
 
+def prepare_rootfs_devices(rootfs: Path) -> None:
+    """Give a bare rootfs the character devices a package manager expects."""
+    import stat
+
+    devices = {"null": (1, 3), "zero": (1, 5), "random": (1, 8), "urandom": (1, 9)}
+    directory = rootfs / "dev"
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, (major, minor) in devices.items():
+        target = directory / name
+        if target.exists():
+            continue
+        try:
+            os.mknod(target, stat.S_IFCHR | 0o666, os.makedev(major, minor))
+        except OSError:
+            target.write_bytes(b"")
+            target.chmod(0o666)
+
+
 def chroot_exec(rootfs: Path, command: str, environment: dict[str, str], timeout: int = 3600) -> None:
     """Run one shell command inside an unpacked rootfs, with DNS and a writable /tmp."""
     prepare_rootfs_devices(rootfs)
