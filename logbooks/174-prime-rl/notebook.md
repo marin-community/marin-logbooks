@@ -89,6 +89,10 @@ On the uneven eight-lane fixture, Prime’s partition reduced the median maximum
 
 [The implementation sequence](geometry-experiments.md) separates configuration, serving, replay order, placement, publication and recovery. Restore the original layout exactly in the first change. Compare a wider single learner with two synchronized copies only after validating tensor ownership. Retain fixed fleet cost and held-out learning as the decision criteria.
 
+### 2026-12-23 14:52 UTC - Keep completion refill in the control
+
+A cross-check against [the five-family study](https://github.com/marin-community/marin-logbooks/blob/6f18bc185a767a364d72f5d3d7ed0d78e7118d5d/logbooks/142-mochi-refill/notebook.md#L738-L755), [the draft preset](https://github.com/marin-community/marin/blob/4204fa9ad59c228ef764cc1636bd2b91cf0a8593/experiments/post_training/mochi_rl.py#L457-L465) and [the actual capacity check](https://github.com/marin-community/marin/blob/3e96f12aa9ef043191a67baa3f514c9143df6941/vendor/skyrl/skyrl-train/skyrl_train/rollouts/buffer.py#L713-L766) corrected the proposed DeepSeek comparison. Marin already releases slots as individual responses finish. Preserve that behavior in both arms. Test which eligible family receives the next group and separate capacity waits from eligibility waits. The earlier five-family age comparison found 24.3% more normally graded tokens with nonzero advantage per second overall and 18.7% more on shared prompts. Neither figure estimates a scheduling gain on the nine-family run.
+
 ## Final decision
 
 **Pending a matched live comparison.** The recommendation for Big Mochi 2 is to keep MarinSkyRL and Levanter. A whole-stack migration would combine changes to the software, objective, task mix and recovery in a single comparison. Measure the scheduling hypothesis in parallel with the layout work. Resolve the learner, serving and weight transfer plans before deciding whether to replace any part of MarinSkyRL. There is no Marin contribution PR, upstream request or new training run.
