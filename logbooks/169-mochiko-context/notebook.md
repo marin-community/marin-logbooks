@@ -144,3 +144,23 @@ The 16K extension raised gain by 0.05355 [0.04701, 0.06045], close to the predic
 | MRCR | 0.52441 | 0.55849 | 0.57232 | 0.57796 [0.51858, 0.64701] | 0.58767 |
 
 [Separate agent panel](https://github.com/marin-community/marin-logbooks/commit/b47625f805d50da88597082c4eedda45fae12f40). Run `uv run python -m logbooks.169-mochiko-context.long_agents --out agent65.jsonl.gz`. Its decompressed digest is `78e9d7bfcb1352f65120a99e3c2aee2579481965eed490a8198528af7cb5475a`. The targets are the last substantive tool actions for 64 distinct successful tasks in [A11 SWE-rebench v2.1](https://huggingface.co/datasets/pupno/swe-rebench-v2.1-deepseek-v4.1-flash-a11-agent-successful-traces). Retain the same raw suffix for both tokenizers. The longest prompts range from 53,812 to 64,015 Marin tokens and 65,023 to 65,024 Qwen tokens. This selects long solved tasks and excludes private reasoning fields. Underlying task overlap with training remains unknown. Report it separately from OpenHands.
+
+### 2026-12-23 06:16 UTC - Check extrapolation beyond the trained window
+
+[Measurements at 65K](https://github.com/marin-community/marin-logbooks/commit/128da3cdfa342f527e182532ddc2ab3027f60971). Jobs `cg169-e65-d1536-{16,65,262}-a`, `cg169-e65-q08-b` and `cg169-e65-q2b-b` used one H100 each, the same 65K panel and source filter, and produced 967 scores per job. The 4K baselines `cg169-e65-d1536-4-a` and `cg169-e65-d2048-4-a` used [b65aba1](https://github.com/marin-community/marin-logbooks/commit/b65aba1f2f71c0690ac25fce95920d12de207146) and one and four H100s respectively. Run the 65K forecast check above with d1536 as the held-out width.
+
+| Training | Books, forecast / observed | Code, forecast / observed | MRCR, forecast / observed |
+| --- | ---: | ---: | ---: |
+| 16K | 0.00479 / −0.01754 | 0.00139 / −0.05638 | 0.47014 / 0.27031 |
+| 65K | 0.01471 / 0.02036 | 0.04231 / 0.04339 | 0.49562 / 0.45801 |
+| 262K | 0.01424 / 0.02148 | 0.04252 / 0.04391 | 0.49963 / 0.46239 |
+
+**The log-size forecast fails far outside the trained window.** The held-out 16K model suffers more from excess history than the fit anticipates. The 65K stage recovers +0.03790 [0.03094, 0.04562] BPB on books and +0.09977 [0.07857, 0.12254] on code. The average short BPB changes were +0.00052 and −0.00010 respectively. The primary Qwen 0.8B reference gains 0.04127 and 0.06264 on those domains. d1536's 65K full losses are already 0.15065 and 0.02741 lower than Qwen's. Evaluate attention scaling above 16,384 visible keys as a control for the amount of training needed to recover extrapolation loss.
+
+MRCR here uses the **perplexity proxy** on real examples with the fixed answer prefix and a teacher-forced body. The two worked examples are included in the query-only control. Compute token perplexity as two to the power of summed bits divided by total scored tokens. Within d1536 on the 16K panel, the 16K-stage model has query-only / recent / full perplexity 4.369 / 4.190 / 1.073. On the 65K panel its corresponding values are 4.587 / 4.558 / 1.966. After 65K training they are 4.601 / 4.570 / 1.099. Only BPB compares likelihoods across tokenizers. Repeat with explicit removal of the desired conversation turn, following [the prior oracle analysis](https://github.com/marin-community/marin/issues/8701).
+
+### 2026-12-23 06:16 UTC - First paired mixture result and second budget prediction
+
+Jobs `cg169-p16-d512-16x16-u{8,32,128}-a` used the same dose setup under `grug/cg169-d512-16k-x16-256-f49dfb37`. At 128 steps the higher long-document weight improved natural gain by **0.00120 [0.00063, 0.00179] BPB**, full loss by 0.00165 and short loss by 0.00045. Most of the full-loss benefit came from books. MRCR gain rose by 0.01234, but random lookup gain fell by 0.09480. Check the direction at other sizes and on fresh documents.
+
+Before scoring its endpoint, the 16× pilot gains at 8, 32 and 128 updates were 0.02231, 0.02630 and 0.02735 for natural targets and 0.53232, 0.57916 and 0.58466 on MRCR. The inverse square root forecasts for 256 updates are **0.02813** and **0.59514**. Log extrapolation gives 0.02910 and 0.60464. Repeat this paired test at d768 and d1024. The [d2048 short-budget option](https://github.com/marin-community/marin-logbooks/commit/d07d0870c929af65be132caa9b8ce42b55d1e3e9) preserves the 4K model and optimizer and restarts the same cooldown streams on 64 H100s. Its endpoint will be a separate measurement from the full run at step 285537.
