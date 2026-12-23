@@ -60,3 +60,7 @@ On the new 96-case development set, Snowball reached 53 direct answers in reason
 The longer Snowball run recovered 172 of 192 direct problems and 111 conflicting ones. A direct problem in a user message differs from a task given by the system. Complete the long comparison with the same 192 neutral system problems at 4,096 tokens. This isolates the reviewer text at the larger budget.
 
 Independently test a terse reasoning cue on every direct and conflicting item at the original 1,024-token limit. Keep the same seed, final answer requirement, and grader. Pair by case to measure additional solves, regressions and length stops. The cue goes in the message containing the problem. This analysis reuses the known panel to guide the design of training, so its estimates are exploratory.
+
+### 2026-12-23 06:07 UTC — Can four draws supply an informative comparison?
+
+Draw four independent Snowball answers at temperature 1, top-p 1 on each of the 96 development problems in direct and conflicting form. Enable reasoning and keep the 1,024-token generation cap. Count groups with at least one successful and one failed answer, and report all-zero groups, length stops and competing guesses. This estimates availability of a relative reward signal on the development distribution before training. None of these draws enter a weight update.
