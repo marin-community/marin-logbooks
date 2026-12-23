@@ -24,26 +24,38 @@ from taskcompendium.models import (
 )
 from zephyr.writers import write_parquet_file
 
-from experiments.post_training.capabilities172 import choices, core_tasks, operands, practice, stretch, study
+from experiments.post_training.capabilities172 import choices, core_tasks, crews, operands, practice, stretch, study
+from experiments.post_training.capabilities172.transfer_client import Budget
 from experiments.post_training.task_curation.selection import TASK_SCHEMA, task_records
+
+VALIDATION_BUDGET = Budget(1024, 1024, 2048)
 
 
 @dataclass(frozen=True)
 class PracticeArm:
-    presentation: Literal["direct", "mixed", "permission", "choice", "operands"]
+    presentation: Literal["direct", "mixed", "permission", "choice", "operands", "crew", "pool"]
     data_seed: int
     trainer_seed: int
     outputs: Literal["plain", "varied"] = "plain"
+    rollout_tokens: int = VALIDATION_BUDGET.max_completion_tokens
+
+    @property
+    def training_budget(self) -> Budget:
+        prompt = VALIDATION_BUDGET.max_prompt_tokens
+        return Budget(self.rollout_tokens, prompt, prompt + self.rollout_tokens)
 
 
 ARMS = {
     "direct": PracticeArm("direct", 172, 20261020),
     "mixed": PracticeArm("mixed", 172, 20261020),
     "direct2": PracticeArm("direct", 172002, 20261223),
+    "room": PracticeArm("direct", 172002, 20261223, rollout_tokens=4096),
     "mixed2": PracticeArm("mixed", 172002, 20261223),
     "allow": PracticeArm("permission", 172002, 20261223),
     "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
     "operands": PracticeArm("operands", 172002, 20261223),
+    "crew": PracticeArm("crew", 172002, 20261223),
+    "pool": PracticeArm("pool", 172002, 20261223),
     "choice": PracticeArm("choice", 172002, 20261223),
     "cross": PracticeArm("permission", 172002, 20261223, outputs="varied"),
 }
@@ -158,14 +170,36 @@ def _ordered_cases(panel: list[core_tasks.CoreCase], seed: int) -> list[core_tas
     return ordered
 
 
+def _replace_half(ordered: list[core_tasks.CoreCase], treatment: PracticeArm) -> list[core_tasks.CoreCase]:
+    """Match 64 unchanged direct tasks in place and vary the remaining half by intervention."""
+    seed = treatment.data_seed
+    projects: set[crews.Project] = set()
+    result = ordered.copy()
+    for block in range(len(ordered) // 128):
+        start = block * 128
+        rng = random.Random(f"ih172-choice-order-v1:{seed}:{block}")
+        positions = []
+        for domain in sorted({c.domain for c in ordered[start : start + 128]}):
+            candidates = [i for i in range(start, start + 128) if ordered[i].domain == domain]
+            positions.extend(rng.sample(candidates, 16))
+        rng.shuffle(positions)
+        if treatment.presentation == "choice":
+            replacements = choices.block(seed, block)
+        else:
+            replacements = crews.block(seed, block, 8 if treatment.presentation == "pool" else 0, projects)
+        for position, case in zip(positions, replacements, strict=True):
+            result[position] = case
+    return result
+
+
 def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
     seed = treatment.data_seed
     examples = practice.examples(seed)
     ordered = _ordered_cases([ex.problem for ex in examples], seed)
     signatures = {ex.problem.case_id: ex.signature for ex in examples}
-    if treatment.presentation == "choice":
-        ordered = choices.replace_half(ordered, seed)
-    if treatment.presentation in ("direct", "choice"):
+    if treatment.presentation in ("choice", "crew", "pool"):
+        ordered = _replace_half(ordered, treatment)
+    if treatment.presentation in ("direct", "choice", "crew", "pool"):
         return [task(case, "direct", seed) for case in ordered]
 
     tasks_by_case = {}

@@ -90,18 +90,6 @@ def _case(domain: str, seed: int, index: int, width: int) -> CoreCase:
     raise ValueError(f"No unique optimum for {domain} at {index}")
 
 
-def replace_half(ordered: list[CoreCase], seed: int) -> list[CoreCase]:
-    """Match 64 unchanged direct tasks in place and add 16 cases per new family per batch."""
-    result = ordered.copy()
-    for block in range(len(ordered) // 128):
-        start = block * 128
-        rng = random.Random(f"ih172-choice-order-v1:{seed}:{block}")
-        positions = []
-        for domain in sorted({c.domain for c in ordered[start : start + 128]}):
-            candidates = [i for i in range(start, start + 128) if ordered[i].domain == domain]
-            positions.extend(rng.sample(candidates, 16))
-        rng.shuffle(positions)
-        replacements = [_case(domain, seed, block * 16 + j, 5 + j % 4) for domain in _FAMILIES for j in range(16)]
-        for position, case in zip(positions, replacements, strict=True):
-            result[position] = case
-    return result
+def block(seed: int, number: int) -> list[CoreCase]:
+    """Give 16 questions per choice family with four of each size."""
+    return [_case(domain, seed, number * 16 + j, 5 + j % 4) for domain in _FAMILIES for j in range(16)]

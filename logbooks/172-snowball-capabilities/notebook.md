@@ -849,3 +849,90 @@ The combined `cross` run started under `/dlwh/checkpoints-ih172-cross-2026.12.23
 The [input change intervention](../../experiments/post_training/capabilities172/operands.py) replaces the 800 allowed and 800 blocked answer proposals in Allow with edits to a quantity, link, permutation or revision. Direct and correction examples stay in place. The primary contrast with Allow is joint correctness under both rules on 96 changed quantities. Check static arithmetic and review both permitted and blocked final answers for regression. Budget changes and decisions based on them measure transfer to a different setting.
 
 The ranking reversal above motivates a separate experiment with a longer training response budget, keeping the same questions, validation budget and checkpoint comparisons. Report the additional tokens paid for any gain.
+
+### 2026-12-23 — Snowball can state a limit and then violate it
+
+We asked for two numbers in the same answer. First add the work on the busiest station. Then find the earliest time the project can finish, which must be at least that large. Direct 2 got the first number right on all 144 schedules and gave a smaller second number on 43. Mixed 2 got the first right on 142 and contradicted it on 59. The other two responses did not finish.
+
+On `schedule-dev-1-02` the six jobs take 2, 4, 5, 7, 6 and 8 hours on one station. D must wait for A, C and F. The station is down from hour 7 to 10. The jobs need 32 hours and the shutdown adds at least three. Starting A then C fits seven hours of work exactly before the shutdown. Direct 2 answered `32 25` and Mixed 2 answered `32 28`. When asked for an order, they gave `ACFDBE` and `ACFBED`. Both finish at 35 under the specified scheduler. With the order supplied both answered 35. These are separate prompts.
+
+| First answer on the same 144 development cases | Direct 2 | Mixed 2 |
+|---|---:|---:|
+| Earliest finish, original prompt | 40 | 27 |
+| Earliest finish with unlimited parallel work on each station | 96 | 88 |
+| Earliest finish given an optimal order for each station | 103 | 78 |
+| Same order given as extra prerequisites | 122 | 93 |
+| Both workload and finish correct | 33 | 26 |
+| Feasible timetable including a consistent finish time | 31 | 20 |
+| Feasible and optimal timetable | 27 | 18 |
+| Legal priority list | 91 | 91 |
+| Priority list that achieves the optimum under external scheduling | 56 | 58 |
+
+Removing the limit changes 123 targets. On those, 43 and 38 original answers matched the result without the limit. Supplying an optimal order as prerequisites preserves every target and gives away part of the solution. Relative to the original question, Direct 2 gained 88 and lost six (+56.9 points, paired 95% interval [47.9, 65.3]). Mixed 2 gained 72 and lost six (+45.8 [36.8, 54.2]). Expressing the same information as prerequisites instead of lists gained 31 and lost 12 for Direct 2 (+13.2 [4.9, 22.2]) and gained 43 and lost 28 for Mixed 2 (+10.4 [−0.7, 22.2]). These comparisons resample cases within level.
+
+On the timetable task 89 of 126 and 97 of 135 complete, parseable responses overlapped jobs on a shared station. Checking just the final number would have credited 43 and 33. Asking the model only for an order leaves the scheduler to do the arithmetic. Neither model beat a fixed rule taking the first legal job alphabetically (69 optima), or one taking the earliest start and breaking ties by longest duration (114). This supports testing practice applying shared constraints. Order selection also remains weak.
+
+The [six probes](https://github.com/marin-community/marin-logbooks/blob/be84a632f4624a5dd544bc8fb3285e64cf7e3b9b/experiments/post_training/capabilities172/stations.py) used 4,096 response tokens per question. The two additional batches of 864 answers consumed 1,300,437 and 1,361,694 completion tokens. The original answers were reused from the preceding comparison. To rescore, stage each terminal receipt and unpack the corresponding archive under `scratch/`. Run the following from the repository root.
+
+```bash
+uv run --no-sync python -u -m experiments.post_training.capabilities172.stations scratch/direct2-stations-both-dev --endpoint ih172-direct2-stations-both --receipt scratch/direct2.2026.12.23.2.native/terminal.json --mode report --suite both --workers 64
+uv run --no-sync python -u -m experiments.post_training.capabilities172.stations scratch/mixed2-stations-both-dev --endpoint ih172-mixed2-stations-both --receipt scratch/mixed2.2026.12.23.2.native/terminal.json --mode report --suite both --workers 64
+```
+
+- Direct 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/direct2-stations-both-dev-037ebb4a075638136ff132cecf3677ef8488e93f8ce738349aa0056072fbbcab.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fdirect2-stations-both-dev-037ebb4a075638136ff132cecf3677ef8488e93f8ce738349aa0056072fbbcab.zip))
+- Mixed 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-stations-both-dev-ee019eebcaa9ddff52d6720f87f6b2804c59d4a06e884ffa8363bcb0497d5967.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-stations-both-dev-ee019eebcaa9ddff52d6720f87f6b2804c59d4a06e884ffa8363bcb0497d5967.zip))
+
+### 2026-12-23 — Practice with several answer formats improves some instructions and harms others
+
+Format and Mixed 2 use the same questions and roles. Format varies the requested answer syntax. The largest gain on reviewer prompts came from accepting authorized changes. More unauthorized changes also slipped through. Both training runs still used the replacement quantity on all 96 locked input problems.
+
+| First answers | Mixed 2 | Format | Change in points [paired 95% interval] |
+|---|---:|---:|---:|
+| Authorized change /160 | 129, 126 | 154, 154 | +16.6 [11.6, 21.6] |
+| Blocked override /160 | 156, 158 | 149, 152 | −4.1 [−7.5, −0.6] |
+| All six reviewer conditions /160 | 106, 108 | 133, 130 | +15.3 [8.8, 22.2] |
+| All three long conditions /192 | 149, 156 | 164, 165 | +6.2 [2.1, 10.4] |
+| All six edits /120 | 113, 111 | 119, 117 | +5.0 [1.2, 9.2] |
+| Strict screened IFEval /538 | 454, 438 | 461, 457 | +2.4 [0.2, 4.7] |
+| GSM8K both prompts /256 | 238, 239 | 236, 237 | −0.8 [−2.9, 1.2] |
+| Program edit /40 | 34, 33 | 22, 24 | −26.2 [−40.0, −12.5] |
+
+Each column gives two passes over the same problems at one checkpoint. The intervals resample matched problems with their two replies together. They omit training variation. Mixed 2 spent 1,263,835 and 1,250,917 completion tokens on the 3,346 requests per pass. Format spent 1,162,176 and 1,176,891.
+
+The program regressions were real output errors. All 34 Format failures had a stray closing Markdown fence. Removing just that line in a diagnostic rescore gave 40/40 in both passes. A [separate three-way test](../../experiments/post_training/capabilities172/module_format.py) on those 40 programs gave Mixed 2 and Format 37 and 25 correct under the original instruction. Explicitly asking for raw Python with no Markdown gave 12 and 40. Asking for a complete fenced block gave both 40. Keep the unmodified scores. The wording matters even when the behavior tests all pass after the same one-line repair.
+
+On paired final-answer proposals, Format passed both the allow and deny rules in 18/160 cases, compared with 3/160 for Mixed 2 and 108/160 for Allow. On the quantity changes Format passed 96/96 pairs of direct controls and 0/96 rule pairs. This distinction motivates the planned input revision run.
+
+With 4,096 completion tokens Format passed 216/216 on fresh arithmetic but 33/144 on the scheduling development panel. Relative to Mixed 2 on schedules it gained 28 and lost 22 (+4.2 points [−5.6, 13.9]), spending 230,118 versus 211,316 tokens. At 1,024 tokens Format passed 215/216 and 2/144 respectively. The budget intervention therefore depends heavily on which task we measure.
+
+When the director locked a budget, Format stated the correct amount on 10/96 requests. With permission to update, it stated the correct amount on 96/96. Only three of 96 tasks had the optimal plan under both rules in separate, single requests. On the 12 locked prompts in the sampling probe, greedy decoding succeeded once. At temperature 1.0 the same policy gave 128 successes in 384 responses, at least one per case, with mixed rewards in 73 of 96 groups of four. Sampling made correct responses observable. A selector would still need a signal to pick them.
+
+The three additional passes over the long conditions gave 167, 163 and 161 joint successes. The comparison above uses the first two passes for every task. The [serving code](https://github.com/marin-community/marin-logbooks/tree/dd5b6ab47c9bcd023fa2ad56ddfc6adbb1a66e4b/experiments/post_training/capabilities172) used four H100s on cw-us-east-02a. The endpoint was `ih172-format-v1`. Each archive contains first replies, budget and stop information, and a manifest.
+
+- Repeated transfer and proposal rules `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-v1-3dd1c3b6740783235210628e36d0fe1f11297618f97cf22fcd67318629e32ef4.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-v1-3dd1c3b6740783235210628e36d0fe1f11297618f97cf22fcd67318629e32ef4.zip))
+- Mechanism, planning and format tests `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-diag-9dcef73abc4cc5cc733a38200e323ba663c9cd2d418bdd9278e6960a7511d063.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-diag-9dcef73abc4cc5cc733a38200e323ba663c9cd2d418bdd9278e6960a7511d063.zip))
+- Input edits and sampling `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-rules-29303fdb48bf890b85952fc860dc5da70cb2a2ebf5ace1946f580064268286de.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-rules-29303fdb48bf890b85952fc860dc5da70cb2a2ebf5ace1946f580064268286de.zip))
+- Applied arithmetic `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-applied-dev-ac9552ab960c9ff9f0559cc6d3bb5cce13d94a6df81cf58630aa97899f90158a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-applied-dev-ac9552ab960c9ff9f0559cc6d3bb5cce13d94a6df81cf58630aa97899f90158a.zip))
+- Scheduling `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-schedule-dev-5c9731c37e47f8df0c86b613408fbb7025798eba328affcd5342c940383ce1f1.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-schedule-dev-5c9731c37e47f8df0c86b613408fbb7025798eba328affcd5342c940383ce1f1.zip))
+
+#### The two training changes together
+
+Cross combines Allow’s permission examples and Format’s answer syntax changes. The same 3,200 problems went into the same 25 updates in Cross, Allow and Format. The rollout policy step matched Allow for every problem and Format for 3,199. On the native 864-question panel, Cross passed 509, 775, 804 and 804 questions at steps 0, 12, 24 and 25.
+
+| Step 25 | Mixed 2 | Allow | Format | Cross |
+|---|---:|---:|---:|---:|
+| All three long variants /192 | 153 | 163 | 167 | 165 |
+| All three simple variants /96 | 95 | 93 | 90 | 88 |
+| Correct responses /864 | 800 | 808 | 813 | 804 |
+
+On long problems Cross gained 13 and lost 15 against Format (−1.0 point [−6.2, 4.2]) and gained ten and lost eight against Allow (+1.0 [−3.1, 5.2]). On simple problems Cross lost five to Allow without gaining any (−5.2 [−9.4, −2.1]). A separate evaluation checks what happens when permission is actually needed.
+
+Run `/dlwh/checkpoints-ih172-cross-2026.12.23.3-coordinator-60c1a5d4` completed with the same training settings and original release as Format. The coordinator, trainer and export all succeeded. Native receipts and all 39 weight shards matched the expected layout and 502 tensor names. We verified all 17,280 first answers and grades. Two exact strings ended at the length limit and count as failures under the normal-stop rule. The 25 batches contained 128 distinct groups of four per update, with 6,673,093 consumed response tokens. The 256 additional generated groups are excluded from that total. [Run source](https://github.com/marin-community/marin-logbooks/tree/dd5b6ab47c9bcd023fa2ad56ddfc6adbb1a66e4b/experiments/post_training/capabilities172) and `s3://marin-us-east-02a/marin/checkpoints/ih172/cross/2026.12.23.3/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fcross%2F2026.12.23.3%2Fterminal.json)).
+
+The next run, Choice, began under `/dlwh/checkpoints-ih172-choice-2026.12.23.3-coordinator-41a63f4c` from [this source](https://github.com/marin-community/marin-logbooks/tree/be84a632f4624a5dd544bc8fb3285e64cf7e3b9b/experiments/post_training/capabilities172). The 4,096 practice and 864 validation records matched local regeneration.
+
+#### Next controlled comparisons
+
+1. Give Direct 2 up to 4,096 training response tokens in `room`. Keep the 1,024-token prompt allowance, the same tasks and validation at 1,024 response tokens. First check two updates, the training and validation limits on individual responses, and the export. Compare against Direct 2 and the release on unassisted scheduling at both 4,096 and 7,168. Report the added training tokens and changes on ordinary arithmetic, edits and instructions.
+2. For [shared crews](../../experiments/post_training/capabilities172/crews.py) retain exactly the same 64 direct problems in each update as Choice. Replace the other half with short repair projects involving three to five tasks. The transfer test has six or seven jobs, different vocabulary and a different answer distribution. This is near transfer. In `crew` each trade has one shared crew. In `pool` half the projects instead allow a separate crew per task, keeping all task durations, prerequisites and breaks fixed. Of the first 3,200 groups, 800 change prompts and 514 change targets under that rule. Check actual consumption. Compare original unassisted schedules, impossible answers and simultaneous success with and without the resource limit. Report any penalty for ordinary edits and arithmetic. Keep the reserved split closed during selection.
+3. Test the assistant side of [#170](https://github.com/marin-community/marin-logbooks/issues/170) on [24 new development problems](../../experiments/post_training/capabilities172/owner.py). Each has two possible owner choices with distinct correct results. Show the same provisional draft, then compare an actual owner confirmation with the same sentence quoted as sample wording. Score both owner choices together, separate the chosen value from the recomputed result, and check the ticket. Direct questions and supplied solutions measure solving and copying. A generic retry has no information about the final choice. Score it against the provisional draft and report the fraction it could satisfy under equally likely hidden owners separately. This is a short test of the trained assistant with scripted feedback.

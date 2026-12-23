@@ -14,15 +14,20 @@ from marin.rl.skyrl import ArtifactDataSource, ArtifactHfModel, SkyRLSpec, SkyRL
 from skyrlrecipe import ContextBudget, RecipePatch, SkyRLRecipe, sections
 
 from experiments.models import ModelConfig, download_model
-from experiments.post_training.capabilities172.materialize import ARMS, SMOKE_ROWS, VALIDATION_ROWS, build_data
+from experiments.post_training.capabilities172.materialize import (
+    ARMS,
+    SMOKE_ROWS,
+    VALIDATION_BUDGET,
+    VALIDATION_ROWS,
+    PracticeArm,
+    build_data,
+)
 from experiments.post_training.rl_compose import _training_config, run_step
 from experiments.post_training.rl_presets import NO_DRAFT, Preset
 from experiments.post_training.snowball_rl import EVALUATIONS, P40, SNOWBALL
 
 MODEL_ID = "open-athena/Marin-Snowball-67B-A2B-v0.1"
 REVISION = "adc0078a19a4383bc998fcdb43867b3360baf5f3"
-REPLY_TOKENS = 1024
-PROMPT_TOKENS = 1024
 FULL_UPDATES = 25
 SMOKE_UPDATES = 2
 
@@ -36,9 +41,8 @@ def training_preset(smoke: bool) -> Preset:
         tokenizer_revision=REVISION,
         relative_path="",
     )
-    # Keep the smoke reproducible and place both full runs next to the checkpoint bucket.
-    cluster = base.recipe.layout.cluster if smoke else P40.cluster
-    layout = replace(base.recipe.layout, priority="batch", cluster=cluster)
+    # Run the memory test and full treatment next to the checkpoint bucket.
+    layout = replace(base.recipe.layout, priority="batch", cluster=P40.cluster)
     return replace(
         base,
         recipe=replace(base.recipe, layout=layout),
@@ -51,12 +55,13 @@ def training_preset(smoke: bool) -> Preset:
     )
 
 
-def recipe(preset: Preset, smoke: bool) -> SkyRLRecipe:
+def recipe(preset: Preset, smoke: bool, treatment: PracticeArm) -> SkyRLRecipe:
     """Train on four draws at temperature one and evaluate one greedy first reply."""
     workload = preset.recipe.layout.workload
     inherited = EVALUATIONS["eval_lite"].profile
     assert inherited.sampling_params is not None
-    sampling = inherited.sampling_params.replace(max_generate_length=REPLY_TOKENS)
+    budget = treatment.training_budget
+    sampling = inherited.sampling_params.replace(max_generate_length=VALIDATION_BUDGET.max_completion_tokens)
     primary = replace(
         EVALUATIONS["eval_lite"],
         name="capabilities",
@@ -70,7 +75,9 @@ def recipe(preset: Preset, smoke: bool) -> SkyRLRecipe:
     _, in_flight = workload.batch_parameters(config)
     patch = RecipePatch(
         context_budget=ContextBudget(
-            request_window_tokens=PROMPT_TOKENS + REPLY_TOKENS, max_new_tokens_per_turn=REPLY_TOKENS, max_turns=1
+            request_window_tokens=budget.max_request_tokens,
+            max_new_tokens_per_turn=budget.max_completion_tokens,
+            max_turns=1,
         ),
         data=sections.Data(shuffle=False),
         trainer=sections.Trainer(
@@ -107,7 +114,7 @@ def experiment(arm: str, smoke: bool, version: str | None = None) -> ArtifactSte
     layout = preset.recipe.layout
     workload = layout.workload
     plan = workload.plan
-    config = recipe(preset, smoke)
+    config = recipe(preset, smoke, ARMS[arm])
     spec = SkyRLSpec(
         name=name,
         version=version,

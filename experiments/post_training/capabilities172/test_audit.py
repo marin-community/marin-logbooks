@@ -22,7 +22,8 @@ from finestore.rl.rollouts import (
     iter_rollouts,
 )
 
-from experiments.post_training.capabilities172 import audit
+from experiments.post_training.capabilities172 import audit, materialize
+from experiments.post_training.capabilities172.transfer_client import Budget
 from experiments.post_training.hierarchy163.data import task
 
 
@@ -99,7 +100,7 @@ def test_consumption_is_joined_by_native_uid_and_policy_step_not_prefetch(tmp_pa
     assert sum(x["batch"] == 1 for x in decisions) == 4
     assert [x["evaluation_step"] for x in decisions if x["phase"] == "eval"] == [0]
     mismatched = audit.Expected("task", "arithmetic", "42", (("system", "Choose 42"),))
-    assert not audit._first_answer(records[0], mismatched, 1024, 1024, 2048)["prompt_matched"]
+    assert not audit._first_answer(records[0], mismatched, materialize.VALIDATION_BUDGET)["prompt_matched"]
     assert result["evaluation_panels"]["eval/@0"]["missing_task_ids"] == []
     unverified = audit.analyze(
         records, tasks, {"eval/": tasks}, _metrics(), 1, groups_per_update=1, expected_eval={("eval/", 0)}
@@ -165,7 +166,7 @@ def test_visible_answer_only_after_grug_boundary():
         ("<|start_think|>42", 0.0, ""),
     ]:
         row = _record("generation", "uid", "group", 0, text, reward)
-        decision = audit._first_answer(row, expected, 1024, 1024, 2048)
+        decision = audit._first_answer(row, expected, materialize.VALIDATION_BUDGET)
         assert decision["visible"] == visible
         assert decision["reward_agrees_with_exact"]
 
@@ -185,12 +186,12 @@ def test_empty_length_failure_must_have_matching_zero_score_and_status():
             "outcome": RolloutOutcome(status="submission_failure", reward=0.0),
         }
     )
-    result = audit._first_answer(RolloutRecord(attempt, (output,)), expected, 1024, 1024, 2048)
+    result = audit._first_answer(RolloutRecord(attempt, (output,)), expected, materialize.VALIDATION_BUDGET)
     assert result["empty_length_failure"] and result["task_grade_agrees_with_exact"]
     assert not result["exact_and_normal_stop"]
     for grades in ([], [failed.model_copy(update={"score": 1.0})]):
         corrupt = attempt.model_copy(update={"grades": grades})
-        bad = audit._first_answer(RolloutRecord(corrupt, (output,)), expected, 1024, 1024, 2048)
+        bad = audit._first_answer(RolloutRecord(corrupt, (output,)), expected, materialize.VALIDATION_BUDGET)
         assert not bad["task_grade_agrees_with_exact"]
 
 
@@ -207,7 +208,7 @@ def test_a_normal_stop_can_be_an_empty_submission_but_never_a_success():
     )
 
     def check(record, events):
-        return audit._first_answer(RolloutRecord(record, events), expected, 1024, 1024, 2048)
+        return audit._first_answer(RolloutRecord(record, events), expected, materialize.VALIDATION_BUDGET)
 
     result = check(attempt, blank.conversations)
     assert result["empty_stop_failure"] and not result["empty_length_failure"]
@@ -245,7 +246,7 @@ def test_matching_answer_on_last_token_counts_as_reward_but_misses_normal_stop(t
         1,
         events,
         groups_per_update=1,
-        max_response=1,
+        training_budget=Budget(1, 1024, 1025),
         expected_eval={("eval/", 0)},
     )
     assert result["verified"], result["issues"]
@@ -261,8 +262,53 @@ def test_matching_answer_on_last_token_counts_as_reward_but_misses_normal_stop(t
         1,
         events,
         groups_per_update=1,
-        max_response=2,
+        training_budget=Budget(2, 1024, 1026),
         expected_eval={("eval/", 0)},
     )
     assert not early["verified"]
     assert any("outside a verified exact answer" in issue for issue in early["issues"])
+
+
+def test_longer_training_replies_leave_validation_cutoffs_unchanged(tmp_path):
+    records = _fixture(tmp_path)
+    tasks = {"task": audit.Expected("task", "arithmetic", "42")}
+    events = [{"uid": "uid-a", "rollout_policy_step": 1, "batch_id": 1, "trajectory_count": 4, "response_tokens": 1028}]
+    budget = materialize.ARMS["room"].training_budget
+
+    def extend(row):
+        conversation = row.conversations[0]
+        message = conversation.messages[0]
+        assert message.generation is not None
+        generation = message.generation.model_copy(update={"response_token_ids": [3] * 1025})
+        output = conversation.model_copy(update={"messages": [message.model_copy(update={"generation": generation})]})
+        return RolloutRecord(row.attempt, (output,))
+
+    rows = [extend(r) if r.attempt.rollout_id == "rollout-1" else r for r in records]
+    validated = audit.analyze(
+        rows,
+        tasks,
+        {"eval/": tasks},
+        _metrics(),
+        1,
+        events,
+        groups_per_update=1,
+        expected_eval={("eval/", 0)},
+        training_budget=budget,
+    )
+    assert validated["verified"], validated["issues"]
+    invalid = [extend(r) if r.attempt.phase == "eval" else r for r in rows]
+    report = audit.analyze(
+        invalid,
+        tasks,
+        {"eval/": tasks},
+        _metrics(),
+        1,
+        events,
+        groups_per_update=1,
+        expected_eval={("eval/", 0)},
+        training_budget=budget,
+    )
+    assert not report["verified"]
+    assert report["first_answers"]["evaluation"]["response_over_budget"] == 1
+    decisions = audit.decisions(invalid, tasks, {"eval/": tasks}, events, training_budget=budget)
+    assert [r["phase"] for r in decisions if r["response_over_budget"]] == ["eval"]

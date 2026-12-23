@@ -20,6 +20,9 @@ from finestore.rl.run_records import read_attempt_metrics, read_attempts, run_re
 from taskcompendium.models import ConversationInput, StatedFormat, TaskSpec, TextMessage, VerifyitGrader
 from verifyit.adapters.completion import final_text
 
+from experiments.post_training.capabilities172.materialize import ARMS, VALIDATION_BUDGET
+from experiments.post_training.capabilities172.transfer_client import Budget
+
 
 @dataclass(frozen=True)
 class Expected:
@@ -67,7 +70,7 @@ def read_tasks(path: Path) -> dict[str, Expected]:
     return result
 
 
-def _first_answer(row: RolloutRecord, expected: Expected, max_prompt: int, max_response: int, max_request: int) -> dict:
+def _first_answer(row: RolloutRecord, expected: Expected, budget: Budget) -> dict:
     generations = [
         message for conversation in row.conversations for message in conversation.messages if message.generation
     ]
@@ -139,7 +142,7 @@ def _first_answer(row: RolloutRecord, expected: Expected, max_prompt: int, max_r
             and reward == 1.0
             and generation.stop_reason == "length"
             and row.attempt.stop_reason == "length"
-            and response_tokens == max_response
+            and response_tokens == budget.max_completion_tokens
             and row.attempt.outcome.status.value == "graded"
         ),
         "task_grade_agrees_with_exact": (
@@ -157,9 +160,9 @@ def _first_answer(row: RolloutRecord, expected: Expected, max_prompt: int, max_r
         ),
         "prompt_tokens": prompt_tokens,
         "response_tokens": response_tokens,
-        "prompt_over_budget": prompt_tokens > max_prompt,
-        "response_over_budget": response_tokens > max_response,
-        "request_over_budget": prompt_tokens + response_tokens > max_request,
+        "prompt_over_budget": prompt_tokens > budget.max_prompt_tokens,
+        "response_over_budget": response_tokens > budget.max_completion_tokens,
+        "request_over_budget": prompt_tokens + response_tokens > budget.max_request_tokens,
     }
 
 
@@ -220,9 +223,7 @@ def analyze(
     dispositions: list[dict] | None = None,
     groups_per_update: int = 128,
     samples_per_group: int = 4,
-    max_prompt: int = 1024,
-    max_response: int = 1024,
-    max_request: int = 2048,
+    training_budget: Budget = VALIDATION_BUDGET,
     expected_eval: set[tuple[str, int]] | None = None,
 ) -> dict:
     """Analyze native rows, retaining unanswered or unmatched evidence as gaps."""
@@ -245,7 +246,7 @@ def analyze(
             if expected is None:
                 issues.append(f"Unknown training task {attempt.task_id}")
                 continue
-            answer = _first_answer(row, expected, max_prompt, max_response, max_request)
+            answer = _first_answer(row, expected, training_budget)
             training_answers.append(answer)
             train_groups[(attempt.native_uid, attempt.policy_step, attempt.group_id)].append(answer)
         elif attempt.phase == "eval" and attempt.evaluation in evaluations:
@@ -258,7 +259,7 @@ def analyze(
             if attempt.task_id in eval_answers[key] or attempt.repetition_index != 0:
                 issues.append(f"Duplicate or extra evaluation answer {key}/{attempt.task_id}")
                 continue
-            eval_answers[key][attempt.task_id] = _first_answer(row, expected, max_prompt, max_response, max_request)
+            eval_answers[key][attempt.task_id] = _first_answer(row, expected, VALIDATION_BUDGET)
 
     incomplete_groups = []
     generated = defaultdict(list)
@@ -433,6 +434,7 @@ def decisions(
     train: dict[str, Expected],
     evaluations: dict[str, dict[str, Expected]],
     dispositions: list[dict],
+    training_budget: Budget = VALIDATION_BUDGET,
 ) -> list[dict]:
     """Produce analysis rows from a verified one-answer run and its optimizer join."""
     consumed = {(e["uid"], e["rollout_policy_step"]): e["batch_id"] for e in dispositions}
@@ -442,7 +444,8 @@ def decisions(
         if attempt.retry_index:
             continue
         tasks = train if attempt.phase == "train" else evaluations[attempt.evaluation or ""]
-        answer = _first_answer(row, tasks[attempt.task_id], 1024, 1024, 2048)
+        budget = training_budget if attempt.phase == "train" else VALIDATION_BUDGET
+        answer = _first_answer(row, tasks[attempt.task_id], budget)
         batch = consumed.get((attempt.native_uid, attempt.policy_step)) if attempt.phase == "train" else None
         answer.update(
             phase=attempt.phase, evaluation=attempt.evaluation, evaluation_step=attempt.evaluation_step, batch=batch
@@ -472,9 +475,7 @@ def decisions(
 @click.option("--execution-id")
 @click.option("--groups-per-update", type=click.IntRange(min=1), default=128)
 @click.option("--samples-per-group", type=click.IntRange(min=1), default=4)
-@click.option("--max-prompt-tokens", type=click.IntRange(min=1), default=1024)
-@click.option("--max-response-tokens", type=click.IntRange(min=1), default=1024)
-@click.option("--max-request-tokens", type=click.IntRange(min=1), default=2048)
+@click.option("--arm", required=True, type=click.Choice(tuple(ARMS)))
 def main(
     exports: str,
     attempt_id: str,
@@ -488,9 +489,7 @@ def main(
     execution_id: str | None,
     groups_per_update: int,
     samples_per_group: int,
-    max_prompt_tokens: int,
-    max_response_tokens: int,
-    max_request_tokens: int,
+    arm: str,
 ) -> None:
     """Audit one native export and emit the results as JSON."""
     try:
@@ -516,6 +515,7 @@ def main(
             dispositions = _dispositions(dispositions_jsonl, child_job_id, execution_id)
         records = list(iter_rollouts(run_records_root(exports), attempt_id=attempt_id))
         train = read_tasks(train_parquet)
+        training_budget = ARMS[arm].training_budget
         result = analyze(
             records,
             train,
@@ -525,9 +525,7 @@ def main(
             dispositions,
             groups_per_update,
             samples_per_group,
-            max_prompt_tokens,
-            max_response_tokens,
-            max_request_tokens,
+            training_budget,
             expected_eval,
         )
         result["attempt_id"] = attempt_id
@@ -542,7 +540,7 @@ def main(
         if decision_output:
             assert dispositions is not None
             with decision_output.open("x") as stream:
-                for answer in decisions(records, train, evaluations, dispositions):
+                for answer in decisions(records, train, evaluations, dispositions, training_budget):
                     stream.write(json.dumps(answer, allow_nan=False) + "\n")
     except (ValueError, KeyError, json.JSONDecodeError) as error:
         raise click.ClickException(str(error)) from error
