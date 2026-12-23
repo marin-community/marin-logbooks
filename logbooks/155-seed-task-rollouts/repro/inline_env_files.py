@@ -64,6 +64,7 @@ IGNORED_DIRECTORIES = ("solution", "tests", "verifier")
 IGNORED_ROOT_FILES = ("instruction.md", "task.yaml", "task.yml", "task.toml")
 DOCKERFILE_NAMES = ("dockerfile",)
 SAMPLE_REFS_PER_SOURCE = 2
+ARCHIVE_SAMPLE_REFS = 24
 
 MODE_SURVEY = "survey"
 MODE_APPLY = "apply"
@@ -305,7 +306,7 @@ def token() -> str | None:
 
 
 def survey(table: pa.Table, source: FileSource) -> dict[str, Any]:
-    """Classify each source's references and resolve a sample of them."""
+    """Classify each source's references and measure what a full inline would cost."""
     sources = table.column("SOURCE").to_pylist()
     values = table.column("ENVIRONMENT_FILES").to_pylist()
     environments = table.column("ENVIRONMENT").to_pylist()
@@ -319,7 +320,14 @@ def survey(table: pa.Table, source: FileSource) -> dict[str, Any]:
         kinds = collections.Counter(classify(value) for _, value in entries)
         distinct = collections.Counter(value for _, value in entries if classify(value) not in {"empty", "inline"})
         samples = []
-        for value, count in list(distinct.most_common(SAMPLE_REFS_PER_SOURCE)):
+        archive_kind = any(kind in kinds for kind in ("hf_archive",))
+        picked = list(distinct.items())
+        if archive_kind and len(picked) > ARCHIVE_SAMPLE_REFS:
+            step = len(picked) / ARCHIVE_SAMPLE_REFS
+            picked = [picked[int(index * step)] for index in range(ARCHIVE_SAMPLE_REFS)]
+        else:
+            picked = picked[:SAMPLE_REFS_PER_SOURCE]
+        for value, count in picked:
             reference = parse_reference(value)
             resolution = resolve(source, reference)
             samples.append(
@@ -329,35 +337,74 @@ def survey(table: pa.Table, source: FileSource) -> dict[str, Any]:
                     "kind": reference.kind,
                     "files": len(resolution.files),
                     "bytes": resolution.bytes_inlined,
-                    "skipped": [f"{name} ({size} B, {reason})" for name, size, reason in resolution.skipped[:5]],
+                    "skipped": [f"{path} ({size} B, {reason})" for path, size, reason in resolution.skipped[:5]],
                     "n_skipped": len(resolution.skipped),
                     "error": resolution.error,
                 }
             )
+        other_examples = [value[:1200] for value, _ in distinct.items() if classify(value) == "other"][:3]
         env_kinds = collections.Counter(
             "dockerfile_text" if (environments[index] or "").strip().upper().startswith("FROM") else "json"
             for index, _ in entries
             if (environments[index] or "").strip()
         )
+        full = full_context_cost(source, distinct) if "hf_dir" in kinds else None
         report["sources"][name] = {
             "rows": len(entries),
             "kinds": dict(kinds),
             "distinct_references": len(distinct),
+            "full_hf_dir_context": full,
             "samples": samples,
+            "other_examples": other_examples,
             "environment_kinds": dict(env_kinds),
         }
         log.info(
-            "SURVEY %-45s rows=%6d kinds=%s distinct=%d samples=%s",
+            "SURVEY %-45s rows=%6d kinds=%s distinct=%d full=%s samples=%s",
             name,
             len(entries),
             dict(kinds),
             len(distinct),
+            full,
             [
                 (sample["kind"], sample["files"], sample["bytes"], sample["n_skipped"], sample["error"])
                 for sample in samples
             ],
         )
     return report
+
+
+def full_context_cost(source: FileSource, distinct: collections.Counter[str]) -> dict[str, Any]:
+    """What inlining every file a source's HF directories name would cost, rows weighted."""
+    total_files = 0
+    total_bytes = 0
+    over_cap = 0
+    max_file = 0
+    missing = 0
+    for value, count in distinct.items():
+        reference = parse_reference(value)
+        if reference.kind != "hf_dir":
+            continue
+        root = reference.path.rstrip("/") + "/"
+        entries = [
+            (path, size) for path, size in source.repo_tree(reference.repo, reference.revision) if path.startswith(root)
+        ]
+        files = sum(1 for path, _ in entries if not is_ignored(path, root) and path.startswith(root))
+        sizes = [size for path, size in entries if not is_ignored(path, root)]
+        if not sizes:
+            missing += count
+            continue
+        total_files += files * count
+        total_bytes += sum(sizes) * count
+        over_cap += sum(1 for size in sizes if size > MAX_FILE_BYTES) * count
+        max_file = max(max_file, max(sizes))
+    return {
+        "rows": sum(distinct.values()),
+        "files": total_files,
+        "bytes": total_bytes,
+        "files_over_per_file_cap": over_cap,
+        "max_file_bytes": max_file,
+        "rows_without_files": missing,
+    }
 
 
 def apply_pool(table: pa.Table, source: FileSource) -> tuple[pa.Table, dict[str, Any], list[dict[str, Any]]]:
