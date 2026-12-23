@@ -50,17 +50,17 @@ def read_state(root: str, seen: dict[str, float]) -> tuple[list[dict], dict[str,
     base = StoragePath(f"{root}/state")
     rows: list[dict] = []
     current: dict[str, float] = {}
-    for info in base.ls(recursive=True):
-        path = str(info["name"]) if isinstance(info, dict) else str(info)
-        if not path.endswith(".json"):
-            continue
-        modified = info.get("mtime") if isinstance(info, dict) else None
-        stamp = modified.timestamp() if hasattr(modified, "timestamp") else float(modified or 0)
-        current[path] = stamp
-        if seen.get(path) == stamp:
-            continue
-        document = json.loads(StoragePath(path).read_text())
-        rows.append({name: document.get(name) for name in COLUMNS})
+    for directory, _, filenames in base.walk():
+        for name in filenames:
+            if not name.endswith(".json"):
+                continue
+            path = str(directory / name)
+            stamp = (directory / name).mtime().timestamp()
+            current[path] = stamp
+            if seen.get(path) == stamp:
+                continue
+            document = json.loads((directory / name).read_text())
+            rows.append({name: document.get(name) for name in COLUMNS})
     return rows, current
 
 

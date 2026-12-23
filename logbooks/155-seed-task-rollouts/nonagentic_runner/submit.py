@@ -19,6 +19,7 @@ from pathlib import Path
 
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
+from rigging.secrets import SecretBehavior
 
 from iris.cli.connect import connect_controller
 from iris.client.client import IrisClient
@@ -67,7 +68,7 @@ def submit_slot(client: IrisClient, slot: dict, out_root: str, manifest: str) ->
         ),
         name=job_name(slot["slot"]),
         resources=ResourceSpec(cpu=CPU, memory=MEMORY, disk=DISK),
-        environment=EnvironmentSpec(setup_scripts=(worker_setup_script(config),)),
+        environment=EnvironmentSpec(setup_scripts=(worker_setup_script(config),), secret_behavior=SecretBehavior.ISOLATE),
         constraints=constraints,
         max_retries_failure=MAX_FAILURE_RETRIES,
         max_retries_preemption=MAX_PREEMPTION_RETRIES,
