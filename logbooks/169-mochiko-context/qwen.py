@@ -8,14 +8,47 @@ from collections.abc import Iterator
 import numpy as np
 import torch
 from torch.nn import functional as F
-from transformers import AutoTokenizer, Qwen3_5ForCausalLM
+from transformers import AutoTokenizer, Qwen3_5ForCausalLM, Qwen3_5MoeForCausalLM, Qwen3_5MoeTextConfig
 
+_MOE_SIZE = "35B-A3B"
 _REVISIONS = {
     "0.8B": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68",
     "2B": "b1485b2fa6dfa1287294f269f5fb618e03d52d7c",
     "9B": "68c46c4b3498877f3ef123c856ecfde50c39f404",
+    _MOE_SIZE: "0f0813072d2358973511097385626f21fcb6d422",
 }
 _PROJECTION_CHUNK = 512
+
+
+def _moe_device_map(num_layers: int, num_devices: int) -> dict[str, int]:
+    """Keep contiguous whole layers on each GPU and project selected rows on the input GPU."""
+    if num_devices not in (2, 4):
+        raise ValueError("Qwen3.5-35B-A3B requires a single process with 2 or 4 visible GPUs")
+    return {
+        "model.embed_tokens": 0,
+        "model.rotary_emb": 0,
+        **{f"model.layers.{i}": i * num_devices // num_layers for i in range(num_layers)},
+        "model.norm": 0,
+        "lm_head": 0,
+    }
+
+
+def _load_moe(repo: str, revision: str, device: str) -> Qwen3_5MoeForCausalLM:
+    config = Qwen3_5MoeTextConfig.from_pretrained(repo, revision=revision)
+    placement = "cpu" if device == "cpu" else _moe_device_map(config.num_hidden_layers, torch.cuda.device_count())
+    model, info = Qwen3_5MoeForCausalLM.from_pretrained(
+        repo,
+        revision=revision,
+        config=config,
+        dtype=torch.bfloat16,
+        attn_implementation="sdpa",
+        experts_implementation="grouped_mm",
+        device_map=placement,
+        output_loading_info=True,
+    )
+    if info["missing_keys"]:
+        raise ValueError(f"Missing Qwen text weights in {repo}: {info['missing_keys']}")
+    return model.eval()
 
 
 class QwenScorer:
@@ -28,6 +61,10 @@ class QwenScorer:
         self.tokenizer = AutoTokenizer.from_pretrained(repo, revision=revision)
         # Preserve the exact UTF-8 strings, including decomposed accents in PG19.
         self.tokenizer.backend_tokenizer.normalizer = None
+        if size == _MOE_SIZE:
+            self.model = _load_moe(repo, revision, device)
+            return
+
         model = Qwen3_5ForCausalLM.from_pretrained(
             repo, revision=revision, dtype=torch.bfloat16, attn_implementation="sdpa"
         )
