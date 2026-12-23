@@ -13,7 +13,8 @@ def _noop(_: object) -> None:
     pass
 
 
-def test_dispatch_forwards_allocator_environment_and_typed_grace(monkeypatch):
+def test_dispatch_forwards_runtime_environment_and_typed_grace(monkeypatch):
+    monkeypatch.setenv("CUDA_LAUNCH_BLOCKING", "1")
     monkeypatch.setenv("LD_PRELOAD", "libjemalloc.so.2")
     monkeypatch.setenv("MALLOC_CONF", "background_thread:true,narenas:2")
     monkeypatch.setenv("IRIS_PREEMPTION_GRACE_SECONDS", "invalid")
@@ -30,6 +31,7 @@ def test_dispatch_forwards_allocator_environment_and_typed_grace(monkeypatch):
         termination_grace=Duration.from_seconds(90),
     )
 
+    assert submitted[0].environment.env_vars["CUDA_LAUNCH_BLOCKING"] == "1"
     assert submitted[0].environment.env_vars["LD_PRELOAD"] == "libjemalloc.so.2"
     assert submitted[0].environment.env_vars["MALLOC_CONF"] == "background_thread:true,narenas:2"
 
