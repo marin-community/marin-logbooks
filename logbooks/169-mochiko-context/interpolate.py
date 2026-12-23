@@ -8,10 +8,10 @@ The parent defaults to the published 65K checkpoint at d512 through d1536.
 At d2048 pass --parent-checkpoint for the staged 16x growing pilot. Keep --qk
 and --log-scale fixed across fractions, including the zero-update control.
 
-For 65K comparisons between training variants, --parent-checkpoint gives
-the fraction-zero run and --checkpoint gives the fraction-one run. The
-two runs must share a training step, stage and model width. Neither needs
-to descend from the other. Use --scope attention --fraction 1 to transplant
+For 65K comparisons, --parent-checkpoint gives the fraction-zero model
+and --checkpoint gives the fraction-one model. Use the same training
+step when comparing variants. For a temporal average, supply an earlier
+save of the same run as the parent. Use --scope attention --fraction 1 to transplant
 the entire attention branch from the second run into the first.
 For AgenticBPB pass --tool-arguments and the pinned session parquet.
 
@@ -188,7 +188,7 @@ class Interpolation:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Resolve 65K peers or the 65K parent of a 262K pilot."""
+    """Resolve paired 65K checkpoints or the 65K parent of a 262K pilot."""
     parser = measure.scoring_parser(__doc__)
     parser.add_argument("--parent-checkpoint")
     parser.add_argument("--tool-arguments", action="store_true")
@@ -216,8 +216,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         peer = PILOT.fullmatch(other[1]) if len(other) == 5 else None
         if not peer or peer.group(1, 2) != pilot.group(1, 2):
             parser.error("65K interpolation needs peers of the same size and stage")
-        if other[-2:] != parts[-2:] or not parts[-1].startswith("step-") or not parts[-1][5:].isdigit():
-            parser.error("65K peers must use the same checkpoint step")
+        for endpoint in (parts, other):
+            if endpoint[-2] != "checkpoints" or not endpoint[-1].startswith("step-") or not endpoint[-1][5:].isdigit():
+                parser.error("Expected a permanent step checkpoint for each 65K model")
+        if parts[:-1] == other[:-1]:
+            if int(other[-1][5:]) >= int(parts[-1][5:]):
+                parser.error("A temporal average requires an earlier parent in the same run")
+        elif parts[-1] != other[-1]:
+            parser.error("Different 65K runs must use the same checkpoint step")
         return args
     if args.size == "d2048":
         expected = f"{D2048_65K_NAME}/{D2048_65K_VERSION}/checkpoints/step-{D2048_65K_STEP}"

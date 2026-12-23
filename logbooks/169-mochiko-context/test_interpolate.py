@@ -156,6 +156,17 @@ def test_peer_interpolation_requires_the_same_step_and_width():
             parse_args([*args, "--parent-checkpoint", invalid])
 
 
+def test_temporal_average_of_two_saves_stays_within_one_training_run():
+    run = "root/grug/cg169-d2048-65k-x16-2048-direct4k-growing-gb200-b696bd7f/2026.12.23/checkpoints"
+    args = "--stage ctx65k --size d2048 --corpus data --out out --fraction .5".split()
+    early, late = (f"{run}/step-{220788 + u}" for u in (1850, 2048))
+    parsed = parse_args([*args, "--checkpoint", late, "--parent-checkpoint", early])
+    assert (parsed.parent_checkpoint, parsed.checkpoint, parsed.scope) == (early, late, Scope.ALL)
+    for parent, child in ((early.replace("2026.12.23", "2026.12.22"), late), (late, early)):
+        with pytest.raises(SystemExit):
+            parse_args([*args, "--checkpoint", child, "--parent-checkpoint", parent])
+
+
 def test_analysis_rejects_mixed_interpolations_on_same_pilot(tmp_path):
     a = Endpoint("parent", "aaaa", "master_params")
     b = Endpoint("child", "bbbb", "master_params")
