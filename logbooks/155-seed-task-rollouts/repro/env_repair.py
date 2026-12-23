@@ -651,14 +651,16 @@ def probe_hf_dir_source(source: str, values: list[str], api: HfApi) -> dict[str,
     }
 
 
-def probe(fs: Any, workdir: Path) -> dict[str, Any]:
+def probe(fs: Any, workdir: Path, only: str) -> dict[str, Any]:
     """Plan the fix for every held source: what each task's assets are and how they will be delivered."""
     api = HfApi(token=token())
     held, _ = held_rows(fs)
     columns = {name: held.column(name).to_pylist() for name in ("SOURCE", "TASK_ID", "POOL_TASK_KEY", "ENVIRONMENT_FILES")}
+    wanted = set(only.split(",")) if only else None
     per_source: dict[str, list[int]] = collections.defaultdict(list)
     for index, source in enumerate(columns["SOURCE"]):
-        per_source[source].append(index)
+        if wanted is None or source in wanted:
+            per_source[source].append(index)
     report: dict[str, Any] = {"pool": POOL, "sources": {}}
     for source, indices in sorted(per_source.items()):
         values = [columns["ENVIRONMENT_FILES"][index] for index in indices]
@@ -2079,7 +2081,7 @@ def main() -> None:
             inspect(fs, workdir)
             return
         if args.mode == MODE_PROBE:
-            probe(fs, workdir)
+            probe(fs, workdir, args.only)
             return
         if args.mode == MODE_BUILD:
             build(fs, workdir, args.only, args.limit, args.concurrency, args.digests)
