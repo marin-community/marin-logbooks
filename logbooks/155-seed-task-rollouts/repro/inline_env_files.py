@@ -58,6 +58,23 @@ UNRESOLVED = f"{PREFIX}/env_inline_unresolved.parquet"
 # teacher, so a per-file and per-task cap bounds the parquet without hiding a loss.
 MAX_FILE_BYTES = 64_000
 MAX_TASK_BYTES = 2_000_000
+
+
+@dataclasses.dataclass(frozen=True)
+class Caps:
+    """The inline budget for one source's build context."""
+
+    file_bytes: int
+    task_bytes: int
+
+
+DEFAULT_CAPS = Caps(file_bytes=MAX_FILE_BYTES, task_bytes=MAX_TASK_BYTES)
+# A source whose whole context fits a wider budget keeps every file. A context that
+# does not fit is never inlined partially: a build context missing one of its files
+# would run the task broken and hide the loss, so such a row stays unresolved.
+SOURCE_CAPS: dict[str, Caps] = {
+    "harness-hub/automation-adapter-envs": Caps(file_bytes=1_000_000, task_bytes=4_000_000),
+}
 # Directories a task's own Dockerfile never copies into the image; the pool builder
 # already dropped them from its archived contexts.
 IGNORED_DIRECTORIES = ("solution", "tests", "verifier")
@@ -65,6 +82,7 @@ IGNORED_ROOT_FILES = ("instruction.md", "task.yaml", "task.yml", "task.toml")
 DOCKERFILE_NAMES = ("dockerfile",)
 SAMPLE_REFS_PER_SOURCE = 2
 ARCHIVE_SAMPLE_REFS = 24
+LAYOUT_SAMPLE_NAMES = 10
 
 MODE_SURVEY = "survey"
 MODE_APPLY = "apply"
@@ -92,6 +110,7 @@ class Resolution:
     skipped: list[tuple[str, int, str]] = dataclasses.field(default_factory=list)
     error: str = ""
     bytes_inlined: int = 0
+    layout: list[str] = dataclasses.field(default_factory=list)
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -99,7 +118,7 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def classify(value: str | None) -> str:
-    """One of empty, inline, hf_dir, hf_archive, facet_zip, github_tarball, other."""
+    """One of empty, inline, hf_dir, hf_archive, facet_zip, github_tarball, hf_seed_files, other."""
     text = (value or "").strip()
     if not text:
         return "empty"
@@ -113,6 +132,8 @@ def classify(value: str | None) -> str:
         return "other"
     if not isinstance(parsed, dict):
         return "other"
+    if "__hf_seed_files__" in parsed:
+        return "hf_seed_files"
     if {"hf_repo", "revision"} <= set(parsed) and "archive" in parsed:
         return "hf_archive"
     if {"hf_repo", "revision", "zip_file"} <= set(parsed):
@@ -221,32 +242,40 @@ class FileSource:
         return target
 
 
-def context_files(entries: list[tuple[str, int]], root: str, read: Any) -> Resolution:
-    """Inline the entries under `root`, caps applied, keeping each path relative to the context root."""
+def context_files(entries: list[tuple[str, int]], root: str, read: Any, caps: Caps) -> Resolution:
+    """Inline the entries under `root` within its budget, keeping paths relative to the root."""
     resolution = Resolution()
     total = 0
     for path, size in entries:
         if not path.startswith(root) or is_ignored(path, root):
             continue
         relative = path[len(root) :].lstrip("/")
-        if size > MAX_FILE_BYTES:
+        if size > caps.file_bytes:
             resolution.skipped.append((relative, size, "over_file_cap"))
             continue
-        if total + size > MAX_TASK_BYTES:
+        if total + size > caps.task_bytes:
             resolution.skipped.append((relative, size, "over_task_cap"))
             continue
         raw = read(path)
         payload = encode_payload(raw)
         resolution.files[relative] = payload
         total += len(payload)
+    if not resolution.files:
+        resolution.error = "no files under the reference"
+    elif resolution.skipped:
+        # All or nothing: a context missing one of its files builds a broken task.
+        largest = max(resolution.skipped, key=lambda item: item[1])
+        resolution.error = (
+            f"{len(resolution.skipped)} of {len(resolution.skipped) + len(resolution.files)} files are over the "
+            f"inline caps (largest {largest[0]}, {largest[1]} B, {largest[2]})"
+        )
+        resolution.files = {}
     resolution.bytes_inlined = total
-    if not resolution.files and resolution.skipped:
-        resolution.error = "every file exceeds the inline caps"
     return resolution
 
 
-def resolve(source: FileSource, reference: Reference) -> Resolution:
-    """The inline map for one reference."""
+def resolve(source: FileSource, reference: Reference, caps: Caps) -> Resolution:
+    """The inline map for one reference, or why it cannot be built."""
     if reference.kind == "inline":
         return Resolution(files=json.loads(reference.raw), bytes_inlined=len(reference.raw))
     if reference.kind == "hf_dir":
@@ -254,19 +283,22 @@ def resolve(source: FileSource, reference: Reference) -> Resolution:
         entries = [
             (path, size) for path, size in source.repo_tree(reference.repo, reference.revision) if path.startswith(root)
         ]
-        return context_files(entries, root, lambda path: source.hf_file(reference.repo, reference.revision, path))
+        return context_files(entries, root, lambda path: source.hf_file(reference.repo, reference.revision, path), caps)
     if reference.kind == "hf_archive":
         archive = source.archive_path(reference.repo, reference.revision, reference.archive)
         root = reference.subpath.rstrip("/") + "/"
         with tarfile.open(archive, "r:*") as handle:
             entries = [(member.name, member.size) for member in handle.getmembers() if member.isfile()]
-            return context_files(entries, root, lambda path: handle.extractfile(path).read())
+            resolution = context_files(entries, root, lambda path: handle.extractfile(path).read(), caps)
+            if not resolution.files:
+                resolution.layout = [name for name, _ in entries[:LAYOUT_SAMPLE_NAMES]]
+        return resolution
     if reference.kind == "facet_zip":
         archive = source.archive_path(reference.repo, reference.revision, reference.archive)
         root = reference.path.rstrip("/") + "/"
         with zipfile.ZipFile(archive) as handle:
             entries = [(info.filename, info.file_size) for info in handle.infolist() if not info.is_dir()]
-            return context_files(entries, root, lambda path: handle.read(path))
+            return context_files(entries, root, lambda path: handle.read(path), caps)
     if reference.kind == "github_tarball":
         archive = source.url_path(reference.url)
         with tarfile.open(archive, "r:*") as handle:
@@ -274,7 +306,7 @@ def resolve(source: FileSource, reference: Reference) -> Resolution:
             # A GitHub tarball wraps everything in `<repo>-<ref>/`, which is not part of the context.
             root = members[0].name.split("/", 1)[0] + "/" if members else ""
             entries = [(member.name, member.size) for member in members]
-            return context_files(entries, root, lambda path: handle.extractfile(path).read())
+            return context_files(entries, root, lambda path: handle.extractfile(path).read(), caps)
     return Resolution(error=f"unsupported reference kind {reference.kind!r}")
 
 
@@ -317,19 +349,20 @@ def survey(table: pa.Table, source: FileSource) -> dict[str, Any]:
     report: dict[str, Any] = {"pool": POOL, "sources": {}}
     for name in sorted(rows):
         entries = rows[name]
+        caps = SOURCE_CAPS.get(name, DEFAULT_CAPS)
         kinds = collections.Counter(classify(value) for _, value in entries)
         distinct = collections.Counter(value for _, value in entries if classify(value) not in {"empty", "inline"})
         samples = []
-        archive_kind = any(kind in kinds for kind in ("hf_archive",))
+        pick_all = kinds.get("hf_dir", 0) or kinds.get("facet_zip", 0)
         picked = list(distinct.items())
-        if archive_kind and len(picked) > ARCHIVE_SAMPLE_REFS:
+        if not pick_all and len(picked) > ARCHIVE_SAMPLE_REFS:
             step = len(picked) / ARCHIVE_SAMPLE_REFS
             picked = [picked[int(index * step)] for index in range(ARCHIVE_SAMPLE_REFS)]
-        else:
+        elif not pick_all:
             picked = picked[:SAMPLE_REFS_PER_SOURCE]
         for value, count in picked:
             reference = parse_reference(value)
-            resolution = resolve(source, reference)
+            resolution = resolve(source, reference, caps)
             samples.append(
                 {
                     "reference": value[:400],
@@ -340,17 +373,21 @@ def survey(table: pa.Table, source: FileSource) -> dict[str, Any]:
                     "skipped": [f"{path} ({size} B, {reason})" for path, size, reason in resolution.skipped[:5]],
                     "n_skipped": len(resolution.skipped),
                     "error": resolution.error,
+                    "layout": resolution.layout,
                 }
             )
-        other_examples = [value[:1200] for value, _ in distinct.items() if classify(value) == "other"][:3]
+        other_examples = [
+            value[:1200] for value, _ in distinct.items() if classify(value) in {"other", "hf_seed_files"}
+        ][:3]
         env_kinds = collections.Counter(
             "dockerfile_text" if (environments[index] or "").strip().upper().startswith("FROM") else "json"
             for index, _ in entries
             if (environments[index] or "").strip()
         )
-        full = full_context_cost(source, distinct) if "hf_dir" in kinds else None
+        full = full_context_cost(source, distinct, caps) if "hf_dir" in kinds else None
         report["sources"][name] = {
             "rows": len(entries),
+            "caps": dataclasses.asdict(caps),
             "kinds": dict(kinds),
             "distinct_references": len(distinct),
             "full_hf_dir_context": full,
@@ -373,7 +410,7 @@ def survey(table: pa.Table, source: FileSource) -> dict[str, Any]:
     return report
 
 
-def full_context_cost(source: FileSource, distinct: collections.Counter[str]) -> dict[str, Any]:
+def full_context_cost(source: FileSource, distinct: collections.Counter[str], caps: Caps) -> dict[str, Any]:
     """What inlining every file a source's HF directories name would cost, rows weighted."""
     total_files = 0
     total_bytes = 0
@@ -388,14 +425,13 @@ def full_context_cost(source: FileSource, distinct: collections.Counter[str]) ->
         entries = [
             (path, size) for path, size in source.repo_tree(reference.repo, reference.revision) if path.startswith(root)
         ]
-        files = sum(1 for path, _ in entries if not is_ignored(path, root) and path.startswith(root))
         sizes = [size for path, size in entries if not is_ignored(path, root)]
         if not sizes:
             missing += count
             continue
-        total_files += files * count
+        total_files += len(sizes) * count
         total_bytes += sum(sizes) * count
-        over_cap += sum(1 for size in sizes if size > MAX_FILE_BYTES) * count
+        over_cap += sum(1 for size in sizes if size > caps.file_bytes) * count
         max_file = max(max_file, max(sizes))
     return {
         "rows": sum(distinct.values()),
@@ -408,7 +444,7 @@ def full_context_cost(source: FileSource, distinct: collections.Counter[str]) ->
 
 
 def apply_pool(table: pa.Table, source: FileSource) -> tuple[pa.Table, dict[str, Any], list[dict[str, Any]]]:
-    """Inline every external reference and return the new pool table, a report and the unresolved rows."""
+    """Inline every external reference that fits its source's budget; leave the rest with their reference."""
     names = table.column_names
     sources = table.column("SOURCE").to_pylist()
     values = table.column("ENVIRONMENT_FILES").to_pylist()
@@ -417,31 +453,33 @@ def apply_pool(table: pa.Table, source: FileSource) -> tuple[pa.Table, dict[str,
     cache: dict[str, Resolution] = {}
     resolved: list[str] = []
     per_source: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
-    per_source_files: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
     unresolved: list[dict[str, Any]] = []
-    already_inline = 0
     for index, value in enumerate(values):
         kind = classify(value)
         name = sources[index]
         stats = per_source[name]
         stats[f"rows_{kind}"] += 1
-        if kind in {"empty", "other"}:
-            if kind == "other":
-                unresolved.append(
-                    {
-                        "task_id": task_ids[index],
-                        "pool_task_key": keys[index],
-                        "source": name,
-                        "reason": "unsupported ENVIRONMENT_FILES value",
-                        "value": (value or "")[:400],
-                    }
-                )
-                stats["rows_unresolved"] += 1
+        if kind == "empty":
             resolved.append("")
             continue
-        reference = parse_reference(value)
+        if kind == "inline":
+            stats["rows_already_inline"] += 1
+            resolved.append(value)
+            continue
         if value not in cache:
-            cache[value] = resolve(source, reference) if kind != "inline" else Resolution(files=json.loads(value))
+            caps = SOURCE_CAPS.get(name, DEFAULT_CAPS)
+            cache[value] = (
+                Resolution(files=json.loads(value))
+                if kind == "inline"
+                else (
+                    Resolution(
+                        error="its setup files are named by a `__hf_seed_files__` pointer, which the driver "
+                        "cannot fetch into a build context"
+                    )
+                    if kind == "hf_seed_files"
+                    else resolve(source, parse_reference(value), caps)
+                )
+            )
         resolution = cache[value]
         if resolution.error:
             stats["rows_unresolved"] += 1
@@ -450,28 +488,19 @@ def apply_pool(table: pa.Table, source: FileSource) -> tuple[pa.Table, dict[str,
                     "task_id": task_ids[index],
                     "pool_task_key": keys[index],
                     "source": name,
+                    "kind": kind,
                     "reason": resolution.error,
                     "value": value[:400],
                 }
             )
-            resolved.append("")
-            continue
-        if kind == "inline":
-            already_inline += 1
-            stats["rows_already_inline"] += 1
+            # The row keeps its own reference: a driver cannot mistake it for an inline map.
             resolved.append(value)
             continue
         payload = json.dumps(resolution.files, ensure_ascii=False)
         resolved.append(payload)
         stats["rows_inlined"] += 1
-        for _, size, reason in resolution.skipped:
-            per_source_files[name][f"skipped_{reason}"] += 1
-            per_source_files[name][f"skipped_bytes_{reason}"] += size
-        per_source_files[name]["files_inlined"] += len(resolution.files)
-        per_source_files[name]["bytes_inlined"] += len(payload)
-        per_source_files[name]["distinct_references"] += 1
-        if resolution.skipped:
-            stats["rows_inlined_partial"] += 1
+        stats["files_inlined"] += len(resolution.files)
+        stats["bytes_inlined"] += len(payload)
         if (index + 1) % 50_000 == 0:
             log.info(
                 "Inlined %d of %d rows (%d unresolved, %d distinct references)",
@@ -480,7 +509,7 @@ def apply_pool(table: pa.Table, source: FileSource) -> tuple[pa.Table, dict[str,
                 len(unresolved),
                 len(cache),
             )
-    log.info("Inlined rows: %d already inline, %d unresolved of %d", already_inline, len(unresolved), len(values))
+    log.info("Inlined rows: %d unresolved of %d", len(unresolved), len(values))
 
     column = "ENVIRONMENT_FILES"
     new_table = table.set_column(names.index(column), column, pa.array(resolved, type=pa.string()))
@@ -488,12 +517,9 @@ def apply_pool(table: pa.Table, source: FileSource) -> tuple[pa.Table, dict[str,
         raise ValueError("POOL_TASK_KEY changed while inlining setup files")
     report = {
         "rows": len(values),
-        "already_inline": already_inline,
         "unresolved": len(unresolved),
-        "per_source": {
-            name: {**dict(stats), **{f"file_{key}": count for key, count in per_source_files[name].items()}}
-            for name, stats in sorted(per_source.items())
-        },
+        "per_source": {name: dict(stats) for name, stats in sorted(per_source.items())},
+        "caps": {name: dataclasses.asdict(SOURCE_CAPS.get(name, DEFAULT_CAPS)) for name in sorted(per_source)},
     }
     return new_table, report, unresolved
 
@@ -576,9 +602,13 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
     text = read_text(fs, README)
     inline = syntax["env_inline"]
     stats = inline["per_source"]
-    inlined = sum(stats[name].get("rows_inlined", 0) for name in stats)
-    partial = sum(stats[name].get("rows_inlined_partial", 0) for name in stats)
+    inlined = sum(int(stats[name].get("rows_inlined", 0)) for name in stats)
     unresolved = inline["unresolved"]
+    withholding = [
+        f"| `{name}` | {stats[name].get('rows_inlined', 0):,} | {stats[name].get('rows_unresolved', 0):,} |"
+        for name in sorted(stats)
+        if stats[name].get("rows_unresolved")
+    ]
     text = text.replace(
         "| `seed_tasks.filtered.parquet` | the v4 parquet with eval-rule rows removed, plus a derived "
         "unique `POOL_TASK_KEY` |",
@@ -594,15 +624,21 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
     )
     section = (
         "\n## Setup files\n\n"
-        f"{inlined} rows carry inlined setup files, {partial} of them with at least one file over the\n"
-        f"inline caps (per file {MAX_FILE_BYTES} B, per task {MAX_TASK_BYTES} B). {unresolved} rows\n"
-        "could not be inlined and have empty `ENVIRONMENT_FILES`; they are itemised in\n"
-        "`env_inline_unresolved.parquet` and `env_inline_report.json` names every source's counts,\n"
-        "the reference each row named and the files that were skipped. A reference is resolved at its\n"
-        "pinned revision only: an HF dataset directory at `@<commit>`, an HF archive plus subpath, a\n"
-        "FACET zip plus task directory, or a GitHub tarball at `tar.gz/<commit>`. Dockerfiles are\n"
-        "already inline in `ENVIRONMENT`, so they stay out of `ENVIRONMENT_FILES`; `tests/`,\n"
-        "`solution/` and `verifier/` directories are never part of a build context.\n\n"
+        f"{inlined:,} rows carry an inline setup map. {unresolved:,} rows keep their own external\n"
+        "reference instead, because their build context does not fit the inline budget: a context that\n"
+        "loses one file would run the task broken, so a reference is inlined whole or not at all. The\n"
+        f"budget is {DEFAULT_CAPS.file_bytes} B per file and {DEFAULT_CAPS.task_bytes} B per task, widened\n"
+        "for one source that fits a larger budget (see the `caps` field of `env_inline_report.json`).\n"
+        "Sources with rows left unresolved:\n\n"
+        "| source | rows inlined | rows left with their reference |\n| --- | ---: | ---: |\n"
+        + ("\n".join(withholding) if withholding else "| none | | |")
+        + "\n\nThe reason for every row is in `env_inline_unresolved.parquet`, and\n"
+        "`env_inline_report.json` records each source's counts, budget, references and the largest file\n"
+        "each withheld context names. A reference is resolved at its pinned revision only: an HF dataset\n"
+        "directory at `@<commit>`, an HF archive plus subpath, a FACET zip plus task directory, or a\n"
+        "GitHub tarball at `tar.gz/<commit>`. Dockerfiles are already inline in `ENVIRONMENT`, so they\n"
+        "stay out of `ENVIRONMENT_FILES`; `tests/`, `solution/` and `verifier/` directories are never\n"
+        "part of a build context.\n\n"
         "Every shard, agentic or not, runs in its teacher's home region against that region's\n"
         "in-cluster endpoint, so `region` and `execution_region` are equal on every shard row.\n\n"
         "`POOL_TASK_KEY` is derived from the v4 row content before inlining, so inlining a row's\n"
@@ -656,6 +692,7 @@ def main() -> None:
                     ("task_id", pa.string()),
                     ("pool_task_key", pa.string()),
                     ("source", pa.string()),
+                    ("kind", pa.string()),
                     ("reason", pa.string()),
                     ("value", pa.string()),
                 ]
