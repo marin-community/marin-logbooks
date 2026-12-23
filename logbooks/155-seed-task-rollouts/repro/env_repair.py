@@ -1173,7 +1173,8 @@ def run_dockerfile_prefix(
                     destination_path.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(local, destination_path)
         elif head == "RUN":
-            chroot_exec(rootfs, expand(rest, environment), environment)
+            # The shell expands its own variables; only ARG/ENV values are added to its environment.
+            chroot_exec(rootfs, rest, environment)
         elif head in {"FROM", "USER", "ENTRYPOINT", "CMD", "LABEL", "EXPOSE", "VOLUME", "STOPSIGNAL", "HEALTHCHECK"}:
             continue
         else:
