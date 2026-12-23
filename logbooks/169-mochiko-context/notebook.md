@@ -465,3 +465,23 @@ From the 4K handoff, the component model predicted .00365 and .01918 for these f
 The 16× d2048 run measured .02152 natural gain at 128 updates. Exchanged prefixes give B .02637 and D .00485. B−D calibrated at 32 updates forecast .02144. The inverse-root fit through 8, 32 and 128 now predicts **.02206 natural and .37230 MRCR** at 256. Keep the prior 32-step forecasts for evaluation as well. For d768 the same three-point fit predicts **.02187/.53295** for the Harrier 4× standard recipe and **.02357/.53484** for 16× with growing queries. These numbers precede evaluating the three endpoints.
 
 On d2048 1× at 256 vs Qwen 2B, the gap in natural gain is .01243 [.00989, .01527] BPB. Labeling aligned segments by 16-byte suffix at the last byte, .00253 [.00134, .00392] comes from matches confined to distant history and .00044 [.00014, .00075] from recent matches. The remaining .00946 [.00757, .01157] accounts for 76% of the gap. This grouping can miss phrase openings. Repeat the published `attribution` procedure with `--match span --ngrams 4 8 16 32 64` to also count anchors anywhere inside a repeated phrase. Both classifiers describe observed text after scoring. Neither is a predictor available at generation time.
+
+### 2026-12-23 08:14 UTC - Second d2048 endpoint and first comparison with Harrier defaults
+
+At 16×, d2048 at 256 updates gave **.02240 natural gain**. Short and full BPB were .44318 and .42077, B .02640, D .00400, MRCR gain .36783. The [two forecasts calibrated at 32](https://github.com/marin-community/marin-logbooks/commit/6f079590330b0811a9298f876c6d5d1097279c61) were .02273 and .02251. The [inverse root through 128](https://github.com/marin-community/marin-logbooks/commit/06e95b85c6be4f893565c251124bd823148ac913) predicted .02206. Carrying d1024 gave .02404 and uncalibrated B−D gave .03090. Over both 1× and 16× runs and both prospective horizons (128, 256), the mean absolute errors for the calibrated width model and calibrated B−D were approximately .00053 and .00038 respectively. Shared parent and panel, two recipes, one shuffle seed. These are empirical errors on a small set of related forecasts.
+
+The 1×→16× gain change is +.00069 [.00017, .00123]. Short BPB rose .00025 [−.00027, .00077], full fell .00044 [−.00098, .00009]. D2048 trails Qwen 2B by .01174 [.00925, .01455] gain and leads by .05778 full BPB. The real MRCR gap is .06835 on gain, with a .06919 advantage on short loss and only a .00084 advantage on full loss. Evaluating a different target at each history would obscure this distinction.
+
+| Panel at fixed budget | Harrier 4× gain | 16× growing gain | Difference [95%] | Change in short BPB | Change in full BPB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| d768 16K, 256 | .02216 | .02366 | +.00149 [.00063, .00238] | +.00027 | −.00122 |
+| d768 65K, 128 | .02707 | .03090 | +.00383 [.00202, .00577] | +.00104 | −.00280 |
+| d1024 65K, 128 | .02959 | .03049 | +.00090 [−.00060, .00228] | +.00039 | −.00051 |
+
+The d768 65K short regression has a paired interval [.00002, .00205]. Check it after a longer budget. The 16K d768 MRCR gains were .51563 and .53125. At 65K the d768 4× (books, code, MRCR) endpoints were .01609, .03805, .60136, and d1024 4× gave .01972, .03946, .54234. The 65K summary averages books and code only.
+
+**Attributing the gap.** [Including phrase openings](https://github.com/marin-community/marin-logbooks/commit/06e95b85c6be4f893565c251124bd823148ac913) changes the estimate. At 16 bytes, distant-only phrases contribute .00360, recent .00201 and other .00682 to the .01243 difference between d2048 1× and Qwen 2B. Corresponding first-byte values are .00339, .00207 and .00697. A copying intervention could in principle help a minority of the gap directly.
+
+Test a normalized suffix cache on the 16K natural development panel. Run `suffix_cache --corpus panel16.jsonl.gz --scores JOB.jsonl` for `cg169-t16-d{512,1024}-16x16-u256-a`. Select order and interpolation weight to maximize mean gain change across the two widths with no 4K regression. Freeze before checking d2048 and Qwen. This is an inference-only diagnostic. Keep all comparisons of native models separate.
+
+The [launch table](launches.md) records the first 341 scripted attempts with source commits, checkpoint paths, input hashes and flags. The d1536 1× and 16× trials use train7 with `--accelerator GB200 --mesh 4 1` after the H100 stalls. All evaluations still use H100s.
