@@ -86,6 +86,7 @@ DECON_ROOT = "s3://marin-us-east-02a/marin/lcemix/decon/2026.12.23-r4"
 # The key table is counted over a bounded sample of each reference shard, so its counter files are
 # keyed to that sample and live apart from any earlier full-shard attempt.
 KEYS_ROOT = f"{DECON_ROOT}/keys-bounded"
+RECOVERED_KEYS_ROOT = f"{KEYS_ROOT}/recovered-locators"
 REFERENCE_TOKENS = 200_000
 CACHE_EXEMPLAR = {"input_ids": np.empty(0, dtype=np.int32)}
 # Resources of one cache shard's task: it holds a decode window of about one million tokens.
@@ -231,6 +232,9 @@ def save_keys(keys: DeconKeys, output: str) -> None:
 
 
 def load_keys(output: str) -> DeconKeys:
+    recovered = keys_path(RECOVERED_KEYS_ROOT)
+    if output == KEYS_ROOT and StoragePath(recovered).exists():
+        return DeconKeys.model_validate_json(StoragePath(recovered).read_text())
     return DeconKeys.model_validate_json(StoragePath(keys_path(output)).read_text())
 
 

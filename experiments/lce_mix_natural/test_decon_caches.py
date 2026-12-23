@@ -12,13 +12,13 @@ import cloudpickle
 import numpy as np
 import pyarrow as pa
 from levanter.store.cache import write_levanter_cache
-from marin.datakit.decon import DeconKeys
+from marin.datakit.decon import DeconKeys, locator_table
 from marin.datakit.decon_keys import LOCATOR_COLUMNS, WINDOW, text_stream
 from marin.datakit.decon_tables import read_table, write_table
 from zephyr.context import ZephyrContext
 from zephyr.runners import InlineRunner
 
-from experiments.lce_mix_natural import decon_caches
+from experiments.lce_mix_natural import decon_caches, key_locators
 from experiments.lce_mix_natural.inventory import consolidate_finished_shards
 
 
@@ -166,3 +166,36 @@ def test_copy_clean_shard(tmp_path: Path) -> None:
     result = decon_caches._deliver_shard((str(source), str(target), []))
     assert result["written"] == 1
     assert [value.tolist() for _, value in decon_caches.iter_documents(str(target))] == [tokens.tolist()]
+
+
+def test_locator_batches_match_original_eval_wide_templates(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(key_locators, "LOCATOR_BATCH_ROWS", 2)
+    items = tmp_path / "items"
+    items.mkdir()
+    questions = [
+        "Shared instruction: " + text + " common ending"
+        for text in ("apples are an autumn harvest item", "zebras run across the savanna", "oranges are citrus fruit")
+    ]
+    rows = [
+        {"id": f"item-{i}", "eval": "suite", "question": question, "choices": [], "passage": ""}
+        for i, question in enumerate(questions)
+    ]
+    items_path = items / "suite.parquet"
+    write_table(pa.Table.from_pylist(rows), str(items_path))
+    keys = pa.table(
+        {
+            "id": [row["id"] for row in rows],
+            "kind": ["question"] * len(rows),
+            "key1_hash": pa.array([1, 2, 3], type=pa.uint64()),
+            "key1_offset": [0] * len(rows),
+        }
+    )
+    keys_path = tmp_path / "keys.parquet"
+    write_table(keys, str(keys_path))
+    task = (str(items_path), str(keys_path), str(tmp_path / "parts"))
+    result = key_locators.file_locators(task)
+    merged = pa.concat_tables(
+        [key_locators.trim_questions(read_table(path), result["bounds"], WINDOW) for path in result["parts"]]
+    )
+    assert merged.to_pylist() == locator_table(keys, str(items), WINDOW).to_pylist()
+    assert key_locators.file_locators(task) == result

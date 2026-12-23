@@ -314,9 +314,17 @@ def locator_table(keys: pa.Table, items_dir: str, width: int) -> pa.Table:
         path: read_frame(path, ["id", "eval", "question", "choices", "passage"]) for path in parquet_files(items_dir)
     }
     frame = pd.concat(rows.values(), ignore_index=True)
+    return locator_table_for_items(keys, frame, width)
+
+
+def locator_table_for_items(
+    keys: pa.Table, frame: pd.DataFrame, width: int, question_of: dict[str, str] | None = None
+) -> pa.Table:
+    """Build locator rows for a batch of items and its keys, with optional precomputed question streams."""
     texts = {row.id: (row.question, list(row.choices), row.passage or "") for row in frame.itertuples(index=False)}
     evals = dict(zip(frame["id"], frame["eval"], strict=True))
-    question_of = located_questions({item: text[0] for item, text in texts.items()}, evals, width)
+    if question_of is None:
+        question_of = located_questions({item: text[0] for item, text in texts.items()}, evals, width)
     keyed = keys.select(["id", "kind", "key1_hash", "key1_offset"]).to_pandas()
     keyed = keyed[keyed["key1_hash"] != 0]
     columns: dict[str, list] = {name: [] for name in LOCATOR_COLUMNS}
