@@ -340,15 +340,45 @@ def load_scorer(args: argparse.Namespace):
     return scorer, config, devices
 
 
-def main():
+def parse_measure_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = scoring_parser(__doc__)
     add_global_kv(parser)
-    args = parse_args(parser=parser)
+    parser.add_argument(
+        "--recent-beta",
+        type=float,
+        default=0.0,
+        help="Mix 4096-key NoPE attention into each global branch above 16K (ctx65k) or 64K (ctx262k).",
+    )
+    args = parse_args(argv, parser=parser)
+    if args.recent_beta and (
+        not math.isfinite(args.recent_beta)
+        or args.stage not in ("ctx65k", "ctx262k")
+        or args.query_adapter
+        or args.global_kv
+        or args.tail_slope is not None
+        or args.depth_ramp
+        or args.uniform_ramp
+        or args.context_scales
+        or args.continuous_cache
+    ):
+        parser.error("--recent-beta requires a finite coefficient and ordinary native ctx65k or ctx262k scoring")
+    return args
+
+
+def main():
+    args = parse_measure_args()
     fs, key = filesystem_for(args.out)
     if fs.exists(key):
         raise FileExistsError(args.out)
     digest, examples = read_examples(args.corpus, args.per_source, args.sources)
     scorer, config, devices = load_scorer(args)
+    recent_metadata = {}
+    if args.recent_beta:
+        from .recent_attention import FLOORS, RecentBlend  # noqa: PLC0415 - JAX only.
+
+        blend = RecentBlend(args.recent_beta, FLOORS[args.stage])
+        scorer.model = blend.apply(scorer.model)
+        recent_metadata = blend.metadata()
     groups = grouped_trials(scorer.tokenizer, examples, args.conditions)
     floor = config.log_scaling_n_floor if config is not None else None
     if floor is not None:
@@ -382,6 +412,7 @@ def main():
                 row.update(scorer.tail_metadata)
             if args.global_kv is not None:
                 row.update(scorer.kv_metadata)
+            row.update(recent_metadata)
             output.write(json.dumps(row, allow_nan=False) + "\n")
     print("wrote", len(results), args.out, flush=True)
 
