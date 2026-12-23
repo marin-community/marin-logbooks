@@ -26,6 +26,9 @@ The --from-16k pilot always uses the original rates.
 Use --replay-fraction 0.02 to replace about 2% of eligible long-document tokens with
 64-token copies from the same document, separated by at least 4,608 positions.
 At 65K, --tail-factor 3 redistributes loss above 16K toward predictions past 48K.
+Alternatively, --prefix-factor 4 upweights a prediction if its four-token prefix last appeared
+over 16,384 tokens back in this document, for both matching and conflicting successors.
+Eligibility excludes the successor. The weight normalization still uses the entire training row.
 Add --audit-tail-rows 128 on a US-EAST-02A CPU worker to inspect the first two
 batches of this phase. This mode prints aggregate weights and exits before training.
 Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
@@ -89,7 +92,7 @@ from experiments.grug.moe_hero_ep.mochiko import (
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, WatchMode
 
-from .distant import with_distant_loss
+from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_loss
 from .intact import Archive, IntactRows, with_intact_rows
 from .long_pool import LongPoolDataConfig, long_pool_report, with_long_pool
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
@@ -290,6 +293,7 @@ def pilot(
     gram_product: GramProduct = GramProduct.SYRK,
     accelerator: Accelerator = Accelerator.H100,
     distant_factor: float = 1.0,
+    prefix_factor: float | None = None,
     replay_fraction: float = 0.0,
     tail_factor: float = 1.0,
     long_pool_min: int | None = None,
@@ -312,6 +316,19 @@ def pilot(
         raise ValueError("Disjoint source and replay blocks require a fraction between 0 and 0.5")
     if replay_fraction and distant_factor != 1:
         raise ValueError("--replay-fraction and --distant-factor are mutually exclusive")
+    if prefix_factor is not None:
+        if not math.isfinite(prefix_factor) or prefix_factor <= 1:
+            raise ValueError("--prefix-factor must be finite and greater than one")
+        if (
+            phase != "65k"
+            or distant_factor != 1
+            or replay_fraction
+            or tail_factor != 1
+            or long_pool_min is not None
+            or intact is not None
+            or history != History.DOCUMENT
+        ):
+            raise ValueError("--prefix-factor requires regular 65K document sampling without other loss or row edits")
     if not math.isfinite(tail_factor) or tail_factor <= 0:
         raise ValueError("Tail factor must be finite and positive")
     if tail_factor != 1 and (phase != "65k" or replay_fraction or distant_factor != 1):
@@ -399,6 +416,9 @@ def pilot(
     if distant_factor != 1:
         suffix += f"-distant{distant_factor:g}"
         variant = (*variant, "distant", distant_factor)
+    if prefix_factor is not None:
+        suffix += f"-prefix{prefix_factor:g}".replace(".", "p")
+        variant = (*variant, "prefix", float(prefix_factor), PREFIX, PREFIX_KEYS)
     if replay_fraction:
         suffix += f"-replay{replay_fraction:g}".replace(".", "p")
         variant = (*variant, "replay", float(replay_fraction), BLOCK_SIZE, MIN_GAP)
@@ -538,6 +558,8 @@ def pilot(
             data = with_replay(data, fraction=replay_fraction)
         elif tail_factor != 1:
             data = with_tail_loss(data, factor=tail_factor)
+        elif prefix_factor is not None:
+            data = with_distant_loss(data, factor=prefix_factor, match=DistantMatch.PREFIX)
         else:
             data = with_distant_loss(data, factor=distant_factor)
         return dataclasses.replace(
@@ -635,6 +657,11 @@ def pilot(
     help="Relative loss weight for token repeats with a matching four-token prefix only beyond 4096 tokens.",
 )
 @click.option(
+    "--prefix-factor",
+    type=click.FloatRange(min=1.0, min_open=True),
+    help="65K only. Upweight all successors of four-token prefixes last seen over 16,384 tokens ago.",
+)
+@click.option(
     "--replay-fraction",
     type=click.FloatRange(0, 0.5),
     default=0.0,
@@ -657,7 +684,7 @@ def pilot(
 @click.option(
     "--audit-tail-rows",
     type=click.IntRange(min=1),
-    help="Read N initial mixture rows on CPU, report tail weights and exit. Requires a non-unit --tail-factor.",
+    help="Audit N initial mixture rows on CPU with --tail-factor or --prefix-factor, then exit.",
 )
 @click.option("--history", type=click.Choice([h.value for h in History]), default=History.DOCUMENT.value)
 @click.option("--intact-plan", nargs=2, help="Private slot archive URI and SHA-256 for same-cell intact replacements.")
@@ -675,6 +702,7 @@ def main(
     accelerator: str,
     mesh: tuple[int, int] | None,
     distant_factor: float,
+    prefix_factor: float | None,
     replay_fraction: float,
     tail_factor: float,
     long_pool_min: int | None,
@@ -707,8 +735,10 @@ def main(
     handoff = None
     if from_16k is not None:
         handoff = Handoff16K(*from_16k, at_update=from_16k_at_update, continue_after=from_16k_continue_after)
-    if audit_tail_rows and (tail_factor == 1 or click.get_current_context().params["do_run"]):
-        raise click.UsageError("--audit-tail-rows requires a non-unit --tail-factor and excludes --run")
+    if audit_tail_rows and (
+        (tail_factor == 1 and prefix_factor is None) or click.get_current_context().params["do_run"]
+    ):
+        raise click.UsageError("--audit-tail-rows requires --tail-factor or --prefix-factor and excludes --run")
     if pool_report and (long_pool_min is None or click.get_current_context().params["do_run"]):
         raise click.UsageError("--pool-report requires --long-pool-min and excludes --run")
     handle = pilot(
@@ -720,6 +750,7 @@ def main(
         accelerator=Accelerator(accelerator),
         mesh=Layout(*mesh) if mesh else None,
         distant_factor=distant_factor,
+        prefix_factor=prefix_factor,
         replay_fraction=replay_fraction,
         tail_factor=tail_factor,
         long_pool_min=long_pool_min,
@@ -744,7 +775,8 @@ def main(
     if audit_tail_rows:
         configure_coreweave_s3()
         config = materialized_config(handle, PUBLISHED_PREFIX)
-        report = audit_mixture(config, rows=audit_tail_rows)
+        audit = audit_prefix_mixture if prefix_factor is not None else audit_mixture
+        report = audit(config, rows=audit_tail_rows)
         click.echo(json.dumps(dataclasses.asdict(report), allow_nan=False))
         click.get_current_context().exit()
     return handle

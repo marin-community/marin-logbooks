@@ -8,7 +8,10 @@ from pathlib import Path
 import jax
 import numpy as np
 import pytest
+from haliax import Axis
 from levanter.checkpoint import discover_checkpoint_candidates, save_checkpoint
+from levanter.data.dataset import ListAsyncDataset
+from levanter.data.text.datasets import CausalLmDataset, DirectDatasetComponent
 from levanter.data.text.formats import TextLmDatasetFormat, preprocessor_for_format
 from levanter.data.text.length_bucket import BucketLengthStats, DocumentLengthStats
 from levanter.grug.sharding import compact_grug_mesh_shape
@@ -22,6 +25,7 @@ from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LogScaling
 from experiments.grug.moe_hero_ep.train import build_train_dataset
 
 from . import train
+from .distant import audit_prefix_mixture
 from .long_pool import LongPoolDataConfig
 from .native import inference_attention, stage_model_and_checkpoint
 from .tail import LossMass, audit_mixture, mixture_rows
@@ -178,6 +182,71 @@ def test_65k_tail_audit_matches_training_loader_at_phase_start_and_keeps_resume_
     assert report.after == actual
     assert report.after.through_16k == report.before.through_16k
     assert report.after.over_48k > report.before.over_48k
+
+
+def test_prefix_pilot_audits_loader_weights_and_resumes_its_own_artifact(sample, tmp_path):
+    def build(*, phase="65k", after=(), **treatment):
+        step = train.pilot(
+            "d768",
+            phase=phase,
+            updates=384 if after else 128,
+            at_update=(8, 32, 64, 256) if after else (8, 32, 64),
+            continue_after=after,
+            mix=train.LongMix(4.0),
+            attention=train.Attention.GROWING,
+            version="2026.12.23",
+            wandb_mode="offline",
+            **treatment,
+        )
+        return materialized_config(step, str(tmp_path))
+
+    archived = build(distant_factor=4.0)
+    pilot = build(prefix_factor=4.0)
+    resumed = build(prefix_factor=4.0, after=(128,))
+    base = archived.trainer.trainer
+    trial = pilot.trainer.trainer
+    assert "cg169-d768-65k-x4-128-growing-distant4-c868aeed/" in base.checkpointer.base_path
+    assert trial.checkpointer.base_path != base.checkpointer.base_path
+    assert trial.load_checkpoint_path[-1] == base.load_checkpoint_path[-1]
+    assert resumed.trainer.trainer.load_checkpoint_path[-1] == f"{trial.checkpointer.base_path}/step-{pilot.stop_step}"
+    assert pilot.data == resumed.data
+    assert archived.optimizer == pilot.optimizer == resumed.optimizer
+
+    tokens = np.arange(65_536, dtype=np.int32) + 100
+    tokens[:5] = [1, 2, 3, 4, 5]
+    tokens[19_000:19_005] = [1, 2, 3, 4, 6]
+    tokens[20:25] = tokens[-5:] = [11, 12, 13, 14, 15]
+    rows = ListAsyncDataset([{"input_ids": tokens}] * 4)
+    dataset = CausalLmDataset(rows, Axis("position", len(tokens)), eos_id=99)
+    data = dataclasses.replace(
+        pilot.data,
+        tokenizer=sample,
+        components={"fixture": DirectDatasetComponent(datasets={"train": dataset})},
+        train_weights=[(0, {"fixture": 1.0})],
+        mixture_block_size=64,
+        shuffle=False,
+        target_budget=None,
+        experiment_budget=None,
+    )
+    config = dataclasses.replace(pilot, data=data)
+    report = audit_prefix_mixture(config, rows=3)
+    actual = [np.asarray(row.loss_weight) for row in mixture_rows(config, rows=3)]
+    assert report.rows == report.changed_rows == report.matched_successors == report.conflicting_successors == 3
+    assert report.selected == report.selected_weight_before == 6
+    assert report.selected_weight_after == sum(w[[19_003, -2]].sum(dtype=np.float64) for w in actual)
+    for weights in actual:
+        np.testing.assert_allclose(weights[[19_003, -2]], 4 * weights[0])
+
+    for conflict in (
+        {"phase": "16k"},
+        {"distant_factor": 4},
+        {"tail_factor": 3},
+        {"replay_fraction": 0.02},
+        {"history": train.History.ROW},
+        {"long_pool_min": 80_000},
+    ):
+        with pytest.raises(ValueError, match="--prefix-factor"):
+            build(prefix_factor=4, **conflict)
 
 
 @pytest.mark.parametrize("phase", ["16k", "65k"])
