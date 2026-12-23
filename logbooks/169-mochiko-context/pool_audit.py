@@ -125,6 +125,21 @@ def compare(control: Iterable[GrugLmExample], candidate: Iterable[GrugLmExample]
     )
 
 
+def panel_anchors(tokenizer, paths: list[str]) -> Anchors:
+    """Index target spans across the supplied panels without reading scores."""
+    anchors = Anchors()
+    for path in paths:
+        digest, examples = read_examples(path, limit=0, sources=None)
+        for ex in examples:
+            if ex.source == "lookup":
+                continue
+            # A short target includes a few tokens of its directly preceding prompt.
+            tokens = encode(tokenizer, ex.prompts["4k"][-512:] + ex.target)
+            target_len = len(encode(tokenizer, ex.target))
+            anchors.add(ex.source, digest + ex.uid, np.asarray(tokens[-max(target_len, ANCHOR) :]))
+    return anchors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", nargs="+", required=True)
@@ -153,16 +168,7 @@ def main():
         for t in [None, args.long_pool_min]
     ]
     tokenizer = pair[0].data.the_tokenizer
-    anchors = Anchors()
-    for path in args.corpus:
-        digest, examples = read_examples(path, limit=0, sources=None)
-        for ex in examples:
-            if ex.source == "lookup":
-                continue
-            # A short target includes a few tokens of its directly preceding prompt.
-            tokens = encode(tokenizer, ex.prompts["4k"][-512:] + ex.target)
-            target_len = len(encode(tokenizer, ex.target))
-            anchors.add(ex.source, digest + ex.uid, np.asarray(tokens[-max(target_len, ANCHOR) :]))
+    anchors = panel_anchors(tokenizer, args.corpus)
     schedule = pair[0].trainer.trainer.batch_schedule
     rows = args.updates * schedule.batch_size_at_step(pair[0].data.mixture_start_step or 0)
     report = compare(mixture_rows(pair[0], rows=rows), mixture_rows(pair[1], rows=rows), anchors)
