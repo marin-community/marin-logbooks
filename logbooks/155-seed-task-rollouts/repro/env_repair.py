@@ -693,12 +693,16 @@ def _probe_summary(value: dict[str, Any]) -> dict[str, Any]:
 
 
 IMAGE_REPO = "cr.hf.co/open-athena/seedtasks-envs"
+DRY_RUN = False
 DIGESTS = f"{PREFIX}/env_repair/digests.json"
 BUILD_ROOT = Path("/tmp/env_repair_build")
 OCI_MANIFEST_TYPE = "application/vnd.oci.image.manifest.v1+json"
 OCI_INDEX_TYPE = "application/vnd.oci.image.index.v1+json"
 OCI_LAYER_TYPE = "application/vnd.oci.image.layer.v1.tar+gzip"
 DEFAULT_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+# The inlining pass's per-file and per-task budget: a context that fits is inlined into the row.
+INLINE_FILE_BYTES = 64_000
+INLINE_TASK_BYTES = 2_000_000
 DISK_CAP_BYTES = 10 * 1024**3
 
 
@@ -877,6 +881,8 @@ def push_layer_image(
 ) -> str:
     """Add one layer on top of a base image's layers and push the result as a pinned digest."""
     digest, diff_id, size, _ = layer
+    if DRY_RUN:
+        return digest.replace("sha256:", "sha256:dry-")
     layout = BUILD_ROOT / "push" / tag
     if layout.exists():
         shutil.rmtree(layout)
@@ -1096,6 +1102,9 @@ def mutate_image(
         shutil.copyfile(local, target)
         target.chmod(mode)
     run_command(["umoci", "repack", "--image", f"{layout}:base", str(bundle)])
+    if DRY_RUN:
+        shutil.rmtree(work, ignore_errors=True)
+        return "sha256:dry-" + hashlib.sha256(tag.encode()).hexdigest()
     remote = push_layout(layout, "base", f"{IMAGE_REPO}:{tag}", authfile)
     shutil.rmtree(work)
     return remote
@@ -1364,10 +1373,49 @@ def plan_programgym(tasks: list[dict[str, Any]], variant_images: dict[str, str])
     return result
 
 
+def webuniverse_inline_map(archive_local: Path, root: str) -> str:
+    """The build context of one archive task as the pool's inline map: path to UTF-8 text or base64 bytes."""
+    import base64
+
+    payload: dict[str, str] = {}
+    with tarfile.open(archive_local, "r:*") as handle:
+        for member in handle.getmembers():
+            if not member.isfile() or not member.name.startswith(root):
+                continue
+            relative = member.name[len(root) :]
+            if is_context_excluded(member.name, root):
+                continue
+            data = handle.extractfile(member)
+            raw = data.read() if data else b""
+            try:
+                payload[relative] = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                payload[relative] = "base64:" + base64.b64encode(raw).decode("ascii")
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def webuniverse_members(archive_local: Path, root: str, rules: list[tuple[str, str]]) -> list[tuple[str, str, bytes, int]]:
+    """The files the recipe copies into the image, as (destination, context path, bytes, mode)."""
+    members: list[tuple[str, str, bytes, int]] = []
+    with tarfile.open(archive_local, "r:*") as handle:
+        for member in handle.getmembers():
+            if not member.isfile() or not member.name.startswith(root):
+                continue
+            if is_context_excluded(member.name, root):
+                continue
+            relative = member.name[len(root) :]
+            destination = context_destination(relative, rules)
+            if destination is None:
+                continue
+            data = handle.extractfile(member)
+            members.append(("/" + destination.lstrip("/"), relative, data.read() if data else b"", member.mode & 0o777 or 0o644))
+    return members
+
+
 def collect_webuniverse(
     rows: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], dict[str, list[str]], list[dict[str, str]]]:
-    """Resolve each archive's build directory and recipe without writing anything."""
+    """Resolve each archive's build directory and decide whether its context is inlined or imaged."""
     infos: list[dict[str, Any]] = []
     variants: dict[str, list[str]] = {}
     unfixable: list[dict[str, str]] = []
@@ -1390,6 +1438,16 @@ def collect_webuniverse(
                     }
                 )
                 continue
+            rules = result.get("copy_rules", [])
+            members = webuniverse_members(Path(result["archive_local"]), result["root"], rules)
+            total = sum(len(payload) for _, _, payload, _ in members)
+            largest = max((len(payload) for _, _, payload, _ in members), default=0)
+            if not members:
+                mode = "empty"
+            elif largest <= INLINE_FILE_BYTES and total <= INLINE_TASK_BYTES:
+                mode = "inline"
+            else:
+                mode = "image"
             instructions = docker_instructions(result.get("dockerfile", ""))
             non_copy = [
                 instruction
@@ -1401,9 +1459,11 @@ def collect_webuniverse(
             infos.append(
                 {
                     "pool_task_key": row["POOL_TASK_KEY"],
+                    "archive": result.get("archive", ""),
                     "archive_local": result["archive_local"],
                     "root": result["root"],
-                    "rules": result.get("copy_rules", []),
+                    "mode": mode,
+                    "members": members,
                     "variant": variant,
                     "workdir": row["WORKDIR"] or "/workspace",
                 }
@@ -1416,26 +1476,16 @@ def collect_webuniverse(
 def webuniverse_jobs(infos: list[dict[str, Any]], variant_images: dict[str, str]) -> list[ImageJob]:
     jobs: list[ImageJob] = []
     for info in infos:
-        files: list[tuple[str, SourceFile, int]] = []
-        with tarfile.open(info["archive_local"], "r:*") as handle:
-            for member in handle.getmembers():
-                if not member.isfile() or not member.name.startswith(info["root"]):
-                    continue
-                relative = member.name[len(info["root"]) :]
-                if is_context_excluded(member.name, info["root"]):
-                    continue
-                destination = context_destination(relative, info["rules"])
-                if destination is None:
-                    continue
-                payload = handle.extractfile(member)
-                data = payload.read() if payload else b""
-                files.append(
-                    (
-                        "/" + destination.lstrip("/"),
-                        SourceFile(kind="inline", path=relative, data=data),
-                        member.mode & 0o777 or 0o644,
-                    )
-                )
+        if info["mode"] != "image":
+            continue
+        files = [
+            (
+                destination,
+                SourceFile(kind="inline", path=context, data=payload),
+                mode,
+            )
+            for destination, context, payload, mode in info["members"]
+        ]
         jobs.append(
             ImageJob(
                 tag=tag_for("webuniverse", info["pool_task_key"]),
@@ -1760,6 +1810,21 @@ def apply(fs: Any, workdir: Path, revision: str, digests_path: str) -> dict[str,
         if source in (SOURCE_SQLITE, SOURCE_PG):
             root = parse_reference(environment_files).path.rstrip("/") + "/"
             digest = digests["shared"].get(source, {}).get(root)
+        elif source == SOURCE_WEBUNIVERSE and key not in unfixable:
+            mode = digests["sources"].get(source, {}).get("modes", {}).get(key)
+            if mode in {"empty", "inline"}:
+                reference = parse_reference(environment_files)
+                inline_files = ""
+                if mode == "inline":
+                    archive = http_fetch(
+                        reference.repo, reference.revision, reference.archive, workdir
+                    )
+                    inline_files = webuniverse_inline_map(archive, reference.path.rstrip("/") + "/")
+                environments.append(environment)
+                files.append(inline_files)
+                changed[source] += 1
+                continue
+            digest = digests["sources"].get(source, {}).get("images", {}).get(tag_for(tag_prefix, key))
         elif tag_prefix is not None and key not in unfixable:
             digest = digests["sources"].get(source, {}).get("images", {}).get(tag_for(tag_prefix, key))
         if digest is None:
@@ -1850,6 +1915,14 @@ def verify(fs: Any, workdir: Path) -> dict[str, Any]:
             continue
         if key in unfixable:
             raise ValueError(f"An unfixable row changed: {key}")
+        if new_environments[index] == old_environments[index]:
+            # A WebUniverse task whose context is empty or small keeps its own recipe and either
+            # clears the reference or carries an inline map of its build context.
+            if new_files[index]:
+                payload = json.loads(new_files[index])
+                if not isinstance(payload, dict) or not all(isinstance(value, str) for value in payload.values()):
+                    raise ValueError(f"A repaired row carries a non-object setup map: {key}")
+            continue
         document = json.loads(new_environments[index])
         image = str(document.get("image") or "")
         if document.get("type") != "image" or "@sha256:" not in image or not image.startswith(IMAGE_REPO):
@@ -1860,7 +1933,11 @@ def verify(fs: Any, workdir: Path) -> dict[str, Any]:
     inlined = report["env_repair"]["per_source"]
     if dict(fixed) != inlined:
         raise ValueError(f"The repaired pool changes {dict(fixed)} rows but the report counts {inlined}")
-    fixed_keys = {keys[index] for index, _ in enumerate(keys) if old_environments[index] != new_environments[index]}
+    fixed_keys = {
+        keys[index]
+        for index, _ in enumerate(keys)
+        if (old_environments[index], old_files[index]) != (new_environments[index], new_files[index])
+    }
     leftover = held - fixed_keys - unfixable
     if leftover:
         raise ValueError(f"{len(leftover)} held rows are neither repaired nor recorded unfixable")
@@ -2026,6 +2103,9 @@ def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, diges
         webuniverse.jobs = webuniverse_jobs(infos, variant_images)
         source_plans.append(webuniverse)
         results["unfixable"][SOURCE_WEBUNIVERSE] = unfixable
+        results["sources"].setdefault(SOURCE_WEBUNIVERSE, {"images": {}})["modes"] = {
+            info["pool_task_key"]: info["mode"] for info in infos
+        }
 
     execute_jobs(source_plans, authfile, concurrency, results)
     for source_plan in source_plans:
@@ -2078,8 +2158,11 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument("--digests", default=DIGESTS)
+    parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    log.info("env_repair %s revision=%s", args.mode, args.revision)
+    global DRY_RUN
+    DRY_RUN = args.dry_run
+    log.info("env_repair %s revision=%s dry_run=%s", args.mode, args.revision, DRY_RUN)
     os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "120")
     for name in ("httpx", "httpcore", "urllib3", "huggingface_hub", "filelock"):
         logging.getLogger(name).setLevel(logging.WARNING)
