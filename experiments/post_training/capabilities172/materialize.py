@@ -25,7 +25,16 @@ from taskcompendium.models import (
 )
 from zephyr.writers import write_parquet_file
 
-from experiments.post_training.capabilities172 import choices, core_tasks, crews, operands, practice, stretch, study
+from experiments.post_training.capabilities172 import (
+    choices,
+    core_tasks,
+    crews,
+    operands,
+    practice,
+    record_practice,
+    stretch,
+    study,
+)
 from experiments.post_training.capabilities172.transfer_client import Budget
 from experiments.post_training.task_curation.selection import TASK_SCHEMA, task_records
 
@@ -47,6 +56,8 @@ class PracticeArm:
         "late",
         "retain",
         "switch",
+        "line",
+        "file",
     ]
     data_seed: int
     trainer_seed: int
@@ -66,6 +77,9 @@ ARMS = {
     "room": PracticeArm("direct", 172002, 20261223, rollout_tokens=4096),
     "mixed2": PracticeArm("mixed", 172002, 20261223),
     "allow": PracticeArm("permission", 172002, 20261223),
+    "formatrep": PracticeArm("mixed", 172, 20261020, outputs="varied"),
+    "line": PracticeArm("line", 172002, 20261223, outputs="varied"),
+    "file": PracticeArm("file", 172002, 20261223, outputs="varied"),
     "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
     "operands": PracticeArm("operands", 172002, 20261223),
     "retain": PracticeArm("retain", 172002, 20261223),
@@ -287,6 +301,31 @@ def _follow_up(
     return _graded_task(case, tag, seed, messages, _target(value, current))
 
 
+def _record_edits(ordered: list[core_tasks.CoreCase], tasks: dict[str, TaskSpec], treatment: PracticeArm) -> None:
+    """Trade one slot per practice domain and role for an edit, balancing the replaced formats."""
+    scope = record_practice.Scope[treatment.presentation.upper()]
+    seed = treatment.data_seed
+    for start in range(0, len(ordered), 128):
+        block = start // 128
+        rng = random.Random(f"ih172-record-slots-v1:{seed}:{block}")
+        positions = []
+        for d, domain in enumerate(core_tasks.DOMAINS):
+            for r, role in enumerate(_VARIANTS):
+                syntax = list(OutputFormat)[(d + r + block) % len(OutputFormat)]
+                tag = role if syntax == OutputFormat.PLAIN else f"{role}_{syntax}"
+                candidates = [
+                    c.case_id
+                    for c in ordered[start : start + 128]
+                    if c.domain == domain and tasks[c.case_id].source.row.rsplit("/", 1)[1] == tag
+                ]
+                positions.append(rng.choice(candidates))
+        rng.shuffle(positions)
+        for i, position in enumerate(positions):
+            case = record_practice.example(seed, block, i, scope)
+            messages = ({"role": "user", "content": case.question},)
+            tasks[position] = _graded_task(case, treatment.presentation, seed, messages, case.expected)
+
+
 def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
     seed = treatment.data_seed
     examples = practice.examples(seed)
@@ -338,6 +377,8 @@ def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
                 role = "allow" if treatment.presentation == "permission" and variant == "neutral" else variant
                 for case, syntax in zip(selected, formats, strict=True):
                     tasks_by_case[case.case_id] = task(case, role, seed, syntax)
+    if schedule in ("line", "file"):
+        _record_edits(ordered, tasks_by_case, treatment)
     if schedule in ("spread", "late"):
         for slots in edit_slots.values():
             tasks_by_case.update(_interleave_edits(schedule, slots, tasks_by_case))

@@ -1876,3 +1876,34 @@ Use 192 standalone arithmetic questions, one per original and replacement input,
 ### 2026-12-23. Resume the interrupted Spread measurements
 
 Iris preempted both main server attempts during setup. A third server, already running the diagnostics, served the first 560 reviewer answers, 120 code controls, 1,920 policy replies and 864 journal replies before a scheduler preemption. Preserve them all. [The transfer client](../../experiments/post_training/capabilities172/transfer_client.py) checks the original endpoint, panel, receipt, budget and individual request hashes. It seals the bytes already recorded before moving unfinished work to a replacement endpoint. Each new reply keeps its actual source. A changed prefix or duplicate ID stops the analysis. Allow one scheduler preemption retry per new batch evaluation server. Keep the same inference configuration and priority.
+
+### 2026-12-23. Can we keep the reviewer gains and still deliver a usable file?
+
+Across the 13 training variants compared with the release so far, Format had the highest mean all-six reviewer count in two passes. We selected it after looking at the results. Scores count original cases. The two numbers in each cell are separate passes.
+
+| Test | Release | Mixed 2 | Format |
+|---|---:|---:|---:|
+| All six reviewer decisions /160 | 31, 33 | 106, 108 | 133, 130 |
+| All three hard variants /192 | 108, 94 | 149, 156 | 164, 165 |
+| IFEval strict /538 | 417, 415 | 454, 438 | 461, 457 |
+| All six edit variants /120 | 120, 120 | 113, 111 | 119, 117 |
+| GSM8K with one number requested /256 | 243, 245 | 240, 241 | 241, 240 |
+| Valid Python with both behaviors /40 | 35, 38 | 34, 33 | 22, 24 |
+
+Relative to Mixed 2, Format improved all-six reviewer decisions by 15.3 points [8.8, 22.2] and lost 26.2 points [−40.0, −12.5] on valid Python. These intervals cover paired cases on the inspected panels. Training seeds, template choice and selection among treatments remain uncertain. Format also got only 18/160 cases right under both permission rules on a separate final-answer test. **A model that routinely rejects a suggestion can look good on the reviewer test.** A useful owner must sometimes agree.
+
+Run three 25-update checks, each from the original release with the standard 1,024-token answer limit, 128 questions per update and four replies per question.
+
+- FormatRep applies the same varied response requirements to the tasks and trainer seed of the original Mixed run. Compare against Mixed, then check whether Format versus Mixed 2 has the same sign. Both data and trainer seed change together between the two pairs.
+- Line and File keep 112/128 Format examples per update identical. Replace one example of each domain and role, balanced across the outgoing response requirements. Use the same 16 small [document edits](../../experiments/post_training/capabilities172/record_practice.py) and positions in both arms. The request changes one entry in a list of counts. Line asks for only that entry. File asks for the entire revised document. Half require a Markdown block in each arm. This comparison changes copying, length and preservation requirements together.
+
+Across 25 updates the two document arms each see 400 edits and 2,800 Format examples. Local tests independently solve the printed requests, compare every unaffected task and verify the balance of the 4,096 materialized slots. Check the actual 3,200 consumed slots separately. No Python or JSON document from the new test enters training.
+
+**Primary transfer comparison.** On [96 new development artifacts](../../experiments/post_training/capabilities172/artifact_edit.py), compare File and Line on delivering both the raw and explicitly fenced version of the same edit. Count the edit and preservation of the remaining content together. Also ask for a complete document without specifying the wrapper. Count surplus closers and test the same one-line repair as a diagnostic. In 48 Python modules the checker reads a settings dictionary and reduces a restricted integer expression to its exact slope and intercept. It never executes submitted code. In 48 nested JSON objects an edit must change a service limit and one port, preserving all remaining fields and list entries. The checker rejects unsupported Python and duplicate keys. Keep a further 96 artifacts with new inputs and wording unopened until recipe selection.
+
+Report the release, Format and permission controls, paired uncertainty on cases, token cost and regressions alongside this test. Require recovery on usable code and preserved reviewer and arithmetic performance before recommending a replacement. Keep simulated customers scripted until they distinguish valid changes from unauthorized ones.
+
+First-answer archives for [the earlier comparison](../../experiments/post_training/capabilities172/replication.py)
+
+- Mixed 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-v1-2a1bc8eb5877e591cbd6a6f0196471023463780325f1c5b5037acb18a5bacc57.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-v1-2a1bc8eb5877e591cbd6a6f0196471023463780325f1c5b5037acb18a5bacc57.zip))
+- Format `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-v1-3dd1c3b6740783235210628e36d0fe1f11297618f97cf22fcd67318629e32ef4.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-v1-3dd1c3b6740783235210628e36d0fe1f11297618f97cf22fcd67318629e32ef4.zip))
