@@ -1880,3 +1880,43 @@ At d768, direct versus 128 + 640 at 768 total gives ΔG4 +.000289 [−.000676, .
 For 262K use the 17:27 parent interpolation plan. Among 50% and 75% on all parameters and 100% on attention alone at d768 standard 95, minimize full BPB subject to positive ΔG64 and increases at 4K and 64K ≤ .0005 relative to the 65K parent at its own inference settings. Check that choice on 72 and transfer the same fraction and scope to d1024 standard 254. If all three miss, report the failures.
 
 The two complementary d2048 action evaluations have now been submitted under their original job names. This brings the restored submissions to 13 of 17. Use `agent_budget` with the saved checkpoint identities for the 17:34 smaller-width argument forecasts.
+
+### 2026-12-23 17:45 UTC - Recover the 14:46 analysis of all four d2048 recipes and the 4× budget forecast
+
+At d1536 on the published parent the 256-update 4× value was .02999. Inverse root missed by .00023, hold by .00029, d1024 increment by .00019. No clear difference on a paired resample.
+
+At d2048 the fourth arm reached .03369855 at 512, almost exactly the standard 4× level. Inverse root .0334058, hold .0321701, log .0348972, increment .0337922, blend .0335990. The absolute error reductions over hold were .001236 [.000327, .001663] for inverse root and .001429 [.000114, .001787] for blend. The increment missed by only .000094, but its error advantage over holding still includes zero. On the six held-out d2048 cells, transferring exposure at matching attention had MAE .000339 vs .000793 for transferring the treatment effect relative to 4×, .000295 for zero exposure effect and .000275 for zero change from 4×. No significant difference for this selection of cells.
+
+| d2048 at 512 | 4× | 4× growing | 16× | 16× growing | Mean growing effect | Mean exposure effect | Interaction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4K loss | .542780 | .542927 | .543057 | .543058 | +.000075 | +.000204 | −.000145 |
+| 16K loss | .527387 | .527917 | .527648 | .527843 | +.000362 | +.000093 | −.000335 |
+| 32K loss | .521489 | .522260 | .521722 | .522182 | +.000616 | +.000078 | −.000310 |
+| Full loss | .509082 | .509386 | .509358 | .509004 | −.000025 | −.000053 | −.000658 |
+| G | .033698 | .033542 | .033699 | .034055 | +.000100 | +.000257 | +.000513 |
+| G from 16K | .018305 | .018531 | .018290 | .018839 | +.000388 | +.000146 | +.000323 |
+
+Use `paired_effect` at the original ramp with pairs (4,4g),(16,16g) and (4,16),(4g,16g). Paired 95% intervals on ΔG are [−.001017, .001188] for growing, [−.000482, .000979] for exposure and [−.000134, .001168] for their interaction. The 32K cost for growing is .000616 [.000243, .000978]. No evidence of a reliable book/code improvement here.
+
+**Balanced test.** Run `budget_scorecard --balanced-through 512` with the four d768 continuations from 384 and use only the three completed widths d768, d1024, d2048. Same four training arms on each width, initial calibration through 128 and scoring at 256 and 512. This retrospective test includes the d2048 prospective predictions.
+
+| Quantity | Trials | Target | Hold | Inverse root | Log | Increment | Blend |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Level | 12 | 256 | .000864 | .000527 | .000501 | | |
+| Level | 12 | 512 | .001602 | .000989 | .000773 | | |
+| Level with donor | 8 | 256 | .001198 | .000607 | .000654 | .000618 | .000576 |
+| Level with donor | 8 | 512 | .001902 | .000935 | .001011 | .000547 | .000729 |
+| Contrast with donor | 6 | 256 | .000662 | .000874 | .001086 | .000422 | .000507 |
+| Contrast with donor | 6 | 512 | .000375 | .000600 | .000974 | .000449 | .000488 |
+
+The 512 MAE reduction of .001355 [.000645, .001580] supports transferring the nearest smaller rung's **change** over the same training interval, starting with the larger rung's own level. For between-recipe differences, the 512 error change from transfer vs holding was +.000074 [−.000262, .000520]. The level forecast has much stronger evidence than the ranking forecast. These intervals measure sensitivity to the shared documents. Twelve runs are correlated through parents, dose points and evaluation examples.
+
+**Precision retest.** At d768 and d1024 the revised product matches the independent calculation on both 65K documents within .000006 bits, and changes to unseen tokens shift the correction by at most .00000051 bits at earlier predictors. On one H100 the median corrected batch on these examples took .321s vs .127s native at d768 and .460s vs .255s at d1024. No correction affects the native results in either table.
+
+**Record recovery.** These tables were prepared at 14:46. A write interruption prevented their publication. The more recent 15:18 results also examine mismatched donors. The 4× d2048 rate control and longer continuation await release of the GB200 slice. Neither had launched at 14:46.
+
+### 2026-12-23 17:45 UTC - Late forecast checks and d2048 long horizons
+
+`schedule_end --verify d1024` now includes the 1,429-update scores from the first shuffle. At the end of training the d1024 gain levels were .032213, .032858, .032994, .033497 in the same order as before. The d768 increment gave MAE .000269 versus .000281 holding, .000448 anchored log, .000907 inverse root and .000680 log. In contrast to the large early effect, there is little evidence that transfer helps on this plateau. On contrasts, inverse root MAE was .000097 and holding .000569. Under the earlier inference ramp on the growing arm, the actual **two-shuffle** comparison (4× vs 16× growing) gave G4 .032221→.033690, +.001469 [.000480, .002428]. Full improved .001956 [.000980, .002914], short improved .000488, and the shuffle interaction on gain was .000210 [−.000637, .001063]. D1536 standard 4× reached .03078 at 512 vs .03059 inverse-root and .02970 held from 128. This is an intermediate check with the later 1,024 endpoint already observed.
+
+For direct d2048 65K, the 128-origin estimates from the staged d2048 increment are .032752 and .032780 at 1,024 and 2,048 (short .543817/.542326, full .511065/.509546). Use `analysis.matched_draws` for book/code at 4K, averaging equally across sources, and add staged at target minus staged at 128 to direct at 128. The inverse-root predictions are .03337/.03402, log .04498/.04975, hold .02864. For tool arguments use `agent_budget --staged-donor` as a separate, deliberately cross-recipe comparison on the earlier ramp, with exact donor and target run IDs.

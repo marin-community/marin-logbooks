@@ -14,12 +14,19 @@ CHILD = "cg169-d1024-65k-x16-1024-growing-from128-22222222"
 DONOR = "cg169-d768-65k-x16-384-growing-from128-33333333"
 END = "cg169-d768-65k-x16-534-growing-from384-44444444"
 DIRECT = "cg169-d2048-65k-x16-4096-direct4k-growing-gb200-55555555"
+DIRECT_PILOT = "cg169-d2048-65k-x16-2048-direct4k-growing-gb200-b696bd7f"
+STAGED = "cg169-d2048-65k-x16-512-p2048-growing-gb200-629d81bb"
+STAGED_CHILD = "cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148"
+TRAINING = (16384, 0.2)
+EARLIER = (5632, 0.113)
 
 
-def _scores(root, run, t, gain, full, *, shifted=False):
+def _scores(root, run, t, gain, full, *, shifted=False, ramp=None):
     size = run.split("-")[1]
     start = {"d768": 14769, "d1024": 39512, "d2048": 220788}[size]
-    path = root / f"{run}-u{t}.jsonl"
+    if "-p2048-" in run:
+        start += 2048
+    path = root / f"{run}-u{t}-{ramp[0] if ramp else 0}.jsonl"
     with path.open("w") as stream:
         # Match the public dev cardinalities with synthetic calls and a shared repository effect.
         for uid in range(495):
@@ -42,6 +49,8 @@ def _scores(root, run, t, gain, full, *, shifted=False):
                 common_history=[int(shifted and uid == 0)] + [20000] * (len(sizes) - 1),
                 call_bytes=sizes,
             )
+            if ramp:
+                row.update(qk=1.48, log_scaling_n_floor=ramp[0], log_scaling_alpha=ramp[1], log_scaling_power=1.0)
             for condition, delta in (("4k", gain + noise), ("16k", gain / 2 + noise), ("65k", 0)):
                 bits = [n * (full + noise + delta) for n in sizes]
                 stream.write(json.dumps(dict(row, condition=condition, call_bits=bits)) + "\n")
@@ -86,3 +95,33 @@ def test_direct_trajectory_uses_secondary_cap_and_pairs_the_complete_call_histor
     shifted = _scores(tmp_path, DIRECT, 4096, 0.05, 0.39, shifted=True)
     with pytest.raises(ValueError, match="Mismatched calls"):
         fit(series, updates, 4096, verify=shifted, condition="16k", start=16384)
+
+
+def test_registered_staged_increment_is_distinct_from_smaller_width_transfer(tmp_path):
+    updates = [128, 256, 512]
+    series = [_scores(tmp_path, DIRECT_PILOT, t, 0.04, 0.40, ramp=TRAINING) for t in updates]
+    staged = (
+        _scores(tmp_path, STAGED, 512, 0.10, 0.30, ramp=EARLIER),
+        _scores(tmp_path, STAGED_CHILD, 1024, 0.11, 0.28, ramp=EARLIER),
+    )
+    with pytest.raises(ValueError, match="smaller donor"):
+        fit(series, updates, 1024, donor=staged)
+    blind = fit(series, updates, 1024, staged_donor=staged)
+    actual = _scores(tmp_path, DIRECT_PILOT, 1024, 0.052, 0.39, ramp=TRAINING)
+    rows = fit(series, updates, 1024, staged_donor=staged, verify=actual)
+    assert [r.forecast for r in blind] == [r.forecast for r in rows]
+    gain, full, _ = rows
+    assert gain.error is not None
+    assert gain.error["staged_increment"].value == pytest.approx(-0.002)
+    assert full.forecast_change["staged_increment"].value == pytest.approx(-0.02)
+
+    # Both runs also have scores with the opposite attention schedule.
+    wrong = [_scores(tmp_path, DIRECT_PILOT, t, 0.04, 0.40, ramp=EARLIER) for t in updates]
+    with pytest.raises(ValueError, match="training attention"):
+        fit(wrong, updates, 1024, staged_donor=staged)
+    wrong_donor = (
+        _scores(tmp_path, STAGED, 512, 0.10, 0.30, ramp=TRAINING),
+        _scores(tmp_path, STAGED_CHILD, 1024, 0.11, 0.28, ramp=TRAINING),
+    )
+    with pytest.raises(ValueError, match="earlier inference"):
+        fit(series, updates, 1024, staged_donor=wrong_donor)
