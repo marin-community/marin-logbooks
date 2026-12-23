@@ -71,12 +71,13 @@ def load_ledger() -> dict[str, dict]:
 
 
 def write_ledger(rows: dict[str, dict]) -> None:
-    table = pa.Table.from_pylist([rows[key] for key in sorted(rows)])
+    records = [{name: rows[key].get(name) for name in COLUMNS} for key in sorted(rows)]
+    table = pa.Table.from_pylist(records)
     pq.write_table(table, LEDGER)
     with LEDGER_CSV.open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(table.column_names))
+        writer = csv.DictWriter(stream, fieldnames=list(COLUMNS))
         writer.writeheader()
-        writer.writerows(rows[key] for key in sorted(rows))
+        writer.writerows(records)
 
 
 def summarise(rows: dict[str, dict], plan: dict) -> dict:

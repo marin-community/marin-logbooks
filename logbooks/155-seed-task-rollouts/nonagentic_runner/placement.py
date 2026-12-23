@@ -228,12 +228,16 @@ def main() -> None:
         raise ValueError(f"the manifest's teachers {sorted(by_teacher)} are not the fleet's {sorted(HOME_SHARES)}")
 
     config_names: dict[str, str] = {}
+    remote_code: dict[str, bool] = {}
     for teacher in sorted(by_teacher):
-        config = run_config(teacher_identity(teacher))
+        identity = teacher_identity(teacher)
+        config = run_config(identity)
         EvaluationRunConfig.model_validate(config)
         path = str(root / "configs" / f"{teacher}.json")
         StoragePath(path).write_text(json.dumps(config, indent=1) + "\n")
         config_names[teacher] = path
+        # A tokenizer that ships custom code needs it loaded; the run config refuses undeclared fields.
+        remote_code[teacher] = bool(identity.get("trust_remote_code", False))
 
     split = {teacher: split_regions(rows, teacher) for teacher, rows in by_teacher.items()}
     queues = assign_queues(split)
@@ -256,6 +260,7 @@ def main() -> None:
             "region": slot.region,
             "endpoint": slot.endpoint,
             "config": config_names[slot.teacher],
+            "trust_remote_code": remote_code[slot.teacher],
             "shards": [
                 {"shard_id": shard["shard_id"], "pass": shard["pass"], "n_tasks": shard["n_tasks"]}
                 for shard in queue
