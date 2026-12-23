@@ -294,3 +294,26 @@ Use `dose` with `--updates 8 32 64 --target 128 --sources book code lookup mrcr`
 On the 262K MRCR oracle panel, compare the d1536 65K parent, the parent with the frozen 0.20 log slope above 65,536 keys, and the published 262K extension. Prediction before scoring is directional. A positive slope should help the parent recover the isolated needle effect, as it did at 65K. Check the full loss and ceiling separately.
 
 The development panels match raw text, with nominal lengths measured in Marin tokens. A full continuation can take the Qwen tokenizer over the nominal cap. No score truncates the text. Use the held-out panels whose complete continuations fit both tokenizers as a stricter test for the Qwen comparisons. Preserve the matched-text development series for the already frozen forecasts.
+
+### 2026-12-23 07:00 UTC - Factor training and inference, then try two new kinds of control
+
+At equal budget on d512, match each log-scaled training run with its inference setting. Call this schedule G. It retains the parent QK multiplier and grows global attention with log length. S is the fixed phase-specific QK multiplier. At 16K use all three natural domains, at 65K the average of books and code. All rows below use 16× long-document weight. Train/eval labels give the two settings in order.
+
+| Window | Train/eval | Short BPB | Full BPB | Gain | MRCR gain | Greedy lookup |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 16K | S/S | 0.74755 | 0.71997 | 0.02758 | 0.60317 | 30/64 |
+| 16K | S/G | 0.76110 | 0.73493 | 0.02617 | 0.64525 | 2/64 |
+| 16K | G/S | 0.75746 | 0.73568 | 0.02178 | 0.55729 | 36/64 |
+| 16K | G/G | 0.74810 | 0.71860 | 0.02950 | 0.61453 | 32/64 |
+| 65K | S/S | 0.84995 | 0.81465 | 0.03530 | 0.66924 | 19/48 |
+| 65K | S/G | 0.85861 | 0.82284 | 0.03577 | 0.73534 | 2/48 |
+| 65K | G/S | 0.85821 | 0.83298 | 0.02523 | 0.60080 | 28/48 |
+| 65K | G/G | 0.84845 | 0.81015 | 0.03830 | 0.71223 | 26/48 |
+
+The 16K G/G prediction was 0.02947. The measured gain change vs S/S was 0.00192 [0.00095, 0.00285], including **0.00055 worse short loss**. At 65K the book/code predictions were 0.02751/0.04833 and the results 0.02753/0.04907. Relative to the original **1× S/S** at 65K, G/G 16× raises mean gain **28%** from 0.02990 to 0.03830, lowering short loss by 0.00135 and full loss by 0.00975. The gain changes are 0.00444 [0.00228, 0.00675] on books and 0.01235 [0.00817, 0.01659] on code. Compared to **no training with the G setting**, G/G 16× improves gain by 0.00342 on books and 0.00681 on code but loses 4/48 greedy lookups. Compare all three baselines. In particular, S/G gives an attractive MRCR gain with poor general text loss and greedy retrieval.
+
+At [d80ba2c](https://github.com/marin-community/marin-logbooks/commit/d80ba2c012e554eb105ee35795b50d959b9a1d3d), score the two checkpoints at their final step with each evaluation setting above. Jobs are `cg169-p{16,65}-d512-{16,65}x16{suffix}-u{256,128}-a` with no suffix for S/S, sg for S/G, gs for G/S and g for G/G. Training roots end in `256-growing-20bde503` and `128-growing-98f75f67` for 16K and 65K. The no-training control uses `cg169-l65-d512-16f16384a200-a`. Use `--distant-factor 4` or `16` at [d6f9d4d](https://github.com/marin-community/marin-logbooks/commit/d6f9d4d1ca1503e44b4d8c2c6886b7ce1879f3e2) for the separate 16K repetition runs `cg169-tr512-16-x16-dist{4,16}-a`.
+
+**Next 65K test.** Repeat 1× S/S and 16× G/G on d768, d1024 and d1536. Freeze the simplest effect transfer before scoring any of them. Predict 16× G/G minus 1× S/S at 128 updates as +0.00444 books, +0.01235 code and +0.08314 MRCR. Test against zero change and use the original 8/32/64 inverse-root endpoint rule for each trajectory. Also try predicting the absolute G/G endpoint by adding the d512 G/G change from its inference-only baseline (+0.00342/+0.00681/+0.00917). For d768 this predicts 0.01341/0.04692/0.63396, for d1024 0.00922/0.03869/0.54834 and for d1536 0.01517/0.03897/0.46301. Test against simply copying d512 G/G.
+
+**Mechanism.** [SWE-PreTrain's AgenticBPB](https://wenhaochai.com/exps/swe-pretrain.html) scores arguments of tool calls. Our development measurements use whole substantive assistant actions and compare two histories on the same bytes. They are inspired by that work and have different spans and populations. Exchange distant prefixes within each natural domain to separate the cost of irrelevant text from the benefit of supplying the correct prefix of the same length. For MRCR, most of the answer body is easy to continue after its distinctive first few tokens. Compare the requested answer with each of the competing responses at their first differing token. Take the binary cross-entropy in bits, then average within query before stratifying by needle count. This probes ordinal selection using teacher forcing.
