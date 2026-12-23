@@ -1754,3 +1754,20 @@ The [condition-aware forecast](https://github.com/marin-community/marin-logbooks
 At 384 direct steps d1024 reaches .029028 and .031139, exceeding the inverse root forecasts by .00006 and .00182. The donor forecasts miss by +.00007 and −.00176. Relative to 256 prior 16K steps plus 128 at 65K, direct 16× has ΔG .000359 [−.000741, .001460], Δ4K −.000804 and Δfull −.001163 [−.002598, .000261]. For standard 4× training ΔG is .000539, but both short and full worsen by .001324 and .000784. The d1024 128-step handoff at 128 more steps has predictions .02878 held, .02933 inverse root and .03016 log. Corresponding d768 forecasts for 256 more steps are .03047 / .03061 / .03118.
 
 Use `conditional_bias --sources book code --conditions 4k 16k 32k full --history-guard 0 --similarity-scale 16 --token-losses --entropy-coefficient .25` on the d768 joint checkpoint at 512 steps with the earlier inference setting. Run `entropy_gate --coefficient .25 --compact` with the saved scores and development corpus. If it clears the guard, d1024 at 512 follows without further tuning. D2048 uses .125 for both corrections.
+
+### 2026-12-23 17:07 UTC - D2048 MRCR at 2,048 and a rereading control
+
+On the [189 additional conversations](https://github.com/marin-community/marin-logbooks/issues/169#issuecomment-8000088428), `mrcr_effect` comparing r65-d2048-65x16gr-u2048-a with r65-q2b-repl gives the following teacher-forced results. The absolute perplexities depend on the tokenizer. Compare models on BPB and paired differences on the same answer bytes.
+
+| Model | PPL 4K | PPL full [95%] | PPL oracle | Full BPB | G4 | Recovery |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| D2048, 512 | 3.90363 | 1.04231 [1.03951, 1.04541] | 1.02960 | .012422 | .395842 | .970262 |
+| D2048, 1,024 | 3.90260 | 1.04063 [1.03783, 1.04370] | 1.02975 | .011939 | .396245 | .970658 |
+| D2048, 2,048 | 3.90200 | 1.03891 [1.03638, 1.04167] | 1.02943 | .011442 | .396696 | .971646 |
+| Qwen3.5-2B | 4.99515 | 1.05178 [1.04729, 1.05664] | 1.03205 | .015401 | .475301 | .964281 |
+
+The D2048 minus Qwen differences at 2,048 are −.003959 [−.005018, −.002929] in full loss, −.078605 [−.083583, −.073810] in gain and +.007365 [.004479, .010266] in recovery. The follow-on log change forecast missed by .00005 PPL and −.000048 G. The primary held forecast missed by +.001724 PPL and −.000451 G. The forecast of inverse root on the residual missed PPL by −.00148. Success of a secondary rule for a single budget does not establish a general MRCR law.
+
+**65K retrieval.** Before any targets, use the last 256 prompt tokens to BM25-rank 512-token blocks strictly before the frozen 4K context. Reread eight selected blocks in order with the same short history. Compare random and most recent blocks matched for token count. Put ⅛ prior on this third view, retaining 1:2 short to full prior odds within the remainder. Update via the same past-token rule. Use `retrieval_view --native-scores ... --sources book code` and `retrieval_ensemble` at d768 update 512, earlier inference. Require at least .0005 lower full BPB than the two uncorrected views alone and improvement over both alternative block selections to carry retrieval forward. Test the same third-view combination with the best fixed control if a control wins by .0005. This is a separate intervention from the corrected entropy gate.
+
+**Other forecasts.** D768 at 384 total updates, direct minus 128 + 256, gives ΔG −.000450, Δ4K −.000521 and Δfull −.000071. These become d1024 forecasts. With 128 prior steps, d768 at 256 steps reached .03150, exceeding inverse root by .00089. For the d768 262K stage from 4/8/16 updates, the held, inverse root and log forecasts of 32-update G64 are .00914/.00950/.01106 standard and .00626/.00657/.00684 growing. Also add the corresponding d512 16→32 increment as planned.
