@@ -72,7 +72,13 @@ CONCURRENCY = 16
 # Hy4's KV pool is the smallest in the fleet (0.11M tokens) and its mean completion is 5,048 tokens, so
 # at 16 in flight its generations overrun the serving gateway's 180 s forwarding budget and come back as
 # 504s. Four in flight keeps a request near 40-60 s on one engine.
-CONCURRENCY_BY_TEACHER = {"hy4-nvfp4-h100": 4}
+CONCURRENCY_BY_TEACHER = {
+    # Hy4 is KV-bound (0.88-0.91 at 4 in flight, 10 waiting per replica), so few requests at a time;
+    # it gets its capacity from 6 replicas. Kimi and Inkling sat with 0 waiting and KV under 0.25.
+    "hy4-nvfp4-h100": 6,
+    "kimi-k3.1-pro-reap50-h100": 48,
+    "inkling-2-small-h100": 48,
+}
 # Every teacher gets the same 32,768-token output cap. A stop on the length limit scores as a failure,
 # so a truncated reply is wasted work; teachers with a 131k window used to run at context//8 = 16,384.
 OUTPUT_CAP_CONTEXT = 131_072
