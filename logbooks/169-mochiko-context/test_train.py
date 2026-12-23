@@ -23,6 +23,7 @@ from experiments.grug.moe_hero_ep.train import build_train_dataset
 
 from . import train
 from .native import inference_attention, stage_model_and_checkpoint
+from .tail import LossMass, audit_mixture
 
 
 @pytest.fixture
@@ -117,6 +118,61 @@ def test_replay_pilot_keeps_sampling_and_continues_its_own_artifact(sample, tmp_
     assert control.optimizer == replay.optimizer == longer.optimizer
     with pytest.raises(ValueError, match="mutually exclusive"):
         build(0.02, distant_factor=4)
+
+
+def test_65k_tail_audit_matches_training_loader_at_phase_start_and_keeps_resume_paths(sample, tmp_path):
+    def build(factor, *, after=0):
+        step = train.pilot(
+            "d768",
+            phase="65k",
+            updates=384 if after else 128,
+            at_update=(8, 32, 64, 256) if after else (8, 32, 64),
+            continue_after=after,
+            mix=train.LongMix(4.0),
+            attention=train.Attention.GROWING,
+            tail_factor=factor,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    control, tail, longer = build(1), build(3), build(3, after=128)
+    trainer = tail.trainer.trainer
+    base = control.trainer.trainer
+    assert "cg169-d768-65k-x4-128-growing-d1f511ff/" in base.checkpointer.base_path
+    assert trainer.checkpointer.base_path != base.checkpointer.base_path
+    assert trainer.load_checkpoint_path[-1] == base.load_checkpoint_path[-1]
+    assert longer.trainer.trainer.load_checkpoint_path[-1] == f"{trainer.checkpointer.base_path}/step-14897"
+    assert tail.data == longer.data
+    assert control.model == tail.model and control.optimizer == tail.optimizer
+
+    # Limit the local cache to its two fixture cells. The actual batch size is 64 at 65K.
+    weights = {"c00q3": 0.5, "c01q3": 0.5}
+    data = dataclasses.replace(
+        tail.data,
+        tokenizer=sample,
+        components={cell: tail.data.components[cell] for cell in weights},
+        train_weights=[(0, weights)],
+        mixture_block_size=64,
+        target_budget=None,
+        experiment_budget=None,
+    )
+    report = audit_mixture(dataclasses.replace(tail, data=data), rows=65)
+    schedule = trainer.batch_schedule
+    mixture = build_train_dataset(
+        data,
+        max_seq_len=tail.model.max_seq_len,
+        batch_schedule=schedule,
+        key=jax.random.split(jax.random.PRNGKey(trainer.seed))[0],
+    )
+    offset = schedule.global_data_offset_by_step(14_769)
+    actual = LossMass()
+    for row in mixture.as_sync_dataset().get_batch(range(offset, offset + 65)):
+        actual.add(row)
+    assert report.rows == report.changed_rows == 65
+    assert report.after == actual
+    assert report.after.through_16k == report.before.through_16k
+    assert report.after.over_48k > report.before.over_48k
 
 
 @pytest.mark.parametrize("phase", ["16k", "65k"])

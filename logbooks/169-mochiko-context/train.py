@@ -23,12 +23,16 @@ Use --lr-multiplier to scale both learning rates for this phase. Repeat it on --
 The --from-16k pilot always uses the original rates.
 Use --replay-fraction 0.02 to replace about 2% of eligible long-document tokens with
 64-token copies from the same document, separated by at least 4,608 positions.
+At 65K, --tail-factor 3 redistributes loss above 16K toward predictions past 48K.
+Add --audit-tail-rows 128 on a US-EAST-02A CPU worker to inspect the first two
+batches of this phase. This mode prints aggregate weights and exits before training.
 Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
 Pass --attention growing to keep the parent's QK multiplier and scale global queries by visible
 document length. The plan prints the matching --qk and --log-scale options for measure.py.
 """
 
 import dataclasses
+import json
 import math
 from enum import StrEnum
 
@@ -38,10 +42,11 @@ from levanter.data.text.datasets import LengthSkewDatasetComponent, LmDataConfig
 from levanter.tracker.wandb import WandbConfig
 from marin.execution.build_context import resolve_version
 from marin.execution.fingerprint import canonical_json, fingerprint_hash
-from marin.execution.lazy import ArtifactStep, StepContext
+from marin.execution.lazy import ArtifactStep, StepContext, materialized_config
 from marin.experiment.cli import build_options
 from marin.experiment.namespacing import user_namespaced_name
 from marin.training.training import checkpoint_resume_paths, temporary_checkpoint_base_path
+from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import prefix_join
 
 from experiments.grug.moe.launch_datakit_moe_mix import _simulated_epoching_budgets
@@ -83,6 +88,7 @@ from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, G
 
 from .distant import with_distant_loss
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
+from .tail import PREFIX_KEYS, TAIL_KEYS, audit_mixture, with_tail_loss
 
 PUBLISHED_PREFIX = "s3://marin-us-east-02a/marin"
 # The d2048 recipe at f37fbcfec5 selects 20 evenly spaced shards per Harrier cell.
@@ -266,6 +272,7 @@ def pilot(
     accelerator: Accelerator = Accelerator.H100,
     distant_factor: float = 1.0,
     replay_fraction: float = 0.0,
+    tail_factor: float = 1.0,
     lr_multiplier: float = 1.0,
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
@@ -282,6 +289,10 @@ def pilot(
         raise ValueError("Disjoint source and replay blocks require a fraction between 0 and 0.5")
     if replay_fraction and distant_factor != 1:
         raise ValueError("--replay-fraction and --distant-factor are mutually exclusive")
+    if not math.isfinite(tail_factor) or tail_factor <= 0:
+        raise ValueError("Tail factor must be finite and positive")
+    if tail_factor != 1 and (phase != "65k" or replay_fraction or distant_factor != 1):
+        raise ValueError("--tail-factor requires 65k without --replay-fraction or --distant-factor")
     target_phase = PHASES[phase]
     layout = _extension_layout(size, target_phase, mesh)
     schedule = ladder_schedule(layout.rung)
@@ -348,6 +359,9 @@ def pilot(
     if replay_fraction:
         suffix += f"-replay{replay_fraction:g}".replace(".", "p")
         variant = (*variant, "replay", float(replay_fraction), BLOCK_SIZE, MIN_GAP)
+    if tail_factor != 1:
+        suffix += f"-tail{tail_factor:g}".replace(".", "p")
+        variant = (*variant, "tail", float(tail_factor), PREFIX_KEYS, TAIL_KEYS)
     if lr_multiplier != 1:
         suffix += f"-lr{lr_multiplier:g}".replace(".", "p")
         variant = (*variant, "lr", float(lr_multiplier))
@@ -433,6 +447,8 @@ def pilot(
         data = sampled_data(ctx, schedule=schedule, phase=target_phase, start=start, mix=mix)
         if replay_fraction:
             data = with_replay(data, fraction=replay_fraction)
+        elif tail_factor != 1:
+            data = with_tail_loss(data, factor=tail_factor)
         else:
             data = with_distant_loss(data, factor=distant_factor)
         return dataclasses.replace(
@@ -524,6 +540,18 @@ def pilot(
     show_default=True,
     help="Target fraction of eligible document tokens replaced by distant copies. Exclusive with --distant-factor.",
 )
+@click.option(
+    "--tail-factor",
+    type=click.FloatRange(min=0, min_open=True),
+    default=1.0,
+    show_default=True,
+    help="65K only. Relative loss weight above 48K vs 16K to 48K, preserving document totals.",
+)
+@click.option(
+    "--audit-tail-rows",
+    type=click.IntRange(min=1),
+    help="Read N initial mixture rows on CPU, report tail weights and exit. Requires a non-unit --tail-factor.",
+)
 @click.option("--code-weight", type=float, default=1.0, help="Relative weight of code and software clusters.")
 @click.option("--agent-weight", type=float, default=1.0, help="Relative weight of the agent transcript cluster.")
 @click.option("--wandb-mode", type=click.Choice(("online", "offline")), default="online", show_default=True)
@@ -536,6 +564,8 @@ def main(
     mesh: tuple[int, int] | None,
     distant_factor: float,
     replay_fraction: float,
+    tail_factor: float,
+    audit_tail_rows: int | None,
     lr_multiplier: float,
     updates: int,
     continue_after: int,
@@ -554,7 +584,9 @@ def main(
     handoff = None
     if from_16k is not None:
         handoff = Handoff16K(*from_16k, at_update=from_16k_at_update, continue_after=from_16k_continue_after)
-    return pilot(
+    if audit_tail_rows and (tail_factor == 1 or click.get_current_context().params["do_run"]):
+        raise click.UsageError("--audit-tail-rows requires a non-unit --tail-factor and excludes --run")
+    handle = pilot(
         size,
         phase=phase,
         attention=Attention(attention),
@@ -562,6 +594,7 @@ def main(
         mesh=Layout(*mesh) if mesh else None,
         distant_factor=distant_factor,
         replay_fraction=replay_fraction,
+        tail_factor=tail_factor,
         lr_multiplier=lr_multiplier,
         updates=updates,
         continue_after=continue_after,
@@ -571,6 +604,13 @@ def main(
         data_seed=data_seed,
         wandb_mode=wandb_mode,
     )
+    if audit_tail_rows:
+        configure_coreweave_s3()
+        config = materialized_config(handle, PUBLISHED_PREFIX)
+        report = audit_mixture(config, rows=audit_tail_rows)
+        click.echo(json.dumps(dataclasses.asdict(report), allow_nan=False))
+        click.get_current_context().exit()
+    return handle
 
 
 if __name__ == "__main__":

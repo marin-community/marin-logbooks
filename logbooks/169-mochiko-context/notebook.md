@@ -611,3 +611,26 @@ The [direct fit](horizon.py) to 8/32/128/256 predicts the following. The earlier
 The inverse-root forecast implies +.001149 from step 256 to 2048. Its [.01786, .02926] interval describes panel uncertainty in absolute level. Use *paired* errors when comparing forecasts, since panel noise is shared. Use `horizon --updates 8 32 128 256 --target 2048 --series 4 ...` with the four `cg169-p16-d2048-16x4-u*-a` scores.
 
 At d1536 1× step 128, G = .02002 (short .49875, full .47873, B .02605, D .00604). Width prediction .02021 and component prediction .01958. Predict step 256 at .02111, MRCR .38589 using the three-point inverse root. At d512 16×, predict step 256 G = .02876 with twice the LR and .02887 with distant replay. Test d1024 65K growing attention alone at 4× up to 1024 updates with checkpoints at 8/32/64/128/256/512.
+
+### 2026-12-23 09:06 UTC - Compare longer training and isolate two false leads
+
+d2048 at 512, 16K 4×, measured .022718 natural gain vs .022461 from the other mixtures, .022538 from the direct inverse-root fit and .02476 from the direct log fit. From 256, gain rose .000585 [.000136, .001075], short BPB changed −.000069 [−.000599, .000443], full −.000654 [−.001190, −.000133]. The cross-mixture inverse root beat the cross-mixture hold by .000413 [.000041, .000645] absolute error. This is an intermediate check. The MRCR result favors holding steady (.36799 actual, .36799 hold, .37237 inverse root). At 512 d2048 still trails Qwen 2B by .01143 [.00898, .01423] in natural gain. Its full BPB is lower by .05842 on average and lower in all three domains.
+
+At d512 16× 16K, doubling the learning rate raised gain .00040 but damaged both short (+.00516) and full (+.00476) BPB. With 2% same-document replay, short/full changes were +.00080/+.00052, gain +.00028 [−.00022, .00075]. Measured .02799 and .02787 vs .02876 and .02887 predicted. Replay *did* improve OpenAI MRCR gain .03960 [.03287, .04687] with full BPB −.03851. Yet random lookup gain fell .07497, and book and code losses worsened. Drop these two settings for natural text.
+
+At d768 65K 128, the matched 16× standard pilot gave .02766 (forecast .02700) and .61303 on MRCR (.61494 forecast). Relative to 4× standard, short/full changed +.00114/+.00055. At either temperature increasing long weight alone made full loss worse at the point estimate. Compared to their respective fixed controls, growing attention gained .00339 at 4× and .00324 at 16×. Test the full factorial at d1024 too.
+
+### 2026-12-23 09:07 UTC - Predict 65K treatment effects across widths
+
+Use [width_effect](https://github.com/marin-community/marin-logbooks/commit/ea2fc56d012b40feb02c9e87e45d5adae884dae8) as in its example, for d1536 and d2048. Freeze candidate minus reference at 128 updates. Average the signed donor effects times √(donor active parameters / target active parameters), using d512, d768 and d1024. Equal weight to books and code. This is a hypothesis chosen after seeing donor scores. For the primary contrast the two forward backtests have MAE .00090 vs .00239 for carrying the last width. At d1024, zero would have beaten this projection. Test against both baselines on the next widths, plus carrying the target's own step-64 contrast. These document bootstrap intervals condition on the formula and training runs.
+
+| Target | 16× growing vs 4× standard [95%] | Predicted short | Predicted full | 16× growing vs 1× | 4× vs 1× |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| d1536 | +.001020 [.000566, .001497] | +.000138 | −.000882 | +.001599 | +.000579 |
+| d2048 | +.000654 [.000363, .000960] | +.000089 | −.000566 | +.001025 | +.000371 |
+
+The d2048 shortened parent is a distinct transfer test. Compare matched rates within each contrast. Keep 4× growing as an attention-only control. For attribution exchange only history **earlier than 16K** within source, retaining target and position, and use 16K as the recent anchor. Check the genuine-history benefit, cost of distractors, and both losses. Compare with the rescaled, untrained 16K parent. Use common attention settings as a cross-check for differences in trained weights.
+
+At d768 try transferring loss weight within each long document to predictions near the end of 65K inputs. Hold 4× sampling and growing attention fixed. Keep weights through 16,384 visible keys unchanged, conserve each document's total, and give predictions above 49,152 keys three times the relative weight of those between the two thresholds. Check the first 128 rows before training. Advance on lower full loss, short cost under .0005 and no material damage to intermediate windows.
+
+Build the [exchanges](https://github.com/marin-community/marin-logbooks/commit/ea2fc56d012b40feb02c9e87e45d5adae884dae8) with `prefix_swap build --corpus panel65.jsonl.gz --sources book code --tokenizer TOKENIZER --recent 16k --out swap.jsonl.gz`. Use `--conditions swapped` and analyze with `--recent 16k`. Decompressed SHA-256 for Marin is `1ca4df033f3f2fa7bf8c3cc2c89bb9dec07130dd680b310eab0cca17a9db5501`, and Qwen `63dfaa2c6c8a5285d0f31cb268285ca2242c4b4ee187300767829299a7f40938`. Each uses 48 books and 31 packages. Swaps keep 16–115 additional tokens in Marin and 16–3954 in Qwen beyond the retained suffix to keep the original position, token boundaries and whole donated prefixes. These controls are tokenizer-specific.
