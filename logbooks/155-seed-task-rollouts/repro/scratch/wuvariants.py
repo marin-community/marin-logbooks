@@ -18,6 +18,7 @@ with fs.open(path, "rb") as handle:
 counts = collections.Counter()
 examples = {}
 script_example = None
+runs = collections.Counter()
 for source, environment, files_value in zip(
     table.column("SOURCE").to_pylist(), table.column("ENVIRONMENT").to_pylist(), table.column("ENVIRONMENT_FILES").to_pylist(), strict=True
 ):
@@ -37,9 +38,19 @@ for source, environment, files_value in zip(
         elif head == "RUN" and seen_copy:
             run_after_copy = True
     counts[(variant, bool(copied), run_after_copy)] += 1
+    seen = False
+    for item in instructions:
+        head = item.partition(" ")[0].upper()
+        if head in {"COPY", "ADD"}:
+            seen = True
+        elif head == "RUN" and seen:
+            runs[item[:220]] += 1
     examples.setdefault((variant, run_after_copy), dockerfile)
     if run_after_copy and script_example is None:
         script_example = files_value
+print("DISTINCT_RUNS")
+for command, count in runs.most_common(30):
+    print(count, "|", command)
 print("var|has_copy|run_after_copy -> rows")
 for key, count in counts.most_common():
     print(key, count)
