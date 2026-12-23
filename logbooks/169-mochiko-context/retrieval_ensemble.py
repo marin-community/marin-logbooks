@@ -22,11 +22,14 @@ from .history_ensemble import _losses, causal_bits
 from .retrieval_view import BLOCK, COUNT, EXPERTS, NATIVE, QUERY
 
 
-def three_way_bits(bits: np.ndarray) -> np.ndarray:
+def three_way_bits(bits: np.ndarray, *, mass: float = 1 / 8) -> np.ndarray:
     """Mix [4K, full, expert] log losses with a one-token delay on evidence."""
     if bits.ndim != 2 or bits.shape[0] != 3 or not bits.size or not np.isfinite(bits).all() or bits.min() < -1e-6:
         raise ValueError("Expected finite nonnegative losses from three views")
-    prior = np.log2([7 / 24, 14 / 24, 1 / 8])[:, None]
+    if not 0 < mass < 1:
+        raise ValueError("The third view needs a prior strictly between zero and one")
+    long = (1 - mass) / (1 + RULE.ratio)
+    prior = np.log2([long * RULE.ratio, long, mass])[:, None]
     # The leading zero excludes the token being predicted. Subtracting the
     # shared short loss stabilizes the filter without changing the odds.
     evidence = lfilter([0, RULE.rate], [1, -RULE.retention], bits - bits[:1], axis=1)
