@@ -1849,6 +1849,19 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                             {"train/cross_entropy_loss": metrics["train/cross_entropy_loss"]},
                             step=step,
                         )
+                    if "train/aux_loss" in metrics:
+                        auxiliary_metrics = {
+                            key: value
+                            for key, value in metrics.items()
+                            if key == "train/aux_loss" or key.startswith("train/aux/")
+                        }
+                        levanter.tracker.log(auxiliary_metrics, step=step)
+                        if jax.process_index() == 0:
+                            logger.info(
+                                "Auxiliary metrics at step %d %s",
+                                step,
+                                {key: float(value) for key, value in auxiliary_metrics.items()},
+                            )
                     levanter.tracker.log(
                         {key: metrics[key] for key in (GRAD_NORM_METRIC, GRAD_CLIPPED_METRIC) if key in metrics},
                         step=step,

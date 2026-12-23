@@ -2041,3 +2041,53 @@ At d768 after 256 updates at 16K then 256/512 at 65K, standard 4× reached G4 .0
 **Interventions at d768.** The 18:03 attention corrections matched the unmodified model exactly on all 316 control rows at zero steps and all 158 protected rows at every save. At 32/128/512 the changes in full BPB are −.000053/−.000133/+.000041 at .003 and −.000139/−.000097/+.000055 at .01. No change clears .0005. Stop.
 
 The 17:58 frozen balancing biases at 128 gave −.000713 full [−.001623, .000168] and −.000572/−.000420/−.000192/−.000952 at 4/8/16/32K. G4 changed by +.000141 [−.000608, .000919] and G16 by +.000521 [−.000279, .001295]. This meets the point-estimate screen. Test the same intervention at d1024 before drawing a conclusion. The sign of the G4 difference changed from 64 to 128. W&B was offline. The launch has no external live routing dashboard.
+
+### 2026-12-23 18:32 UTC - Compare forecasts at 1,024 and freeze the rolling forecasts
+
+Direct d2048 on 79 book/code documents measured G4 .034477, 4K .543723 and full .509246 at 1,024. With only the first 128 updates, .03337 by inverse root beats .02864 holding and .04498 log. The reductions in absolute error vs holding are between .00365 and .00556 for gain and .00369 and .00537 for full. Log is worse than holding on both. From 512:
+
+| Forecast | G4 | 4K | Full |
+| --- | ---: | ---: | ---: |
+| Hold | .032493 | .543396 | .510903 |
+| Staged increment | .033818 | .543808 | .509991 |
+| Local rate anchor | .033620 | .543207 | .509587 |
+| All-prefix inverse root | .033321 | .543892 | .510570 |
+
+Staged transfer reduces gain error by .001324 [.000291, .002336]. The reduction in full error is .000912 [−.000045, .001867]. From 384 the rate forecast was .033920, close to the step forecast .033922. Compare the fixed earlier forecasts first at 2,048 and 4,096. At the new origin of 1,024 the rate rule anchors at 256. These are the prospective G4 forecasts using all checkpoints from 8 through 1,024 for the all-prefix fit.
+
+| Target updates | Rate anchors | All-prefix inverse root | Rate forecast full |
+| ---: | ---: | ---: | ---: |
+| 1,466 | .035091 | .033919 | .508537 |
+| 1,536 | .035163 | .033963 | .508453 |
+| 1,594 | .035219 | .033997 | .508389 |
+| 1,850 | .035434 | .034127 | .508141 |
+| 2,048 | .035572 | .034210 | .507982 |
+| 2,176 | .035650 | .034258 | .507891 |
+| 2,304 | .035722 | .034302 | .507808 |
+| 2,362 | .035753 | .034321 | .507772 |
+| 2,560 | .035850 | .034379 | .507660 |
+| 3,072 | .036055 | .034504 | .507423 |
+| 3,386 | .036157 | .034566 | .507306 |
+| 3,584 | .036214 | .034601 | .507240 |
+| 4,096 | .036342 | .034679 | .507092 |
+
+At d1024 and 768 total steps, direct growing beats 128 + 640 by .000818 G4 [.000055, .001586] vs the d768 prediction .000289. Δfull −.000074 [−.001235, .001036] and Δ4K +.000744 miss the retention criterion. The extra gain comes largely from worse short prediction.
+
+On the 495 dev trajectories, d2048 direct at 1,024 achieved .054394 G4 and .126788 full. The changes from 512 are +.000514 [.000402, .000666] and −.000616 [−.000814, −.000505]. For gain, log is best of the 18:01 forecasts. Its absolute error reduction vs holding was .000412 [.000338, .000541]. The staged increment gave only .000049 [−.000046, .000202]. For full loss the staged change was best, reducing absolute error .000328 [.000234, .000463], while log increased error by .000368. Keep the component checks.
+
+**Tracking.** The [first paired-view pilot](https://github.com/marin-community/marin-logbooks/commit/90a3d19514bf85a39eb32d6c8b4e52eac8f19d7a) emits the component scalars from the compiled step. The trainer's tracker filter omits them. The constant-weight control adds host-side logging of these aggregate diagnostics. The loss function and update are unchanged. Validate the added metrics on the control before comparing auxiliary losses.
+
+### 2026-12-23 18:33 UTC - The smaller-width change is unreliable on tool arguments
+
+On public dev use `agent_budget` for d768→1024 and d1024→2048 at 128→256 and 256→512 with 4× standard and 16× growing plus earlier inference. For each target take the prior target score and either hold it or add the change of the adjacent smaller width over the same interval. Use the eight absolute errors with equal weights. For uncertainty, run `agent_report.paired_repositories` on all 18 files with the same draws, recomputing the eight errors on each draw before averaging. These are correlated checkpoints on a shared evaluation set.
+
+| Caps and cohort | Hold MAE | Increment MAE | 95% interval for extra MAE from transfer |
+| --- | ---: | ---: | ---: |
+| G4, all 16,386 calls in 66 repos | .000111 | .000220 | +.000067 to +.000172 |
+| 65K loss, all | .000572 | .000934 | +.000333 to +.000413 |
+| G4, 8,964 calls starting past 16K in 59 repos | .000140 | .000227 | +.000057 to +.000164 |
+| 65K loss, past 16K | .000523 | .000745 | +.000166 to +.000266 |
+
+At the four 512-update forecasts alone, the two local points permit fitting a slope. Log and inverse root give G4 MAE .000071 and .000088 vs .000128 held. Neither difference excludes zero. For full loss the 50/50 mix of inverse root and transfer does better (.000502 vs .000742, improvement .000130–.000312). Use holding as the primary comparator whenever transferring the book/code rule. The public dev horizon and short baseline differ from those of OpenHands actions.
+
+The [launch ledger](launches.md) now maps all 1,205 attempts through the first two paired-view scores to 62 clean revisions and 21 input panels, including failed attempts and CPU checks. Running states are at the time of observation. No one trial is an independent training replicate by virtue of having multiple scoring jobs.
