@@ -5,7 +5,7 @@
 
 import dataclasses
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 
 import jax
 import numpy as np
@@ -134,17 +134,15 @@ def audit_rows(rows: Iterable[GrugLmExample], *, factor: float) -> TailAudit:
     return TailAudit(count, changed, before, after)
 
 
-def audit_mixture(config: GrugRunConfig, *, rows: int) -> TailAudit:
-    """Read a phase's initial rows with Grug's data key and absolute batch offsets on CPU."""
+def mixture_rows(config: GrugRunConfig, *, rows: int) -> Iterator[GrugLmExample]:
+    """Read rows from the phase origin using Grug's training key and absolute mixture offsets."""
     data = config.data
-    if not isinstance(data, TailDataConfig):
-        raise ValueError("A tail audit requires a non-unit --tail-factor")
     trainer = config.trainer.trainer
     key = jax.random.split(jax.random.PRNGKey(trainer.seed))[0]
     if config.trainer.data_seed is not None:
         key = jax.random.PRNGKey(config.trainer.data_seed)
     mixture = build_train_dataset(
-        dataclasses.replace(data, tail_factor=1.0),
+        data,
         max_seq_len=config.model.max_seq_len,
         batch_schedule=trainer.batch_schedule,
         key=key,
@@ -152,9 +150,17 @@ def audit_mixture(config: GrugRunConfig, *, rows: int) -> TailAudit:
     start = mixture.first_readable_index()
     dataset = mixture.as_sync_dataset()
     batch_size = trainer.batch_schedule.batch_size_at_step(data.mixture_start_step or 0)
-    examples = (
+    return (
         row
         for index in range(start, start + rows, batch_size)
         for row in dataset.get_batch(range(index, min(index + batch_size, start + rows)))
     )
-    return audit_rows(examples, factor=data.tail_factor)
+
+
+def audit_mixture(config: GrugRunConfig, *, rows: int) -> TailAudit:
+    """Read a phase's initial rows with Grug's data key and absolute batch offsets on CPU."""
+    data = config.data
+    if not isinstance(data, TailDataConfig):
+        raise ValueError("A tail audit requires a non-unit --tail-factor")
+    original = dataclasses.replace(config, data=dataclasses.replace(data, tail_factor=1.0))
+    return audit_rows(mixture_rows(original, rows=rows), factor=data.tail_factor)
