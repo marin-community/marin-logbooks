@@ -119,18 +119,18 @@ source, so it is not a blanket strip.
    above with the provider's own error text; no pool image is hosted there today, so the routing costs
    nothing yet, and it is the rule any future source in that registry will follow.
 
-## Fleet after the rulings (19 streams, 856 sandboxes)
+## Fleet after the rulings (19 streams, 824 sandboxes)
 
 | account | sandboxes | streams |
 | --- | --- | --- |
-| DATA (3/4) | 368 | kimi-rno2a 64, glm 96, hy4 80, inkling-west 48, deepseek-rno2a 32, ergo-rno2a 24, muse-w1 24 |
-| RL (1/2) | 488 | kimi-w1..w4 64 each, ergo-w1..w3 24 each, muse-w2/w3 24 each, muse-02a 32, inkling-02a 48, deepseek-west 32 |
+| DATA (336 sandboxes, 67% of the 2,000 vCPU ceiling) | 336 | kimi-rno2a 56, glm 88, hy4 72, inkling-west 40, deepseek-rno2a 32, ergo-rno2a 24, muse-w1 24 |
+| RL (488 sandboxes, inside our half of 6,000 vCPU) | 488 | kimi-w1..w4 64 each, ergo-w1..w3 24 each, muse-w2/w3 24 each, muse-02a 32, inkling-02a 48, deepseek-west 32 |
 
 Kimi carries the most sandboxes because it frees one fastest (≈200 s per task against ≈800 s for DeepSeek
 and ≈1,000 s for Muse), so the fleet maximizes finished tasks per sandbox-hour while every teacher still
 drains in pass order. Sizing came from the first two hours' measured wall clock, not from the plan's
 non-agentic numbers: at the pre-scale 248 sandboxes the fleet finished ≈1,750 attempts/hour, about 20 days
-per pass; 856 at the same mix is ≈8,700/hour, ≈4 days per pass.
+per pass; 824 at the same mix is ≈8,300/hour, ≈4 days per pass.
 
 **The DATA account's hard CPU ceiling, measured.** The warden's reading at 04:34 UTC: DATA at exactly
 2,000 vCPU used with 0 available (its tier limit, not the 3/4 the plan works to) and 500 sandboxes; RL at
