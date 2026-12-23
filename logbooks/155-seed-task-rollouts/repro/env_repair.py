@@ -736,6 +736,7 @@ class OciImage:
     def __init__(self, root: Path, reference: str, authfile: Path) -> None:
         self.reference = reference
         self.directory = root / slug(reference)
+        self.directory.parent.mkdir(parents=True, exist_ok=True)
         if not (self.directory / "oci-layout").is_file():
             run_command(
                 [
