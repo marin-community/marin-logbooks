@@ -53,6 +53,7 @@ from marin.datakit.decon import (
 )
 from marin.datakit.decon_keys import MAX_DOC_CHARS, Candidate, long_record_pairs, record_pairs
 from marin.datakit.decon_tables import read_table, write_table
+from marin.execution.artifact import ARTIFACT_LOAD_CONTEXT_KEY
 from rigging.filesystem.factory import url_to_fs
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
@@ -234,8 +235,10 @@ def save_keys(keys: DeconKeys, output: str) -> None:
 def load_keys(output: str) -> DeconKeys:
     recovered = keys_path(RECOVERED_KEYS_ROOT)
     if output == KEYS_ROOT and StoragePath(recovered).exists():
-        return DeconKeys.model_validate_json(StoragePath(recovered).read_text())
-    return DeconKeys.model_validate_json(StoragePath(keys_path(output)).read_text())
+        output = RECOVERED_KEYS_ROOT
+    return DeconKeys.model_validate_json(
+        StoragePath(keys_path(output)).read_text(), context={ARTIFACT_LOAD_CONTEXT_KEY: True}
+    )
 
 
 def build_component_keys(components: Sequence[str], output: str, *, max_workers: int) -> DeconKeys:
@@ -630,6 +633,10 @@ def write_report(report: dict, directory: str) -> None:
     StoragePath(prefix_join(directory, "report.json")).write_text(json.dumps(report, indent=1))
 
 
+def _completed_delivery(target: str) -> dict:
+    return json.loads(StoragePath(prefix_join(target, "decon-done.json")).read_text())
+
+
 def finalize_component(component: str) -> dict:
     """Consolidate each r4 cache's ledger and merge the component's slice reports."""
     merged: dict[str, Any] = {"component": component, "caches": {}}
@@ -673,13 +680,15 @@ def finalize_component(component: str) -> dict:
         source_shards = cache_shards(entry["cache"], allow_empty=True)
         if entry["shards"] != len(source_shards):
             raise ValueError(f"incomplete or duplicate scan reports for {entry['cache']}")
-        shards = []
-        for source in source_shards:
-            dest = _target_of(target, source)
-            done = json.loads(StoragePath(prefix_join(dest, "decon-done.json")).read_text())
-            if done["written"]:
-                shards.append(dest)
-        consolidate_finished_shards(shards, target)
+        targets = [_target_of(target, source) for source in source_shards]
+        with ThreadPoolExecutor(max_workers=24) as pool:
+            deliveries = list(pool.map(_completed_delivery, targets))
+        if sum(row["dropped"] for row in deliveries) != entry["documents"]:
+            raise ValueError(f"drop counts disagree with mark reports for {entry['cache']}")
+        shards = [dest for dest, done in zip(targets, deliveries, strict=True) if done["written"]]
+        ledger = consolidate_finished_shards(shards, target)
+        if ledger.total_num_rows + entry["documents"] != entry["scan"]["decon/records"]:
+            raise ValueError(f"scan and retained row counts disagree for {entry['cache']}")
         entry["r4_shards"] = len(shards)
     expected = {cache_key(path) for path in component_caches((component,))}
     missing = expected - set(merged["caches"])
@@ -688,6 +697,12 @@ def finalize_component(component: str) -> dict:
         raise ValueError(f"missing completed decontamination reports for {sorted(missing)}")
     payload = {
         "component": component,
+        "totals": {
+            "caches": len(merged["caches"]),
+            "scanned_documents": sum(entry["scan"]["decon/records"] for entry in merged["caches"].values()),
+            "contaminated_documents": sum(entry["documents"] for entry in merged["caches"].values()),
+            "shards_with_hits": sum(entry["shards_with_hits"] for entry in merged["caches"].values()),
+        },
         "caches": {
             name: (
                 {"cache": entry["cache"], "missing": True}
@@ -761,7 +776,8 @@ def main() -> None:
 
     if args.mode == "finalize":
         for component in components:
-            print(json.dumps(finalize_component(component), indent=1))
+            result = finalize_component(component)
+            print(json.dumps({"component": component, **result["totals"]}, indent=1))
         return
 
     if args.mode == "check":
