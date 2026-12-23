@@ -92,19 +92,27 @@ class Root:
 
 
 FLEET: tuple[Root, ...] = (
-    *(
-        Root(
-            name=f"teacher-{teacher}",
-            model_config=config,
-            cluster="cw-rno2a",
-            description=f"teacher-fleet: {teacher} home replica on rno2a (guarded)",
-        )
-        for teacher, config in (
-            ("deepseek", "deepseek-ai/DeepSeek-V4.1-Flash-1214.yaml"),
-            ("ergo", "Amazon-FMR/Ergo.yaml"),
-            ("mistral", "mistralai/NemoChonk-Flash-422B-A24B-Preview.yaml"),
-            ("kimi", "penfever/Kimi-K3.1-Pro-REAP50.yaml"),
-        )
+    Root(
+        name="teacher-deepseek",
+        model_config="deepseek-ai/DeepSeek-V4.1-Flash-1214.yaml",
+        cluster="cw-rno2a",
+        instances=2,
+        max_in_flight=16,
+        description="teacher-fleet: DeepSeek home, 2 replicas on rno2a (guarded)",
+    ),
+    Root(
+        name="teacher-ergo",
+        model_config="Amazon-FMR/Ergo.yaml",
+        cluster="cw-rno2a",
+        description="teacher-fleet: ergo home replica on rno2a (guarded)",
+    ),
+    Root(
+        name="teacher-mistral",
+        model_config="mistralai/NemoChonk-Flash-422B-A24B-Preview.yaml",
+        cluster="cw-rno2a",
+        instances=2,
+        max_in_flight=16,
+        description="teacher-fleet: Mistral home, 2 replicas on rno2a (guarded)",
     ),
     *(
         Root(
@@ -122,21 +130,21 @@ FLEET: tuple[Root, ...] = (
         name="teacher-glm",
         model_config="cyankiwi/GLM-5.3-AWQ-INT4.yaml",
         cluster="cw-us-west-01a",
-        instances=6,
+        instances=10,
         max_in_flight=16,
         priority="batch",
         preemptible=True,
-        description="teacher-fleet: GLM-5.3 AWQ, 6 instances on west-01a (guarded)",
+        description="teacher-fleet: GLM-5.3 AWQ, 10 instances on west-01a (guarded)",
     ),
     Root(
         name="teacher-hy4",
         model_config="RedHatAI/Hy4-NVFP4.yaml",
         cluster="cw-us-west-01a",
-        instances=6,
+        instances=10,
         max_in_flight=16,
         priority="batch",
         preemptible=True,
-        description="teacher-fleet: Hy4 NVFP4, 6 instances on west-01a (guarded)",
+        description="teacher-fleet: Hy4 NVFP4, 10 instances on west-01a (guarded)",
     ),
     Root(
         name="teacher-inkling-west",
@@ -187,17 +195,6 @@ FLEET: tuple[Root, ...] = (
             description=f"teacher-fleet: Ergo off-home replica {index} on west-01a (guarded)",
         )
         for index in (1, 2, 3)
-    ),
-    *(
-        Root(
-            name=f"teacher-kimi-w{index}",
-            model_config="penfever/Kimi-K3.1-Pro-REAP50.yaml",
-            cluster="cw-us-west-01a",
-            priority="batch",
-            preemptible=True,
-            description=f"teacher-fleet: Kimi off-home replica {index} on west-01a (guarded)",
-        )
-        for index in (1, 2, 3, 4)
     ),
 )
 
