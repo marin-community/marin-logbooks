@@ -1,7 +1,7 @@
 # Can smaller Mochiko models predict how much distant context helps?
 
 - Task issue — [#169](https://github.com/marin-community/marin-logbooks/issues/169)
-- Status — Active. d2048 predicts 65K gain to .00034 BPB at 512 updates. Natural context gain still trails Qwen3.5-2B despite strong MRCR perplexity.
+- Status — Testing the 65K d2048 recipe beyond 512 updates. Long actions and AgenticBPB improve. Book and code gains remain uncertain.
 - Research branch — [codex/169-mochiko-context](https://github.com/marin-community/marin-logbooks/tree/codex/169-mochiko-context)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/42fcd5385eb7c3da782f2b1aa65ea38824362c59/logbooks/169-mochiko-context/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/8eca6dc55702a5459a77df03f3d0e2e8fe93b488/logbooks/169-mochiko-context/notebook.md)
 - Marin contributions — None yet
