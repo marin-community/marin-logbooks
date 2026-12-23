@@ -135,8 +135,8 @@ def score_calls(scorer, inputs: list[Session], cap: int, batch_tokens: int, devi
     return result
 
 
-def main():
-    args = parse_args()
+def read_sessions(args) -> list[Session]:
+    """Validate the panel and output path before loading model weights."""
     requested = args.conditions or list(CAPS)
     if (
         set(requested) - set(CAPS)
@@ -150,11 +150,14 @@ def main():
     fs, key = filesystem_for(args.out)
     if fs.exists(key):
         raise FileExistsError(args.out)
-    inputs = sessions(args.corpus, "qwen" if args.stage == "qwen" else "mochiko")
-    scorer, config, devices = load_scorer(args)
+    return sessions(args.corpus, "qwen" if args.stage == "qwen" else "mochiko")
+
+
+def score_sessions(args, inputs: list[Session], scorer, config, devices: int, provenance: dict) -> None:
+    """Evaluate the pinned argument panel under one scorer and checkpoint identity."""
     longest = max(inputs, key=lambda s: len(s.ids))
     rows = []
-    for condition in requested:
+    for condition in args.conditions or CAPS:
         cap = CAPS[condition]
         checks = check_causality(scorer, longest.ids, cap, devices)
         print("causal", condition, checks, flush=True)
@@ -170,13 +173,12 @@ def main():
                     repo=sample.repo,
                     size=args.size,
                     stage=args.stage,
-                    checkpoint=scorer.checkpoint,
+                    **provenance,
                     condition=condition,
                     qk=args.qk,
                     depth_ramp=args.depth_ramp,
                     uniform_ramp=args.uniform_ramp,
                     query_adapter=args.query_adapter,
-                    adapter_sha256=args.adapter_sha256,
                     log_scaling_n_floor=config.log_scaling_n_floor if config is not None else None,
                     log_scaling_alpha=config.log_scaling_alpha if config is not None else None,
                     log_scaling_power=config.log_scaling_power if config is not None else None,
@@ -189,10 +191,20 @@ def main():
                 )
             )
         print("finished", condition, "bits", math.fsum(b.sum() for b in results), flush=True)
+    fs, key = filesystem_for(args.out)
     with fs.open(key, "wt") as output:
         for row in rows:
             output.write(json.dumps(row, allow_nan=False) + "\n")
     print("wrote", len(rows), args.out, flush=True)
+
+
+def main():
+    args = parse_args()
+    inputs = read_sessions(args)
+    scorer, config, devices = load_scorer(args)
+    score_sessions(
+        args, inputs, scorer, config, devices, dict(checkpoint=scorer.checkpoint, adapter_sha256=args.adapter_sha256)
+    )
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ the fraction-zero run and --checkpoint gives the fraction-one run. The
 two runs must share a training step, stage and model width. Neither needs
 to descend from the other. Use --scope attention --fraction 1 to transplant
 the entire attention branch from the second run into the first.
+For AgenticBPB pass --tool-arguments and the pinned session parquet.
 
 Fraction 0 uses parent parameters, 1 uses pilot parameters. With --scope attention
 only the attention residual branch moves, including its input norms, gates and
@@ -49,7 +50,7 @@ from experiments.grug.moe_hero_ep.weights import (
     validate_checkpoint_metadata,
 )
 
-from . import measure
+from . import agent_score, measure
 from .horizon import PILOT
 from .native import NativeScorer, WeightLoader, stage_model_and_checkpoint
 from .train import D2048_65K_NAME, D2048_65K_STEP, D2048_65K_VERSION
@@ -190,9 +191,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Resolve 65K peers or the 65K parent of a 262K pilot."""
     parser = measure.scoring_parser(__doc__)
     parser.add_argument("--parent-checkpoint")
+    parser.add_argument("--tool-arguments", action="store_true")
     parser.add_argument("--fraction", required=True, type=float)
     parser.add_argument("--scope", type=Scope, choices=list(Scope), default=Scope.ALL)
     args = measure.parse_args(argv, parser=parser)
+    if args.tool_arguments and args.stage != "ctx65k":
+        parser.error("Use 65K peers for the tool-argument comparison")
     if args.stage not in ("ctx65k", "ctx262k") or args.size not in (*H100_LADDER_SIZES, "d2048") or not args.checkpoint:
         parser.error("Supply --stage ctx65k or ctx262k and a corresponding Mochiko pilot --checkpoint")
     if not 0 <= args.fraction <= 1 or args.context_scales or args.continuous_cache or args.query_adapter:
@@ -237,13 +241,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
-def score_variant(args: argparse.Namespace, *, load_weights: WeightLoader, provenance: dict) -> None:
-    """Score one in-memory weight intervention with its own identity on every native row."""
-    fs, key = filesystem_for(args.out)
-    if fs.exists(key):
-        raise FileExistsError(args.out)
-    dataset_hash, examples = measure.read_examples(args.corpus, args.per_source, args.sources)
-    scorer = NativeScorer(
+def _scorer(args: argparse.Namespace, load_weights: WeightLoader) -> NativeScorer:
+    return NativeScorer(
         args.size,
         args.stage,
         args.checkpoint,
@@ -254,6 +253,15 @@ def score_variant(args: argparse.Namespace, *, load_weights: WeightLoader, prove
         tail_slope=args.tail_slope,
         load_weights=load_weights,
     )
+
+
+def score_variant(args: argparse.Namespace, *, load_weights: WeightLoader, provenance: dict) -> None:
+    """Score one in-memory weight intervention with its own identity on every native row."""
+    fs, key = filesystem_for(args.out)
+    if fs.exists(key):
+        raise FileExistsError(args.out)
+    dataset_hash, examples = measure.read_examples(args.corpus, args.per_source, args.sources)
+    scorer = _scorer(args, load_weights)
     cfg = scorer.model.config
     groups = measure.grouped_trials(scorer.tokenizer, examples, args.conditions)
     if max(width for width, _ in groups) > cfg.max_seq_len:
@@ -288,6 +296,18 @@ def main():
     blend = Interpolation(
         Endpoint.open(args.parent_checkpoint), Endpoint.open(args.checkpoint), args.fraction, args.scope
     )
+    if args.tool_arguments:
+        inputs = agent_score.read_sessions(args)
+        scorer = _scorer(args, blend.load)
+        agent_score.score_sessions(
+            args,
+            inputs,
+            scorer,
+            scorer.model.config,
+            scorer.mesh.size,
+            dict(**blend.metadata(), **scorer.tail_metadata, adapter_sha256=None),
+        )
+        return
     score_variant(args, load_weights=blend.load, provenance=blend.metadata())
 
 
