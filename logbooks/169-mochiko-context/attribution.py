@@ -4,11 +4,16 @@
 """Attribute teacher-forced context gain to repeated byte strings on paired targets.
 
 Each common segment starts and ends on token boundaries in both vocabularies.
-Charge its bits to the n-gram ending at its last byte, then repeat with the first
-byte to quantify boundary sensitivity. Only matches wholly in the visible prompt
-or earlier target segments count. A recent match takes priority over a distant one.
-An early match has n to 2n-1 repeated bytes in that history. An extended match
-has at least 2n. The first n-1 bytes of a new copy may still count as other.
+Charge its bits to the last byte, then repeat with the first byte to quantify
+boundary sensitivity. Only occurrences wholly in the visible prompt or earlier
+target segments count. A recent match takes priority over a distant one.
+
+--match suffix (default) tests the n-gram ending at the anchor byte. The first
+n-1 bytes of a new copy may still count as other. --match span tests any n-gram
+entirely inside the target covering that anchor. It uses future target bytes
+only for post-hoc labels, leaving model inputs and losses unchanged. In both
+modes, extended means a 2n-byte match in the same history. Early means a match
+of n to 2n-1 bytes and can include any part of a short span in span mode.
 
 All contributions use every target byte in the denominator. Add recent,
 distant_only and other to obtain total. Add the two subcategories to recover
@@ -38,6 +43,7 @@ from .corpus import TOKENIZER_REVISION, Example, encode
 BYTE_VALUES = {symbol: byte for byte, symbol in bytes_to_unicode().items()}
 ANCHORS = ("last", "first")
 NGRAMS = (16, 64)
+MATCHES = ("suffix", "span")
 LEAVES = ("other", "recent_early", "recent_extended", "distant_only_early", "distant_only_extended")
 GROUPS = {
     "total": slice(None),
@@ -107,8 +113,30 @@ def _category(text: bytes, visible: int, end: int, recent: int, n: int) -> int:
     return (1 if local else 3) + int(extended)
 
 
+def _span_ends(text: bytes, target: int, recent: int, n: int) -> np.ndarray:
+    """Index the earliest full and recent match ends for every covered target byte."""
+    ends = np.full((2, len(text) - target), len(text) + 1)
+    for start in range(target, len(text) - n + 1):
+        word = text[start : start + n]
+        # Exclude the span itself. Each segment will apply its exact visibility cutoff.
+        first = text.find(word, 0, start + n - 1)
+        if first < 0:
+            continue
+        local = first if first >= recent else text.find(word, recent, start + n - 1)
+        covered = ends[:, start - target : start - target + n]
+        covered[0] = np.minimum(covered[0], first + n)
+        if local >= 0:
+            covered[1] = np.minimum(covered[1], local + n)
+    return ends
+
+
 def _document(
-    ex: Example, condition: str, ngrams: tuple[int, ...], tokenizers: tuple, losses: list[dict[Key, np.ndarray]]
+    ex: Example,
+    condition: str,
+    ngrams: tuple[int, ...],
+    match: str,
+    tokenizers: tuple,
+    losses: list[dict[Key, np.ndarray]],
 ) -> np.ndarray:
     prompt, short = ex.prompts["full"].encode(), ex.prompts[condition].encode()
     if not prompt.endswith(short) or len(short) >= len(prompt):
@@ -126,12 +154,20 @@ def _document(
                 raise ValueError(f"Tokenization differs from scores for {ex.source}/{ex.uid}")
             fields.append(np.add.reduceat(bits, first))
     result = np.empty((len(ngrams), len(ANCHORS), len(LEAVES), len(fields)))
-    visible = (len(prompt) + starts).tolist()
+    visible = len(prompt) + starts
     recent = len(prompt) - len(short)
     for i, n in enumerate(ngrams):
+        spans = None
+        if match == "span":
+            spans = (_span_ends(text, len(prompt), recent, n), _span_ends(text, len(prompt), recent, 2 * n))
         for j, positions in enumerate((stops, starts + 1)):
-            endpoints = (len(prompt) + positions).tolist()
-            labels = [_category(text, a, b, recent, n) for a, b in zip(visible, endpoints, strict=True)]
+            if spans is not None:
+                full, local = spans[0][:, positions - 1] <= visible
+                long_full, long_local = spans[1][:, positions - 1] <= visible
+                labels = np.where(local, 1 + long_local, np.where(full, 3 + long_full, 0))
+            else:
+                endpoints = (len(prompt) + positions).tolist()
+                labels = [_category(text, a, b, recent, n) for a, b in zip(visible.tolist(), endpoints, strict=True)]
             for k, values in enumerate(fields):
                 result[i, j, :, k] = np.bincount(labels, weights=values, minlength=len(LEAVES))
     return result
@@ -141,6 +177,7 @@ def _document(
 class Contribution:
     source: str
     condition: str
+    match: str
     ngram: int
     anchor: str
     category: str
@@ -162,10 +199,13 @@ def compare(
     sources: tuple[str, ...] = NATURAL,
     condition: str = "4k",
     ngrams: tuple[int, ...] = NGRAMS,
+    match: str = "suffix",
 ) -> list[Contribution]:
     """Compare the same target bytes using paired document resampling within each source."""
     if not ngrams or min(ngrams) <= 0 or len(tokenizers) != 2:
         raise ValueError("Use two byte-level tokenizers and positive n-gram lengths")
+    if match not in MATCHES:
+        raise ValueError(f"Unknown match rule {match}")
     paths = (reference, candidate)
     left, right = [_select(path, [condition], sources) for path in paths]
     _check_corpus(corpus, left, [condition], sources, 0)
@@ -180,7 +220,7 @@ def compare(
         rng = np.random.default_rng([SEED, NATURAL.index(source)])
         counts = np.ones((RESAMPLES + 1, n))
         counts[1:] = rng.multinomial(n, np.full(n, 1 / n), size=RESAMPLES)
-        data = np.stack([_document(ex, condition, ngrams, tokenizers, losses) for ex in docs])
+        data = np.stack([_document(ex, condition, ngrams, match, tokenizers, losses) for ex in docs])
         lengths = np.array([len(ex.target.encode()) for ex in docs])[:, None]
         draws = (counts @ data.reshape(n, -1)) / (counts @ lengths)
         samples[source] = draws.reshape(len(counts), *data.shape[1:])
@@ -195,11 +235,8 @@ def compare(
                     share, rs, rf, cs, cf = sample[:, i, j, group, :].sum(axis=1).T
                     reference_gain, candidate_gain = rs - rf, cs - cf
                     metrics = (share, reference_gain, candidate_gain, candidate_gain - reference_gain, cs - rs, cf - rf)
-                    rows.append(
-                        Contribution(
-                            source, condition, ngram, anchor, name, sizes[source], *(_estimate(x) for x in metrics)
-                        )
-                    )
+                    estimates = [_estimate(x) for x in metrics]
+                    rows.append(Contribution(source, condition, match, ngram, anchor, name, sizes[source], *estimates))
     return rows
 
 
@@ -211,6 +248,7 @@ def main():
     parser.add_argument("--condition", default="4k")
     parser.add_argument("--sources", nargs="+", choices=NATURAL, default=NATURAL)
     parser.add_argument("--ngrams", nargs="+", type=int, default=NGRAMS)
+    parser.add_argument("--match", choices=MATCHES, default="suffix")
     args = parser.parse_args()
     tokenizers = tokenizer_for(args.reference), tokenizer_for(args.candidate)
     for row in compare(
@@ -221,6 +259,7 @@ def main():
         sources=tuple(args.sources),
         condition=args.condition,
         ngrams=tuple(args.ngrams),
+        match=args.match,
     ):
         print(json.dumps(asdict(row), allow_nan=False))
 

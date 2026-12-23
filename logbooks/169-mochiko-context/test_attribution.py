@@ -77,6 +77,36 @@ def test_shared_boundaries_charge_each_bit_once_and_include_previous_target_segm
     assert rows[2, "first", "recent"].candidate_gain.value == pytest.approx(5 / 13)
     assert rows[2, "first", "distant_only"].candidate_gain.value == pytest.approx(10 / 13)
 
+    # The opening AB of the first ABCD is now classified with the rest of that
+    # distant phrase. The complete second ABCD was previously visible in target.
+    spans = compare(panel, ref, cand, (left, right), sources=("book",), ngrams=(2, 4), match="span")
+    indexed = {(r.ngram, r.anchor, r.category): r for r in spans}
+    for anchor in ("first", "last"):
+        assert indexed[4, anchor, "distant_only"].candidate_gain.value == pytest.approx((1 + 2) / 13)
+        assert indexed[4, anchor, "recent"].candidate_gain.value == pytest.approx((4 + 5) / 13)
+        assert indexed[2, anchor, "distant_only_extended"].candidate_gain.value == pytest.approx((1 + 2) / 13)
+        parts = [indexed[4, anchor, name] for name in ("recent", "distant_only", "other")]
+        assert sum(r.byte_share.value for r in parts) == pytest.approx(1)
+        assert sum(r.gap.value for r in parts) == pytest.approx(rows[4, anchor, "total"].gap.value)
+
+
+def test_span_matches_cannot_use_current_segment_or_cross_target_start(tmp_path):
+    # The first ABAB contains two copies of AB but both are in a single common
+    # segment. Only the second ABAB can use the first one as visible evidence.
+    # ZZA crosses the prompt boundary and cannot count as a target span.
+    docs = [Example("book", "repeat", {"4k": "ZZ", "full": "!ZZAZZ"}, "ABABABAB")]
+    left, right = _tokenizer([]), _tokenizer([("A", "B"), ("AB", "AB")])
+    panel = tmp_path / "panel.gz"
+    digest = write_panel(panel, docs)
+    ref = _scores(tmp_path / "ref", digest, docs, [[0] * 8])
+    cand = _scores(tmp_path / "cand", digest, docs, [[10, 2]])
+    results = compare(panel, ref, cand, (left, right), sources=("book",), ngrams=(2, 3), match="span")
+    rows = {(r.ngram, r.anchor, r.category): r for r in results}
+    for n in (2, 3):
+        for anchor in ("first", "last"):
+            assert rows[n, anchor, "other"].gap.value == pytest.approx(10 / 8)
+            assert rows[n, anchor, "recent"].gap.value == pytest.approx(2 / 8)
+
 
 def test_paired_bootstrap_pools_bytes_then_weights_domains_and_rejects_corrupt_losses(tmp_path):
     docs = [
