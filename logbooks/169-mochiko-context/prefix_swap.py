@@ -4,10 +4,11 @@
 """Separate the benefit of a real distant prefix from the cost of unrelated history.
 
 Build once per tokenizer. Run measure.py on the result with --conditions swapped.
-Each --pair supplies the original 4k/full scores and the corresponding swapped scores.
+Each --pair supplies the original recent/full scores and the corresponding swapped scores.
+Use --recent 16k for both build and analyze to isolate the 16K to 65K change.
 Compare checkpoints on the same exchange panel. The first pair is the reference.
 
-Benefit is swapped BPB minus true full BPB. Distractor cost is swapped minus 4K
+Benefit is swapped BPB minus true full BPB. Distractor cost is swapped minus recent
 BPB and includes the topic break, changed positions and retained bridge. Their
 difference is the original context gain. Positive benefit alone can reflect
 worse handling of unrelated prefixes, so inspect all three losses together.
@@ -54,13 +55,13 @@ def blocks(examples: Sequence[Example]) -> Iterator[list[Example]]:
             yield rows[i:] if len(rows) - i == 3 else rows[i : i + 2]
 
 
-def _exchange(group: list[Example], tok) -> tuple[list[Example], int, list[int]]:
+def _exchange(group: list[Example], tok, recent_label: str) -> tuple[list[Example], int, list[int]]:
     def decode(ids):
         return tok.decode(ids, clean_up_tokenization_spaces=False)
 
     full, distant = [], []
     for ex in group:
-        prompt, recent = ex.prompts["full"], ex.prompts["4k"]
+        prompt, recent = ex.prompts["full"], ex.prompts[recent_label]
         ids, short, target = (encode(tok, text) for text in (prompt, recent, ex.target))
         reversible = (decode(ids), decode(short), decode(target)) == (prompt, recent, ex.target)
         if not short or not target or not prompt.endswith(recent) or not reversible:
@@ -76,38 +77,38 @@ def _exchange(group: list[Example], tok) -> tuple[list[Example], int, list[int]]
         for i, ex in enumerate(group):
             head, tail = full[i - 1][:cut], full[i][cut:]
             prefix, suffix = decode(head), decode(tail)
-            if not prefix or prefix[-1].isspace() or not suffix.endswith(ex.prompts["4k"]):
+            if not prefix or prefix[-1].isspace() or not suffix.endswith(ex.prompts[recent_label]):
                 break
             if not group[i - 1].prompts["full"].startswith(prefix) or not ex.prompts["full"].endswith(suffix):
                 break
             swapped = prefix + suffix
             if swapped == ex.prompts["full"] or encode(tok, swapped) != head + tail:
                 break
-            prompts = {"4k": ex.prompts["4k"], "full": ex.prompts["full"], "swapped": swapped}
+            prompts = {recent_label: ex.prompts[recent_label], "full": ex.prompts["full"], "swapped": swapped}
             exchanged.append(replace(ex, prompts=prompts))
         else:
             return exchanged, cut, [n - cut for n in distant]
     raise ValueError(f"No clean common token boundary for {[ex.uid for ex in group]}")
 
 
-def supplement(examples: Sequence[Example], tok) -> list[Example]:
+def supplement(examples: Sequence[Example], tok, recent: str = "4k") -> list[Example]:
     """Exchange the exact remote tokens once each, leaving target bytes and positions fixed."""
     result, cuts, bridges = [], [], []
     for group in blocks(examples):
-        rows, cut, bridge = _exchange(group, tok)
+        rows, cut, bridge = _exchange(group, tok, recent)
         result.extend(rows)
         cuts.append(cut)
         bridges.extend(bridge)
-    print("exchanged tokens", min(cuts), max(cuts), "retained beyond 4k", min(bridges), max(bridges))
+    print("exchanged tokens", min(cuts), max(cuts), "retained beyond", recent, min(bridges), max(bridges))
     return result
 
 
-def _bits(examples: list[Example], digest: str, original: Path, swapped: Path) -> dict[Key, float]:
+def _bits(examples: list[Example], digest: str, original: Path, swapped: Path, recent: str = "4k") -> dict[Key, float]:
     """Join old and new runs by exact prompt and target hashes, model and attention settings."""
     documents = {(ex.source, ex.uid): ex for ex in examples}
     sources = {ex.source for ex in examples}
     rows, runs = {}, set()
-    for path, conditions in ((original, CONDITIONS[:2]), (swapped, CONDITIONS[2:])):
+    for path, conditions in ((original, (recent, "full")), (swapped, ("swapped",))):
         panels = set()
         with path.open() as stream:
             for line in stream:
@@ -131,7 +132,7 @@ def _bits(examples: list[Example], digest: str, original: Path, swapped: Path) -
     if len(runs) != 1 or len(rows) != len(examples) * 3:
         raise ValueError("Mixed checkpoint, attention settings or incomplete exchange scores")
     for ex in examples:
-        short, full, swap = [rows[ex.source, ex.uid, c] for c in CONDITIONS]
+        short, full, swap = [rows[ex.source, ex.uid, c] for c in (recent, "full", "swapped")]
         if not short["prompt_tokens"] < full["prompt_tokens"] == swap["prompt_tokens"]:
             raise ValueError(f"Unequal long contexts for {ex.uid}")
         if not short["n_tokens"] == full["n_tokens"] == swap["n_tokens"]:
@@ -149,7 +150,7 @@ class Comparison:
     delta_from_first: dict[str, Estimate] | None
 
 
-def summarize(corpus: Path, pairs: Sequence[tuple[Path, Path]]) -> list[Comparison]:
+def summarize(corpus: Path, pairs: Sequence[tuple[Path, Path]], recent: str = "4k") -> list[Comparison]:
     """Pool bytes within each domain and bootstrap exchange blocks across all runs jointly."""
     digest = hashlib.sha256()
     examples = []
@@ -157,7 +158,7 @@ def summarize(corpus: Path, pairs: Sequence[tuple[Path, Path]]) -> list[Comparis
         for line in stream:
             digest.update(line)
             examples.append(Example(**json.loads(line)))
-    files = [_bits(examples, digest.hexdigest(), *pair) for pair in pairs]
+    files = [_bits(examples, digest.hexdigest(), *pair, recent=recent) for pair in pairs]
     groups = list(blocks(examples))
     samples, sizes = {}, {}
     for index, source in enumerate(NATURAL):
@@ -171,12 +172,16 @@ def summarize(corpus: Path, pairs: Sequence[tuple[Path, Path]]) -> list[Comparis
         counts[1:] = rng.multinomial(n, np.full(n, 1 / n), size=RESAMPLES)
         lengths = np.array([sum(len(ex.target.encode()) for ex in group) for group in units])[:, None]
         totals = np.array(
-            [[sum(file[source, ex.uid, c] for ex in group) for file in files for c in CONDITIONS] for group in units]
+            [
+                [sum(file[source, ex.uid, c] for ex in group) for file in files for c in (recent, "full", "swapped")]
+                for group in units
+            ]
         )
         samples[source] = ((counts @ totals) / (counts @ lengths)).reshape(len(counts), len(files), 3)
-    if set(NATURAL) == set(samples):
-        samples["natural"] = np.mean(list(samples.values()), axis=0)
-        sizes["natural"] = len(examples), len(groups)
+    if set(samples) in (set(NATURAL), {"book", "code"}):
+        aggregate = "natural" if set(samples) == set(NATURAL) else "book_code"
+        samples[aggregate] = np.mean(list(samples.values()), axis=0)
+        sizes[aggregate] = len(examples), len(groups)
 
     result = []
     for source, sample in samples.items():
@@ -207,6 +212,8 @@ def main():
     analyze = sub.add_parser("analyze")
     analyze.add_argument("--corpus", type=Path, required=True)
     analyze.add_argument("--pair", type=Path, nargs=2, action="append", required=True, metavar=("ORIGINAL", "SWAPPED"))
+    for action in (build, analyze):
+        action.add_argument("--recent", choices=("4k", "16k"), default="4k")
     args = parser.parse_args()
     if args.command == "build":
         _, examples = read_examples(args.corpus, 0, args.sources)
@@ -215,9 +222,9 @@ def main():
         else:
             tok = AutoTokenizer.from_pretrained("Qwen/Qwen3.5-0.8B-Base", revision=QWEN_REVISION)
             tok.backend_tokenizer.normalizer = None
-        print("dataset_hash", write_panel(args.out, supplement(examples, tok)))
+        print("dataset_hash", write_panel(args.out, supplement(examples, tok, args.recent)))
     else:
-        for row in summarize(args.corpus, args.pair):
+        for row in summarize(args.corpus, args.pair, args.recent):
             print(json.dumps(asdict(row), allow_nan=False))
 
 

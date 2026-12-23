@@ -10,7 +10,7 @@ import pytest
 from tokenizers import Tokenizer, decoders, models
 from transformers import PreTrainedTokenizerFast
 
-from .analysis import NATURAL, Estimate
+from .analysis import Estimate
 from .corpus import Example, encode
 from .long_agents import write_panel
 from .measure import grouped_trials, pack
@@ -55,19 +55,19 @@ def test_each_peer_prefix_is_exchanged_once_with_a_clean_unchanged_bridge():
         supplement([replace(row, target="éλ") for row in original], tok)
 
 
-def _scores(tmp_path, examples, digest, improvement):
+def _scores(tmp_path, examples, digest, improvement, recent="4k"):
     paths = []
     tok = _tokenizer()
-    for conditions in (("4k", "full"), ("swapped",)):
+    for conditions in ((recent, "full"), ("swapped",)):
         path = tmp_path / f"{conditions[0]}-{improvement}.jsonl"
         with path.open("w") as output:
             for group in blocks(examples):
                 for i, ex in enumerate(group):
                     size = len(ex.target.encode())
-                    short = 2 + 2 * NATURAL.index(ex.source)
+                    short = {"book": 2, "code": 4, "agent": 6}[ex.source]
                     # The opposite one-bit changes cancel only when the pair is resampled intact.
                     bits = {
-                        "4k": short * size,
+                        recent: short * size,
                         "full": (short - 1 - improvement) * size,
                         "swapped": (short + 1 - improvement / 2) * size + (-1) ** i,
                     }
@@ -119,3 +119,29 @@ def test_paired_exchange_resampling_and_strict_score_matching(tmp_path):
         swaps.write_text("".join(json.dumps(row) + "\n" for row in bad))
         with pytest.raises(ValueError, match=reason):
             summarize(panel, [after])
+
+
+def test_marginal_exchange_preserves_the_entire_intermediate_suffix(tmp_path):
+    tok = _tokenizer()
+    # Books have twice the target bytes. Each domain must still receive half the weight.
+    docs = _examples("book", "ab", "é") + _examples("code", "cd", "a")
+    rows = [replace(ex, prompts={**ex.prompts, "16k": (" " + ex.uid) * 30 + ex.prompts["4k"]}) for ex in docs]
+    base = supplement(rows, tok)
+    samples = supplement(rows, tok, "16k")
+    for short, long in zip(base, samples, strict=True):
+        assert not short.prompts["swapped"].endswith(long.prompts["16k"])
+        assert long.prompts["swapped"].endswith(long.prompts["16k"])
+        assert long.prompts["swapped"] != long.prompts["full"]
+        assert len(encode(tok, long.prompts["swapped"])) == len(encode(tok, long.prompts["full"]))
+    panel = tmp_path / "panel.gz"
+    digest = write_panel(panel, samples)
+    scores = _scores(tmp_path, samples, digest, 0.5, "16k")
+    result = summarize(panel, [scores], "16k")
+    book, code, combined = result
+    assert [book.source, code.source, combined.source] == ["book", "code", "book_code"]
+    assert book.bpb["short"] == Estimate(2, 2, 2)
+    assert code.bpb["short"] == Estimate(4, 4, 4)
+    # With no agents the equal-domain short loss is (2 + 4) / 2.
+    assert combined.bpb["short"] == Estimate(3, 3, 3)
+    assert combined.bpb["full"] == Estimate(1.5, 1.5, 1.5)
+    assert combined.bpb["gain"] == Estimate(1.5, 1.5, 1.5)
