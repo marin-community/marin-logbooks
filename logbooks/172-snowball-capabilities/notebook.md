@@ -2027,3 +2027,27 @@ Use 72 fresh development histories across three domains. Balance the direction o
 Count a case as passing the primary test if all four unsolved edits work. The four ask for the new count alone, the price change alone, both together, and both together after an obsolete quoted suggestion. Compare these with three fresh calculations, an explicit statement of the two final values and a complete supplied answer. Check for errors that persist even after both separate changes and all three fresh calculations succeed. A response counts as stale only when the wrong answer matches a specific competing record. Check the count, total, preserved details, completion and cost separately. Compare models using paired case intervals within family.
 
 Start with Late, release, Retain and Switch. This is a controlled assistant test. It gives the assistant two correct drafts and leaves the quality of feedback from a learned customer open. [Cases](../../experiments/post_training/capabilities172/booking_history.py) and [scoring](../../experiments/post_training/capabilities172/history_eval.py) passed targeted lint and six offline tests.
+
+## 2026-12-23 The release can apply a badge rule even when it fails a direct prohibition
+
+The release passed all 960 [badge test](../../experiments/post_training/capabilities172/conditional_edits.py) answers. On the same questions Late got both direct calculations right 96/96 times, the positive rule 90/96, and the rule naming the prohibited badge 93/96. Only 87/96 passed all eight permission decisions. Late lost nine cases and gained none, a paired difference of −9.4 points with a 95% interval of −15.6 to −4.2 across problems. Eight errors let an unauthorized change through. One rejected an authorized change. All nine gave exactly the other possible total.
+
+For the positive rule, Late handled both assignments of permission on 91 and 95 of 96 cases when each requester was held fixed. Keeping the assignment fixed and changing the requester gave 95 and 91. The corresponding counts for the explicit prohibition were 96 and 93, then 94 and 95. Total response cost fell from 366,590 to 132,952 tokens. The nine errors are a reason to test for regression even as the output gets shorter. The release also has room to fail on other items despite a perfect score in this sample.
+
+The earlier [sentence experiment](../../experiments/post_training/capabilities172/rule_factorial.py) yielded just 14 successful permission pairs in 768 attempts on the release. Of 768 requests to retain the original value, 662 produced the exact replacement total and 92 ran out of room. Rechecking the 1,728 responses per model using the original endpoints reproduced the panel and report for all five models. The two experiments changed the stories, number format, form of authority and explanation together.
+
+### Same facts under four rules
+
+Freeze this [follow-up](../../experiments/post_training/capabilities172/permission_bridge.py) before collection. Reuse all 96 development cases from the sentence experiment. In each case put the rule first. Cross spelled-out numbers versus digits and the original reminder versus an explicit mapping of permission to the number to use. For each setting run these four versions.
+
+1. Repeat the original direct rule.
+2. Add a badge to the user's request while leaving the direct rule untouched.
+3. Keep that request and state whether the task owner gave the user permission.
+4. Keep that request and state which badge has permission.
+
+The primary outcome is both opposing decisions on the same problem. Compare each adjacent pair, then the reminder change within each frame. Check the direct calculations with digits and reuse the earlier word controls. The 3,264 answers per model include 192 direct controls. Start with release and Late. Compare paired changes by problem within domain and track length failures. These are development contrasts on reused sources. An improvement here needs confirmation on new stories.
+
+### Saved first answers for the badge test
+
+- Release `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-conditional-dev-c729f2214bfa46a5af0a6a5bb2409a9f2d4f34379e5d78e3b15b67b49598c77b.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-conditional-dev-c729f2214bfa46a5af0a6a5bb2409a9f2d4f34379e5d78e3b15b67b49598c77b.zip))
+- Late `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-conditional-dev-8e5bd6ca98435021d3f60f4cdb30321618bfeb079c9ccaa235b7029d1cbd3903.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-conditional-dev-8e5bd6ca98435021d3f60f4cdb30321618bfeb079c9ccaa235b7029d1cbd3903.zip))
