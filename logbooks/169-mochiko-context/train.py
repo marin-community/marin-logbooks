@@ -12,6 +12,8 @@ Run on the US-EAST-02A Marin prefix. Omit --run for a plan. From the repository 
 The 16K and 65K arms start from the published 4K and 16K checkpoints respectively. Compare
 --long-weight 1 and 16 with identical schedules, stream construction, data seed and token budgets.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
+To lengthen a completed pilot, repeat its recipe and intermediate saves, add --continue-after
+with its final update, and give --updates and new --at-update positions relative to the handoff.
 The d2048 16K arm defaults to 64 H100s across eight nodes and the published GB200 run's logical mesh.
 Use --accelerator GB200 for 16 four-GPU nodes on the same logical mesh as the published d2048 run.
 Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
@@ -31,6 +33,7 @@ from marin.execution.build_context import resolve_version
 from marin.execution.fingerprint import canonical_json, fingerprint_hash
 from marin.execution.lazy import ArtifactStep, StepContext
 from marin.experiment.cli import build_options
+from marin.experiment.namespacing import user_namespaced_name
 from marin.training.training import checkpoint_resume_paths, temporary_checkpoint_base_path
 from rigging.filesystem.storage_path import prefix_join
 
@@ -187,6 +190,7 @@ def pilot(
     distant_factor: float = 1.0,
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
+    continue_after: int = 0,
     data_seed: int | None = None,
     wandb_mode: str = "online",
     version: str | None = None,
@@ -199,20 +203,13 @@ def pilot(
     start = continuation.start_step
     if not 0 < updates <= continuation.stop_step - start:
         raise ValueError(f"{size} supports 1 to {continuation.stop_step - start} updates at {phase}")
+    if not 0 <= continue_after < updates:
+        raise ValueError("Continue after a completed pilot shorter than the requested total updates")
     saves = sorted(set(at_update))
     if any(n <= 0 or n >= updates for n in saves):
         raise ValueError("Intermediate saves must fall strictly between the handoff and the final update")
 
-    parent = "ctx4k" if target_phase == LCE_16K else "ctx16k"
-    source_name = f"grug/mochiko-{size}-{parent}"
-    source = ArtifactStep.adopt(
-        source_name,
-        CONTEXT_STAGE_VERSION,
-        f"{PUBLISHED_PREFIX}/{source_name}/{CONTEXT_STAGE_VERSION}",
-        kind=HeroThroughputResult,
-        read_only=True,
-    )
-    name = f"cg169-{size}-{phase}-x{mix.long_weight:g}-{updates}"
+    suffix = ""
     # Keep the published phase for schedule boundaries, token budgets and the checkpoint handoff.
     model_phase = target_phase
     variant: tuple[object, ...] = ()
@@ -222,27 +219,48 @@ def pilot(
         floor = 4_608 if target_phase == LCE_16K else LCE_16K.seq_len
         scaling = LogScaling(n_floor=floor, alpha=0.20, power=1.0)
         model_phase = dataclasses.replace(target_phase, qk_mult=qk, log_scaling=scaling)
-        name += f"-{attention}"
+        suffix += f"-{attention}"
         variant = (attention, qk, scaling)
         click.echo(
             f"Evaluate with --stage ctx{phase} --qk {qk:g} --log-scale {floor} {scaling.alpha:g} {scaling.power:g}"
         )
     if mesh is not None:
-        name += f"-n{mesh.nodes}cp{mesh.context_axis_size}"
+        suffix += f"-n{mesh.nodes}cp{mesh.context_axis_size}"
         variant = (*variant, mesh)
     if distant_factor != 1:
-        name += f"-distant{distant_factor:g}"
+        suffix += f"-distant{distant_factor:g}"
         variant = (*variant, "distant", distant_factor)
     if accelerator == Accelerator.GB200:
-        name += "-gb200"
+        suffix += "-gb200"
         variant = (*variant, accelerator)
-    version = resolve_version(f"grug/{name}", version)
-    identity = fingerprint_hash(
-        canonical_json((version, source.version, SAMPLE.version, mix, data_seed, saves, wandb_mode, *variant))
-    )
+
+    def pilot_identity(count: int, offsets: list[int], prior: str | None = None) -> tuple[str, str]:
+        name = f"cg169-{size}-{phase}-x{mix.long_weight:g}-{count}{suffix}"
+        if prior is not None:
+            name += f"-from{continue_after}"
+        resolved = resolve_version(f"grug/{name}", version)
+        recipe = (resolved, CONTEXT_STAGE_VERSION, SAMPLE.version, mix, data_seed, offsets, wandb_mode, *variant)
+        identity = fingerprint_hash(canonical_json(recipe if prior is None else (*recipe, prior)))
+        return f"{name}-{identity}", resolved
+
+    # Only the restore point advances. The optimizer and shuffled mixture keep their original phase origin.
+    source_step = start + continue_after
+    prior = None
+    if continue_after:
+        previous_id, source_version = pilot_identity(continue_after, [n for n in saves if n < continue_after])
+        source_name = user_namespaced_name(f"grug/{previous_id}", source_version)
+        prior = source_path = f"{source_name}/{source_version}"
+        saves = [n for n in saves if n > continue_after]
+    else:
+        parent = "ctx4k" if target_phase == LCE_16K else "ctx16k"
+        source_name = f"grug/mochiko-{size}-{parent}"
+        source_version = CONTEXT_STAGE_VERSION
+        source_path = f"{PUBLISHED_PREFIX}/{source_name}/{source_version}"
+    source = ArtifactStep.adopt(source_name, source_version, source_path, kind=HeroThroughputResult, read_only=True)
+    run_id, run_version = pilot_identity(updates, saves, prior)
     # Bind the same LCE recipe to the extra rung without changing Grug's published H100 ladder.
     stage = build_ladder_stage_run(
-        run_id=f"{name}-{identity}",
+        run_id=run_id,
         size=size,
         layout=layout,
         context_axis_size=layout.rung.global_device_count // layout.batch_shards,
@@ -254,14 +272,14 @@ def pilot(
             stop_step=continuation.stop_step,
             steps_per_eval=max(1, round((continuation.stop_step - start) / 4)),
             max_grad_norm=HERO_MAX_GRAD_NORM,
-            initialize_from=InitialCheckpoint(source, start),
+            initialize_from=InitialCheckpoint(source, source_step),
             long_context_start_step=None,
         ),
         seed=0,
         mixture_switch_fraction=MOCHIKO_MIXTURE_SWITCH_FRACTION,
         checkpoint_every=None,
         wandb_project=DEFAULT_WANDB_PROJECT,
-        version=version,
+        version=run_version,
     )
     resources = stage.runtime_args["train_resources"]
     if accelerator == Accelerator.GB200:
@@ -291,7 +309,7 @@ def pilot(
             keep=keep,
         )
         resume_paths = checkpoint_resume_paths(ctx.output_path)
-        resume_paths.append(final_checkpoint_path(ctx.artifact_path(source), start))
+        resume_paths.append(final_checkpoint_path(ctx.artifact_path(source), source_step))
         trainer = dataclasses.replace(
             trainer, tracker=tracker, checkpointer=checkpointer, load_checkpoint_path=resume_paths
         )
@@ -309,8 +327,9 @@ def pilot(
         )
 
     handle = dataclasses.replace(stage, deps=(source, SAMPLE), build_config=build_config)
-    click.echo(f"Start at {final_checkpoint_path(source.path(PUBLISHED_PREFIX), start)}")
-    click.echo(f"Train {updates * schedule.tokens_per_step:,} tokens and save under {handle.name}/{version}")
+    click.echo(f"Start at {final_checkpoint_path(source.path(PUBLISHED_PREFIX), source_step)}")
+    new_tokens = (updates - continue_after) * schedule.tokens_per_step
+    click.echo(f"Train {new_tokens:,} tokens and save under {handle.name}/{run_version}")
     click.echo(f"Permanent steps {[start + offset for offset in [*saves, updates]]}")
     return handle
 
@@ -338,7 +357,13 @@ def pilot(
     metavar="EIGHT_GPU_GROUPS CONTEXT_SHARDS",
     help="Set the number of eight-GPU replicas and context shards. Keep the global batch and schedule.",
 )
-@click.option("--updates", type=click.IntRange(min=1), required=True)
+@click.option("--updates", type=click.IntRange(min=1), required=True, help="Total updates since the phase handoff.")
+@click.option(
+    "--continue-after",
+    type=click.IntRange(min=0),
+    default=0,
+    help="Continue a completed pilot of N updates. Repeat its --at-update saves alongside the new ones.",
+)
 @click.option("--at-update", type=int, multiple=True, help="Save after N extension updates. Repeatable.")
 @click.option("--data-seed", type=click.IntRange(min=0), help="Override the training data shuffle seed.")
 @click.option(
@@ -362,6 +387,7 @@ def main(
     mesh: tuple[int, int] | None,
     distant_factor: float,
     updates: int,
+    continue_after: int,
     at_update: tuple[int, ...],
     data_seed: int | None,
     long_weight: float,
@@ -377,6 +403,7 @@ def main(
         mesh=Layout(*mesh) if mesh else None,
         distant_factor=distant_factor,
         updates=updates,
+        continue_after=continue_after,
         mix=LongMix(long_weight, code_weight, agent_weight),
         at_update=at_update,
         data_seed=data_seed,

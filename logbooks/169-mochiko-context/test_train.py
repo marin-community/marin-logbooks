@@ -8,7 +8,7 @@ from pathlib import Path
 import jax
 import numpy as np
 import pytest
-from levanter.checkpoint import discover_checkpoint_candidates
+from levanter.checkpoint import discover_checkpoint_candidates, save_checkpoint
 from levanter.data.text.formats import TextLmDatasetFormat, preprocessor_for_format
 from levanter.data.text.length_bucket import BucketLengthStats, DocumentLengthStats
 from levanter.grug.sharding import compact_grug_mesh_shape
@@ -60,6 +60,22 @@ def sample(tmp_path, monkeypatch):
     return str(tokenizer)
 
 
+def _sample_tokens(config, tokenizer, step, key):
+    weights = {"c00q3": 0.5, "c01q3": 0.5}
+    data = dataclasses.replace(
+        config.data,
+        tokenizer=tokenizer,
+        components={cell: config.data.components[cell] for cell in weights},
+        train_weights=[(0, weights)],
+        mixture_block_size=20,
+    )
+    schedule = config.trainer.trainer.batch_schedule
+    mixture = build_train_dataset(data, max_seq_len=config.model.max_seq_len, batch_schedule=schedule, key=key)
+    offset = schedule.global_data_offset_by_step(step)
+    examples = mixture.as_sync_dataset().get_batch(list(range(offset, offset + 20)))
+    return [int(ex.tokens[0]) for ex in examples]
+
+
 def test_skew_redistributes_within_cell_and_keeps_tiny_cell_readable(sample, tmp_path):
     observed = []
     for multiplier in [1, 4]:
@@ -67,21 +83,7 @@ def test_skew_redistributes_within_cell_and_keeps_tiny_cell_readable(sample, tmp
             "d512", phase="16k", updates=8, mix=train.LongMix(multiplier), version="dev", wandb_mode="offline"
         )
         config = materialized_config(step, str(tmp_path))
-        weights = {"c00q3": 0.5, "c01q3": 0.5}
-        data = dataclasses.replace(
-            config.data,
-            tokenizer=sample,
-            components={cell: config.data.components[cell] for cell in weights},
-            train_weights=[(0, weights)],
-            mixture_block_size=20,
-        )
-        schedule = config.trainer.trainer.batch_schedule
-        mixture = build_train_dataset(
-            data, max_seq_len=config.model.max_seq_len, batch_schedule=schedule, key=jax.random.PRNGKey(0)
-        )
-        start = schedule.global_data_offset_by_step(config.stop_step - 8)
-        examples = mixture.as_sync_dataset().get_batch(list(range(start, start + 20)))
-        observed.append(Counter(int(ex.tokens[0]) for ex in examples))
+        observed.append(Counter(_sample_tokens(config, sample, config.stop_step - 8, jax.random.PRNGKey(0))))
     assert observed == [{10: 5, 20: 5, 30: 10}, {10: 2, 20: 8, 30: 10}]
 
 
@@ -204,3 +206,93 @@ def test_alternate_mesh_has_eight_sequences_per_shard_at_the_same_budget(size, n
     assert grug.trainer.train_batch_size * alternate.model.max_seq_len == 4_194_304
     assert grug.trainer.train_batch_size // (grug.replica_axis_size * grug.expert_axis_size) == 8
     assert grug.expert_axis_size * grug.context_axis_size == alternate.processes_per_task
+
+
+def test_continuation_finds_existing_gb200_pilot_and_saves_at_absolute_steps(tmp_path, sample):
+    step = train.pilot(
+        "d2048",
+        phase="16k",
+        accelerator=train.Accelerator.GB200,
+        updates=2048,
+        continue_after=256,
+        at_update=(8, 32, 128, 512, 1024),
+        mix=train.LongMix(1.0),
+        version="2026.12.23",
+        wandb_mode="offline",
+    )
+    config = materialized_config(step, str(tmp_path))
+    trainer = config.trainer.trainer
+    parent = tmp_path / "grug/cg169-d2048-16k-x1-256-gb200-4b5203ca/2026.12.23"
+    assert trainer.checkpoint_search_paths(trainer.id)[-1] == str(parent / "checkpoints/step-221044")
+    assert step.deps[0].read_only
+    assert config.data.mixture_start_step == trainer.num_train_steps == 220_788
+    checkpointer = trainer.checkpointer.create(trainer.id)
+    tree = {"x": jax.numpy.zeros(2)}
+    for current in range(221_045, config.stop_step + 1):
+        checkpointer.on_step(tree=tree, step=current)
+    checkpointer.save_final_checkpoint(tree=tree, step=config.stop_step)
+    checkpoints = discover_checkpoint_candidates(trainer.checkpointer.base_path)
+    assert sorted(c.step for c in checkpoints) == [221_300, 221_812, 222_836]
+
+
+def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_retry(tmp_path, sample, monkeypatch):
+    monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
+
+    def config_for(updates, saves, continue_after=0):
+        step = train.pilot(
+            "d768",
+            phase="65k",
+            updates=updates,
+            at_update=saves,
+            continue_after=continue_after,
+            mix=train.LongMix(16.0),
+            attention=train.Attention.GROWING,
+            data_seed=17,
+            version="dev",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    parent = config_for(3, (1,))
+    extended = config_for(8, (1, 6), continue_after=3)
+    uninterrupted = config_for(8, (1, 3, 6))
+    trainer = extended.trainer.trainer
+    assert trainer.checkpointer.base_path != uninterrupted.trainer.trainer.checkpointer.base_path
+    assert extended.stop_step == uninterrupted.stop_step
+    assert extended.optimizer == uninterrupted.optimizer
+    assert extended.model == uninterrupted.model
+    assert extended.data == uninterrupted.data
+
+    def state(step):
+        return {"step": jax.numpy.asarray(step), "opt_state": {"moment": jax.numpy.asarray(step * 2)}}
+
+    def restore():
+        return restore_grug_state_from_checkpoint(
+            state(0),
+            checkpoint_search_paths=trainer.checkpoint_search_paths(trainer.id),
+            load_checkpoint_setting=trainer.load_checkpoint,
+            mesh=None,
+            allow_partial=trainer.allow_partial_checkpoint,
+        )
+
+    previous = parent.trainer.trainer
+    checkpointer = previous.checkpointer.create(previous.id)
+    checkpointer.save_final_checkpoint(tree=state(parent.stop_step - 2), step=parent.stop_step - 2)
+    with pytest.raises(FileNotFoundError):
+        restore()
+    checkpointer.save_final_checkpoint(tree=state(parent.stop_step), step=parent.stop_step)
+    restored = restore()
+    assert int(restored["opt_state"]["moment"]) == parent.stop_step * 2
+
+    def next_rows(config, step):
+        # The tiny 65K fixture has fewer rows than the production simulated-epoch divisor.
+        data = dataclasses.replace(config.data, target_budget=None, experiment_budget=None)
+        key = jax.random.PRNGKey(config.trainer.data_seed)
+        return _sample_tokens(dataclasses.replace(config, data=data), sample, step, key)
+
+    expected = next_rows(uninterrupted, parent.stop_step)
+    assert next_rows(extended, int(restored["step"])) == expected
+    assert expected != next_rows(parent, parent.data.mixture_start_step)
+    retry_step = parent.stop_step + 1
+    save_checkpoint(state(retry_step), retry_step, f"{trainer.checkpointer.temporary_base_path}/step-{retry_step}")
+    assert int(restore()["step"]) == retry_step
