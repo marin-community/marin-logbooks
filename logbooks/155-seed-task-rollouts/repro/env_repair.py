@@ -1618,7 +1618,7 @@ def execute_jobs(
     bases: dict[str, OciImage] = {}
     for index, reference in enumerate(sorted({job.base_ref for _, job in jobs})):
         image = OciImage(BUILD_ROOT / "bases", reference, authfile)
-        if not reference.startswith(IMAGE_REPO + "@"):
+        if not DRY_RUN and not reference.startswith(IMAGE_REPO + "@"):
             # The base lives in another repository, so make its blobs present in ours once.
             image.push_base(authfile, f"base-{slug(reference)}-{index}")
         bases[reference] = image
