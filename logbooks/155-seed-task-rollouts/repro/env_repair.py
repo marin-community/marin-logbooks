@@ -28,11 +28,15 @@ import json
 import logging
 import os
 import re
+import shlex
 import shutil
 import statistics
 import subprocess
 import tarfile
 import tempfile
+import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -364,13 +368,35 @@ def content_sha256(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def http_fetch(repo: str, revision: str, path: str, workdir: Path) -> Path:
+    """Download one pinned repository file with an explicit connect/read timeout and one retry."""
+    target = workdir / f"hf-{content_sha256(f'{repo}@{revision}/{path}'.encode())[:20]}"
+    if target.is_file() and target.stat().st_size:
+        return target
+    url = f"https://huggingface.co/datasets/{repo}/resolve/{revision}/{urllib.parse.quote(path)}"
+    headers = {"User-Agent": "marin-env-repair/1.0"}
+    auth = token()
+    if auth:
+        headers["Authorization"] = f"Bearer {auth}"
+    for attempt in range(3):
+        try:
+            request = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(request, timeout=90) as response, target.open("wb") as output:
+                shutil.copyfileobj(response, output, 1 << 20)
+            if target.stat().st_size:
+                return target
+        except Exception:
+            if attempt == 2:
+                raise
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"empty download for {repo}@{revision}/{path}")
+
+
 def probe_webuniverse(value: str) -> dict[str, Any]:
     """Resolve one fuzzed WebUniverse archive to the directory its task actually builds from."""
     reference = parse_reference(value)
     result: dict[str, Any] = {"archive": reference.archive, "declared": reference.subpath}
-    path = hf_hub_download(
-        reference.repo, reference.archive, repo_type="dataset", revision=reference.revision, token=token()
-    )
+    path = http_fetch(reference.repo, reference.revision, reference.archive, Path(tempfile.gettempdir()))
     with tarfile.open(path, "r:*") as archive:
         members = [(member.name, member.size, member.mode) for member in archive.getmembers() if member.isfile()]
         names = [name for name, _, _ in members]
@@ -417,6 +443,8 @@ def probe_webuniverse(value: str) -> dict[str, Any]:
             {
                 "resolution": resolution,
                 "root": resolved,
+                "archive_local": path,
+                "dockerfile": dockerfile,
                 "bytes": sum(size for _, size in files),
                 "files": len(files),
                 "covered_by_copy": covered,
@@ -776,7 +804,7 @@ class SourceFile:
 def fetch_source(source: SourceFile, workdir: Path) -> Path:
     """Materialize one file locally and return its path."""
     if source.kind == "hf":
-        return Path(hf_hub_download(source.repo, source.path, repo_type="dataset", revision=source.revision, token=token()))
+        return http_fetch(source.repo, source.revision, source.path, workdir)
     if source.kind == "archive":
         archive = hf_hub_download(source.repo, source.archive, repo_type="dataset", revision=source.revision, token=token())
         target = workdir / f"member-{content_sha256(source.member.encode())[:16]}"
@@ -1099,8 +1127,8 @@ def hf_tree(api: HfApi, repo: str, revision: str, cache: dict[tuple[str, str], l
 def cache_text(repo: str, revision: str, path: str, cache: dict[str, str]) -> str:
     key = f"{repo}@{revision}/{path}"
     if key not in cache:
-        local = hf_hub_download(repo, path, repo_type="dataset", revision=revision, token=token())
-        cache[key] = Path(local).read_text(encoding="utf-8", errors="replace")
+        local = http_fetch(repo, revision, path, Path(tempfile.gettempdir()))
+        cache[key] = local.read_text(encoding="utf-8", errors="replace")
     return cache[key]
 
 
@@ -1149,28 +1177,31 @@ def plan_hf_dir_source(
     return plan
 
 
-def plan_sixgym_sqlite(repo: str, revision: str, api: HfApi, tree_cache: dict[tuple[str, str], list[Any]]) -> list[tuple[str, Path, int]]:
-    entries = [
-        entry
-        for entry in hf_tree(api, repo, revision, tree_cache)
-        if entry.path.startswith("database/") and not is_context_excluded(entry.path, "")
-    ]
-    return [
-        ("workspace/" + entry.path, SourceFile(kind="hf", repo=repo, revision=revision, path=entry.path), 0o644)
-        for entry in entries
-    ]
-
-
-def plan_sixgym_pg(repo: str, revision: str, api: HfApi, tree_cache: dict[tuple[str, str], list[Any]]) -> list[tuple[str, Path, int]]:
-    entries = [
-        entry
-        for entry in hf_tree(api, repo, revision, tree_cache)
-        if entry.path.startswith("databases/")
-    ]
-    return [
-        ("workspace/" + entry.path, SourceFile(kind="hf", repo=repo, revision=revision, path=entry.path), 0o644)
-        for entry in entries
-    ]
+def plan_database_images(
+    rows: list[dict[str, Any]], api: HfApi, tree_cache: dict[tuple[str, str], list[Any]]
+) -> dict[tuple[str, str, str], list[tuple[str, SourceFile, int]]]:
+    """Group one source's rows by the database directory their build context is, flattened as its recipe copies it."""
+    groups: dict[tuple[str, str, str], list[tuple[str, SourceFile, int]]] = {}
+    for row in rows:
+        reference = parse_reference(row["ENVIRONMENT_FILES"])
+        root = reference.path.rstrip("/") + "/"
+        key = (reference.repo, reference.revision, root)
+        if key in groups:
+            continue
+        entries = [
+            entry
+            for entry in hf_tree(api, reference.repo, reference.revision, tree_cache)
+            if entry.path.startswith(root) and not is_context_excluded(entry.path, root)
+        ]
+        groups[key] = [
+            (
+                "/workspace/" + entry.path[len(root) :],
+                SourceFile(kind="hf", repo=reference.repo, revision=reference.revision, path=entry.path),
+                0o644,
+            )
+            for entry in entries
+        ]
+    return groups
 
 
 def programgym_profile(dockerfile: str) -> bytes:
@@ -1213,109 +1244,144 @@ def programgym_workspace_members(archive_local: Path) -> list[tuple[str, bytes, 
     return members
 
 
-def plan_programgym(
-    plan: dict[str, Any],
+def collect_programgym(
     rows: list[dict[str, Any]],
-    variant_images: dict[str, str],
+    api: HfApi,
+    tree_cache: dict[tuple[str, str], list[Any]],
     text_cache: dict[str, str],
-) -> SourcePlan:
+) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
+    """Per task: its own workspace, reference executable and the shared toolchain recipe it builds on."""
+    tasks: list[dict[str, Any]] = []
+    variants: dict[str, list[str]] = {}
+    for done, row in enumerate(rows, start=1):
+        reference = parse_reference(row["ENVIRONMENT_FILES"])
+        task_dir = reference.path.rstrip("/")
+        dockerfile = cache_text(
+            reference.repo, reference.revision, f"{task_dir}/environment/Dockerfile", text_cache
+        )
+        instructions = docker_instructions(dockerfile)
+        split = 0
+        for index, instruction in enumerate(instructions):
+            head, _, rest = instruction.partition(" ")
+            if head.upper() in {"ADD", "COPY"} and not rest.startswith("--from"):
+                sources = rest.split()[:-1]
+                if any(not source.endswith("programgym-go.tar.gz") for source in sources):
+                    split = index
+                    break
+        prefix = "\n".join(instructions[:split])
+        variant = content_sha256(prefix.encode())
+        variants.setdefault(variant, docker_instructions(prefix))
+        workspace = hf_hub_download(
+            reference.repo,
+            f"{task_dir}/environment/workspace.tar.gz",
+            repo_type="dataset",
+            revision=reference.revision,
+            token=token(),
+        )
+        tasks.append(
+            {
+                "pool_task_key": row["POOL_TASK_KEY"],
+                "repo": reference.repo,
+                "revision": reference.revision,
+                "task_dir": task_dir,
+                "dockerfile": dockerfile,
+                "variant": variant,
+                "base": from_reference(instructions),
+                "workspace": workspace,
+            }
+        )
+        if done % 250 == 0:
+            log.info("collected %d/%d ProgramGym tasks", done, len(rows))
+    return tasks, variants
+
+
+def plan_programgym(tasks: list[dict[str, Any]], variant_images: dict[str, str]) -> SourcePlan:
     """One image per task: the shared toolchain recipe plus the task's own workspace and executable."""
     result = SourcePlan(
         source=SOURCE_PROGRAMGYM,
         notes="the image carries the shared Go toolchain, the task workspace and its reference executable; "
         "the recipe's build-time module prefetch is not baked because the sandbox has network",
     )
-    tasks = {}
-    for job_group in plan["groups"]:
-        for task in job_group["tasks"]:
-            tasks[task["pool_task_key"]] = {"task_dir": task["task_dir"], "variant": job_group["variant"]}
-    for row in rows:
-        key = row["POOL_TASK_KEY"]
-        task = tasks[key]
-        task_dir = task["task_dir"]
-        dockerfile = cache_text(plan["repo"], plan["revision"], f"{task_dir}/environment/Dockerfile", text_cache)
+    for task in tasks:
         files: list[tuple[str, SourceFile, int]] = [
             (
                 "/etc/profile.d/programgym_download_env.sh",
-                SourceFile(kind="inline", path="programgym_download_env.sh", data=programgym_profile(dockerfile)),
+                SourceFile(
+                    kind="inline", path="programgym_download_env.sh", data=programgym_profile(task["dockerfile"])
+                ),
                 0o644,
             ),
             (
                 "/workspace/executable",
                 SourceFile(
-                    kind="hf", repo=plan["repo"], revision=plan["revision"], path=f"{task_dir}/environment/executable"
+                    kind="hf",
+                    repo=task["repo"],
+                    revision=task["revision"],
+                    path=f"{task['task_dir']}/environment/executable",
                 ),
                 0o111,
             ),
         ]
-        workspace = hf_hub_download(
-            plan["repo"],
-            f"{task_dir}/environment/workspace.tar.gz",
-            repo_type="dataset",
-            revision=plan["revision"],
-            token=token(),
-        )
-        for name, payload, mode in programgym_workspace_members(Path(workspace)):
+        for name, payload, mode in programgym_workspace_members(Path(task["workspace"])):
             files.append(("/workspace/" + name, SourceFile(kind="inline", path=name, data=payload), mode))
         result.jobs.append(
             ImageJob(
-                tag=tag_for("programgym", key),
+                tag=tag_for("programgym", task["pool_task_key"]),
                 base_ref=variant_images[task["variant"]],
                 workdir="/workspace",
                 files=files,
-                pool_task_key=key,
+                pool_task_key=task["pool_task_key"],
             )
         )
     return result
 
 
 def collect_webuniverse(
-    plan: dict[str, Any], rows: list[dict[str, Any]]
+    rows: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], dict[str, list[str]], list[dict[str, str]]]:
     """Resolve each archive's build directory and recipe without writing anything."""
-    entries = {task["archive"]: task for task in plan["tasks"]}
     infos: list[dict[str, Any]] = []
     variants: dict[str, list[str]] = {}
     unfixable: list[dict[str, str]] = []
-    for row in rows:
-        reference = parse_reference(row["ENVIRONMENT_FILES"])
-        info = entries.get(reference.archive)
-        if info is None or not info.get("root"):
-            unfixable.append(
+    with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+        futures = [pool.submit(probe_webuniverse, row["ENVIRONMENT_FILES"]) for row in rows]
+        for done, (row, future) in enumerate(zip(rows, futures, strict=True), start=1):
+            try:
+                result = future.result()
+            except Exception as error:
+                unfixable.append(
+                    {"pool_task_key": row["POOL_TASK_KEY"], "reason": f"fetch_failed: {error!r}"[:400], "archive": ""}
+                )
+                continue
+            if not result.get("root"):
+                unfixable.append(
+                    {
+                        "pool_task_key": row["POOL_TASK_KEY"],
+                        "reason": f"no_environment_directory: layout {result.get('layout', [])[:6]}",
+                        "archive": result.get("archive", ""),
+                    }
+                )
+                continue
+            instructions = docker_instructions(result.get("dockerfile", ""))
+            non_copy = [
+                instruction
+                for instruction in instructions
+                if instruction.partition(" ")[0].upper() not in {"COPY", "ADD"}
+            ]
+            variant = content_sha256("\n".join(non_copy).encode())
+            variants.setdefault(variant, non_copy)
+            infos.append(
                 {
                     "pool_task_key": row["POOL_TASK_KEY"],
-                    "reason": (info or {}).get("resolution") or "archive_missing_from_plan",
-                    "archive": reference.archive,
+                    "archive_local": result["archive_local"],
+                    "root": result["root"],
+                    "rules": result.get("copy_rules", []),
+                    "variant": variant,
+                    "workdir": row["WORKDIR"] or "/workspace",
                 }
             )
-            continue
-        archive_local = hf_hub_download(
-            reference.repo, reference.archive, repo_type="dataset", revision=reference.revision, token=token()
-        )
-        dockerfile = ""
-        with tarfile.open(archive_local, "r:*") as handle:
-            target = info["root"] + "Dockerfile"
-            if target in handle.getnames():
-                payload = handle.extractfile(target)
-                dockerfile = payload.read().decode("utf-8", errors="replace") if payload else ""
-        instructions = docker_instructions(dockerfile)
-        non_copy = [
-            instruction
-            for instruction in instructions
-            if instruction.partition(" ")[0].upper() not in {"COPY", "ADD"}
-        ]
-        variant = content_sha256("\n".join(non_copy).encode())
-        variants.setdefault(variant, non_copy)
-        infos.append(
-            {
-                "pool_task_key": row["POOL_TASK_KEY"],
-                "archive_local": archive_local,
-                "root": info["root"],
-                "rules": copy_rules(dockerfile),
-                "variant": variant,
-                "workdir": row["WORKDIR"] or "/workspace",
-            }
-        )
+            if done % 500 == 0:
+                log.info("resolved %d/%d WebUniverse archives", done, len(rows))
     return infos, variants, unfixable
 
 
@@ -1602,7 +1668,8 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
         "Each image holds the per-task subset the reference names, placed where the task's own recipe\n"
         "puts it. The declared CPU, memory and disk are unchanged, and every image fits the 10 GB\n"
         "Daytona disk cap. Rows in a source whose build context is one small shared asset set point at\n"
-        "a single shared image (six-gym-sqlite 552 MB of databases, six-gym-pg 313 MB of SQL dumps).\n"
+        "one image per database directory (six-gym-sqlite 13 files, 552 MB in all; six-gym-pg 134 files,\n"
+        "313 MB in all), so each task's `/workspace` holds exactly the database its recipe copies.\n"
         "Sources whose per-task content does not fit one image get one bounded image per task, so a\n"
         "sandbox pulls only its own task's assets.\n\n"
         "| source | rows repaired | rows left unfixable |\n| --- | ---: | ---: |\n"
@@ -1663,7 +1730,8 @@ def apply(fs: Any, workdir: Path, revision: str, digests_path: str) -> dict[str,
         tag_prefix = tags.get(source)
         digest = None
         if source in (SOURCE_SQLITE, SOURCE_PG):
-            digest = digests["shared"].get(source)
+            root = parse_reference(environment_files).path.rstrip("/") + "/"
+            digest = digests["shared"].get(source, {}).get(root)
         elif tag_prefix is not None and key not in unfixable:
             digest = digests["sources"].get(source, {}).get("images", {}).get(tag_for(tag_prefix, key))
         if digest is None:
@@ -1836,7 +1904,6 @@ def build_variant_bases(
 
 def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, digests_path: str) -> dict[str, Any]:
     """Build the digest-pinned image every held row will reference."""
-    plan = json.loads(read_text(fs, PLAN))
     held, _ = held_rows(fs)
     columns = {name: held.column(name).to_pylist() for name in held.column_names}
     rows_by_source: dict[str, list[dict[str, Any]]] = collections.defaultdict(list)
@@ -1860,30 +1927,28 @@ def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, diges
         "base_unpacked_bytes": {},
     }
 
-    if SOURCE_SQLITE in wanted:
-        sqlite = parse_reference(rows_by_source[SOURCE_SQLITE][0]["ENVIRONMENT_FILES"])
-        sqlite_files = plan_sixgym_sqlite(sqlite.repo, sqlite.revision, api, tree_cache)
-        results["shared"][SOURCE_SQLITE] = build_shared_image(
+    for source, prefix, base, setup in (
+        (
+            SOURCE_SQLITE,
             "sixgym-sqlite",
             "python:3.12-slim",
             "apt-get update -qq && apt-get install -y -qq --no-install-recommends sqlite3 && rm -rf /var/lib/apt/lists/*",
-            sqlite_files,
-            authfile,
-        )
-        del sqlite_files
-
-    if SOURCE_PG in wanted:
-        postgres = parse_reference(rows_by_source[SOURCE_PG][0]["ENVIRONMENT_FILES"])
-        pg_files = plan_sixgym_pg(postgres.repo, postgres.revision, api, tree_cache)
-        results["shared"][SOURCE_PG] = build_shared_image(
+        ),
+        (
+            SOURCE_PG,
             "sixgym-pg",
             "postgres:16",
             "apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 python3-pip "
             "&& rm -rf /var/lib/apt/lists/*",
-            pg_files,
-            authfile,
-        )
-        del pg_files
+        ),
+    ):
+        if source not in wanted:
+            continue
+        images: dict[str, str] = {}
+        for (repo, revision, root), files in plan_database_images(rows_by_source[source], api, tree_cache).items():
+            tag = f"{prefix}-{slug(root.strip('/'))}"
+            images[root] = build_shared_image(tag, base, setup, files, authfile, "/workspace")
+        results["shared"][source] = images
 
     if SOURCE_DATAWORLD in wanted:
         source_plans.append(plan_hf_dir_source(SOURCE_DATAWORLD, "dataworld", rows_by_source[SOURCE_DATAWORLD], api, tree_cache))
@@ -1895,31 +1960,29 @@ def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, diges
         source_plans.append(plan_officerl(rows_by_source[SOURCE_OFFICERL]))
 
     if SOURCE_PROGRAMGYM in wanted:
-        programgym = plan["sources"][SOURCE_PROGRAMGYM]
-        first_task = programgym["groups"][0]["tasks"][0]["task_dir"]
-        go_archive = hf_hub_download(
-            programgym["repo"],
-            f"{first_task}/environment/programgym-go.tar.gz",
-            repo_type="dataset",
-            revision=programgym["revision"],
-            token=token(),
-        )
-        variants = {sha: docker_instructions(entry["prefix"]) for sha, entry in programgym["variants"].items()}
-        variant_images = build_variant_bases(
-            variants,
-            "programgym",
-            authfile,
-            {"programgym-go.tar.gz": Path(go_archive)},
-            "id -u agent >/dev/null 2>&1 || useradd -m -s /bin/bash agent; mkdir -p /home/agent /workspace; "
-            "chown -R agent:agent /home/agent /workspace",
-        )
-        results["bases"].update({f"programgym:{sha}": digest for sha, digest in variant_images.items()})
-        source_plans.append(
-            plan_programgym(programgym, rows_by_source[SOURCE_PROGRAMGYM], variant_images, text_cache)
-        )
+        tasks, variants = collect_programgym(rows_by_source[SOURCE_PROGRAMGYM], api, tree_cache, text_cache)
+        if variants:
+            first = tasks[0]
+            go_archive = hf_hub_download(
+                first["repo"],
+                f"{first['task_dir']}/environment/programgym-go.tar.gz",
+                repo_type="dataset",
+                revision=first["revision"],
+                token=token(),
+            )
+            variant_images = build_variant_bases(
+                variants,
+                "programgym",
+                authfile,
+                {"programgym-go.tar.gz": Path(go_archive)},
+                "id -u agent >/dev/null 2>&1 || useradd -m -s /bin/bash agent; mkdir -p /home/agent /workspace; "
+                "chown -R agent:agent /home/agent /workspace",
+            )
+            results["bases"].update({f"programgym:{sha}": digest for sha, digest in variant_images.items()})
+            source_plans.append(plan_programgym(tasks, variant_images))
 
     if SOURCE_WEBUNIVERSE in wanted:
-        infos, variants, unfixable = collect_webuniverse(plan["sources"][SOURCE_WEBUNIVERSE], rows_by_source[SOURCE_WEBUNIVERSE])
+        infos, variants, unfixable = collect_webuniverse(rows_by_source[SOURCE_WEBUNIVERSE])
         variant_images = build_variant_bases(variants, "webuniverse", authfile, {}, "")
         results["bases"].update({f"webuniverse:{sha}": digest for sha, digest in variant_images.items()})
         webuniverse = SourcePlan(source=SOURCE_WEBUNIVERSE, unfixable=unfixable)
@@ -1944,6 +2007,7 @@ def build_shared_image(
     setup: str,
     files: list[tuple[str, SourceFile, int]],
     authfile: Path,
+    workdir: str,
 ) -> str:
     """One image that carries a whole source's shared asset set."""
     work = Path(tempfile.mkdtemp(prefix="shared-", dir=BUILD_ROOT))
@@ -1959,7 +2023,8 @@ def build_shared_image(
                 {"PATH": DEFAULT_PATH, "DEBIAN_FRONTEND": "noninteractive", "HOME": "/root"},
             )
 
-        return mutate_image(tag, base, authfile, mutate, copies)
+        digest = mutate_image(tag, base, authfile, mutate, copies)
+        return digest
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
