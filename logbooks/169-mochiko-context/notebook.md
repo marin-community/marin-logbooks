@@ -30,3 +30,25 @@ The [67B MRCR study](https://github.com/marin-community/marin/issues/8701) found
 ## Final decision
 
 Pending measurement and a prospective test.
+
+### 2026-12-23 05:39 UTC - Freeze the measurement panel
+
+[Corpus source](https://github.com/marin-community/marin-logbooks/commit/41ad9d457d3afc43876a0fba4bbbbdeaa9e3e2a7). Run `uv run python -m logbooks.169-mochiko-context.corpus --out panel16.jsonl.gz` from the research branch with the Marin base revision available to Git. The decompressed SHA-256 is `2ed8f9a04f6a055adeafe586a88df5c48ee513e25a4758282f0424a69138bb7e`.
+
+| Source | Targets | Selection |
+| --- | ---: | --- |
+| PG19 test | 64 | One deterministic passage per eligible book |
+| Marin Python | 64 | One continuation per package, files in path order |
+| SWE-Gym OpenHands | 64 | One substantive assistant action per resolved instance with sufficient history |
+| OpenAI MRCR | 66 | 22 per needle count, intact conversations, answer over 4K away |
+| Random reference lookup | 64 | Twelve digits in book text, with a second prompt containing a conflicting value |
+
+The natural aggregate weights the first three domains equally, pooling bytes within each. Their full prompt has about 15,360 Marin tokens and the recent prompt about 3,840. Windows refer to the same raw text for both tokenizers. Encode the prompt and continuation separately to keep the target unchanged. On MRCR, supply the two examples and nonce for the query-only comparison, and score the answer body. Random lookup reports exact greedy reproduction of the target tokens. Its large per-byte signal is separate from natural data. The evaluation samples are held out from intervention training. Exposure in earlier pre-training is unknown. Document resampling measures sensitivity to this panel, excluding training-seed variation.
+
+[Measurement source](https://github.com/marin-community/marin-logbooks/commit/26a2899f32c4c7b06b217f4056f46cd443e7ed39). The first two single-H100 jobs are `cg169-e16-d512-16-a` and `cg169-e16-q08-a`. Both use `python -m logbooks.169-mochiko-context.measure --corpus PANEL --out SCORES` with `--size d512 --stage ctx16k` and `--size 0.8B --stage qwen` respectively. The Qwen worker adds fla-core and flash-linear-attention 0.6.2. Scores are pending. The primary Qwen comparison matches active decoder parameters, about 0.49B on each side. The 9B dense reference is closer to d1536's total size.
+
+### 2026-12-23 05:39 UTC - Separate data construction from scaling experiments
+
+[The LCE mix project](https://github.com/marin-community/marin-logbooks/issues/162) already builds long documents, synthetic instructions, cross-repository code and short replay. Leave that pipeline and its artifacts intact. Prioritize measurements across training stages and isolate the change in attention temperature. Use existing caches read-only for targeted tests if needed.
+
+The [standard d512 pilot](https://github.com/marin-community/marin-logbooks/commit/7b7248c448244570de05bb706d5f9bd780fdff97), `cg169-tr512-base-a`, failed in coordinator secret initialization before training. Arguments were `--version 2026.12.23 --size d512 --updates 256 --at-update 32 --at-update 128 --run`. The original Harrier store has also moved. Do not interpret a successful dry run as evidence of readable training data.
