@@ -33,8 +33,8 @@ MIN_RATE_SECONDS = 120
 
 COLUMNS = (
     "shard_id", "slot", "source", "teacher", "region", "root", "state", "rows_written", "failures", "pending",
-    "n_tasks", "pass", "attempts", "wall_seconds", "prompt_tokens", "completion_tokens",
-    "first_started_at", "updated_at", "error", "sweep", "endpoint", "config",
+    "n_tasks", "pass", "attempts", "wall_seconds", "prompt_tokens", "completion_tokens", "length_stops",
+    "evidence_objects", "revision", "first_started_at", "updated_at", "error", "sweep", "endpoint", "config",
 )
 # Measured mean completion length per teacher (teacher-fleet STATUS.md, rebalance inputs), which turns a
 # task count into the assignment's tokens.
@@ -118,7 +118,8 @@ def summarise(rows: dict[str, dict], plan: dict) -> dict:
         bucket["tasks"] += slot["tasks"]
     observed: dict[str, dict] = defaultdict(
         lambda: {"complete": 0, "partial": 0, "failed": 0, "running": 0, "rows": 0, "failures": 0,
-                 "completion_tokens": 0, "first": None, "rates": []}
+                 "completion_tokens": 0, "first": None, "rates": [], "attempts": 0, "length_stops": 0,
+                 "evidence_objects": 0, "shards_with_evidence": 0}
     )
     for row in rows.values():
         bucket = observed[row["teacher"]]
@@ -126,6 +127,11 @@ def summarise(rows: dict[str, dict], plan: dict) -> dict:
         bucket["rows"] += row["rows_written"] or 0
         bucket["failures"] += row["failures"] or 0
         bucket["completion_tokens"] += row["completion_tokens"] or 0
+        bucket["attempts"] += row["attempts"] or 0
+        bucket["length_stops"] += row["length_stops"] or 0
+        if row.get("evidence_objects"):
+            bucket["evidence_objects"] += row["evidence_objects"]
+            bucket["shards_with_evidence"] += 1
         # A shard that ran fresh for at least two minutes measures one slot's completion rate; a quick
         # resume only collects finished attempts and would read as an implausibly fast shard.
         if row["state"] in ("complete", "partial") and (row["wall_seconds"] or 0) >= MIN_RATE_SECONDS and row["completion_tokens"]:
@@ -155,6 +161,14 @@ def summarise(rows: dict[str, dict], plan: dict) -> dict:
             "completion_tokens": seen["completion_tokens"],
             "elapsed_hours": round(hours, 2),
             "measured_shards": len(seen["rates"]),
+            "attempts": seen["attempts"],
+            "length_stops": seen["length_stops"],
+            "length_stop_rate": round(seen["length_stops"] / seen["attempts"], 4) if seen["attempts"] else None,
+            "evidence_objects_per_shard": (
+                round(seen["evidence_objects"] / seen["shards_with_evidence"], 2)
+                if seen["shards_with_evidence"]
+                else None
+            ),
             "completion_tokens_per_second_per_slot": round(per_slot, 1) if per_slot else None,
             "completion_tokens_per_second": round(rate, 1) if rate else None,
             "remaining_days_at_rate": round(remaining_tokens / rate / 86400, 1) if rate else None,
@@ -193,14 +207,15 @@ def main() -> None:
     SUMMARY.write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report["totals"], indent=1))
     header = (f"{'teacher':38} {'slots':>5} {'shards':>7} {'done':>6} {'part':>5} {'fail':>5} {'rows':>7} "
-              f"{'n':>3} {'tok/s':>9} {'days left':>9} {'planned':>8}")
+              f"{'n':>3} {'tok/s':>9} {'days left':>9} {'planned':>8} {'len%':>5} {'obj/shard':>9}")
     print(header)
     for teacher, entry in report["teachers"].items():
         print(
             f"{teacher:38} {entry['slots']:5d} {entry['shards']:7d} {entry['shards_complete']:6d} "
             f"{entry['shards_partial']:5d} {entry['shards_failed']:5d} {entry['rows_written']:7d} "
             f"{entry['measured_shards']:3d} {entry['completion_tokens_per_second'] or 0:9.1f} "
-            f"{entry['remaining_days_at_rate'] or 0:9.1f} {entry['planned_days']:8.1f}"
+            f"{entry['remaining_days_at_rate'] or 0:9.1f} {entry['planned_days']:8.1f} "
+            f"{(entry['length_stop_rate'] or 0) * 100:5.1f} {entry['evidence_objects_per_shard'] or 0:9.2f}"
         )
 
 

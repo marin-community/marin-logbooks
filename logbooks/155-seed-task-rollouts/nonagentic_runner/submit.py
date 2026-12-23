@@ -46,7 +46,14 @@ def job_name(slot: str) -> str:
     return f"seedroll-na-{slot}"
 
 
-def submit_slot(client: IrisClient, slot: dict, out_root: str, manifest: str) -> str:
+def marin_revision() -> str:
+    """The commit this submission runs, which the worker compares with the handoff marker."""
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=MARIN_REPO, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def submit_slot(client: IrisClient, slot: dict, out_root: str, manifest: str, revision: str) -> str:
     """Submit one slot's queue as a detached Iris job and return its root job id."""
     queue = f"{out_root}/queues/{slot['slot']}.json"
     config_path = f"{out_root}/configs/{slot['teacher']}.json"
@@ -65,6 +72,8 @@ def submit_slot(client: IrisClient, slot: dict, out_root: str, manifest: str) ->
             archive_root=f"{out_root}/archives",
             rollout_root=f"{out_root}/rollouts",
             state_root=f"{out_root}/state",
+            revision=revision,
+            handoff=f"{out_root}/handoff.json",
         ),
         name=job_name(slot["slot"]),
         resources=ResourceSpec(cpu=CPU, memory=MEMORY, disk=DISK),
@@ -99,13 +108,14 @@ def main() -> None:
         return
 
     roots = json.loads(Path(arguments.roots).read_text()) if Path(arguments.roots).exists() else {}
+    revision = marin_revision()
     with connect_controller(config_file=MARIN_REPO / "lib/iris/config/marin.yaml", cluster_name="marin") as endpoint:
         client = IrisClient.remote(endpoint.url, workspace=MARIN_REPO, credentials=endpoint.credentials)
         for slot in slots:
             if slot["slot"] in roots:
                 print(f"{slot['slot']}: already submitted as {roots[slot['slot']]}")
                 continue
-            root = submit_slot(client, slot, arguments.out_root, plan["manifest"])
+            root = submit_slot(client, slot, arguments.out_root, plan["manifest"], revision)
             roots[slot["slot"]] = root
             Path(arguments.roots).write_text(json.dumps(roots, indent=1) + "\n")
             print(f"{slot['slot']}: {root}")
