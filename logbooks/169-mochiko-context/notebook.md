@@ -1945,3 +1945,16 @@ Freeze 75% for the other 72 titles and d1024 at 254. This choice costs .000187 f
 **Parent label.** In 17:42 and 17:49 the description “at its own settings” for d768 `65pub` was wrong. Both panels use the published **65K weights at the standard 262K attention** (QK 1.66 and log scaling 65536/.1/2), exactly as in the launch table. This holds inference fixed across the standard pilot, parent and blends. The gain numbers and selection remain unchanged. The actual 65K setting (`65`) yields −.000210 G64 on 24 titles, vs .002978 for `65pub` and .004968 for `65l200`. For 75% relative to the unadjusted parent, ΔG64 +.009029 and Δfull −.009810. The 4K and 64K differences are unchanged. At d2048 `inherit` really does keep the staged model's settings. Keep the 262K weight comparisons for d512 through d1536 relative to `65pub`.
 
 **Forecast variant.** With a plateau, fitting all early checkpoints can bias the intercept. At origin b anchor at the actual gain there, and the observed gain at a, the earlier checkpoint nearest b/4 in log update count. Let U(t) be summed learning rate in this phase, normalized to peak. Predict at t as G(b) + (G(b) − G(a)) × (1 − sqrt(U(b)/U(t))) / (sqrt(U(b)/U(a)) − 1). Use the same calculation for both losses. Test against raw updates U(t)=t, all-prefix inverse root, and holding. Only the anchor effects are expected to be large on short runs. For direct d2048 use 128/384 and 128/512 for 1,024, 2,048 and 4,096. Using rounded values the first forecast sequence is .03392/.03476/.03535. For 262K use 8/32 as anchors for 64/128/256 and the endpoint if available on d1536 and d2048. Compare results at fixed origins first. At 65K staged d2048 from 128/512 the 2,048 level was already seen and helped motivate this rule. Treat that as calibration.
+
+### 2026-12-23 17:52 UTC - Direct 512 verification at d2048 and the 1,024 and 2,048 forecasts
+
+At d2048, 512 direct updates on 65K examples reached G4 .032493, short .543396 and full .510903. From 128, inverse root .03244 missed gain by −.00005 and the d1024 increment .03203 by −.00046. Both improve over holding .02864. Paired reductions in absolute error vs holding were .00380 [.00146, .00441] and .00339 [.00168, .00433]. The inverse-root short/full errors were +.00090/+.00095, the d1024 increment errors −.00213/−.00167. Retain both component losses.
+
+| Direct endpoint | Hold | Inverse root | Log | Staged d2048 change | Short via staged | Full via staged |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,024 | .032493 | .03332 | .03795 | .033818 | .543808 | .509991 |
+| 2,048 | .032493 | .03397 | .04141 | .033845 | .542317 | .508472 |
+
+These start at 512 with all seven saves (8, 32, 64, 128, 256, 384, 512). The staged forecasts transfer the change from the same width starting 2,048 optimizer updates later. In addition to each raw error, compare jointly resampled absolute errors with holding, at fixed origin.
+
+At d1024, direct 512 minus the 128 + 384 handoff measured +.000373 G [−.000487, .001235], −.000662 short and −.001036 full, vs the frozen .000759, −.001506 and −.002265. The difference in gain is still unresolved.
