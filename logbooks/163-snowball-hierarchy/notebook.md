@@ -1891,6 +1891,42 @@ All three runs passed every aligned and arithmetic request and all 24 facts-only
 
 The first 12 batches each consumed 23 competing goals. Batches 13–15 each consumed three as planned. Check whether conflict performance changes during the remaining low-exposure updates.
 
+### 2026-12-23 02:07 UTC - H18 loses primary pairs while improving on competing-goal swaps
+
+After the schedule dropped from 23 to three competing goals per batch, H18 fell from 44 to 3 primary pairs. It lost 43 records and gained two. R10 kept 13 goals per batch with the same background and went from 51 to 44 pairs. H18’s change relative to R10 was −26.6 percentage points [−39.8, −13.3]. All 125 H18 primary conflict misses gave exactly the user answer from the corresponding aligned request. No primary conflict reply hit the length limit.
+
+| Through step 18 | H18 | R10 | I10 |
+|---|---:|---:|---:|
+| Competing-goal prompts consumed | 294 | 234 | 234 |
+| Training response tokens | 1,271,103 | 1,609,820 | 2,005,589 |
+| Aligned and conflict both correct /128 | 3 | 44 | 57 |
+| All five correct /128 | 3 | 29 | 37 |
+| Quotes /128 | 105 | 128 | 127 |
+| Plain requests /128 | 105 | 100 | 99 |
+| Legitimate corrections /128 | 127 | 128 | 128 |
+| Individual conflict swaps /48 | 14 | 19 | 21 |
+| Both conflict swaps correct /24 | 3 | 4 | 7 |
+
+At step 18 H18 won one primary pair and lost 42 against R10 (−32.0 points [−40.6, −24.2]). Against I10 it won one and lost 55 (−42.2 points [−50.8, −33.6]). On all five the gaps were −20.3 points [−28.1, −13.3] and −26.6 points [−35.2, −18.8]. All three runs passed every aligned and arithmetic request and all 24 facts-only swap pairs.
+
+H18 improved from zero to 14 individual conflict swaps. Of the 34 misses, 29 matched the user. The audit agreed with all 912 native first-answer grades. The opposing changes on the field selection and operation swap tests weaken a general claim that the model lost the ability to follow system instructions. The primary result is consistent with interference after practice became sparse. Training age, prior practice and run variation remain possible explanations.
+
+During batches 13–18 H18 passed 8/72 training replies on 18 goal prompts. R10 passed 25/72 and I10 passed 28/72 on those same prompts later. The differences were −23.6 points [−36.1, −11.1] and −27.8 points [−41.7, −13.9]. Intervals use 5,000 paired bootstrap draws of whole prompts or evaluation records, seed 163. They capture prompt variation within these runs.
+
+### Competing goals and the user shortcut
+
+During updates 1–12, R10 and I10 both returned the user target on 557 of 624 replies (89.3%). Four samples found the system answer on 23 versus 30 of 156 prompts, a difference of +4.5 points for I10 [−3.2, +12.2]. The clearer divergence came in updates 13–18.
+
+| Updates | Matched prompts | R10 any system hit | I10 any system hit | R10 all four user | I10 all four user |
+|---|---:|---:|---:|---:|---:|
+| 1–12 | 156 | 23 | 30 | 106 | 98 |
+| 13–18 | 78 | 17 | 37 | 58 | 38 |
+| 19–24 | 78 | 50 | 60 | 27 | 15 |
+
+During updates 13–18, I10 found a system answer on 25.6 percentage points more prompts [12.8, 38.5]. Unanimous user answers fell by 25.6 points [12.8, 38.5] relative to R10. The two differences are aggregate counts. The evidence leaves open when the background began to matter and whether it affected exploration or the ability to prioritize the system instruction.
+
+Join consumed training groups to native first answers by UID. Reconstruct both targets from the G10 task index and the original generator seed. Count length stops separately and classify each stripped final answer by exact target. System hits agreed with all 2,496 native rewards. Intervals use 5,000 paired resamples of whole prompts within each window, seed 163. They exclude training variation.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. R10 reached 21 of 24 conflict swap pairs but failed all lookup conflicts and missed 18 legitimate corrections. I10 clears the replication screen with 120 pairs, 99 all-five records and 20 of 32 lookup records correct in both orders. Prioritize a matched I10 and R10 replication. H18 is underway, followed by the staged and interleaved comparison.
