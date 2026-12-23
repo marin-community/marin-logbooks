@@ -1589,3 +1589,23 @@ At d768 on the prefix-weighted trajectory 8/32/64, the formal prediction for upd
 D768 direct 256 updates measured .02630 and .03151. Inverse root missed by .00042 and .00071, holding by .00140 and .00128. The paired treatment change +.005211 [.003339, .007147] is due to lower 65K loss (−.004006) and higher 4K loss (+.001205). The cost at 16K is .001923. Averaging the two arms and comparing to the full published 16K handoffs at the same number of 65K updates leaves .01041 higher full loss and .01039 higher short loss, essentially no change in G. This is a large difference in preceding token budgets. Do not infer quality parity from gain.
 
 The original 24 MRCR examples give d2048 full PPL 1.21849, 1.10479, 1.05503 for standard, added slope and growing. Normalized recovery .85704, .93325, .95955. The d1024 forecast of +.0776 underestimates +.10251 by .02491. Removing the one row exceeding Qwen's cap changes the three Mochiko estimates by less than .0011.
+
+### 2026-12-23 15:56 UTC - The first late d2048 forecast
+
+**16× growing at step 223,860.** Original attention G = .035379. This is +.001324 [.000312, .002357] since update 512. Δ4K +.000412, Δ8K +.000478, Δ16K +.000140, Δ32K −.000522 and Δfull −.000912 [−.001891, .000045]. With earlier inference G = .035443 and Δfull −.000740. These are changes within one trajectory. They cannot identify the equal-budget treatment effect against an unmeasured standard model.
+
+| Forecast | G at 1024 | Absolute error |
+| --- | ---: | ---: |
+| Transfer per doubling (primary) | .035162 | .000217 |
+| Hold | .034055 | .001324 |
+| Inverse root | .033551 | .001828 |
+| Log | .035294 | .000085 |
+| Mean of inverse root and log | .034423 | .000956 |
+| Shared slope | .034962 | .000417 |
+| Same-recipe increment | .035516 | .000137 |
+| Mean of increment and inverse root | .034534 | .000845 |
+| Four-recipe mean increment | .035060 | .000319 |
+
+For the single arm use `paired_transfer._late` with 8, 32, 64, 128, 256, 512 at d2048 and the d1024 128, 512, 1024 saves. The held-out 1024 save comes from 6cf90148 resumed from 629d81bb. The paired error change of the primary prediction vs holding is −.001107 [−.001351, .000499]. The point estimate is useful, though the error comparison does not resolve the winner. For MRCR, apply `mrcr_budget.fit` to the same d2048 series with verification at 1024. Full answer PPL is 1.04436 [1.03780, 1.05291], gain .42351 BPB. Holding predicts 1.04683, inverse root 1.04509 and log 1.04040. These metrics favor different rules on this one point.
+
+**Next verification.** Keep the 13:20 prediction .036270 for 2048. An additional forecast re-anchored at 1024 adds the frozen .0011075 per doubling, predicting .036486. Also compare to holding .035379, and to repeating the last change, .036703. For PPL add the 1024 hold to the earlier fixed predictions. On the two document panels, compute `policy_comparison --coefficient C --panel HOLD STANDARD JOINT --panel PACKAGES STANDARD JOINT`. All three interventions and their combinations use identical resamples within each source. Each treatment is also compared with the same inference changes applied to the standard training arm.
