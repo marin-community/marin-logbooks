@@ -27,7 +27,7 @@ def panel(tmp_path):
         dict(
             source=domain,
             uid=str(i),
-            prompts={"full": f"long {i}", "4k": str(i)},
+            prompts={"full": f"long {i}", "4k": str(i), "64k": f"medium {i}"},
             target="a" * length,
             needles=2 if domain == "mrcr" else None,
             distance=None,
@@ -66,6 +66,8 @@ def _scores(corpus, run, update, *, bonus=0.0, qk=None, log_scale=None, wrong_pr
             length = len(doc["target"])
             for condition, prompt in doc["prompts"].items():
                 bpb = 1.0 + i - (gain if condition == "full" else 0.0)
+                if condition == "64k":
+                    bpb -= 0.05
                 row = dict(
                     uid=doc["uid"],
                     source=doc["source"],
@@ -122,6 +124,9 @@ def test_262k_continuation_uses_the_65k_endpoint_and_effective_attention(panel):
     kwargs = dict(verification={"grow": last}, parents={resumed: pilot})
     forecast = _gain(fit({"grow": paths}, panel, updates, 95, **kwargs), "grow")
     assert forecast.actual.value == pytest.approx(0.13 - 0.12 / math.sqrt(95))
+    beyond = _gain(fit({"grow": paths}, panel, updates, 95, condition="64k", **kwargs), "grow")
+    assert beyond.forecast.value == pytest.approx(0.08 - 0.12 / math.sqrt(95))
+    assert beyond.actual.value == pytest.approx(beyond.forecast.value)
     _scores(panel, resumed, 95, qk=1.66, log_scale=(65_536, 0.1, 2.0))
     with pytest.raises(ValueError, match="Changed attention"):
         fit({"grow": paths}, panel, updates, 95, **kwargs)

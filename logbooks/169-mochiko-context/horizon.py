@@ -61,6 +61,7 @@ class Checkpoint:
 class Prediction:
     size: str
     stage: str
+    condition: str
     series: str
     reference: str | None
     domain: str
@@ -170,6 +171,7 @@ def fit(
     donors: dict[str, Path] | None = None,
     donor_ends: dict[str, Path] | None = None,
     sources: Sequence[str] | None = None,
+    condition: str = "4k",
 ) -> list[Prediction]:
     """Fit each trajectory and its paired difference from the first trajectory."""
     if not series or any(len(paths) != len(updates) for paths in series.values()):
@@ -215,7 +217,7 @@ def fit(
         raise ValueError("Transfer requires the same rate and handoff within each comparison")
     if sources is None:
         sources = (*NATURAL, "mrcr") if stage == "ctx16k" else ("book", "code", "mrcr")
-    samples = matched_draws(files, corpus, sources)
+    samples = matched_draws(files, corpus, sources, condition)
     if {"book", "code"} <= samples.keys():
         samples["book_code"] = (samples["book"] + samples["code"]) / 2
 
@@ -245,6 +247,7 @@ def fit(
                     Prediction(
                         size=size,
                         stage=stage,
+                        condition=condition,
                         series=name,
                         reference=reference,
                         domain=domain,
@@ -275,6 +278,7 @@ def main():
     parser.add_argument("--donor-end", action="append", nargs=2, default=[], metavar=("NAME", "PATH"))
     parser.add_argument("--resume", action="append", nargs=2, default=[], metavar=("CHILD_ID", "PARENT_ID"))
     parser.add_argument("--sources", nargs="+", choices=SOURCES)
+    parser.add_argument("--condition", default="4k", help="Shorter prompt to compare with full, e.g. 64k for 262K.")
     args = parser.parse_args()
     for entries in (args.series, args.verify, args.donor, args.donor_end, args.resume):
         if len({key for key, *_ in entries}) != len(entries):
@@ -289,6 +293,7 @@ def main():
         donors={key: Path(path) for key, path in args.donor},
         donor_ends={key: Path(path) for key, path in args.donor_end},
         sources=args.sources,
+        condition=args.condition,
     ):
         print(json.dumps(asdict(row), allow_nan=False))
 
