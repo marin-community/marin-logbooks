@@ -1238,3 +1238,17 @@ The step-512 comparison favors temporary local attention, while the planned endp
 | Staggered sigmoid | +0.13484 | +0.02579 | +0.01065 | +0.00946 |
 
 Use `pairs(folder, arm, "resbase", step, partial=False)` in [replication.py](replication.py) to reproduce each row. The secondary study remains incomplete. Expert-count redistribution also produced a nonfinite loss on the first attempt of seed 14 at update 2,856. Failures appeared in both Reno and East. See the fresh-seed panel in either report for attempt outcomes and sensitivity to including successful retries.
+
+### 2026-12-23 UTC · Do the residual warmup curves cross later?
+
+The 5,120-step screen stopped about 42% of the way through a 12,288-step schedule. On the first nine common fresh seeds (5–13), at 5,120 updates, removing only routed outputs in layers 18–23 raised loss by 0.07738 in control, 0.03779 with uniform warmup, 0.02958 with linear ProRes and 0.02100 with staggered sigmoid. This could reflect either a delay or a persistent shift in which layers perform the work. The early runs saved probe summaries only, so restart all four arms from initialization for an equal-compute comparison.
+
+Keep the 24-layer d512 architecture, seed and data order within each group, optimizer schedule, batch of eight 4,096-token sequences, and all three warmup durations fixed in updates. Use H100 EP4, ring transport without assignment drops, all layers and both residual writes at every step. The four variants are resbase (control), resequal (500-step uniform ramp), reslin (linear ProRes, 40 updates times the one-based layer index), and ressig (sigmoid with midpoint 20 times layer index and scale 30, fully open from 960). Each arm sees 402,653,184 tokens. Run IDs follow `mdh-long-{variant}-s{seed}-1223`. Start with seeds 5–9. Use the same seed IDs as the short runs to compare trajectories, counting each new trajectory once.
+
+Score the same 128 fixed Paloma excerpts at 512, 1,536 and every multiple of 1,024 through 12,288. All gates are open during evaluation. Use the final paired intact loss differences for each staggered treatment versus uniform warmup as the two main contrasts, with Bonferroni-adjusted paired t intervals. Show all arms versus standard training as well. Measure catch-up by the paired change in the gap between updates 5,120 and 12,288 within these reruns. Report crossings as descriptive. Check whether they persist at the next probe and through the endpoint. Examine isolated routed ablations including layers 18–23 to distinguish better loss from a shift in where computation occurs. Report nonfinite attempts and exclude only comparisons missing endpoints.
+
+Example with the region allocated for a batch run, after setting the same data paths as above.
+
+```bash
+bash logbooks/165-mochi-dead-neurons/fast_h100.sh mdh-long-resbase-s5-1223 5 resbase 12288 42001 4 --submit "$REGION"
+```

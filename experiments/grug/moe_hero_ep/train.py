@@ -2296,7 +2296,10 @@ def _run_grug_local(config: GrugRunConfig) -> None:
                     if watch_stats is not None:
                         levanter.tracker.log(watch_stats, step=step)
 
-                if config.proxy_root is not None and current_step in (512, 1536, 3072, branch_step or stop_step):
+                if config.proxy_root is not None and (
+                    current_step in (512, 1536, 3072, branch_step or stop_step)
+                    or (branch_step is None and stop_step == 12288 and current_step % 1024 == 0)
+                ):
                     _proxy_evaluate(state.params, mesh, trainer.mp, metrics, config.proxy_root, run_id, current_step)
                 if branch_step is not None and config.proxy_root is not None and current_step >= branch_step:
                     if current_step == branch_step:
