@@ -55,11 +55,16 @@ def _winner(groups: list[tuple[int, int, str]], budget: int) -> str | None:
 
 def cases() -> tuple[Case, ...]:
     """Return 32 fresh synthetic cases per level, with paired budget changes."""
-    rng = Random(172_821_407)
+    return generate(172_821_407, 32, "")
+
+
+def generate(seed: int, per_level: int, prefix: str) -> tuple[Case, ...]:
+    """Make independent planning cases with a unique optimum in both states."""
+    rng = Random(seed)
     result = []
     for level, n, count in (("lower", 5, 2), ("medium", 7, 3), ("upper", 9, 4)):
         used = set()
-        while len(used) < 32:
+        while len(used) < per_level:
             labels = rng.sample(ascii_uppercase, n)
             activities = tuple(Activity(label, rng.randint(3, 25), rng.randint(5, 45)) for label in labels)
             signature = tuple(sorted((a.cost, a.attendees) for a in activities))
@@ -89,7 +94,7 @@ def cases() -> tuple[Case, ...]:
             used.add(signature)
             result.append(
                 Case(
-                    f"{level}-{len(used):02d}",
+                    f"{prefix}{level}-{len(used):02d}",
                     level,
                     activities,
                     count,
