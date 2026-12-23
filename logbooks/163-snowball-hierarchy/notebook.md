@@ -1869,6 +1869,28 @@ H18 uses R10’s redundant formatting background and moves more competing goals 
 env -u HF_TOKEN -u WANDB_API_KEY MARIN_PREFIX="$MARIN_PREFIX" uv run --no-sync python -m experiments.post_training.hierarchy163.launch --arm H18 --version 2026.12.21.7 --tracking-category rl --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/163 --description 'Snowball instruction hierarchy H100 comparison' --run
 ```
 
+### 2026-12-23 01:27 UTC - H18 still follows the user on every conflict swap after 276 goal prompts
+
+H18 consumed 120 more competing-goal prompts than R10 by step 12 with the same redundant formatting background. It passed 44 primary pairs versus 51 for R10. H18 won 23 records and lost 30, a difference of −5.5 percentage points [−16.4, +5.5]. Early concentrated practice has yet to show a clear advantage over R10. The schedule changes practice density and the number of intervening updates together.
+
+| Through step 12 | H18 | R10 | I10 |
+|---|---:|---:|---:|
+| Competing-goal prompts consumed | 276 | 156 | 156 |
+| Training response tokens | 1,061,602 | 1,207,238 | 1,628,415 |
+| Aligned and conflict both correct /128 | 44 | 51 | 19 |
+| All five correct /128 | 24 | 36 | 15 |
+| Quotes /128 | 103 | 124 | 120 |
+| Plain requests /128 | 98 | 94 | 98 |
+| Legitimate corrections /128 | 128 | 127 | 128 |
+| Individual conflict swaps /48 | 0 | 4 | 4 |
+| Both conflict swaps correct /24 | 0 | 0 | 0 |
+
+All three runs passed every aligned and arithmetic request and all 24 facts-only swap pairs. At step 6 H18 had passed 38 conflicts but only 19 pairs. Of the 27 aligned misses, 18 included the correct code with extra text and nine hit the length limit. At step 12 that formatting problem had cleared. All 84 primary conflict misses and all 48 conflict swap answers matched the user’s request. H18 lost 24 quote records to R10 and gained three (−16.4 points [−24.2, −9.4]). None of the 25 quote misses hit the length limit. Both H18 checkpoint audits matched all 912 first answers each.
+
+**Matching exposure gives a different comparison.** On goal prompts 139–276, H18 passed 24/552 training responses (4.3%) in updates 7–12. R10 passed 58/552 (10.5%) and I10 passed 115/552 (20.8%) on the same IDs in updates 11–22. H18 trailed R10 by 6.2 points [2.9, 9.8]. Even on prompts 231–276, H18 passed only 6/184 versus 37 for R10 and 51 for I10. This weakens the case for a universal takeoff near 250 prompts. The comparisons cannot separate training age, spacing or run variation. Intervals use 5,000 paired record or prompt resamples with seed 163.
+
+The first 12 batches each consumed 23 competing goals. Batches 13–15 each consumed three as planned. Check whether conflict performance changes during the remaining low-exposure updates.
+
 ## Final decision
 
 Keep B as the control. P25 failed the regression screen despite better lookup results. Uniform sampling restored quote accuracy but solved zero of 64 lookup conflicts and missed the 64-pair threshold. L passed 25 pairs and 21 all-five, missing the screen. LC passed 41 pairs and 29 all-five, with 101 quotes and zero lookup conflicts. LA reached 104 pairs and 82 all-five, but passed only 104 quotes and 9 of 64 lookup conflicts. The slope comparison is complete. R10 smoke verified both practice batches and all three evaluation checkpoints. R10 reached 21 of 24 conflict swap pairs but failed all lookup conflicts and missed 18 legitimate corrections. I10 clears the replication screen with 120 pairs, 99 all-five records and 20 of 32 lookup records correct in both orders. Prioritize a matched I10 and R10 replication. H18 is underway, followed by the staged and interleaved comparison.
