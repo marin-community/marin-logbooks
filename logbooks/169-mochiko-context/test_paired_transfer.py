@@ -132,3 +132,30 @@ def test_sealed_files_are_read_only_by_request_and_verification_does_not_refit(t
     late = rows["level", "16g", 2048]
     assert late.predictions["slope"].value == pytest.approx(0.47 + 2 * 0.03)
     assert late.actual is None
+
+
+def test_single_late_arm_keeps_the_other_sealed_and_scores_each_endpoint_from_512(tmp_path, pilots):
+    corpus, save = pilots
+    child = "cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148"
+    for update in (1024, 2048):
+        (tmp_path / f"cg169-p65-d2048-65x4-u{update}-a.jsonl").write_text("sealed")
+    save("d2048", "16g", (1024, 2048), lambda t, doc: 0.50 if t == 1024 else 0.48, run=child)
+    forecasts, tables = scorecard(
+        tmp_path,
+        corpus,
+        resume={child: PILOTS["d2048", "16g"]},
+        verify_late=2048,
+        verify_late_arm="16g",
+    )
+    verified = [r for r in forecasts if r.actual is not None and r.domain == "book_code"]
+    assert [(r.quantity, r.arm, r.update) for r in verified] == [("level", "16g", 1024), ("level", "16g", 2048)]
+    assert verified[-1].predictions["hold"].value == pytest.approx(0.47)
+    scores = {t.name: t.methods for t in tables if t.domain == "book_code"}
+    assert "verified_contrast" not in scores
+    # The donor adds .03 per doubling from .47, hitting .50 then missing .48 by .05.
+    assert scores["verified_level"]["slope"].mae.value == pytest.approx(0.025)
+    endpoint = scores["verified_level_16g_2048"]
+    assert endpoint["slope"].mae.value == pytest.approx(0.05)
+    advantage = endpoint["hold"].primary_minus_method
+    # The errors have opposite signs. Shared document offsets of -.003 to .001 count twice.
+    assert (advantage.value, advantage.low, advantage.high) == pytest.approx([0.04, 0.034, 0.042])

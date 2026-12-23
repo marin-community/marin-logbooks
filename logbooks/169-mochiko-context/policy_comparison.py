@@ -1,9 +1,15 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Compare frozen 65K policies on the same documents across two training recipes.
+"""Compare frozen 65K policies on the same documents across two checkpoints.
 
 Use --panel CORPUS STANDARD JOINT [QWEN] once per disjoint group of domains.
+STANDARD and JOINT are positional labels for reference and candidate. They
+can be different budgets of the same recipe, for example 128 and 1024.
+Use --identities with the same panels to audit the ordered score paths,
+checkpoints and attention settings as JSON lines before scoring. A null qk
+means the stage default. This mode checks model metadata only.
+
 Both Mochiko scores must include conditional token losses at 4K, 16K, 32K and
 full with history guard zero and similarity scale 16. Optional Qwen scores use
 measure --token-losses at those caps. The ensemble pairs 4K with each longer
@@ -26,6 +32,7 @@ from pathlib import Path
 import numpy as np
 
 from .analysis import (
+    ATTENTION_FIELDS,
     NATURAL,
     RESAMPLES,
     SEED,
@@ -160,22 +167,29 @@ def _distance(gains: dict[str, np.ndarray], candidate: str, reference: str) -> D
     )
 
 
-def compare(panels: list[Panel], coefficient: float) -> list[Result]:
-    """Return levels and paired differences for both recipes and all four policies."""
-    if not panels or coefficient not in BLEND:
-        raise ValueError("Provide at least one panel and choose coefficient 0.125 or 0.25")
+def _ordered_models(panels: list[Panel]) -> tuple[tuple, ...]:
     if {len(panel) for panel in panels} not in ({3}, {4}):
         raise ValueError("Supply CORPUS STANDARD JOINT and optionally QWEN on every panel")
+    identities = None
+    for _, standard, joint, *qwen in panels:
+        group = _identity(standard), _identity(joint), *(_identity(path, "qwen") for path in qwen)
+        if group[0][0] != group[1][0] or (identities is not None and group != identities):
+            raise ValueError("Different model sizes or inconsistent ordered checkpoints across panels")
+        identities = group
+    assert identities is not None
+    return identities
+
+
+def compare(panels: list[Panel], coefficient: float) -> list[Result]:
+    """Return levels and paired differences for both checkpoints and all four policies."""
+    if coefficient not in BLEND:
+        raise ValueError("Choose coefficient 0.125 or 0.25")
+    identities = _ordered_models(panels)
     with_qwen = len(panels[0]) == 4
     names = NAMES + QWEN if with_qwen else NAMES
     comparisons = COMPARISONS + QWEN_COMPARISONS if with_qwen else COMPARISONS
     samples = {}
-    identities = None
     for corpus, standard, joint, *qwen in panels:
-        group = _identity(standard), _identity(joint), *(_identity(path, "qwen") for path in qwen)
-        if group[0][0] != group[1][0] or (identities is not None and group != identities):
-            raise ValueError("Different model sizes or inconsistent checkpoints across panels")
-        identities = group
         a, b = read_scores(standard), read_scores(joint)
         _check_match(a, b)
         if any(row.n_tokens != b[key].n_tokens for key, row in a.items()):
@@ -194,7 +208,6 @@ def compare(panels: list[Panel], coefficient: float) -> list[Result]:
         (n, book), (m, code) = samples["book"], samples["code"]
         samples["book_code"] = n + m, (book + code) / 2
 
-    assert identities is not None
     results = []
     for source, (count, matrix) in samples.items():
         values = dict(zip(names, matrix.transpose(1, 2, 0), strict=True))
@@ -218,12 +231,35 @@ def compare(panels: list[Panel], coefficient: float) -> list[Result]:
     return results
 
 
-def main():
+def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--panel", type=Path, nargs="+", action="append", required=True, metavar="PATH")
-    parser.add_argument("--coefficient", type=float, choices=tuple(BLEND), required=True)
-    parser.add_argument("--compact", action="store_true")
-    args = parser.parse_args()
+    parser.add_argument("--coefficient", type=float, choices=tuple(BLEND))
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--compact", action="store_true")
+    output.add_argument("--identities", action="store_true", help="Print ordered checkpoint metadata only")
+    args = parser.parse_args(argv)
+    if args.identities:
+        models = _ordered_models(args.panel)
+        fields = (
+            "size",
+            "checkpoint",
+            "tokenizer_revision",
+            *ATTENTION_FIELDS,
+            "depth_ramp",
+            "uniform_ramp",
+            "adapter_sha256",
+        )
+        roles = ("standard", "joint", "qwen")[: len(models)]
+        for corpus, *paths in args.panel:
+            for role, path, model in zip(roles, paths, models, strict=True):
+                row = dict(corpus=str(corpus), role=role, scores=str(path), **dict(zip(fields, model, strict=True)))
+                if role == "qwen":
+                    row["tokenizer_revision"] = row["checkpoint"].split("@")[1]
+                print(json.dumps(row, allow_nan=False))
+        return
+    if args.coefficient is None:
+        parser.error("--coefficient is required for policy comparison")
     results = compare(args.panel, args.coefficient)
     if args.compact:
         print("source n size coefficient candidate minus reference | BPB 4K | 16K | 32K | full | G4 | G16 (95% CI)")

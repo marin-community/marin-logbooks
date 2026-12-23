@@ -7,7 +7,7 @@ import pytest
 
 from .corpus import TOKENIZER_REVISION, Example
 from .long_agents import write_panel
-from .policy_comparison import compare
+from .policy_comparison import compare, main
 from .test_conditional_ensemble import CORRECTED, NATIVE, _mixture, _row
 
 SHIFT = {"4k": 0.03, "16k": 0.02, "32k": 0.01, "full": -0.01}
@@ -142,6 +142,45 @@ def _qwen_panel(root, *sources):
             rows.append(dict(row, condition="8k"))
     qwen.write_text("".join(json.dumps(row) + "\n" for row in reversed(rows)))
     return corpus, standard, joint, qwen
+
+
+def test_ordered_ids_make_same_recipe_budget_deltas_auditable(tmp_path, capsys):
+    panels = [_qwen_panel(tmp_path, "book"), _qwen_panel(tmp_path, "code")]
+    args = ["--identities"]
+    for panel in panels:
+        args.extend(["--panel", *map(str, panel)])
+        for path, step in zip(panel[1:3], (128, 1024), strict=True):
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            for row in rows:
+                row.update(
+                    checkpoint=f"root/16g/checkpoints/step-{222836 + step}",
+                    qk=1.48,
+                    log_scaling_n_floor=16384,
+                    log_scaling_alpha=0.2,
+                    log_scaling_power=1.0,
+                )
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+    main(args)
+    records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [r["role"] for r in records] == ["standard", "joint", "qwen"] * 2
+    assert [r["scores"] for r in records] == [str(path) for panel in panels for path in panel[1:]]
+    assert [r["checkpoint"] for r in records[3:5]] == [
+        "root/16g/checkpoints/step-222964",
+        "root/16g/checkpoints/step-223860",
+    ]
+    assert records[1]["stage"] == "ctx65k" and records[1]["size"] == "d2048"
+    assert records[1]["log_scaling_n_floor"] == 16384 and records[1]["qk"] == 1.48
+    assert records[2]["stage"] == "qwen" and records[2]["tokenizer_revision"] == "a" * 40
+    results = {(r.source, r.candidate, r.reference): r for r in compare(panels, 0.125)}
+    assert results["book_code", "joint_native", "standard_native"].g4.value == pytest.approx(0.04)
+
+    corpus, first, second, qwen = panels[1]
+    swapped = [panels[0], (corpus, second, first, qwen)]
+    with pytest.raises(ValueError, match="inconsistent ordered checkpoints"):
+        compare(swapped, 0.125)
+    with pytest.raises(ValueError, match="inconsistent ordered checkpoints"):
+        main(["--identities", "--panel", *map(str, swapped[0]), "--panel", *map(str, swapped[1])])
 
 
 def test_absolute_gap_changes_after_pooled_gain_crosses_qwen(tmp_path):

@@ -9,6 +9,15 @@ r"""Two frozen 65K transfers on book and code context gain (4K minus full BPB).
 Default forecasts use only d2048 4 and 16g up to 512. To score them, add
 --verify-corners 512 or --verify-late 2048 and --resume CHILD PARENT for
 each new continuation. Verification is cumulative through the given update.
+To verify growing 16x alone from the 512 origin, append
+
+    --verify-late 2048 --verify-late-arm 16g --resume \
+        cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148 \
+        cg169-d2048-65k-x16-512-p2048-growing-gb200-629d81bb
+
+This reads no 4x results after 512. The verified_level_16g_2048 table
+reports paired absolute errors on that endpoint. The verified_level table
+averages 1024 and 2048. Late contrasts require both measured arms.
 
 Corners use the measured same-attention reference at the target budget.
 Transfer the donor's 16 minus 4 effect to 4, or 4g minus 16g to 16g.
@@ -99,12 +108,17 @@ class Benchmark:
     methods: dict[str, Comparison]
 
 
-def _inputs(root: Path, resume: dict[str, str], verify_corners: int, verify_late: int) -> dict[Key, Path]:
+def _inputs(
+    root: Path, resume: dict[str, str], verify_corners: int, verify_late: int, verify_late_arm: str | None
+) -> dict[Key, Path]:
     if any(child in PARENTS and PARENTS[child] != parent for child, parent in resume.items()):
         raise ValueError("Conflicting continuation parents")
     groups = [(size, ARMS, steps) for size, steps in DONORS.items()]
     late = tuple(t for t in LATE if t <= verify_late)
-    groups.extend([("d1536", ("4", "16"), PREFIX), (TARGET, REFERENCES, (*PREFIX, 256, 512, *late))])
+    groups.append(("d1536", ("4", "16"), PREFIX))
+    for arm in REFERENCES:
+        steps = late if verify_late_arm in (None, arm) else ()
+        groups.append((TARGET, (arm,), (*PREFIX, 256, 512, *steps)))
     if verify_corners:
         groups.append((TARGET, MISSING, tuple(t for t in CORNERS if t <= verify_corners)))
 
@@ -227,6 +241,9 @@ def _evaluate(g: Gains, domain: str) -> tuple[list[Forecast], list[Benchmark]]:
             tables.append(_benchmark(domain, f"verified_{quantity}", primary, known))
             if quantity == "corner":
                 tables.append(_benchmark(domain, "verified_corner_4g", primary, [r for r in known if r.arm == "4g"]))
+            if quantity == "level" and len({r.arm for r in known}) == 1:
+                for row in known:
+                    tables.append(_benchmark(domain, f"verified_level_{row.arm}_{row.update}", primary, [row]))
         for row in rows:
             estimate = row.predictions[primary]
             forecasts.append(
@@ -252,11 +269,14 @@ def scorecard(
     resume: dict[str, str] | None = None,
     verify_corners: int = 0,
     verify_late: int = 0,
+    verify_late_arm: str | None = None,
 ) -> tuple[list[Forecast], list[Benchmark]]:
     """Forecast d2048 and evaluate frozen comparisons with shared document resamples."""
     if verify_corners not in (0, *CORNERS) or verify_late not in (0, *LATE):
         raise ValueError("Unknown verification budget")
-    files = _inputs(root, resume or {}, verify_corners, verify_late)
+    if verify_late_arm is not None and (not verify_late or verify_late_arm not in REFERENCES):
+        raise ValueError("Single-arm verification requires a late budget and one of 4 or 16g")
+    files = _inputs(root, resume or {}, verify_corners, verify_late, verify_late_arm)
     samples = matched_draws(list(files.values()), corpus, ("book", "code"))
     samples["book_code"] = (samples["book"] + samples["code"]) / 2
     forecasts, tables = [], []
@@ -275,6 +295,7 @@ def main():
     parser.add_argument("--resume", nargs=2, action="append", default=[], metavar=("CHILD", "PARENT"))
     parser.add_argument("--verify-corners", type=int, choices=CORNERS, default=0)
     parser.add_argument("--verify-late", type=int, choices=LATE, default=0)
+    parser.add_argument("--verify-late-arm", choices=REFERENCES, help="Limit late verification to one reference arm")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     if len(dict(args.resume)) != len(args.resume):
@@ -285,6 +306,7 @@ def main():
         resume=dict(args.resume),
         verify_corners=args.verify_corners,
         verify_late=args.verify_late,
+        verify_late_arm=args.verify_late_arm,
     )
     if args.json:
         payload = dict(forecasts=list(map(asdict, forecasts)), benchmarks=list(map(asdict, tables)))

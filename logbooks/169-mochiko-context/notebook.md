@@ -1840,3 +1840,17 @@ The [launch manifest](launches.md) covers 1,090 attempts through the first 128-u
 **More long books.** On the distinct 72-title panel the d768 pilot with standard 4× at 95 produced ΔG64 +.004649 [.003624, .005753] and Δfull −.005582 [−.006911, −.004276] from the parent. The first 24 predicted +.006903 and −.006808. The improvement in full loss replicates, but Δ4K +.000795 no longer clears the .0005 guard. The released 262K model gives +.004533 G64, −.004893 full and +.000615 at 4K. For a one-pass intervention try half and three-quarter parameter changes from the parent with the same 262K attention. Also test attention alone if available. Choose on the first 24, apply the same guard and retest on the 72. For d1024, G64 at update 32 reached .00178 standard and .00331 growing. At 64, the corresponding forecasts are .00391/.00456 inverse root, .00680/.00690 log, −.00038/.00326 matched donor and .00178/.00331 holding.
 
 **Retrieval with correction.** Run `retrieval_policy --panel CONDITIONAL RETRIEVAL CORPUS --coefficient .25 --history-guard 0 --similarity-scale 16` at d768 with corrected 4K and full views and raw BM25, random or contiguous 8K experts. Use the 17:22 grid. For d2048 use .125 and repeat the panel option for the two disjoint domains. The 158 native 4K and full token-loss vectors per size agree exactly across the retrieval and correction files for each of d768, d1024 and d2048.
+
+### 2026-12-23 17:28 UTC - Calibrate direct d2048 and make the one-arm result reproducible
+
+At the first 128 direct updates, d2048 G4 reaches .02864, short .54404 and full .51540. Using the d1024 64→128 increment gives forecast errors +.00049, +.00011 and −.00039 respectively. Carrying 64 forward missed by −.00162, +.00068 and +.00230. The paired advantage on gain prediction spans zero. Freeze forecasts using 8, 32, 64 and 128 and the matched direct d1024 increments. Holding predicts .02864 / .54404 / .51540 throughout.
+
+| Direct updates | G4 transfer | Short transfer | Full transfer | G4 inverse root | G4 log |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 256 | .03068 | .54327 | .51259 | .03114 | .03544 |
+| 384 | .03122 | .54259 | .51137 | .03196 | .03823 |
+| 512 | .03203 | .54127 | .50923 | .03244 | .04021 |
+
+For the 768 horizon add the d1024 direct increment once available. For later targets report holding, inverse root and log comparisons with both the 128 and 512 origins. Estimate the 128→1,024 and 128→2,048 gain increments from the already measured staged d2048 doses at the same inference setting. The staged arm starts later in the learning rate schedule. The 4,096-step schedule comparison uses the 17:27 prediction.
+
+**Reproducibility.** Use `policy_comparison --identities` in place of `--coefficient .125` to inspect the order, attention and checkpoint of every model. For the 512→2,048 staged verification, run `paired_transfer --root scratch/scores --corpus PANEL --verify-late 2048 --verify-late-arm 16g --resume cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148 cg169-d2048-65k-x16-512-p2048-growing-gb200-629d81bb --json`. Select the book_code result for verified_level_16g_2048. This reproduces the one-arm analysis with the same forecast function and no scores from standard beyond 512.
