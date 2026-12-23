@@ -503,3 +503,16 @@ On the d768 65K continuation at 256 updates, 4× standard and 16× growing gains
 **Second stage.** To isolate 65K training at d2048 before the production 16K parent is available, use a common shorter parent at 222836 = 220788 + 2048. Use `--from-16k 4 2048` with `--from-16k-at-update` for each of the six intermediate saves above. Preserve the optimizer, schedule and absolute step. Use a fresh common 65K shuffle seed 65536 to avoid deterministically replaying the early stream. Documents can still recur. This is a different training history and learning-rate position from the full ladder.
 
 **MRCR audit.** All 114 originals match the pinned OpenAI data. For these development probes the short budget limits the prompt, and the gold continuation can push total input past 4096. At 16K three Qwen examples cross 16384 tokens. The nonce boundary uses separate prompt and target tokenization. Use `mrcr_tree --corpus choice16.jsonl.gz --swaps reverse16.jsonl.gz --pair ORIGINAL REVERSED` for both `cg169-{c,r}16-d1536-16-a` and `cg169-{c,r}16-q2b-a` and repeat at 65K. An exploratory calculation on those development files found near-chance constrained ordinal selection. The script checks this retrospectively. This diagnostic uses edited ordinals as well as original ones. It never enters the original-answer perplexity estimate.
+
+### 2026-12-23 08:24 UTC - Freeze the matched-budget comparison to Harrier 4×
+
+These [horizon fits](https://github.com/marin-community/marin-logbooks/commit/ab30fa950621e3f289fdf027b3cb1d37ec65e54c) use only the first 128 updates. The 256 intermediate for d768 is already known, so only the final 384 test remains prospective. No d1024 scores after 128 yet. The 4× forecast and difference to growing at each final budget are:
+
+| 65K, target | Hold 128 (4×, difference) | Inverse root | Log updates | Same fraction of training, d512 effect |
+| --- | ---: | ---: | ---: | ---: |
+| d768, 384 | .02707, +.00383 | .02699, +.00354 | .02799, +.00306 | +.00567 |
+| d1024, 1024 | .02959, +.00090 | .03084, +.00017 | .03477, −.00158 | +.00567 |
+
+The [all-ordinal companion](https://github.com/marin-community/marin-logbooks/commit/ab30fa950621e3f289fdf027b3cb1d37ec65e54c) reproduces the exploratory result. At 16K, d1536 and Qwen 2B select the right answer 29.17% and 29.17% of the time, with path cross-entropies of 3.16 and 4.14 bits per request. At 65K the corresponding results are 29.17%, 29.69%, 3.25 and 4.01 bits. Uniform answer choice averages 29.17% and 2 bits across the balanced needle strata. Greedy selection is restricted to the candidate tree, with ordinals equally weighted within each conversation. Even this restricted task is hard. Keep the body perplexity separate.
+
+**Schedule note.** The first 65K update at the planned short handoff uses 4.89088% of peak. At the stock handoff it uses 1.55017%. Both use the same linear decay. Report this as a separate schedule. Check a rate-matched arm where possible. At d768, test 4× growing to separate the attention effect from the sampling effect.
