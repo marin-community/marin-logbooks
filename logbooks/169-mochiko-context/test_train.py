@@ -193,8 +193,17 @@ def test_checkpoint_slices_follow_phase_handoff(phase, tmp_path, sample):
     assert sorted(c.step - start for c in checkpoints) == [3, 7, 10]
 
 
-@pytest.mark.parametrize(("phase", "qk", "floor"), [("16k", 1.30, 4_608), ("65k", 1.48, 16_384)])
-def test_growing_attention_matches_evaluator_and_resumes_its_own_arm(phase, qk, floor, tmp_path, sample, monkeypatch):
+@pytest.mark.parametrize(
+    ("phase", "mode", "qk", "floor", "alpha"),
+    [
+        ("16k", train.Attention.GROWING, 1.30, 4_608, 0.2),
+        ("65k", train.Attention.GROWING, 1.48, 16_384, 0.2),
+        ("65k", train.Attention.EARLY, 1.48, 5_632, 0.113),
+    ],
+)
+def test_growing_attention_matches_evaluator_and_resumes_its_own_arm(
+    phase, mode, qk, floor, alpha, tmp_path, sample, monkeypatch
+):
     monkeypatch.setattr(train, "PUBLISHED_PREFIX", str(tmp_path / "published"))
     monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
 
@@ -212,8 +221,8 @@ def test_growing_attention_matches_evaluator_and_resumes_its_own_arm(phase, qk, 
         return materialized_config(step, str(tmp_path))
 
     control = config_for(train.Attention.STANDARD)
-    growing = config_for(train.Attention.GROWING)
-    assert growing.model == inference_attention(control.model, qk_mult=qk, log_scale=LogScaling(floor, 0.2, 1.0))
+    growing = config_for(mode)
+    assert growing.model == inference_attention(control.model, qk_mult=qk, log_scale=LogScaling(floor, alpha, 1.0))
     assert growing.optimizer == control.optimizer
     assert growing.data == control.data
     assert growing.trainer.data_seed == control.trainer.data_seed
@@ -226,7 +235,7 @@ def test_growing_attention_matches_evaluator_and_resumes_its_own_arm(phase, qk, 
         checkpointer = trainer.checkpointer.create(trainer.id)
         tree = {"step": jax.numpy.asarray(start + offset)}
         checkpointer.save_final_checkpoint(tree=tree, step=start + offset)
-    retry = config_for(train.Attention.GROWING).trainer.trainer
+    retry = config_for(mode).trainer.trainer
     restored = restore_grug_state_from_checkpoint(
         {"step": jax.numpy.asarray(0)},
         checkpoint_search_paths=retry.load_checkpoint_path,

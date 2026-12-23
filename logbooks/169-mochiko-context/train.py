@@ -29,6 +29,7 @@ batches of this phase. This mode prints aggregate weights and exits before train
 Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
 Pass --attention growing to keep the parent's QK multiplier and scale global queries by visible
 document length. The plan prints the matching --qk and --log-scale options for measure.py.
+Use --attention early at 65K to reach global QK 1.66 near 16K while matching growing at 65K.
 """
 
 import dataclasses
@@ -116,6 +117,7 @@ class Accelerator(StrEnum):
 class Attention(StrEnum):
     STANDARD = "standard"
     GROWING = "growing"
+    EARLY = "early"
 
 
 def _extension_layout(size: str, phase: LCEPhase, override: Layout | None) -> LadderLayout:
@@ -339,16 +341,23 @@ def pilot(
         raise ValueError(f"{size} supports 1 to {continuation.stop_step - start} updates at {phase}")
 
     model_phase = target_phase
-    if attention == Attention.GROWING:
-        # The 16K pilot leaves the 4K conditioning window plus 512 target tokens unscaled.
+    if attention == Attention.EARLY and target_phase != LCE_65K:
+        raise ValueError("The early ramp is defined for the 65K extension")
+    if attention != Attention.STANDARD:
         qk = schedule.model.qk_mult if target_phase == LCE_16K else LCE_16K.qk_mult
-        floor = 4_608 if target_phase == LCE_16K else LCE_16K.seq_len
-        scaling = LogScaling(n_floor=floor, alpha=0.20, power=1.0)
+        if attention == Attention.EARLY:
+            # Match the two global scales while keeping short inputs at the parent's QK.
+            scaling = LogScaling(n_floor=5_632, alpha=0.113, power=1.0)
+        else:
+            # Keep the 4K conditioning window plus 512 target tokens unscaled at 16K.
+            floor = 4_608 if target_phase == LCE_16K else LCE_16K.seq_len
+            scaling = LogScaling(n_floor=floor, alpha=0.20, power=1.0)
         model_phase = dataclasses.replace(target_phase, qk_mult=qk, log_scaling=scaling)
         suffix += f"-{attention}"
         variant = (*variant, attention, qk, scaling)
         click.echo(
-            f"Evaluate with --stage ctx{phase} --qk {qk:g} --log-scale {floor} {scaling.alpha:g} {scaling.power:g}"
+            f"Evaluate with --stage ctx{phase} --qk {qk:g} "
+            f"--log-scale {scaling.n_floor} {scaling.alpha:g} {scaling.power:g}"
         )
     if mesh is not None:
         suffix += f"-n{mesh.nodes}cp{mesh.context_axis_size}"
@@ -484,7 +493,7 @@ def pilot(
     type=click.Choice([mode.value for mode in Attention]),
     default=Attention.STANDARD.value,
     show_default=True,
-    help="Growing keeps the parent QK multiplier and log-scales global queries above the phase floor.",
+    help="Growing and early keep the parent QK multiplier and log-scale global queries. Early starts at 5632 keys.",
 )
 @click.option(
     "--mesh",
