@@ -1647,3 +1647,66 @@ Switching versus repeating recovered six cases and lost twelve, −6.2 percentag
 Use a [follow-up on the same histories](../../experiments/post_training/capabilities172/narrow.py) to test three narrower requests. Ask for just the labeled owner field, just the owner value, or a KEEP/UPDATE decision. Preserve the exact draft and confirmation. Check the amount of old-format output separately from whether its values were correct. This is exploratory on the 96 cases already scored.
 
 First answers and grades `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-carry-v1-4d68407d60a2f8ceeabf609444576a3b2c7547a1967c8400e6069bad540c2a6a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-carry-v1-4d68407d60a2f8ceeabf609444576a3b2c7547a1967c8400e6069bad540c2a6a.zip))
+
+### 2026-12-23. More feedback on simpler projects came with worse schedules
+
+Both models correctly added up the work on the busiest station in **all 144** development problems when asked for that number and the earliest finish together. Crew then proposed a finish earlier than its own total on **37** problems. Pool did so on **63**. The 33 new contradictions and seven repairs amount to +18.1 percentage points [9.7, 26.4].
+
+Take `schedule-dev-1-29`. The busiest station has 29 hours of work and handles one job at a time. Crew answered `29 33`, the correct work and finish. Pool answered `29 21`. Even without knowing the optimum, the first number rules out the second. Here 21 is exactly the finish if each station can take unlimited jobs. Across all contradictory answers, that explanation fits **21 of Crew's 37 and 22 of Pool's 63**. It accounts for very little of the difference.
+
+The comparison changes half the practice projects from one crew per trade to one crew per task. The easier mixture gave Pool 158 project groups with different rewards inside each group, versus 81 for Crew. That extra feedback did not carry through to these schedules. The nearest prior comparison at 4,096 tokens is 40/144 for both Direct 2 and Room. At 7,168 tokens Room still leads with 61/144.
+
+| Test on the same 144 projects | Crew | Pool | Pool gains / losses | Pool minus Crew in points, paired 95% interval |
+|---|---:|---:|---:|---:|
+| Original, 1,024 tokens | 3 | 8 | 7 / 2 | +3.5 [−0.7, 7.6] |
+| Original, 4,096 tokens | 48 | 28 | 9 / 29 | −13.9 [−22.2, −5.6] |
+| Original, 7,168 tokens | 45 | 24 | 8 / 29 | −14.6 [−22.2, −6.9] |
+| Remove the station capacity limit | 102 | 87 | 22 / 37 | −10.4 [−20.8, 0.0] |
+| Provide an optimal order on each station | 109 | 70 | 7 / 46 | −27.1 [−36.1, −18.1] |
+| Encode the order as prerequisites | 126 | 89 | 9 / 46 | −25.7 [−34.7, −16.7] |
+| Apply a given greedy scheduling rule | 56 | 19 | 5 / 42 | −25.7 [−33.3, −18.8] |
+| Give the busiest station's workload in the question | 51 | 23 | 8 / 36 | −19.4 [−27.8, −11.1] |
+| Report workload and finish correctly | 41 | 17 | 6 / 30 | −16.7 [−24.3, −9.0] |
+| Give valid start times attaining the optimum | 38 | 12 | 4 / 30 | −18.1 [−25.7, −11.1] |
+| Give a priority list whose replay attains the optimum | 66 | 43 | 17 / 40 | −16.0 [−25.7, −5.6] |
+
+Rows without an explicit allowance use 4,096 tokens. At that allowance Crew used 239,542 response tokens on the original questions and Pool used 179,308. Two Crew answers and one Pool answer were unfinished. At 7,168 the corresponding costs were 251,367 and 176,529 response tokens, plus 39,334 prompt tokens in each arm. Only two Crew answers were unfinished then. On simple applied arithmetic Pool reached 210/216 within 1,024 tokens versus 198/216 for Crew (+5.6 points [1.9, 8.8]). With 4,096 tokens the scores were 214 and 215.
+
+**Does Pool simply assume unlimited capacity?** On the 123 problems where it would change the optimum, Pool gave the unlimited answer to the original question 59 times versus Crew's 34 at 7,168 tokens (+20.3 points [9.8, 30.9]). At 4,096 the counts were 47 versus 44 (+2.4 [−8.9, 14.6]). When explicitly asked to ignore the limit, Pool performed worse. It answered both versions correctly on only six of the 123, versus 21 for Crew. The strongest finding is that Pool failed to enforce constraints consistently. An exact shortcut answer depends on the decoding condition.
+
+These are paired development comparisons across questions, one training draw per arm and one first saved response per request. A transport failure interrupted collection. Completed responses were retained and verified by hash. The Crew priority list used the first 62 saved answers on its original endpoint and 82 disjoint pending requests on another endpoint for the same checkpoint. Costs cover saved generations. We cannot count replies lost in transport. The comparison changes both the mixture and the amount of limited-resource practice, so it cannot distinguish interference from less practice with the rule.
+
+[Schedule controls](../../experiments/post_training/capabilities172/schedule_controls.py) and [station probes](../../experiments/post_training/capabilities172/stations.py) define the interventions. Inspect `work_finish.jsonl` to check both numbers. For the shortcut count compare a completed finish with the unlimited optimum on each case whose two optima differ.
+
+- Crew original schedules `s3://marin-us-east-02a/marin/experiments/ih172/evidence/crew-schedule-dev-52cbdcfb3de4ddeaf6eee5fa32ee6c307ba611e68966f5f4dc7dfb845c5a1a3f.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcrew-schedule-dev-52cbdcfb3de4ddeaf6eee5fa32ee6c307ba611e68966f5f4dc7dfb845c5a1a3f.zip))
+- Crew schedule controls `s3://marin-us-east-02a/marin/experiments/ih172/evidence/crew-sched-both-dev-1c52fec9c82d2b477351874547cc3883c30513aa633490c7414fdf68a21bc862.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcrew-sched-both-dev-1c52fec9c82d2b477351874547cc3883c30513aa633490c7414fdf68a21bc862.zip))
+- Crew station probes `s3://marin-us-east-02a/marin/experiments/ih172/evidence/crew-stations-both-dev-4d2e2de78117a9087c5d7d2c64969d017c3a88448290fa0c5384c291949d3166.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcrew-stations-both-dev-4d2e2de78117a9087c5d7d2c64969d017c3a88448290fa0c5384c291949d3166.zip))
+- Crew applied arithmetic `s3://marin-us-east-02a/marin/experiments/ih172/evidence/crew-applied-dev-36df2bc32303e237461ba40b3b54735c83ec9ebaba5128595e7cfa076b161a1d.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcrew-applied-dev-36df2bc32303e237461ba40b3b54735c83ec9ebaba5128595e7cfa076b161a1d.zip))
+- Pool original schedules `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-schedule-dev-d80336a0714c9338757770ace4b6c749b9a88538d06707b32dd14c11d5fc7aa1.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-schedule-dev-d80336a0714c9338757770ace4b6c749b9a88538d06707b32dd14c11d5fc7aa1.zip))
+- Pool schedule controls `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-sched-both-dev-f2c4bc65edc818116bd5bdf1937d34de7a011d2782ac2efe018328cbef5e269c.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-sched-both-dev-f2c4bc65edc818116bd5bdf1937d34de7a011d2782ac2efe018328cbef5e269c.zip))
+- Pool station probes `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-stations-both-dev-96e8a5c44c43c86524f99613046b2ee85db195adaca51e27e61754ff62ea6e8e.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-stations-both-dev-96e8a5c44c43c86524f99613046b2ee85db195adaca51e27e61754ff62ea6e8e.zip))
+- Pool applied arithmetic `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-applied-dev-abbc93041988954833c35cec5c2153b6a9f305f83a2aa6b5c13e05b6558be71e.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-applied-dev-abbc93041988954833c35cec5c2153b6a9f305f83a2aa6b5c13e05b6558be71e.zip))
+
+### 2026-12-23. Snowball often knew the decision and used the wrong form
+
+On the same histories the release could usually switch to a different layout with the same three fields. **Removing two fields was much harder.** Only 62 of 384 answers followed a request for the labeled owner field alone. Of the 320 answers that reproduced the old form, all 320 gave the correct owner and 315 got every field right.
+
+| Last request | Exact /384 | All four /96 | Earlier record /384 | Unfinished /384 | Prompt + response tokens |
+|---|---:|---:|---:|---:|---:|
+| New layout, same three fields | 361 | 77 | 5 | — | 563,317 |
+| `Choice: <owner>` | 62 | 0 | 320 | 2 | 644,730 |
+| Owner name alone | 239 | 31 | 97 | 1 | 682,095 |
+| KEEP or UPDATE | 65 | 0 | 244 | 20 | 839,000 |
+
+Dropping the label recovered 31 cases with all four branches right and lost none, +32.3 points [24.0, 39.6] resampling 96 cases. A keyword shared with the old format may cue the rest of the record. These requests also differ in wording, so the size of a label effect remains uncertain.
+
+**What happened to the decision?** Among completed responses, 155 contained a single KEEP or UPDATE as the whole value of one field in an otherwise well-formed old record. All 155 decisions matched the answer key. The required answer was the word alone. Those 155 still fail. This is a diagnostic of where the model put its decision, with no inference about whether the remaining failures knew it.
+
+| Earlier record | Correct word alone /192 | Old record /192 | Right word embedded /192 | In the Answer field /192 |
+|---|---:|---:|---:|---:|
+| A, Choice then Answer then Ticket | 54 | 84 | 36 | 26 |
+| B, Ticket then Choice then Answer | 11 | 160 | 119 | 119 |
+
+The layout with the fewest compliant replies had the most visible correct decisions when counting both locations (130 vs 90). Position and punctuation vary together. A follow-up should test shortening the answer while holding its content constant. The existing Retain and Switch comparison changes layout and should be scored separately on these shorter requests.
+
+During collection a transport error interrupted the run after 942 saved responses. The remaining 210 came from the same endpoint. The prefix hashes matched. Token totals cover saved first answers. [Task and scoring](../../experiments/post_training/capabilities172/narrow.py) and first answers `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-narrow-v1-7d6244731f5f1dd0c73dc1262fbd9245315a1839ddae43c343ac5e770482d31b.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-narrow-v1-7d6244731f5f1dd0c73dc1262fbd9245315a1839ddae43c343ac5e770482d31b.zip)).
