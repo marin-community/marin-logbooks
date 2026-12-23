@@ -2099,7 +2099,11 @@ def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, diges
         images: dict[str, str] = {}
         for (repo, revision, root), files in plan_database_images(rows_by_source[source], api, tree_cache).items():
             tag = f"{prefix}-{slug(root.strip('/'))}"
-            images[root] = build_shared_image(tag, base, setup, files, authfile, "/workspace")
+            images[root] = (
+                "sha256:dry-" + content_sha256(tag.encode())
+                if DRY_RUN
+                else build_shared_image(tag, base, setup, files, authfile, "/workspace")
+            )
         results["shared"][source] = images
 
     if SOURCE_DATAWORLD in wanted:
@@ -2122,20 +2126,27 @@ def build(fs: Any, workdir: Path, only: str, limit: int, concurrency: int, diges
                 revision=first["revision"],
                 token=token(),
             )
-            variant_images = build_variant_bases(
-                variants,
-                "programgym",
-                authfile,
-                {"programgym-go.tar.gz": Path(go_archive)},
-                "id -u agent >/dev/null 2>&1 || useradd -m -s /bin/bash agent; mkdir -p /home/agent /workspace; "
-                "chown -R agent:agent /home/agent /workspace",
-            )
+            if DRY_RUN:
+                variant_images = {sha: "sha256:dry-" + sha for sha in variants}
+            else:
+                variant_images = build_variant_bases(
+                    variants,
+                    "programgym",
+                    authfile,
+                    {"programgym-go.tar.gz": Path(go_archive)},
+                    "id -u agent >/dev/null 2>&1 || useradd -m -s /bin/bash agent; mkdir -p /home/agent /workspace; "
+                    "chown -R agent:agent /home/agent /workspace",
+                )
             results["bases"].update({f"programgym:{sha}": digest for sha, digest in variant_images.items()})
             source_plans.append(plan_programgym(tasks, variant_images))
 
     if SOURCE_WEBUNIVERSE in wanted:
         infos, variants, unfixable = collect_webuniverse(rows_by_source[SOURCE_WEBUNIVERSE])
-        variant_images = build_variant_bases(variants, "webuniverse", authfile, {}, "")
+        variant_images = (
+            {sha: "sha256:dry-" + sha for sha in variants}
+            if DRY_RUN
+            else build_variant_bases(variants, "webuniverse", authfile, {}, "")
+        )
         results["bases"].update({f"webuniverse:{sha}": digest for sha, digest in variant_images.items()})
         webuniverse = SourcePlan(source=SOURCE_WEBUNIVERSE, unfixable=unfixable)
         webuniverse.jobs = webuniverse_jobs(infos, variant_images)
