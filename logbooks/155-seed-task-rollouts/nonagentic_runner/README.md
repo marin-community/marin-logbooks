@@ -24,8 +24,9 @@ replica table in the teacher-fleet lane's `STATUS.md`.
 - **Priority.** west-01a at BATCH on preemptible capacity; rno2a and 02a interactive, never
   production.
 - **Failures.** A shard whose pass records infrastructure failures keeps every finished row and leaves
-  the failed tasks pending; the worker sweeps its pending shards once more, and anything still
-  pending is a requeue candidate for a later job.
+  the failed tasks pending. The worker revisits its pending shards every ten shards, sweeps them again
+  when the queue drains, and a slot stops after three consecutive fast failures instead of marking a
+  whole queue failed. Anything still pending is a requeue candidate for a later job.
 
 ## Inputs
 
