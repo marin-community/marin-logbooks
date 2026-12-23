@@ -1,0 +1,23 @@
+{
+  "label": "glm-5.3-awq-int4",
+  "served_model": "teacher-glm-5.3-awq-int4",
+  "endpoint": "/serve/teacher-glm",
+  "repo": "cyankiwi/GLM-5.3-AWQ-INT4",
+  "revision": "d56665c74c8d6bf64e96197eb46318b62a38d184",
+  "license": "glm-5.3-license",
+  "context_window": 131072,
+  "agentic": false,
+  "region": "cw-us-west-01a",
+  "nodes_per_replica": 1,
+  "sandbox_org": null,
+  "thinking_format": "chat-template",
+  "interleaved_thinking": true,
+  "chat_template_kwargs": {
+    "reasoning_effort": "max"
+  },
+  "thinking_off_template_kwargs": {
+    "reasoning_effort": "low"
+  },
+  "extra_gen_kwargs": {},
+  "agent_extra_body": {}
+}

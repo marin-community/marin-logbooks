@@ -1,0 +1,27 @@
+{
+  "label": "deepseek-v4.1-flash-1214",
+  "served_model": "teacher-deepseek-v4.1-flash-1214",
+  "endpoint": "/serve/teacher-deepseek",
+  "repo": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "revision": "1589ebaad349c28fa53ee02584ff0b48c1728522",
+  "license": "mit",
+  "context_window": 262144,
+  "agentic": true,
+  "region": "rno2a",
+  "nodes_per_replica": 1,
+  "sandbox_org": "data",
+  "thinking_format": "chat-template",
+  "interleaved_thinking": true,
+  "chat_template_kwargs": {
+    "reasoning_effort": "max"
+  },
+  "thinking_off_template_kwargs": {},
+  "extra_gen_kwargs": {},
+  "agent_extra_body": {
+    "chat_template_kwargs": {
+      "enable_thinking": true,
+      "drop_thinking": false,
+      "reasoning_effort": "max"
+    }
+  }
+}

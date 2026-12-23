@@ -1,0 +1,23 @@
+{
+  "label": "muse-spark-open-816b-a42b-nvfp4-h100",
+  "served_model": "teacher-muse-spark-open-816b-a42b-nvfp4-h100",
+  "endpoint": "/serve/teacher-muse",
+  "repo": "unsloth/Muse-Spark-Open-816B-A42B-NVFP4",
+  "revision": "fc6908f53c6882d4ec48fca5ba144e41d21e1f92",
+  "license": "muse-model-license",
+  "context_window": 131072,
+  "agentic": false,
+  "region": "cw-us-east-02a",
+  "nodes_per_replica": 2,
+  "sandbox_org": null,
+  "thinking_format": "chat-template",
+  "interleaved_thinking": true,
+  "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+  },
+  "thinking_off_template_kwargs": {
+    "reasoning_effort": "low"
+  },
+  "extra_gen_kwargs": {},
+  "agent_extra_body": {}
+}

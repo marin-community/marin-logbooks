@@ -1,0 +1,21 @@
+{
+  "label": "amazon-ergo-1.0",
+  "served_model": "teacher-amazon-ergo-1.0",
+  "endpoint": "/serve/teacher-ergo",
+  "repo": "Amazon-FMR/Ergo",
+  "revision": "6c3135eb42c8ef2ae46eb693e1a503f57432ff26",
+  "license": "amazon-ergo-open-weight-license",
+  "context_window": 1048576,
+  "agentic": true,
+  "region": "rno2a",
+  "nodes_per_replica": 2,
+  "sandbox_org": "data",
+  "thinking_format": "chat-template",
+  "interleaved_thinking": true,
+  "chat_template_kwargs": {
+    "enable_thinking": true
+  },
+  "thinking_off_template_kwargs": {},
+  "extra_gen_kwargs": {},
+  "agent_extra_body": {}
+}

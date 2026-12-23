@@ -1,0 +1,23 @@
+{
+  "label": "hy4-nvfp4-h100",
+  "served_model": "teacher-hy4-nvfp4-h100",
+  "endpoint": "/serve/teacher-hy4",
+  "repo": "RedHatAI/Hy4-NVFP4",
+  "revision": "88e74418d42f061b06c2b99e23e5a0a8df9c1fa3",
+  "license": "tencent-hy-license",
+  "context_window": 98304,
+  "agentic": false,
+  "region": "cw-us-west-01a",
+  "nodes_per_replica": 1,
+  "sandbox_org": null,
+  "thinking_format": "chat-template",
+  "interleaved_thinking": true,
+  "chat_template_kwargs": {
+    "reasoning_effort": "high"
+  },
+  "thinking_off_template_kwargs": {
+    "reasoning_effort": "no_think"
+  },
+  "extra_gen_kwargs": {},
+  "agent_extra_body": {}
+}

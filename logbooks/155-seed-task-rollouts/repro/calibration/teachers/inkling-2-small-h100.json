@@ -1,0 +1,23 @@
+{
+  "label": "inkling-2-small-h100",
+  "served_model": "teacher-inkling-2-small-h100",
+  "endpoint": "/serve/teacher-inkling",
+  "repo": "thinkingmachines/Inkling-2-Small",
+  "revision": "885d78bfca61a7e9a498e33cfa7ad35850533b8c",
+  "license": "apache-2.0",
+  "context_window": 131072,
+  "agentic": false,
+  "region": "cw-us-east-02a",
+  "nodes_per_replica": 1,
+  "sandbox_org": null,
+  "thinking_format": "chat-template",
+  "interleaved_thinking": true,
+  "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+  },
+  "thinking_off_template_kwargs": {
+    "reasoning_effort": "none"
+  },
+  "extra_gen_kwargs": {},
+  "agent_extra_body": {}
+}
