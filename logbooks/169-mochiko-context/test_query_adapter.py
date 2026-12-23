@@ -95,19 +95,23 @@ def test_train_matches_frozen_loss_and_changes_only_late_predictions(packed, kin
         assert float(empty["weight"]) == 0
         for a, b in zip(jax.tree.leaves((learned, state)), jax.tree.leaves((unchanged, same_state)), strict=True):
             np.testing.assert_array_equal(a, b)
+        # Training differentiates a separate last block. Scoring retains the entire
+        # native scan. Check them against each other after a nonzero update too.
+        twice, _, second = update(learned, state, weights)
+        assert float(second["loss"]) == pytest.approx(_weighted_ce(changed, tokens), abs=1e-5)
         if isinstance(params, Rank8):
             # A zero up-projection suppresses the down-projection gradient on step one only.
             np.testing.assert_array_equal(learned.down, params.down)
-            twice, _, _ = update(learned, state, weights)
             assert np.any(np.asarray(twice.down) != np.asarray(learned.down))
 
 
 @pytest.mark.timeout(180)
-def test_bfloat16_native_scoring_is_causal_and_matches_zero_adapter(packed):
+@pytest.mark.parametrize("kind", ["rank8", "scale"])
+def test_bfloat16_native_scoring_is_causal_and_matches_zero_adapter(packed, kind):
     mesh, model, tokens, ids, weights = packed
     with jax.set_mesh(mesh):
         base = COMPUTE_POLICY.cast_to_compute(model)
-        params = init_adapter(base.config, kind="rank8", seed=90)
+        params = init_adapter(base.config, kind=kind, seed=90)
         sharding = NamedSharding(mesh, P(BATCH_AXES, None))
         positions = np.array([[0, 3, 7, 10, 14]], dtype=np.int32)
         targets = tokens[:, positions[0] + 1]

@@ -129,19 +129,21 @@ class _LastInputs(NamedTuple):
     query_scale: jax.Array | None
 
 
-def _frozen_prefix(model: Transformer, tokens: jax.Array, segments: jax.Array | None) -> _LastInputs:
-    """Run through the penultimate block once, preserving the full model's global-layer schedule."""
-    cfg = model.config
+def _check_model(model: Transformer) -> None:
     mesh = get_abstract_mesh()
     if mesh.shape["context"] != 1 or mesh.shape["model"] != 1:
         raise ValueError("Use the native batch-only evaluation mesh")
     if not isinstance(model.stacked_blocks.stacked.attn, CausalSelfAttention):
         raise ValueError("Use the original checkpoint without depth or uniform ramps")
-    if cfg.moe_implementation not in ("sonic", "scatter") or cfg.expert_chunks != 1:
+    if model.config.moe_implementation not in ("sonic", "scatter") or model.config.expert_chunks != 1:
         raise ValueError("Use the dropless evaluation backend with one expert chunk")
-    mask = AttentionMask.causal()
-    if segments is not None:
-        mask = mask.with_segment_ids(_batch_reshard(segments))
+
+
+def _frozen_prefix(model: Transformer, tokens: jax.Array, segments: jax.Array) -> _LastInputs:
+    """Run through the penultimate block once, preserving the full model's global-layer schedule."""
+    _check_model(model)
+    cfg = model.config
+    mask = AttentionMask.causal().with_segment_ids(_batch_reshard(segments))
     batch, length = tokens.shape
     lower, valid = fa4_cute_segment_bounds(mask, batch_size=batch, seq_len=length, sliding_window=None)
     short, _ = fa4_cute_segment_bounds(mask, batch_size=batch, seq_len=length, sliding_window=cfg.sliding_window)
@@ -165,14 +167,41 @@ def _frozen_prefix(model: Transformer, tokens: jax.Array, segments: jax.Array | 
     )
 
 
+def _progress(visible: jax.Array, floor: int) -> jax.Array:
+    return jnp.clip(0.5 * jnp.log2(visible.astype(jnp.float32) / floor), 0.0, 1.0)
+
+
 def _finish(model: Transformer, params: QueryParams, inputs: _LastInputs, floor: int) -> jax.Array:
-    progress = jnp.clip(0.5 * jnp.log2(inputs.visible.astype(jnp.float32) / floor), 0.0, 1.0)
+    progress = _progress(inputs.visible, floor)
     last = model.stacked_blocks.get_layer(-1)
     last = eqx.tree_at(lambda block: block.attn, last, _LastAttention(last.attn, params, progress))
     hidden, _ = last(
         inputs.hidden, inputs.mask, disable_rope=True, is_global=True, global_query_scale=inputs.query_scale
     )
     return model.final_gated_norm(model.final_norm(hidden))
+
+
+class _ScoringAttention(eqx.Module):
+    """Keep the native layer scan intact so the last residual and norm retain BF16 rounding."""
+
+    original: CausalSelfAttention
+    params: QueryParams
+    final: jax.Array
+    floor: int = eqx.field(static=True)
+
+    def __call__(self, x, mask: AttentionMask, *, disable_rope, is_global, global_query_scale):
+        def last():
+            assert mask.fa4_bounds is not None
+            gate = _progress(_visible_full_causal_keys(*mask.fa4_bounds), self.floor)
+            layer = _LastAttention(self.original, self.params, gate)
+            return layer(x, mask, disable_rope=True, is_global=True, global_query_scale=global_query_scale)
+
+        def earlier():
+            return self.original(
+                x, mask, disable_rope=disable_rope, is_global=is_global, global_query_scale=global_query_scale
+            )
+
+        return jax.lax.cond(self.final, last, earlier)
 
 
 class AdaptedModel(eqx.Module):
@@ -193,9 +222,17 @@ class AdaptedModel(eqx.Module):
     def __call__(self, tokens: jax.Array, mask: AttentionMask | None = None):
         if tokens.shape[1] <= self.floor:
             return self.base(tokens, mask)
-        segments = mask.segment_ids[0] if mask is not None and mask.segment_ids is not None else None
-        inputs = _frozen_prefix(self.base, tokens, segments)
-        return _finish(self.base, self.params, inputs, self.floor), {}
+        _check_model(self.base)
+        depth = self.config.num_layers
+        # Grug scans every array leaf along its leading layer axis.
+        stacked = jax.tree.map(lambda x: jnp.broadcast_to(x, (depth, *x.shape)), self.params)
+        final = jnp.arange(depth) == depth - 1
+        scoring = eqx.tree_at(
+            lambda model: model.stacked_blocks.stacked.attn,
+            self.base,
+            _ScoringAttention(self.base.stacked_blocks.stacked.attn, stacked, final, self.floor),
+        )
+        return scoring(tokens, mask)
 
 
 def adapted_model(model: Transformer, params: QueryParams, *, floor: int = RAMP_FLOOR) -> AdaptedModel:
