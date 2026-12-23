@@ -582,3 +582,16 @@ For d2048 4× at 16K, update 128 gave 0.021279 vs 0.020530 predicted from update
 With d768 at 65K, 4× with growing attention gave 0.03045 at update 128 vs 0.02973 forecast. Relative to plain 4×, gain changed +0.00339 [0.00183, 0.00504], short BPB −0.00001 [−0.00040, 0.00039] and full BPB −0.00340 [−0.00492, −0.00194]. Thus we can obtain most of the 16× growing improvement with the original mixture. Continue to 384 updates and test other widths. The 16× growing contrast had a larger short cost (+0.00104).
 
 On the d2048 16× endpoint, the previously selected two-pass scale 0.875 raised G from 0.022348 to 0.022669, a gain of 0.000321 [0.000082, 0.000551]. This is a small calibration effect that requires both forward passes. Keep it separate from the one-pass scores.
+
+### 2026-12-23 08:57 UTC - Add an independent cross-length code check
+
+The [package sampler](https://github.com/marin-community/marin-logbooks/commit/064f5a3f115b3086a6fae31b00252e37a36bb818) took one 240-token continuation from each of 46 eligible public Python wheels in the pinned environment. Run `uv run --offline --no-sync python -m logbooks.169-mochiko-context.package_code --exclude panel16.jsonl.gz panel65.jsonl.gz holdout16.jsonl.gz --out-65k package65.jsonl.gz --out-16k package16.jsonl.gz --manifest package.json --download-tokenizers`. The 48,232 target bytes and 4K histories are identical at the two lengths. The 16K prompt also matches byte for byte. No exact target collisions with the original, action, additional book or strict panels. Distribution sources can overlap pretraining. Use only for transfer, including 16K→65K on the *same* targets.
+
+| Corpus under the study's `corpus/` prefix | Decompressed SHA-256 |
+| --- | --- |
+| `package16k-0e319815.jsonl.gz` | `0e3198152504a1345abe4efc9ab1aaf361637ace80b244810d84dd638dadba0b` |
+| `package65k-a0a5bc20.jsonl.gz` | `a0a5bc20e79281e3c035e0031176cd7118ad54a3acb6ccf17e8fafedae05541b` |
+
+**Reference-selected tokens.** Of 43,650 selector tokens, 427 met the low-full-loss/high-gain rule. 409 from 79 documents aligned exactly in all three models. These account for .00165 [.00078, .00263] BPB or 13.3% of the natural gain difference (Qwen 2B minus d2048 1×). Other aligned tokens account for .01028 [.00850, .01212] and unaligned spans .00050 [.00012, .00097]. The selected group has a mean full loss of 1.39 nats in Mochiko and 1.49 in Qwen, against 4.93 and 5.65 with recent history. Bigger gain need not mean a better long-input model, even on these selected tokens.
+
+**Next 65K predictions.** At d768 16× standard, the first 8/32/64 observations predict .01626 books, .03773 code and .61494 MRCR at 128 updates. At 4× growing the 8/32/64/128 inverse-root forecast for 384 is .03027 on books and code (+.00327 vs plain 4×), compared with .03045 (+.00339) by holding 128 and .03086 (+.00287) by log updates.
