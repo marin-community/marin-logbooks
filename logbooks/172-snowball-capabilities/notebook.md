@@ -2385,3 +2385,23 @@ Return to the 72 development histories. Use both requests for the same count, st
 * On the release, measure the effect of a booking quote that repeats the previous values versus the identical words with different values. Also compare the stated and relative count with **no quote**. If the cost of stating the count survives removing the quote, discarding quoted values cannot explain all the failures.
 * On Format, check whether the same quote effect survives its shorter answers. On each model compare the field reminder with arithmetic checking on the stated request. The primary score is still an exact record for all three opening prices. Record both directions of old-rate substitution, paired intervals and response costs.
 * This uses 2,160 new requests per model. Four of the ten wordings repeat a previous measurement, so we can check how often the decisions change between passes. The [source](../../experiments/post_training/capabilities172/price_eval.py) selects this study with `--study quotes`. Both existing release panel identities were unchanged, and ten focused tests passed with the same pytest configuration warning.
+
+## 2026-12-23 Can a customer help the assistant recover from its own answer?
+
+Roll forward the **actual visible replies** from the [development booking comparison](https://github.com/marin-community/marin-logbooks/blob/ddef6abab5399abd207a1506bd7420b19cc7a9bb/logbooks/172-snowball-capabilities/notebook.md#2026-12-23-when-a-simpler-edit-makes-the-release-worse). Keep all 72 bookings, three starting prices and two ways to set the final count, each with the same obsolete suggestion. The first two estimates were scripted and correct. The third answer is the model’s. Append that answer exactly as returned, then ask the same checkpoint for the fourth answer in four independent conversations.
+
+1. Ask it to take another look.
+2. Ask it to check the arithmetic, including quantities and one-time charges.
+3. Ask it to check which price was in effect immediately before the final request, then apply the request.
+4. Tell it truthfully whether its estimate matches the request without naming the error. This branch gets an exact pass or fail signal from the grader.
+
+Each user asks for the complete JSON with corrections and all correct details preserved. The first three messages are the same whether the prior answer was correct or wrong. They contain no quantities, rates or totals. The fourth measures what a perfect binary verdict is worth. All four customers are scripted. No model sees a hidden reference answer.
+
+**Primary test.** On the release after a directly stated count, compare the price reminder with the generic retry on complete success at all three starting prices. Report paired wins, losses and an interval resampling bookings within family. Compare the price reminder to checking the arithmetic. Track how often each branch repairs a wrong reply or damages a correct one on the same requests. These last counts are clustered within bookings. Inspect the relative-count branch for collateral damage. Repeat on Format as a transfer check. Compare interventions within each model because their original drafts differ.
+
+| First drafts out of 216 per edit | Wrong with stated count | Correct with stated count | Wrong with relative count | Correct with relative count |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 136 | 80 | 10 | 206 |
+| Format | 139 | 77 | 128 | 88 |
+
+The [runner](../../experiments/post_training/capabilities172/repair_eval.py) checked each first-answer request, endpoint and model binding. Each model has 1,728 distinct continuations at 4,096 tokens. Two tests on exact draft replay, eligibility, grading, and damaged controls passed. Use the [customer-feedback study](https://github.com/marin-community/marin-logbooks/issues/170) to assess the choice of feedback once there is a measurable benefit.
