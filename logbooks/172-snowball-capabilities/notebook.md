@@ -1631,3 +1631,19 @@ The [local replay](../../experiments/post_training/capabilities172/test_operands
 On [96 fresh owner problems](../../experiments/post_training/capabilities172/carry_format.py), cross the owner's confirmation or revision with two earlier formats and three final requests. The customer may ask for the other format, repeat the old one, or leave the original requirement implicit. Both formats contain exactly the same facts. Score all four branches per request type together, using each original problem as the unit for paired intervals. The main comparison is Switch minus Retain on the changed-format cases. Check the release too. A win over a damaged control alone would be weak evidence. Report correct values under either syntax, obsolete formats, unfinished answers and total token costs.
 
 Require a gain on changed formats while preserving explicit and implicit retention, direct answers and ordinary instruction following. Report regressions even if the main score rises. Keep the earlier one-word owner task as a separate diagnostic of a change in information content. Use one training draw per arm and first answers for the primary comparison. A successful result would justify a new seed.
+
+### 2026-12-23. A change of layout alone rarely caused the old answer to persist
+
+On fresh problems, the release usually switched between two one-line records when the fields stayed the same. Only **5/384** replies to a format change used the old layout. All five got the values right. This narrows the earlier finding. Going from a complete record to a one-word decision changes more than layout.
+
+| Request on the final turn | Exact /384 | Values right in either layout /384 | All four /96 | Input and reply tokens |
+|---|---:|---:|---:|---:|
+| Repeat the earlier format | 371 | 371 | 83 | 517,608 |
+| Ask for the other format | 361 | 366 | 77 | 563,317 |
+| Leave the earlier format implicit | 376 | 376 | 88 | 492,464 |
+
+Switching versus repeating recovered six cases and lost twelve, −6.2 percentage points [−14.6, 2.1] on the paired four-branch measure. Inheriting versus repeating gained twelve and lost seven, +5.2 [−3.1, 13.5]. The intervals resample the 96 cases. This history has a simple owner confirmation. The earlier owner test included a conflicting quotation and a different layout, so comparing the two panels cannot isolate the reason.
+
+Use a [follow-up on the same histories](../../experiments/post_training/capabilities172/narrow.py) to test three narrower requests. Ask for just the labeled owner field, just the owner value, or a KEEP/UPDATE decision. Preserve the exact draft and confirmation. Check the amount of old-format output separately from whether its values were correct. This is exploratory on the 96 cases already scored.
+
+First answers and grades `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-carry-v1-4d68407d60a2f8ceeabf609444576a3b2c7547a1967c8400e6069bad540c2a6a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-carry-v1-4d68407d60a2f8ceeabf609444576a3b2c7547a1967c8400e6069bad540c2a6a.zip))
