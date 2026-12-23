@@ -1,0 +1,84 @@
+# Non-agentic rollout runner
+
+Lane 6 of the seed-task rollout program (#155): every non-agentic (task, teacher) pair, one pass after
+another, in the region where that teacher has replicas. Pool, plan and fleet live in
+[PLAN.md](../../PLAN.md), the calibration in [../repro/calibration/](../repro/calibration/), and the
+replica table in the teacher-fleet lane's `STATUS.md`.
+
+## Shape of the run
+
+- **Slots.** A slot is one serving replica and one long-lived Iris job. It works its own queue of
+  shards; the driver's per-shard parquet is its resume point, so a preemption loses only the shards in
+  flight. Slots follow the teacher-fleet rebalance: rno2a `deepseek`, `ergo`, `mistral`, `kimi`; 02a
+  `muse`, `inkling`; west-01a `glm` (6 instances behind one endpoint), `hy4` (4), `inkling-west` (4),
+  `mistral-west` (2), `deepseek-west` (1), `muse-w1..w3`, `ergo-w1..w3`, `kimi-w1..w4`. 33 slots.
+- **Placement.** Each teacher's shards go to its home region and to west-01a in proportion to its
+  node share (home:west — inkling 1:4, muse 2:6, ergo 2:6, kimi 2:8, deepseek 1:1, mistral 1:2, glm
+  and hy4 all west). The split is even across every prefix of the pass order, so pass 1 lands in the
+  right proportion from the start. Within a region, a teacher's shards are dealt to its slots by
+  cumulative task count, so slots carry similar work.
+- **Concurrency.** 16 in-flight attempts per slot, the calibrated batched setting. One slot per
+  replica keeps every replica busy without oversubscribing a brokered endpoint.
+- **Deadlines.** 3600 s per rollout, as the plan fixes; a 900 s deadline truncates long reasoning
+  replies. `model_turn_timeout` and `total_turn_timeout` are both 3600 s.
+- **Priority.** west-01a at BATCH on preemptible capacity; rno2a and 02a interactive, never
+  production.
+- **Failures.** A shard whose pass records infrastructure failures keeps every finished row and leaves
+  the failed tasks pending; the worker sweeps its pending shards once more, and anything still
+  pending is a requeue candidate for a later job.
+
+## Inputs
+
+Pool root `s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/` (pool-filter lane):
+
+- `shards.parquet` — the standard non-agentic shards (`agentic = false`, `harness = chat`,
+  `runner = shard`); 3,776 shards, 3,921,440 (task, teacher) pairs.
+- `seed_tasks.filtered.v2.parquet` — the shard rows name it as their `pool`, with its sha256 as
+  `pool_revision`.
+
+Lane root `.../rollouts-20261222/nonagentic/`:
+
+| path | what |
+| --- | --- |
+| `configs/<teacher>.json` | the shard run config: served model, tokenizer, effort, 3600 s, concurrency 16 |
+| `queues/<slot>.json` | the slot's ordered shard list |
+| `corpora/`, `archives/` | the driver's immutable corpora and FineStore attempt archives |
+| `rollouts/<shard>.parquet` | one shard's rollout table, the resume point |
+| `state/<slot>/<shard>.json` | per-shard state the ledger aggregates |
+
+## Procedure
+
+Run the scripts from the Marin checkout that carries the shard driver (`marin.rollouts.shards`); the
+lane's worker module is `experiments/seed_task_rollouts/nonagentic_worker.py` so that it ships in the
+job's workspace bundle.
+
+```bash
+# 1. Placement: region split, slot queues, per-teacher run configs.
+uv run python placement.py --out-root s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/nonagentic
+
+# 2. Submit one detached job per slot (records roots in the lane dir).
+uv run python submit.py --out-root s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/nonagentic
+
+# 3. Ledger and throughput, for coordinator check-ins.
+uv run python ledger.py --out-root s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/nonagentic
+```
+
+`submit.py` submits through the federation hub with `IrisClient.submit`, so every job is detached and
+every root is printed and kept in `roots.json`. Block on a job with
+`uv run iris --cluster=marin job wait <root>`; never sleep-poll.
+
+The worker is a queue, not a single shard, so a requeue is the same submission with the same queue:
+shards already complete are skipped, shards left partial resume from their parquet.
+
+## Reading the ledger
+
+`ledger.parquet` (and `ledger.csv`) beside this file carry one row per shard:
+`shard_id, teacher, region, root, state, rows_written, failures, pending, n_tasks, pass, ...`, where
+`state` is `running`, `complete`, `partial` (some tasks still pending) or `failed`.
+`ledger_summary.json` carries per-teacher coverage and the aggregate completion-token rate against the
+remaining assignment.
+
+## History
+
+- 2026-12-22: first dispatch. 33 slots, 3,776 shards. See the lane `STATUS.md` for roots, smoke results
+  and the throughput report.

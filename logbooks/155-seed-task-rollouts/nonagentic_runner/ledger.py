@@ -1,0 +1,165 @@
+"""Aggregate the slot workers' per-shard state into the lane's shard ledger and a throughput report.
+
+The workers write one small JSON per shard under ``state/<slot>/<shard_id>.json``. This collects them
+incrementally into ``ledger.parquet`` (the lane's coverage record, which coordinator check-ins read)
+and prints per-teacher throughput against the wall clock and the assignment teacher-fleet sized.
+
+    uv run python <this file> --out-root s3://.../nonagentic
+"""
+
+import argparse
+import csv
+import json
+from collections import defaultdict
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+from rigging.filesystem.s3_compat import configure_coreweave_s3
+from rigging.filesystem.storage_path import StoragePath
+
+LANE_DIR = Path("/Users/benfeuer/Documents/experiments/active/seed-rollouts/nonagentic-runner")
+PLAN = LANE_DIR / "placement.json"
+LEDGER = LANE_DIR / "ledger.parquet"
+LEDGER_CSV = LANE_DIR / "ledger.csv"
+SUMMARY = LANE_DIR / "ledger_summary.json"
+MTIMES = LANE_DIR / "ledger_sources.json"
+
+COLUMNS = (
+    "shard_id", "teacher", "region", "root", "state", "rows_written", "failures", "pending",
+    "n_tasks", "pass", "attempts", "wall_seconds", "prompt_tokens", "completion_tokens",
+    "first_started_at", "updated_at", "error", "sweep", "endpoint", "config",
+)
+# Measured mean completion length per teacher (teacher-fleet STATUS.md, rebalance inputs), which turns a
+# task count into the assignment's tokens.
+MEAN_COMPLETION = {
+    "deepseek-v4.1-flash-1214": 2935.3,
+    "amazon-ergo-1.0": 2120.9,
+    "mistral-5-flash-preview": 4827.7,
+    "kimi-k3.1-pro-reap50-h100": 3295.0,
+    "muse-spark-open-816b-a42b-nvfp4-h100": 5048.0,
+    "inkling-2-small-h100": 10308.3,
+    "glm-5.3-awq-int4": 5048.0,
+    "hy4-nvfp4-h100": 5048.0,
+}
+
+
+def read_state(root: str, seen: dict[str, float]) -> tuple[list[dict], dict[str, float]]:
+    """Read the state objects that are new or changed since the last aggregation."""
+    base = StoragePath(f"{root}/state")
+    rows: list[dict] = []
+    current: dict[str, float] = {}
+    for info in base.ls(recursive=True):
+        path = str(info["name"]) if isinstance(info, dict) else str(info)
+        if not path.endswith(".json"):
+            continue
+        modified = info.get("mtime") if isinstance(info, dict) else None
+        stamp = modified.timestamp() if hasattr(modified, "timestamp") else float(modified or 0)
+        current[path] = stamp
+        if seen.get(path) == stamp:
+            continue
+        document = json.loads(StoragePath(path).read_text())
+        rows.append({name: document.get(name) for name in COLUMNS})
+    return rows, current
+
+
+def load_ledger() -> dict[str, dict]:
+    if not LEDGER.exists():
+        return {}
+    return {row["shard_id"]: row for row in pq.read_table(LEDGER).to_pylist()}
+
+
+def write_ledger(rows: dict[str, dict]) -> None:
+    table = pa.Table.from_pylist([rows[key] for key in sorted(rows)])
+    pq.write_table(table, LEDGER)
+    with LEDGER_CSV.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(table.column_names))
+        writer.writeheader()
+        writer.writerows(rows[key] for key in sorted(rows))
+
+
+def summarise(rows: dict[str, dict], plan: dict) -> dict:
+    """Per-teacher coverage and throughput against the assignment the fleet was sized for."""
+    now = datetime.now(UTC)
+    by_teacher: dict[str, dict] = defaultdict(lambda: {"shards": 0, "tasks": 0})
+    for slot in plan["slots"]:
+        bucket = by_teacher[slot["teacher"]]
+        bucket["slots"] = bucket.get("slots", 0) + 1
+        bucket["shards"] += slot["shards"]
+        bucket["tasks"] += slot["tasks"]
+    observed: dict[str, dict] = defaultdict(
+        lambda: {"complete": 0, "partial": 0, "failed": 0, "running": 0, "rows": 0, "failures": 0,
+                 "completion_tokens": 0, "first": None}
+    )
+    for row in rows.values():
+        bucket = observed[row["teacher"]]
+        bucket[row["state"]] = bucket.get(row["state"], 0) + 1
+        bucket["rows"] += row["rows_written"] or 0
+        bucket["failures"] += row["failures"] or 0
+        bucket["completion_tokens"] += row["completion_tokens"] or 0
+        started = row["first_started_at"]
+        if started and (bucket["first"] is None or started < bucket["first"]):
+            bucket["first"] = started
+    report = {"generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "teachers": {}}
+    for teacher, slot_bucket in sorted(by_teacher.items()):
+        seen = observed[teacher]
+        first = datetime.strptime(seen["first"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC) if seen["first"] else None
+        hours = (now - first).total_seconds() / 3600 if first else 0.0
+        rate = seen["completion_tokens"] / (hours * 3600) if hours > 0.5 else None
+        remaining_tasks = slot_bucket["tasks"] - seen["rows"]
+        remaining_tokens = remaining_tasks * MEAN_COMPLETION[teacher]
+        report["teachers"][teacher] = {
+            "slots": slot_bucket.get("slots", 0),
+            "shards": slot_bucket["shards"],
+            "tasks": slot_bucket["tasks"],
+            "shards_complete": seen["complete"],
+            "shards_partial": seen["partial"],
+            "shards_failed": seen["failed"],
+            "shards_running": seen["running"],
+            "rows_written": seen["rows"],
+            "failures": seen["failures"],
+            "completion_tokens": seen["completion_tokens"],
+            "elapsed_hours": round(hours, 2),
+            "completion_tokens_per_second": round(rate, 1) if rate else None,
+            "remaining_days_at_rate": round(remaining_tokens / rate / 86400, 1) if rate else None,
+        }
+    report["totals"] = {
+        "shards": len(rows),
+        "complete": sum(1 for row in rows.values() if row["state"] == "complete"),
+        "partial": sum(1 for row in rows.values() if row["state"] == "partial"),
+        "failed": sum(1 for row in rows.values() if row["state"] == "failed"),
+        "running": sum(1 for row in rows.values() if row["state"] == "running"),
+        "rows": sum(row["rows_written"] or 0 for row in rows.values()),
+        "tasks_planned": sum(slot["tasks"] for slot in plan["slots"]),
+    }
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out-root", required=True, help="Lane root holding the workers' state directory.")
+    parser.add_argument("--plan", default=str(PLAN), help="Placement summary from placement.py.")
+    arguments = parser.parse_args()
+    configure_coreweave_s3()
+    seen = json.loads(MTIMES.read_text()) if MTIMES.exists() else {}
+    fresh, current = read_state(arguments.out_root, seen)
+    records = load_ledger()
+    records.update({row["shard_id"]: row for row in fresh if row["shard_id"]})
+    write_ledger(records)
+    MTIMES.write_text(json.dumps(current))
+    report = summarise(records, json.loads(Path(arguments.plan).read_text()))
+    SUMMARY.write_text(json.dumps(report, indent=1) + "\n")
+    print(json.dumps(report["totals"], indent=1))
+    header = f"{'teacher':38} {'slots':>5} {'shards':>7} {'done':>6} {'part':>5} {'fail':>5} {'rows':>7} {'tok/s':>9} {'days left':>9}"
+    print(header)
+    for teacher, entry in report["teachers"].items():
+        print(
+            f"{teacher:38} {entry['slots']:5d} {entry['shards']:7d} {entry['shards_complete']:6d} "
+            f"{entry['shards_partial']:5d} {entry['shards_failed']:5d} {entry['rows_written']:7d} "
+            f"{entry['completion_tokens_per_second'] or 0:9.1f} {entry['remaining_days_at_rate'] or 0:9.1f}"
+        )
+
+
+if __name__ == "__main__":
+    main()
