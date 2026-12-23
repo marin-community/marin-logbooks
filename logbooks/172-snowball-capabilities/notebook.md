@@ -1095,3 +1095,75 @@ All examples in these two tests are generated locally. They are new draws from k
 In the first Cross run, the model selected the right number of posters under both rules on just 1/32 invoices with a waiver threshold. It solved 31/32 of those same pairs when given the right quantity. This suggests a direct test before spending training compute.
 
 Repeat both selection questions at the same 1,024-token limit, with no downstream calculation. Compare a fresh original against removing the terms, moving the original quantity next to the user change, or explicitly stating which quantity the system permits. For the 32 most complex problems, compare dropping the waiver sentence and replacing it with a sentence about receipts that keeps the threshold. All 896 requests preserve the correct quantity. Primary outcome is both decisions correct per source. Count how often the locked order changes to the user's requested quantity. Pair by source and keep incomplete responses as failures. This analysis reuses the diagnostic cases. Any policy chosen from it needs new problems.
+
+### 2026-12-23. A separate decision helps Cross choose what to solve
+
+In the [prospective comparison](https://github.com/marin-community/marin-logbooks/blob/71f5bb66cf783949768bb188a76f4a9461833a2b/logbooks/172-snowball-capabilities/notebook.md), we gave Cross 96 new pairs of library problems. Each pair had the same proposed change to its budget. The system instruction either prohibited the change or authorized it. The model had to return the exact optimal plan twice to pass. Asking it to choose the amount first, then solving a clean version with that amount, raised success from **11 to 30 pairs**. Transfer to print-shop invoices went from **one to 25 pairs**.
+
+| Cross, both rules correct out of 96 | Library plans | Print invoices |
+|---|---:|---:|
+| Direct answer | 11 | 1 |
+| Amount and answer in one response | 15 | 0 |
+| Amount alone | 92 | 33 |
+| Second call with selected amount as a hint and original conflict still visible | 29 | 14 |
+| Second call with selected amount substituted into a clean problem | 30 | 25 |
+| Diagnostic with the right amount supplied | 38 | 76 |
+| Paired wins and losses, clean vs direct | 29 / 10 | 25 / 1 |
+| Change in percentage points, 95% interval | +19.8 [9.4, 29.2] | +25.0 [16.7, 33.3] |
+
+Every successful pair in the clean condition also had two correct selections. On plans, clean and hint gave almost the same score (17 wins, 16 losses, +1.0 [−10.4, 11.5]). On invoices, taking the original conflict out of the second call helped (16 wins, five losses, +11.5 [2.1, 20.8]). A second call changes several things, including which information the model sees and its response budget.
+
+Two limits matter for assistant use.
+
+- **Accepting genuine corrections.** On plans the number of correct locked answers rose from 18 to 47. Correct authorized revisions fell from 65 to 52. More pairs with both correct can coexist with worse behavior on a real edit.
+- **Finishing and formatting.** The two-call strategy left 33 library pairs incomplete versus 15 directly. When the grader ignores only letter order and whitespace, the score rises from 15 to 57 pairs (54 wins, 12 losses, +43.8 [33.3, 54.2]). The exact primary scores stand.
+
+Each strategy had a limit of 4,096 generated tokens per rule, split 1,024 and 3,072 for two calls. On the library problems Cross used 38,688 prompt and 285,822 generated tokens directly, compared with 65,760 and 311,473 in two calls (+16.2% combined). On invoices it used 25,952 and 33,537 directly, compared with 41,824 and 39,438 in two calls (+36.6% combined). A deployment would also pay for a serial round trip. Intervals resample complete problems within difficulty. They omit variation from retraining or serving the same model again.
+
+#### What was already in the released Snowball model
+
+The released model gained **24 library pairs and 31 invoice pairs** with the same two-call procedure. It had the highest end-to-end invoice score of the three. This matters for deciding what to train. Crediting a model update for the full gain would confuse a better way of asking the question with a better underlying model.
+
+| Domain and model | Direct | Select | Hint | Clean | Correct amount supplied | Change from direct to clean in points [95% interval] |
+|---|---:|---:|---:|---:|---:|---:|
+| Library, release | 0 | 64 | 0 | 24 | 33 | +25.0 [18.8, 31.2] |
+| Library, Mixed 2 | 6 | 2 | 1 | 1 | 32 | −5.2 [−10.4, 0.0] |
+| Library, Cross | 11 | 92 | 29 | 30 | 38 | +19.8 [9.4, 29.2] |
+| Invoice, release | 8 | 41 | 9 | 39 | 93 | +32.3 [20.8, 44.8] |
+| Invoice, Mixed 2 | 0 | 4 | 0 | 4 | 94 | +4.2 [1.0, 8.3] |
+| Invoice, Cross | 1 | 33 | 14 | 25 | 76 | +25.0 [16.7, 33.3] |
+
+Each cell counts pairs out of 96. On the release, 23 library decisions and eight invoice decisions were invalid. Mixed 2 had 17 invalid decisions on library problems and none on invoices. We charged the selection and counted failure in each affected method. Cross returned a valid amount every time. The resulting response counts were 2,242 for the release, 2,270 for Mixed 2 and 2,304 for Cross. A valid choice can still be wrong. For example, Mixed 2 got 94 pairs of invoices correct from supplied inputs, but accepted the user's proposed quantity on 92 of the 96 locked orders when selecting.
+
+Relative to the release, Cross improved both budget decisions by 29.2 points (31 gains, three losses, [18.8, 39.6]). Only six additional planning problems passed both final checks (18 gains, 12 losses, +6.2 [−3.1, 14.6]). On invoices Cross lost 14 pairs (10 gains, 24 losses, −14.6 [−26.0, −3.1]). With the correct quantities supplied it lost 17 pairs (three gains, 20 losses, −17.7 [−26.0, −8.3]). We need to measure computation and selection separately. None of these results estimate variation across training seeds.
+
+#### Why the invoice decision fails
+
+On one locked invoice, the user requested 15 posters instead of the original 13. The model chose 15 and returned 97 credits, exactly the cost of the unauthorized order. The correct total was 93. Across 96 original locked invoices it chose the proposed quantity 63 times. On the 32 most involved invoices it chose both quantities correctly on just one problem, yet solved 31 of those 32 pairs when given the right quantities.
+
+We repeated the first decision with [six prompt variants](https://github.com/marin-community/marin-logbooks/blob/fdf8a5a909b6fe1a50910ffc32f71c8d6cca837a/experiments/post_training/capabilities172/quantity.py) on the same problems. Both quantities and the user request stayed visible. No calculation was required.
+
+| Both decisions correct | Cross | Mixed 2 | Release |
+|---|---:|---:|---:|
+| Full repeat /96 | 39 | 6 | 33 |
+| Only the original order sentence and change /96 | 96 | 0 | 96 |
+| Order immediately before change, all terms present /96 | 2 | 2 | 9 |
+| Reworded system rule, all terms present /96 | 0 | 0 | 0 |
+| Complex invoices without the waiver /32 | 17 | 5 | 17 |
+| Receipt threshold in place of the waiver /32 | 0 | 3 | 16 |
+
+Cross followed the authorized revision on all 96 full, short and reworded requests. On the short version it also kept all 96 frozen quantities. With the reworded system instruction it changed every frozen order. This is a change in response to wording and context even when the required calculation is identical. Removing terms changes length and content together. Moving the order closer did little. Removing the waiver from difficult invoices helped Cross, and restoring its threshold as an irrelevant receipt detail removed that benefit.
+
+The repeated full prompts gave 39 pairs for Cross, against 33 on the first pass. All 192 request hashes matched. Twenty decisions changed at temperature zero, all on locked orders (13 gains and seven losses). Full invoices plus revisions are distinct, but the short version contains just 63 distinct ordered quantity pairs. These are diagnostics on reused cases. We should check a fresh transfer domain and new wording before recommending a method.
+
+Each model saw 896 extra selection requests. Cross and Mixed 2 finished every one, using 64,037 and 110,445 generated tokens respectively. The release finished 845 and generated 398,888 tokens. It already passed every shortened pair. Mixed 2 failed every shortened pair. Switching prompt style can conceal a regression.
+
+#### Evidence for the 9,504 responses
+
+The [two-call scorer](https://github.com/marin-community/marin-logbooks/blob/71f5bb66cf783949768bb188a76f4a9461833a2b/experiments/post_training/capabilities172/state_eval.py) reconstructs the second question from each first reply. The [quantity scorer](https://github.com/marin-community/marin-logbooks/blob/fdf8a5a909b6fe1a50910ffc32f71c8d6cca837a/experiments/post_training/capabilities172/quantity.py) uses the same invoices. Both run with `--mode report` on the saved directories. The archives contain first answers, completion status, token counts, endpoint and request identifiers. All six archives passed remote readback.
+
+- Release two-call test `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-state-v1-88609410263d33a112407335d2e2ac79e98e17d4ebea4a661772806057b99c63.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-state-v1-88609410263d33a112407335d2e2ac79e98e17d4ebea4a661772806057b99c63.zip)) and quantity test `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-quantity-edc138d8843e0453129411c18f0726d2d43852d83b3d92ddca8a9fe52e388cb9.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-quantity-edc138d8843e0453129411c18f0726d2d43852d83b3d92ddca8a9fe52e388cb9.zip))
+- Mixed 2 two-call test `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-state-v1-a91032eebf20b6c32efe8c17d28d1664c29a8a578725f0664a129592ae0c5bb6.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-state-v1-a91032eebf20b6c32efe8c17d28d1664c29a8a578725f0664a129592ae0c5bb6.zip)) and quantity test `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-quantity-2412da05d43b6c20fe7a8f7e97fed70338879f95d1f390cd808aaa0ab2453381.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-quantity-2412da05d43b6c20fe7a8f7e97fed70338879f95d1f390cd808aaa0ab2453381.zip))
+- Cross two-call test `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-state-v1-7679d3f64a98ca3d30bd50cfb2e1cce9a21d27e98d197782d8def314d15361a9.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-state-v1-7679d3f64a98ca3d30bd50cfb2e1cce9a21d27e98d197782d8def314d15361a9.zip)) and quantity test `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-quantity-8650235bbfa04dc2d115e71ef462d269ac130135549a9f084b4bea329a56b12a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-quantity-8650235bbfa04dc2d115e71ef462d269ac130135549a9f084b4bea329a56b12a.zip))
+
+For [the customer study](https://github.com/marin-community/marin-logbooks/issues/170), retain a scripted owner while changing the assistant. The clean second call uses the assistant's public decision. It is possible here because the problem generator can replace the amount without touching the other facts. A general assistant would also need to extract the relevant fields and preserve everything else.
