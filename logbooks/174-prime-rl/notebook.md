@@ -9,6 +9,8 @@ related_issues:
   - "https://github.com/marin-community/marin/issues/13560"
   - "https://github.com/marin-community/marin/issues/13569"
   - "https://github.com/marin-community/marin/issues/13613"
+  - "https://github.com/marin-community/marin/issues/13252"
+  - "https://github.com/marin-community/marin/issues/13218"
   - "https://github.com/marin-community/marin-logbooks/issues/140"
   - "https://github.com/marin-community/marin-logbooks/issues/142"
 research_branch: "codex/174-prime-rl"
@@ -19,7 +21,7 @@ status: active
 
 # Can Prime-RL reduce rollout waits for Big Mochi with Levanter?
 
-[Why the learner waits](baseline.md) · [Prime-RL adoption review](adoption.md) · [Six proposed experiments](experiments.md) · [Reproduce the checks](probes/README.md)
+[Learner and serving layouts](geometry.md) · [Implementation experiments](geometry-experiments.md) · [Why the learner waits](baseline.md) · [Prime-RL adoption review](adoption.md) · [Six proposed experiments](experiments.md) · [Reproduce the checks](probes/README.md)
 
 ## Question and decision criteria
 
@@ -67,8 +69,28 @@ The [monthly counts](evidence/cohorts.csv) omit account identities and source te
 
 Only move to a larger Prime integration if it offers additional value over the best Marin-only change. The [replay checks](experiments.md#2-can-a-prime-sample-reproduce-a-marin-update) must pass before changing how batches reach Levanter. A separate memory experiment can proceed when profiling shows that payload movement is costly.
 
+### 2026-12-23 14:41 UTC - Check how one policy can span racks
+
+The [equal-traffic replay](https://github.com/marin-community/marin-logbooks/blob/ac42632e71e492fca07fd00e02a0c1b8f4c2e21c/logbooks/140-mochi-levanter/notebook.md#L2310-L2354) changed the priority of [the original scale experiment](experiments.md#5-will-it-fit-at-1t-or-2t). At fixed total GPUs and clients, two smaller engines lost to one larger engine on that trace. The better per-GPU result from a different workload cannot select an engine width. Address layout feasibility alongside the first scheduling experiment.
+
+Published [the CPU probe at 3f54d68](https://github.com/marin-community/marin-logbooks/blob/3f54d6808c75ac8ca03914902daf2d3d9b605817/logbooks/174-prime-rl/probes/geometry.py) before execution. Ran [the placement, packing and publication command](https://github.com/marin-community/marin-logbooks/blob/3f54d6808c75ac8ca03914902daf2d3d9b605817/logbooks/174-prime-rl/probes/README.md#placement-packing-and-publication) twice on Linux CPU with Python 3.12.3, NumPy 2.3.5 and Pydantic 2.14.0. Standard output matched byte for byte. No checkpoint, network transfer or device allocation entered these synthetic cases.
+
+* The NVLink role planner rejected 128 and 256 learners as single claims. Domain-sized claims fit arithmetically. [Two 128-GPU shapes](geometry.md#two-ways-to-spend-128-learner-gpus) separate the cost of cross-domain expert traffic from the cost of replicated state.
+* The splitter reconstructed four replay channels in 20 cases. This leaves global gradient weighting and optimizer equivalence untested.
+* With two identical 64-way banks and 32 serving engines of width 16, [rotating which copy advertises each layer](geometry.md#which-rank-should-send-each-expert) increased expert senders from 64 to 128. It also raised maximum group membership per receiver from five to nine. Compare memory and verified pause time before adopting a source rule.
+
+### 2026-12-23 14:46 UTC - Check Prime’s pack assignment under two synchronization assumptions
+
+[INTELLECT-4](https://www.primeintellect.ai/papers/intellect-4.pdf#page=8) motivates balancing total work per data rank. Published [the order probe at c9101b5](https://github.com/marin-community/marin-logbooks/blob/c9101b587141ec780a6bd04185947f08685faaba/logbooks/174-prime-rl/probes/pass_order.py) and ran [the reproduction command](https://github.com/marin-community/marin-logbooks/blob/c9101b587141ec780a6bd04185947f08685faaba/logbooks/174-prime-rl/probes/README.md#does-the-order-of-packs-within-a-lane-matter) twice on Linux CPU, Python 3.12.3, NumPy 2.3.5 and msgspec 0.21.1. Both runs printed identical results. The external inputs were the pinned [Prime planner](https://github.com/PrimeIntellect-ai/prime-rl/blob/c55ee5ba49d6b2e069126a6e0f19b825c9730f5c/src/prime_rl/trainer/rl/planner.py) and [type definitions](https://github.com/PrimeIntellect-ai/prime-rl/blob/c55ee5ba49d6b2e069126a6e0f19b825c9730f5c/src/prime_rl/transports/batch/types.py). All lengths are synthetic.
+
+On the uneven eight-lane fixture, Prime’s partition reduced the median maximum lane total from 1.64 to 1.23 times the mean, but the median sum of pass maxima held at 2.46 times the same mean. Sorting the assigned packs by cost within each lane lowered the latter to 1.33. [The example](geometry.md#when-do-lanes-have-to-wait) shows why the point at which ranks wait matters. Measure pass-level stalls on real batches before treating this proxy as predictive.
+
+### 2026-12-23 14:49 UTC - Set the next comparison
+
+[The implementation sequence](geometry-experiments.md) separates configuration, serving, replay order, placement, publication and recovery. Restore the original layout exactly in the first change. Compare a wider single learner with two synchronized copies only after validating tensor ownership. Retain fixed fleet cost and held-out learning as the decision criteria.
+
 ## Final decision
 
-**Pending a matched live comparison.** The recommendation for Big Mochi 2 is to keep MarinSkyRL and Levanter. A whole-stack migration would combine changes to the software, objective, task mix and recovery in a single comparison. The isolated controller can test the scheduling hypothesis while preserving those controls. There is no Marin contribution PR, upstream request or new training run.
+**Pending a matched live comparison.** The recommendation for Big Mochi 2 is to keep MarinSkyRL and Levanter. A whole-stack migration would combine changes to the software, objective, task mix and recovery in a single comparison. Measure the scheduling hypothesis in parallel with the layout work. Resolve the learner, serving and weight transfer plans before deciding whether to replace any part of MarinSkyRL. There is no Marin contribution PR, upstream request or new training run.
 
-The next entry should pin the production launch and telemetry coverage, identify the last missing family through complete evaluation cycles and report where its time went. If sandbox availability or grading accounts for the wait, test that constraint before changing inference concurrency.
+Next, pin the production launch, verify the resolved plan for both supported sizes and identify the last missing family through complete evaluation cycles. If sandbox availability or grading accounts for the wait, test that constraint before changing inference concurrency.
