@@ -1571,7 +1571,7 @@ def build_job(job: ImageJob, bases: dict[str, OciImage], authfile: Path) -> tupl
 
 
 def unpacked_image_bytes(reference: str, authfile: Path, directory: Path) -> int:
-    """The disk one base image occupies after unpack, summed from its layers without unpacking it."""
+    """The disk one base image occupies after unpack: measured by unpacking, or summed from its layers."""
     if directory.exists():
         shutil.rmtree(directory)
     directory.mkdir(parents=True)
@@ -1591,29 +1591,44 @@ def unpacked_image_bytes(reference: str, authfile: Path, directory: Path) -> int
             f"oci:{layout}:base",
         ]
     )
+    bundle = directory / "bundle"
+    unpacked = run_command(["umoci", "unpack", "--image", f"{layout}:base", str(bundle)], check=False)
+    if unpacked.returncode == 0:
+        total = 0
+        for path in (bundle / "rootfs").rglob("*"):
+            if path.is_symlink():
+                continue
+            try:
+                total += path.lstat().st_size
+            except OSError:
+                continue
+        shutil.rmtree(directory, ignore_errors=True)
+        return total
+    log.info("umoci cannot unpack %s (%s); summing its layers instead", reference, unpacked.stderr[-200:].strip())
     index = json.loads((layout / "index.json").read_text())
     manifest = json.loads((layout / "blobs" / "sha256" / index["manifests"][0]["digest"].split(":", 1)[1]).read_text())
     total = 0
     for layer in manifest["layers"]:
         blob = layout / "blobs" / "sha256" / layer["digest"].split(":", 1)[1]
-        stream: Any
         media = layer.get("mediaType", "")
         if media.endswith("+zstd"):
             import zstandard
 
             raw = blob.open("rb")
-            stream = zstandard.ZstdDecompressor().stream_reader(raw)
+            stream: Any = zstandard.ZstdDecompressor().stream_reader(raw)
         elif media.endswith("+gzip"):
             stream = gzip.open(blob, "rb")
+            raw = None
         else:
             stream = blob.open("rb")
+            raw = None
         with tarfile.open(fileobj=stream, mode="r|") as handle:
             for member in handle:
                 if member.isreg():
                     total += member.size
                 elif member.isdir():
                     total += 4096
-        if media.endswith("+zstd"):
+        if raw is not None:
             raw.close()
     shutil.rmtree(directory, ignore_errors=True)
     return total
