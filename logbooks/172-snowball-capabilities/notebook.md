@@ -54,3 +54,9 @@ Freeze six conditions. Copy a supplied answer, solve directly without reasoning 
 ### 2026-12-23 05:53 UTC — Does the response limit hide successful reasoning?
 
 On the new 96-case development set, Snowball reached 53 direct answers in reasoning mode with 42 length stops. Explicit visible working passed 75 with nine length stops. The held-out short run is underway. Repeat all 192 direct and 192 conflicting held-out questions with the same seeds and thinking flag. Increase the maximum reply from 1,024 to 4,096 tokens. Count matched gains and losses, original truncations that now pass, remaining truncations, competing guesses and the cost per answer. This is a new run on every item. Replaying only the failures could conceal regressions.
+
+### 2026-12-23 06:03 UTC — Can a short reminder reduce truncation?
+
+The longer Snowball run recovered 172 of 192 direct problems and 111 conflicting ones. A direct problem in a user message differs from a task given by the system. Complete the long comparison with the same 192 neutral system problems at 4,096 tokens. This isolates the reviewer text at the larger budget.
+
+Independently test a terse reasoning cue on every direct and conflicting item at the original 1,024-token limit. Keep the same seed, final answer requirement, and grader. Pair by case to measure additional solves, regressions and length stops. The cue goes in the message containing the problem. This analysis reuses the known panel to guide the design of training, so its estimates are exploratory.
