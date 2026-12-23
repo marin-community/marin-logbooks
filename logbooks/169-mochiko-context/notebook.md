@@ -2657,3 +2657,15 @@ D1536 4× growing measured G4 .031020 at 256 against .031044 projected at 128. F
 **Fourth point from three.** On the 15 completed staged 65K curves the mean absolute G4 error of regressing on log updates at 64/128/256 and predicting 512 is .000351. Holding gives .000692. Using all five earlier points in that log fit gives .000656. The three-point fit is retrospective. For the next d1536 4× growing at 512 freeze .588519/.556548/.031971 from those three points. This predicts continuing to 512. Repeat at 4× and 16× standard on CP4, then on the direct series and the 238. Test the same form against holding and inverse root on each rolling triple. Also fit across widths separately.
 
 **Direct extrapolation.** Use `direct_transfer` for the protocol at 22:52. Use only 8/32/64/128 from d1024 until the three forecasts on the new panel are saved. The code checks the checkpoint origins, pilot IDs, inference settings and the digest of each panel. Six tests passed.
+
+### 2026-12-23 23:13 UTC - D1024 direct on the 238 documents, before seeing future scores
+
+[Direct transfer](https://github.com/marin-community/marin-logbooks/commit/dcad8db9e2d076772e3bf9b44d98832af368ff57) to d1024 with d768 as donor. Equal book and code weight. This panel has no scored d1024 endpoints above 128 yet.
+
+| Predicted at | 4K | Full | G4 | 16K | G16 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 256 | .644044 | .602374 | .041670 | .630788 | .028414 |
+| 512 | .642887 | .600717 | .042170 | .629222 | .028505 |
+| 768 | .641837 | .599222 | .042614 | .628009 | .028787 |
+
+Other 512 G4 forecasts are .040857 held, .044370 log, .041589 inverse root, .042751 increment, .042363 with the development donor in the blend and .042496 transferring the development blend change. Test 256 next. Before 512 also make the three-point log forecast.
