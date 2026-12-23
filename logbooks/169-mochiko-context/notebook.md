@@ -1685,3 +1685,20 @@ Freeze update 2,048 forecasts on **this panel**. Primary estimate is the latest 
 **Time measurement.** [Implementation](https://github.com/marin-community/marin-logbooks/commit/577db64f9fcbc91ac5d83c1cb5bc79f0ebd87045). Job `cg169-cost-d2048-65x16gr-u512-a` used 16 documents, 1,032,192 full prompt tokens plus 61,440 short and 3,840 scored targets per view on four H100s, without padded rows. The native two-view and corrected warmups took 18.17 and 25.09 seconds including compilation. Medians of three warm passes in rotating order were 4.480 s full, 4.741 s with two views and 5.754 s with both corrections. Median paired costs are 1.059× and 1.287× full. Timings exclude setup, restore, tokenization and packing. Corrected scoring computes six candidate arms, applying the mixture to one. These are batched teacher-forcing measurements. No latency estimate for interactive decoding follows.
 
 The [launch manifest](launches.md) now covers 941 attempts through this check, including failed starts. The replications have prefix r65-d2048-65x and the Qwen suffix q2b-repl. The earlier r65-q2b-a is a distinct reversed-choice control. Use `mrcr_effect --corpus PANEL --reference QWEN RUNS...` to reproduce paired differences by needle count and distance.
+
+### 2026-12-23 16:29 UTC - Can extra inference offset less training?
+
+Use `policy_curve --coefficient .125 --updates 128 256 512 1024 --target 2048 --resume CHILD PARENT` on d2048 joint conditional token scores from 128 through 1,024. The .125 prompt correction applies to both views. The 4K score includes it too.
+
+| Updates | Native G | ΔG from two views | ΔG from correction | G from both | Full BPB from both |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 128 | .031973 | .002871 | .001226 | .036052 | .507716 |
+| 256 | .033457 | .002345 | .001197 | .036996 | .506577 |
+| 512 | .034291 | .002007 | .001163 | .037481 | .505664 |
+| 1,024 | .035443 | .001512 | .001172 | .038153 | .505329 |
+
+Relative to 1,024 single-pass updates, 128 plus both has .000609 higher G, .000312 lower full loss and .000296 higher 4K loss. This uses 87.5% fewer **65K** update tokens in exchange for extra inference. Both share the same 16K parent. Test those three differences unchanged on the 72 other documents and separately on 32 secondary agent continuations. Report paired uncertainty. Compare with 512 and 2,048.
+
+The log fit estimates per doubling +.001124 native and +.000679 with both. Predict .036601 native and .038868 with both at 2,048. Primary rule for this policy panel is log. Controls are .038153 held, .038394 inverse root and .039310 if the native log forecast receives the latest measured correction. The prompt correction is stable across budgets. The contribution from the second context shrinks. The earlier forecast for the original scale remains unchanged.
+
+**MRCR.** At 128 and 256 the new 189-task panel gives PPL 1.18703 and 1.18936 for d768, 1.10289 and 1.10394 for d1024. Freeze the latest value for update 512 and for d1024 at 1,024. Compare to extrapolating the latest log PPL change (approximately +.00234 and +.00105 PPL per doubling) and reducing log loss above the 256 oracle by the inverse square root. The oracles at 256 are 1.10185 and 1.07667. The d2048 advantage at 1,024 vs Qwen concentrates at 8 needles (Δrecovery .014778 [.008740, .021034]) and 32K or longer distances (.012526 [.006775, .018500]). There is no clear advantage in the first distance bin. These are descriptive subgroup comparisons.
