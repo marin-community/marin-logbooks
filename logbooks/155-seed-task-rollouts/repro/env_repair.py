@@ -46,6 +46,7 @@ import pyarrow.parquet as pq
 from huggingface_hub import HfApi, hf_hub_download
 
 from inline_env_files import classify, parse_reference
+from rigging.filesystem.buckets import filesystem_for
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("env_repair")
@@ -700,7 +701,8 @@ def _probe_summary(value: dict[str, Any]) -> dict[str, Any]:
 
 IMAGE_REPO = "cr.hf.co/open-athena/seedtasks-envs"
 DRY_RUN = False
-STAGE = f"{PREFIX}/env_repair/stage"
+# Image layers are staged in the region the building job runs in; the pool and its report stay in rno2a.
+STAGE = "s3://marin-us-east-02a/marin/users/benfeuer/seedtasks/rollouts-20261222/env_repair/stage"
 STAGED = f"{PREFIX}/env_repair/staged.json"
 DIGESTS = f"{PREFIX}/env_repair/digests.json"
 BUILD_ROOT = Path("/tmp/env_repair_build")
@@ -2040,12 +2042,12 @@ def push_staged_image(
     return remote
 
 
-def push_staged(fs: Any, concurrency: int) -> dict[str, Any]:
+def push_staged(stage_fs: Any, concurrency: int) -> dict[str, Any]:
     """Push every staged image, toolchain bases first so per-task layers reuse their blobs."""
     BUILD_ROOT.mkdir(parents=True, exist_ok=True)
     authfile = hf_authfile(BUILD_ROOT)
-    paths = list(fs.glob(f"{STAGE.replace('s3://', '')}/images/*.json"))
-    metas = [json.loads(read_text(fs, f"s3://{path}")) for path in paths]
+    paths = list(stage_fs.glob(f"{STAGE.replace('s3://', '')}/images/*.json"))
+    metas = [json.loads(read_text(stage_fs, f"s3://{path}")) for path in paths]
     complete = sorted((meta for meta in metas if meta["kind"] == "complete"), key=lambda meta: meta["tag"])
     layers = sorted((meta for meta in metas if meta["kind"] == "layer"), key=lambda meta: meta["tag"])
     log.info("Pushing %d staged toolchain images, then %d task images", len(complete), len(layers))
@@ -2056,7 +2058,7 @@ def push_staged(fs: Any, concurrency: int) -> dict[str, Any]:
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             futures = {
                 pool.submit(
-                    push_staged_image, fs, meta, authfile, Path(tempfile.mkdtemp(prefix="push-", dir=BUILD_ROOT))
+                    push_staged_image, stage_fs, meta, authfile, Path(tempfile.mkdtemp(prefix="push-", dir=BUILD_ROOT))
                 ): meta
                 for meta in group
             }
@@ -2679,7 +2681,14 @@ def build_variant_bases(
 
 
 def build(
-    fs: Any, workdir: Path, only: str, limit: int, concurrency: int, digests_path: str, stage: bool = False
+    fs: Any,
+    workdir: Path,
+    only: str,
+    limit: int,
+    concurrency: int,
+    digests_path: str,
+    stage: bool = False,
+    stage_store: Any | None = None,
 ) -> dict[str, Any]:
     """Build the digest-pinned image every held row will reference."""
     held, _ = held_rows(fs)
@@ -2705,7 +2714,9 @@ def build(
         "base_unpacked_bytes": {},
         "staged": stage,
     }
-    stage_fs = fs if stage else None
+    stage_fs = stage_store if stage else None
+    if stage and stage_fs is None:
+        raise ValueError("Staging needs a stage store")
     base_meta: dict[str, dict[str, str]] = {}
 
     for source, prefix, base, setup in (
@@ -2872,7 +2883,8 @@ def main() -> None:
     os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "120")
     for name in ("httpx", "httpcore", "urllib3", "huggingface_hub", "filelock"):
         logging.getLogger(name).setLevel(logging.WARNING)
-    fs, _ = fsspec.core.url_to_fs(PREFIX)
+    fs, _ = filesystem_for(PREFIX)
+    stage_store, _ = filesystem_for(STAGE)
     with tempfile.TemporaryDirectory(prefix="env_repair_") as workdir_text:
         workdir = Path(workdir_text)
         if args.mode == MODE_INSPECT:
@@ -2896,10 +2908,19 @@ def main() -> None:
             build(fs, workdir, args.only, args.limit, args.concurrency, args.digests)
             return
         if args.mode == MODE_STAGE:
-            build(fs, workdir, args.only, args.limit, args.concurrency, args.digests, stage=True)
+            build(
+                fs,
+                workdir,
+                args.only,
+                args.limit,
+                args.concurrency,
+                args.digests,
+                stage=True,
+                stage_store=stage_store,
+            )
             return
         if args.mode == MODE_PUSH:
-            log.info("PUSH_DONE %s", json.dumps(push_staged(fs, args.concurrency), sort_keys=True)[:4000])
+            log.info("PUSH_DONE %s", json.dumps(push_staged(stage_store, args.concurrency), sort_keys=True)[:4000])
             return
         if args.mode == MODE_APPLY:
             log.info(
