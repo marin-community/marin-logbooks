@@ -7,6 +7,12 @@ r"""Pool smaller-run changes in common loss and context use for 65K budget decis
         --root SCORES --corpus PANEL --origin 128 --design pair replay
     uv run python -m logbooks.169-mochiko-context.pooled_budget \
         --root SCORES --corpus PANEL --origin 256 --design growing choose d2048
+    uv run python -m logbooks.169-mochiko-context.pooled_budget \
+        --root SCORES --corpus PANEL --origin 128 --design growing project 16g PILOT_ID
+
+For a new pilot, project limits donors to completed smaller widths from
+the original replay. It reads the new pilot only through the origin unless
+--through 256 or --through 512 is requested to check a frozen forecast.
 
 At each origin b, forecast the change to t in M = (short + full)/2 and
 G = short - full. Estimate each smaller width's M change by averaging its
@@ -36,7 +42,9 @@ import numpy as np
 from .analysis import Estimate, _estimate
 from .budget_decision import BUDGETS, TOLERANCE, _at, _gaps, _row, _select
 from .exposure import _weight
+from .forecast import ACTIVE
 from .forecast_bands import DESIGNS, METRICS, Curve, _predict, _widths, paired_curves
+from .horizon import PILOT
 
 DONOR_ARMS = {"standard": ("4",), "pair": ("4", "16"), "growing": ("4g", "16g")}
 COMPARATORS = ("hold", "blend")
@@ -183,6 +191,77 @@ def evaluate(
     return Report(design, origin, tolerance, trials, performance, differences, by_width, without)
 
 
+@dataclass(frozen=True)
+class Projection:
+    pilot: str
+    donors: tuple[str, ...]
+    origin: int
+    target: int
+    method: str
+    forecast: dict[str, Estimate]
+    chosen_updates: int
+    actual: dict[str, Estimate] | None
+    error: dict[str, Estimate] | None
+
+
+def project(
+    root: Path,
+    corpus: Path,
+    *,
+    pilot: str,
+    arm: str,
+    design: str,
+    origin: int,
+    tolerance: float = TOLERANCE,
+    through: int | None = None,
+) -> list[Projection]:
+    """Predict a new rung without adding it to the frozen retrospective ladder."""
+    match = PILOT.fullmatch(pilot)
+    if not match or match[1] not in ACTIVE or match[2] != "65k" or arm not in DESIGNS[design]:
+        raise ValueError("Supply a Mochiko 65K pilot for an arm of the selected design")
+    if match[3] != f"x{arm.removesuffix('g')}":
+        raise ValueError("The requested donor arm uses a different mixture weight from the new pilot")
+    if origin not in BUDGETS[:-1] or (through is not None and through not in BUDGETS[BUDGETS.index(origin) + 1 :]):
+        raise ValueError("Check only a future budget from a measured origin")
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("Expected finite nonnegative BPB tolerance")
+    size = match[1]
+    smaller = {s: BUDGETS[-1] for s in _widths(design)[1:] if ACTIVE[s] < ACTIVE[size]}
+    if not smaller:
+        raise ValueError("Need at least one smaller donor")
+    donor_arms = DONOR_ARMS[design]
+    donors = paired_curves(root, corpus, smaller, donor_arms)
+    curves = paired_curves(root, corpus, {size: through or origin}, (arm,), pilot_ids={(size, arm): pilot})
+    prefix = {t: values for t, values in curves[size].items() if t <= origin}
+    budgets = BUDGETS[BUDGETS.index(origin) :]
+    forecasts = {t: _forecasts(prefix, list(donors.values()), t, [donor_arms.index(arm)]) for t in budgets[1:]}
+
+    def estimates(draws: np.ndarray) -> dict[str, Estimate]:
+        return dict(zip(METRICS, map(_estimate, draws[:, 0, :].T), strict=True))
+
+    rows = []
+    for method in forecasts[budgets[-1]]:
+        path = np.stack([prefix[origin], *(f[method] for f in forecasts.values())], axis=-2)
+        choice = budgets[int(_select(_gaps(path), tolerance)[0, 0])]
+        for t, candidates in forecasts.items():
+            prediction = candidates[method]
+            observed = curves[size].get(t)
+            rows.append(
+                Projection(
+                    pilot,
+                    tuple(donors),
+                    origin,
+                    t,
+                    method,
+                    estimates(prediction),
+                    choice,
+                    estimates(observed) if observed is not None else None,
+                    estimates(prediction - observed) if observed is not None else None,
+                )
+            )
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", type=Path, required=True)
@@ -193,7 +272,16 @@ def main():
     commands = parser.add_subparsers(required=True)
     commands.add_parser("replay")
     commands.add_parser("choose").add_argument("recipient")
-    print(json.dumps(asdict(evaluate(**vars(parser.parse_args()))), allow_nan=False))
+    trial = commands.add_parser("project")
+    trial.add_argument("arm")
+    trial.add_argument("pilot")
+    trial.add_argument("--through", type=int, choices=BUDGETS[1:])
+    args = vars(parser.parse_args())
+    if "pilot" in args:
+        for row in project(**args):
+            print(json.dumps(asdict(row), allow_nan=False))
+        return
+    print(json.dumps(asdict(evaluate(**args)), allow_nan=False))
 
 
 if __name__ == "__main__":

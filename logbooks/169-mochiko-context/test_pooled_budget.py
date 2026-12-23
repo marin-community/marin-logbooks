@@ -6,7 +6,7 @@ import pytest
 from .budget_decision import evaluate as baseline
 from .budget_scorecard import PILOTS
 from .forecast_bands import PARENTS
-from .pooled_budget import evaluate
+from .pooled_budget import evaluate, project
 from .schedule_end import ENDPOINTS
 from .testing_budget import budget_panel
 
@@ -25,9 +25,9 @@ def pilots(tmp_path):
     corpus, save = budget_panel(tmp_path)
     child = {parent: run for run, parent in PARENTS.items()}
 
-    def write(size, arm, t, shift=0):
+    def write(size, arm, t, shift=0, *, pilot=None):
         index = int(arm.startswith("16"))
-        run = PILOTS[size, arm]
+        run = pilot or PILOTS[size, arm]
         if t == 512 and size == "d768":
             run = ENDPOINTS[size, arm]
         elif t > 128 and "-128-" in run:
@@ -52,6 +52,28 @@ def pilots(tmp_path):
             for t in (8, 32, 64, 128, 256, 512):
                 write(size, arm, t)
     return corpus, write
+
+
+def test_new_pilot_checks_one_horizon_without_reading_the_larger_width(tmp_path, pilots):
+    corpus, write = pilots
+    pilot = "cg169-d1536-65k-x16-512-growing-n4cp4-3939bd67"
+    for t in (8, 32, 64, 128):
+        write("d1536", "16g", t, pilot=pilot)
+    (tmp_path / "cg169-p65-d2048-65x16g-u512-a.jsonl").write_text("sealed")
+    predictions = project(tmp_path, corpus, pilot=pilot, arm="16g", design="growing", origin=128)
+    pooled = next(r for r in predictions if r.target == 512 and r.method == "pooled")
+    assert pooled.donors == ("d768", "d1024")
+    assert pooled.forecast["gain"].value == 7 * UNIT
+    assert pooled.error is None
+    write("d1536", "16g", 256, shift=12, pilot=pilot)
+    verified = project(tmp_path, corpus, pilot=pilot, arm="16g", design="growing", origin=128, through=256)
+    for before, after in zip(predictions, verified, strict=True):
+        assert before.forecast == after.forecast
+        assert before.chosen_updates == after.chosen_updates
+        if after.target == 256:
+            assert after.error["short"].value == after.forecast["short"].value - (1 + 12 * UNIT)
+        else:
+            assert after.actual is None
 
 
 def test_midpoint_pools_within_width_before_median_and_gain_stays_arm_specific(tmp_path, pilots):

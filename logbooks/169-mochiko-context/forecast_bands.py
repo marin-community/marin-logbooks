@@ -86,17 +86,25 @@ def _widths(design: str) -> list[str]:
     return [s for s in sorted(ACTIVE, key=ACTIVE.__getitem__) if all((s, arm) in PILOTS for arm in DESIGNS[design])]
 
 
-def paired_curves(root: Path, corpus: Path, limits: dict[str, int], arms: tuple[str, ...]) -> dict[str, Curve]:
+def paired_curves(
+    root: Path,
+    corpus: Path,
+    limits: dict[str, int],
+    arms: tuple[str, ...],
+    *,
+    pilot_ids: dict[tuple[str, str], str] | None = None,
+) -> dict[str, Curve]:
     """Load observed and jointly resampled 65K trajectories, with shape [draw, arm, metric]."""
     # The all-width scorecard scans every trajectory. Open only these prefixes
     # so a sealed recipient or larger rung can coexist with its calibration data.
+    pilots = PILOTS if pilot_ids is None else pilot_ids
     files = {}
     for size, end in limits.items():
         steps = [t for t in (*EARLY, *TARGETS) if t <= end]
         for arm in arms:
             tag = {"4": "4f", "4g": "4fg"}.get(arm, arm) if size == "d512" else arm
             paths = [root / f"cg169-p65-{size}-65x{tag}-u{t}-a.jsonl" for t in steps]
-            if _checkpoint(paths[0]).name != PILOTS[size, arm]:
+            if _checkpoint(paths[0]).name != pilots[size, arm]:
                 raise ValueError(f"Unexpected primary trajectory for {size} {arm}")
             run = _chain(paths, steps, PARENTS)
             settings = dict(stage="ctx65k")
