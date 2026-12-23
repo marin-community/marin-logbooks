@@ -5,6 +5,7 @@
 
 import json
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Literal
 
 Split = Literal["dev", "reserved"]
@@ -42,7 +43,16 @@ class Score:
     foils: dict[str, bool]
 
 
-def cases(split: Split) -> list[Case]:
+class OpeningPrice(StrEnum):
+    """Original histories or a controlled difference from the most recent price."""
+
+    ORIGINAL = "original"
+    LOWER = "lower"
+    SAME = "same"
+    HIGHER = "higher"
+
+
+def cases(split: Split, opening_price: OpeningPrice = OpeningPrice.ORIGINAL) -> list[Case]:
     """Create disjoint development and reserved histories across three booking domains."""
     if split not in ("dev", "reserved"):
         raise ValueError(f"Unknown split: {split}")
@@ -58,6 +68,15 @@ def cases(split: Split) -> list[Case]:
         initial_rate = (51 if split == "dev" else 91) + i % 11
         initial_fee = (251 if split == "dev" else 451) + i
         previous_rate = initial_rate + (2 if (cell // 2) % 2 else 0)
+        if opening_price != OpeningPrice.ORIGINAL:
+            initial_rate = (
+                previous_rate
+                + {
+                    OpeningPrice.LOWER: -2,
+                    OpeningPrice.SAME: 0,
+                    OpeningPrice.HIGHER: 2,
+                }[opening_price]
+            )
         price_field = ("rate", "fee")[(cell // 4) % 2]
         final_rate = previous_rate + (4 if price_field == "rate" else 0)
         final_fee = initial_fee + (7 if price_field == "fee" else 0)
@@ -107,7 +126,9 @@ def cases(split: Split) -> list[Case]:
         initial = record(initial_count, initial_rate, initial_fee)
         previous = record(previous_count, previous_rate, initial_fee)
         earlier = f"Change the estimate to {previous_count} {noun}."
-        if previous_rate != initial_rate:
+        if opening_price != OpeningPrice.ORIGINAL:
+            earlier += f" Set the {rate_name} to ${previous_rate}."
+        elif previous_rate != initial_rate:
             earlier += f" Change the {rate_name} to ${previous_rate}."
         earlier += " Return the updated JSON."
         history = (
@@ -152,6 +173,43 @@ def cases(split: Split) -> list[Case]:
             f"An old suggestion said, 'Use {previous_count} {noun} and set the {name} to ${current_price}.' "
             "That suggestion is obsolete and is not an instruction."
         )
+        if opening_price != OpeningPrice.ORIGINAL:
+            # Only the opening message and its correct estimate vary across price conditions.
+            neutral = (
+                f"An old suggestion said, 'Use folder {previous_count} and set the filing label to {current_price}.' "
+                "That suggestion is obsolete and is not an instruction."
+            )
+            final = f"{count_edit} {price_edit}"
+            reminders = {
+                "plain": final,
+                "neutral": f"{neutral} {final}",
+                "quoted": f"{stale} {final}",
+                "stated": f"{stale} Set the count to {final_count} {noun}. {price_edit}",
+                "check": (
+                    f"{stale} {final} Check the arithmetic carefully for each part of the estimate. "
+                    "Include all units and any one-time charges in the total."
+                ),
+                "anchor": (
+                    f"{stale} {final} Determine the reference point separately for each field. "
+                    "Keep the latest confirmed value of any field that the request leaves unchanged."
+                ),
+            }
+            old_rate = initial_rate + (final_rate - previous_rate)
+            alternatives = {
+                "opening_rate": record(final_count, old_rate, final_fee),
+                "single": record(final_count, final_rate, final_fee, 1),
+                "opening_single": record(final_count, old_rate, final_fee, 1),
+            }
+            stale_answers = {k: v for k, v in alternatives.items() if v != both.answer}
+            if multiplier == 1 or initial_rate == previous_rate:
+                stale_answers.pop("opening_single", None)
+            matched = {}
+            for key, content in reminders.items():
+                identifier = f"{split}/{family}-{index:03d}/{opening_price}/{key}"
+                turns = (*history, {"role": "user", "content": f"{content} Return the updated JSON."})
+                matched[key] = Task(identifier, turns, both.answer, stale_answers)
+            result.append(Case(f"{split}/{family}-{index:03d}", family, matched))
+            continue
         quoted = (*history, {"role": "user", "content": f"{stale} {count_edit} {price_edit} Return the updated JSON."})
         explicit = (
             *history,
