@@ -796,3 +796,18 @@ The natural gain gap vs 2B is .010644 [.008240, .013396]. Mochiko has lower full
 **Correction to 08:53 and 09:44.** Both d1536 16K H100 trials completed. The statement attributing that success to synchronous CUDA launches was unsupported. The coordinator had `CUDA_LAUNCH_BLOCKING=1`, but Grug's [environment forwarding list](https://github.com/marin-community/marin/blob/89f85850977656e822aa7c4cc4d9d006f56ba62e/experiments/grug/dispatch.py#L26-L42) omitted that variable. The XLA autotuning override was forwarded. This affects interpretation of the operational intervention only. For clarity the 1024 direct log forecast at 10:08 was .02674954, rounding to .02675.
 
 At 65K the four-node CP1 trial also stopped making progress. No checkpoint appeared and all 13 communicator counts were unchanged at 10:01:02, 10:02:05 and 10:03:14. Native stacks contained collective waits. The job was canceled. The archive now forwards this one explicit debug setting to training workers. The dispatcher request regression test failed before the change with a missing key and passes afterward. Try `--mesh 4 1` with the same flags and one additional save at 16 for a distinct output prefix. Verify the worker setting. Use 8/32/64 to predict 128 as before. This test can cost throughput. No serving changes.
+
+### 2026-12-23 10:16 UTC - Forecast a different attention schedule at d2048
+
+On 16× growing `cg169-d2048-16k-x16-2048-growing-gb200-990270aa`, natural gain at updates 8/32 was .016118/.019592. At 32 this was +.002218 [.001358, .003091] vs 4× (short −.000047, full −.002265) and +.001681 [.000922, .002467] vs 16× fixed. The latter isolates the attention schedule at equal sampling. Keep the [prior .02288 at 256](https://github.com/marin-community/marin-logbooks/commit/ab30fa950621e3f289fdf027b3cb1d37ec65e54c). Also test the step-32 predictions with the same two formulas. Use A=.0279948, T=41.93306 for the width law, A=.02406, T=0 for the simpler version.
+
+| G forecast at update | 128 | 256 | 512 | 1024 | 2048 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Width law | .022453 | .023809 | .024925 | .025782 | .026414 |
+| Common asymptote | .021826 | .022480 | .022943 | .023270 | .023502 |
+
+The two endpoint predictions imply very different treatment effects. Test the gain increment and absolute losses relative to 4× standard at each horizon. At update 256, generate fresh inverse-root and log forecasts through 2048.
+
+**Mechanism.** In the exchange test on 4× at d2048 16K, benefit changed from .02659 to .02595 between 256 and 2048 (−.00064 [−.00124, −.00001]). The cost of unrelated history fell more, from .00445 to .00244. The gain improved because the model was less sensitive to unrelated history in this test. Qwen 2B on its tokenizer-specific exchange scores benefit .03423, cost .00008. The paired MRCR recovery difference d2048 minus Qwen is −.000085 [−.004428, .004297] on the same 66 original examples, conditioning on their observed distance and needle strata.
+
+**65K before 65K training.** The same 4× d2048 2048-step checkpoint scored G=−.049254 at the default 16K attention scale, rising to .015475 with the frozen .20 log slope beyond 16K. Full loss fell .064730 [.055482, .074587], with 4K/8K/16K unchanged. Gain beyond 16K was only .001636. MRCR gain increased from .25587 to .41110. Compare these values to training on the same parent.
