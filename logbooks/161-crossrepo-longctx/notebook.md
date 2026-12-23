@@ -201,6 +201,26 @@ status: active
 | **`128k-256k`** (`(128k, 256k]`) | 16,186 | **3.275B** | **~3.57B** | 96 | 1.406B | 1.205B | 0.059B | 0.605B |
 | **Total (`prod_v1_band_topup`)** | **143,502** | **9.880B** | **~10.76B** | **768** | **3.717B** | **3.187B** | **1.380B** | **1.597B** |
 
+### 2026-12-23 03:34 UTC - Second LCE band top-up (`prod_v1_band_topup_v5`): +1.156B exact Marin-tokenized tokens in `(131,072, 262,144]`
+
+- Question: Close the remaining `0.67B` Marin-tokenized deficit in the `128k` band (`(131,072, 262,144]`, after `prod_v1_band_topup` yielded `5.34B` in `32k-64k` [total `6.21B` >= `6.0B`, done] and `2.52B` in `128k-256k` [total `9.33B` vs. `10.0B`]) by generating `~1.0B+` fresh unique tokens measured directly with `marin-community/marin-tokenizer`.
+- Published source revision: `3c79a9e28078d76dd66c215b1f217eeda6b57b5e` (tree `7709f65d37f21ce8c16be829eef1f3c86fe0bd19`)
+- Exact Marin tokenizer selection & non-overlap:
+  - Enabled `--measure-with-marin-tokenizer` (`levanter.tokenizers.load_tokenizer("marin-community/marin-tokenizer")`, `len(tok.encode(text, add_special_tokens=False))`), moving exact `Jaccard > 0.50` dedup ahead of tokenization (`535785a336a`) and setting `build_max_tok = 0.90 × 262,144` (`3c79a9e2807`).
+  - Selected ONLY contexts strictly inside `(131,088, 262,128]` (16-token margin inside `(131,072, 262,144]` for any BOS/EOS) → **0.000B spillover** into any other band.
+  - Enabled `--dedup-against-prefix prod_v1,prod_v1_topup,prod_v1_band_topup --exclude-prior-root-repos`: loaded all `350,657` prior contexts across 48 replicas, skipped every prior `root_repo_id` (0% root repo reuse), and rejected `465,577` overlaps vs. prior builds + `4,697` within-topup overlaps.
+- Execution (`cw-us-east-02a`, `BATCH`, `--secret-behavior isolate`, `--no-wait`):
+  1. `/benfeuer/crossrepo-band-topup-v5` (48×8 CPU / 32GB / 25GB disk, **SUCCEEDED 48/48 in 7m07s, 0 failures, 0 retries**).
+  2. `/benfeuer/crossrepo-band-topup-v5-reduce` (4 CPU / 16GB, **SUCCEEDED in 21s**).
+- Artifacts (`cw-us-east-02a`, same Parquet schema, `text_key="text"`, `id_field="id"`, `stack_v3_pretraining`, 0 copyleft files):
+  - **`128k-256k` (96 zstd Parquet files, `5,803` contexts, `1.156B` measured Marin tokens):** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1_band_topup_v5/data/128k-256k/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1_band_topup_v5%2Fdata%2F128k-256k%2F))
+  - **Manifest & quality report:** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1_band_topup_v5/report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1_band_topup_v5%2Freport.json))
+- Measured Marin Token Counts (`prod_v1_band_topup_v5/report.json`):
+  - **`(131,072, 262,144]` (`128k-256k`):** **`1,156,265,679` measured Marin tokens (`1.156B`)** across `5,803` contexts — Python **`0.549B`** (`2,821` ctx), JS/TS **`0.508B`** (`2,504` ctx), Rust **`0.100B`** (`478` ctx), Go `0.000B`.
+  - **All other bands (`<=32k`, `32k-64k`, `64k-128k`, `>256k`):** **`0.000B`** (`0` contexts).
+  - **Combined `#162` 128k band supply:** `6.81B + 2.52B + 1.156B` = **`10.49B`** vs. `10.0B` target (**`<1` epoch, 0 resampling**).
+  - **Quality & license:** mean `199,253` measured Marin tok/ctx, mean depth `5.07`, mean `21.20` repos/ctx, mean `136.94` files/ctx, `97.77%` cross-repo token share, max cross-file uses/replica `46`, **0 copyleft / banned files**.
+
 ## Final decision (Phase 1 & Phase 2)
 
 - Selected approach and evidence:
