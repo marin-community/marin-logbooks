@@ -2583,3 +2583,20 @@ Primary test is the change in G4 vs unmodified 4×, then the incremental effect 
 Against unmodified training at d768 and 128 updates, repeat weights make almost no difference to AgenticBPB. Across all 16,386 calls Δ4K = −.000003 and Δfull = +.000004. Swaps increase 4K BPB by .001842, full by .000879 [.000787, .001037] and G4 by .000963. On the 14,740 later calls, Δ4K +.001774 and Δfull +.000784. This is a counterexample to selecting on G4. The separate whole-action result for averaged weights warrants testing that average on the actual arguments.
 
 Use `interpolate` from the present revision with the same peer paths and options as for p65 16gd4kpeerhalf at u128. Replace sources and token scores with `--tool-arguments --conditions 4k 16k 65k --batch-tokens 32768` and use agentic-ece785ef.parquet exactly as for agdev. The score files contain the interpolation identity and both endpoint digests. The numerical fixture pairs a 4K-token prediction with a longer-context prediction and checks rejection when the interpolation endpoint changes. All three scorer tests passed after correcting the test's first attempt to load one synthetic session as the entire panel.
+
+### 2026-12-23 22:39 UTC - Two different budget decisions before the 512 test
+
+At d1536 65K the 256-update 16× growing result is .588063 short, .556532 full, .031531 G4. The 128-origin blend misses by +.000053, +.000255, −.000202 respectively. The absolute G4 errors of holding, nearest increment and pooling are .000935, .000453 and .000314. All three extrapolations beat holding on gain and full. Versus 16× standard on CP1 the gains rise +.000501 from 4K and +.001097 from 16K. The latter includes a +.000950 cost in 16K loss.
+
+**Updated 512 forecast, made before scoring.** Run the same growing project command with `--origin 256`. The blend would stop now, nearly halving training. The other two changing forecasts require all 512 updates. This is a test of the previously defined .0005 tolerance at all three outputs. Keep running to verify.
+
+| Method | 4K | Full | G4 | Chosen updates |
+| --- | ---: | ---: | ---: | ---: |
+| Hold | .588063 | .556532 | .031531 | 256 |
+| Nearest increment | .587397 | .555393 | .032004 | 512 |
+| Blend | .587874 | .556206 | .031669 | 256 |
+| Pooled | .587898 | .555672 | .032226 | 512 |
+
+**AgenticBPB.** Averaging swaps and repeat weights at .5 on d768 reduces full loss by .000393 [.000325, .000439] over the unmodified control. 4K is unchanged to six decimals. At 16K the improvement is .000387, leaving ΔG16 +.000006 [−.000029, .000060]. Check whether averaging alone accounts for this. Repeat on unchanged plus reweighted checkpoints with the same fraction, using agdev and the previously tested peerwhalf paths.
+
+**Learning rate probe at 262K.** Use the existing [d1024 training revision](https://github.com/marin-community/marin-logbooks/commit/fc1301bb184c2c426c55b1effd993cb070cab43a), long weight 16, growing attention, same published step 40,941, data order and optimizer state as the 254-update run. Set `--lr-multiplier 4 --updates 64 --at-update 4 --at-update 8 --at-update 16 --at-update 32` for fb20a7f7. Before scoring any fast updates, predict its absolute 4K, 64K, full, G64 at 4/8/16/32 by reading the regular trajectory at 16/32/64/128. Approximate 64 by 254. This is a deliberately simple matched-dose hypothesis. Compare to reading the same update, and test the practical .0005 joint threshold. Check early and late separately. The two runs differ by about 4× in tokens at matched dose.
