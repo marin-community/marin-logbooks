@@ -1123,3 +1123,27 @@ The paired average across the two shuffles gave ΔG +.002003 [.001097, .002928] 
 **d1536.** The H100 trial with two-way context parallelism reached the first main step, stalled on collective launches and showed identical counts on all 42 communicators at 12:11:02, 12:12:04 and 12:13:01. Stopped this pilot. A [separate diagnostic](https://github.com/marin-community/marin-logbooks/commit/f6d1127ef85f09d79f47192c0e455c844edff86d) now runs the loss and gradient calculation once on the handoff batch before the integrated update. Test with 16 GB200 again and watch mode diagnostic. Also isolate 16× exposure alone with standard H100 attention and the original successful 32-device layout.
 
 **Query adapter check.** The one-device CPU test for matching stock BF16 scores at initialization found a maximum .0007601 nat difference in the tiny model. The split final layer of the unmodified network reproduces this difference. Measure zero-response adapters on GPU before interpreting changes and check the native unsplit path separately.
+
+### 2026-12-23 12:39 UTC - The large 65K reference and three different notions of catching up
+
+The d2048 4× standard reference completed 512 updates (2.147B tokens) on 64 GB200. It starts from the common 16K extension at step 222836, earlier in pretraining than the planned complete d2048 recipe. All intervals below use paired resampling of the task's units, conditional on the trained models.
+
+| Book/code mean at 65K | 4K | 16K | Full | G from 4K | G from 16K |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| d2048 4× standard | .542780 | .527387 | .509082 | .033698 | .018305 |
+| Qwen3.5-2B | .632032 | .610099 | .582911 | .049121 | .027188 |
+| Qwen3.5-35B-A3B | .512406 | .493816 | .467605 | .044802 | .026212 |
+
+8K and 32K d2048 BPB were .537300 and .521489. Relative to d2048, Qwen2B gained .015423 more [.010814, .020158] while paying .073829 more [.066853, .081234] at full length. Qwen35B gained .011103 more [.007023, .015585] with .041477 lower full loss [.035506, .047688]. Their advantages for G from 16K were .008882 [.005333, .012613] and .007906 [.004698, .011559]. The active-size reference starts with much higher loss. Matching G by degrading the short side would move quality in the wrong direction. Swapping out the history beyond 16K at d2048 cost .02475 BPB vs correct history, almost unchanged since update 128 (.02486). The penalty vs truncation fell from .00859 to .00644. The increase in G from 16K mainly reflects reduced interference by this diagnostic.
+
+On 48 real OpenAI MRCR prompts, gold answer body perplexities (recent, full, matching turn removed, oracle) were 3.9063, 1.0503, 3.8319, 1.0317 vs 4.9231, 1.0612, 4.7671, 1.0404 for Qwen2B. Oracle-normalized recovery was .97143 vs .96232. The paired difference +.00912 [.00259, .01589] resolves a small advantage on this subset even though marginal intervals overlap. This is teacher forcing with the requested prefix given. It does not measure generated MRCR accuracy.
+
+The separate long actions panel gave .766557 → .653599 → .613126 at 4K, 16K and full. On public AgenticBPB dev, d2048 gave .181672 → .143123 → .127332, G=.054340 and G from 16K=.015791. At 128 updates they were .054165 and .015559. Qwen2B reached .087208 and .026953 with .132900 full BPB. Qwen35B reached .060508 and .018148 with .095644 full. On the same late calls in both tokenizers, G from 16K was .022009, .035793 and .024248 respectively. Retrieval and raw loss would both overstate progress toward the context-use target here.
+
+**[Frozen budget forecast](https://github.com/marin-community/marin-logbooks/commit/9378b4bc3737ef4e1547cfdf7506d33fe5642199).** At 512, absolute errors for hold, inverse root, log, d1024 increment and blend were .00175, .00034, .00148, .00015 and .00025. The paired advantage in absolute error of inverse root over hold was positive [.00006, .00186]. Transfer beat inverse root on the point estimate, with a paired difference in error [−.00208, .00026]. Keep both as comparators.
+
+**Adapter result.** [Preserving the native scan](https://github.com/marin-community/marin-logbooks/commit/fc5664e7dfd73ae6efa455beb6c9d78659c38466) at inference restored stock scores at initialization for both CPU scan layouts and within 2.23e−6 bits per row on H100 (967 rows). Re-evaluated all [adapter runs](https://github.com/marin-community/marin-logbooks/commit/8ea4421b30d706b1fe356015b0ce615fbc995e82). At 32, 128 and 512 updates the full BPB changes were −.000020, +.000078, +.000116 [−.000084, .000307] for rank eight at .0005, +.000033, +.000396, +.000276 [−.000028, .000592] at .002, and +.000073, +.000021, +.000189 [−.000036, .000416] for head scaling at .01. Discontinue these adapter settings.
+
+**16K.** d512 growing at 75% LR also hit nonfinite loss, at steps 4019, 3978 and 3964 on the first three attempts. Do not promote this variant. At d768, freeze inverse-root G=.023082 for 256 updates using 8/32/128. Check both 4K and 8K costs.
+
+**65K scheduling.** The d1536 diagnostic completed a separate forward and backward pass, then stalled in the integrated update with no count changes across 11 communicators between 12:20:33 and 12:22:44 UTC. Stopped it. [Test dense Gram products](https://github.com/marin-community/marin-logbooks/commit/f8fc4ff87cba018ccf34ee09ef6b4eed63dfc440) separately from the H100 exposure-only control. Do not combine optimizer variants in the estimate of a recipe effect.
