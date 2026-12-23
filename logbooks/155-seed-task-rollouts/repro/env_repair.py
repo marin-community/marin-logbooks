@@ -2968,9 +2968,9 @@ def build(
                 token=token(),
             )
             if DRY_RUN:
-                variant_images = {sha: "sha256:dry-" + sha for sha in variants}
+                variant_images, variant_failures = {sha: "sha256:dry-" + sha for sha in variants}, {}
             else:
-                variant_images = build_variant_bases(
+                variant_images, variant_failures = build_variant_bases(
                     variants,
                     "programgym",
                     authfile,
