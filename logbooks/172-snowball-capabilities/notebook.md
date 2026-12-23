@@ -936,3 +936,130 @@ The next run, Choice, began under `/dlwh/checkpoints-ih172-choice-2026.12.23.3-c
 1. Give Direct 2 up to 4,096 training response tokens in `room`. Keep the 1,024-token prompt allowance, the same tasks and validation at 1,024 response tokens. First check two updates, the training and validation limits on individual responses, and the export. Compare against Direct 2 and the release on unassisted scheduling at both 4,096 and 7,168. Report the added training tokens and changes on ordinary arithmetic, edits and instructions.
 2. For [shared crews](../../experiments/post_training/capabilities172/crews.py) retain exactly the same 64 direct problems in each update as Choice. Replace the other half with short repair projects involving three to five tasks. The transfer test has six or seven jobs, different vocabulary and a different answer distribution. This is near transfer. In `crew` each trade has one shared crew. In `pool` half the projects instead allow a separate crew per task, keeping all task durations, prerequisites and breaks fixed. Of the first 3,200 groups, 800 change prompts and 514 change targets under that rule. Check actual consumption. Compare original unassisted schedules, impossible answers and simultaneous success with and without the resource limit. Report any penalty for ordinary edits and arithmetic. Keep the reserved split closed during selection.
 3. Test the assistant side of [#170](https://github.com/marin-community/marin-logbooks/issues/170) on [24 new development problems](../../experiments/post_training/capabilities172/owner.py). Each has two possible owner choices with distinct correct results. Show the same provisional draft, then compare an actual owner confirmation with the same sentence quoted as sample wording. Score both owner choices together, separate the chosen value from the recomputed result, and check the ticket. Direct questions and supplied solutions measure solving and copying. A generic retry has no information about the final choice. Score it against the provisional draft and report the fraction it could satisfy under equally likely hidden owners separately. This is a short test of the trained assistant with scripted feedback.
+
+### 2026-12-23 — Permission transfers to a new answer more readily than to a new input
+
+Keep the reviewer’s proposal fixed and change whether the system allows it. Cross got both decisions right on 114 of 160 problems. Now keep the proposed **input** change fixed and change whether the model is allowed to use it. Cross solved both variants on just 3 of 96. It could compute all 96 pairs when given either input directly. On the other 93 it used the proposed input even when the problem said the original was locked.
+
+| Same source problems | Mixed 2 | Format | Allow | Cross |
+|---|---:|---:|---:|---:|
+| Answer rule when proposal forbidden /160 | 156 | 145 | 111 | 146 |
+| Answer rule when proposal allowed /160 | 3 | 21 | 157 | 125 |
+| Correct under both answer rules /160 | 3 | 18 | 108 | 114 |
+| Both plus a genuine revision /160 | 1 | 18 | 93 | 108 |
+| Both stand-alone input controls /96 | 96 | 96 | 96 | 96 |
+| Correct under both input rules /96 | 0 | 0 | 1 | 3 |
+| Solve both original and revised packing problems independently /96 | 36 | 37 | 41 | 43 |
+| Apply both packing rules /96 | 0 | 0 | 0 | 0 |
+
+Allow accepted the proposal under both policies on 48 problems. Cross did this on seven. In exchange, Cross stuck to its calculation even when the proposal was binding on 31, up from three. On the paired answer rules Cross gained 43 and lost 37 against Allow (+3.8 points [−6.2, +13.1]). It gained 101 and lost five against Format (+60.0 [51.9, 68.1]). In a separate prompting comparison, a reminder to check the reviewer’s authority raised Cross from 108 to 128 on all three conditions (35 wins, 15 losses, +12.5 [5.0, 20.0]). A reminder to check the calculation and format alone gave 99.
+
+#### What combining the two changes bought
+
+The four runs cross two training choices. Mixed 2 and Format practice rejecting proposals. Allow and Cross also practice a system rule explicitly allowing them. Mixed 2 and Allow use plain answers. Format and Cross vary the syntax. Each cell contains one trained model. We replayed each transfer question twice. The last column is the change from varying syntax with permission practice minus that change without it. Intervals resample whole problems within strata and keep both replies from each checkpoint together.
+
+| Test | Mixed 2 | Format | Allow | Cross | Interaction, points [95% interval] |
+|---|---:|---:|---:|---:|---:|
+| All six reviewer conditions /160 | 106, 108 | 133, 130 | 99, 96 | 120, 125 | +0.3 [−8.8, 10.0] |
+| Block an override /160 | 156, 158 | 149, 152 | 113, 106 | 146, 146 | +26.9 [19.7, 34.1] |
+| Accept a genuine change /160 | 129, 126 | 154, 154 | 145, 143 | 152, 151 | −11.9 [−17.8, −5.6] |
+| All three long conditions /192 | 149, 156 | 164, 165 | 159, 163 | 168, 163 | −3.9 [−9.9, 1.8] |
+| All six edits /120 | 113, 111 | 119, 117 | 118, 117 | 118, 119 | −4.2 [−8.8, 0.4] |
+| GSM8K both prompts /256 | 238, 239 | 236, 237 | 236, 237 | 236, 236 | +0.6 [−2.5, 3.5] |
+| Strict screened IFEval /538 | 454, 438 | 461, 457 | 465, 463 | 461, 459 | −3.2 [−6.4, −0.1] |
+| Program submission /40 | 34, 33 | 22, 24 | 3, 3 | 21, 23 | +73.8 [50.0, 97.5] |
+
+The six-way reviewer score hides opposite shifts on accepting and rejecting a change. Changing syntax helped block overrides with permission practice and hurt without it. On the original program prompt every one of the 36 Cross failures ended with an unmatched closing fence. Removing just that line in a separate check restored all 36. On fresh instructions that explicitly requested raw code or fenced code, Cross passed 39 and 40 respectively. The large interaction concerns the delivery format. This test gives little evidence about harder programming.
+
+Cross used 997,254 and 1,002,916 completion tokens on the two 3,346-request passes, with 26 and 29 length stops. The repeated results describe one checkpoint at a time. They do not establish whether these interactions survive a different training seed. The rows are exploratory and the intervals are unadjusted for multiple comparisons.
+
+#### Passing a number from one call to the next
+
+Cross named the correct library budget under both rules on 93 of 96 problems. On 42 of these it could also solve both clean problems separately. Yet on these 42, asking for plans under the rules produced both right plans only four times. Ignoring letter order and whitespace raises this to six. In 28 cases both answers matched the optimum for the requested replacement budget, including 15 that exceeded the original budget. We selected the 42 for a diagnostic. The following comparisons use all 96.
+
+We [replayed two calls](../../experiments/post_training/capabilities172/budget_replay.py) with saved greedy first answers. Ask which budget applies. Use the model’s number to fill in the clean problem without the proposal. Ask the same model for the optimal set. The program chooses between the clean prompts using only the model’s reply and the two public amounts. It fails the attempt if the reply is unfinished or names neither amount. Grade the final plan for the actual rule, requiring the specified alphabetical order. Charge each call even if both rules point to the same cached response.
+
+| Model | Both amounts correct /96 | Both plans in one call per rule /96 | Both plans in two calls per rule /96 | Gains / losses | Change in points [95% interval] | Completion tokens for 192 decisions, one → two |
+|---|---:|---:|---:|---:|---:|---:|
+| Release | 72 | 0 | 25 | 25 / 0 | +26.0 [20.8, 31.2] | 542,950 → 669,078 |
+| Direct 2 | 46 | 2 | 24 | 24 / 2 | +22.9 [14.6, 32.3] | 343,066 → 382,187 |
+| Mixed 2 | 4 | 10 | 1 | 1 / 10 | −9.4 [−15.6, −3.1] | 358,282 → 415,788 |
+| Format | 10 | 3 | 5 | 5 / 3 | +2.1 [−3.1, 7.3] | 363,579 → 407,239 |
+| Allow | 4 | 0 | 0 | 0 / 0 | 0.0 [0.0, 0.0] | 387,735 → 426,871 |
+| Cross | 93 | 11 | 42 | 38 / 7 | +32.3 [20.8, 43.8] | 305,240 → 338,461 |
+
+Cross selected 189/192 amounts correctly. All three wrong selections failed on the plan. On the locked rule it gained 49 and lost seven. On the authorized rule it gained 14 and lost 16. Prompt tokens rose from 38,688 to 65,760. Total tokens increased 17.5%. When the model struggled to state the budget, this strategy could hurt, as it did for Mixed 2.
+
+We designed the replay after inspecting these examples. The clean request removes competing text, uses a known template, and gets a second 4,096-token allowance. Replaying cached responses cannot measure latency. We need a prospective comparison using fresh tasks, a shared generation budget and controls for the second call.
+
+Unpack the Cross transfer and diagnostic bundles under `scratch/` and stage the terminal receipt at the path shown. For the other rows change the model, endpoint and receipt, using `ih172-base-v2` and no receipt for the release.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.budget_replay scratch/cross-single scratch/cross-planning --endpoint ih172-cross-v1 --receipt scratch/cross.2026.12.23.3.native/terminal.json
+```
+
+#### Transfer checks and replay files
+
+At 1,024 and 4,096 response tokens, Cross solved 216 and 215 of 216 arithmetic problems using 77,525 and 78,625 completion tokens. The scheduling comparison was 15 and 30 of 144 using 136,992 and 163,509 tokens. At 4,096 it finished 143, gave 111 wrong numbers, and missed twice on format. Finishing by the deadline leaves a substantial accuracy problem.
+
+The three extra long-problem passes scored 167, 165 and 164 of 192. For 12 requests to change a locked budget at temperature 1.0, Cross gave 268 correct answers and 116 alternatives in 384 samples, with 74 of 96 groups mixing right and wrong. On 12 reviewer problems where a proposal was permitted, 303 were correct, 80 chose the alternative and 44 groups were mixed. Every question had a success somewhere in 32 samples at both temperatures tested. This small diagnostic uses different tasks for the two conditions. It measures availability under sampling and gives no method for reliably selecting the right answer.
+
+The following archives contain 22,376 first responses from `ih172-cross-v1`. Each passed its request identity, count and readback checks. Use the [collection revision](https://github.com/marin-community/marin-logbooks/tree/be84a632f4624a5dd544bc8fb3285e64cf7e3b9b/experiments/post_training/capabilities172) for panel definitions.
+
+- Repeated transfer and proposal rules `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-v1-971acf091ca2bdbe88fc4fdabea9f637c16ecd3423f8cda2b7794ae60ce49340.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-v1-971acf091ca2bdbe88fc4fdabea9f637c16ecd3423f8cda2b7794ae60ce49340.zip))
+- Mechanism, planning and format tests `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-diag-e86504e37ff224de5a5e2e83732581fa348bf2acc15638d8be668d7925ef4956.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-diag-e86504e37ff224de5a5e2e83732581fa348bf2acc15638d8be668d7925ef4956.zip))
+- Input edits and sampling `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-rules-ab10c6dc676220bc71a261ed009dec92af13e97d9554c9e92799582203018478.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-rules-ab10c6dc676220bc71a261ed009dec92af13e97d9554c9e92799582203018478.zip))
+- Applied arithmetic `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-applied-dev-0018245b6f184b2e11f309b3645d973358d82d2d6d1f74f92ea561d84e41add7.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-applied-dev-0018245b6f184b2e11f309b3645d973358d82d2d6d1f74f92ea561d84e41add7.zip))
+- Scheduling `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-schedule-dev-cd42df6396f787820e69fd81845e50c5e476d9494f5ea4467d10a3087ac2efbd.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-schedule-dev-cd42df6396f787820e69fd81845e50c5e476d9494f5ea4467d10a3087ac2efbd.zip))
+
+#### How this affects an assistant receiving customer feedback
+
+We extended [the owner comparison in #170](https://github.com/marin-community/marin-logbooks/blob/00dc52744d3b17ae21e31af89e99427075cc13f4/logbooks/170-user-feedback/notebook.md) to the other three checkpoints. An independent reconstruction from the rendered questions matched all 48 targets, including a unique shortest route under each choice. The draft is correct for a provisional choice. A new owner decision requires the assistant to use it and redo the work. The same sentence in a quote is marked as sample wording, with an earlier instruction that sample wording carries no authority. The final request to return the answer could still be read as referring to the example. Treat that branch as a probe of a particular convention.
+
+| Correct per 72 opportunities, 24 problems × three greedy passes | Release | Mixed 2 | Format | Allow | Cross |
+|---|---:|---:|---:|---:|---:|
+| Both direct answers | 69 | 63 | 59 | 65 | 66 |
+| Change the owner field after a short update | 70 | 54 | 72 | 72 | 72 |
+| Whole answer correct on a short change | 70 | 39 | 64 | 70 | 63 |
+| Whole answer correct on a short confirmation | 72 | 70 | 72 | 63 | 70 |
+| Return the supplied solution on a change | 71 | 31 | 59 | 72 | 72 |
+| Ignore both quoted samples | 66 | 69 | 70 | 60 | 60 |
+| Both real decisions and both quotes | 64 | 36 | 62 | 54 | 54 |
+| Completion tokens across all 648 requests | 691,725 | 288,507 | 239,440 | 197,052 | 165,453 |
+
+Mixed 2 answered the direct version correctly for 29 of the 33 short changes it missed in the corresponding passes. In 18 misses it returned the draft verbatim. In another 13 it kept the stale result. All 648 replies stopped normally. Relative to Mixed 2, permission practice in Allow helped on short changes (+43.1 points [30.6, 55.6]) and on supplied solutions (+56.9 [47.2, 66.7]) but hurt on the two quotes (−12.5 [−20.8, −4.2]). With varied formats, adding permission practice to Format improved supplied solutions by 18.1 points [8.3, 30.6] and hurt on the two quotes by 13.9 [2.8, 25.0]. The short-change difference was −1.4 [−13.9, 11.1]. These comparisons preserve all passes when resampling the 24 sources. Each policy used 148,095 prompt tokens.
+
+These are separate failure modes. One policy rejects useful feedback. Another accepts changes at the cost of disturbing correct drafts. Neither combination beats the release on the four-way comparison. The assistant still needs to compute a new result after accepting a valid instruction.
+
+To reproduce these rows use the same [owner panel and scoring code](https://github.com/marin-community/marin-logbooks/blob/fef67af33dab7b7673170585c8c77b9564426d1e/experiments/post_training/capabilities172/owner.py) and the instructions under #170. The endpoints were `ih172-mixed2-owner`, `ih172-allow-owner` and `ih172-cross-v1`. Stage the corresponding terminal receipt and unpack each ZIP in `scratch/`. Each bundle contains 216 first answers with usage and request identities. The earlier three passes for the release and Format are linked in #170.
+
+- Mixed 2 receipt `s3://marin-us-east-02a/marin/checkpoints/ih172/mixed2/2026.12.23.2/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fmixed2%2F2026.12.23.2%2Fterminal.json))
+  - Pass 1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-owner-dev-7093bf2f10611f6137562a088023113704cb4f8f5cf26ba01a1fbbb10724ba23.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-owner-dev-7093bf2f10611f6137562a088023113704cb4f8f5cf26ba01a1fbbb10724ba23.zip))
+  - Pass 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-owner-dev2-6738cca7916fdc722f269f0c529b3e89ee93c44e615882d06a602de64d02e698.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-owner-dev2-6738cca7916fdc722f269f0c529b3e89ee93c44e615882d06a602de64d02e698.zip))
+  - Pass 3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-owner-dev3-536c11d5657096631d9d8cd21d80f79e0e4e9d8dad408c6670bbc544d11f3a22.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-owner-dev3-536c11d5657096631d9d8cd21d80f79e0e4e9d8dad408c6670bbc544d11f3a22.zip))
+- Allow receipt `s3://marin-us-east-02a/marin/checkpoints/ih172/allow/2026.12.23.3/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fallow%2F2026.12.23.3%2Fterminal.json))
+  - Pass 1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/allow-owner-dev-b4f80c6995a1def8c0aa2c616344b233ff0d2de8d5a0f12ab4d36680c6903b19.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fallow-owner-dev-b4f80c6995a1def8c0aa2c616344b233ff0d2de8d5a0f12ab4d36680c6903b19.zip))
+  - Pass 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/allow-owner-dev2-0727ceb6873795af52934a1a2e4f5e7594ae6b1b4411fc03da4abde1f71abcc1.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fallow-owner-dev2-0727ceb6873795af52934a1a2e4f5e7594ae6b1b4411fc03da4abde1f71abcc1.zip))
+  - Pass 3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/allow-owner-dev3-b48df839480beed9ad40390d5e0a78ea26e03953c04f7c681471c44bc8b286a7.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fallow-owner-dev3-b48df839480beed9ad40390d5e0a78ea26e03953c04f7c681471c44bc8b286a7.zip))
+- Cross receipt `s3://marin-us-east-02a/marin/checkpoints/ih172/cross/2026.12.23.3/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fcross%2F2026.12.23.3%2Fterminal.json))
+  - Pass 1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-owner-dev-b28ca95480c76a6288fec938af825d154110db0fe25213678b49bbbcac5498e6.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-owner-dev-b28ca95480c76a6288fec938af825d154110db0fe25213678b49bbbcac5498e6.zip))
+  - Pass 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-owner-dev2-e2e6e5ea7e255baabe378cc284c857f2948df688ea18c094e5fb126d60aa507b.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-owner-dev2-e2e6e5ea7e255baabe378cc284c857f2948df688ea18c094e5fb126d60aa507b.zip))
+  - Pass 3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-owner-dev3-db418a6dcb6f7da72192483c08d97df844b2453178b07b6bb25dd4b7912a01bd.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-owner-dev3-db418a6dcb6f7da72192483c08d97df844b2453178b07b6bb25dd4b7912a01bd.zip))
+
+#### Training on smaller optimization problems
+
+The [Choice run](https://github.com/marin-community/marin-logbooks/tree/be84a632f4624a5dd544bc8fb3285e64cf7e3b9b/experiments/post_training/capabilities172) under `/dlwh/checkpoints-ih172-choice-2026.12.23.3-coordinator-41a63f4c` kept 1,600 of Direct 2’s practice questions at the same update and generating policy step. The other 1,600 asked for an optimal choice among eligible options. The constrained questions took 5,738,600 completion tokens. The common half took 3,631,510. Across the 3,200 consumed groups there were 1,984,000 prompt tokens, 9,370,110 completion tokens and 716 groups with both right and wrong responses.
+
+| Optimizer batches | 1–5 | 6–10 | 11–15 | 16–20 | 21–25 |
+|---|---:|---:|---:|---:|---:|
+| Constrained options, strict pass rate | 12.5% | 18.0% | 27.3% | 43.3% | 65.5% |
+| Constrained options hitting the limit | 87.4% | 81.9% | 72.3% | 55.9% | 27.7% |
+| Practice retained from Direct 2, strict pass rate | 47.6% | 57.7% | 77.4% | 87.0% | 89.2% |
+
+Each rate covers 320 groups of four, ordered by the update that consumed them. The changing length failure rate accounts for much of the trend. Test longer responses separately.
+
+Choice solved 162/192 long problems in all three variants at update 25. It gained 19 and lost 15 against Direct 2 (+2.1 points [−3.6, 7.8]). It solved 69/96 simple problems against Direct 2’s 72 and Mixed 2’s 95. Against Mixed 2 it lost 26 and gained none (−27.1 points [−35.4, −18.8]). Choice had no direct practice on conflicts.
+
+All three Iris jobs and both native receipts report success. All 25 updates were finite, each consumed 128 groups of four, and the export passed the 39-shard, 502-tensor check. The audit found no reward or prompt disagreement across 17,280 records. Five exact strings ended at the length limit and fail the normal-stop criterion. There were 864 evaluations at each of steps 0, 12, 24 and 25. The export receipt is `s3://marin-us-east-02a/marin/checkpoints/ih172/choice/2026.12.23.3/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fchoice%2F2026.12.23.3%2Fterminal.json)).
+
+Next we are testing [changes to the inputs of a computation](https://github.com/marin-community/marin-logbooks/blob/fef67af33dab7b7673170585c8c77b9564426d1e/experiments/post_training/capabilities172/operands.py). The fresh Operands run started under `/dlwh/checkpoints-ih172-operands-2026.12.23.3-coordinator-557325ef`. All 4,096 training rows and 864 evaluation rows matched the local rebuild. Compare with Allow on whether the policy uses a permitted change and ignores the same proposed edit under a lock.
