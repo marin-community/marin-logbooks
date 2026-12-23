@@ -2270,3 +2270,58 @@ Use six versions of the last request. One contains only the edits. Two put an ob
 * First compare the release with Format. Both had the same fresh score. Add Early and Operands to test sensitivity to the other practice tasks. Leave reserved bookings untouched for confirmation.
 
 Each checkpoint gets 1,296 first answers with a 4,096-token response limit. The [independent test](../../experiments/post_training/capabilities172/test_opening_price.py) reconstructs the two historical totals, final JSON and alternative totals from the displayed requests. Eight focused tests passed with the existing pytest configuration warning.
+
+## Reno also spent more time waiting during training
+
+The delay persisted during updates 2–6. Compare the end of update 1 with the end of update 6 in the same two jobs. This excludes initial compilation and scheduled evaluations.
+
+| Measurement | Retain in East | Switch in Reno |
+| --- | ---: | ---: |
+| Wall time, seconds | 96.2 | 910.5 |
+| Time inside the training call, total seconds | 75.6 | 64.5 |
+| Median share of each cycle spent waiting for rollouts | 1.1% | 91.8% |
+| Tokens generated | 2,111,187 | 2,153,444 |
+| Logged retries updating the run record | 208 | 1,090 |
+
+The two tasks differ in how often the final request changes the preceding format. They also ran at different times. These measurements point to a bottleneck in delivering the rollouts. A controlled storage comparison would be needed to separate physical distance from concurrent writes and other service load.
+
+To reproduce, take the timestamps of the trainer’s `WANDB_MIRROR kind=train` events and use the same log filter as at step zero. Sum `timing/run_training` and `generate/task_rollout/generated_tokens` for steps 2 through 6. The wait measurement is the median of `async/performance/buffer_wait_fraction`.
+
+## 2026-12-23 Can Format keep the reviewer gains with longer training answers?
+
+On ordinary practice the training response allowance changed both how often the model finished and which schedule it chose. Format gave the best reviewer score of the first 16 runs. Its program edits, authorizations and booking totals all regressed. Test the same budget change on Format.
+
+Keep the 4,096 training groups in order, 864 validation prompts, output formats, initialization, data seed, trainer seed, reward and 25 updates of 128 groups with four replies each. Compare the original 1,024-token training allowance with 4,096 (Formatroom) and an intermediate 2,048 (Formatmid). The maximum sequence length grows with that allowance. Keep validation at 1,024 and keep transfer limits fixed by test. There is no length reward. Each run starts from the release. More room for a reply also changes training cost and potentially which asynchronous rollouts enter a batch. Record the actual tokens, incomplete replies and task mix.
+
+The first comparison is Formatroom against Format. Check whether **both** reviewer edits and strict program edits improve against the release, and estimate the change in each against Format. Report missing completions separately on every panel. Check the 96 badge problems, changed layouts and 72 booking histories for harm. A reviewer gain with falling permission scores would remain a specialized improvement. Use Formatmid to check how much of any gain survives on a smaller budget. Compare long schedules and the ordinary Direct 2 versus Room contrast for context. These are exploratory comparisons between individual training runs.
+
+Both new [settings](../../experiments/post_training/capabilities172/materialize.py) reproduced both Format input files byte for byte. Nineteen materialization, scoring and practice tests passed. Pytest warned about its asyncio configuration.
+
+## 2026-12-23 When a simpler edit makes the release worse
+
+A request to change a booking appears in two forms. One asks for a count relative to the initial request. The other supplies exactly that count. Both ask for the same increase to the current price or fee. Both first quote a suggestion as obsolete. The suggestion repeats the previous quantity and the **current** value of the price or fee. In both forms only the opening rate and corresponding first estimate vary between trials.
+
+| Development result out of 72 | Release correct at all three prices | Release followed the opening rate both ways | Format correct at all three prices | Format followed the opening rate both ways |
+| --- | ---: | ---: | ---: | ---: |
+| Relative count, no quote | 72 | 0 | 44 | 6 |
+| Relative count, folder quote | 72 | 0 | 23 | 20 |
+| Relative count, booking quote | 63 | 1 | 2 | 52 |
+| Final count stated, booking quote | 3 | 56 | 0 | 47 |
+| Relative count, booking quote, arithmetic check | 63 | 1 | 7 | 37 |
+| Relative count, booking quote, field reminder | 71 | 0 | 45 | 2 |
+
+The release lost 62 bookings and gained two when given the final count (−83.3 percentage points, paired 95% interval −91.7 to −72.2). It got the requested count, reference, date and detail right on all 216 of those requests. It used 101,574 response tokens, down from 208,441. Stating the count also removes an explicit reference to the initial request. This comparison cannot isolate the arithmetic load.
+
+Format got **72 of 72** relative-count booking quotes right when the opening and current prices were the same. It got five right with a lower opening price and 11 with a higher one. Against an arithmetic check, the field reminder gained 38 cases with no losses (+52.8 points, +43.1 to +62.5), with 97,922 versus 100,731 response tokens. The release gained nine and lost one (+11.1 points, +2.8 to +19.4) while using 275,318 versus 225,023 tokens. All 2,592 answers finished. An independent rescore from the visible histories matched both reports. The prices predict the wrong totals. The experiment cannot establish which internal steps produced them.
+
+* Release, 1,220,541 response tokens. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-price-dev-466dc289b36d8685dbad519e1ca109301146b368679c51e90ad11ecf9ebf4a0f.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-price-dev-466dc289b36d8685dbad519e1ca109301146b368679c51e90ad11ecf9ebf4a0f.zip))
+* Format, 520,784 response tokens. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-price-dev-314938d84d11aae10bbd8b4e0faa29d069330fdbbe6aa118c97d81afe852c2e0.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-price-dev-314938d84d11aae10bbd8b4e0faa29d069330fdbbe6aa118c97d81afe852c2e0.zip))
+
+### Confirmation before opening the reserved bookings
+
+Freeze [the same six requests and scoring](../../experiments/post_training/capabilities172/price_eval.py) and compare the same release and Format on 72 reserved bookings each, one greedy answer per request at 4,096 tokens. These have larger quantities, new identifiers, prices, dates and fees in the same templates. Count the three prices together for the primary scores.
+
+1. On Format, compare the field reminder with the arithmetic reminder. Predict more correct bookings on all three prices and fewer that follow the opening rate in both directions.
+2. On the release, compare giving the final count with specifying it relative to the initial count, both with the obsolete booking suggestion. Predict fewer correct bookings on all three prices and more that follow the opening rate in both directions.
+
+Report paired intervals for the change in complete success, with wins and losses. Track counts and field preservation, token use, and how often the correct result survives the two changed prices. Check the other conditions as secondary descriptions. Two checkpoints on new values from the same templates cannot establish generality across training seeds or domains. Early and Operands remain development comparisons.

@@ -89,6 +89,8 @@ ARMS = {
     "line": PracticeArm("line", 172002, 20261223, outputs="varied"),
     "file": PracticeArm("file", 172002, 20261223, outputs="varied"),
     "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
+    "formatmid": PracticeArm("mixed", 172002, 20261223, outputs="varied", rollout_tokens=2048),
+    "formatroom": PracticeArm("mixed", 172002, 20261223, outputs="varied", rollout_tokens=4096),
     "operands": PracticeArm("operands", 172002, 20261223),
     "varied": PracticeArm("varied", 172002, 20261223),
     "twins": PracticeArm("twins", 172002, 20261223),
