@@ -1,0 +1,105 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+from math import log2
+
+import pytest
+
+from . import test_budget_scorecard
+from .budget_scorecard import PARENTS, PILOTS
+from .paired_transfer import scorecard
+
+panel = test_budget_scorecard.panel
+LEVELS = {
+    "d768": {"4": 0.20, "16": 0.23, "4g": 0.32, "16g": 0.33},
+    "d1024": {"4": 0.25, "16": 0.29, "4g": 0.35, "16g": 0.38},
+    "d1536": {"4": 0.30, "16": 0.38},
+    "d2048": {"4": 0.31, "16g": 0.37},
+}
+
+
+@pytest.fixture
+def pilots(panel):
+    corpus, save = panel
+    continuations = {parent: child for child, parent in PARENTS.items()}
+    for size, levels in LEVELS.items():
+        later = {"d768": (256, 384), "d1024": (256, 512, 1024), "d1536": (), "d2048": (256, 512)}[size]
+        for arm, base in levels.items():
+            slope = {"d768": 0.01, "d1024": 0.02, "d1536": 0.0, "d2048": 0.03}[size]
+            if arm == "16g":
+                slope += {"d768": 0.0, "d1024": 0.01, "d2048": 0.02}[size]
+            offset = 0.06 if (size, arm) == ("d1536", "16") else 0
+
+            def gain(t, doc, level=base, rate=slope, domain=offset):
+                # The byte-weighted noise cancels across runs on every shared draw.
+                noise = -0.003 if doc.uid == "1" else 0.001
+                return level + rate * log2(t / 128) + noise + (domain if doc.source == "book" else -domain)
+
+            save(size, arm, (8, 32, 64, 128), gain)
+            save(size, arm, later, gain, run=continuations.get(PILOTS[size, arm]))
+    return corpus, save
+
+
+def test_transfer_uses_same_attention_and_pools_domains_before_scoring_widths(tmp_path, pilots):
+    corpus, _ = pilots
+    forecasts, tables = scorecard(tmp_path, corpus)
+    corners = {(r.arm, r.update): r for r in forecasts if r.domain == "book_code" and r.quantity == "corner"}
+    standard = corners["16", 128]
+    growing = corners["4g", 128]
+    assert standard.predictions["exposure"].value == pytest.approx(0.35)
+    assert growing.predictions["exposure"].value == pytest.approx(0.34)
+    assert growing.predictions["direct_vs_4"].value == pytest.approx(0.41)
+    assert growing.corner_minus_4 is not None
+    assert growing.corner_minus_4.low == pytest.approx(0.03)
+    assert growing.corner_minus_4.high == pytest.approx(0.03)
+
+    # Four d1024 errors receive one half of the weight. The single d1536
+    # error is +.02 on code and -.10 on books, hence -.04 before abs.
+    results = {t.domain: t.methods["exposure"].mae for t in tables if t.name == "corner"}
+    first = (0.01 + 0.01 + 0.02 + 0.03) / 4
+    assert results["book"].value == pytest.approx((first + 0.10) / 2)
+    assert results["code"].value == pytest.approx((first + 0.02) / 2)
+    assert results["book_code"].value == pytest.approx((first + 0.04) / 2)
+
+
+def test_frozen_and_rolling_doublings_keep_distinct_origins_and_matched_subsets(tmp_path, pilots):
+    corpus, _ = pilots
+    _, tables = scorecard(tmp_path, corpus)
+    scores = {t.name: t for t in tables if t.domain == "book_code"}
+    fixed = scores["fixed_level"].methods
+    # Mean slope miss .0125 over 1/2/3 doublings and .015 over 1/2, respectively.
+    expected = (0.0125 * 2 + 0.015 * 1.5) / 2
+    assert fixed["slope"].mae.value == pytest.approx(expected)
+    assert fixed["hold"].primary_minus_method.high == pytest.approx(expected - (0.0225 * 2 + 0.04 * 1.5) / 2)
+    assert scores["rolling_level"].methods["slope"].mae.value == pytest.approx((0.0125 + 0.015) / 2)
+    assert scores["matched_contrast"].trials == 5
+    assert "increment" not in fixed
+    assert scores["matched_level"].methods["increment"].mae.value == pytest.approx((0.0125 + 0.015 * 1.5) / 2)
+
+
+def test_sealed_files_are_read_only_by_request_and_verification_does_not_refit(tmp_path, pilots):
+    corpus, save = pilots
+    for tag, t in (("16", 128), ("4", 1024)):
+        (tmp_path / f"cg169-p65-d2048-65x{tag}-u{t}-a.jsonl").write_text("sealed")
+    blind, _ = scorecard(tmp_path, corpus)
+    assert all(row.actual is None for row in blind)
+    for arm in ("16", "4g"):
+        save("d2048", arm, (128,), lambda t, doc: 0.35)
+    parents = {}
+    for arm, variant, measured in (("4", "4-2048-p2048", 0.40), ("16g", "16-2048-p2048-growing", 0.52)):
+        child = f"cg169-d2048-65k-x{variant}-gb200-from512-12345678"
+        parents[child] = PILOTS["d2048", arm]
+        save("d2048", arm, (1024,), lambda t, doc, y=measured: y, run=child)
+    with pytest.raises(ValueError, match="Unverified continuation"):
+        scorecard(tmp_path, corpus, verify_late=1024)
+    verified, _ = scorecard(tmp_path, corpus, resume=parents, verify_corners=128, verify_late=1024)
+    assert [r.predictions for r in verified] == [r.predictions for r in blind]
+    rows = {(r.quantity, r.arm, r.update): r for r in verified if r.domain == "book_code"}
+    assert rows["corner", "4g", 128].actual is not None
+    assert rows["corner", "4g", 256].actual is None
+    contrast = rows["contrast", "16g", 1024]
+    assert contrast.error is not None
+    assert contrast.error.value == pytest.approx(0.11 - 0.12)
+    late = rows["level", "16g", 2048]
+    assert late.predictions["slope"].value == pytest.approx(0.47 + 2 * 0.03)
+    assert late.actual is None
