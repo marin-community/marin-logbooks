@@ -316,7 +316,7 @@ def test_multilingual_languages_are_extra_cuts_of_every_a_band():
     assert all(cut.component == "A" for cut in language_cuts)
     for language in mix.MULTILINGUAL_SOURCES:
         for stage, band in enumerate(BAND_NAMES):
-            (cut,) = [c for c in language_cuts if c.key == f"finepdfs_{language.replace('/', '_')}__{band}"]
+            (cut,) = [c for c in language_cuts if c.key == f"finepdfs_{language.rsplit('/', 1)[-1]}__{band}"]
             assert cut.stages == (stage,)
             assert cut.lower == BAND_LOWER_BOUNDS[stage]
             assert cut.cache_dir.endswith("/train")

@@ -185,8 +185,12 @@ def band_cache_dir(component: str, source: str, band: int, *, version: str = BAN
 
 
 def multilingual_cache_dir(language: str, band: int) -> str:
-    """Band cache of one finepdfs language subset, built by the multilingual band builder."""
-    return band_cache_dir("A", f"finepdfs/{language}", band, version=MULTILINGUAL_CACHE_VERSION)
+    """Band cache of one finepdfs language subset, built by the multilingual band builder.
+
+    *language* is the source name (``finepdfs/arb_Arab``) or its code (``arb_Arab``).
+    """
+    code = language.rsplit("/", 1)[-1]
+    return band_cache_dir("A", f"finepdfs/{code}", band, version=MULTILINGUAL_CACHE_VERSION)
 
 
 def r4_cache_dir(cache_dir: str) -> str:
@@ -413,7 +417,7 @@ def cuts(
     # cuts, so A's per-stage target re-splits across them by measured supply and every prose
     # modulus the A plan fixed stays as it was.
     for language in MULTILINGUAL_SOURCES:
-        name = f"finepdfs_{language.replace('/', '_')}"
+        name = f"finepdfs_{language.rsplit('/', 1)[-1]}"
         for band in STAGES:
             result.append(
                 Cut(

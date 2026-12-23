@@ -171,9 +171,16 @@ def build_component_keys(components: Sequence[str], output: str, *, max_workers:
         raise FileNotFoundError(f"the decontamination item table is missing under {items}")
     reference: list[str] = []
     for cache_dir in component_caches(components):
-        shards = cache_shards(cache_dir)
+        if not StoragePath(cache_dir).exists():
+            logger.warning("no cache yet for the key reference set: %s", cache_dir)
+            continue
+        shards = cache_shards(cache_dir, allow_empty=True)
+        if not shards:
+            continue
         step = max(1, len(shards) // KEYS_PER_CACHE)
         reference += shards[::step][:KEYS_PER_CACHE]
+    if not reference:
+        raise FileNotFoundError("no reference shards: no cache of the named components exists")
     keys = build_keys(
         items_dir=items,
         reference_shards=reference,

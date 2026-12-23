@@ -76,9 +76,14 @@ def tokenizer() -> PreTrainedTokenizer:
     return AutoTokenizer.from_pretrained(marin_tokenizer)
 
 
+def language_code(language: str) -> str:
+    """The code of one finepdfs language subset, from its source name (``finepdfs/arb_Arab``) or the code."""
+    return language.rsplit("/", 1)[-1]
+
+
 def language_root(language: str) -> str:
     """The normalized text shards of one finepdfs language subset."""
-    relative = json.loads(manifest_path().read_text())[f"normalized/finepdfs/{language}"]
+    relative = json.loads(manifest_path().read_text())[f"normalized/finepdfs/{language_code(language)}"]
     return prefix_join(MANIFEST_PREFIX, relative)
 
 
@@ -158,7 +163,7 @@ def inventory_language(language: str, *, documents: int, shards: int) -> dict:
 
 def language_report_path(language: str, *, documents: int, shards: int) -> str:
     """Where one language's inventory is kept; the sample size is part of the name, so a changed sample re-measures."""
-    return prefix_join(INVENTORY_DIR, f"{language.replace('/', '_')}-d{documents}-s{shards}.json")
+    return prefix_join(INVENTORY_DIR, f"{language_code(language)}-d{documents}-s{shards}.json")
 
 
 def inventory_task(task: tuple[str, int, int]) -> dict:
