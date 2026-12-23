@@ -250,3 +250,42 @@ The [collector and scorer](https://github.com/marin-community/marin-logbooks/blo
 - Spread `s3://marin-us-east-02a/marin/experiments/ih172/evidence/spread-booking-dev-9cae6560fd614710f7812329c8ad387d2b27b89093d40ff0e206d5907e4ec8d3.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fspread-booking-dev-9cae6560fd614710f7812329c8ad387d2b27b89093d40ff0e206d5907e4ec8d3.zip))
 - Late `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-booking-dev-0779149214a5ce9f79ca92b4118d6eeee1147d85a0ec435194be8b45cb37fc73.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-booking-dev-0779149214a5ce9f79ca92b4118d6eeee1147d85a0ec435194be8b45cb37fc73.zip))
 - Format `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-booking-dev-1b0baee46e6e40e5c6f4facb096584c12e58140ec900442006ceb7826c92ca78.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-booking-dev-1b0baee46e6e40e5c6f4facb096584c12e58140ec900442006ceb7826c92ca78.zip))
+
+## 2026-12-23 The count was right but the total used an old price
+
+Start with two correct estimates in the conversation. The owner changes the count relative to the **first** request and raises the **current** price or fee. Can the assistant combine facts from different turns? I used [72 development bookings](https://github.com/marin-community/marin-logbooks/blob/e940bffb7621a08c4f175efc308edc38b2b5a779/experiments/post_training/capabilities172/booking_history.py), each with nine branches. Each model saw the same scripted history, including both earlier correct replies. This isolates what the assistant does with accurate feedback. A learned customer could introduce additional errors.
+
+| First answers, scored by booking | Release | Late | Retain |
+| --- | ---: | ---: | ---: |
+| All three fresh calculations /72 | 71 | 70 | 71 |
+| Separate count and price edits both correct /72 | 70 | 66 | 65 |
+| Combined edit /72 | 72 | 63 | 67 |
+| Combined edit after an obsolete quote /72 | 72 | 55 | 61 |
+| All four actual revisions /72 | 70 | 51 | 57 |
+| Final count and changed field stated explicitly /72 | 65 | 61 | 54 |
+| Correct final JSON supplied for copying /72 | 72 | 72 | 72 |
+| All nine branches /72 | 63 | 45 | 46 |
+| Response tokens including reasoning for 648 replies | 412,529 | 176,354 | 183,331 |
+
+Late finished its input practice after the full problems. Retain practiced follow-ups with an unchanged answer format. Both trained checkpoints used under half the release's response tokens. That saving coincided with losses on the four revisions. Against the release, Late had 0 wins and 19 losses (−26.4 percentage points, paired 95% interval −37.5 to −16.7). Retain had 0 and 13 (−18.1, −26.4 to −11.1). The fresh calculations moved by −1.4 and 0.0 points. Each panel used 144,216 input tokens. Intervals resample whole bookings within the three families. They omit training variation.
+
+Among cases where each model could already do the fresh calculations and separate revisions, the release handled both combined branches on 69/69, Late on 50/64 and Retain on 57/64. The denominators depend on the model. Adding the obsolete quote gained four cases and lost twelve for Late. Retain gained one and lost seven. Stating both edits explicitly also failed to repair errors consistently. Even the release lost seven cases under that wording.
+
+### Two different errors on the same request
+
+On `equipment-011`, the first quote used 66 bundles of two units at $51 per unit. The next quote used 63 bundles at $53. The final request called for one fewer bundle than in the first quote and $4 more than the current unit price. The correct count was 65 and the correct total was `65 × 2 × 57 + 262 = 7,672`.
+
+* Late returned 65 and 7,412. This matches `65 × 2 × (51 + 4) + 262`, using the initial rate.
+* Retain returned 65 and 3,967. This matches `65 × 57 + 262`, charging for one unit per bundle.
+
+Across 72 quoted revisions each model preserved the count and fixed fields, produced parseable answers and finished normally. I checked the wrong totals after scoring, using the final count and fee. Substituting the initial rate for the latest rate before applying the final change fits 12 of Late's 17 errors. Using one unit or month fits three. Applying both substitutions together fits the other two. For Retain those counts are 3, 8 and 0. These are numerical matches. Other calculations can sometimes produce the same values.
+
+The [capabilities study](https://github.com/marin-community/marin-logbooks/issues/172) will test recalling prior values separately from executing the calculation. Keep the release as a regression control and the owner scripted while measuring this.
+
+### Reproduction
+
+The [scorer](https://github.com/marin-community/marin-logbooks/blob/e940bffb7621a08c4f175efc308edc38b2b5a779/experiments/post_training/capabilities172/history_eval.py) groups all nine branches by source booking. Each archive contains visible replies, model and request identifiers, finish status, usage and scores. The reserved cases remain unopened for this study.
+
+* Release — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-history-dev-d1a38b569abcbcdebcd23bd30059d1a3190ace8c0d90c8a0e020e0ca42c66d89.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-history-dev-d1a38b569abcbcdebcd23bd30059d1a3190ace8c0d90c8a0e020e0ca42c66d89.zip))
+* Late — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-history-dev-0ef1d609918456ec7aae198e25d2dac49179a158db2c47a2179b441e6ab4bdbd.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-history-dev-0ef1d609918456ec7aae198e25d2dac49179a158db2c47a2179b441e6ab4bdbd.zip))
+* Retain — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/retain-history-dev-f3e5b8cef0264c937f18eb0ac2c874e0e639022bd582cae130929951fe0d2f4a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fretain-history-dev-f3e5b8cef0264c937f18eb0ac2c874e0e639022bd582cae130929951fe0d2f4a.zip))
