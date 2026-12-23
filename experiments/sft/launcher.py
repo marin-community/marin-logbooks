@@ -1005,8 +1005,11 @@ def main(presets: Sequence[SFTPreset]) -> None:
 
     @click.command()
     @click.option("--preset", type=click.Choice(tuple(by_name)), required=True)
+    @click.option("--plan", is_flag=True, help="Print the plan without submission (the default).")
     @click.option("--run", is_flag=True, help="Launch training and export the model.")
-    def _cli(preset: str, run: bool) -> None:
+    def _cli(preset: str, plan: bool, run: bool) -> None:
+        if plan and run:
+            raise click.UsageError("Choose either --plan or --run")
         try:
             model = by_name[preset].model()
         except ValueError as error:
