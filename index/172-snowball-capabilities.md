@@ -1,7 +1,7 @@
 # Can Snowball solve a task and still follow the instruction when a reviewer disagrees?
 
 - Task issue — [#172](https://github.com/marin-community/marin-logbooks/issues/172)
-- Status — On 288 fresh records, choosing an action before a separate calculation lifted the release from 129 to 224 paired successes. Operands went from 31 to 207. Longer training answers reduced simple conflict accuracy from 74 to 40 of 96.
+- Status — A one-sentence reminder to decide whether to apply an edit lifted the release from 129 to 228 of 288 record pairs. With the same cue, the model trained to edit inputs passed 124. The reminder still left 58 of 96 library planning pairs unsolved.
 - Research branch — [codex/172-snowball-capabilities](https://github.com/marin-community/marin-logbooks/tree/codex/172-snowball-capabilities)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/5050e4343e81781bbebd2db06c7540c4a75b0699/logbooks/172-snowball-capabilities/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/c94ebce5a10cf2113663dce73baee8b2ce1fff03/logbooks/172-snowball-capabilities/notebook.md)
 - Marin contributions — None yet
