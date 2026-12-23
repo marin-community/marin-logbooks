@@ -164,3 +164,24 @@ MRCR here uses the **perplexity proxy** on real examples with the fixed answer p
 Jobs `cg169-p16-d512-16x16-u{8,32,128}-a` used the same dose setup under `grug/cg169-d512-16k-x16-256-f49dfb37`. At 128 steps the higher long-document weight improved natural gain by **0.00120 [0.00063, 0.00179] BPB**, full loss by 0.00165 and short loss by 0.00045. Most of the full-loss benefit came from books. MRCR gain rose by 0.01234, but random lookup gain fell by 0.09480. Check the direction at other sizes and on fresh documents.
 
 Before scoring its endpoint, the 16× pilot gains at 8, 32 and 128 updates were 0.02231, 0.02630 and 0.02735 for natural targets and 0.53232, 0.57916 and 0.58466 on MRCR. The inverse square root forecasts for 256 updates are **0.02813** and **0.59514**. Log extrapolation gives 0.02910 and 0.60464. Repeat this paired test at d768 and d1024. The [d2048 short-budget option](https://github.com/marin-community/marin-logbooks/commit/d07d0870c929af65be132caa9b8ce42b55d1e3e9) preserves the 4K model and optimizer and restarts the same cooldown streams on 64 H100s. Its endpoint will be a separate measurement from the full run at step 285537.
+
+### 2026-12-23 06:22 UTC - d512 held-out budgets and the next two transfer checks
+
+The `cg169-p16-d512-16x{1,16}-u256-a` runs used [the pilot scorer](https://github.com/marin-community/marin-logbooks/commit/b65aba1f2f71c0690ac25fce95920d12de207146) at step 4186. The inverse square root forecast overpredicted natural gain by 0.00063 and 0.00055. Carrying the last measured point forward was more accurate here. At the same 1.074B tokens, the 16× arm gained 0.02758 BPB against 0.02598 at 1×, **+0.00160 [0.00093, 0.00230]**. Average short/full losses improved by 0.00051/0.00211, driven by books. Short loss rose in both code and actions. MRCR gain improved by 0.03387 [0.02919, 0.03867], while random lookup gain fell 0.05989 [0.02235, 0.09760]. Neither the average gain nor retrieval alone is a sufficient decision criterion.
+
+Repeat the [same training and scoring procedure](https://github.com/marin-community/marin-logbooks/commit/372bfb3bfdff6e2691120acafc43bdda9406b327) at d768 with 16 H100s per training arm and d1024 with 32. The starting steps are 11420 and 30552. Use the same job and checkpoint names with the width substituted. Score with 16,384 and 32,768 batch tokens respectively. The d768 128-step 16× contrast raised gain by 0.00107 [0.00056, 0.00158]. Full loss declined by just 0.00030 and short loss rose by 0.00077. Check fresh documents before recommending that recipe.
+
+| d768, after 8 / 32 / 128 updates | Natural observations | Predicted 256 | MRCR observations | Predicted 256 |
+| --- | --- | ---: | --- | ---: |
+| 1× | 0.01372 / 0.01821 / 0.02064 | 0.02126 | 0.44575 / 0.49973 / 0.51734 | 0.52714 |
+| 16× | 0.01525 / 0.01930 / 0.02171 | 0.02223 | 0.47271 / 0.51251 / 0.52173 | 0.52972 |
+
+**Long-agent forecasts.** Use the same log-size model and [source](https://github.com/marin-community/marin-logbooks/commit/87c5b72cc4d2925560e2fb5d979f1daf518e0803) with `--sources agent` on the independent A11 panel. The jobs `cg169-ea65-d{width}-{stage}-a`, `cg169-ea65-q08-a` and `cg169-ea65-q2b-a` use [128da3c](https://github.com/marin-community/marin-logbooks/commit/128da3cdfa342f527e182532ddc2ab3027f60971). They use a single H100 and the full panel with 320 scores. The 0.8B and 2B Qwen references gain 0.23245 and 0.23041. The d512/d768 fit failed to anticipate the d1024 increase after 65K training by 0.04026. Expect appreciable estimation error.
+
+| Trained to | d512 / d768 / d1024 measured gain | d1536 forecast [95% panel interval] | d2048 forecast [95% panel interval] |
+| --- | --- | --- | --- |
+| 16K | 0.08249 / 0.07999 / 0.09638 | 0.10025 [0.08195, 0.11932] | 0.10616 [0.08527, 0.12791] |
+| 65K | 0.10864 / 0.10316 / 0.13837 | 0.14660 [0.12743, 0.16655] | 0.15924 [0.13734, 0.18149] |
+| 262K | 0.11214 / 0.10217 / 0.13555 | 0.13998 [0.12139, 0.15929] | 0.14987 [0.12849, 0.17143] |
+
+**First inference intervention.** Apply [log scaling](https://github.com/marin-community/marin-logbooks/commit/d80ba2c012e554eb105ee35795b50d959b9a1d3d) only on global attention queries. The scale is 1 + α log(max(1, visible keys / 4608)). Even the longest scored short sequence has at most 4596 keys. The d512 16K checkpoint gained 0.02799, 0.02819 and 0.02430 at α 0.05, 0.10 and 0.20, versus 0.02579 at zero. d768 gave 0.02431 at 0.10 and 0.02096 at 0.20, versus 0.02333. Use **α = 0.10** as the prospective choice for a 16K-trained model. Measure smaller slopes if it fails. The stronger 0.20 scaling helped both unextended 4K models, suggesting the best temperature depends on training. Commands add `--log-scale 4608 0.1 1` or the corresponding slope. Job IDs are `cg169-l16-d{width}-{stage}f4608a{1000 times slope}-a` with stage 4 or 16. These test short-context preservation separately from the training intervention.
