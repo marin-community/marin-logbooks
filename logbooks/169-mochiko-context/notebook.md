@@ -1050,3 +1050,23 @@ Use d768 growing 4× update 128 and d1024 growing 16× update 1024 at the earlie
 d512 at update 256 gave G=.028836 vs .029063 predicted. Standard attention gave .026683. ΔG=+.002153 [.001199, .003089] (+8.1%), full −.001716 [−.002321, −.001098], 4K +.000437 [−.000082, .000965]. 8K cost .000438 [.000097, .000789]. This passes the point-estimate screen but carries a risk of short regression and was reached with two restarts. Repeat both arms with seed 169 for the shuffle, same initialization and same steps. If the new comparison loses gain or diverges, qualify it explicitly. Compare the average against the original short-cost and gain thresholds.
 
 **d1536 follow-up.** The 16-device run did not advance to a checkpoint. All sampled processes had reached the blocking read of the optimizer step. Eleven communicators agreed within each group and had unchanged operation counts at 11:42:24, 11:43:28 and 11:44:30. Device utilization was 100% with 195–243 W power draw. Stopped this trial. Try one eight-device expert group across two GB200 hosts, removing the second group while retaining the global batch size. Use `--mesh 1 1` for both arms and leave the default memory settings. Preserve all forecasts and the same phase parent.
+
+### 2026-12-23 11:53 UTC - Complete the d2048 16K holdout
+
+After 2,048 updates, retain standard attention and 4× long-document weight as the common parent for 65K. Growing attention with 16× exposure increases measured gain by making the short window worse. Both schedules used the same first-phase token budget.
+
+| d2048 16K recipe | Recent 4K BPB | Full BPB | Gain | Independent gain |
+| --- | ---: | ---: | ---: | ---: |
+| 4× | .442119 | .418614 | .023504 | .020184 |
+| 16× growing | .443259 | .418650 | .024609 | .021241 |
+| Difference | +.001140 | +.000036 | +.001104 | +.001057 |
+
+On development the paired intervals for the first three differences are [.000443, .001893], [−.000693, .000738], [.000529, .001675]. On 142 independent documents (46 books, 48 code and 48 agent traces), 4K rose .000975 [.000241, .001730], full changed −.000082 [−.000888, .000702], gain rose .001057 [.000509, .001611]. Compared with Qwen3.5-2B, growing trails gain by .009615 [.007351, .012403] while achieving .06325 lower full BPB. The gap to Qwen3.5-35B-A3B is .003035 [.001115, .005086] with .03482 higher full loss.
+
+**Prediction audit.** The [prediction locked through update 256](https://github.com/marin-community/marin-logbooks/commit/9f90f4287e79df8be6a444165197a2a66cc0570f) put growing at .024071, for absolute error .000538 vs .001135 holding 256 and .00356 extrapolating log-linearly. Growing gain at 8/32/128/256/512/1024/2048 was .016118/.019592/.022419/.023474/.024254/.024225/.024609. In paired resamples inverse root improves level error over hold by [.00029, .00089]. For the recipe contrast (+.000789 predicted) the error advantage is inconclusive [−.00070, .00072]. The forecast anticipated the short penalty (+.001080) and little full benefit (+.000291). On independent documents growth from 256 to 2048 was +.001509 [.000863, .002161], above the predicted development increment +.000598. The blind width extrapolation .026414 again missed high. A common mean .023502 was closer in point error by .000699, with the difference spanning zero in resamples.
+
+**Real OpenAI MRCR.** On 66 examples with the two demonstrations and nonce supplied, gold body perplexity was 3.6161 recent, 3.7161 query only, 3.6535 with the answer removed, 1.0402 full and 1.0354 with oracle evidence. Recovery .9831 [.9768, .9887] is close to Qwen3.5-2B .9813 [.9752, .9866]. Body gain .368558 favors holding the 256 result (.368824) over inverse root (.373702). Log continuation would predict impossible perplexity .9767. Retrieval is near saturation on this slice. This is a teacher-forced diagnostic and does not establish free-generation accuracy.
+
+**AgenticBPB public dev.** On all 66 repositories the 16× growing recipe improves both 4K (.181447 → .179983) and 16K (.143387 → .142065) tool argument BPB. Gain changes by −.000142 [−.000274, .000012]. Qwen3.5-2B gives .220108 → .159853 → .132900 at 4K → 16K → 65K, or .060255 and .026953 for the two increments. Its 4K→65K gain .087208 exceeds that of d1024 growing with earlier inference by .011768 [.008413, .014044]. Different starting losses matter throughout.
+
+**Layer depth intervention.** Drop all four global query ramps. Each preserved loss through 16K exactly as intended. At 65K, full loss changes for depth +.08/−.08, uniform +.08/−.08 were respectively +.000771/+.002134/+.002316/+.000806 at d768 and +.000370/+.000714/+.001548/+.001226 at d1024. None met the carry-forward criterion.
