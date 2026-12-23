@@ -94,7 +94,7 @@ def test_skew_redistributes_within_cell_and_keeps_tiny_cell_readable(sample, tmp
 
 
 def test_replay_pilot_keeps_sampling_and_continues_its_own_artifact(sample, tmp_path):
-    def build(fraction, *, after=0, distant_factor=1.0):
+    def build(fraction, *, after=(), distant_factor=1.0):
         step = train.pilot(
             "d512",
             phase="16k",
@@ -111,7 +111,7 @@ def test_replay_pilot_keeps_sampling_and_continues_its_own_artifact(sample, tmp_
 
     control = build(0.0)
     replay = build(0.02)
-    longer = build(0.02, after=256)
+    longer = build(0.02, after=(256,))
     assert "cg169-d512-16k-x16-256-f49dfb37/" in control.trainer.trainer.checkpointer.base_path
     trainer = replay.trainer.trainer
     assert trainer.checkpointer.base_path != control.trainer.trainer.checkpointer.base_path
@@ -126,7 +126,7 @@ def test_replay_pilot_keeps_sampling_and_continues_its_own_artifact(sample, tmp_
 
 
 def test_65k_tail_audit_matches_training_loader_at_phase_start_and_keeps_resume_paths(sample, tmp_path):
-    def build(factor, *, after=0):
+    def build(factor, *, after=()):
         step = train.pilot(
             "d768",
             phase="65k",
@@ -141,7 +141,7 @@ def test_65k_tail_audit_matches_training_loader_at_phase_start_and_keeps_resume_
         )
         return materialized_config(step, str(tmp_path))
 
-    control, tail, longer = build(1), build(3), build(3, after=128)
+    control, tail, longer = build(1), build(3), build(3, after=(128,))
     trainer = tail.trainer.trainer
     base = control.trainer.trainer
     assert "cg169-d768-65k-x4-128-growing-d1f511ff/" in base.checkpointer.base_path
@@ -316,7 +316,7 @@ def test_continuation_finds_existing_gb200_pilot_and_saves_at_absolute_steps(tmp
         phase="16k",
         accelerator=train.Accelerator.GB200,
         updates=2048,
-        continue_after=256,
+        continue_after=(256,),
         at_update=(8, 32, 128, 512, 1024),
         mix=train.LongMix(1.0),
         version="2026.12.23",
@@ -378,10 +378,13 @@ def test_lr_multiplier_applies_to_restored_moments_at_the_original_clock(tmp_pat
     assert float(resumed.hyperparams["adam_lr"]) == pytest.approx(0.10 * control.optimizer.adam_lr)
 
 
-def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_retry(tmp_path, sample, monkeypatch):
+@pytest.mark.parametrize("prior", [(), (2,)])
+def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_retry(
+    tmp_path, sample, monkeypatch, prior
+):
     monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
 
-    def config_for(updates, saves, continue_after=0):
+    def config_for(updates, saves, continue_after=()):
         step = train.pilot(
             "d768",
             phase="65k",
@@ -396,8 +399,8 @@ def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_
         )
         return materialized_config(step, str(tmp_path))
 
-    parent = config_for(3, (1,))
-    extended = config_for(8, (1, 6), continue_after=3)
+    parent = config_for(3, (1,), continue_after=prior)
+    extended = config_for(8, (1, 6), continue_after=(*prior, 3))
     uninterrupted = config_for(8, (1, 3, 6))
     trainer = extended.trainer.trainer
     assert trainer.checkpointer.base_path != uninterrupted.trainer.trainer.checkpointer.base_path
@@ -442,8 +445,61 @@ def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_
 
 
 @pytest.mark.usefixtures("sample")
+@pytest.mark.parametrize(
+    ("size", "first", "middle", "last", "saves", "existing"),
+    [
+        ("d768", 128, 384, 534, (8, 32, 64, 256, 512), "cg169-d768-65k-x16-384-growing-from128-adf862dd"),
+        ("d1024", 128, 1024, 1429, (8, 32, 64, 256, 512, 1280), "cg169-d1024-65k-x16-1024-growing-from128-0c8289fc"),
+        (
+            "d2048",
+            512,
+            2048,
+            4096,
+            (8, 32, 64, 128, 256, 1024, 3072),
+            "cg169-d2048-65k-x16-512-p2048-growing-gb200-629d81bb",
+        ),
+    ],
+)
+def test_nested_continuation_recovers_existing_artifacts_and_keeps_future_saves(
+    tmp_path, size, first, middle, last, saves, existing
+):
+    large = size == "d2048"
+
+    def config(end, prior):
+        step = train.pilot(
+            size,
+            phase="65k",
+            updates=end,
+            at_update=tuple(n for n in saves if n < end),
+            continue_after=prior,
+            from_16k=train.Handoff16K(4.0, 2048, (8, 32, 128, 256, 512, 1024)) if large else None,
+            accelerator=train.Accelerator.GB200 if large else train.Accelerator.H100,
+            mix=train.LongMix(16.0),
+            attention=train.Attention.GROWING,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    parent = config(middle, (first,))
+    resumed = config(last, (first, middle))
+    uninterrupted = config(last, ())
+    trainer = resumed.trainer.trainer
+    assert trainer.load_checkpoint_path[-1] == f"{parent.trainer.trainer.checkpointer.base_path}/step-{parent.stop_step}"
+    known = parent if large else resumed
+    assert f"/{existing}/2026.12.23/checkpoints/" in known.trainer.trainer.load_checkpoint_path[-1]
+    assert resumed.data == uninterrupted.data
+    assert resumed.optimizer == uninterrupted.optimizer
+    assert resumed.trainer.data_seed == uninterrupted.trainer.data_seed
+    assert resumed.stop_step == uninterrupted.stop_step
+    assert f"-from{middle}-" in trainer.checkpointer.base_path
+    save = resumed.data.mixture_start_step + saves[-1]
+    assert trainer.checkpointer.keep == [{"every": save, "until": save}]
+
+
+@pytest.mark.usefixtures("sample")
 def test_full_d512_phase_handoff_matches_resumed_parent(tmp_path):
-    source = train.Handoff16K(4.0, updates=1153, at_update=(8, 32, 128, 512, 1024), continue_after=256)
+    source = train.Handoff16K(4.0, updates=1153, at_update=(8, 32, 128, 512, 1024), continue_after=(256,))
     step = train.pilot(
         "d512",
         phase="65k",
@@ -463,11 +519,11 @@ def test_full_d512_phase_handoff_matches_resumed_parent(tmp_path):
     assert config.model == stage_model_and_checkpoint("d512", "ctx65k")[0]
 
 
-@pytest.mark.parametrize(("previous", "multiplier"), [(0, 1.0), (256, 1.0), (0, 0.31648)])
+@pytest.mark.parametrize(("previous", "multiplier"), [((), 1.0), ((256,), 1.0), ((128, 256), 1.0), ((), 0.31648)])
 def test_d2048_65k_branches_share_16k_state_schedule_and_fresh_stream(previous, multiplier, tmp_path, sample):
     source = train.Handoff16K(4.0, updates=2048, at_update=(8, 32, 128, 256, 512, 1024), continue_after=previous)
 
-    def build(phase, weight, updates, saves, *, after=0, attention=train.Attention.STANDARD):
+    def build(phase, weight, updates, saves, *, after=(), attention=train.Attention.STANDARD):
         step = train.pilot(
             "d2048",
             phase=phase,
@@ -487,14 +543,14 @@ def test_d2048_65k_branches_share_16k_state_schedule_and_fresh_stream(previous, 
     parent = build("16k", 4.0, source.updates, source.at_update, after=previous)
     first = build("65k", 4.0, 128, (8, 32, 64))
     growing = build("65k", 16.0, 128, (8, 32, 64), attention=train.Attention.GROWING)
-    longer = build("65k", 4.0, 384, (8, 32, 64, 256), after=128)
+    longer = build("65k", 4.0, 384, (8, 32, 64, 256), after=(128,))
 
     def final(config):
         return f"{config.trainer.trainer.checkpointer.base_path}/step-{config.stop_step}"
 
     assert first.trainer.trainer.load_checkpoint_path[-1] == final(parent)
     assert growing.trainer.trainer.load_checkpoint_path[-1] == final(parent)
-    if previous == 0:
+    if not previous:
         assert "cg169-d2048-16k-x4-2048-gb200-486cb765/" in final(parent)
     assert final(first) != final(growing)
     assert longer.trainer.trainer.load_checkpoint_path[-1] == final(first)
@@ -533,7 +589,7 @@ def test_d2048_65k_branches_share_16k_state_schedule_and_fresh_stream(previous, 
 
 
 def test_65k_pool_resume_reuses_the_pool_source_and_keeps_the_original_phase(sample, tmp_path):
-    def build(min_tokens, after=0):
+    def build(min_tokens, after=()):
         step = train.pilot(
             "d768",
             phase="65k",
@@ -548,7 +604,7 @@ def test_65k_pool_resume_reuses_the_pool_source_and_keeps_the_original_phase(sam
         )
         return materialized_config(step, str(tmp_path))
 
-    control, pool, resumed = build(None), build(262144), build(262144, 128)
+    control, pool, resumed = build(None), build(262144), build(262144, (128,))
     assert isinstance(pool.data, LongPoolDataConfig)
     assert pool.data.components == control.data.components
     assert pool.data.train_weights == control.data.train_weights

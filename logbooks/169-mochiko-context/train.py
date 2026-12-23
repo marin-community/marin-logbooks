@@ -12,12 +12,13 @@ Run on the US-EAST-02A Marin prefix. Omit --run for a plan. From the repository 
 The 16K arms start from published 4K checkpoints. At 65K, use a published 16K parent or a pilot. Compare
 --long-weight 1 and 16 with identical schedules, stream construction, data seed and token budgets.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
-To lengthen a completed pilot, repeat its recipe and intermediate saves, add --continue-after
-with its final update, and give --updates and new --at-update positions relative to the handoff.
+To lengthen a pilot, repeat its recipe and all intermediate saves. List each completed endpoint
+in order, e.g. --continue-after 128 --continue-after 384. Give --updates and all --at-update
+positions relative to the handoff. Segment endpoints already have final saves.
 The d2048 16K arm defaults to 64 H100s across eight nodes and the published GB200 run's logical mesh.
 Use --accelerator GB200 for 16 four-GPU nodes on the same logical mesh as the published d2048 run.
 For example, use --from-16k 4 2048 to branch from a standard 16K pilot with long weight 4 after 2048 updates.
-Repeat its intermediate saves with --from-16k-at-update and its --from-16k-continue-after if applicable.
+Repeat its intermediate saves with --from-16k-at-update and any prior endpoints with --from-16k-continue-after.
 The 65K arm starts a new shuffle at the pilot's final step and retains the joint learning-rate decay.
 Use --lr-multiplier to scale both learning rates for this phase. Repeat it on --continue-after.
 The --from-16k pilot always uses the original rates.
@@ -172,7 +173,7 @@ class Handoff16K:
     long_weight: float
     updates: int
     at_update: tuple[int, ...] = ()
-    continue_after: int = 0
+    continue_after: tuple[int, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -196,7 +197,7 @@ def _pilot_run(
     mix: LongMix,
     updates: int,
     at_update: tuple[int, ...],
-    continue_after: int,
+    continue_after: tuple[int, ...],
     accelerator: Accelerator,
     wandb_mode: str,
     version: str | None,
@@ -204,9 +205,7 @@ def _pilot_run(
     suffix: str = "",
     variant: tuple[object, ...] = (),
 ) -> _PilotRun:
-    """Resolve both sides of an in-phase continuation using the original pilot naming scheme."""
-    if not 0 <= continue_after < updates:
-        raise ValueError("Continue after a completed pilot shorter than the requested total updates")
+    """Reconstruct each completed segment's identity before binding the final restore point."""
     saves = sorted(set(at_update))
     if any(n <= 0 or n >= updates for n in saves):
         raise ValueError("Intermediate saves must fall strictly between the handoff and the final update")
@@ -214,21 +213,24 @@ def _pilot_run(
         suffix += "-gb200"
         variant = (*variant, accelerator)
 
-    def identify(
-        count: int, offsets: list[int], previous: ArtifactStep[HeroThroughputResult] | None = None
-    ) -> _PilotRun:
+    def identify(start: int, count: int, previous: ArtifactStep[HeroThroughputResult] | None) -> _PilotRun:
+        offsets = [n for n in saves if start < n < count]
         name = f"cg169-{size}-{phase}-x{mix.long_weight:g}-{count}{suffix}"
         if previous is not None:
-            name += f"-from{continue_after}"
+            name += f"-from{start}"
         resolved = resolve_version(f"grug/{name}", version)
         recipe = (resolved, CONTEXT_STAGE_VERSION, SAMPLE.version, mix, data_seed, offsets, wandb_mode, *variant)
         identity = fingerprint_hash(canonical_json(recipe if previous is None else (*recipe, previous.adopt_source)))
         return _PilotRun(f"{name}-{identity}", resolved, offsets, previous)
 
-    if not continue_after:
-        return identify(updates, saves)
-    prior = identify(continue_after, [n for n in saves if n < continue_after])
-    return identify(updates, [n for n in saves if n > continue_after], prior.read_only_source())
+    previous = None
+    start = 0
+    for end in continue_after:
+        if not start < end < updates:
+            raise ValueError("Continuation endpoints must increase strictly between zero and total updates")
+        previous = identify(start, end, previous).read_only_source()
+        start = end
+    return identify(start, updates, previous)
 
 
 def sampled_data(
@@ -295,7 +297,7 @@ def pilot(
     lr_multiplier: float = 1.0,
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
-    continue_after: int = 0,
+    continue_after: tuple[int, ...] = (),
     from_16k: Handoff16K | None = None,
     data_seed: int | None = None,
     wandb_mode: str = "online",
@@ -399,7 +401,7 @@ def pilot(
         if phase != "65k" or replay_fraction or distant_factor != 1 or tail_factor != 1:
             raise ValueError("A restricted long pool requires 65K with unmodified rows and loss weights")
         blocks = math.ceil(updates * rows / _MIXTURE_BLOCK_SIZE)
-        if continue_after and math.ceil(continue_after * rows / _MIXTURE_BLOCK_SIZE) != blocks:
+        if any(math.ceil(end * rows / _MIXTURE_BLOCK_SIZE) != blocks for end in continue_after):
             raise ValueError("The extended long pool would require a different supply guard")
         suffix += f"-pool{long_pool_min}"
         variant = (*variant, "long_pool", long_pool_min, blocks, _MIXTURE_BLOCK_SIZE)
@@ -439,9 +441,10 @@ def pilot(
     )
 
     # Only the restore point advances. The optimizer and shuffled mixture keep their original phase origin.
-    source_step = start + continue_after
+    source_step = start
     if run.previous is not None:
         source = run.previous
+        source_step += continue_after[-1]
     # Bind the same LCE recipe to the extra rung without changing Grug's published H100 ladder.
     stage = build_ladder_stage_run(
         run_id=run.run_id,
@@ -542,7 +545,7 @@ def pilot(
 
     handle = dataclasses.replace(stage, deps=(source, SAMPLE), build_config=build_config)
     click.echo(f"Start at {final_checkpoint_path(source.path(PUBLISHED_PREFIX), source_step)}")
-    new_tokens = (updates - continue_after) * schedule.tokens_per_step
+    new_tokens = (start + updates - source_step) * schedule.tokens_per_step
     click.echo(f"Train {new_tokens:,} tokens and save under {handle.name}/{run.version}")
     click.echo(f"Permanent steps {[start + offset for offset in [*run.saves, updates]]}")
     return handle
@@ -588,9 +591,9 @@ def pilot(
 )
 @click.option(
     "--continue-after",
-    type=click.IntRange(min=0),
-    default=0,
-    help="Continue a completed pilot of N updates. Repeat its --at-update saves alongside the new ones.",
+    type=click.IntRange(min=1),
+    multiple=True,
+    help="Repeat for each prior endpoint in increasing order. Repeat all earlier --at-update saves.",
 )
 @click.option(
     "--from-16k",
@@ -603,9 +606,9 @@ def pilot(
 )
 @click.option(
     "--from-16k-continue-after",
-    type=click.IntRange(min=0),
-    default=0,
-    help="Repeat the 16K pilot's --continue-after when its endpoint was a continuation.",
+    type=click.IntRange(min=1),
+    multiple=True,
+    help="Repeat the 16K pilot's --continue-after endpoints in increasing order.",
 )
 @click.option("--at-update", type=int, multiple=True, help="Save after N extension updates. Repeatable.")
 @click.option("--data-seed", type=click.IntRange(min=0), help="Override the training data shuffle seed.")
@@ -669,10 +672,10 @@ def main(
     audit_tail_rows: int | None,
     lr_multiplier: float,
     updates: int,
-    continue_after: int,
+    continue_after: tuple[int, ...],
     from_16k: tuple[float, int] | None,
     from_16k_at_update: tuple[int, ...],
-    from_16k_continue_after: int,
+    from_16k_continue_after: tuple[int, ...],
     at_update: tuple[int, ...],
     data_seed: int | None,
     long_weight: float,
