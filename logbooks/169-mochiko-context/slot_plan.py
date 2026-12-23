@@ -201,6 +201,27 @@ def archive(hashes: np.ndarray, tokens: np.ndarray) -> bytes:
         return buffer.getvalue()
 
 
+def slot_config(size: str, updates: int) -> tuple[GrugRunConfig, int]:
+    """Resolve the common handoff and number of rows consumed by the specified budget."""
+    large = size == "d2048"
+    run = pilot(
+        size,
+        phase="65k",
+        updates=updates,
+        mix=LongMix(16.0),
+        attention=Attention.GROWING,
+        accelerator=Accelerator.GB200 if large else Accelerator.H100,
+        from_16k=Handoff16K(4.0, 2048, at_update=(8, 32, 128, 256, 512, 1024)) if large else None,
+        version="2026.12.23",
+        wandb_mode="offline",
+    )
+    config = materialized_config(run, PUBLISHED_PREFIX)
+    schedule = config.trainer.trainer.batch_schedule
+    start = config.data.mixture_start_step or 0
+    horizon = schedule.global_data_offset_by_step(start + updates) - schedule.global_data_offset_by_step(start)
+    return config, horizon
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--size", choices=("d768", "d1024", "d2048"), required=True)
@@ -215,26 +236,11 @@ def main():
     fs, key = filesystem_for(args.out)
     if fs.exists(key):
         raise FileExistsError(args.out)
-    large = args.size == "d2048"
-    run = pilot(
-        args.size,
-        phase="65k",
-        updates=args.updates,
-        mix=LongMix(16.0),
-        attention=Attention.GROWING,
-        accelerator=Accelerator.GB200 if large else Accelerator.H100,
-        from_16k=Handoff16K(4.0, 2048, at_update=(8, 32, 128, 256, 512, 1024)) if large else None,
-        version="2026.12.23",
-        wandb_mode="offline",
-    )
-    config = materialized_config(run, PUBLISHED_PREFIX)
+    config, horizon = slot_config(args.size, args.updates)
     tokenizer = config.data.the_tokenizer
     anchors = panel_anchors(tokenizer, args.corpus)
     if not anchors.spans:
         raise ValueError("No screening anchors in the supplied panels")
-    schedule = config.trainer.trainer.batch_schedule
-    start = config.data.mixture_start_step or 0
-    horizon = schedule.global_data_offset_by_step(start + args.updates) - schedule.global_data_offset_by_step(start)
     scan = horizon if args.scan_rows is None else args.scan_rows
     if scan <= 0 or not config.data.block_cross_document_attention:
         raise ValueError("Require a positive scan budget and document boundaries")
