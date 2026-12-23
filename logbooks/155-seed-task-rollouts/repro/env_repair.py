@@ -2075,11 +2075,20 @@ def apply_inline(fs: Any, workdir: Path, revision: str) -> dict[str, Any]:
                 total = sum(len(payload) for _, _, payload, _ in members)
                 largest = max((len(payload) for _, _, payload, _ in members), default=0)
                 if not members:
-                    new_files = ""
-                    webuniverse_modes["empty"] += 1
+                    ok, missing = inline_satisfies(environment, {})
+                    if ok:
+                        new_files = ""
+                        webuniverse_modes["empty"] += 1
+                    else:
+                        unfixable[key] = f"the recipe copies paths its archive lacks: {missing[:5]}"
                 elif largest <= INLINE_FILE_BYTES and total <= INLINE_TASK_BYTES:
-                    new_files = webuniverse_inline_map(Path(result["archive_local"]), result["root"])
-                    webuniverse_modes["inline"] += 1
+                    candidate = json.loads(webuniverse_inline_map(Path(result["archive_local"]), result["root"]))
+                    ok, missing = inline_satisfies(environment, candidate)
+                    if ok:
+                        new_files = json.dumps(candidate, ensure_ascii=False)
+                        webuniverse_modes["inline"] += 1
+                    else:
+                        unfixable[key] = f"the recipe copies paths its archive lacks: {missing[:5]}"
                 else:
                     webuniverse_modes["images_pending"] += 1
         if new_files != files_value:
@@ -2099,6 +2108,7 @@ def apply_inline(fs: Any, workdir: Path, revision: str) -> dict[str, Any]:
                 "over_disk_cap: 5.9 GB of task assets plus the 5.3 GB seedtasks-dataworld base image "
                 "exceed the 10 GiB sandbox disk"
             )
+            still_held["Zhanli-Li/DataWorld-Train-2k-part1"] -= 1
     new_table = pool.set_column(names.index("ENVIRONMENT"), "ENVIRONMENT", pa.array(environments, type=pa.string()))
     new_table = new_table.set_column(names.index("ENVIRONMENT_FILES"), "ENVIRONMENT_FILES", pa.array(files, type=pa.string()))
     if new_table.column("POOL_TASK_KEY").to_pylist() != columns["POOL_TASK_KEY"]:
