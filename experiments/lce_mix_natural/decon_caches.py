@@ -53,6 +53,7 @@ from marin.datakit.decon import (
 )
 from marin.datakit.decon_keys import MAX_DOC_CHARS, Candidate, long_record_pairs, record_pairs
 from marin.datakit.decon_tables import read_table, write_table
+from marin.execution.artifact import ARTIFACT_LOAD_CONTEXT_KEY
 from rigging.filesystem.factory import url_to_fs
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
@@ -234,8 +235,10 @@ def save_keys(keys: DeconKeys, output: str) -> None:
 def load_keys(output: str) -> DeconKeys:
     recovered = keys_path(RECOVERED_KEYS_ROOT)
     if output == KEYS_ROOT and StoragePath(recovered).exists():
-        return DeconKeys.model_validate_json(StoragePath(recovered).read_text())
-    return DeconKeys.model_validate_json(StoragePath(keys_path(output)).read_text())
+        output = RECOVERED_KEYS_ROOT
+    return DeconKeys.model_validate_json(
+        StoragePath(keys_path(output)).read_text(), context={ARTIFACT_LOAD_CONTEXT_KEY: True}
+    )
 
 
 def build_component_keys(components: Sequence[str], output: str, *, max_workers: int) -> DeconKeys:

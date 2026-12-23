@@ -199,3 +199,17 @@ def test_locator_batches_match_original_eval_wide_templates(tmp_path: Path, monk
     )
     assert merged.to_pylist() == locator_table(keys, str(items), WINDOW).to_pylist()
     assert key_locators.file_locators(task) == result
+
+
+def test_load_keys_resolves_persisted_datakit_paths(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("MARIN_PREFIX", str(tmp_path))
+    keys = DeconKeys(
+        keys_path=str(tmp_path / "keys.parquet"),
+        locators_path=str(tmp_path / "locators.parquet"),
+        items_dir=str(tmp_path / "items"),
+        width=WINDOW,
+        counters={},
+    )
+    output = str(tmp_path / "descriptor")
+    decon_caches.save_keys(keys, output)
+    assert decon_caches.load_keys(output) == keys
