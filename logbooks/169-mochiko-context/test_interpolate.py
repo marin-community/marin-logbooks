@@ -1,0 +1,172 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+import dataclasses
+import json
+
+import equinox as eqx
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+from jax.sharding import NamedSharding
+from jax.sharding import PartitionSpec as P
+from levanter.checkpoint import save_checkpoint
+from levanter.grug.sharding import compact_grug_mesh
+from levanter.testing.devices import use_cpu_devices
+
+from experiments.grug.moe_hero_ep.expert_placement import ExpertPlacement
+from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
+
+from .analysis import read_scores
+from .interpolate import Endpoint, Interpolation, Scope, parse_args
+from .native import BATCH_AXES, COMPUTE_POLICY, _restore, target_logprobs
+from .test_native import small_model
+
+
+def _save_pair(tmp_path, config):
+    # The endpoint norm weights 1.002 and 1.007 straddle a BF16 rounding boundary.
+    # Blending the rounded inputs at 0.5 would round down instead of up.
+    base = Transformer.init(config, key=jax.random.key(171))
+    sources = []
+    references = []
+    for step, delta in ((1, 0.002), (2, 0.007)):
+        model = jax.tree.map(lambda x, offset=delta: x + offset, base)
+        pending = jnp.asarray([[1, 2, 5, 0], [-2, 6, 1, 3]], dtype=jnp.float32) * step
+        state = dict(
+            master_params=model,
+            params=jax.tree.map(lambda x: jnp.zeros_like(x, dtype=jnp.bfloat16), model),
+            pending_qb_betas=pending,
+        )
+        path = str(tmp_path / f"step-{step}")
+        save_checkpoint(state, step=step, checkpoint_path=path, is_temporary=False)
+        sources.append(Endpoint.open(path))
+        references.append(apply_qb_betas(model, pending))
+    return sources, references
+
+
+def _attention_branch(model):
+    block = model.stacked_blocks.stacked
+    return block.attn, block.rms_attn, block.attn_gated_norm, block.sconv_attn
+
+
+@pytest.mark.timeout(180)
+def test_interpolation_uses_masters_and_pending_bias_and_casts_once(tmp_path):
+    config = dataclasses.replace(small_model(), log_scaling_n_floor=4, log_scaling_alpha=0.2, log_scaling_power=1.0)
+    mesh = compact_grug_mesh(expert_axis_size=1, replica_axis_size=1)
+    with jax.set_mesh(mesh):
+        sources, (parent, child) = _save_pair(tmp_path, config)
+        average = jax.tree.map(lambda x, y: (x + y) * 0.5, parent, child)
+        selective = eqx.tree_at(_attention_branch, parent, _attention_branch(average))
+        for fraction, scope, expected in (
+            (0.0, Scope.ALL, parent),
+            (1.0, Scope.ALL, child),
+            (0.5, Scope.ALL, average),
+            (0.5, Scope.ATTENTION, selective),
+        ):
+            blend = Interpolation(*sources, fraction, scope)
+            actual, _ = _restore(sources[1].path, config, expert_shards=1, load_weights=blend.load)
+            expected = COMPUTE_POLICY.cast_to_compute(expected)
+            jax.tree.map(np.testing.assert_array_equal, actual, expected)
+            if fraction == 0.5:
+                assert actual.stacked_blocks.stacked.rms_attn.weight[0, 0].item() == 1.0078125
+        # A selective restore also checks shapes outside its selected branch.
+        wrong = dataclasses.replace(config, vocab_size=config.vocab_size * 2)
+        with pytest.raises(ValueError, match="token_embed"):
+            _restore(sources[1].path, wrong, expert_shards=1, load_weights=blend.load)
+        # Equal shapes alone do not imply the expert rows line up.
+        order = ExpertPlacement(sources[0].path, 1, 1, ((1, 0, 2, 3), (0, 2, 1, 3)), "fixture")
+        path = str(tmp_path / "step-3")
+        save_checkpoint(
+            {"master_params": child, "pending_qb_betas": jnp.zeros((2, 4))},
+            step=3,
+            checkpoint_path=path,
+            is_temporary=False,
+            metadata=order.checkpoint_metadata(),
+        )
+        with pytest.raises(ValueError, match="expert orders"):
+            Interpolation(sources[0], Endpoint.open(path), 0.5, Scope.ALL)
+
+
+@pytest.mark.multidevice
+@pytest.mark.timeout(180)
+def test_streamed_interpolation_keeps_experts_sharded_and_matches_reference_predictions(tmp_path):
+    config = small_model()
+    with use_cpu_devices(4):
+        with jax.set_mesh(compact_grug_mesh(expert_axis_size=4, replica_axis_size=1)):
+            sources, (parent, child) = _save_pair(tmp_path, config)
+            expected = jax.tree.map(lambda a, b: np.asarray(((a + b) / 2).astype(jnp.bfloat16)), parent, child)
+        blend = Interpolation(*sources, 0.5, Scope.ALL)
+        model, mesh = _restore(sources[1].path, config, expert_shards=4, load_weights=blend.load)
+        with jax.set_mesh(mesh):
+            for weight in jax.tree.leaves(model.stacked_blocks.stacked.mlp.expert_mlp):
+                assert sum(shard.data.nbytes for shard in weight.addressable_shards) == weight.nbytes
+            layout = NamedSharding(mesh, P(BATCH_AXES, None))
+            ids = np.random.default_rng(172).integers(config.vocab_size, size=(4, 16), dtype=np.int32)
+            positions = np.tile(np.array([3, 10, 14], dtype=np.int32), (4, 1))
+            targets = np.take_along_axis(ids, positions + 1, axis=1)
+            inputs = [jax.device_put(v, layout) for v in (ids, positions, targets)]
+            actual = target_logprobs(model, *inputs)
+            reference = target_logprobs(jax.tree.map(jnp.asarray, expected), *inputs)
+            np.testing.assert_allclose(actual, reference, rtol=1e-5, atol=1e-5)
+
+
+@pytest.mark.parametrize(("size", "start"), [("d512", 5267), ("d768", 15303), ("d1024", 40941), ("d1536", 121631)])
+def test_pilot_resolves_the_correct_65k_parent_and_fixed_attention(size, start):
+    run = f"cg169-{size}-262k-x4-32-growing-c36838b6"
+    child = f"root/grug/{run}/2026.12.23/checkpoints/step-{start + 32}"
+    args = parse_args(
+        f"--stage ctx262k --corpus data --out out --size {size} --checkpoint {child} "
+        "--fraction 0.5 --log-scale 65536 0.2 1".split()
+    )
+    assert args.parent_checkpoint.endswith(f"/grug/mochiko-{size}-ctx65k/2026.12.11/checkpoints/step-{start}")
+    assert args.log_scale.n_floor == 65_536
+    with pytest.raises(SystemExit):
+        parse_args(f"--stage ctx262k --corpus data --out out --size d2048 --checkpoint {child} --fraction 1".split())
+
+
+def test_staged_d2048_needs_its_own_parent_not_the_same_step_direct_arm():
+    child = "root/grug/cg169-d2048-262k-x16-32-s224884-inherit-gb200-e06c562e/2026.12.23/checkpoints/step-224916"
+    staged = "cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148"
+    parent = f"root/grug/{staged}/2026.12.23/checkpoints/step-224884"
+    direct = parent.replace(staged, "cg169-d2048-65k-x16-4096-direct4k-growing-gb200-from2048-8d8ebbf4")
+    args = f"--stage ctx262k --corpus data --out out --size d2048 --checkpoint {child} --fraction .5".split()
+    with pytest.raises(SystemExit):
+        parse_args(args)
+    with pytest.raises(SystemExit):
+        parse_args([*args, "--parent-checkpoint", direct])
+    parsed = parse_args([*args, "--parent-checkpoint", parent, "--scope", "attention"])
+    assert parsed.parent_checkpoint == parent
+    assert parsed.scope == Scope.ATTENTION
+
+
+def test_analysis_rejects_mixed_interpolations_on_same_pilot(tmp_path):
+    a = Endpoint("parent", "aaaa", "master_params")
+    b = Endpoint("child", "bbbb", "master_params")
+    trial = Interpolation(a, b, 0.5, Scope.ALL)
+    row = dict(
+        source="book",
+        uid="one",
+        bits=1.0,
+        n_bytes=1,
+        n_tokens=1,
+        dataset_hash="dataset",
+        target_hash="target",
+        prompt_hash="prompt",
+        distance=None,
+        needles=None,
+        greedy_exact=None,
+    )
+    path = tmp_path / "scores.jsonl"
+    for other in (trial, dataclasses.replace(trial, fraction=0.25), dataclasses.replace(trial, scope=Scope.ATTENTION)):
+        path.write_text(
+            json.dumps(dict(**row, **trial.metadata(), condition="4k"))
+            + "\n"
+            + json.dumps(dict(**row, **other.metadata(), condition="full"))
+            + "\n"
+        )
+        if other == trial:
+            assert len(read_scores(path)) == 2
+        else:
+            with pytest.raises(ValueError, match="Mixed checkpoint"):
+                read_scores(path)

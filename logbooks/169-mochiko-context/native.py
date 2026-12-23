@@ -5,6 +5,7 @@
 
 import dataclasses
 import json
+from collections.abc import Callable
 
 import equinox as eqx
 import jax
@@ -130,16 +131,25 @@ def with_query_ramp(
     )
 
 
-def _restore(checkpoint: str, model: GrugModelConfig, *, expert_shards: int) -> tuple[Transformer, jax.sharding.Mesh]:
-    """Read training shards, then fold them into the batch mesh for dropless inference."""
+type WeightLoader = Callable[[str, GrugModelConfig, jax.sharding.Mesh], Transformer]
+
+
+def _compute_weights(checkpoint: str, model: GrugModelConfig, mesh: jax.sharding.Mesh) -> Transformer:
     metadata = json.loads((StoragePath(checkpoint) / "metadata.json").read_text())
+    # Release the FP32 masters leaf by leaf. Holding both complete copies would fill a d1536 worker.
+    arrays, structure = jax.tree.flatten(restore_weights(checkpoint, digest(metadata), model, mesh))
+    for index, array in enumerate(arrays):
+        arrays[index] = jax.block_until_ready(COMPUTE_POLICY.cast_to_compute(array))
+    return structure.unflatten(arrays)
+
+
+def _restore(
+    checkpoint: str, model: GrugModelConfig, *, expert_shards: int, load_weights: WeightLoader = _compute_weights
+) -> tuple[Transformer, jax.sharding.Mesh]:
+    """Load compute weights, then fold the training mesh into the batch mesh for dropless inference."""
     mesh = compact_grug_mesh(expert_axis_size=expert_shards, replica_axis_size=1)
     with jax.set_mesh(mesh):
-        # Release the FP32 masters leaf by leaf. Holding both complete copies would fill a d1536 worker.
-        arrays, structure = jax.tree.flatten(restore_weights(checkpoint, digest(metadata), model, mesh))
-        for index, array in enumerate(arrays):
-            arrays[index] = jax.block_until_ready(COMPUTE_POLICY.cast_to_compute(array))
-        weights = structure.unflatten(arrays)
+        weights = load_weights(checkpoint, model, mesh)
     if expert_shards == 1:
         return weights, mesh
     # Each GPU keeps the experts it read. Sonic gathers one layer's experts at a time.
@@ -192,6 +202,7 @@ class NativeScorer:
         log_scale: LogScaling | None = None,
         depth_ramp: float = 0.0,
         uniform_ramp: float = 0.0,
+        load_weights: WeightLoader = _compute_weights,
     ):
         model, default_checkpoint = stage_model_and_checkpoint(size, stage)
         model = inference_attention(model, qk_mult=qk_mult, log_scale=log_scale)
@@ -210,7 +221,7 @@ class NativeScorer:
         )
         # d2048's FP32 masters exceed one H100. Read contiguous blocks of the original EP8 shards.
         expert_shards = jax.device_count() if size == "d2048" else 1
-        weights, self.mesh = _restore(self.checkpoint, config, expert_shards=expert_shards)
+        weights, self.mesh = _restore(self.checkpoint, config, expert_shards=expert_shards, load_weights=load_weights)
         with jax.set_mesh(self.mesh):
             self.model = with_query_ramp(weights, depth_ramp=depth_ramp, uniform_ramp=uniform_ramp)
         self.query_params: QueryParams | None = None
