@@ -447,6 +447,110 @@ def test_lr_multiplier_applies_to_restored_moments_at_the_original_clock(tmp_pat
     assert float(resumed.hyperparams["adam_lr"]) == pytest.approx(0.10 * control.optimizer.adam_lr)
 
 
+@pytest.mark.usefixtures("sample")
+def test_phase_rates_act_on_the_correct_tensors_with_existing_moments(tmp_path):
+    def optimizer(**multipliers):
+        step = train.pilot(
+            "d768",
+            phase="65k",
+            updates=128,
+            direct_from_4k=True,
+            mix=train.LongMix(4.0),
+            gram_product=train.GramProduct.DENSE,
+            version="dev",
+            wandb_mode="offline",
+            **multipliers,
+        )
+        config = materialized_config(step, str(tmp_path))
+        return config.optimizer.build(config.trainer.trainer.num_train_steps)
+
+    control = optimizer()
+    half = optimizer(lr_multiplier=0.5)
+    # Restore the full rate on expert banks while reducing ordinary Adam to one eighth.
+    treatment = optimizer(lr_multiplier=0.5, expert_bank_lr_multiplier=2.0, adam_lr_multiplier=0.25)
+    matrix = jax.numpy.linspace(-0.015, 0.017, 12).reshape(3, 4)
+    params = {
+        "token_embed": matrix,
+        "output_proj": matrix,
+        "attn": {"w_q": matrix, "attn_gate": matrix},
+        "rms_attn": {"weight": matrix[0]},
+        "sconv_k": {"weight": matrix},
+        "mlp": {
+            "router": matrix,
+            "shared": {"w_up": matrix},
+            "expert_mlp": {name: matrix.reshape(1, 2, 2, 3) for name in ("w_up", "w_gate", "w_down")},
+        },
+    }
+    grads = jax.tree.map(lambda p: jax.numpy.sin(100 * p + 0.3), params)
+    state = jax.lax.fori_loop(0, 11_420, lambda _, s: control.update(grads, s, params)[1], control.init(params))
+    regular, expected = control.update(grads, state, params)
+    slower, _ = half.update(grads, state, params)
+    changed, resumed = treatment.update(grads, state, params)
+    assert int(resumed.count) == 11_421
+    assert jax.tree.structure(treatment.init(params)) == jax.tree.structure(state)
+    jax.tree.map(np.testing.assert_array_equal, expected.inner_state, resumed.inner_state)
+    for name, bank in changed["mlp"]["expert_mlp"].items():
+        np.testing.assert_array_equal(bank, regular["mlp"]["expert_mlp"][name])
+        assert np.any(bank != slower["mlp"]["expert_mlp"][name])
+    np.testing.assert_allclose(changed["token_embed"], regular["token_embed"] / 8)
+    for key, leaf in (("attn", "attn_gate"), ("mlp", "router"), ("rms_attn", "weight"), ("sconv_k", "weight")):
+        np.testing.assert_allclose(changed[key][leaf], regular[key][leaf] / 8)
+    np.testing.assert_array_equal(changed["attn"]["w_q"], slower["attn"]["w_q"])
+    np.testing.assert_array_equal(changed["mlp"]["shared"]["w_up"], slower["mlp"]["shared"]["w_up"])
+    np.testing.assert_array_equal(changed["output_proj"], slower["output_proj"])
+    assert np.any(changed["output_proj"] != regular["output_proj"])
+
+
+@pytest.mark.parametrize("direct", [True, False])
+@pytest.mark.usefixtures("sample")
+def test_phase_rate_overrides_preserve_the_parent_and_resume_the_exact_recipe(tmp_path, direct):
+    def build(*, after=(), **multipliers):
+        step = train.pilot(
+            "d768",
+            phase="65k",
+            updates=384 if after else 128,
+            at_update=(8, 32, 64, 256) if after else (8, 32, 64),
+            continue_after=after,
+            direct_from_4k=direct,
+            from_16k=None if direct else train.Handoff16K(4.0, 128, (8, 32, 64)),
+            mix=train.LongMix(4.0),
+            attention=train.Attention.GROWING,
+            version="2026.12.23",
+            wandb_mode="offline",
+            **multipliers,
+        )
+        return materialized_config(step, str(tmp_path))
+
+    control = build()
+    bank = build(expert_bank_lr_multiplier=0.25)
+    adam = build(adam_lr_multiplier=0.25)
+    both = build(expert_bank_lr_multiplier=0.25, adam_lr_multiplier=0.25)
+    resumed = build(expert_bank_lr_multiplier=0.25, adam_lr_multiplier=0.25, after=(128,))
+    source = control.trainer.trainer.load_checkpoint_path[-1]
+    if direct:
+        assert source == stage_model_and_checkpoint("d768", "ctx4k")[1]
+        assert "cg169-d768-65k-x4-128-direct4k-growing-455bba8d/" in control.trainer.trainer.checkpointer.base_path
+    else:
+        assert source.endswith("cg169-d768-16k-x4-128-54fd1d59/2026.12.23/checkpoints/step-11548")
+        assert "cg169-d768-65k-x4-128-p128-growing-4770c046/" in control.trainer.trainer.checkpointer.base_path
+    pilots = (control, bank, adam, both)
+    assert all(c.trainer.trainer.load_checkpoint_path[-1] == source for c in pilots)
+    assert len({c.trainer.trainer.checkpointer.base_path for c in pilots}) == len(pilots)
+    assert resumed.trainer.trainer.load_checkpoint_path[-1] == (
+        f"{both.trainer.trainer.checkpointer.base_path}/step-{both.stop_step}"
+    )
+    assert resumed.data == both.data == control.data
+    assert (
+        resumed.optimizer
+        == both.optimizer
+        == dataclasses.replace(control.optimizer, expert_bank_lr_multiplier=0.25, adam_lr=control.optimizer.adam_lr / 4)
+    )
+    for flag in ("expert_bank_lr_multiplier", "adam_lr_multiplier"):
+        for value in (0.0, -1.0, float("inf"), float("nan")):
+            with pytest.raises(ValueError, match="finite and positive"):
+                build(**{flag: value})
+
+
 @pytest.mark.parametrize(("prior", "direct"), [((), False), ((2,), False), ((2,), True)])
 def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_retry(
     tmp_path, sample, monkeypatch, prior, direct

@@ -21,8 +21,11 @@ Use --accelerator GB200 for 16 four-GPU nodes on the same logical mesh as the pu
 For example, use --from-16k 4 2048 to branch from a standard 16K pilot with long weight 4 after 2048 updates.
 Repeat its intermediate saves with --from-16k-at-update and any prior endpoints with --from-16k-continue-after.
 The two experimental 65K arms start the same shuffle at their own handoff and retain the joint learning-rate decay.
-Use --lr-multiplier to scale both learning rates for this phase. Repeat it on --continue-after.
-The --from-16k pilot always uses the original rates.
+Use --lr-multiplier to scale all rates for this phase. Then --expert-bank-lr-multiplier
+scales the MuonH step on routed expert matrices and --adam-lr-multiplier scales ordinary Adam
+on embeddings, router weights, attention gates, norm gains and short convolutions. Grug sets
+router biases separately. The AdamH output head shares the main MuonH schedule.
+Repeat the multipliers on --continue-after. The --from-16k parent always uses the original rates.
 Use --replay-fraction 0.02 to replace about 2% of eligible long-document tokens with
 64-token copies from the same document, separated by at least 4,608 positions.
 At 65K, --tail-factor 3 redistributes loss above 16K toward predictions past 48K.
@@ -300,6 +303,8 @@ def pilot(
     intact: IntactRows | None = None,
     history: History = History.DOCUMENT,
     lr_multiplier: float = 1.0,
+    expert_bank_lr_multiplier: float = 1.0,
+    adam_lr_multiplier: float = 1.0,
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
     continue_after: tuple[int, ...] = (),
@@ -310,8 +315,9 @@ def pilot(
     version: str | None = None,
 ) -> ArtifactStep[HeroThroughputResult]:
     """Bind the published model, optimizer and layout to a read-only subset of Harrier."""
-    if not math.isfinite(lr_multiplier) or lr_multiplier <= 0:
-        raise ValueError("Learning rate multiplier must be finite and positive")
+    rates = (("lr", lr_multiplier), ("bank", expert_bank_lr_multiplier), ("adam", adam_lr_multiplier))
+    if any(not math.isfinite(value) or value <= 0 for _, value in rates):
+        raise ValueError("Learning rate multipliers must be finite and positive")
     if not 0 <= replay_fraction <= 0.5:
         raise ValueError("Disjoint source and replay blocks require a fraction between 0 and 0.5")
     if replay_fraction and distant_factor != 1:
@@ -450,9 +456,10 @@ def pilot(
             raise ValueError("Intact windows require the regular 65K sampling pool and loss")
         suffix += "-intact" if intact.replacement is None else "-natural"
         variant = (*variant, "intact", intact)
-    if lr_multiplier != 1:
-        suffix += f"-lr{lr_multiplier:g}".replace(".", "p")
-        variant = (*variant, "lr", float(lr_multiplier))
+    for label, multiplier in rates:
+        if multiplier != 1:
+            suffix += f"-{label}{multiplier:g}".replace(".", "p")
+            variant = (*variant, label, float(multiplier))
     run = _pilot_run(
         size,
         phase=phase,
@@ -487,7 +494,8 @@ def pilot(
                 schedule_extension=continuation.schedule_extension,
                 use_syrk=gram_product == GramProduct.SYRK,
                 learning_rate=schedule.optimizer.learning_rate * lr_multiplier,
-                adam_lr=schedule.optimizer.adam_lr * lr_multiplier,
+                expert_bank_lr_multiplier=expert_bank_lr_multiplier,
+                adam_lr=schedule.optimizer.adam_lr * lr_multiplier * adam_lr_multiplier,
             ),
             train_batch_size=rows,
             stop_step=continuation.stop_step,
@@ -620,6 +628,20 @@ def pilot(
     help="Scale MuonH, AdamH and Adam rates for this phase while retaining the absolute decay schedule.",
 )
 @click.option(
+    "--expert-bank-lr-multiplier",
+    type=click.FloatRange(min=0, min_open=True),
+    default=1.0,
+    show_default=True,
+    help="Additional MuonH multiplier for routed expert gate, up and down matrices only.",
+)
+@click.option(
+    "--adam-lr-multiplier",
+    type=click.FloatRange(min=0, min_open=True),
+    default=1.0,
+    show_default=True,
+    help="Additional ordinary Adam multiplier. The AdamH output head uses the main MuonH rate.",
+)
+@click.option(
     "--continue-after",
     type=click.IntRange(min=1),
     multiple=True,
@@ -712,6 +734,8 @@ def main(
     pool_report: bool,
     audit_tail_rows: int | None,
     lr_multiplier: float,
+    expert_bank_lr_multiplier: float,
+    adam_lr_multiplier: float,
     updates: int,
     continue_after: tuple[int, ...],
     direct_from_4k: bool,
@@ -757,6 +781,8 @@ def main(
         intact=intact,
         history=History(history),
         lr_multiplier=lr_multiplier,
+        expert_bank_lr_multiplier=expert_bank_lr_multiplier,
+        adam_lr_multiplier=adam_lr_multiplier,
         updates=updates,
         continue_after=continue_after,
         direct_from_4k=direct_from_4k,
