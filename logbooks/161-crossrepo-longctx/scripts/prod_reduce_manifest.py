@@ -23,10 +23,14 @@ def _build_combined_report(base_rep: dict[str, Any], topup_rep: dict[str, Any]) 
     total_contexts = int(base_rep["total_contexts"]) + int(topup_rep["total_contexts"])
     total_tokens = int(base_rep["total_tokens"]) + int(topup_rep["total_tokens"])
     by_bucket: dict[str, Any] = {}
-    for b in ("64k-128k", "128k-256k"):
-        bc = int(base_rep["by_bucket"][b]["contexts"]) + int(topup_rep["by_bucket"][b]["contexts"])
-        bt = int(base_rep["by_bucket"][b]["tokens"]) + int(topup_rep["by_bucket"][b]["tokens"])
-        bp = int(base_rep["by_bucket"][b]["parquet_files"]) + int(topup_rep["by_bucket"][b]["parquet_files"])
+    for b in ("32k-64k", "64k-128k", "128k-256k"):
+        b_base = base_rep.get("by_bucket", {}).get(b, {})
+        b_top = topup_rep.get("by_bucket", {}).get(b, {})
+        bc = int(b_base.get("contexts", 0)) + int(b_top.get("contexts", 0))
+        bt = int(b_base.get("tokens", 0)) + int(b_top.get("tokens", 0))
+        bp = int(b_base.get("parquet_files", 0)) + int(b_top.get("parquet_files", 0))
+        if bc == 0 and bt == 0:
+            continue
         by_bucket[b] = {
             "contexts": bc,
             "tokens": bt,
@@ -153,7 +157,8 @@ def main() -> None:
                 "tokens_B": round(by_bucket_tokens[b] / 1e9, 3),
                 "parquet_files": chunks_written[b],
             }
-            for b in ("64k-128k", "128k-256k")
+            for b in ("32k-64k", "64k-128k", "128k-256k")
+            if by_bucket_counts[b] > 0 or chunks_written[b] > 0
         },
         "by_language": {
             l: {
