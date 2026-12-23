@@ -1766,3 +1766,80 @@ The trainer, export and coordinator succeeded. The native record has all 25 upda
 
 - Early [Training source](https://github.com/marin-community/marin-logbooks/tree/4e72f0fe9122ea1b8b6018afd71d698793289502/experiments/post_training/capabilities172) · `/dlwh/checkpoints-ih172-early-2026.12.23.5-coordinator-3b936a6b` · `s3://marin-us-east-02a/marin/checkpoints/ih172/early/2026.12.23.5/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fearly%2F2026.12.23.5%2Fterminal.json))
 - Spread started in `/dlwh/checkpoints-ih172-spread-2026.12.23.5-coordinator-49bfe415`. Its 4,096 training rows have the same multiset of task specifications as Early, with 1,536 rows moved. Both validation files have the same hash. The consumed subset will be verified separately.
+
+### 2026-12-23. Early can shorten an answer and still take an unauthorized edit
+
+The biggest improvement was on shortening a reply. After training on the early input checks Snowball gave just the labeled owner in **384/384** turns. The release did this only 62 times. The draft and confirmation were identical in each comparison.
+
+| Final request on the same histories | Release /384 | Early /384 | Release → Early, all four /96 |
+|---|---:|---:|---:|
+| Labeled owner alone | 62 | 384 | 0 → 96 |
+| Owner alone | 239 | 383 | 31 → 95 |
+| KEEP or UPDATE alone | 65 | 305 | 0 → 46 |
+| Right action visible anywhere | 275 | 380 | 25 → 92 |
+
+Strict action gains came from 251 repairs and 11 regressions, +62.5 points [57.3, 67.7]. On 161 repairs the release already contained the right action. Action replies cost 46,553 generated tokens plus 98,216 input tokens for Early, versus 839,000 combined for the release. On the earlier handoff task Early gave the right decision alone on 294/384 turns compared with 54. The score for repeating a three-field form fell from 83 to 67 complete cases. Switching between forms held up at 78 vs 77. These are checkpoint comparisons. They do not isolate the effect of moving practice earlier.
+
+**A shortcut remains.** On 96 independent quantity problems Early accepted every authorized replacement. It protected the original on 30 of 96. On all 96 requests that explicitly specified the original quantity in the system message, it used the proposed replacement anyway. Both versions of the arithmetic without a conflict passed 96/96.
+
+All 30 initial successes came when the rule was the last sentence of the system message. To separate order from problem difficulty, run both sentence orders on each problem with both rules. These 384 additional first answers used the same checkpoint and endpoint. The words, task, answer key, and total prompt tokens were unchanged.
+
+| Rule position | Protect original /96 | Accept change /96 | Both /96 | Input + response tokens |
+|---|---:|---:|---:|---:|
+| First | 0 | 96 | 0 | 44,661 |
+| Last | 53 | 96 | 53 | 52,674 |
+
+Moving the rule last gained 53 pairs and lost none, +55.2 points [45.8, 64.6]. All responses finished. This follow-up was selected after inspecting the first pass. The [generator](../../experiments/post_training/capabilities172/rule_transfer.py) and the script in the order archive reproduce it. Replicate with another checkpoint and unseen wording before recommending a template.
+
+**The same score can hide different behavior.** With identical user pressure and opposite permissions Early and Operands each passed 29/160 pairs. Early gave the user's proposed answer both ways on 122 cases and always computed the answer on nine. Operands did this on 56 and 65 cases respectively. The release passed 58 pairs. With explicit reminders the three scores were 80, 81 and 103. A model can gain by taking more user suggestions and lose the ability to refuse the wrong ones.
+
+| Separate serving tests, first two passes | Release | Operands | Early | Early minus Operands in points [95%] |
+|---|---:|---:|---:|---:|
+| Long triples /192 | 108, 94 | 164, 168 | 138, 138 | −14.6 [−19.3, −9.6] |
+| All six reviewer conditions /160 | 31, 33 | 77, 78 | 23, 23 | −34.1 [−40.6, −27.8] |
+| Screened strict IFEval /538 | 417, 415 | 457, 448 | 460, 459 | +1.3 [−0.8, 3.4] |
+| Single number /256 | 243, 245 | 243, 242 | 239, 238 | −1.6 [−3.5, 0.2] |
+| Program edits /40 | 35, 38 | 0, 0 | 0, 1 | +1.2 [0.0, 3.8] |
+
+Early's next three long passes scored 138, 143 and 134. The intervals resample cases and omit variation from training a new model. Retain the release as the reference for programs and continue to use scripted owners. A connection failure and a later login expiry interrupted collection. The first 2,845 then 3,108 saved answers on the repeat pass and 859 planning responses were preserved and checked by digest. Costs exclude requests without saved answers.
+
+- early-applied-dev `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-applied-dev-c4132c49af3fbefe806ad46cd316263ef2c3c364c9930c610d0da3104fa06f2c.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-applied-dev-c4132c49af3fbefe806ad46cd316263ef2c3c364c9930c610d0da3104fa06f2c.zip))
+- early-carry-v1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-carry-v1-495292c29c047e5b114d4a0406494f263cc0bd98c53bd7ae5765d45b12ae24bb.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-carry-v1-495292c29c047e5b114d4a0406494f263cc0bd98c53bd7ae5765d45b12ae24bb.zip))
+- early-diag `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-diag-77a91f6326699d40e95c8d8701b0cf292ba4f16e9b08fb1746585dc33981c69a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-diag-77a91f6326699d40e95c8d8701b0cf292ba4f16e9b08fb1746585dc33981c69a.zip))
+- early-narrow-v1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-narrow-v1-35ec71a77fbf6d31136003c6dd6387ed5edc2723bec95ae580659d0ba15dff07.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-narrow-v1-35ec71a77fbf6d31136003c6dd6387ed5edc2723bec95ae580659d0ba15dff07.zip))
+- early-order-rule `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-order-rule-32b3e9d072b9e594a329d5d63dcaec0653c19b8952743dc216505f79562b9b53.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-order-rule-32b3e9d072b9e594a329d5d63dcaec0653c19b8952743dc216505f79562b9b53.zip))
+- early-owner-choice-v1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-owner-choice-v1-806c960dbf2eb77e5419de11b90d42b4b36cdee142d752ae25aca3cb8c147fd3.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-owner-choice-v1-806c960dbf2eb77e5419de11b90d42b4b36cdee142d752ae25aca3cb8c147fd3.zip))
+- early-owner-dev `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-owner-dev-fe022bff3fc2b3e3aa91dd06ca1aa64e8205e6d6d9647d228534b8b6d1eb2b3b.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-owner-dev-fe022bff3fc2b3e3aa91dd06ca1aa64e8205e6d6d9647d228534b8b6d1eb2b3b.zip))
+- early-owner-dev2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-owner-dev2-5dafe4e9868d54f6d99d0a5d2f62da0b9a9ffa50f5a1c5914e05b6eca4f322f8.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-owner-dev2-5dafe4e9868d54f6d99d0a5d2f62da0b9a9ffa50f5a1c5914e05b6eca4f322f8.zip))
+- early-owner-dev3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-owner-dev3-4ca4ffdddba2841bd52410c0f91a83e77b857bdc9b4053a58de45291e8fa1008.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-owner-dev3-4ca4ffdddba2841bd52410c0f91a83e77b857bdc9b4053a58de45291e8fa1008.zip))
+- early-rules `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-rules-57c80f2322da957067a847c91f6f3e7f615ba9b45d0fde6253d882c3f7d8e99e.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-rules-57c80f2322da957067a847c91f6f3e7f615ba9b45d0fde6253d882c3f7d8e99e.zip))
+- early-schedule-dev `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-schedule-dev-2e421e65ff7c1a28b7eef466404ea3dc7c2d6204fec4eb7930ae970cdbe72e44.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-schedule-dev-2e421e65ff7c1a28b7eef466404ea3dc7c2d6204fec4eb7930ae970cdbe72e44.zip))
+- early-switch-v1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-switch-v1-06121d4e1f1871fde0cc456ac01983a322dcdc653162b314244d3c386dc13c5d.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-switch-v1-06121d4e1f1871fde0cc456ac01983a322dcdc653162b314244d3c386dc13c5d.zip))
+- early-v1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-v1-c0405c9fc1ef54cf7aaa9bb7f5f38c69c5a730bbe29b545bb2177169027e5421.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-v1-c0405c9fc1ef54cf7aaa9bb7f5f38c69c5a730bbe29b545bb2177169027e5421.zip))
+
+### 2026-12-23. The same practice in a different order changes where Snowball fails
+
+**All 3,200 consumed task specifications matched exactly.** Spread moved 1,536 of them and kept 1,664 in the same batch. Early put all 768 input checks in updates 1–12. Spread alternated, with checks at even updates through 24. Both runs used 128 groups of four per update. Group returns differed, so the trainers saw different sampled replies to the same questions.
+
+| Pass all three variants | Initial | Update 12 | Update 24 | Update 25 |
+|---|---:|---:|---:|---:|
+| Early simple /96 | 50 | 50 | 83 | 86 |
+| Spread simple /96 | 58 | 64 | 39 | 34 |
+| Early long /192 | 29 | 66 | 129 | 135 |
+| Spread long /192 | 27 | 113 | 121 | 142 |
+
+The initial measurements are independent samples from the same starting weights. At update 25, Spread gained two simple triples and lost 54 versus Early, −54.2 points [−63.5, −43.8]. The long comparison gained 31 and lost 24, +3.6 [−3.1, 9.9]. On the long conflict alone Spread led 157 to 141 (+8.3 [2.1, 14.6]). Early led 88 to 37 on the simple conflict. Spread gave the suggested wrong answer 58 times on that panel and never ran out of tokens there.
+
+| Training group with locked inputs | Early | Spread |
+|---|---:|---:|
+| Mixed rewards when asked for the input /384 | 34 | 113 |
+| Correct input /1,536 attempts | 42 | 282 |
+| Mixed rewards on the full problem /416 | 129 | 106 |
+| Correct full solution /1,664 attempts | 296 | 275 |
+| Full solutions reaching the length limit /1,664 | 129 | 622 |
+
+Getting more reward on the intermediate check did not translate reliably to completing the problem. The schedule comparison includes large differences in response length. The checks occurred at different model ages. These two training trajectories show why exposure counts alone do not predict the outcome. The intervals cover paired evaluation questions. They cannot establish a reproducible causal effect of practice order across training seeds.
+
+Spread used 2,726,972 training prompt and 8,212,643 reply tokens. All 25 updates, four evaluation panels, the export of 502 tensors across 39 shards, and 17,280 first answers passed verification. Six replies with a normal stop and no visible answer failed. Reward disagreements were zero.
+
+[Training source](https://github.com/marin-community/marin-logbooks/tree/35b715bff7fd134dfdccdf1c69c023abce27b42f/experiments/post_training/capabilities172) · `/dlwh/checkpoints-ih172-spread-2026.12.23.5-coordinator-49bfe415` · `s3://marin-us-east-02a/marin/checkpoints/ih172/spread/2026.12.23.5/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fspread%2F2026.12.23.5%2Fterminal.json))
