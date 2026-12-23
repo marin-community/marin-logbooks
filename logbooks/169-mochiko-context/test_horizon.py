@@ -51,6 +51,7 @@ def _scores(corpus, run, update, *, bonus=0.0, qk=None, log_scale=None, wrong_pr
             ("d768", "65k"): 14769,
             ("d768", "262k"): 15303,
             ("d2048", "65k"): 222836,
+            ("d2048", "262k"): 224884,
         }[size, phase]
     text = gzip.decompress(corpus.read_bytes()).decode()
     path = corpus.parent / f"{run}-u{update}.jsonl"
@@ -133,6 +134,32 @@ def test_262k_continuation_uses_the_65k_endpoint_and_effective_attention(panel):
     unsupported = _scores(panel, pilot.replace("d768", "d2048"), 8, handoff=295_863)
     with pytest.raises(ValueError, match="no published 65K parent"):
         _checkpoint(unsupported)
+
+
+def test_d2048_262k_forecast_tracks_the_staged_endpoint_across_resumption(panel):
+    pilot = "cg169-d2048-262k-x16-32-s224884-inherit-gb200-e06c562e"
+    resumed = "cg169-d2048-262k-x16-128-s224884-inherit-gb200-from32-74b57db0"
+    settings = dict(qk=1.48, log_scale=(16_384, 0.2, 1.0))
+    updates = [8, 16, 32, 64]
+    prefix = [_scores(panel, pilot if t <= 32 else resumed, t, **settings) for t in updates]
+    last = _scores(panel, resumed, 128, **settings)
+    rows = fit(
+        {"inherit": prefix},
+        panel,
+        updates,
+        128,
+        condition="64k",
+        verification={"inherit": last},
+        parents={resumed: pilot},
+    )
+    result = _gain(rows, "inherit")
+    assert result.forecast.value == pytest.approx(0.10 - 0.12 / math.sqrt(128))
+    assert result.actual.value == pytest.approx(result.forecast.value)
+    for invalid in (pilot.replace("s224884", "s295863"), pilot.replace("d2048", "d768")):
+        with pytest.raises(ValueError, match="Unknown staged"):
+            _checkpoint(_scores(panel, invalid, 8, **settings))
+    with pytest.raises(ValueError, match="outside the training segment"):
+        _checkpoint(_scores(panel, pilot, 8, handoff=295_863, **settings))
 
 
 def test_joint_forecasts_hold_verification_out_and_transfer_only_the_small_rung_effect(panel):

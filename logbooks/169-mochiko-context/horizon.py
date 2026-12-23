@@ -31,8 +31,9 @@ from .analysis import NATURAL, SOURCES, Estimate, _estimate, attention_settings,
 from .dose import extrapolate
 from .forecast import ACTIVE
 from .native import stage_model_and_checkpoint
+from .train import D2048_65K_STEP
 
-SCHEDULE = re.compile(r"-p\d+|-lr\d+(?:p\d+)?")
+SCHEDULE = re.compile(r"-[ps]\d+|-lr\d+(?:p\d+)?")
 HARDWARE = re.compile(r"-n\d+cp\d+|-gb200")
 PILOT = re.compile(r"cg169-(d\d+)-(16k|65k|262k)-(x[\d.]+)-(\d+)(.*?)(?:-from(\d+))?-[0-9a-f]{8}")
 
@@ -52,7 +53,7 @@ class Checkpoint:
     def transfer_recipe(self) -> tuple:
         """Group like-for-like interventions across hardware and the shorter d2048 handoff."""
         weight, variant = self.recipe
-        if self.size == "d2048" and self.stage == "ctx65k":
+        if self.size == "d2048" and self.stage in ("ctx65k", "ctx262k"):
             variant = SCHEDULE.sub("", variant)
         return (weight, HARDWARE.sub("", variant), self.attention)
 
@@ -99,7 +100,13 @@ def _checkpoint(path: Path) -> Checkpoint:
     stage = f"ctx{phase}"
     if size not in ACTIVE or (row["size"], row["stage"]) != (size, stage):
         raise ValueError(f"Checkpoint does not match scorer size or phase in {path}")
-    start = _handoff(size, stage)
+    staged = re.findall(r"-s(\d+)(?=-|$)", variant)
+    if staged:
+        if (size, stage) != ("d2048", "ctx262k") or staged != [str(D2048_65K_STEP)]:
+            raise ValueError("Unknown staged 65K handoff")
+        start = D2048_65K_STEP
+    else:
+        start = _handoff(size, stage)
     trimmed = re.search(r"-p(\d+)(?:-|$)", variant)
     if "direct4k" in variant.split("-"):
         if stage != "ctx65k" or trimmed:

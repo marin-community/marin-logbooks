@@ -436,6 +436,12 @@ def test_262k_rejects_unsupported_parent_and_65k_only_treatments():
 
     with pytest.raises(ValueError, match="published 65K parent"):
         build("d2048")
+    with pytest.raises(ValueError, match="--from-65k-16g"):
+        build("d768", from_65k_16g=True)
+    with pytest.raises(ValueError, match="--attention inherit"):
+        build("d768", attention=train.Attention.INHERIT)
+    with pytest.raises(ValueError, match="--from-16k"):
+        build("d2048", from_65k_16g=True, from_16k=train.Handoff16K(4.0, 2048))
     with pytest.raises(ValueError, match="--from-16k"):
         build("d768", from_16k=train.Handoff16K(4.0, 128))
     with pytest.raises(ValueError, match="--direct-from-4k"):
@@ -444,6 +450,108 @@ def test_262k_rejects_unsupported_parent_and_65k_only_treatments():
         build("d512", attention=train.Attention.EARLY)
     with pytest.raises(ValueError, match="--tail-factor"):
         build("d512", tail_factor=3)
+
+
+@pytest.fixture
+def d2048_gb200(tmp_path, sample, monkeypatch):
+    monkeypatch.setattr(train, "PUBLISHED_PREFIX", str(tmp_path))
+    monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
+
+    def build(phase, updates, *, attention=train.Attention.GROWING, **options):
+        step = train.pilot(
+            "d2048",
+            phase=phase,
+            accelerator=train.Accelerator.GB200,
+            updates=updates,
+            mix=train.LongMix(16.0),
+            attention=attention,
+            version="2026.12.23",
+            wandb_mode="offline",
+            **options,
+        )
+        assert step.deps[0].read_only
+        return materialized_config(step, str(tmp_path))
+
+    return build
+
+
+def test_d2048_262k_restores_the_staged_parent_even_if_direct_65k_ends_at_the_same_step(d2048_gb200):
+    staged = d2048_gb200(
+        "65k",
+        2048,
+        from_16k=train.Handoff16K(4.0, 2048, (8, 32, 128, 256, 512, 1024)),
+        at_update=(8, 32, 64, 128, 256, 1024),
+        continue_after=(512,),
+    )
+    first = (8, 32, 64, 128, 256, 384, 512, 768, 1024, 1466, 1536, 1594, 1850)
+    direct = d2048_gb200(
+        "65k",
+        4096,
+        direct_from_4k=True,
+        at_update=(*first, 2048, 2176, 2304, 2362, 2560, 3072, 3386, 3584),
+        continue_after=(2048,),
+    )
+    assert staged.stop_step == direct.stop_step == 224_884
+    assert "gb200-from512-6cf90148/" in staged.trainer.trainer.checkpointer.base_path
+    assert "gb200-b696bd7f/" in direct.trainer.trainer.load_checkpoint_path[-1]
+    assert "gb200-from2048-8d8ebbf4/" in direct.trainer.trainer.checkpointer.base_path
+
+    child = d2048_gb200("262k", 32, attention=train.Attention.INHERIT, from_65k_16g=True)
+    assert child.model == dataclasses.replace(staged.model, max_seq_len=262_144)
+    assert child.trainer.data_seed != staged.trainer.data_seed
+    trainer = child.trainer.trainer
+    source = f"{staged.trainer.trainer.checkpointer.base_path}/step-224884"
+    assert trainer.load_checkpoint_path[-1] == source
+    save_checkpoint(_checkpoint_state(224_884), 224_884, f"{direct.trainer.trainer.checkpointer.base_path}/step-224884")
+    with pytest.raises(FileNotFoundError):
+        _restore_state(trainer)
+    save_checkpoint(_checkpoint_state(224_884), 224_884, source)
+    assert int(_restore_state(trainer)["opt_state"]["moment"]) == 449_768
+    save_checkpoint(_checkpoint_state(224_892), 224_892, f"{trainer.checkpointer.base_path}/step-224892")
+    assert int(_restore_state(trainer)["step"]) == 224_892
+
+
+def test_d2048_262k_keeps_the_original_clock_on_ep2_cp4_through_resume(d2048_gb200):
+    def branch(updates, *, attention=train.Attention.INHERIT, **options):
+        return d2048_gb200("262k", updates, attention=attention, from_65k_16g=True, at_update=(8, 16), **options)
+
+    child = branch(32)
+    trainer = child.trainer.trainer
+    standard = branch(32, attention=train.Attention.STANDARD)
+    growing = branch(32, attention=train.Attention.GROWING)
+    resumed = branch(1833, continue_after=(32,))
+    assert resumed.trainer.trainer.load_checkpoint_path[-1] == f"{trainer.checkpointer.base_path}/step-224916"
+    assert child.data.mixture_start_step == 224_884
+    assert child.trainer.data_seed == resumed.trainer.data_seed == 262_144
+    assert trainer.num_train_steps == 220_788 and child.stop_step == 224_916 and resumed.stop_step == 226_717
+    assert child.data == resumed.data == standard.data == growing.data
+    assert child.optimizer == resumed.optimizer == standard.optimizer == growing.optimizer
+    rate = child.optimizer.lr_scheduler(trainer.num_train_steps)
+    for step in (224_884, 224_916, 226_717):
+        expected = 0.05 - 0.04 * (step - 220_788) / (297_696 - 220_788)
+        assert float(rate(step)) / child.optimizer.learning_rate == pytest.approx(expected)
+    model, _ = stage_model_and_checkpoint("d2048", "ctx262k")
+    assert standard.model == model
+    assert growing.model == inference_attention(model, qk_mult=1.66, log_scale=LogScaling(65_536, 0.2, 1.0))
+    assert (
+        child.model == resumed.model == inference_attention(model, qk_mult=1.48, log_scale=LogScaling(16_384, 0.2, 1.0))
+    )
+    assert len({arm.trainer.trainer.checkpointer.base_path for arm in (child, growing, standard)}) == 3
+
+    assert child.resources.replicas == 16 and child.processes_per_task == 4
+    assert trainer.train_batch_size == 16
+    assert compact_grug_mesh_shape(
+        process_count=child.resources.replicas * child.processes_per_task,
+        local_device_count=1,
+        replica_axis_size=child.trainer.replica_axis_size,
+        expert_axis_size=child.trainer.expert_axis_size,
+        context_axis_size=child.trainer.context_axis_size,
+        model_axis_size=1,
+    ) == (8, 1, 2, 4, 1)
+    with pytest.raises(ValueError, match="1 to 1833 updates"):
+        branch(1834)
+    with pytest.raises(ValueError, match="32 batch shards"):
+        branch(32, mesh=train.Layout(16, 4))
 
 
 @pytest.mark.parametrize(("size", "nodes", "shards"), [("d1536", 4, 1), ("d1536", 8, 2), ("d2048", 8, 2)])

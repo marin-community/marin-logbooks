@@ -13,6 +13,10 @@ The 16K arms start from published 4K checkpoints. At 65K, use a published 16K pa
 --direct-from-4k. To match total tokens, give the direct arm the sum of both staged update counts.
 At 262K, d512 through d1536 start from published 65K checkpoints on the published 262K meshes. Compare
 --long-weight 1 and 16 with identical schedules, stream construction, data seed and token budgets.
+At d2048 use --phase 262k --from-65k-16g --accelerator GB200 to start at the staged 65K pilot's
+step 224884 on 16 four-GPU tasks with CP4. Use --attention inherit to retain its 1.48 QK and
+global scaling above 16,384 keys. The partial handoff keeps the actual optimizer clock and
+limits the pilot to the original 1,833 updates of 262K training.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
 To lengthen a pilot, repeat its recipe and all intermediate saves. List each completed endpoint
 in order, e.g. --continue-after 128 --continue-after 384. Give --updates and all --at-update
@@ -122,6 +126,10 @@ PHASES = {"16k": LCE_16K, "65k": LCE_65K, "262k": LCE_262K}
 # Harrier shuffles fixed-size token blocks across context lengths. Reusing the 16K shuffle at
 # the beginning of a fresh mixture would systematically replay its early blocks.
 HANDOFF_DATA_SEED = 65_536
+# This staged run and the direct 4K → 65K control have the same final step.
+D2048_65K_NAME = "grug/cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148"
+D2048_65K_VERSION = "2026.12.23"
+D2048_65K_STEP = 224_884
 
 
 class Accelerator(StrEnum):
@@ -143,14 +151,13 @@ class Attention(StrEnum):
     STANDARD = "standard"
     GROWING = "growing"
     EARLY = "early"
+    INHERIT = "inherit"
 
 
 def _extension_layout(size: str, phase: LCEPhase, override: Layout | None) -> LadderLayout:
     if size == "d2048":
-        if phase == LCE_262K:
-            raise ValueError("262K requires a published 65K parent from d512 through d1536")
-        # f37fbcfec5 uses 16 four-GPU tasks, EP8 and CP1 at both 16K and 65K.
-        layout = override or Layout(8, 1)
+        # f37fbcfec5 uses 16 four-GPU tasks, grouped into eight logical replicas.
+        layout = override or Layout(8, 4 if phase == LCE_262K else 1)
         rung = H100LadderRung(SMALL_SHAPES[size], gpus_per_task=8, task_count=layout.nodes)
         cp = layout.context_axis_size
         if cp <= 0 or rung.gpus_per_task % cp:
@@ -317,6 +324,7 @@ def pilot(
     at_update: tuple[int, ...] = (),
     continue_after: tuple[int, ...] = (),
     from_16k: Handoff16K | None = None,
+    from_65k_16g: bool = False,
     direct_from_4k: bool = False,
     data_seed: int | None = None,
     wandb_mode: str = "online",
@@ -350,6 +358,12 @@ def pilot(
     target_phase = PHASES[phase]
     if direct_from_4k and (target_phase != LCE_65K or from_16k is not None):
         raise ValueError("--direct-from-4k requires --phase 65k and excludes --from-16k")
+    if from_65k_16g and (size != "d2048" or target_phase != LCE_262K or from_16k is not None):
+        raise ValueError("--from-65k-16g requires --size d2048 --phase 262k and excludes --from-16k")
+    if size == "d2048" and target_phase == LCE_262K and not from_65k_16g:
+        raise ValueError("d2048 has no published 65K parent. Select the staged pilot with --from-65k-16g")
+    if attention == Attention.INHERIT and not from_65k_16g:
+        raise ValueError("--attention inherit requires --from-65k-16g")
     layout = _extension_layout(size, target_phase, mesh)
     schedule = ladder_schedule(layout.rung)
     rows = schedule.tokens_per_step // target_phase.seq_len
@@ -357,7 +371,17 @@ def pilot(
     start = continuation.start_step
     suffix = ""
     variant: tuple[object, ...] = ()
-    if from_16k is not None:
+    if from_65k_16g:
+        start = D2048_65K_STEP
+        source = ArtifactStep.adopt(
+            D2048_65K_NAME,
+            D2048_65K_VERSION,
+            f"{PUBLISHED_PREFIX}/{D2048_65K_NAME}/{D2048_65K_VERSION}",
+            kind=HeroThroughputResult,
+            read_only=True,
+        )
+        suffix = f"-s{start}"
+    elif from_16k is not None:
         if target_phase != LCE_65K:
             raise ValueError("--from-16k selects the 16K pilot for a 65K run")
         first_phase = lce_continuation(schedule.steps, LCE_16K)
@@ -395,12 +419,16 @@ def pilot(
             kind=HeroThroughputResult,
             read_only=True,
         )
-    if from_16k is not None or direct_from_4k:
-        data_seed = HANDOFF_DATA_SEED if data_seed is None else data_seed
+    if from_16k is not None or direct_from_4k or from_65k_16g:
+        if data_seed is None:
+            data_seed = LCE_262K.seq_len if from_65k_16g else HANDOFF_DATA_SEED
         variant = (source.name, source.version, start)
-        click.echo(f"65K data seed {data_seed}, mixture starts at step {start}")
-    if not 0 < updates <= continuation.stop_step - start:
-        raise ValueError(f"{size} supports 1 to {continuation.stop_step - start} updates at {phase}")
+        click.echo(f"{phase.upper()} data seed {data_seed}, mixture starts at step {start}")
+    # Keep the short staged parent's optimizer count. Skipped 16K and 65K updates
+    # do not become additional 262K budget.
+    budget = continuation.stop_step - (continuation.start_step if from_65k_16g else start)
+    if not 0 < updates <= budget:
+        raise ValueError(f"{size} supports 1 to {budget} updates at {phase}")
 
     model_phase = target_phase
     if attention == Attention.EARLY and target_phase != LCE_65K:
@@ -410,7 +438,7 @@ def pilot(
             LCE_16K: (schedule.model.qk_mult, 4_608),  # 4K conditioning plus 512 target tokens.
             LCE_65K: (LCE_16K.qk_mult, LCE_16K.seq_len),
             LCE_262K: (LCE_65K.qk_mult, LCE_65K.seq_len),
-        }[target_phase]
+        }[LCE_65K if attention == Attention.INHERIT else target_phase]
         if attention == Attention.EARLY:
             # Match the two global scales while keeping short inputs at the 16K QK.
             scaling = LogScaling(n_floor=5_632, alpha=0.113, power=1.0)
@@ -511,8 +539,8 @@ def pilot(
                 adam_lr=schedule.optimizer.adam_lr * lr_multiplier * adam_lr_multiplier,
             ),
             train_batch_size=rows,
-            stop_step=continuation.stop_step,
-            steps_per_eval=max(1, round((continuation.stop_step - start) / 4)),
+            stop_step=start + budget,
+            steps_per_eval=max(1, round(budget / 4)),
             max_grad_norm=HERO_MAX_GRAD_NORM,
             initialize_from=InitialCheckpoint(source, source_step),
             long_context_start_step=None,
@@ -623,7 +651,8 @@ def pilot(
     type=click.Choice([mode.value for mode in Attention]),
     default=Attention.STANDARD.value,
     show_default=True,
-    help="Growing scales global queries over QK 1.30, 1.48 or 1.66 at 16K, 65K or 262K. Early is 65K only.",
+    help="Growing scales global queries over QK 1.30, 1.48 or 1.66. Early is 65K only. "
+    "Inherit keeps the staged 65K pilot's scaling.",
 )
 @click.option(
     "--mesh",
@@ -664,6 +693,11 @@ def pilot(
     "--direct-from-4k",
     is_flag=True,
     help="Start 65K at the published 4K checkpoint with the same fresh shuffle as --from-16k.",
+)
+@click.option(
+    "--from-65k-16g",
+    is_flag=True,
+    help="Start d2048 262K from the staged 16x growing 65K pilot at step 224884.",
 )
 @click.option(
     "--from-16k",
@@ -757,6 +791,7 @@ def main(
     updates: int,
     continue_after: tuple[int, ...],
     direct_from_4k: bool,
+    from_65k_16g: bool,
     from_16k: tuple[float, int] | None,
     from_16k_restore_update: int | None,
     from_16k_at_update: tuple[int, ...],
@@ -810,6 +845,7 @@ def main(
         updates=updates,
         continue_after=continue_after,
         direct_from_4k=direct_from_4k,
+        from_65k_16g=from_65k_16g,
         from_16k=handoff,
         mix=LongMix(long_weight, code_weight, agent_weight),
         at_update=at_update,
