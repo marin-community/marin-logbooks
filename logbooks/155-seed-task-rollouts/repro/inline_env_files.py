@@ -87,6 +87,7 @@ LAYOUT_SAMPLE_NAMES = 10
 
 MODE_SURVEY = "survey"
 MODE_APPLY = "apply"
+MODE_VERIFY = "verify"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -374,6 +375,17 @@ def resolve(source: FileSource, reference: Reference, caps: Caps) -> Resolution:
 def read_text(fs: Any, path: str) -> str:
     with fs.open(path, "rb") as handle:
         return handle.read().decode("utf-8")
+
+
+def backup(fs: Any, path: str, workdir: Path) -> str:
+    """Keep the pre-inline revision of an object once, under env_inline/backup."""
+    target = f"{PREFIX}/env_inline/backup/{path.rsplit('/', 1)[-1]}"
+    local = workdir / f"backup_{path.rsplit('/', 1)[-1]}"
+    if not fs.exists(target):
+        fs.get_file(path, str(local))
+        put_file(fs, local, target)
+        log.info("Backed up %s to %s", path, target)
+    return target
 
 
 def read_parquet(fs: Any, path: str) -> pa.Table:
@@ -716,9 +728,96 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
     return {"sha256": file_sha256(local)}
 
 
+def verify(fs: Any, workdir: Path) -> dict[str, Any]:
+    """Read the rewritten artifacts back and prove the pool, shard ids and coverage did not move."""
+    report = json.loads(read_text(fs, REPORT))
+    pool_revision = report["env_inline"]["pool_revision"]
+    old_pool = read_parquet(fs, f"{PREFIX}/env_inline/backup/seed_tasks.filtered.parquet")
+    new_pool = read_parquet(fs, f"{PREFIX}/seed_tasks.filtered.v2.parquet")
+    if old_pool.num_rows != new_pool.num_rows:
+        raise ValueError(f"The new pool changes the row count: {old_pool.num_rows} -> {new_pool.num_rows}")
+    if old_pool.column("POOL_TASK_KEY").to_pylist() != new_pool.column("POOL_TASK_KEY").to_pylist():
+        raise ValueError("The new pool changes a POOL_TASK_KEY value or its order")
+    if old_pool.column("TASK_ID").to_pylist() != new_pool.column("TASK_ID").to_pylist():
+        raise ValueError("The new pool changes a TASK_ID value or its order")
+    local = workdir / "seed_tasks.filtered.v2.parquet"
+    fs.get_file(f"{PREFIX}/seed_tasks.filtered.v2.parquet", str(local))
+    if file_sha256(local) != pool_revision:
+        raise ValueError("The published pool sha256 does not match the recorded pool_revision")
+
+    kinds = collections.Counter()
+    for value in new_pool.column("ENVIRONMENT_FILES").to_pylist():
+        kind = classify(value)
+        kinds[kind] += 1
+        if kind == "inline" or kind == "hf_seed_files":
+            parsed = json.loads(value)
+            if not all(isinstance(item, str) for item in parsed.values()):
+                raise ValueError("An inline setup map carries a non-string value")
+    unresolved = read_parquet(fs, UNRESOLVED)
+    if unresolved.num_rows != report["env_inline"]["unresolved"]:
+        raise ValueError("The unresolved sidecar does not match the report")
+
+    shards = read_parquet(fs, SHARDS)
+    old_shards = read_parquet(fs, f"{PREFIX}/env_inline/backup/shards.parquet")
+    columns = {name: shards.column(name).to_pylist() for name in shards.column_names}
+    before = {name: old_shards.column(name).to_pylist() for name in old_shards.column_names}
+    for name in ("shard_id", "n_tasks", "task_keys_sha256", "source", "teacher", "agentic", "harness"):
+        if columns[name] != before[name]:
+            raise ValueError(f"The shard table changes {name}")
+    if set(columns["pool"]) != {f"{PREFIX}/seed_tasks.filtered.v2.parquet"}:
+        raise ValueError("A shard row does not point at the new pool")
+    if set(columns["pool_revision"]) != {pool_revision}:
+        raise ValueError("A shard row does not carry the new pool revision")
+    if columns["execution_region"] != columns["region"]:
+        raise ValueError("A shard row does not run in its teacher's home region")
+
+    assignments = read_parquet(fs, ASSIGNMENTS)
+    old_assignments = read_parquet(fs, f"{PREFIX}/env_inline/backup/assignments.parquet")
+    triple = list(
+        zip(
+            assignments.column("pool_task_key").to_pylist(),
+            assignments.column("teacher").to_pylist(),
+            assignments.column("shard_id").to_pylist(),
+            strict=True,
+        )
+    )
+    old_triple = list(
+        zip(
+            old_assignments.column("pool_task_key").to_pylist(),
+            old_assignments.column("teacher").to_pylist(),
+            old_assignments.column("shard_id").to_pylist(),
+            strict=True,
+        )
+    )
+    if triple != old_triple:
+        raise ValueError("The assignment table changes a (task, teacher, shard) triple")
+    assignment_regions = assignments.column("execution_region").to_pylist()
+    if assignment_regions != assignments.column("region").to_pylist():
+        raise ValueError("An assignment row does not run in its teacher's home region")
+
+    manifest = json.loads(read_text(fs, MANIFEST))
+    if manifest["pool"] != f"{PREFIX}/seed_tasks.filtered.v2.parquet" or manifest["pool_revision"] != pool_revision:
+        raise ValueError("The manifest does not name the new pool")
+    if any(row["pool_revision"] != pool_revision for row in manifest["shard_rows"]):
+        raise ValueError("A manifest shard row does not carry the new pool revision")
+    if any(row["execution_region"] != row["region"] for row in manifest["shard_rows"]):
+        raise ValueError("A manifest shard row does not run in its teacher's home region")
+    return {
+        "pool_rows": new_pool.num_rows,
+        "pool_revision": pool_revision,
+        "environment_files_kinds": dict(kinds),
+        "unresolved_rows": unresolved.num_rows,
+        "shards": shards.num_rows,
+        "assignments": assignments.num_rows,
+        "assignment_digest": sha256_bytes(
+            "\n".join(f"{key}|{teacher}|{shard}" for key, teacher, shard in triple).encode()
+        ),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=(MODE_SURVEY, MODE_APPLY), required=True)
+    parser.add_argument("--mode", choices=(MODE_SURVEY, MODE_APPLY, MODE_VERIFY), required=True)
     parser.add_argument("--revision", default="")
     parser.add_argument("--pool", default=POOL)
     parser.add_argument("--only", default="", help="comma-separated source names for a pilot run")
@@ -730,6 +829,9 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="inline_env_") as workdir_text:
         workdir = Path(workdir_text)
         source = FileSource(api, token(), workdir)
+        if args.mode == MODE_VERIFY:
+            log.info("VERIFY_OK %s", json.dumps(verify(fs, workdir), sort_keys=True))
+            return
         table = load_pool(fs, args.pool, workdir)
         if args.only:
             keep = set(args.only.split(","))
@@ -776,6 +878,8 @@ def main() -> None:
                 **inline_report,
             }
         }
+        for path in (SHARDS, ASSIGNMENTS, MANIFEST, AUDIT, README, POOL):
+            backup(fs, path, workdir)
         syntax["shards"] = rewrite_shards(fs, POOL_V2, pool_revision, workdir)
         syntax["assignments"] = rewrite_assignments(fs, workdir)
         manifest = rewrite_manifest(fs, POOL_V2, pool_revision, syntax, workdir)
