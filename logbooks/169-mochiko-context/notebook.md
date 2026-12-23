@@ -2147,3 +2147,11 @@ For d1536 16× standard use d1024 as donor and 8/32/64/128/256 as the calibratio
 | 1,024 | .031030 | .032722 | .031474 | .032098 | .587287 | .555189 |
 
 For the d2048 4× prediction, the smaller model already continued from its 128 pilot before the start of the interval. Extend `horizon --donor NAME PARENT128 START512 --donor-end NAME END1024 --resume CHILD PARENT` to verify both segments and only use START512 and END1024 when estimating the donor change. Include the same 8/32/64/128/256/512 saves on the target as in the replay. Seventeen forecast and replay tests pass.
+
+### 2026-12-23 18:52 UTC - Plateau at d1536 and the d2048 transfer
+
+**D1536 16×.** At 512, G4 .031091 (4K .587675, full .556584) was only .000061 above update 256. The blend from 256 misses by +.000335 vs +.000113 for inverse root, +.000556 for increment and +.001607 for log. Compared with holding, the paired error difference interval is [−.000487, .000682] for blend. The earlier inverse root from 128 forecast .03106. Keep all origins. The 18:47 comparison was specified while the 512 score was being retrieved. It is a withheld-input check, weaker evidence than a forecast published before the training step. From 512 to 1,024, hold/transfer/inverse root/blend are .031091/.032166/.031436/.031801. Blend predicts .587626 short and .555825 full.
+
+**D2048 standard 4×.** From 512 to 1,024, the corresponding G4 forecasts are .033698/.034479/.033660/.034070 with d1536 as donor. Blend predicts .542661 short and .508591 full. The earlier log and slope baselines remain in the analysis. Use [horizon](https://github.com/marin-community/marin-logbooks/commit/8c13e04e42e0adf0b4c581c443d6793ca909c98a) as above.
+
+**GPU checks.** At 16K a batch of one exposed a JAX sharding mismatch in `prompt_newton`. Selecting one position replicated its index on a singleton batch. Explicitly reshard it onto the batch axes before computing calibration statistics. The new single-document test reproduced the error. With the fix, all 12 calibration tests pass on a single CPU device. Retry as attempt b. The Qwen 35B MoE at 262K encountered the 32-bit element limit in PyTorch depthwise convolution. Test an exact bounded-size calculation with the same weights before repeating it.

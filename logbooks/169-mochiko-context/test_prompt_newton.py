@@ -136,3 +136,16 @@ def test_one_bad_shard_fails_before_clipping():
     curvature[-1, 2, 3] = np.nan
     with pytest.raises(ValueError, match="Nonfinite calibration"):
         solve(gradient, curvature, 0.25)
+
+
+@pytest.mark.timeout(180)
+def test_one_long_document_per_device_has_the_same_fixed_predictions():
+    scorer = _CPUScorer()
+    positions = np.tile(np.array([[530, 531, 0, 0]], dtype=np.int32), (scorer.mesh.size, 1))
+    tokens = np.random.default_rng(1234).integers(32, size=(len(positions), 560), dtype=np.int32)
+    labels = np.take_along_axis(tokens, positions + 1, axis=1)
+    baseline, fixed = conditional_bias.predict(scorer, tokens, positions, labels, guard=0)
+    calibrated = predict(scorer, tokens, positions, labels, coefficient=0.125)
+    np.testing.assert_array_equal(calibrated.logps, baseline)
+    np.testing.assert_array_equal(calibrated.fixed, fixed)
+    assert np.any(calibrated.theta != 0.125)

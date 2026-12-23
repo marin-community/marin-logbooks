@@ -82,6 +82,8 @@ def _moments_shard(hidden, tokens, first, head, coefficient):
 
 @jax.jit
 def _moments(hidden, tokens, first, head, coefficient):
+    # Selecting a single start index drops the batch sharding on singleton batches.
+    first = reshard(first, P(BATCH_AXES))
     result = jax.shard_map(
         _moments_shard,
         mesh=get_abstract_mesh(),
