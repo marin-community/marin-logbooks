@@ -1252,3 +1252,31 @@ Example with the region allocated for a batch run, after setting the same data p
 ```bash
 bash logbooks/165-mochi-dead-neurons/fast_h100.sh mdh-long-resbase-s5-1223 5 resbase 12288 42001 4 --submit "$REGION"
 ```
+
+### 2026-12-23 UTC · Linear ProRes caught uniform warmup by the end of training
+
+**All three warmups beat control on all five seeds at 12,288 steps.** At 5,120 steps the staggered sigmoid still trailed control on average. The short screen understated the value of the two staggered schedules. The final loss comparison gives no clear reason to prefer either one over the uniform ramp.
+
+| Schedule | Loss at 5,120 | Loss at 12,288 | Final Δ vs control | Final Δ vs uniform | Lower than uniform |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control | 3.681330 | 2.991444 | 0 | +0.010622 | 0/5 |
+| Uniform | 3.675151 | 2.980823 | −0.010622 | 0 | — |
+| Linear ProRes | 3.679544 | 2.980777 | −0.010668 | −0.000046 | 3/5 |
+| Staggered sigmoid | 3.682519 | 2.982344 | −0.009101 | +0.001521 | 1/5 |
+
+Means use the same five new trajectories for each arm at both times. The main paired differences in nats/token have simultaneous 95% intervals of [−0.01515, +0.01505] for linear minus uniform and [−0.00143, +0.00447] for sigmoid minus uniform. Three linear-minus-uniform differences were within ±0.00022. Seeds 8 and 9 gave opposite effects of +0.01365 and −0.01367. The means are close and the uncertainty is too wide to establish equivalence. The final differences versus control have individual 95% intervals of [−0.01700, −0.00424] for uniform, [−0.01715, −0.00419] for linear and [−0.01475, −0.00345] for sigmoid. All three improved both web and code means. All inference concerns seed variation on the same fixed 128 excerpts.
+
+**The mean curves crossed.** Starting from linear minus uniform of +0.00439 at step 5,120, the gap fluctuated, then stayed slightly negative for the last three probes (−0.00043, −0.00004, −0.00005). The change in the gap from step 5,120 to 12,288 was −0.00444, with an exploratory paired 95% interval of [−0.00857, −0.00031]. Sigmoid narrowed the gap by 0.00585 on average but never overtook uniform after step 5,120. The interval on its change spans zero [−0.01475, +0.00306].
+
+| Schedule | Routed 18–23 penalty at 5,120 | Routed 18–23 penalty at 12,288 | Mean single-layer penalty in 12–23 at 12,288 | Routed 0–2 penalty at 12,288 | Low norm in 0–11 at 12,288 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control | 0.08249 | 0.17853 | 0.01232 | 0.00060 | 38.58% |
+| Uniform | 0.03546 | 0.08854 | 0.00728 | 0.00353 | 19.21% |
+| Linear ProRes | 0.02915 | 0.07109 | 0.00590 | 0.01877 | 13.97% |
+| Staggered sigmoid | 0.02066 | 0.05143 | 0.00494 | 0.03476 | 11.82% |
+
+The penalty for muting late routed outputs grew in every arm. Its ordering persisted in both the six-layer and single-layer probes. Linear ProRes and uniform reached similar mean loss with different reliance on early and late experts. Delayed learning could help explain the early deficit. These ablations cannot show that the later layers caused the catch-up.
+
+All 20 workers finished on West in one attempt, with 98.03 H100-hours in total. The first worker started at 17:27:26 UTC and the last finished at 18:42:52 UTC. Median duration was 73.54 minutes. All 280 summaries passed the zero-drop and finite-loss checks for 162 masks × 128 excerpts each. No model checkpoints were retained. The older secondary screen is separate. It now has 11 fresh seeds through seed 15, including a successful retry on shift128 seed 14 and one missing shift128 endpoint on seed 11. Width has eight pairs through seed 12.
+
+Use the [pinned launcher](https://github.com/marin-community/marin-logbooks/tree/f8248e2ffa2/logbooks/165-mochi-dead-neurons) and the schedule above. To reproduce the analysis, save each summary as `<run>-<step>.json` in a single directory. Run `uv run logbooks/165-mochi-dead-neurons/warmup_horizon.py results --csv trajectories.csv`. In either HTML report, expand **Longer training** to see the paired curves and download the CSV.

@@ -27,7 +27,11 @@ def run_name(arm: str, seed: int) -> str:
 
 def values(folder: Path, arm: str, seed: int, step: int) -> dict[str, float]:
     """Read one complete summary, including only real neurons in the denominator."""
-    run = run_name(arm, seed)
+    return probe_values(folder, run_name(arm, seed), arm, step, late=False)
+
+
+def probe_values(folder: Path, run: str, arm: str, step: int, *, late: bool) -> dict[str, float]:
+    """Check the identity, assignments and all losses before reducing a probe."""
     doc = json.loads((folder / f"{run}-{step}.json").read_text())
     assert doc["run"] == run and doc["step"] == step
     stats, losses = doc["stats"], doc["losses"]
@@ -42,7 +46,7 @@ def values(folder: Path, arm: str, seed: int, step: int) -> dict[str, float]:
     assert all_losses.shape == (162, 128) and np.isfinite(all_losses).all() and np.all(all_losses > 0)
     intact = np.asarray(losses["0:0"])
     isolated = np.stack([losses[f"{i}:{i + 3}"] for i in (0, 3, 6, 9)])
-    return {
+    result = {
         "intact": float(intact.mean()),
         "web": float(intact[:64].mean()),
         "code": float(intact[64:].mean()),
@@ -51,6 +55,10 @@ def values(folder: Path, arm: str, seed: int, step: int) -> dict[str, float]:
         "low12": float(100 * dead[:12].sum() / neurons[:12].sum()),
         "low": float(100 * dead.sum() / neurons.sum()),
     }
+    if late:
+        result["late6"] = float((losses["18:24"] - intact).mean())
+        result["late_single"] = float(np.mean([losses[f"{i}:{i + 1}"] - intact for i in range(12, 24)]))
+    return result
 
 
 def pairs(folder: Path, arm: str, ref: str, step: int, *, partial: bool) -> dict:
