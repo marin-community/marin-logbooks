@@ -64,3 +64,19 @@ uv run --no-project --python 3.12 python probes/cohorts.py > /tmp/mochi-174-coho
 The query fetches all pages for each month. It stops if the PR count or a fork discussion is incomplete. It aggregates public metadata in memory. Only monthly counts go to standard output. Standard error gives the five most frequent authors’ combined share of all merges. No identities are saved. A later query can change as PRs close, draft flags change or GitHub updates associations.
 
 The `same` and `fork` rows partition the sample. `outside` and `fork_only_author` are separate, overlapping subsets of `fork`. Do not add them to the total. `reply_21d` is empty on same-repository branches, which were outside the reply analysis.
+
+## Placement, packing and publication
+
+At the root of the research branch, run the following command. The script declares its two Python dependencies. It uses CPU memory and builds metadata without allocating weights or touching accelerators.
+
+```bash
+PYTHONPATH="$PWD:$PWD/lib/skyrlrecipe/src:$PWD/vendor/skyrl/skyrl-train" uv run --no-project --python 3.12 logbooks/174-prime-rl/probes/geometry.py
+```
+
+[geometry.py](geometry.py) exercises three independent functions from the archived Marin tree.
+
+* `plan_nvlink_roles` receives a single learner role. The comparison calls `plan_locality_groups` with the learner split into 64-GPU claims at the same total allocation. It checks packing feasibility only. Production would also need changes to role selectors and physical rank placement.
+* `build_schedule` receives synthetic inventories with 48 layers, 384 routed experts, 3,072-wide latent and intermediate dimensions, BF16 gate/up and down projections and a single serving pipeline stage. Each sender owns contiguous experts in a bank. Multiple banks describe identical **hypothetical** copies. The default election sees all copies. In the alternative only the copy numbered `layer % copies` advertises each expert. The script checks the destination list for every expert transfer. Counts include local groups created by the planner. The inventories omit dense tensors. The logical byte totals exclude verification, transport overhead and physical network effects.
+* `split_online` partitions 4, 5, 9 and 17 full 262,144-token packs with two synthetic documents per pack. These have fractional masks, masked model tokens and tool spans with no routes. A single miniature route channel keeps this a CPU check. Reconstruct the four channels by predictor location after expanding each slice. The packer knows about total lanes and context shards. It cannot validate model storage, replica placement, accelerator execution or policy versions. The 128- and 256-GPU inputs test indexing only.
+
+These comparisons are independent. A successful schedule or pack split cannot establish that a proposed layout can train.
