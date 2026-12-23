@@ -1994,3 +1994,9 @@ For `agent_budget` on d2048 direct growing, the 128/256/512 series predicts tool
 | 4K | .181283 | .180525 | .180096 | .181005 |
 
 D1024 at 262K and 254 updates reached .00555/.00692 G64. Inverse root (.00631/.00630) improved on holding only for the first. The 16× growing pilot also exceeded the 4K guard, by .001321 beyond the .0005 limit. Both pilots improved full loss. D768 frozen biases launched with [train29](https://github.com/marin-community/marin-logbooks/commit/f3deac1856a401d6a80afd7c15ea7bfe01624dcc).
+
+### 2026-12-23 18:03 UTC - Learn long-only corrections inside the attention blocks
+
+A separate follow-up freezes the d768 direct 16× growing weights at 128 updates. Train a vector per global layer multiplying the projected, gated attention output. Add the correction with a factor of clip(log₄(visible keys / 16384), 0, 1). This gives zero change at ≤16K keys by construction. Use the earlier 512 intact, overlap-screened Harrier rows (SHA-256 b90923354d7b793bf12d8612bf41c593a73b369c7d996c7da2c5fe062dfd9502), one row per Adam update, next-token loss only after 16K. The full archive adds roughly eight ordinary updates' worth of tokens. Compare against the unchanged 128-update base. Use the ordinary 256 checkpoint as a longer-training comparison with a different token count.
+
+Run `fit_global train --rate .003 --save 0 1 --smoke` for one H100 memory and parity check. Then test rates .003 and .01 with saves at 0, 32, 128, 512. Select by full BPB on book/code with 4K/16K preservation, positive G4 and G16 changes and ≤.0005 regression at 32K. Advance if full improves by ≥.0005, test on the 72 books and packages and transfer to d1024. Use QK 1.48 and 16384/.20/1 throughout. No per-document adaptation at inference.
