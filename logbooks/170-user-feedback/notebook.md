@@ -289,3 +289,30 @@ The [scorer](https://github.com/marin-community/marin-logbooks/blob/e940bffb7621
 * Release — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-history-dev-d1a38b569abcbcdebcd23bd30059d1a3190ace8c0d90c8a0e020e0ca42c66d89.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-history-dev-d1a38b569abcbcdebcd23bd30059d1a3190ace8c0d90c8a0e020e0ca42c66d89.zip))
 * Late — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-history-dev-0ef1d609918456ec7aae198e25d2dac49179a158db2c47a2179b441e6ab4bdbd.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-history-dev-0ef1d609918456ec7aae198e25d2dac49179a158db2c47a2179b441e6ab4bdbd.zip))
 * Retain — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/retain-history-dev-f3e5b8cef0264c937f18eb0ac2c874e0e639022bd582cae130929951fe0d2f4a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fretain-history-dev-f3e5b8cef0264c937f18eb0ac2c874e0e639022bd582cae130929951fe0d2f4a.zip))
+
+## 2026-12-23 Every failure after a quoted suggestion followed an earlier price change
+
+In 72 development bookings the owner changes the count relative to the first message and increases a price or fee relative to the current estimate. One version first quotes an obsolete suggestion. Both versions should give the same total. Every assistant finished all 72 quoted requests and got every count right.
+
+| Assistant | Three fresh calculations | Four revisions | Both changes | Both with quote | Wrong with earlier price change /36 | Wrong without it /36 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 71 | 70 | 72 | 72 | 0 | 0 |
+| Format | 71 | 41 | 67 | 46 | 26 | 0 |
+| Early | 70 | 44 | 68 | 53 | 19 | 0 |
+| Operands | 71 | 45 | 62 | 50 | 22 | 0 |
+| Late | 70 | 51 | 63 | 55 | 17 | 0 |
+| Retain | 71 | 57 | 67 | 61 | 11 | 0 |
+
+The first four scores are out of 72 each. Against the release, Format lost 29 four-revision cases with no gains (−40.3 percentage points, paired 95% interval −51.4 to −29.2). Early lost 26 and gained none (−36.1, −47.2 to −25.0). Operands lost 26 and gained one (−34.7, −45.8 to −23.6). The nine branches cost 169,388 response tokens for Format, 177,410 for Early and 176,134 for Operands, compared with 412,529 for the release.
+
+All **95 wrong totals** on the quoted request came from the same 36 bookings where the customer had previously changed the price. These are repeated observations of those bookings. The opening price with the requested final adjustment, correct multiplier and fee exactly matched 25/26 Format misses, 18/19 Early, 15/22 Operands, 12/17 Late and 3/11 Retain. Another 17 matched one unit or month with the correct price, and five matched both an old price and a single unit or month. Adding the quote to Format's combined edit fixed one problem and broke 22 (−29.2 points, −40.3 to −18.1).
+
+The affected bookings also contain an extra sentence and particular count changes. [The next experiment](https://github.com/marin-community/marin-logbooks/issues/172) varies the opening price on the same bookings and keeps the second request and correct final answer constant.
+
+### First answers
+
+[These runs](https://github.com/marin-community/marin-logbooks/tree/36b7d0c77009aeec94d2811d59a7553bf81cda59/experiments/post_training/capabilities172) used the same history scorer. Intervals resample whole bookings within family and exclude training-seed variation.
+
+- Format — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-history-dev-11a850c3c73b9e5a3b00ea804c311c9c92b105dfc2d46df196fc6cac987de8a0.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-history-dev-11a850c3c73b9e5a3b00ea804c311c9c92b105dfc2d46df196fc6cac987de8a0.zip))
+- Early — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-history-dev-7f69d34a6576c4cc77b5a39cd510832d53a0a7ec6715838a13c281c8b7ed26ea.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-history-dev-7f69d34a6576c4cc77b5a39cd510832d53a0a7ec6715838a13c281c8b7ed26ea.zip))
+- Operands — `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-history-dev-c9d2aebac8eb5739db4f7f1521e8669a548c3232814d010ed5e13d8bf002a18e.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-history-dev-c9d2aebac8eb5739db4f7f1521e8669a548c3232814d010ed5e13d8bf002a18e.zip))
