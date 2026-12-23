@@ -39,7 +39,7 @@ from rigging.secrets import SecretBehavior
 from marin.evaluation.hardware import AcceleratorChoice, Platform, serving_geometry
 from marin.evaluation.model_config import load_model_config
 from marin.evaluation.serving_config import inference_config_for_model
-from marin.inference.config import IrisConfig
+from marin.inference.config import BrokerConfig, InferenceProxyConfig, InferenceWorkerConfig, IrisConfig
 from marin.inference.iris import IrisServiceConfig, run_iris_service
 
 logger = logging.getLogger(__name__)
@@ -67,6 +67,26 @@ def _workspace_environment(secret_refs: tuple[str, ...]) -> EnvironmentConfig:
     )
 
 
+def _broker(
+    max_in_flight: int,
+    worker_timeout_seconds: float,
+    lease_timeout_seconds: float,
+    proxy_timeout_seconds: float,
+) -> BrokerConfig:
+    """Build the brokered endpoint's queue policy.
+
+    The stock ``BrokerConfig`` caps each replica at 16 in-flight requests and gives a request 180 s
+    before the worker abandons it, which both under-fills engines with spare KV and discards long
+    generations that the client then pays for again. Seed-task teachers need a longer lease than
+    the reply and a concurrency that matches the engine's KV budget.
+    """
+    return BrokerConfig(
+        worker=InferenceWorkerConfig(max_in_flight=max_in_flight, request_timeout_seconds=worker_timeout_seconds),
+        request_lease_timeout_seconds=lease_timeout_seconds,
+        proxy=InferenceProxyConfig(request_timeout_seconds=proxy_timeout_seconds),
+    )
+
+
 def _service_for(
     model_config_path: Path,
     *,
@@ -76,6 +96,7 @@ def _service_for(
     priority: str,
     preemptible: bool,
     secret_refs: tuple[str, ...],
+    broker: BrokerConfig | None = None,
 ) -> tuple[IrisServiceConfig, ResourceConfig]:
     """Lower one catalog entry into a persistent service plus its top-level submission resources."""
     model = load_model_config(model_config_path)
@@ -90,7 +111,7 @@ def _service_for(
         priority=priority_band,
         api_model=api_model,
         instances=instances,
-        broker=None,
+        broker=broker,
         request_timeout_seconds=model.evaluation_request_timeout,
         secret_refs=secret_refs,
     )
@@ -102,7 +123,7 @@ def _service_for(
         iris=iris,
         endpoint_name=endpoint_name,
         instances=instances,
-        broker=None,
+        broker=broker,
         timeout_hours=None,
         controller_proxy_timeout_seconds=model.evaluation_request_timeout,
     )
@@ -122,6 +143,7 @@ def _plan(service: IrisServiceConfig, submission: ResourceConfig, cluster: str) 
     engine = service.engine
     extra_args = getattr(engine, "extra_args", ())
     version = getattr(engine, "version", None)
+    broker = service.broker
     return json.dumps(
         {
             "cluster": cluster,
@@ -132,6 +154,14 @@ def _plan(service: IrisServiceConfig, submission: ResourceConfig, cluster: str) 
             "max_model_len": service.model.max_model_len,
             "object_store_load_mode": str(service.model.object_store_load_mode),
             "instances": service.instances,
+            "broker": None
+            if broker is None
+            else {
+                "max_in_flight": broker.worker.max_in_flight,
+                "worker_timeout_s": broker.worker.request_timeout_seconds,
+                "lease_timeout_s": broker.request_lease_timeout_seconds,
+                "proxy_timeout_s": broker.proxy.request_timeout_seconds,
+            },
             "geometry": geometry.label if geometry is not None else "worker-resolved",
             "tasks": submission.replicas,
             "gpus_per_task": service.iris.worker_resources.device.count,
@@ -157,6 +187,22 @@ def main() -> int:
     parser.add_argument("--preemptible", action="store_true", help="allow preemptible placement")
     parser.add_argument("--secret-ref", action="append", default=[], help="OpenBao secret ref for the worker")
     parser.add_argument("--description", default=None, help="Iris job description")
+    parser.add_argument(
+        "--max-in-flight",
+        type=int,
+        default=None,
+        help="broker concurrency per replica; the library default is 16",
+    )
+    parser.add_argument(
+        "--worker-request-timeout",
+        type=float,
+        default=None,
+        help="seconds a broker worker waits for one generation; the library default is 180",
+    )
+    parser.add_argument("--lease-timeout", type=float, default=None, help="broker request lease in seconds")
+    parser.add_argument(
+        "--proxy-request-timeout", type=float, default=None, help="broker proxy timeout in seconds"
+    )
     parser.add_argument("--dry-run", action="store_true", help="print the resolved plan and exit")
     args = parser.parse_args()
 
@@ -169,6 +215,20 @@ def main() -> int:
         parser.error("--instances must be positive")
 
     secret_refs = tuple(args.secret_ref)
+    if args.instances < 1:
+        parser.error("--instances must be positive")
+    tunables = (args.max_in_flight, args.worker_request_timeout, args.lease_timeout, args.proxy_request_timeout)
+    if any(value is not None for value in tunables) and args.instances == 1:
+        parser.error("broker tuning requires --instances above 1; a single instance serves without a broker")
+    broker = None
+    if args.instances > 1 and any(value is not None for value in tunables):
+        stock = BrokerConfig()
+        broker = _broker(
+            max_in_flight=args.max_in_flight or stock.worker.max_in_flight,
+            worker_timeout_seconds=args.worker_request_timeout or stock.worker.request_timeout_seconds,
+            lease_timeout_seconds=args.lease_timeout or stock.request_lease_timeout_seconds,
+            proxy_timeout_seconds=args.proxy_request_timeout or stock.proxy.request_timeout_seconds,
+        )
     service, submission = _service_for(
         args.model_config,
         cluster=args.target_cluster,
@@ -177,6 +237,7 @@ def main() -> int:
         priority=args.priority,
         preemptible=args.preemptible,
         secret_refs=secret_refs,
+        broker=broker,
     )
     print(_plan(service, submission, args.target_cluster))
     if args.dry_run:

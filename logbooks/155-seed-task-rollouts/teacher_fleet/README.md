@@ -144,3 +144,41 @@ uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 4 --memory 1
   python -c "$(cat $BENCH)" --concurrency 16 --max-tokens 512 --rounds 2 \
   --nodes /serve/teacher-ergo=2 /serve/teacher-ergo
 ```
+
+## Broker concurrency and timeouts
+
+A teacher with more than one replica serves through Marin's inference broker, whose stock policy caps
+each replica at 16 in-flight requests and abandons a request after 180 s. Finelog vLLM telemetry showed
+that policy, not the engine, limiting three teachers: `inkling-west` held 15.5/16 running with its KV
+cache at 5.5%, and `mistral-west` 15.4/16 at 7.5%, both with an empty queue. The 180 s abandon also
+discards long generations that the shard client then pays for again: it waits 7,200 s per turn and
+retries 8 times.
+
+`serve_teacher.py` therefore exposes `--max-in-flight`, `--worker-request-timeout`, `--lease-timeout`
+and `--proxy-request-timeout`, applied only to brokered endpoints (`--instances` above 1); the library
+requires `0 < worker < lease < proxy`. Fleet policy for seed-task teachers: worker 1,800 s, lease
+2,700 s, proxy 7,200 s, with in-flight set from measured KV headroom (inkling 64, mistral 64, glm 24,
+hy4 16 because it is KV-bound).
+
+```bash
+uv run python logbooks/155-seed-task-rollouts/teacher_fleet/serve_teacher.py \
+  --model-config experiments/evaluation/serve/models/thinkingmachines/Inkling-2-Small-H100.yaml \
+  --target-cluster cw-us-west-01a --endpoint-name /serve/teacher-inkling-west --instances 4 \
+  --max-in-flight 64 --worker-request-timeout 1800 --lease-timeout 2700 --proxy-request-timeout 7200 \
+  --priority batch --preemptible --secret-ref secret/tasks/users/me/hf
+```
+
+## Liveness guard
+
+`fleet_guard.py` keeps the fleet whole. One `iris job list` call per pass reports every root's state and
+each brokered root's live replica count; a root that looks wrong on three consecutive passes is
+resubmitted with the exact flags in its `FLEET` entry. Endpoint HTTP health stays with `watch_fleet.py`,
+which must run in-region.
+
+```bash
+MARIN_CHECKOUT=~/Documents/marin-worktrees/teacher-fleet uv run python \
+  logbooks/155-seed-task-rollouts/teacher_fleet/fleet_guard.py --dry-run
+```
+
+It runs every 15 minutes as the `teacher-fleet guard` automation. Edit `FLEET` when replicas move; a
+root missing from `FLEET` is never repaired.
