@@ -202,3 +202,37 @@ For the d1536 16K checkpoint run [the length-dependent scorer](https://github.co
 The last sweep point recovers about **86%** of the equal-weight book/code gain change from the 65K training recipe, and 98% on MRCR. The natural full loss at α = 0.20 averaged 0.56612, compared with 0.62503 at zero and 0.55641 after 65K training. The short loss stayed at 0.58807 for every temperature intervention. The endpoint is still improving across the grid. **Freeze 0.20** for transfer to held-out books, A11, and a 16K pilot at larger width, regardless of subsequent tuning. Compare against the same weights with α = 0. Treat previously unused titles and agent tasks as the test of generalization.
 
 Use [fresh panels](https://github.com/marin-community/marin-logbooks/commit/0a0ac189285dad73feca5e959c56572c451294c5) from `uv run python -m logbooks.169-mochiko-context.holdout --exclude panel16.jsonl.gz panel65.jsonl.gz panel262.jsonl.gz agent65.jsonl.gz --out holdout16.jsonl.gz` and repeat with `--length 65536` and a separate output path. The 262K exclusion panel was generated with `--length 262144 --count 24` (digest `d60cfd9c347e199404b357e88d8849894cbc3c7e08caf7a7758de45aa4334aad`). Evaluate both fresh lengths against the same calibration exclusions. PG19 validation has 50 titles, so the two fresh panels can overlap each other in books. Keep their conclusions separate. No unused code package is long enough for the 65K test.
+
+### 2026-12-23 06:34 UTC - Transfer to long actions and recover the original MRCR contrast
+
+The d1536 A11 forecasts for training to 16K / 65K / 262K were 0.10025 / 0.14660 / 0.13998. The measured gains were −0.00083 / 0.13217 / 0.13417. The 4K parent scored −0.17547. The 16K extrapolation failure recurs here. On 65K inputs d1536 after 65K training still trails Qwen 0.8B by 0.10028 [0.09007, 0.11196] BPB of gain, with 0.07876 lower short loss and 0.02152 higher full loss.
+
+The [frozen α = 0.20](https://github.com/marin-community/marin-logbooks/commit/375fb4b92a39eb1d4ccd9b0de061faae3e5919c0) on d1536's 16K weights gave 0.11523 gain at the 65K cap, a **0.11607 [0.10540, 0.12721]** improvement over the same weights without scaling. It recovers 87% of the 0.13300 gain increase from the full 65K recipe. Both settings have identical short BPB of 0.84340. Full BPB fell from 0.84423 to 0.72816, still above the 65K-trained value of 0.71010. For the trained 16K model evaluated at 16K itself, α = 0.10 above 4608 keys failed to transfer from d512/d768. The gain changes were −0.00055 at d1024 and −0.00011 at d1536. Scale beyond the training window first.
+
+Jobs `cg169-ea65-d1536-{4,16,65,262}-a` used [128da3c](https://github.com/marin-community/marin-logbooks/commit/128da3cdfa342f527e182532ddc2ab3027f60971). `cg169-la65-d1536-16f16384a200-a` used [d80ba2c](https://github.com/marin-community/marin-logbooks/commit/d80ba2c012e554eb105ee35795b50d959b9a1d3d) with `--log-scale 16384 0.2 1` on the same 64 agent targets. Use `analysis CANDIDATE --reference BASELINE --corpus agent65.jsonl.gz --conditions 4k` as before.
+
+[MRCR supplement](https://github.com/marin-community/marin-logbooks/commit/fe69ebd8ca80f3f8e3283ba5dab457b1ec11d515). Use `uv run python -m logbooks.169-mochiko-context.mrcr build --corpus panel65.jsonl.gz --out mrcr65.jsonl.gz`. The five-condition digests are `bdbfd7f8c38d7dc91a2d15207a93225543c2259db7baf634f67e4c03d1731682` at 16K, `530ffa48e5ebaf5d9563eb10df48ba0e3bd38c5ecd4bb93639b7b04330bda02e` at 65K and `2c9f33d52985843faa7e21074193ab43f4ba723f398844c9b79835fdc344115c` at 262K. Score all conditions using the same d80ba2c worker, then run `uv run python -m logbooks.169-mochiko-context.mrcr analyze --corpus mrcr65.jsonl.gz SCORES...`. Jobs are `cg169-o{16,65}-d1536-{stage}-a`, `cg169-o65-d1536-16l200-a` (scaled), and `cg169-o65-{q08,q2b}-a`. These tests use one H100 per checkpoint and 16,384 batch tokens, except native d1536 at 16K with 32,768.
+
+Following [#8701](https://github.com/marin-community/marin/issues/8701), divide the loss reduction from adding the matching turns back to the distracted conversation by the reduction from adding the same turns to the query alone. Retain all 2, 4 or 8 repeated requests with their answers so ordinals remain meaningful. Score only the answer body. The 95% intervals use 10,000 paired document resamples within needle and distance groups. Close point estimates do not establish equivalence. All 65K comparisons use the same 48 queries.
+
+| Model on 65K MRCR | Query PPL | Isolated PPL | Removed PPL | Full PPL | Recovery [95% interval] |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| d1536 4K | 4.720 | 1.101 | 5.718 | 5.277 | 0.055 [0.049, 0.062] |
+| d1536 16K | 4.587 | 1.053 | 4.586 | 1.966 | 0.576 [0.475, 0.678] |
+| d1536 16K with scaling | 4.587 | 1.053 | 4.502 | 1.111 | 0.951 [0.936, 0.963] |
+| d1536 65K | 4.601 | 1.051 | 4.469 | 1.099 | 0.950 [0.938, 0.962] |
+| d1536 262K | 4.623 | 1.053 | 4.476 | 1.092 | 0.954 [0.942, 0.965] |
+| Qwen 0.8B | 6.450 | 1.048 | 6.088 | 1.076 | 0.954 [0.946, 0.961] |
+| Qwen 2B | 4.957 | 1.040 | 4.767 | 1.061 | 0.962 [0.953, 0.970] |
+
+On the 66-query 16K panel, recovery rose from 0.236 [0.166, 0.314] to 0.976 [0.965, 0.984] after the first d1536 extension. This is evidence of successful use of the repeated turns under teacher forcing. It does not measure the ability to generate the correct turn unprompted.
+
+### 2026-12-23 06:34 UTC - Continue the dose test
+
+At 256 steps d768 achieved 0.02145 (1×) and 0.02239 (16×). The inverse-root errors were −0.00019 and −0.00016. The carry-forward errors were −0.00081 and −0.00067. Relative to 1×, 16× improved natural gain by 0.00093 [0.00037, 0.00152], short BPB by 0.00064 and full BPB by 0.00158.
+
+The 128-step natural contrast of 16× versus 1× declines across widths, from 0.00120 at d512 to 0.00107 at d768 to 0.00058 [0.00002, 0.00117] at d1024. For d1024 the observed 8 / 32 / 128 gains are 0.01477 / 0.01959 / 0.02211 (1×) and 0.01615 / 0.02065 / 0.02269 (16×). The **256 predictions are 0.02279 and 0.02339**, with MRCR predictions 0.47753 and 0.47805. Keep d1536 and d2048 pilot scores unseen for a separate dose-by-width forecast. The unmodified d1536 1× short training run has started.
+
+A second test at d512 starts from step 5083. Use `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64` at each weight. The runs `cg169-tr512-65-x{1,16}-a` save under `cg169-d512-65k-x1-128-de778bdb` and `cg169-d512-65k-x16-128-0f9db6a4` respectively. Each has four permanent checkpoints. Evaluate the 65K panel as `cg169-p65-d512-65x{1,16}-u{updates}-a` using the original 65K source filter.
+
+The [training intervention](https://github.com/marin-community/marin-logbooks/commit/6959018f849c207a1f74498c6dc6a5408fd4b092) adds `--attention growing` at weight 16 in both stages, with the same optimizer schedule, model checkpoint, token stream and budget. Jobs `cg169-tr512-{16,65}-x16-grow-a` retain the parent QK multiplier and increase global attention strength above the parent window. Evaluate these models with `--qk 1.3 --log-scale 4608 0.2 1` and `--qk 1.48 --log-scale 16384 0.2 1` respectively.
