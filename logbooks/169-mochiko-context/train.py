@@ -57,6 +57,9 @@ Pass --attention growing to use QK 1.30 at 16K, 1.48 at 65K or 1.66 at 262K and 
 document length. The plan prints the matching --qk and --log-scale options for measure.py.
 At 262K, standard uses the published 65,536-key floor, alpha 0.1 and power 2. Growing uses alpha 0.2 and power 1.
 Use --attention early at 65K to reach global QK 1.66 near 16K while matching growing at 65K.
+At 65K, --history-gradient aligned adds up to twice the gradient component along each
+head's full vs 4096-key XSA difference. Use rotated for a quarter-turn control with the
+same increment norm at fixed inputs. Omit the option for native gradients.
 """
 
 import dataclasses
@@ -112,7 +115,7 @@ from experiments.grug.moe_hero_ep.mochiko import (
     MOCHIKO_MIXTURE_SWITCH_FRACTION,
     Layout,
 )
-from experiments.grug.moe_hero_ep.model import GrugModelConfig, QueryGate
+from experiments.grug.moe_hero_ep.model import GrugModelConfig, HistoryDirection, HistoryGradient, QueryGate
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, RouterBiasMode, WatchMode
 
@@ -336,6 +339,7 @@ def pilot(
     mix: LongMix,
     attention: Attention = Attention.STANDARD,
     query_gate_scale: float = 0.0,
+    history_gradient: HistoryGradient | None = None,
     expand_global_kv: bool = False,
     router_bias: RouterBiasMode = RouterBiasMode.UPDATE,
     expert_capacity: float | None = None,
@@ -523,6 +527,12 @@ def pilot(
         suffix += "-qgate" + f"{gate.scale:g}".replace("-", "m").replace(".", "p")
         variant = (*variant, "query_gate", gate)
         click.echo(f"Score with --query-gate-scale {gate.scale:g}")
+    if history_gradient is not None:
+        if target_phase != LCE_65K:
+            raise ValueError("--history-gradient requires --phase 65k")
+        model = dataclasses.replace(model, history_gradient=history_gradient)
+        suffix += f"-hgrad{history_gradient.direction}"
+        variant = (*variant, "history_gradient", history_gradient)
     kv_parent = source
     expansion = None
     if expand_global_kv:
@@ -764,6 +774,11 @@ def pilot(
 )
 @click.option("--phase", type=click.Choice(tuple(PHASES)), default="16k", show_default=True)
 @click.option(
+    "--history-gradient",
+    type=click.Choice([direction.value for direction in HistoryDirection]),
+    help="Adjust global attention gradients at 65K using full vs recent outputs. Omit for native gradients.",
+)
+@click.option(
     "--query-gate-scale",
     type=float,
     default=0.0,
@@ -931,6 +946,7 @@ def main(
     phase: str,
     attention: str,
     query_gate_scale: float,
+    history_gradient: str | None,
     expand_global_kv: bool,
     router_bias: str,
     expert_capacity: float | None,
@@ -997,6 +1013,7 @@ def main(
         phase=phase,
         attention=Attention(attention),
         query_gate_scale=query_gate_scale,
+        history_gradient=HistoryGradient(HistoryDirection(history_gradient)) if history_gradient else None,
         expand_global_kv=expand_global_kv,
         router_bias=RouterBiasMode(router_bias),
         expert_capacity=expert_capacity,

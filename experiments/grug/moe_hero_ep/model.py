@@ -11,6 +11,7 @@ import dataclasses
 import math
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from typing import Any, Literal, NamedTuple, Protocol, runtime_checkable
 
 import equinox as eqx
@@ -300,6 +301,39 @@ class QueryGate:
         return q * (1.0 + strength[..., None, None] * delta).astype(q.dtype)
 
 
+class HistoryDirection(StrEnum):
+    ALIGNED = "aligned"
+    ROTATED = "rotated"
+
+
+@dataclass(frozen=True)
+class HistoryGradient:
+    """Amplify the gradient component along a head's full vs recent attention difference."""
+
+    direction: HistoryDirection
+    strength: float = 2.0
+    window: int = 4_096
+    floor: int = 4_608
+    damping: float = 0.01
+
+    def __post_init__(self) -> None:
+        if not 0 < self.window <= self.floor or not 0 < self.strength <= 2 or not 0 < self.damping <= 1:
+            raise ValueError("Expected 0 < window <= floor, 0 < strength <= 2 and 0 < damping <= 1")
+
+    def adjust(self, grad: jax.Array, full: jax.Array, recent: jax.Array, visible: jax.Array) -> jax.Array:
+        """Act on each query/head independently. The placebo rotates only the added vector."""
+        f, r, g = (x.astype(jnp.float32) for x in (full, recent, grad))
+        delta = f - r
+        energy = jnp.sum(delta**2 + self.damping * (f**2 + r**2), axis=-1, keepdims=True)
+        weight = self.strength * jnp.sum(delta * g, axis=-1, keepdims=True) / (energy + 1e-8)
+        if self.direction == HistoryDirection.ROTATED:
+            # A quarter turn preserves the magnitude of the intervention at fixed inputs.
+            left, right = jnp.split(delta, 2, axis=-1)
+            delta = jnp.concatenate((-right, left), axis=-1)
+        adjusted = (g + weight * delta).astype(grad.dtype)
+        return jnp.where((visible > self.floor)[..., None, None], adjusted, grad)
+
+
 class GrugMoeHfConfig(HfConfig):
     model_type = GRUG_MOE_MODEL_TYPE
 
@@ -397,6 +431,7 @@ class GrugModelConfig:
     3 GEMMs instead of the "xla_fast_bwd" kernel's 4, holding the [B, D] and [D, V] gradients
     from the forward to the backward. None keeps "xla_fast_bwd"."""
     query_gate: QueryGate | None = dataclasses.field(default=None, metadata={"fingerprint_omit_value": None})
+    history_gradient: HistoryGradient | None = dataclasses.field(default=None, metadata={"fingerprint_omit_value": None})
 
     def __post_init__(self) -> None:
         _ = self.inferred_head_dim
@@ -675,6 +710,59 @@ class ShortConv(eqx.Module):
         return short_conv(weight, x, segment_ids, batch_axes=_BATCH_AXES)
 
 
+def _exclusive_attention(cfg, residual_seq_axis, q, k, v, mask):
+    seq_axis = _seq_axis(get_abstract_mesh())
+    attn_out = attention(
+        q,
+        k,
+        v,
+        mask,
+        implementation=cfg.attention_implementation,
+        context_layout=cfg.attention_context_layout,
+        context_axis=seq_axis,
+    )
+    if seq_axis is not None:
+        attn_out = reshard_sequence_axis(attn_out, residual_seq_axis)
+    # Exclusive Self Attention (XSA): subtract the component of yᵢ parallel to vᵢ, per head.
+    # zᵢ = yᵢ - (yᵢᵀvᵢ / ‖vᵢ‖²) vᵢ.
+    aligned_v = align_kv_heads(v, num_q_heads=attn_out.shape[2])
+    # GPU XSA with GQA can give attn_out a backend-specific head sharding;
+    # match v to that dynamic sharding before the per-head projection math.
+    aligned_v = reshard(aligned_v, _partition_spec_of(attn_out) or P(_BATCH_AXES, None, None, "model"))
+    dot = jnp.sum(attn_out * aligned_v, axis=-1, keepdims=True)
+    v_norm_sq = jnp.sum(aligned_v * aligned_v, axis=-1, keepdims=True)
+    return attn_out - (dot / (v_norm_sq + 1e-6)) * aligned_v
+
+
+@partial(jax.custom_vjp, nondiff_argnums=(0, 1))
+def _with_history_gradient(cfg, residual_seq_axis, full, q, k, v, mask, is_global):
+    """Keep the native forward path. Only backward evaluates the recent attention."""
+    return full
+
+
+def _history_fwd(cfg, residual_seq_axis, full, q, k, v, mask, is_global):
+    return full, (full, q, k, v, mask, is_global)
+
+
+def _history_bwd(cfg, residual_seq_axis, saved, grad):
+    full, q, k, v, mask, is_global = saved
+    rule = cfg.history_gradient
+
+    def adjust():
+        lower, valid = mask.fa4_bounds
+        visible = _visible_full_causal_keys(lower, valid)
+        recent_lower = lower + jnp.maximum(visible - rule.window, 0)
+        # Reuse the full branch's scaled NoPE queries, keys and values. Only visibility changes.
+        recent = _exclusive_attention(cfg, residual_seq_axis, q, k, v, mask.with_fa4_bounds(recent_lower, valid))
+        return rule.adjust(grad, full, recent, visible)
+
+    # All gradients to Q/K/V pass through the original full attention.
+    return jax.lax.cond(is_global, adjust, lambda: grad), None, None, None, None, None
+
+
+_with_history_gradient.defvjp(_history_fwd, _history_bwd)
+
+
 class CausalSelfAttention(eqx.Module):
     w_q: Float[Array, "D NH"]
     w_k: Float[Array, "D MH"]
@@ -819,27 +907,10 @@ class CausalSelfAttention(eqx.Module):
             gate = self._output_gate(x)
             visible = _visible_full_causal_keys(*mask.fa4_bounds)
             q = self.cfg.query_gate.apply(q, gate, visible, is_global)
-        seq_axis = _seq_axis(get_abstract_mesh())
-        attn_out = attention(
-            q,
-            k,
-            v,
-            mask,
-            implementation=self.cfg.attention_implementation,
-            context_layout=self.cfg.attention_context_layout,
-            context_axis=seq_axis,
-        )
-        if seq_axis is not None:
-            attn_out = reshard_sequence_axis(attn_out, residual_seq_axis)
-        # Exclusive Self Attention (XSA): subtract the component of yᵢ parallel to vᵢ, per head.
-        # zᵢ = yᵢ - (yᵢᵀvᵢ / ‖vᵢ‖²) vᵢ.
-        aligned_v = align_kv_heads(v, num_q_heads=attn_out.shape[2])
-        # GPU XSA with GQA can give attn_out a backend-specific head sharding;
-        # match v to that dynamic sharding before the per-head projection math.
-        aligned_v = reshard(aligned_v, _partition_spec_of(attn_out) or P(_BATCH_AXES, None, None, "model"))
-        dot = jnp.sum(attn_out * aligned_v, axis=-1, keepdims=True)
-        v_norm_sq = jnp.sum(aligned_v * aligned_v, axis=-1, keepdims=True)
-        attn_out = attn_out - (dot / (v_norm_sq + 1e-6)) * aligned_v
+        attn_out = _exclusive_attention(self.cfg, residual_seq_axis, q, k, v, mask)
+        if self.cfg.history_gradient is not None and seq_len > self.cfg.history_gradient.floor:
+            assert isinstance(mask, AttentionMask) and mask.fa4_bounds is not None
+            attn_out = _with_history_gradient(self.cfg, residual_seq_axis, attn_out, q, k, v, mask, is_global)
         if gate is None:
             gate = self._output_gate(x)
         attn_out = gate * attn_out
