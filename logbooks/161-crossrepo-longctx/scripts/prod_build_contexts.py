@@ -269,6 +269,11 @@ def main() -> None:
         help="Use BPE-safe est_tokens bounds so real tokenized lengths stay strictly inside target bands",
     )
     parser.add_argument(
+        "--measure-with-marin-tokenizer",
+        action="store_true",
+        help="Measure exact token length with marin-community/marin-tokenizer and select strictly by (lo, hi]",
+    )
+    parser.add_argument(
         "--seed-cross-file-uses-from-prior",
         action="store_true",
         help="Seed cross_file_uses counter from prior build so hot files respect combined repetition cap",
@@ -318,6 +323,13 @@ def main() -> None:
     )
 
     provider = CompositeRepoProvider(hot_repos)
+
+    marin_tok = None
+    if args.measure_with_marin_tokenizer:
+        from levanter.tokenizers import load_tokenizer
+
+        marin_tok = load_tokenizer("marin-community/marin-tokenizer")
+        print(f"[task {task_idx}] Loaded marin-community/marin-tokenizer ({time.time() - t0:.1f}s)", flush=True)
 
     # 3. Compute per-(language, bucket) token quotas for this replica
     quotas: dict[tuple[str, str], int] = {}
@@ -464,9 +476,12 @@ def main() -> None:
                             if not unfilled:
                                 break
                             target_b, target_lo, target_hi = unfilled[(repos_scanned + f_idx) % len(unfilled)]
-                            build_max_tok = (
-                                BPE_SAFE_BOUNDS[target_b][1] - 512 if args.bpe_safe_bounds else target_hi - 1024
-                            )
+                            if marin_tok is not None:
+                                build_max_tok = int(target_hi * 1.25)
+                            elif args.bpe_safe_bounds:
+                                build_max_tok = BPE_SAFE_BOUNDS[target_b][1] - 512
+                            else:
+                                build_max_tok = target_hi - 1024
                             ctx: BuiltContext | None = build_dependency_context(
                                 root_repo_id=parsed.repo_id,
                                 root_file_path=root_fp,
@@ -484,13 +499,29 @@ def main() -> None:
                             if ctx.context_id in prior_context_ids:
                                 dedup_rejected_vs_prior += 1
                                 continue
-                            b = ctx.length_bucket
-                            if b not in buffers:
-                                continue
-                            if args.bpe_safe_bounds:
-                                safe_lo, safe_hi = BPE_SAFE_BOUNDS[b]
-                                if not (safe_lo <= ctx.total_tokens <= safe_hi):
+
+                            if marin_tok is not None:
+                                # Fast prefilter before running BPE tokenizer
+                                if ctx.total_tokens < int(target_lo * 0.65):
                                     continue
+                                doc_tokens = len(marin_tok.encode(ctx.text, add_special_tokens=False))
+                                b = ""
+                                for bname, blo, bhi in BUCKETS:
+                                    # 16-token margin inside (blo, bhi] absorbs any downstream BOS/EOS
+                                    if (blo + 16) < doc_tokens <= (bhi - 16):
+                                        b = bname
+                                        break
+                                if not b or b not in buffers:
+                                    continue
+                            else:
+                                doc_tokens = ctx.total_tokens
+                                b = ctx.length_bucket
+                                if b not in buffers:
+                                    continue
+                                if args.bpe_safe_bounds:
+                                    safe_lo, safe_hi = BPE_SAFE_BOUNDS[b]
+                                    if not (safe_lo <= doc_tokens <= safe_hi):
+                                        continue
                             if emitted_tokens[(lang, b)] >= quotas[(lang, b)]:
                                 continue
 
@@ -509,7 +540,7 @@ def main() -> None:
                                 if fm["is_cross_repo"]:
                                     cross_file_uses[fm["content_id"]] += 1
 
-                            emitted_tokens[(lang, b)] += ctx.total_tokens
+                            emitted_tokens[(lang, b)] += doc_tokens
                             emitted_counts[(lang, b)] += 1
                             sum_depth += ctx.dependency_depth
                             sum_repos += ctx.num_repos
@@ -523,7 +554,7 @@ def main() -> None:
                                     "source": args.source_name,
                                     "language": ctx.language,
                                     "length_bucket": b,
-                                    "est_tokens": ctx.total_tokens,
+                                    "est_tokens": doc_tokens,
                                     "root_repo_id": ctx.root_repo_id,
                                     "root_repo_path": ctx.root_repo_path,
                                     "root_commit_id": ctx.root_commit_id,
