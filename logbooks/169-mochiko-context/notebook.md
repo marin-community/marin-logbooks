@@ -27,9 +27,9 @@ The [seed-0 recipe](https://github.com/marin-community/marin/blob/89f85850977656
 
 The [67B MRCR study](https://github.com/marin-community/marin/issues/8701) found a change from −0.058 to +0.354 BPB at fixed QK scale on 299 examples. The baseline supplied the final query and worked examples. Keep that diagnostic, and use recent history as the main control to test how much additional information comes from far away. For natural text, code and agent traces, score the same bytes under every history length. Report retrieval separately because copying a distant answer can dominate the effect size.
 
-## Final decision
+## Current decision
 
-Pending measurement and a prospective test.
+See [the first long d2048 decision](#2026-12-23-1722-utc---decision-after-the-first-long-d2048-run) and the later dated checks. At matched training budgets most of the d2048 improvement comes from extra inference. The longer-budget tests separately measure how much more training helps.
 
 ### 2026-12-23 05:39 UTC - Freeze the measurement panel
 
@@ -1810,3 +1810,25 @@ Predict direct 65K d2048 at 128 from 8, 32, 64, on the original training attenti
 D1024 BM25 reduces full BPB at 512 by .000824 [.000488, .001209] relative to the two-view policy, .000667 [.000323, .001053] vs random blocks and .000490 [.000115, .000891] vs the preceding 4,096 tokens. Take the same settings to d2048 at 512. Keep the effect of this additional 8K pass separate from training.
 
 At 262K, d768 standard and growing G64 reach .007525 and .009662 at 64, .009881 and .010662 at 95. D512 fails the short guard for both at 33. D768 standard at 95 passes on the first 24 books with Δ4K +.000347, Δ64K +.000095, Δfull −.006808 [−.009071, −.004386] and ΔG64 +.006903 [.004715, .009294] relative to the 65K parent with stock 262K settings. Check this choice and effect on the 72 other books. On d2048 before training, standard instead of inherited increases G64 .003177 but worsens full .002175, 64K .005353 and 4K .003449. Use inherited as the reference for this parent. The near-saturated d768 32→95 increment will serve as a control for d1024 up to 64. For the d1024 endpoint use the change over the last two-thirds of the phase at d768 (32→95) applied at d1024 64. Also test the common fraction 32→95 applied at d1024 128, acknowledging the different origin fraction.
+
+### 2026-12-23 17:22 UTC - Decision after the first long d2048 run
+
+**Recommendation so far.** Use early measurements on the target model, then transfer how much the next interval helped a smaller run at matched doses. Report holding as the competing prediction, especially near a plateau. Blind prediction from parameter count failed. Eight correlated 128→512 book/code forecasts give a useful calibration check (MAE .000547 vs .001902 holding). They do not establish a model-independent scaling law. The d1536 128→1,024 and d2048 512→2,048 forecasts provide additional prospective checks. At 2,048 the *rolling* forecast from 1,024 lost to holding. The training arms are correlated and document intervals condition on the fitted checkpoints.
+
+The primary comparison on the disjoint 72-document sample uses the following ordered scores. Only the 46 packages were new to the policy test. The other 26 books had been used for earlier checks. Pool by byte within each source and give each source half the weight.
+
+| Use in policy_comparison | Score suffix after cond{h,p}65- | Checkpoint suffix | Step | QK and log scaling |
+| --- | --- | --- | ---: | --- |
+| First, reference | d2048-65x4-u512-tok | 3a5e25c1 | 223348 | standard |
+| Second, matched | d2048-65x16gr-u512-tok | 629d81bb | 223348 | 1.48, 5632/.113/1 |
+| Second, longer follow-up | d2048-65x16gr-u2048-tok | 6cf90148 | 224884 | 1.48, 5632/.113/1 |
+
+Reproduce with `policy_comparison --coefficient .125 --panel HOLDOUT FIRST_H SECOND_H --panel PACKAGE FIRST_P SECOND_P`. Add each corresponding eh65 or ep65 Qwen q2b token file last for the reference comparison. At matched budget the change in G4 is +.004408 [.003076, .005757], a **22.7%** increase. Full falls .004171. With just the training and attention changes, ΔG4 is .000689 [−.000536, .001948]. Most of the benefit comes from extra inference. Domain checks flag short-window costs on code at 16K and actions at 4K. Use the 2,048 comparison for training progress only.
+
+**MRCR interpretation.** Use `mrcr` on the replication panel alongside `mrcr_effect` to obtain PPL on oracle, 4K and full. The oracle retains multiple candidate answers. Copy likelihood with the correct nonce and examples given does not establish ordinal selection or generation accuracy. Several distractors recur across conversations. Conversation resampling does not capture shared content or training seed uncertainty. Window labels describe nominal Marin histories. Cross-tokenizer comparisons keep bytes fixed. D2048 has about 1.17B active decoder parameters excluding embeddings and 27.7B total. Qwen3.5-2B-Base is an approximate active-size reference. The approximately .49B active comparison with Qwen0.8B uses d1536.
+
+**Rereading.** At 512, the d2048 BM25 expert beats the native two-view rule by .000617 [.000316, .001009] BPB. It beats random by .000636 [.000285, .001077] and contiguous by .000421 [.000097, .000828]. Validate the fixed ⅛ weight on the disjoint books and code. For a separate conditional combination keep the third view native and correct only 4K and full. Choose the best of ⅛, ¼, ½ and ¾ third-view prior on d768 by full BPB, then lock for d1024 and d2048. Also report the fixed ⅛ prior. Charge one more 8K prefill for this treatment. Compare the same two controls and check the later checkpoint.
+
+**262K.** At d1024 the 4/8/16 prefixes predict 32-update G64 .00004 / .00137 held, .00213 / .00261 inverse root, .00467 / .00448 log, and .00059 / .00483 transferred from d768. For the longer extrapolation, the 32→95 d768 change applied to d1024 64 and 128 is a secondary sensitivity check. Neither choice exactly matches the starting fraction. D1536 uses the same update grid and settings, measuring the matched d1024 increment at each available horizon.
+
+The [launch manifest](launches.md) covers 1,090 attempts through the first 128-update d2048 direct scoring launch. The table includes unsuccessful attempts and distinguishes training from scoring and repeated evaluations.
