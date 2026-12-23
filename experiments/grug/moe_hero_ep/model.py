@@ -707,8 +707,7 @@ class CausalSelfAttention(eqx.Module):
             # under explicit mesh axes. The pass-through case keeps the projection's `model`-sharded
             # head axis, while the align case slices to one head -- which cannot stay sharded -- and
             # broadcasts back, giving an identical shape with a different sharding. Reshard both to
-            # the same spec. This is a no-op wherever the mesh leaves `model` at one, which is why
-            # the hero shape never hit it despite also setting local_kv_heads != global_kv_heads.
+            # the same spec.
             #
             # Replicate the head axis rather than pinning it to `model`: a shape can carry fewer
             # KV heads than the model axis is wide (d768 stores one), and the KV tensors are small
@@ -720,12 +719,14 @@ class CausalSelfAttention(eqx.Module):
             kv_spec = P(_BATCH_AXES, residual_seq_axis, None, None)
 
             def _logical_kv(projection: jax.Array, num_kv_heads: int) -> jax.Array:
-                # Replicate before slicing, not after: narrowing a `model`-sharded head axis to a
-                # count that does not divide the mesh axis is unsupported.
+                # Replicate before slicing because the new head count may be indivisible by
+                # the size of the `model` axis.
                 projection = reshard(projection, kv_spec)
                 if num_kv_heads == stored_kv_heads:
                     return projection
-                return align_kv_heads(projection[:, :, :num_kv_heads, :], num_q_heads=stored_kv_heads)
+                aligned = align_kv_heads(projection[:, :, :num_kv_heads, :], num_q_heads=stored_kv_heads)
+                # Broadcasting KV heads can drop the batch axis annotation for a single prompt.
+                return reshard(aligned, kv_spec)
 
             k, v = jax.lax.cond(
                 jnp.asarray(is_global, dtype=jnp.bool_),

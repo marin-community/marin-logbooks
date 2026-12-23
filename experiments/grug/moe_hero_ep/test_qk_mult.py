@@ -60,6 +60,16 @@ def _attention_output(cfg, x, is_global):
     )
 
 
+def test_fewer_global_kv_heads_match_batched_attention_for_one_prompt():
+    # Mochiko d1024 stores two KV heads and repeats the first on global layers.
+    cfg = dataclasses.replace(_tiny_config(), global_kv_heads=1, rope_fused=True)
+    x = jax.random.normal(jax.random.key(62), (2, 8, cfg.hidden_dim))
+    with set_mesh(_explicit_mesh(1, 1, 1, 1, 1)):
+        batched = _attention_output(cfg, x, is_global=True)
+        single = _attention_output(cfg, x[:1], is_global=True)
+    np.testing.assert_allclose(single, batched[:1], rtol=1e-5, atol=1e-5)
+
+
 def test_qk_mult_long_scale_scales_global_layers_and_leaves_local_layers_alone():
     mesh = _explicit_mesh(1, 1, 1, 1, 1)
     long_scale = 1.3
