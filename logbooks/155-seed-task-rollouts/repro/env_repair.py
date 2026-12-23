@@ -950,6 +950,37 @@ def push_layer_image(
     return remote
 
 
+def staged_meta(stage_fs: Any, tag: str) -> dict[str, Any] | None:
+    path = f"{STAGE}/images/{tag}.json"
+    if stage_fs.exists(path):
+        return json.loads(read_text(stage_fs, path))
+    return None
+
+
+def materialize_layout(stage_fs: Any, meta: dict[str, Any], layout: Path) -> None:
+    """Rebuild a staged complete image's OCI layout from the content-addressed store."""
+    if layout.exists():
+        shutil.rmtree(layout)
+    (layout / "blobs" / "sha256").mkdir(parents=True)
+    (layout / "oci-layout").write_text(json.dumps({"imageLayoutVersion": "1.0.0"}))
+    manifest = json.loads(download_blob(stage_fs, meta["manifest"]["digest"], layout).read_text())
+    for digest in [manifest["config"]["digest"]] + [layer["digest"] for layer in manifest["layers"]]:
+        download_blob(stage_fs, digest, layout)
+    index = {
+        "schemaVersion": 2,
+        "mediaType": OCI_INDEX_TYPE,
+        "manifests": [
+            {
+                "mediaType": OCI_MANIFEST_TYPE,
+                "digest": meta["manifest"]["digest"],
+                "size": meta["manifest"]["size"],
+                "annotations": {"org.opencontainers.image.ref.name": "base"},
+            }
+        ],
+    }
+    (layout / "index.json").write_text(json.dumps(index))
+
+
 def stage_blob(fs: Any, path: Path, digest: str) -> None:
     """Upload one content-addressed blob to the staging store once."""
     target = f"{STAGE}/blobs/sha256/{digest.split(':', 1)[1]}"
@@ -1008,13 +1039,16 @@ def prepare_rootfs_devices(rootfs: Path) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     for name, (major, minor) in devices.items():
         target = directory / name
-        if target.exists():
+        if target.is_char_device():
             continue
         try:
+            if target.exists():
+                target.unlink()
             os.mknod(target, stat.S_IFCHR | 0o666, os.makedev(major, minor))
         except OSError:
-            target.write_bytes(b"")
-            target.chmod(0o666)
+            with target.open("wb"):
+                pass
+            os.chmod(target, 0o666)
 
 
 def chroot_exec(rootfs: Path, command: str, environment: dict[str, str], timeout: int = 3600) -> None:
@@ -1666,6 +1700,10 @@ def stage_job(
     source: str,
 ) -> tuple[str, int]:
     """Stage one task's image layer in S3 without pushing it."""
+    if stage_fs is not None:
+        existing = staged_meta(fs, job.tag)
+        if existing is not None:
+            return existing["manifest"]["digest"], int(existing["layer"]["size"])
     work = Path(tempfile.mkdtemp(prefix="job-", dir=BUILD_ROOT))
     try:
         entries: list[tuple[str, Path, int]] = []
@@ -2687,6 +2725,14 @@ def build_variant_bases(
     images: dict[str, str] = {}
     for sha, instructions in sorted(variants.items()):
         tag = f"{prefix}-base-{sha[:10]}"
+        if stage_fs is not None:
+            existing = staged_meta(stage_fs, tag)
+            if existing is not None:
+                cache = BUILD_ROOT / "bases" / slug(f"{IMAGE_REPO}@{existing['manifest']['digest']}")
+                materialize_layout(stage_fs, existing, cache)
+                images[sha] = existing["manifest"]["digest"]
+                log.info("reusing staged base %s", tag)
+                continue
 
         def mutate(rootfs: Path, instructions: list[str] = instructions) -> None:
             run_dockerfile_prefix(rootfs, instructions, context, authfile)
@@ -2848,6 +2894,11 @@ def build_shared_image(
     stage_fs: Any | None = None,
 ) -> str:
     """One image that carries a whole source's shared asset set."""
+    if stage_fs is not None:
+        existing = staged_meta(stage_fs, tag)
+        if existing is not None:
+            log.info("reusing staged image %s", tag)
+            return existing["manifest"]["digest"]
     work = Path(tempfile.mkdtemp(prefix="shared-", dir=BUILD_ROOT))
     try:
         copies: list[tuple[str, Path, int]] = []
