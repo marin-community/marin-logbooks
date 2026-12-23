@@ -740,3 +740,17 @@ On the four completed trials, score the original OpenAI MRCR bodies with `mrcr_b
 The growing / early 4× effect on book/code gain at d1024 rose from .00067 at 128 to .00156 [.00041, .00280] at 256 (full −.00144 [−.00261, −.00033]). At 256, short/16K/32K estimates rose .00013/.00021/.00051. Check 16× growing / early at that point as well.
 
 To isolate endpoint from intermediate query scaling on standard 65K weights, compare `--qk 1.66 --log-scale 32768 .2025 1` with the existing .10 slope above 16,384. They reach nearly the same scale at the natural targets. The new ramp leaves attention unchanged through 32K. Use the exact same two trials as before, d768 at 256 and d1024 at 128. If poor at d1024, retain the main tests and avoid a new training run unless a different mechanism warrants it.
+
+### 2026-12-23 09:55 UTC - Measure raw MRCR forecasting and check long actions
+
+On 66 original 16K examples (117,608 answer bytes, 24,114 Marin tokens), the [raw perplexity forecast](https://github.com/marin-community/marin-logbooks/commit/751c157ead1223d9c969d501e6aaaede02468158) has the following 256-update errors, averaging the two mixtures and two widths.
+
+| Forecast | 4K PPL MAE | Full PPL MAE | Log PPL ratio MAE | BPB gain MAE |
+| --- | ---: | ---: | ---: | ---: |
+| Hold 128 | .00397 | .02071 | .01821 | .00539 |
+| Inverse root | .00335 | .01436 | .01395 | .00413 |
+| Log updates | .00606 | .05946 | .05455 | .01614 |
+
+The change in full PPL MAE vs hold was −.00635 [−.01152, .00213]. For gain it was −.00126 [−.00263, .00095]. The d2048 1× and 16× recent/full perplexities were 3.628/1.045 and 3.625/1.045. For 4× at update 2048 the direct inverse-root forecast is 3.625/1.017 (gain .375921), the 256 hold 3.629/1.043 (.368781), and the log extrapolation 3.604/.947 (.395389). The latter is physically impossible. Keep the error as a warning against unbounded extrapolation. The direct fit already overpredicted natural budget returns in some trials. The d2048 16× growing test will use `train8` with `--accelerator GB200 --attention growing`, saving at the same steps as 4×. Compare its 256 result against the earlier .02288 prediction.
+
+At d768 4× 128, the growing / early treatment improves *long action* gain .011145 [.008440, .013824], driven by full loss −.010869 [−.013299, −.008413]. On books and code with the 16K prefix swap control, the benefit of relevant history rose .00157 [.00058, .00259], while distractor cost fell .00169. Early / early raised action gain .01098 and benefit .00125 [.00055, .00203]. Check actions at d1024 256, including 16× growing / early. Qwen 2B reaches .23041 on the action set, so the d768 improvements cover only a fraction of the difference.
