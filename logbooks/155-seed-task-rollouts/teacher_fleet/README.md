@@ -129,3 +129,18 @@ Probe through Shellbox, never through the bare SDK. An earlier version of this p
 `DaytonaNotFoundError` for every Dockerfile build in every account, while the same Dockerfile through
 `DaytonaMachineFactory` builds and starts a sandbox in under a minute. The raw call omitted the sandbox
 fields the provider's builder expects, so it produced a false negative about account capability.
+
+## Fixed-load serving benchmark
+
+`bench_endpoint.py` sends a fixed number of concurrent completions with a fixed prompt and output budget to
+each endpoint and reports completion tokens per second, aggregate and per node. It measures the serving ceiling
+at a known concurrency; it is not the rollout mix, which the rollout-driver's calibration measures, and the two
+must be reported separately.
+
+```bash
+BENCH=logbooks/155-seed-task-rollouts/teacher_fleet/bench_endpoint.py
+uv run iris --cluster=marin job run --target-cluster cw-rno2a --cpu 4 --memory 16g --disk 5g \
+  --enable-extra-resources --secret-behavior isolate -- \
+  python -c "$(cat $BENCH)" --concurrency 16 --max-tokens 512 --rounds 2 \
+  --nodes /serve/teacher-ergo=2 /serve/teacher-ergo
+```
