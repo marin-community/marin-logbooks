@@ -4,11 +4,14 @@
 """Tests for the §3 band weights and parity accounting."""
 
 import itertools
+import json
 import math
 from collections import defaultdict
 
+import draccus
 import numpy as np
 import pytest
+from levanter.data.text.datasets import LmDataConfig
 from levanter.data.text.length_bucket import BucketLengthStats, DocumentLengthStats
 
 from experiments.lce_mix_natural import mix
@@ -110,6 +113,42 @@ def test_component_target_splits_across_cuts_by_supply():
     prose_row = next(row for row in rows_with_parity if row["cache"] == "A__2" and row["stage"] == "128k")
     assert prose_row["planned_tokens"] == pytest.approx(BAND_TARGETS_TOKENS["A"][2] * 0.2)
     assert prose_row["passes"] == pytest.approx(prose_row["planned_tokens"] / prose_row["supply_tokens"])
+
+
+def test_empty_multilingual_band_is_reported_without_a_sampling_weight():
+    row = _bands(100, 100, 100, 100, 100)
+    cut_list = [
+        _measured_cut(f"{component}_{stage}", component, stage)
+        for component in BAND_TARGETS_TOKENS
+        for stage in range(4)
+    ]
+    empty = _measured_cut("finepdfs_arb_Arab__128k", "A", 2)
+    cut_list.append(empty)
+    stats = _stats({cut.key: row for cut in cut_list} | {empty.key: _bands(0, 0, 0, 0, 0)})
+    report = next(row for row in parity_rows(stats, cut_list) if row["cache"] == empty.key)
+    assert report["weight"] == report["planned_tokens"] == report["passes"] == 0.0
+    assert empty.key not in collapsed_stage_weights(stats, cut_list)
+
+
+def test_multilingual_target_uses_unique_supply_before_prose_backfill():
+    row = _bands(100_000_000_000, 100_000_000_000, 100_000_000_000, 100_000_000_000, 100_000_000_000)
+    cut_list = [
+        _measured_cut(f"{component}_{stage}", component, stage)
+        for component in BAND_TARGETS_TOKENS
+        for stage in range(4)
+    ]
+    finepdfs = [_measured_cut(f"finepdfs_arb_Arab__{BAND_NAMES[stage]}", "A", stage) for stage in range(4)]
+    cut_list.extend(finepdfs)
+    stats = _stats(
+        {cut.key: row for cut in cut_list}
+        | {cut.key: _bands(0, 8_000_000_000, 3_000_000_000, 8_000_000_000, 8_000_000_000) for cut in finepdfs}
+    )
+    planned = {
+        record["stage"]: record["planned_tokens"]
+        for record in parity_rows(stats, cut_list)
+        if record["cache"].startswith("finepdfs_")
+    }
+    assert planned == pytest.approx({"32k": 5e9, "64k": 3e9, "128k": 7e9, "256k": 4.5e9})
 
 
 def test_replay_cut_is_weighted_in_every_stage():
@@ -306,6 +345,9 @@ def test_data_config_encodes_four_stages_and_one_collapsed_vector(tmp_path, monk
     assert len(four_stage["train_weights"]) == 4
     assert len(collapsed["train_weights"]) == 1
     assert sum(collapsed["train_weights"][0][1].values()) == pytest.approx(1.0)
+    loaded = draccus.decode(LmDataConfig, json.loads(json.dumps(collapsed)))
+    assert loaded.train_weights == [(0, collapsed_stage_weights(stats, cut_list))]
+    assert set(loaded.components) == set(config.components)
 
 
 def test_multilingual_languages_are_extra_cuts_of_every_a_band():

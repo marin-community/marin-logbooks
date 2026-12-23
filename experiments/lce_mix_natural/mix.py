@@ -13,8 +13,8 @@ disjoint document-length band of one cache, read with
 prose and code bands are ``(32k, 64k]``, ``(64k, 128k]``, ``(128k, 256k]`` and
 ``(256k, inf)``, so a band's share is set explicitly instead of by a skew factor and a
 document above 256k can never be consumed by the 32k stage. Within a component and stage,
-the target is divided across cuts in proportion to their measured supply, so every source is
-read the same number of times and parity is a property of the config.
+the target is divided across cuts in proportion to their measured supply. A reserves the
+approved multilingual target up to the measured multilingual supply in each stage.
 
 Nothing here launches training. ``python -m experiments.lce_mix_natural.mix plan`` prints the
 stage weights from a measured ``length_stats.json``, ``... stats`` measures exact per-band supply
@@ -455,6 +455,7 @@ def stage_weights(
     A cut with no measured tokens in a stage is not in that stage's vector: it can contribute
     nothing, and a band one language subset cannot fill must not become a zero-weight component.
     """
+    multilingual_prefixes = tuple(source.replace("/", "_") + "__" for source in MULTILINGUAL_SOURCES)
     stages: list[tuple[int, dict[str, float]]] = []
     for stage in STAGES:
         weights: dict[str, float] = {}
@@ -469,11 +470,23 @@ def stage_weights(
             ]
             if not group:
                 raise ValueError(f"Component {component} has no cut in stage {BAND_NAMES[stage]}")
-            available = sum(measured_tokens(stats, cut) for cut in group)
-            if available <= 0:
-                raise ValueError(f"Component {component} measured no {BAND_NAMES[stage]} tokens")
-            for cut in group:
-                weights[cut.key] = target * measured_tokens(stats, cut) / available / STAGE_TARGET_TOKENS[stage]
+            allocations = [(group, target)]
+            if component == "A":
+                multilingual = [cut for cut in group if cut.key.startswith(multilingual_prefixes)]
+                prose = [cut for cut in group if cut not in multilingual]
+                if multilingual and prose:
+                    ml_supply = sum(measured_tokens(stats, cut) for cut in multilingual)
+                    prose_supply = sum(measured_tokens(stats, cut) for cut in prose)
+                    ml_target = min(target, ml_supply, max(MULTILINGUAL_TARGET_TOKENS[stage], target - prose_supply))
+                    allocations = [(multilingual, ml_target), (prose, target - ml_target)]
+            for allocated, allocated_target in allocations:
+                if allocated_target <= 0:
+                    continue
+                available = sum(measured_tokens(stats, cut) for cut in allocated)
+                for cut in allocated:
+                    weights[cut.key] = (
+                        allocated_target * measured_tokens(stats, cut) / available / STAGE_TARGET_TOKENS[stage]
+                    )
         total = sum(weights.values())
         if abs(total - 1.0) > 1e-6:
             raise ValueError(f"Stage {BAND_NAMES[stage]} weights sum to {total}, not 1")
@@ -524,13 +537,9 @@ def parity_rows(stats: BucketLengthStats, cut_list: Sequence[Cut]) -> list[dict]
     rows: list[dict] = []
     for stage, weights in stage_weights(stats, cut_list):
         stage_cuts = [cut for cut in cut_list if stage in cut.stages]
-        available_by_component = Counter()
         for cut in stage_cuts:
-            available_by_component[cut.component] += measured_tokens(stats, cut)
-        for cut in stage_cuts:
-            target = BAND_TARGETS_TOKENS[cut.component][stage]
             supply = measured_tokens(stats, cut)
-            planned = target * supply / available_by_component[cut.component]
+            planned = weights.get(cut.key, 0.0) * STAGE_TARGET_TOKENS[stage]
             rows.append(
                 {
                     "stage": BAND_NAMES[stage],
@@ -540,8 +549,8 @@ def parity_rows(stats: BucketLengthStats, cut_list: Sequence[Cut]) -> list[dict]
                     "upper": cut.upper if cut.upper is not None else "inf",
                     "supply_tokens": supply,
                     "planned_tokens": planned,
-                    "passes": planned / supply if supply else float("inf"),
-                    "weight": weights[cut.key],
+                    "passes": planned / supply if supply else 0.0,
+                    "weight": weights.get(cut.key, 0.0),
                 }
             )
     return rows
@@ -575,8 +584,8 @@ def multilingual_share(rows: Sequence[dict], cut_list: Sequence[Cut]) -> str:
     """Planned multilingual tokens per stage against the §3 22.5B share, with the gap stated.
 
     The 18 ``finepdfs`` language subsets are band caches of their own (:func:`multilingual_cache_dir`),
-    added to A as extra cuts, so their planned share is whatever A's per-stage target re-split by
-    measured supply gives them. Longmino also carries non-English long documents, but no cache
+    added to A as extra cuts, so their planned share reaches the per-stage target where measured
+    supply permits. Longmino also carries non-English long documents, but no cache
     records a language field, so its share cannot be counted here; the target is reported met or
     short against these cuts alone.
     """
@@ -671,7 +680,7 @@ def _write(directory: str, name: str, text: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("cases", "plan", "preflight", "stats", "manifest", "collapse"))
+    parser.add_argument("mode", choices=("cases", "plan", "preflight", "stats", "manifest", "collapse", "validate"))
     parser.add_argument("--stats-path", default="")
     parser.add_argument("--output-prefix", default="")
     parser.add_argument("--rev", default="r4", choices=("r3", "r4"))
@@ -690,7 +699,7 @@ def main() -> None:
         missing = [
             {"cache": key, "cache_dir": cache_dir}
             for key, cache_dir in sorted(cases.items())
-            if not StoragePath(cache_dir).exists()
+            if not StoragePath(prefix_join(cache_dir, "shard_ledger.json")).exists()
         ]
         print(json.dumps({"cuts": len(cases), "missing": missing}, indent=2))
         if missing:
@@ -698,11 +707,38 @@ def main() -> None:
         return
 
     cut_list = mix_cuts(args.rev)
+    if args.mode == "validate":
+        config = draccus.decode(
+            LmDataConfig, json.loads(StoragePath(prefix_join(output_prefix, "data-262k.json")).read_text())
+        )
+        expected = collapsed_stage_weights(load_stats(stats_path), cut_list)
+        if config.tokenizer != marin_tokenizer or config.auto_build_caches or config.train_weights != [(0, expected)]:
+            raise ValueError("published fixed-length mixture config differs from measured r4 weights")
+        if set(config.components) != set(expected):
+            raise ValueError("published manifest omits a funded cut or includes an unfunded cut")
+        for cut in cut_list:
+            if cut.key not in expected:
+                continue
+            component = config.components[cut.key]
+            if not isinstance(component, LengthBandDatasetComponent) or component.child.cache_dir != cut.cache_dir:
+                raise ValueError(f"published manifest has an unexpected cache for {cut.key}")
+            if component.lower_threshold != cut.lower or component.upper_threshold != cut.upper:
+                raise ValueError(f"published manifest has an unexpected band for {cut.key}")
+        print(
+            json.dumps(
+                {
+                    "manifest": prefix_join(output_prefix, "data-262k.json"),
+                    "cuts": len(expected),
+                    "weight": sum(expected.values()),
+                }
+            )
+        )
+        return
     if args.mode == "collapse":
         collapsed = collapsed_stage_weights(load_stats(stats_path), cut_list)
         by_component: dict[str, float] = {}
         for cut in cut_list:
-            by_component[cut.component] = by_component.get(cut.component, 0.0) + collapsed[cut.key]
+            by_component[cut.component] = by_component.get(cut.component, 0.0) + collapsed.get(cut.key, 0.0)
         print(json.dumps({"collapsed": collapsed, "by_component": by_component}, indent=2))
         return
 

@@ -246,7 +246,9 @@ def build_language(language: str, modulus: int, *, max_workers: int) -> dict:
     shards = language_shards(language)
     selected = [(shard, position) for position, shard in enumerate(shards) if position % max(1, modulus) == 0]
     tasks = [(shard, position, len(selected), modulus, language) for shard, position in selected]
-    context = ZephyrContext(resources=WORKER, max_workers=min(max_workers, len(tasks)), name=f"ml-{language}")
+    context = ZephyrContext(
+        resources=WORKER, max_workers=min(max_workers, len(tasks)), name=f"ml-{language_code(language)}"
+    )
     outcomes = context.execute(Dataset.from_list(tasks).map(build_shard)).results
     summary = {"language": language, "modulus": modulus, "shards": len(selected), "bands": {}}
     for band, name in enumerate(BAND_NAMES):
