@@ -1820,10 +1820,9 @@ def copy_source_satisfied(source: str, staged: list[str]) -> bool:
     if source in {".", "./"}:
         return True
     cleaned = source.lstrip("./")
-    if cleaned.endswith("/"):
-        prefix = cleaned.rstrip("/")
-        return any(key == prefix or key.startswith(prefix + "/") for key in staged)
-    return any(key == cleaned for key in staged)
+    prefix = cleaned.rstrip("/")
+    # Docker treats a copied directory's contents as the copy, whether or not the source ends in `/`.
+    return any(key == prefix or key.startswith(prefix + "/") for key in staged)
 
 
 def strip_leading(keys: list[str], prefix: str) -> list[str]:
