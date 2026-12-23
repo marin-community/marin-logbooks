@@ -46,9 +46,11 @@ Lane root `.../rollouts-20261222/nonagentic/`:
 | --- | --- |
 | `configs/<teacher>.json` | the shard run config: served model, tokenizer, effort, 3600 s, concurrency 16 |
 | `queues/<slot>.json` | the slot's ordered shard list |
-| `corpora/`, `archives/` | the driver's immutable corpora and FineStore attempt archives |
+| `corpora/` | the driver's immutable corpora |
+| `archives/<shard_id>/evidence.parquet` | one packed object per shard: every finished attempt with its evidence |
 | `rollouts/<shard>.parquet` | one shard's rollout table, the resume point |
-| `state/<slot>/<shard>.json` | per-shard state the ledger aggregates |
+| `state/<slot>/<shard>.json` | per-shard state the ledger aggregates, read from the packed evidence |
+| `handoff.json` | the revision a slot should move to at its next shard boundary |
 
 ## Procedure
 
@@ -82,6 +84,11 @@ that exhausted those.
 
 The worker is a queue, not a single shard, so a requeue is the same submission with the same queue:
 shards already complete are skipped, shards left partial resume from their parquet.
+
+Moving the fleet to a newer revision is a marker, not a restart: write `handoff.json` with the target
+commit and every slot stops between shards, where the supervisor's next cycle resubmits it from the new
+code. The worker records the revision it was submitted from, so a slot never needs a mid-shard kill to
+pick up a code-only change.
 
 ## Reading the ledger
 
