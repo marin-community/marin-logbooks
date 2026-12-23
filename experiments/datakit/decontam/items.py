@@ -39,6 +39,7 @@ import json
 import logging
 import os
 import re
+import sys
 from collections import Counter
 from collections.abc import Iterator
 from itertools import pairwise
@@ -489,15 +490,27 @@ def _eval_report_path(output_path: str, name: str) -> str:
     return prefix_join(output_path, f"report/evals/{name}.json")
 
 
-def _eval_is_built(output_path: str, name: str) -> bool:
-    """Whether this eval's items and its counts are already on disk.
+def _eval_items_path(output_path: str, name: str) -> str:
+    return prefix_join(output_path, f"{ITEMS_SUBDIR}/{name}.parquet")
 
-    The item build reads every required eval from the Hub and takes about half an hour per part, so a
-    worker preemption used to restart the part from the beginning. An eval's items and counts are
-    written together and read back by :func:`build_items`, so they are the unit of resumption.
+
+def _recovered_report(output_path: str, name: str) -> dict[str, Any] | None:
+    """An eval's counts: from its report file, or recomputed from items another attempt already wrote.
+
+    The report file is written after the items, so a run killed between the two would otherwise make
+    the next attempt re-read the eval from the Hub.
     """
-    items = prefix_join(output_path, f"{ITEMS_SUBDIR}/{name}.parquet")
-    return StoragePath(items).exists() and StoragePath(_eval_report_path(output_path, name)).exists()
+    path = _eval_report_path(output_path, name)
+    if StoragePath(path).exists():
+        return json.loads(StoragePath(path).read_text())
+    items = _eval_items_path(output_path, name)
+    if not StoragePath(items).exists():
+        return None
+    rows = read_table(items).to_pylist()
+    entry = {"error": "", **summary(rows)}
+    StoragePath(path).parent.mkdirs()
+    StoragePath(path).write_text(json.dumps(entry, indent=1))
+    return entry
 
 
 def _make_part(lmh_manifest_path: str, coverage_manifest_path: str, output_path: str, parts: int):
@@ -518,12 +531,8 @@ def _make_part(lmh_manifest_path: str, coverage_manifest_path: str, output_path:
             part_names = {leaf for task in requested for leaf in leaves_of[task]}
             extras = part == 0
             owned = {name for name in expected if name in part_names or (extras and name not in lmh_leaves)}
-            needed = {name for name in owned if not _eval_is_built(output_path, name)}
-            report = {
-                name: json.loads(StoragePath(_eval_report_path(output_path, name)).read_text())
-                for name in owned
-                if StoragePath(_eval_report_path(output_path, name)).exists()
-            }
+            report = {name: entry for name in owned if (entry := _recovered_report(output_path, name)) is not None}
+            needed = {name for name in owned if not StoragePath(_eval_items_path(output_path, name)).exists()}
             if not needed:
                 StoragePath(_part_report_path(output_path, part)).write_text(json.dumps(report, indent=1))
                 yield {"part": part, "evals": len(report)}
@@ -613,10 +622,39 @@ def prepared_items_step() -> StepSpec:
     )
 
 
+def check_items(*, lmh_manifest_path: str, coverage_manifest_path: str, output_path: str) -> dict:
+    """How much of the item table is on disk, and which required evals are still missing."""
+    expected = expected_records(lmh_manifest_path, coverage_manifest_path)
+    present = {
+        os.path.splitext(os.path.basename(str(entry)))[0]
+        for entry in StoragePath(prefix_join(output_path, f"{ITEMS_SUBDIR}/*.parquet")).glob()
+    }
+    missing = sorted(set(expected) - present)
+    return {
+        "output_path": output_path,
+        "expected_evals": len(expected),
+        "present": len(set(expected) & present),
+        "missing": missing[:40],
+        "missing_count": len(missing),
+    }
+
+
 def main() -> None:
     configure_logging(logging.INFO)
     registered = prepared_items_step()
     binding = required_eval_binding()
+    if "--check" in sys.argv:
+        print(
+            json.dumps(
+                check_items(
+                    lmh_manifest_path=binding.lmh.manifest_path,
+                    coverage_manifest_path=binding.atlas.path,
+                    output_path=registered.output_path,
+                ),
+                indent=1,
+            )
+        )
+        return
     build = dataclasses.replace(
         registered,
         fn=lambda output_path: build_items(
