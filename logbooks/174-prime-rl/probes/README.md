@@ -80,3 +80,18 @@ PYTHONPATH="$PWD:$PWD/lib/skyrlrecipe/src:$PWD/vendor/skyrl/skyrl-train" uv run 
 * `split_online` partitions 4, 5, 9 and 17 full 262,144-token packs with two synthetic documents per pack. These have fractional masks, masked model tokens and tool spans with no routes. A single miniature route channel keeps this a CPU check. Reconstruct the four channels by predictor location after expanding each slice. The packer knows about total lanes and context shards. It cannot validate model storage, replica placement, accelerator execution or policy versions. The 128- and 256-GPU inputs test indexing only.
 
 These comparisons are independent. A successful schedule or pack split cannot establish that a proposed layout can train.
+
+## Does the order of packs within a lane matter?
+
+Use the same pinned Prime checkout as above. Extract just the planner and its type definitions to a fresh directory. This imports the unmodified partition function without starting Prime's transport package. Run from the archive root.
+
+```bash
+planner="$(mktemp -d)"
+git -C "$prime_dir" archive c55ee5ba49d6b2e069126a6e0f19b825c9730f5c \
+    src/prime_rl/trainer/rl/planner.py src/prime_rl/transports/batch/types.py | tar -xf - -C "$planner"
+PYTHONPATH="$planner/src" uv run --no-project --python 3.12 logbooks/174-prime-rl/probes/pass_order.py
+```
+
+[pass_order.py](pass_order.py) fixes 32 full packs. Each contains one, two, four or eight equal-length documents. The first fixture has eight packs of each kind. The second has 3, 5, 10 and 14 respectively. Shuffle each set with seeds 0–99. Count within-document causal query-key pairs. Compare the strided order from Marin's splitter with [Prime's balanced_partition](https://github.com/PrimeIntellect-ai/prime-rl/blob/c55ee5ba49d6b2e069126a6e0f19b825c9730f5c/src/prime_rl/trainer/rl/planner.py#L161-L167), then sort each of Prime's lanes by descending cost. Keep each pack intact.
+
+The two calculations model lanes waiting at the end of an update or after each pass. Divide both by total pairs per lane averaged across lanes. This is a counterexample search with synthetic lengths. It omits context sharding within a pack, non-attention work, router skew, padding kernels, network time and overlap. It exercises only Prime's partition routine. No trainer, transport, objective or actual timing is involved.
