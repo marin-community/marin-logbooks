@@ -2196,6 +2196,7 @@ def pull_registry_base(reference: str, authfile: Path) -> Path:
         if cached is not None:
             return cached
         directory = BUILD_ROOT / "pull-bases" / slug(reference)
+        directory.parent.mkdir(parents=True, exist_ok=True)
         if not (directory / "oci-layout").is_file():
             if directory.exists():
                 shutil.rmtree(directory)
