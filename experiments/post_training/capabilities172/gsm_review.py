@@ -12,18 +12,19 @@ from pathlib import Path
 import click
 import numpy as np
 
-CASES_SHA = "6323199a21efc638cc94e05078d8fe1d64ee6f4b7597eff5f18d6f39752a54d8"
-BATCH_DIGESTS = {
-    "A": "80f263698beb6f28e690842c3620af2c0a310a56c18f185dbe5ae4848b6d6d6d",
-    "B": "5b21cb81e6226b81875313ee3a73a6b625fefe3566ddedc82bfb554ff2669038",
-}
+RELEASE_DIGEST = "831e5ce40c498c78e5068e116e76f50eff8f99006dc9214365b9d24a3adf4a27"
 RESAMPLES = 20000
+
+
+def review_digest(root: Path) -> str:
+    """Bind the answer key and both blinded orders to the same manifest."""
+    files = ("cases.jsonl", "keys.json", "A/batch.md", "B/batch.md")
+    hashes = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in files}
+    return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
 
 
 def read_reviews(root: Path, reviewer: str) -> dict[str, dict]:
     batch = (root / reviewer / "batch.md").read_bytes()
-    if hashlib.sha256(batch).hexdigest() != BATCH_DIGESTS[reviewer]:
-        raise ValueError("Review input changed")
     keys = re.findall("^CASE ([a-z0-9]+)$", batch.decode(), re.M)
     rows = [json.loads(line) for line in (root / reviewer / "labels.jsonl").read_text().splitlines()]
     if len(set(keys)) != len(keys) or keys != [row["case_id"] for row in rows]:
@@ -97,12 +98,15 @@ def summarize(keys: dict[str, dict], first: dict[str, dict], second: dict[str, d
 
 @click.command()
 @click.argument("root", type=click.Path(path_type=Path, exists=True, file_okay=False))
-def main(root: Path) -> None:
+@click.option(
+    "--input-sha256", default=RELEASE_DIGEST, show_default=True, help="Digest of both batches, key and manifest."
+)
+def main(root: Path, input_sha256: str) -> None:
     """Read frozen cases, independent reviews and the separate key."""
     manifest = (root / "cases.jsonl").read_bytes()
-    if hashlib.sha256(manifest).hexdigest() != CASES_SHA:
+    if review_digest(root) != input_sha256:
         raise ValueError("Unexpected sample digest")
-    first, second = (read_reviews(root, w) for w in BATCH_DIGESTS)
+    first, second = (read_reviews(root, w) for w in ("A", "B"))
     keys = json.loads((root / "keys.json").read_text())
     if not (
         first.keys() == keys.keys() == second.keys() == {json.loads(line)["case_id"] for line in manifest.splitlines()}

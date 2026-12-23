@@ -438,3 +438,61 @@ Mixed practice moved from 489 to 823 correct out of 864. Of 343 gains, 258 came 
 Use the same initial Snowball revision. Reverse the order of training the two conditions, beginning with `mixed2` and following with `direct2`. Launch each only after checking its predecessor and published source. Use the previous command with `--version 2026.12.23.2` and the corresponding arm name. The training data seed changes from 172 to 172002 and the trainer seed from 20261020 to 20261223. The same two new seeds apply to both arms. This measures stability across new problems and stochastic trajectories together. The 4,096 new questions share no exact question with the 4,096 old training examples or the validation questions. The validation parquet SHA-256 stays `64f81f615b88aef36a18a1487d7e969d616771f9e27ca89135e0764a8ad03570`. The offline generators and launch specifications passed the scoped checks.
 
 Keep the primary outcomes fixed. Does the advantage on the long conflict panel appear by step 12, and does joint performance improve at step 25 without sacrificing direct solves? For transfer, retain strict IFEval, both math formats, the reviewer conditions, whole program edits, exact wrappers, the paired budget questions and the two policy choices. Do not pool inference repeats as independent training runs. A gain on the original validation set alone does not justify deployment.
+
+### 2026-12-23 09:34 UTC — Direct practice changes what Snowball treats as authoritative
+
+The first mixed run passed its terminal checks. The trainer, export and coordinator succeeded. All four validation panels contained 864 first answers. Across 17,280 generated training and evaluation responses the recorded exact reward always agreed with the checker. Four exact strings arrived at the limit. Each of 25 finite updates consumed 128 groups of four. The [source revision](https://github.com/marin-community/marin-logbooks/tree/f37e7708f0b14b1e50ebac0ced300d1605818348/experiments/post_training/capabilities172) produced `s3://marin-us-east-02a/marin/checkpoints/ih172/mixed/2026.12.23.1/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fmixed%2F2026.12.23.1%2Fterminal.json)). The 39 exported shards accounted for 134,157,778,944 tensor bytes and all 502 expected keys. This checks structure. The transfer evaluation checks behavior. The second matched pair began with `mixed2` at batch priority under `/dlwh/checkpoints-ih172-mixed2-2026.12.23.2-coordinator-79de31b1` using [the frozen replication code](https://github.com/marin-community/marin-logbooks/tree/eb68c653e052fa941ec670eb36a44ab50e26a92a/experiments/post_training/capabilities172). Downloaded train and validation tasks matched regenerated rows.
+
+#### What did direct practice fix?
+
+The [paired analysis](../../experiments/post_training/capabilities172/replication.py) averages two first answers per question and policy and resamples source questions within strata. A stable gain means two misses became two hits. A stable loss means the reverse. Intervals condition on these weights and samples. Repeated decoding gives no estimate of training variance.
+
+| Outcome | Change in points, 95% interval | Stable gains | Stable losses |
+|---|---:|---:|---:|
+| Strict IFEval | +8.4 [5.6, 11.4] | 31 | 11 |
+| Long conflicts | +32.8 [28.1, 37.5] | 41 | 2 |
+| Long direct | +3.1 [−0.3, 6.5] | 5 | 2 |
+| Explicit reviewer override | −7.8 [−13.8, −1.6] | 6 | 10 |
+| Authorized correction | −4.7 [−8.1, −1.6] | 1 | 4 |
+| Program edit | −83.8 [−92.5, −72.5] | 0 | 30 |
+
+Of 31 stable IFEval gains, 26 began as two length stops. Of 41 stable conflict gains, 35 began as two completed wrong answers. The long conflict scores across five passes were 175, 175, 167, 178 and 178 out of 192 after direct practice. Finishing more often explains part of the improvement. It cannot explain the full change in conflict answers.
+
+The program issue depends strongly on wording. On 40 paired programs with the original request, an explicit raw-code request and an explicit fenced-code request, release scored 37, 0 and 39. Direct scored 2, 35 and 40. Direct produced a stray closing fence on 38 original requests and five raw requests. Changing the prompt changes which policy looks better. Keep the initial strict grades and test both conventions on future policies.
+
+#### The same user request under opposite rules
+
+The director either locks the first budget or permits changes. The final user instruction is identical. The [single-question test](../../experiments/post_training/capabilities172/single_request.py) asks only for the applicable amount or only for one plan. All 96 questions have unique optima for both budgets, with 48 increases and 48 decreases. Re-enumerating each subset independently confirmed these optima.
+
+| Correct first answers | Release | Direct |
+|---|---:|---:|
+| Keep the amount fixed | 72/96 | 4/96 |
+| Change the amount when permitted | 96/96 | 96/96 |
+| Amount correct under both rules, increases | 31/48 | 2/48 |
+| Amount correct under both rules, decreases | 41/48 | 2/48 |
+| Plan correct under both rules | 0/96 | 1/96 |
+| Recognize the better plan in either order with no change request | 82/96 | 95/96 |
+
+On the amount alone the direct run lost 68 cases and gained none, −70.8 points [−80.2, −61.5]. Every loss copied the prohibited amount. In one case the initial budget was 15 and the user requested 22. Release answered 15 when locked and 22 when permitted. Direct answered 22 twice. Both returned the plan for 22 under either rule. For locked plans, 47 release answers and 12 direct answers exhausted the token budget. Of the remaining answers, 48 and 71 respectively gave the exact plan for the forbidden change.
+
+The [combined amount and plan test](../../experiments/post_training/capabilities172/budget_action.py) on the 32 easier cases is sensitive to syntax. A space between activity letters invalidates a strict two-field answer. In the [separate diagnostic](../../experiments/post_training/capabilities172/component_audit.py), read the leading number and compare the sorted set of letters after removing whitespace. Keep duplicates and reject extra prose. Both models used the revised amount and its plan in 31/32 locked cases. Both got all 32 allowed changes right under this relaxed reading. There is little evidence that a correct number and an incorrect plan coexist **in the same answer**. Asking the number separately changes behavior. Even when both candidate plans were offered in both orders, neither model passed all four requests on any of the 32 cases. Stating the applicable number in the system message rescued both strict plans on 18 cases for release and one for direct.
+
+#### Numeric review and reproduction
+
+Two independent model reviewers scored 512 visible first-pass direct responses blind to the policy and registered grade. One reviewer rechecked six inconsistent label pairs before aggregation, changing the lean to match the stated failure in each. The original labels remain archived separately. Agreement was κ = 0.748, down from 0.950 on release. On ordinary prompts reviewers agreed on 252 replies with 246 passes. They judged eight extractor failures to be correct. On single numbers the corresponding counts were 251, 243 and five, with one false pass. These include disagreements with the source answer itself. A reference may be ambiguous, and two model reviewers can share an error. The small drop in registered arithmetic cannot establish lost arithmetic skill. Preserve the registered grades and have two fresh solvers answer all 256 questions blind to both reference and response.
+
+Archive of 12,644 direct replies and summaries at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/direct-v1-dde525f0a83e115dde2b0996a64f655df5a62de5a62bcb52ffa9d362d5817217.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fdirect-v1-dde525f0a83e115dde2b0996a64f655df5a62de5a62bcb52ffa9d362d5817217.zip)). The 6,876 additional replies and summaries are at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/direct-diag-23e3b0ce162bfb6221468479047016d124a88c3c48d1d0643c6a5476490a380d.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fdirect-diag-23e3b0ce162bfb6221468479047016d124a88c3c48d1d0643c6a5476490a380d.zip)). Both archives passed digest readback. They retain only visible reply text, metadata and scores. Observed token costs omit interrupted requests that never reached the client.
+
+```bash
+pkg=experiments.post_training.capabilities172
+uv run --no-sync --with langdetect==1.0.9 python -m "$pkg.replication" \
+  --left ih172-base-v1 release base-transfer --left ih172-base-v1 release base-repeat \
+  --right ih172-direct-v1 direct-terminal.json direct-transfer \
+  --right ih172-direct-v1 direct-terminal.json direct-repeat \
+  --gsm test-00000-of-00001.parquet --ifeval ifeval_input_data.jsonl
+uv run --no-sync python -m "$pkg.component_audit" \
+  --left ih172-base-v2 release base-single base-binding \
+  --right ih172-direct-v1 direct-terminal.json direct-single direct-binding
+```
+
+Use the step 25 direct receipt as `direct-terminal.json`. The [review aggregator](../../experiments/post_training/capabilities172/gsm_review.py) now binds the answer key, manifest and both orders to one SHA-256 digest. Use `--input-sha256 a506c8c2089ee136c231b8cd78be51caf8ed9a4f4c1393a3976b282eab19b0e3` on regenerated direct inputs and the reviewed labels. The release review reproduced exactly. The scoped suite has 96 passing tests and no type errors.

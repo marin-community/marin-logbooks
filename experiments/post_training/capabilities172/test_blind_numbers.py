@@ -3,7 +3,7 @@
 
 import pytest
 
-from experiments.post_training.capabilities172 import blind_numbers, gsm_transfer, transfer_eval
+from experiments.post_training.capabilities172 import blind_numbers, gsm_review, gsm_transfer, transfer_eval
 
 CASE = gsm_transfer.GsmCase("tiny", 0, "How many after adding 1 to 41?", "42")
 
@@ -47,3 +47,14 @@ def test_raters_receive_only_public_evidence_and_the_same_coded_items():
         assert "private-transport" not in text and "registered" not in text and "tiny/" not in text
         for identity in key:
             assert text.count(f"<BEGIN RESPONSE {identity}>42<END RESPONSE {identity}>") == 1
+
+
+def test_blinded_grading_rejects_a_swapped_answer_key(tmp_path):
+    for path in ("cases.jsonl", "keys.json", "A/batch.md", "B/batch.md"):
+        target = tmp_path / path
+        target.parent.mkdir(exist_ok=True)
+        target.write_text(path)
+    before = gsm_review.review_digest(tmp_path)
+    (tmp_path / "keys.json").write_text('{"case":{"registered":false}}')
+    with pytest.raises(ValueError, match="Unexpected sample digest"):
+        gsm_review.main.main(args=[str(tmp_path), "--input-sha256", before], standalone_mode=False)

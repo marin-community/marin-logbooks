@@ -96,6 +96,15 @@ def batch(manifest: list[dict], name: str) -> str:
     return "\n".join(sections)
 
 
+def question_order(cases: list[gsm_transfer.GsmCase], reviewer: str) -> list[dict[str, str]]:
+    """Withhold the supplied target and all model outputs from each solver."""
+    rows = [{"id": digest("question-172/" + c.case_id)[:16], "question": c.question} for c in cases]
+    if len({r["id"] for r in rows}) != len(rows):
+        raise ValueError("Duplicate problem")
+    random.Random(f"question-172/{reviewer}").shuffle(rows)
+    return rows
+
+
 def write_once(path: Path, content: str) -> None:
     if path.exists():
         if path.read_text() != content:
