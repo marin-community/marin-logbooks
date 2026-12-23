@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch H100 dropless parity / replication runs on cw-rno2a from this worktree.
+# Pass the allocated H100 cluster after --submit. Historical runs default to Reno.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 name=$1
@@ -9,6 +9,11 @@ steps=$4
 port=$5
 gpus=${6:-4}
 submit=${7:-}
+cluster=${8:-cw-rno2a}
+case "$cluster" in
+  cw-us-west-01a|cw-us-east-02a|cw-rno2a) ;;
+  *) echo "Unsupported H100 cluster: $cluster" >&2; exit 2 ;;
+esac
 
 if [[ "$name" != mdh-* ]]; then
   echo "Refusing non-mdh job name: $name" >&2
@@ -53,7 +58,7 @@ if [[ "$submit" != --submit ]]; then
 fi
 
 uv run --no-sync iris --cluster=marin job run --no-wait --enable-extra-resources \
-  --target-cluster cw-rno2a --priority batch --cpu 2 --memory 8GB --disk 32GB \
+  --target-cluster "$cluster" --priority batch --cpu 2 --memory 8GB --disk 32GB \
   --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/165 \
   --tracking-category pre-training \
   --job-name "$name-coord" \

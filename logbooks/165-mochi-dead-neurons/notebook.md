@@ -1163,3 +1163,14 @@ run_warmup_seed() {
 # Save each summary locally as <run>-<step>.json in the results directory.
 uv run "$book/interventions.py" results --control resbase
 ```
+
+### 2026-12-23 UTC · H100 input access
+
+Both CPU batch checks, `mdcheck-west-01a-1222` and `mdcheck-east-02a-1222`, used the study's existing CoreWeave east-02a roots. They built the 199-component H100 ring recipe for seed 3 at [the training revision](https://github.com/marin-community/marin-logbooks/tree/e004669c42bbfb4c15a45f415efc45378983cc49/logbooks/165-mochi-dead-neurons), loaded the 128 × 1,024 Paloma token IDs using `_proxy_documents` and fetched training examples 0–7 using `build_train_dataset` with the trainer's data key. Combined config and input time after imports was 9.3 seconds on west-01a and 5.2 on east-02a. Both returned identical SHA-256 digests of row-major little-endian int32 IDs.
+
+| Input | Digest |
+| --- | --- |
+| Paloma | `8d1f378ae8f771ed7159cc9103df63287b4dfc74cb1a688192ab3bbcbfc6eaa9` |
+| First 8 × 4,096 train tokens | `09e226c0f5afa8bce660f76a27e586709907fe0ab55143f664077d4d6f8c7ab0` |
+
+Use the existing input roots. No data was copied. These checks cover the sampled inputs only. GPU kernels and sustained throughput remain untested on these two clusters for this recipe. On future H100 launches pass the assigned cluster as the eighth argument to `fast_h100.sh` after `--submit`. It accepts `cw-us-west-01a`, `cw-us-east-02a` and `cw-rno2a`. Omitting it reproduces the Reno placement of the historical commands.
