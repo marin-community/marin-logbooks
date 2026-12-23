@@ -485,3 +485,9 @@ The d768 65K short regression has a paired interval [.00002, .00205]. Check it a
 Test a normalized suffix cache on the 16K natural development panel. Run `suffix_cache --corpus panel16.jsonl.gz --scores JOB.jsonl` for `cg169-t16-d{512,1024}-16x16-u256-a`. Select order and interpolation weight to maximize mean gain change across the two widths with no 4K regression. Freeze before checking d2048 and Qwen. This is an inference-only diagnostic. Keep all comparisons of native models separate.
 
 The [launch table](launches.md) records the first 341 scripted attempts with source commits, checkpoint paths, input hashes and flags. The d1536 1× and 16× trials use train7 with `--accelerator GB200 --mesh 4 1` after the H100 stalls. All evaluations still use H100s.
+
+### 2026-12-23 08:16 UTC - Choose an inference diagnostic on smaller models
+
+The [suffix cache](https://github.com/marin-community/marin-logbooks/commit/fc31ea39376121798f368353b5352388fb79812a) selected one-token histories and weight 1/256, improving natural gain by .001021 at d512 but worsening d1024 by .000094. Neither short loss changed. Check `--orders 1 --weights .00390625` with `cg169-t16-d2048-16x1-u256-a` and `cg169-t16-q2b-a`, keeping the guard at 4608 tokens. Stop if the effect fails to transfer.
+
+On the d768 65K continuation at 256 updates, 4× standard and 16× growing gains were .02701 and .03084. The advantage .00383 [.00207, .00575] still includes a short-context loss regression of .00097 [.00011, .00185]. Continue to the locked 384-update endpoint.
