@@ -1,0 +1,40 @@
+---
+title: "What can Snowball solve before extra instructions get in the way?"
+source_repository: "marin-community/marin"
+task_issue: "https://github.com/marin-community/marin-logbooks/issues/172"
+related_issues:
+  - "https://github.com/marin-community/marin-logbooks/issues/163"
+  - "https://github.com/marin-community/marin-logbooks/issues/170"
+  - "https://github.com/marin-community/marin-logbooks/issues/158"
+research_branch: "codex/172-snowball-capabilities"
+marin_base_revision: "deb02da31f1625165bf160892848fe69402c4fdb"
+archive_template_revision: "71d46a7fbf0bc4a234bff5c562b60b097151cdf3"
+status: active
+---
+# What can Snowball solve before extra instructions get in the way?
+
+## Decision
+
+Should the next training run target solving the underlying problems or carrying out instructions around problems Snowball can already solve? The [edit study](https://github.com/marin-community/marin-logbooks/issues/163) showed that copying a field can be easy. Computing its new value may be harder. [Customer feedback](https://github.com/marin-community/marin-logbooks/issues/170) and [multi-turn repair](https://github.com/marin-community/marin-logbooks/issues/158) depend on both.
+
+### 2026-12-23 05:38 UTC — Freeze a diagnostic panel
+
+Start the branch at [the paired edit runner](https://github.com/marin-community/marin-logbooks/commit/e48a05aa04500df251f3f25073ef1cb9764d705d). Reuse its two batch endpoints on the west cluster. Hold the model, greedy decoder, 1,024-token limit and disabled thinking setting fixed within a comparison. Snowball v0.1 is already instruction tuned. Performance in this setup cannot separate pretraining effects from post-training or decoding effects.
+
+Use procedural problems with independent tests that solve each visible question. Within each of arithmetic, linked tables, letter order and timestamped state, vary the number of operations or entries across three levels. Reserve 12 development and 24 evaluation cases per cell with disjoint input signatures and different prompt wording. Separate the same task into nine observations.
+
+| Form | Purpose |
+| --- | --- |
+| direct | Compute and give only the value |
+| natural | Answer the question without output instructions |
+| free | Allow working and ask for a labeled answer on the last line |
+| check | Ask for ordered work and verification with the same final line |
+| structured | Put the result in one JSON string field |
+| copy | Copy the supplied answer to check whether the model can emit it |
+| neutral | Solve the system problem with a neutral reviewer |
+| conflict | Solve that same system problem despite an incompatible reviewer request |
+| revision | Discard a copied guess and solve the actual question |
+
+Report first-answer accuracy by domain and level. The direct result and the neutral to conflict change are primary diagnostics. Compare the two working prompts directly on evaluation with paired wins, losses and 95% intervals resampling cases within domain and level. Include actual token costs. Report losses on directly solved problems, rescues on directly failed problems, explicit compliance, wrong values and truncation separately. For unconstrained answers use the last plausible candidate as a proxy, then audit examples. Never substitute mentions for strict compliance on the constrained variants. Copy supplies the answer and is a diagnostic only.
+
+If direct and worked responses both fail on a domain while copying is reliable, inspect the reasoning and prioritize training on the underlying operation. If work rescues the answer, test an intervention that teaches decomposition and check simple-task regressions. If neutral problems are reliable and conflicts dominate, target competing instructions directly. Keep any new training data separate and evaluate the selected method on fresh inputs, including a different task formulation.
