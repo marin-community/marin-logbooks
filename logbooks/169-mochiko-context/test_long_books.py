@@ -86,6 +86,11 @@ def test_replication_excludes_later_shard_siblings_and_preserves_the_full_grid(t
     windows = {"4k": 4096, "16k": 16_384, "32k": 32_768, "64k": 65_536, "128k": 131_072, "full": 262_144}
     for ex, text in zip(examples, (plain, accented), strict=True):
         assert ex.prompts.keys() == windows.keys()
+        short = long_books.at_65k(ex)
+        assert short.target == ex.target and short.uid == ex.uid
+        assert list(short.prompts) == ["4k", "16k", "32k", "full"]
+        assert short.prompts["full"] == ex.prompts["64k"]
+        assert all(short.prompts[c] == ex.prompts[c] for c in ("4k", "16k", "32k"))
         shorter = ""
         for name, cap in windows.items():
             prompt = ex.prompts[name]

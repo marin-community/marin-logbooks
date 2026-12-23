@@ -12,6 +12,7 @@ Multi-shard replications require the original 24-title panel in --exclude.
 import argparse
 import re
 from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 
@@ -134,9 +135,16 @@ def panel(
     raise ValueError(f"Requested {count} distinct long titles, found {len(result)}")
 
 
+def at_65k(example: Example) -> Example:
+    """Re-use the exact lower histories and held-out bytes from a 262K grid."""
+    prompts = {cap: example.prompts[cap] for cap in ("4k", "16k", "32k")}
+    return replace(example, prompts={**prompts, "full": example.prompts["64k"]})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--also-65k", type=Path, help="Save the same targets with the 64k history as full.")
     parser.add_argument("--exclude", nargs="+", type=Path, required=True, help="All previous natural evaluation panels")
     parser.add_argument("--count", type=int, default=24)
     parser.add_argument("--shards", type=int, default=1, choices=range(1, len(TRAIN_SHARDS) + 1))
@@ -149,6 +157,8 @@ def main():
         help="Include 16k, 32k and 128k alongside 4k, 64k and full.",
     )
     args = parser.parse_args()
+    if args.also_65k and (args.caps != HISTORY_GRID or args.also_65k.resolve() == args.out.resolve()):
+        parser.error("--also-65k requires --history-grid and a separate output file")
     if args.count < 1:
         parser.error("Use a positive count")
     seen = Seen()
@@ -169,6 +179,8 @@ def main():
         previous, train, marin, qwen, seen=seen, count=args.count, train_titles=training_titles(shards), caps=args.caps
     )
     print("dataset_hash", write_panel(args.out, examples))
+    if args.also_65k:
+        print("dataset_hash_65k", write_panel(args.also_65k, [at_65k(example) for example in examples]))
 
 
 if __name__ == "__main__":
