@@ -33,7 +33,7 @@ from .conditional_report import ARMS, TEMPERATURE
 from .continuous_cache import _scores_and_states
 from .measure import Trial, grouped_trials, load_scorer, pack, parse_args, read_examples
 from .native import BATCH_AXES, TOKENIZER_REVISION, NativeScorer
-from .newton_report import FEATURES, HOLDOUT, RIDGES
+from .newton_scores import FEATURES, HOLDOUT, RIDGES
 from .residual_bias import _probabilities
 from .residual_report import CAPS
 

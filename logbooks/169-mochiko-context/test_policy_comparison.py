@@ -7,10 +7,12 @@ import pytest
 
 from .corpus import TOKENIZER_REVISION, Example
 from .long_agents import write_panel
+from .newton_scores import FEATURES
 from .policy_comparison import compare, main
 from .test_conditional_ensemble import CORRECTED, NATIVE, _mixture, _row
 
 SHIFT = {"4k": 0.03, "16k": 0.02, "32k": 0.01, "full": -0.01}
+FITTED = {"4k": [2, 1, 4], "16k": [4, 2, 2], "32k": [3, 4, 1], "full": [1, 1, 3]}
 
 
 def _panel(root, *sources):
@@ -142,6 +144,81 @@ def _qwen_panel(root, *sources):
             rows.append(dict(row, condition="8k"))
     qwen.write_text("".join(json.dumps(row) + "\n" for row in reversed(rows)))
     return corpus, standard, joint, qwen
+
+
+def _add_newton(path):
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    for row in rows:
+        row["prompt_tokens"] = 701
+        conditional = row["conditional"]
+        conditional["bank"] = 700
+        # Ridge 64 changes both predictors. Ridge 256 stays exactly at the fixed .125 prior.
+        index = list(conditional["arms"]).index("blend_0125")
+        tokens = zip(FITTED[row["condition"]], row["token_bits"], conditional["token_delta_bits"], strict=True)
+        changes = [[fitted - native, fixed[index]] for fitted, native, fixed in tokens]
+        row["newton"] = dict(
+            coefficient=0.125,
+            ridges=[64, 256],
+            features=FEATURES,
+            bank=188,
+            labels=512,
+            theta=[[0.25, 0.0, 0.125, 0.25], [0.125] * 4],
+            token_delta_bits=changes,
+            delta_bits=list(map(sum, zip(*changes, strict=True))),
+        )
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+
+def test_joint_newton_uses_fitted_short_and_long_views_and_preserves_fixed_contrasts(tmp_path):
+    panels = [_qwen_panel(tmp_path, "book", "agent"), _qwen_panel(tmp_path, "code")]
+    previous = compare(panels, 0.125)
+    for panel in panels:
+        _add_newton(panel[2])
+    extended = compare(panels, 0.125, joint_newton=64)
+    assert [r for r in extended if r.ridge is None] == previous
+    rows = {(r.candidate, r.reference): r for r in extended if r.source == "book_code"}
+    factor = (2 / 10 + 1 / 20) / 2
+    expected = {
+        "joint_newton": {cap: _mixture(FITTED["4k"], view) * factor for cap, view in FITTED.items()},
+        "joint_newton_bias": {cap: sum(view) * factor for cap, view in FITTED.items()},
+    }
+    for candidate, loss in expected.items():
+        level = rows[candidate, None]
+        assert level.bpb_4k.value == pytest.approx(sum(FITTED["4k"]) * factor)
+        assert level.bpb_full.value == pytest.approx(loss["full"])
+        assert level.g16.value == pytest.approx(loss["16k"] - loss["full"])
+        for ref in ("standard_native", "joint_native", "joint_both", "qwen_native", "qwen_two"):
+            delta = rows[candidate, ref]
+            assert delta.bpb_32k.value == pytest.approx(loss["32k"] - rows[ref, None].bpb_32k.value)
+            assert delta.g4.value == pytest.approx(level.g4.value - rows[ref, None].g4.value)
+            if ref.startswith("qwen"):
+                assert delta.g4_distance is not None
+                assert delta.g4_distance.absolute.value == pytest.approx(abs(delta.g4.value))
+
+
+def test_optional_joint_newton_cli_uses_selected_ridge_without_qwen(tmp_path, capsys):
+    panel = _panel(tmp_path, "book")
+    _add_newton(panel[2])
+    args = ["--panel", *map(str, panel), "--coefficient", ".125"]
+    main(args)
+    original = capsys.readouterr().out.splitlines()
+    main([*args, "--joint-newton", "256"])
+    extended = capsys.readouterr().out.splitlines()
+    assert [line for line in extended if "ridge" not in json.loads(line)] == original
+    rows = {(r["candidate"], r["reference"]): r for r in map(json.loads, extended)}
+    assert rows["joint_newton", None]["ridge"] == 256
+    assert rows["joint_newton_bias", None]["g4"] == rows["joint_bias", None]["g4"]
+    assert rows["joint_newton", "joint_both"]["bpb_full"] == {"value": 0.0, "low": 0.0, "high": 0.0}
+
+
+def test_newton_requires_matching_calibration_on_every_joint_panel(tmp_path):
+    panels = [_panel(tmp_path, "book"), _panel(tmp_path, "code")]
+    _add_newton(panels[0][2])
+    with pytest.raises(ValueError, match="prompt_newton scores"):
+        compare(panels, 0.125, joint_newton=64)
+    _add_newton(panels[1][2])
+    with pytest.raises(ValueError, match="Different calibration settings"):
+        compare(panels, 0.25, joint_newton=64)
 
 
 def test_ordered_ids_make_same_recipe_budget_deltas_auditable(tmp_path, capsys):
