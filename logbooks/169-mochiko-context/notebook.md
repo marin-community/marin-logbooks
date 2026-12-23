@@ -1200,3 +1200,11 @@ There is a domain tradeoff. At 4K books paid .002290 and code saved .003341, whe
 At d1024 4× early training, 1024 updates gave .033114 G. Relative to 4× standard, ΔG=+.001401 [.000653, .002195], Δ4K +.000092, Δ16K +.000170 and Δfull −.001310 [−.001952, −.000677]. All shorter windows passed the point screen. The log forecast was close on the level (.03330) and backwards on the effect (−.00147). Holding the early effect (+.00126) was closer than inverse root (+.00070). The d1024 joint treatment remains ahead on both gain and absolute full loss.
 
 The first natural-source worker stopped at a dtype check. Both published token stores use int64. Validate against vocabulary size before converting the matching candidates to int32, including the bytes used for deduplication. The local test now mixes 32- and 64-bit integer storage and checks bitwise replay.
+
+### 2026-12-23 13:05 UTC - The d768 cache weight does not transfer to d1024
+
+At update 1024 on d1024 16× growing + early inference, the frozen cache setting raised G by .002935 [.001564, .004481] while **hurting 4K by .003201** and full by .000266. On standard 4×, ΔG=+.003344 with +.003242 worse short and −.000101 full. Reject both fixed 1/16 and changing only the shorter weights. Separate native scores again match all 237 rows on each model exactly.
+
+The lighter weight 1/64 (cosine multiplier 32, guard 0) reduces 4K, 16K and full by .000631/.000878/.001410 on 16× growing + early inference. The corresponding reductions are .000603/.000978/.001581 on standard 4×. Freeze **1/64** for d2048 standard and the practical treatment at 512. This is a fresh transfer test after the first setting failed. Require full improvement and no significant short harm. Continue to label cache evaluations separately.
+
+At d2048 update 256 the practical 16× growing + early-inference treatment gave ΔG=+.000588 [−.000662, .001774], Δ4K −.000116, Δ16K +.000553, Δ32K +.000685 and Δfull −.000703. G from 16K improved by .001256 [.000143, .002346], with part of the change due to the 16K cost. Keep the 512 test and secondary evaluations fixed.
