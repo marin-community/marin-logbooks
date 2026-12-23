@@ -1701,7 +1701,7 @@ def stage_job(
     source: str,
 ) -> tuple[str, int]:
     """Stage one task's image layer in S3 without pushing it."""
-    if stage_fs is not None:
+    if fs is not None:
         existing = staged_meta(fs, job.tag)
         if existing is not None:
             return existing["manifest"]["digest"], int(existing["layer"]["size"])
