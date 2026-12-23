@@ -1972,3 +1972,25 @@ The retry of the d1536 16× 65K continuation launched at 17:54 UTC. Of the 17 or
 One mechanism for short losses to increase is the change in routing when document length and sources change. Grug applies a separate update from router balancing quantiles even when the learning rate on the router and experts is reduced. In the direct d768 65K 16× growing trial, change just `--router-bias frozen`, using the built-in Grug mode. Keep the restored quantiles, train the other weights normally and still update the router weights. Use the original shuffle and rate schedule for 128 updates (8, 32, 64, 128). Compare with the existing direct run at its training attention. Monitor losses and any available capacity diagnostics. Check G4 and G16 and all shorter losses. Seek at least .0005 full BPB improvement with positive changes in both gains and no shorter-window increase over .0005. If successful, transfer unchanged to d1024. Otherwise consider it for retention only if short BPB falls by at least .001 with no full or gain cost above .0005.
 
 On d1536 16× standard the 128-update G4 was .03014. At 1,024 the inverse-root forecast is .03133, log .03469, vs .03014 holding. The corresponding difference from 4× at the same dose is .00047/.00041/.00044 using only both models' first 128 updates. The 4× result .03156 at 1,024 is already known.
+
+### 2026-12-23 18:01 UTC - Register forecasts in three domains
+
+Run [exposure](https://github.com/marin-community/marin-logbooks/commit/e4b6c372666f21dc8b381e93bd5130885c95c670) on the predeclared origins. At 65K use all direct saves from 8 through the origin, at 262K all standard from 4. Numbers below use the same order as the target column.
+
+| Series and origin | Targets | Hold G | Step anchors | Rate anchors | All-prefix inverse root |
+| --- | --- | ---: | --- | --- | --- |
+| d1536 262K at 32 | 64/128/256/754 | .005228 | .006783/.007882/.008660/.009443 | .006781/.007879/.008652/.009425 | .005902/.006817/.007464/.008116 |
+| d2048 65K at 384 | 1,024/2,048/4,096 | .032094 | .033922/.034767/.035365 | .033920/.034763/.035356 | .033289/.033940/.034401 |
+| d2048 65K at 512 | 1,024/2,048/4,096 | .032493 | .033621/.034419/.034983 | .033620/.034415/.034975 | .033321/.033974/.034435 |
+
+The difference between rate and step is tiny. The meaningful comparison is anchoring on two recent saves vs fitting to the entire prefix. For d1536 262K the origin is 32 updates, with anchor at 8. Rate predictions for full are .840830/.839740/.838972/.838204. At d2048 65K from 512 the full predictions are .509587/.508659/.508006.
+
+For `agent_budget` on d2048 direct growing, the 128/256/512 series predicts tool-argument BPB at 1,024 as follows. Use the `--staged-donor` option for the predeclared cross-policy increment. All 495 public dev trajectories are included.
+
+| Predicted BPB | Hold | Inverse root | Log | Staged increment |
+| --- | ---: | ---: | ---: | ---: |
+| G4 | .053880 | .054112 | .054292 | .053929 |
+| Full | .127403 | .126412 | .125805 | .127076 |
+| 4K | .181283 | .180525 | .180096 | .181005 |
+
+D1024 at 262K and 254 updates reached .00555/.00692 G64. Inverse root (.00631/.00630) improved on holding only for the first. The 16× growing pilot also exceeded the 4K guard, by .001321 beyond the .0005 limit. Both pilots improved full loss. D768 frozen biases launched with [train29](https://github.com/marin-community/marin-logbooks/commit/f3deac1856a401d6a80afd7c15ea7bfe01624dcc).
