@@ -196,6 +196,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--size", required=True)
     parser.add_argument("--stage", required=True, choices=("ctx4k", "ctx16k", "ctx65k", "ctx262k", "qwen"))
     parser.add_argument("--checkpoint")
+    parser.add_argument("--query-adapter", help="Last-layer query weights fitted on this exact checkpoint.")
     parser.add_argument("--qk", type=float)
     parser.add_argument(
         "--log-scale",
@@ -237,6 +238,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         any(x is not None for x in (args.checkpoint, args.qk, args.log_scale)) or args.depth_ramp or args.uniform_ramp
     ):
         parser.error("Qwen uses the pinned checkpoint and native attention settings")
+    if args.query_adapter and (args.stage != "ctx65k" or args.depth_ramp or args.uniform_ramp):
+        parser.error("Query adapters require native ctx65k scoring with the original attention layers")
     if args.context_scales:
         scales = args.context_scales
         if not {0, 1} <= set(scales) or len(set(scales)) != len(scales) or not all(map(math.isfinite, scales)):
@@ -260,6 +263,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def load_scorer(args: argparse.Namespace):
     """Load a pinned scorer, native configuration and required batch divisor."""
+    args.adapter_sha256 = None
     if args.stage == "qwen":
         from .qwen import QwenScorer  # noqa: PLC0415 - PyTorch is optional on JAX workers.
 
@@ -278,6 +282,10 @@ def load_scorer(args: argparse.Namespace):
             depth_ramp=args.depth_ramp,
             uniform_ramp=args.uniform_ramp,
         )
+        if args.query_adapter:
+            from .fit_adapter import load_adapter  # noqa: PLC0415 - JAX only.
+
+            scorer.query_params, args.adapter_sha256 = load_adapter(args.query_adapter, scorer.checkpoint, scorer.mesh)
         config = scorer.model.config
         devices = scorer.mesh.size
     print("loaded", scorer.checkpoint, flush=True)
@@ -312,6 +320,8 @@ def main():
                 qk=args.qk,
                 depth_ramp=args.depth_ramp,
                 uniform_ramp=args.uniform_ramp,
+                query_adapter=args.query_adapter,
+                adapter_sha256=args.adapter_sha256,
                 size=args.size,
                 log_scaling_n_floor=floor,
                 log_scaling_alpha=config.log_scaling_alpha if config is not None else None,

@@ -26,7 +26,12 @@ type Group = tuple[str, str, int | None]
 
 def attention_settings(row: dict) -> tuple:
     """Read the attention settings. Earlier runs have zero additional query ramps."""
-    return (*(row.get(k) for k in ATTENTION_FIELDS), row.get("depth_ramp", 0.0), row.get("uniform_ramp", 0.0))
+    return (
+        *(row.get(k) for k in ATTENTION_FIELDS),
+        row.get("depth_ramp", 0.0),
+        row.get("uniform_ramp", 0.0),
+        row.get("adapter_sha256"),
+    )
 
 
 @dataclass(frozen=True)

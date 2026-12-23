@@ -16,6 +16,7 @@ from levanter.grug.sharding import compact_grug_mesh
 
 from experiments.grug.moe_hero_ep.model import Transformer
 
+from .fit_adapter import pack_adapter, unpack_adapter
 from .native import BATCH_AXES, COMPUTE_POLICY, target_logprobs, with_query_ramp
 from .query_adapter import HeadScale, Rank8, adapted_model, init_adapter, train_step
 from .test_native import small_model
@@ -141,3 +142,17 @@ def test_equal_head_scales_reproduce_native_ramp_when_only_last_layer_is_global(
         expected = _logits(native, tokens, ids)
         actual = _logits(adapted_model(model, params, floor=2), tokens, ids)
         np.testing.assert_allclose(actual, expected, rtol=1e-5, atol=1e-5)
+
+
+@pytest.mark.parametrize("kind", ["rank8", "scale"])
+def test_adapter_round_trip_requires_the_original_weights(kind):
+    mesh = compact_grug_mesh(expert_axis_size=1, replica_axis_size=1)
+    with jax.set_mesh(mesh):
+        params = init_adapter(small_model(), kind=kind, seed=20)
+        params = jax.tree.map(lambda x: x + 0.375, params)
+        blob = pack_adapter(params, "parent-a", provenance={"seed": 20})
+        restored = unpack_adapter(blob, "parent-a", mesh)
+        for original, actual in zip(params, restored, strict=True):
+            np.testing.assert_array_equal(original, actual)
+        with pytest.raises(ValueError, match="different weights"):
+            unpack_adapter(blob, "parent-b", mesh)

@@ -175,6 +175,8 @@ def main():
                     qk=args.qk,
                     depth_ramp=args.depth_ramp,
                     uniform_ramp=args.uniform_ramp,
+                    query_adapter=args.query_adapter,
+                    adapter_sha256=args.adapter_sha256,
                     log_scaling_n_floor=config.log_scaling_n_floor if config is not None else None,
                     log_scaling_alpha=config.log_scaling_alpha if config is not None else None,
                     log_scaling_power=config.log_scaling_power if config is not None else None,

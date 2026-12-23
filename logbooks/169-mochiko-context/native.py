@@ -29,6 +29,9 @@ from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import (
 )
 from experiments.grug.moe_hero_ep.mochiko import CONTEXT_STAGE_VERSION, STAGES, mochiko_stages
 from experiments.grug.moe_hero_ep.model import (
+    _BATCH_AXES as BATCH_AXES,
+)
+from experiments.grug.moe_hero_ep.model import (
     CausalSelfAttention,
     GrugModelConfig,
     Transformer,
@@ -42,10 +45,10 @@ from experiments.grug.moe_hero_ep.train import _move_tree_to_eval_mesh, expert_c
 from experiments.grug.moe_hero_ep.weights import restore_weights
 from experiments.marin_tokenizer import marin_tokenizer
 
+from .query_adapter import RAMP_FLOOR, AdaptedModel, QueryParams, adapted_model
+
 MOCHIKO_PREFIX = "s3://marin-us-east-02a/marin"
 TOKENIZER_REVISION = "a5ca45f2feb6c959bd87b81689aa7279b5bdcaa2"
-BATCH_AXES = ("replica_dcn", "data", "expert")
-RAMP_FLOOR = 16_384
 
 
 def stage_model_and_checkpoint(size: str, stage: str) -> tuple[GrugModelConfig, str]:
@@ -146,7 +149,7 @@ def _restore(checkpoint: str, model: GrugModelConfig, *, expert_shards: int) -> 
 
 
 @eqx.filter_jit
-def target_states(model: Transformer, tokens: jax.Array, positions: jax.Array) -> jax.Array:
+def target_states(model: Transformer | AdaptedModel, tokens: jax.Array, positions: jax.Array) -> jax.Array:
     """Read the final hidden state predicting each target."""
     hidden, _ = model(tokens)
     rows = jnp.arange(tokens.shape[0])[:, None]
@@ -159,7 +162,9 @@ def _project(hidden, head, targets):
 
 
 @eqx.filter_jit
-def target_logprobs(model: Transformer, tokens: jax.Array, positions: jax.Array, targets: jax.Array) -> jax.Array:
+def target_logprobs(
+    model: Transformer | AdaptedModel, tokens: jax.Array, positions: jax.Array, targets: jax.Array
+) -> jax.Array:
     """Project just the requested causal predictor states and stream the vocabulary reduction."""
     return _project(target_states(model, tokens, positions), model.output_proj, targets)
 
@@ -208,7 +213,14 @@ class NativeScorer:
         weights, self.mesh = _restore(self.checkpoint, config, expert_shards=expert_shards)
         with jax.set_mesh(self.mesh):
             self.model = with_query_ramp(weights, depth_ramp=depth_ramp, uniform_ramp=uniform_ramp)
+        self.query_params: QueryParams | None = None
         self.sharding = NamedSharding(self.mesh, P(BATCH_AXES, None))
+
+    @property
+    def scoring_model(self) -> Transformer | AdaptedModel:
+        if self.query_params is None:
+            return self.model
+        return adapted_model(self.model, self.query_params)
 
     def _inputs(self, tokens: np.ndarray, positions: np.ndarray, targets: np.ndarray) -> list[jax.Array]:
         if tokens.ndim != 2 or positions.ndim != 2 or positions.shape != targets.shape or len(positions) != len(tokens):
@@ -228,7 +240,7 @@ class NativeScorer:
         use valid indices, including padding. The caller masks the padded outputs.
         """
         with jax.set_mesh(self.mesh):
-            return np.asarray(target_logprobs(self.model, *self._inputs(tokens, positions, targets)))
+            return np.asarray(target_logprobs(self.scoring_model, *self._inputs(tokens, positions, targets)))
 
     def causal_logits(self, tokens: np.ndarray, positions: np.ndarray) -> np.ndarray:
         """Project a small set of positions with the entire suffix present for causality checks."""
@@ -236,7 +248,7 @@ class NativeScorer:
         padded = np.pad(tokens, ((0, 0), (0, width - tokens.shape[1])))
         with jax.set_mesh(self.mesh):
             ids, indices, _ = self._inputs(padded, positions, np.zeros_like(positions))
-            hidden = target_states(self.model, ids, indices)
+            hidden = target_states(self.scoring_model, ids, indices)
             head = jax.sharding.reshard(self.model.output_proj, P())
             return np.asarray(jnp.einsum("bth,hv->btv", hidden, head, preferred_element_type=jnp.float32))
 
@@ -247,8 +259,8 @@ class NativeScorer:
         with jax.set_mesh(self.mesh):
             st, sp, _ = self._inputs(*recent)
             ft, fp, targets = self._inputs(*full)
-            a = target_states(self.model, st, sp)
-            b = target_states(self.model, ft, fp)
+            a = target_states(self.scoring_model, st, sp)
+            b = target_states(self.scoring_model, ft, fp)
             head = self.model.output_proj
             return np.stack(
                 [
@@ -266,5 +278,5 @@ class NativeScorer:
     ) -> tuple[np.ndarray, np.ndarray]:
         """Return log probabilities and greedy next-token IDs for short lookup targets."""
         with jax.set_mesh(self.mesh):
-            result = expected_logprobs(self.model, *self._inputs(tokens, positions, targets))
+            result = expected_logprobs(self.scoring_model, *self._inputs(tokens, positions, targets))
             return np.asarray(result.token_logprobs), np.asarray(result.top_token_ids[..., 0])

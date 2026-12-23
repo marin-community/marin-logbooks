@@ -21,6 +21,9 @@ from levanter.grug.attention import AttentionMask, align_kv_heads, attention, fa
 from levanter.grug.loss import fused_linear_softmax_cross_entropy_loss
 
 from experiments.grug.moe_hero_ep.model import (
+    _BATCH_AXES as BATCH_AXES,
+)
+from experiments.grug.moe_hero_ep.model import (
     CausalSelfAttention,
     GrugModelConfig,
     Transformer,
@@ -33,7 +36,7 @@ from experiments.grug.moe_hero_ep.model import (
     rms_norm,
 )
 
-from .native import BATCH_AXES, RAMP_FLOOR
+RAMP_FLOOR = 16_384
 
 RANK = 8
 CE_BLOCK = 1024
