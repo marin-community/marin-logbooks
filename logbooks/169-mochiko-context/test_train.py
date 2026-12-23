@@ -17,10 +17,12 @@ from levanter.testing.tokenizer import stage_gpt2_tokenizer
 from levanter.tokenizers import load_tokenizer
 from marin.execution.lazy import materialized_config
 
+from experiments.grug.checkpointing import restore_grug_state_from_checkpoint
+from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LogScaling
 from experiments.grug.moe_hero_ep.train import build_train_dataset
 
 from . import train
-from .native import stage_model_and_checkpoint
+from .native import inference_attention, stage_model_and_checkpoint
 
 
 @pytest.fixture
@@ -99,6 +101,50 @@ def test_checkpoint_slices_follow_phase_handoff(phase, tmp_path, sample):
     checkpointer.save_final_checkpoint(tree=tree, step=config.stop_step)
     checkpoints = discover_checkpoint_candidates(str(Path(step.path(str(tmp_path))) / "checkpoints"))
     assert sorted(c.step - start for c in checkpoints) == [3, 7, 10]
+
+
+@pytest.mark.parametrize(("phase", "qk", "floor"), [("16k", 1.30, 4_608), ("65k", 1.48, 16_384)])
+def test_growing_attention_matches_evaluator_and_resumes_its_own_arm(phase, qk, floor, tmp_path, sample, monkeypatch):
+    monkeypatch.setattr(train, "PUBLISHED_PREFIX", str(tmp_path / "published"))
+    monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
+
+    def config_for(attention):
+        step = train.pilot(
+            "d512",
+            phase=phase,
+            updates=8,
+            mix=train.LongMix(4),
+            attention=attention,
+            data_seed=17,
+            version="dev",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    control = config_for(train.Attention.STANDARD)
+    growing = config_for(train.Attention.GROWING)
+    assert growing.model == inference_attention(control.model, qk_mult=qk, log_scale=LogScaling(floor, 0.2, 1.0))
+    assert growing.optimizer == control.optimizer
+    assert growing.data == control.data
+    assert growing.trainer.data_seed == control.trainer.data_seed
+    assert growing.trainer.trainer.load_checkpoint_path[-1] == control.trainer.trainer.load_checkpoint_path[-1]
+
+    # A newer control checkpoint must never supersede an interrupted growing run.
+    start = growing.data.mixture_start_step
+    for config, offset in [(growing, 3), (control, 8)]:
+        trainer = config.trainer.trainer
+        checkpointer = trainer.checkpointer.create(trainer.id)
+        tree = {"step": jax.numpy.asarray(start + offset)}
+        checkpointer.save_final_checkpoint(tree=tree, step=start + offset)
+    retry = config_for(train.Attention.GROWING).trainer.trainer
+    restored = restore_grug_state_from_checkpoint(
+        {"step": jax.numpy.asarray(0)},
+        checkpoint_search_paths=retry.load_checkpoint_path,
+        load_checkpoint_setting=retry.load_checkpoint,
+        mesh=None,
+        allow_partial=False,
+    )
+    assert int(restored["step"]) == start + 3
 
 
 def test_d2048_short_pilot_keeps_published_mesh_and_full_decay(tmp_path, sample):

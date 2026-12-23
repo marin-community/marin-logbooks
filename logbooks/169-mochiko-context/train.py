@@ -12,11 +12,14 @@ Run on the US-EAST-02A Marin prefix. Omit --run for a plan. From the repository 
 The 16K and 65K arms start from the published 4K and 16K checkpoints respectively. Compare
 --long-weight 1 and 16 with identical schedules, stream construction, data seed and token budgets.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
-The d2048 16K arm uses eight eight-GPU H100 nodes and the published GB200 run's logical mesh.
+The d2048 16K arm uses 64 H100s across eight nodes and the published GB200 run's logical mesh.
+Pass --attention growing to keep the parent's QK multiplier and scale global queries by visible
+document length. The plan prints the matching --qk and --log-scale options for measure.py.
 """
 
 import dataclasses
 import math
+from enum import StrEnum
 
 import click
 from levanter.data.text.datasets import LengthSkewDatasetComponent, LmDataConfig
@@ -40,6 +43,7 @@ from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import (
     LCE_16K,
     LCE_65K,
     LCEPhase,
+    LogScaling,
     lce_continuation,
     lce_model,
 )
@@ -72,6 +76,11 @@ SAMPLE = ArtifactStep.adopt(
 CODE_CLUSTERS = ("c14", "c28", "c32")
 AGENT_CLUSTER = "c13"
 PHASES = {"16k": LCE_16K, "65k": LCE_65K}
+
+
+class Attention(StrEnum):
+    STANDARD = "standard"
+    GROWING = "growing"
 
 
 def _extension_layout(size: str, phase: LCEPhase) -> LadderLayout:
@@ -154,6 +163,7 @@ def pilot(
     phase: str,
     updates: int,
     mix: LongMix,
+    attention: Attention = Attention.STANDARD,
     at_update: tuple[int, ...] = (),
     data_seed: int | None = None,
     wandb_mode: str = "online",
@@ -181,9 +191,23 @@ def pilot(
         read_only=True,
     )
     name = f"cg169-{size}-{phase}-x{mix.long_weight:g}-{updates}"
+    # Keep the published phase for schedule boundaries, token budgets and the checkpoint handoff.
+    model_phase = target_phase
+    variant: tuple[object, ...] = ()
+    if attention == Attention.GROWING:
+        # The 16K pilot leaves the 4K conditioning window plus 512 target tokens unscaled.
+        qk = schedule.model.qk_mult if target_phase == LCE_16K else LCE_16K.qk_mult
+        floor = 4_608 if target_phase == LCE_16K else LCE_16K.seq_len
+        scaling = LogScaling(n_floor=floor, alpha=0.20, power=1.0)
+        model_phase = dataclasses.replace(target_phase, qk_mult=qk, log_scaling=scaling)
+        name += f"-{attention}"
+        variant = (attention, qk, scaling)
+        click.echo(
+            f"Evaluate with --stage ctx{phase} --qk {qk:g} --log-scale {floor} {scaling.alpha:g} {scaling.power:g}"
+        )
     version = resolve_version(f"grug/{name}", version)
     identity = fingerprint_hash(
-        canonical_json((version, source.version, SAMPLE.version, mix, data_seed, saves, wandb_mode))
+        canonical_json((version, source.version, SAMPLE.version, mix, data_seed, saves, wandb_mode, *variant))
     )
     # Bind the same LCE recipe to the extra rung without changing Grug's published H100 ladder.
     stage = build_ladder_stage_run(
@@ -193,7 +217,7 @@ def pilot(
         context_axis_size=layout.rung.global_device_count // layout.batch_shards,
         schedule=schedule,
         stage=LadderStage(
-            model=lce_model(schedule.model, target_phase),
+            model=lce_model(schedule.model, model_phase),
             optimizer=dataclasses.replace(schedule.optimizer, schedule_extension=continuation.schedule_extension),
             train_batch_size=schedule.tokens_per_step // target_phase.seq_len,
             stop_step=continuation.stop_step,
@@ -254,6 +278,13 @@ def pilot(
 @click.command()
 @click.option("--size", type=click.Choice((*H100_LADDER_SIZES, "d2048")), required=True)
 @click.option("--phase", type=click.Choice(tuple(PHASES)), default="16k", show_default=True)
+@click.option(
+    "--attention",
+    type=click.Choice([mode.value for mode in Attention]),
+    default=Attention.STANDARD.value,
+    show_default=True,
+    help="Growing keeps the parent QK multiplier and log-scales global queries above the phase floor.",
+)
 @click.option("--updates", type=click.IntRange(min=1), required=True)
 @click.option("--at-update", type=int, multiple=True, help="Save after N extension updates. Repeatable.")
 @click.option("--data-seed", type=click.IntRange(min=0), help="Override the training data shuffle seed.")
@@ -267,6 +298,7 @@ def pilot(
 def main(
     size: str,
     phase: str,
+    attention: str,
     updates: int,
     at_update: tuple[int, ...],
     data_seed: int | None,
@@ -278,6 +310,7 @@ def main(
     return pilot(
         size,
         phase=phase,
+        attention=Attention(attention),
         updates=updates,
         mix=LongMix(long_weight, code_weight, agent_weight),
         at_update=at_update,
