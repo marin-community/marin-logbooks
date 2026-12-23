@@ -1640,8 +1640,8 @@ def stage_job(
     work = Path(tempfile.mkdtemp(prefix="job-", dir=BUILD_ROOT))
     try:
         entries: list[tuple[str, Path, int]] = []
-        for destination, source, mode in job.files:
-            entries.append((destination, fetch_source(source, work), mode))
+        for destination, file_source, mode in job.files:
+            entries.append((destination, fetch_source(file_source, work), mode))
         layer_path = work / "layer.tar.gz"
         layer = build_layer(entries, layer_path)
         info = base_meta.get(job.base_ref, {"kind": "registry", "tag": ""})
