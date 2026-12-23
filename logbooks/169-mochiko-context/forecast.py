@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .analysis import NATURAL, RESAMPLES, SEED, Estimate, _draws, _estimate, read_scores, summarize
+from .analysis import ATTENTION_FIELDS, NATURAL, Estimate, _estimate, matched_draws
 
 # Active non-embedding counts (millions) from the published ladder schedule.
 ACTIVE = {"d512": 20.84, "d768": 60.56, "d1024": 162.00, "d1536": 481.30, "d2048": 1170.74}
@@ -73,23 +73,16 @@ def fit(
         if pre["size"] != post["size"] or post["checkpoint"] == pre["checkpoint"]:
             raise ValueError("Need distinct checkpoints of one width")
         sizes.append(pre["size"])
-        stages.add((pre["stage"], post["stage"], pre["qk"], post["qk"]))
-        summarize(before, after, corpus=corpus, sources=sources, conditions=["4k"], resamples=10)
-        files.extend([read_scores(before), read_scores(after)])
+        stages.add(tuple(row.get(key) for row in (pre, post) for key in ATTENTION_FIELDS))
+        files.extend([before, after])
     if len(stages) != 1 or (verify and sizes.pop() != target):
         raise ValueError("Mixed stages, QK settings or invalid verification rung")
     if len(sizes) < 3 or any(ACTIVE[x] >= ACTIVE[y] for x, y in zip(sizes, [*sizes[1:], target], strict=True)):
         raise ValueError("Use three or more increasing rungs below the forecast target")
 
-    samples = {}
-    for source in sources:
-        rows = [row for key, row in sorted(files[0].items()) if key[0] == source and key[2] == "4k"]
-        draws = _draws(rows, files, RESAMPLES, SEED)["micro"]
-        samples[source] = draws.reshape(len(draws), len(pairs), 2, 2)
-    if set(NATURAL) <= set(samples):
-        samples["natural"] = np.mean([samples[k] for k in NATURAL], axis=0)
     result = []
-    for domain, values in samples.items():
+    for domain, sample in matched_draws(files, corpus, sources).items():
+        values = sample.reshape(len(sample), len(pairs), 2, 2)
         gain = values[:, :, :, 0] - values[:, :, :, 1]
         for metric, y in [
             ("delta_gain", gain[:, :, 1] - gain[:, :, 0]),

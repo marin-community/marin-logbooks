@@ -19,6 +19,7 @@ NATURAL = ("book", "code", "agent")
 SOURCES = (*NATURAL, "lookup", "mrcr")
 RESAMPLES = 4000
 SEED = 169
+ATTENTION_FIELDS = ("stage", "qk", "log_scaling_n_floor", "log_scaling_alpha", "log_scaling_power")
 type Key = tuple[str, str, str]
 type Group = tuple[str, str, int | None]
 
@@ -76,7 +77,7 @@ def read_scores(path: Path) -> dict[Key, Score]:
     with path.open() as rows:
         for line in rows:
             raw = json.loads(line)
-            runs.add((raw.get("checkpoint"), raw.get("size"), raw.get("stage"), raw.get("qk")))
+            runs.add(tuple(raw.get(field) for field in ("checkpoint", "size", *ATTENTION_FIELDS)))
             row = Score(**{name: raw[name] for name in names})
             key = row.source, row.uid, row.condition
             if key in scores:
@@ -167,6 +168,33 @@ def _estimate(values: np.ndarray) -> Estimate:
     return Estimate(float(values[0]), float(low), float(high))
 
 
+def matched_draws(
+    paths: Sequence[Path], corpus: Path, sources: Sequence[str], condition: str = "4k"
+) -> dict[str, np.ndarray]:
+    """Return pooled BPB by draw, checkpoint and context, sharing draws across all checkpoints."""
+    files = [_select(path, [condition], sources) for path in paths]
+    _check_corpus(corpus, files[0], [condition], sources, 0)
+    for other in files[1:]:
+        _check_match(files[0], other)
+    samples = {}
+    for source in sources:
+        rows = [s for key, s in sorted(files[0].items()) if key[0] == source and key[2] == condition]
+        draws = _draws(rows, files, RESAMPLES, SEED)["micro"]
+        samples[source] = draws.reshape(len(draws), len(files), 2)
+    if set(NATURAL) <= set(samples):
+        samples["natural"] = np.mean([samples[k] for k in NATURAL], axis=0)
+    return samples
+
+
+def _check_match(scores: dict[Key, Score], other: dict[Key, Score]) -> None:
+    if scores.keys() != other.keys():
+        raise ValueError(f"Score sets differ, e.g. {min(scores.keys() ^ other.keys())}")
+    for key, row in scores.items():
+        ref = other[key]
+        if (row.dataset_hash, row.prompt_hash, row.target) != (ref.dataset_hash, ref.prompt_hash, ref.target):
+            raise ValueError(f"Different evaluation inputs for {key}")
+
+
 def summarize(
     path: Path,
     reference: Path | None = None,
@@ -193,12 +221,7 @@ def summarize(
     files = [scores]
     if reference:
         other = _select(reference, conditions, sources)
-        if scores.keys() != other.keys():
-            raise ValueError(f"Score sets differ, e.g. {min(scores.keys() ^ other.keys())}")
-        for key, row in scores.items():
-            ref = other[key]
-            if (row.dataset_hash, row.prompt_hash, row.target) != (ref.dataset_hash, ref.prompt_hash, ref.target):
-                raise ValueError(f"Different evaluation inputs for {key}")
+        _check_match(scores, other)
         files.append(other)
 
     groups: dict[Group, list[Score]] = defaultdict(list)
