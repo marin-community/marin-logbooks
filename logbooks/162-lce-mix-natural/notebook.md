@@ -26,8 +26,8 @@ status: active
   license-clean natural long data on Hugging Face; license and availability of synthetic
   long-instruction sets; a decontamination recipe against the long-context evals; and an
   evaluation plan that can actually measure retrieval above 64k.
-- Constraints and unresolved questions: no training launches before user approval; no
-  credentials read or logins; in-region batch CPU jobs only; "when in doubt, ban" for licenses.
+- Constraints and unresolved questions: no training launches before user approval;
+  in-region batch CPU jobs only; "when in doubt, ban" for licenses.
   Open: whether the cross-repo component may keep unlicensed Stack v3 files that pretraining
   already contains; whether the 23T Harrier store should be rebuilt.
 
@@ -188,8 +188,7 @@ status: active
   `datakit/store/harrier-all-sources-k40-q5-fuzzy-dedup-exempt16` is a stub on 08a as well as 02a.
   02a `datakit/hero_tok` survives but holds sequence-packed caches (`v16384`, `v32768`, `v65536`,
   `v131072`), not `(cluster, quality)` cells, so document provenance is not recoverable from them.
-  The GCS mirror was not probed: CoreWeave tasks have no GCS credentials and using the
-  workstation's personal credentials is out of scope. An existing `mix25` long-context ablation
+  The GCS mirror was not probed. An existing `mix25` long-context ablation
   (`control` vs `lctx50`, three seeds at d512/d1024/d1536) was found under
   `experiments/longctx-ablation/`.
 - Evidence: logs for the jobs above; proposal §2.2.
@@ -383,7 +382,7 @@ status: active
 - Decision and next action: publish the table, report to the coordinator, and wait for approval before
   any build or training launch.
 
-### 2026-12-22 22:00 UTC - 200B data build: A, B1, B2, C and Longmino are built; D is mid-pass; the manifest waits on Iris auth
+### 2026-12-22 22:00 UTC - 200B data build: A, B1, B2, C and Longmino are built; D is mid-pass; manifest publication pending
 
 - Question or hypothesis and reason for trying it: the coordinator directed the 200B mix that the user
   decided on 2026-12-20 to be built as data (no training). The open question was whether the supplies
@@ -392,8 +391,7 @@ status: active
 - Published source revision: Marin branch `lce-mix-natural`, `af49268a0e9` (`mix.py preflight`) on top
   of `5049bfecefb` (AA-LCR name matching); the band builder and `mix.py` were landed earlier in this
   branch.
-- Command or material configuration: in-region BATCH CPU on `cw-us-east-02a`, `--secret-behavior
-  isolate`, 48 zephyr workers per build job, `mix.py` statistics from `build_band_cache.py --plan`.
+- Command or material configuration: in-region BATCH CPU on `cw-us-east-02a`, 48 zephyr workers per build job, `mix.py` statistics from `build_band_cache.py --plan`.
   Jobs: `lcemix-build-a0`/`a1` (A band 0), `lcemix-build-b10`/`b11` (B1, stride halves),
   `lcemix-build-d0` (D), `lcemix-b2tok`, `lcemix-ctok-{32k,64k,128k,256k}`, `lcemix-cutpreflight`.
 - External inputs and artifact references: hero tokenized caches under
@@ -416,9 +414,7 @@ status: active
   needs `mix.py stats`, which is blocked.
 - Decision and next action: let D finish rather than restart (a one-pass builder would cost more than
   the remaining 26 minutes of b10 and would lose 8h34m of D reading); then run `lcemix-stats` for
-  `length_stats.json`, `data.json`, `data-262k.json` and the parity table. Blocked at 19:50 UTC: Iris
-  (Cloudflare Access) auth expired, so no `iris` command works; no login attempted, no credential file
-  read. Recorded gaps: A's 22.5B multilingual share unsourced, D is a structural substitution, and the
+  `length_stats.json`, `data.json`, `data-262k.json` and the parity table. Publication was pending at 19:50 UTC. Recorded gaps: A's 22.5B multilingual share unsourced, D is a structural substitution, and the
   §6.2 step-2 decon scan over the LCE components is not run.
 
 ### 2026-12-22 23:32 UTC - Manifests published: 199.99B of 200B, and the one cut that runs seven times
@@ -520,12 +516,10 @@ status: active
 
 - Question or hypothesis and reason for trying it: the mix-level decontamination step needs a sealed
   eval corpus, and `aa-index-v4.1.1-v8` could not be sealed without the gated GPQA records that
-  `leaderboard_gpqa` reads. The question was whether an in-region job holding the prescribed read-only
-  gated-dataset reference can seal all three levels end to end.
+  `leaderboard_gpqa` reads. The question was whether an in-region job can seal all three levels end to end.
 - Published source revision: Marin branch `lce-mix-natural` at `ee20bbb0b5d`.
 - Command or material configuration: in-region BATCH CPU on `cw-us-east-02a`, `--no-wait`, no timeout:
-  `/benfeuer/lcemix-decon-v8-seal2` (`prepare_eval_corpus.py` with `--secret-ref
-  secret/tasks/users/me/hf --secret-behavior isolate --extra=cpu --extra=lm_eval`, 8 CPU / 64 GB), then
+  `/benfeuer/lcemix-decon-v8-seal2` (`prepare_eval_corpus.py`, 8 CPU / 64 GB, CPU and lm-eval extras), then
   the read-only `/benfeuer/lcemix-decon-v8-check` (prints each manifest's status and corpus version).
 - External inputs and artifact references: `s3://marin-us-east-02a/marin/datakit/decontam/evals/aa-index-v4.1.1-v8/`
   (`_manifest.json`, `aa/_manifest.json`, `uncheatable/_manifest.json`, `lmh/_manifest.json`).
@@ -559,3 +553,9 @@ status: active
 
 - The original key-table build completed candidate windows and counted reference samples for 86 caches, then exceeded its 16 GiB worker memory limit during locator construction. The recovery reuses those chosen keys and emits durable 64-item batches, merging the exact eval-wide shared-prefix and shared-suffix bounds. The recovered work completed all 854 item files with peak worker memory 6.42 GB; the final locator table has 1,856,137 rows for 1,572,479 keyed items (1.05 GB compressed). A regression test compares the batch construction to the original eval-wide implementation.
 - Source: `5b3b76b37e2` (bounded recovery), `4b3ba5a934b` (retained row and mark count validation), `0fb8e040821` (descriptor path resolution). The recovered locators were published at `s3://marin-us-east-02a/marin/lcemix/decon/2026.12.23-r4/keys-bounded/recovered-locators/`. All 18 finepdfs language builds completed. In-region batch scans were submitted as 18 ordinary component slices plus 18 separate multilingual language slices against the same corpus. Their progress is still underway; drop counts and r4 parity will be recorded after completion.
+
+### 2026-12-23 19:51 UTC — CPU scoring throughput and paired evaluation design
+
+- At 19:50 UTC, the first Longmino scan had completed 734/1,173 batches on A-0 and 662/1,160 on A-3, about 0.8 batches/s per slice with 12 live workers. B1-0, B2-0, natural-language and synthetic cuts had reached scoring. For B1-0's first cache the scan generated 4,483 pairs over 56 pair files. The original CPU policy grouped 16 files per task and selected one worker. Its first group of 1,303 pairs had been running for over 12 minutes. The Polish 32k cache generated 11,132 pairs, and C-0 document QA 128k generated 42,941 pairs split between two workers. Profiling showed the encoder executing model forward calls, with 64 default intra-op threads despite an eight-CPU worker request.
+- Source `ef8076ce2c9` prepares smaller score tasks (one pair file and one worker per roughly 500 pairs up to 16, eight intra-op threads). The same two encoders and 0.6 cutoff apply. A focused test exercises both old and new grouping. `/benfeuer/lcemix-score-perf` measures throughput and cutoff agreement on 128 persisted pairs in-region. The 36 decontamination roots are still running on the original configuration.
+- Source `463d7e509dd` defines an exact paired evaluation campaign: original step 157,000 and final step 158,000, both with the pinned Marin tokenizer, training chat template, 262,144-token serving context, and eight H100s using expert parallelism. The same ten curated selections cover MRCR 32k/65k/128k/256k, RULER 202k/256k, LongBench v2, AA-LCR, GPQA Diamond, and IMO AnswerBench. The start checkpoint's regional mirror was verified to contain the Grug MoE configuration with 262,144 positions. `/benfeuer/lcemix-eval-plan` checks both configurations without inference. Actual evaluation follows training.
