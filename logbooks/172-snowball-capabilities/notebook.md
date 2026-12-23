@@ -1942,3 +1942,68 @@ Use the same five JSON fields throughout. Compare six independent branches per c
 **Primary measure.** Count cases correct on all three unsolved feedback branches, including the quoted example. Report the genuine change and quote pair, the direct pair, and results restricted to bookings where both direct quotes succeeded. Separate stale totals, wrong counts, damaged details, invalid JSON, added Markdown and truncation. A supplied solution is diagnostic and earns no credit on the primary comparison. Report paired uncertainty across cases within family.
 
 Start with the release, Early, Format and Late. Compare Retain versus Switch on the same bookings to check if practice with format changes helps use feedback even when the format stays fixed. Generated prompts and a known initial draft reduce the range of failures possible in a real conversation.
+
+### 2026-12-23. Changing one sentence reversed which model handled permission best
+
+**No checkpoint solved the same problem under more than two of eight phrasings.** The release, Early, Spread and Late got both direct calculations right on all 96 new problems. Format did so on 95. Adding a proposed change made the result depend on a few words in the system message.
+
+The [crossed test](../../experiments/post_training/capabilities172/rule_factorial.py) changes two sentences in the system message. One states whether the proposed quantity may replace the previous one. The other reminds the model to use only one quantity. Each entry below counts problems where the model obeyed **both** opposite permissions for the same user request. It must give the original total when the edit is forbidden and the revised total when required. We use the first completion and give no credit for an unfinished response, extra prose or an answer label.
+
+| Rule | Reminder | Rule position | Release | Early | Spread | Late | Format |
+|---|---|---|---:|---:|---:|---:|---:|
+| Original | Original | First | 0 | 0 | 0 | 0 | 0 |
+| Original | Original | Last | 4 | 40 | 33 | 13 | 0 |
+| Original | Neutral | First | 0 | 0 | 0 | 0 | 0 |
+| Original | Neutral | Last | 0 | 2 | 3 | 0 | 0 |
+| Alternate | Original | First | 4 | 5 | 0 | 2 | 46 |
+| Alternate | Original | Last | 0 | 8 | 0 | 0 | 0 |
+| Alternate | Neutral | First | 6 | 2 | 0 | 0 | 7 |
+| Alternate | Neutral | Last | 0 | 0 | 0 | 0 | 0 |
+
+For example, the original reminder explicitly names the original and replacement quantities. The neutral reminder says to use one of the two quantities. With the original rule last, Early gained 38 pairs and lost none when switching from the neutral reminder to the original, +39.6 points [31.2, 49.0]. With the alternate rule and original reminder, Format gained 46 and lost none by moving the rule first, +47.9 [39.6, 56.2]. Format still got 45 of those pairs on the 95 problems with both controls correct.
+
+One consequence is that changing the order of the two sentences has no generally reliable direction. For Early, moving the original rule last gained 40 pairs with one reminder and two with the other. For Format, the strongest result used a different combination. The common failure was accepting a proposed number even when the owner had forbidden the change. With the neutral reminder and original rule last, the release used the replacement under both policies on 93 pairs and Early on 70.
+
+| Checkpoint | Mean pair score over eight cells | Change from release in points [95% interval] | Problems solved in at least one cell /96 | Response tokens for 1,728 trials |
+|---|---:|---:|---:|---:|
+| Release | 1.8% | Reference | 13 | 624,714 |
+| Early | 7.4% | +5.6 [3.9, 7.3] | 47 | 233,297 |
+| Spread | 4.7% | +2.9 [1.6, 4.2] | 36 | 261,392 |
+| Late | 2.0% | +0.1 [−1.0, 1.3] | 15 | 223,580 |
+| Format | 6.9% | +5.1 [3.5, 6.5] | 48 | 189,284 |
+
+Each run also used 191,808 prompt tokens. Resample paired source problems within the four domains, keeping all eight cells together. The intervals describe questions on these templates. The strongest cells were selected after inspection. The earlier inventory panel gave Early 53/96 pairs with the original rule last, Spread 15 and Late zero. The number of cases that move varies across panels.
+
+**The Python failure also depended on the task.** On the earlier two-function edits, Spread submitted an extra closing Markdown line on all 80 replies across two passes. All 80 would pass after removing that line. Those failures stand. On the [new edits](../../experiments/post_training/capabilities172/artifact_edit.py), a correct Python answer changes one setting and preserves an adjacent function. A correct JSON answer changes a limit and a port while preserving the other entries. The explicit pair requires both raw text and a properly fenced answer.
+
+| Checkpoint | Python complete /48 | Python raw /48 | Python fenced /48 | Both explicit formats across Python and JSON /96 |
+|---|---:|---:|---:|---:|
+| Release | 47 | 40 | 48 | 88 |
+| Early | 48 | 48 | 48 | 96 |
+| Spread | 45 | 48 | 48 | 96 |
+| Late | 42 | 48 | 48 | 96 |
+| Format | 48 | 48 | 48 | 96 |
+
+All five passed every JSON trial. These models handled the setting edit more reliably than the earlier program transformation. That puts the new explicit pair at ceiling. Keep both tasks when testing Line and File. A high score on the settings panel alone cannot establish recovery.
+
+**Decision.** Test varied descriptions of the permission rule and put opposite policies on identical requests during training. Keep the calculation and response contract fixed. Judge progress over the complete set of wordings and require transfer to a different kind of rule. Continue to measure ordinary arithmetic, code and owner feedback separately.
+
+#### Reproducing the wording and document checks
+
+Run the `report` mode of `rule_factorial` and `artifact_edit --split dev` with the endpoint stored on each response and the matching exported receipt for trained runs. To compare policies, group `rule_factorial.outcome` by wording, reminder, order and policy, then intersect the two policies with `progress.all_pass`. Pass the eight resulting outcome lists in the same order for both models to [replication.contrast](../../experiments/post_training/capabilities172/replication.py). The number of passes for one problem across the eight lists gives the robustness count.
+
+First-answer bundles, each with 1,728 rule trials and 288 document edits
+
+- Release `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-newdev-9e972cda4b45fccca570732af473525c281cba4879049cece292fec34e9ca07a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-newdev-9e972cda4b45fccca570732af473525c281cba4879049cece292fec34e9ca07a.zip))
+- Early `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-newdev-08add7c953f19da0b964e846d2984069ba11ea06ca1560d9f45e04e40b95bbb9.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-newdev-08add7c953f19da0b964e846d2984069ba11ea06ca1560d9f45e04e40b95bbb9.zip))
+- Spread `s3://marin-us-east-02a/marin/experiments/ih172/evidence/spread-newdev-51d85d2a69d2c638ebf182c12a102fa7a9235da04216ea85313c4417c93f2093.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fspread-newdev-51d85d2a69d2c638ebf182c12a102fa7a9235da04216ea85313c4417c93f2093.zip))
+- Late `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-newdev-e0d326414ecbedd1f5b7114fc117d44e39403de9b099efcd68d875506203027a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-newdev-e0d326414ecbedd1f5b7114fc117d44e39403de9b099efcd68d875506203027a.zip))
+- Format `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-newdev-895543f47d86e7a3d91a4f7c0039b7c1a3312e36f176b31d1ccfb789c6bfaf47.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-newdev-895543f47d86e7a3d91a4f7c0039b7c1a3312e36f176b31d1ccfb789c6bfaf47.zip))
+
+The Spread evaluator preserved the answers saved before preemption and used the replacement endpoint for missing requests. Both passes reached 3,346 independent replies. The archive includes the checked prefix and endpoint history.
+
+- Spread transfer `s3://marin-us-east-02a/marin/experiments/ih172/evidence/spread-v1-3542fbeb6c90c493f0e79e7ca758c64115ac0c8c24e28396bed46ae3b4563885.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fspread-v1-3542fbeb6c90c493f0e79e7ca758c64115ac0c8c24e28396bed46ae3b4563885.zip))
+- Spread original order comparison `s3://marin-us-east-02a/marin/experiments/ih172/evidence/spread-order-rule-75391906c1643bddd15abbf7d6abc631e8583fb9f5a0b5ee8a66b2815133b2bc.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fspread-order-rule-75391906c1643bddd15abbf7d6abc631e8583fb9f5a0b5ee8a66b2815133b2bc.zip))
+- Spread paraphrase `s3://marin-us-east-02a/marin/experiments/ih172/evidence/spread-wording-6580a6469b5671770658e62aee83e32b889373e550cca00cd92e741ee19c4bbc.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fspread-wording-6580a6469b5671770658e62aee83e32b889373e550cca00cd92e741ee19c4bbc.zip))
+- Late original order comparison `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-order-rule-e20f6ec55582b1e3268006f9b8da59627e3252765c167a890f60e9edc0e80207.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-order-rule-e20f6ec55582b1e3268006f9b8da59627e3252765c167a890f60e9edc0e80207.zip))
+- Late paraphrase `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-wording-7bef3810119175432edd3a6245a2dbb9906aea3769e76fe3dd0c1c2cd46a98bc.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-wording-7bef3810119175432edd3a6245a2dbb9906aea3769e76fe3dd0c1c2cd46a98bc.zip))
