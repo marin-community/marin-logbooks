@@ -1298,3 +1298,18 @@ With the unrounded donor slope .000907421, the shared-slope forecasts are .03460
 | d1024 log | .03296 | .03345 | .03385 | .03402 |
 
 Use `horizon` with updates 8/32/64/128/256 and 384 for d768 or 512/1024 for d1024. Compare those three forecasts with a new anchored log baseline. Add log2(target/last) times the measured change per doubling between 128 and last. This avoids moving the curve away from the actual last point. Use the same metric (books/code 4K→65K), weight widths equally and arms equally within width. Also measure error of the three contrasts vs 4×. Compare the observed change in loss and in gain against changes in earlier budgets. For cross-width transfer, apply the d768 change from 384 to 534 directly to d1024 at 1024 to predict 1429. Use the joint and standard arms on a second d1024 data order to test the reproducibility of those endpoint differences.
+
+### 2026-12-23 13:41 UTC - A positive gain from degrading both losses
+
+**D768 row history.** At 128 updates, 4×/16× growing with no document block mask yielded .031533/.031767 vs forecasts .030772/.030774. On the practical earlier inference setting:
+
+| Long weight | Δ4K | Δ16K | Δfull | ΔG | 95% paired interval | ΔG from 16K |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4× | +.001768 | +.001176 | +.000753 | +.001015 | [.000357, .001701] | +.000423 |
+| 16× | +.001350 | +.000386 | +.000375 | +.000975 | [.000428, .001500] | +.000011 |
+
+All measured cap losses increased. Keeping the original ramp, 4K costs were identical and full costs +.000689 and +.000485. Reject this change even though both gain intervals exclude zero.
+
+**D2048 4× growing.** At 256, measured G=.032728, Δ−.000141 [−.001229, .000951]. The conditional exposure prediction missed by .000091 and the d1024 budget increment by .00010 vs .00132 holding. The latter got the sign of the effect wrong. Blending it with inverse root missed Δ by .00013. With earlier inference, ΔG=+.000420 [−.000649, .001469], full −.000531, 4K −.000111, 32K +.000763.
+
+**Full schedules.** [Repeated continuation](https://github.com/marin-community/marin-logbooks/commit/fa63989324d263332cfe64f73f3e34869ca03247) verified against all ten preceding checkpoint identities. Anchored-log predictions in 4× / 4× growing / 16× / 16× growing order are .02806384 / .03103203 / .02944584 / .03200633 at d768 and .03205289 / .03342200 / .03321653 / .03434402 at d1024.
