@@ -45,7 +45,7 @@ from experiments.grug.moe_hero_ep.weights import (
 
 from . import measure
 from .horizon import PILOT
-from .native import NativeScorer, stage_model_and_checkpoint
+from .native import NativeScorer, WeightLoader, stage_model_and_checkpoint
 from .train import D2048_65K_NAME, D2048_65K_STEP, D2048_65K_VERSION
 
 ATTENTION = tuple(f"stacked_blocks.stacked.{name}." for name in ("rms_attn", "attn_gated_norm", "attn", "sconv_attn"))
@@ -182,7 +182,7 @@ class Interpolation:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Resolve the parent independently of the pilot's 262K attention policy."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = measure.scoring_parser(__doc__)
     parser.add_argument("--parent-checkpoint")
     parser.add_argument("--fraction", required=True, type=float)
     parser.add_argument("--scope", type=Scope, choices=list(Scope), default=Scope.ALL)
@@ -220,16 +220,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
-def main():
-    args = parse_args()
-    configure_coreweave_s3()
+def score_variant(args: argparse.Namespace, *, load_weights: WeightLoader, provenance: dict) -> None:
+    """Score one in-memory weight intervention with its own identity on every native row."""
     fs, key = filesystem_for(args.out)
     if fs.exists(key):
         raise FileExistsError(args.out)
     dataset_hash, examples = measure.read_examples(args.corpus, args.per_source, args.sources)
-    blend = Interpolation(
-        Endpoint.open(args.parent_checkpoint), Endpoint.open(args.checkpoint), args.fraction, args.scope
-    )
     scorer = NativeScorer(
         args.size,
         args.stage,
@@ -238,18 +234,21 @@ def main():
         log_scale=args.log_scale,
         depth_ramp=args.depth_ramp,
         uniform_ramp=args.uniform_ramp,
-        load_weights=blend.load,
+        tail_slope=args.tail_slope,
+        load_weights=load_weights,
     )
     cfg = scorer.model.config
     groups = measure.grouped_trials(scorer.tokenizer, examples, args.conditions)
     if max(width for width, _ in groups) > cfg.max_seq_len:
-        raise ValueError("Cohort exceeds the 262K window")
-    measure.warn_if_short_scaled(groups, cfg.log_scaling_n_floor)
+        raise ValueError(f"Cohort exceeds the {args.stage} window")
+    if cfg.log_scaling_n_floor is not None:
+        measure.warn_if_short_scaled(groups, cfg.log_scaling_n_floor)
     rows = measure.measure(
         scorer, groups, args.batch_tokens, num_devices=scorer.mesh.size, token_losses=args.token_losses
     )
     metadata = dict(
-        **blend.metadata(),
+        **provenance,
+        **scorer.tail_metadata,
         dataset_hash=dataset_hash,
         stage=args.stage,
         size=args.size,
@@ -264,6 +263,15 @@ def main():
         for row in rows:
             output.write(json.dumps({**row, **metadata}, allow_nan=False) + "\n")
     print("wrote", len(rows), args.out, flush=True)
+
+
+def main():
+    args = parse_args()
+    configure_coreweave_s3()
+    blend = Interpolation(
+        Endpoint.open(args.parent_checkpoint), Endpoint.open(args.checkpoint), args.fraction, args.scope
+    )
+    score_variant(args, load_weights=blend.load, provenance=blend.metadata())
 
 
 if __name__ == "__main__":

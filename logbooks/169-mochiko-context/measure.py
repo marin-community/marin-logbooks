@@ -200,10 +200,23 @@ def measure(
     return results
 
 
+def scoring_parser(description: str) -> argparse.ArgumentParser:
+    """Expose tail scaling only in workers that apply it and save its identity."""
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument(
+        "--tail-slope",
+        type=float,
+        metavar="B",
+        help="Above 65536 visible keys, use the global Q multiplier at 65536 plus B * ln(keys / 65536).",
+    )
+    return parser
+
+
 def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser | None = None) -> argparse.Namespace:
     """Read the common scoring options, with optional caller-specific arguments."""
     if parser is None:
         parser = argparse.ArgumentParser()
+    parser.set_defaults(tail_slope=None)
     parser.add_argument("--corpus", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--size", required=True)
@@ -246,6 +259,10 @@ def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser
     parser.add_argument("--conditions", nargs="+")
     parser.add_argument("--sources", nargs="+")
     args = parser.parse_args(argv)
+    if args.tail_slope is not None and (
+        not math.isfinite(args.tail_slope) or args.stage == "qwen" or args.query_adapter
+    ):
+        parser.error("--tail-slope requires a finite slope and native attention without a fitted query adapter")
     if not all(map(math.isfinite, (args.depth_ramp, args.uniform_ramp))):
         parser.error("Query ramps require finite log multipliers")
     if args.stage == "qwen" and (
@@ -299,6 +316,7 @@ def load_scorer(args: argparse.Namespace):
             log_scale=args.log_scale,
             depth_ramp=args.depth_ramp,
             uniform_ramp=args.uniform_ramp,
+            tail_slope=args.tail_slope,
         )
         if args.query_adapter:
             from .fit_adapter import load_adapter  # noqa: PLC0415 - JAX only.
@@ -311,7 +329,7 @@ def load_scorer(args: argparse.Namespace):
 
 
 def main():
-    args = parse_args()
+    args = parse_args(parser=scoring_parser(__doc__))
     fs, key = filesystem_for(args.out)
     if fs.exists(key):
         raise FileExistsError(args.out)
@@ -346,6 +364,8 @@ def main():
                 log_scaling_alpha=config.log_scaling_alpha if config is not None else None,
                 log_scaling_power=config.log_scaling_power if config is not None else None,
             )
+            if args.tail_slope is not None:
+                row.update(scorer.tail_metadata)
             output.write(json.dumps(row, allow_nan=False) + "\n")
     print("wrote", len(results), args.out, flush=True)
 

@@ -5,6 +5,7 @@
 
 import dataclasses
 import json
+import math
 from collections.abc import Callable
 
 import equinox as eqx
@@ -22,7 +23,14 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 from transformers import AutoTokenizer
 
-from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LCE_PHASES, LogScaling, lce_continuation, lce_model
+from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import (
+    LCE_65K,
+    LCE_262K,
+    LCE_PHASES,
+    LogScaling,
+    lce_continuation,
+    lce_model,
+)
 from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import (
     H100LadderRung,
     final_checkpoint_path,
@@ -131,6 +139,65 @@ def with_query_ramp(
     )
 
 
+@dataclasses.dataclass(frozen=True)
+class QueryTail:
+    """Continue the existing global Q multiplier linearly in log visible keys."""
+
+    slope: float
+    anchor: float
+    knot: int
+
+    @classmethod
+    def from_config(cls, cfg: GrugModelConfig, slope: float, *, knot: int = LCE_65K.seq_len) -> "QueryTail":
+        anchor = 1.0
+        if cfg.log_scaling_n_floor is not None:
+            assert cfg.log_scaling_alpha is not None and cfg.log_scaling_power is not None
+            growth = math.log(max(knot / cfg.log_scaling_n_floor, 1.0))
+            anchor = (1 + cfg.log_scaling_alpha * growth) ** cfg.log_scaling_power
+        end = anchor + slope * math.log(LCE_262K.seq_len / knot)
+        if not 0 < end <= np.finfo(np.float32).max:
+            raise ValueError("Global Q scaling must stay positive and finite through 262,144 visible keys")
+        return cls(slope, anchor, knot)
+
+    def metadata(self) -> dict:
+        """Identify this parameter-free query adapter in the existing paired analysis."""
+        recipe = dict(
+            tail_rule="anchor+slope*ln(visible/knot)",
+            tail_knot=self.knot,
+            tail_anchor=self.anchor,
+            tail_slope=self.slope,
+        )
+        return dict(**recipe, adapter_sha256=digest(recipe))
+
+    def scale(self, visible: jax.Array, original: jax.Array | None) -> jax.Array:
+        ratio = jnp.maximum(visible.astype(jnp.float32) / self.knot, 1.0)
+        after = self.anchor + self.slope * jnp.log(ratio)
+        return jnp.where(visible > self.knot, after, 1.0 if original is None else original)
+
+
+class _TailAttention(eqx.Module):
+    attention: CausalSelfAttention | _RampedAttention
+    tail: QueryTail = eqx.field(static=True)
+
+    def __call__(self, x, mask: AttentionMask, *, disable_rope, is_global, global_query_scale):
+        if x.shape[1] > self.tail.knot:
+            assert mask.fa4_bounds is not None
+            visible = _visible_full_causal_keys(*mask.fa4_bounds)
+            global_query_scale = self.tail.scale(visible, global_query_scale)
+        return self.attention(
+            x, mask, disable_rope=disable_rope, is_global=is_global, global_query_scale=global_query_scale
+        )
+
+
+def with_query_tail(model: Transformer, tail: QueryTail) -> Transformer:
+    """Apply the tail before any existing per-layer ramp and only on global attention."""
+    return eqx.tree_at(
+        lambda m: m.stacked_blocks.stacked.attn,
+        model,
+        replace_fn=lambda attention: _TailAttention(attention, tail),
+    )
+
+
 type WeightLoader = Callable[[str, GrugModelConfig, jax.sharding.Mesh], Transformer]
 
 
@@ -202,10 +269,13 @@ class NativeScorer:
         log_scale: LogScaling | None = None,
         depth_ramp: float = 0.0,
         uniform_ramp: float = 0.0,
+        tail_slope: float | None = None,
         load_weights: WeightLoader = _compute_weights,
     ):
         model, default_checkpoint = stage_model_and_checkpoint(size, stage)
         model = inference_attention(model, qk_mult=qk_mult, log_scale=log_scale)
+        tail = QueryTail.from_config(model, tail_slope) if tail_slope is not None else None
+        self.tail_metadata = tail.metadata() if tail is not None else {}
         self.checkpoint = default_checkpoint if checkpoint is None else checkpoint
         if jax.default_backend() != "gpu":
             raise RuntimeError("Native Mochiko scoring requires the JAX GPU extra")
@@ -224,6 +294,8 @@ class NativeScorer:
         weights, self.mesh = _restore(self.checkpoint, config, expert_shards=expert_shards, load_weights=load_weights)
         with jax.set_mesh(self.mesh):
             self.model = with_query_ramp(weights, depth_ramp=depth_ramp, uniform_ramp=uniform_ramp)
+            if tail is not None:
+                self.model = with_query_tail(self.model, tail)
         self.query_params: QueryParams | None = None
         self.sharding = NamedSharding(self.mesh, P(BATCH_AXES, None))
 
