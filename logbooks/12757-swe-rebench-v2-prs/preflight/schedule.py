@@ -62,6 +62,18 @@ def cleanup_sandbox(rec):
         return None
     if rec.get("phase") == "grade" and rec.get("exception") == "TimeoutError":
         return rec.get("sandbox")
+    # A proxy failure can interrupt grading and also leave cleanup unconfirmed.
+    # Require a verified offline checkout and no other diagnostic markers.
+    if (
+        rec.get("phase") == "grade"
+        and rec.get("exception") == "ConnectionError"
+        and rec.get("markers") in (["502"], ["503"], ["504"])
+        and rec.get("cutoff") is True
+        and rec.get("checkout_exit") == 0
+        and rec.get("head")
+        and rec.get("ancestry_size", 0) > 0
+    ):
+        return rec.get("sandbox")
     if rec.get("phase") == "open" and rec.get("exception") == "ConnectionError" and not rec["cutoff"]:
         # Shellbox failed before opened.json. Only its specific provider error identifies this sandbox.
         match = MISSING_IP.fullmatch(rec.get("detail", ""))
@@ -91,7 +103,10 @@ def effective_receipt(path):
     if sandbox and proof.exists():
         check = read(proof)
         assert check["absent"] == sandbox and check["at"] >= rec["finished"]
-        status = {"grade": "timeout", "open": "setup_interrupted", "checkout": "unverified_checkout"}[rec["phase"]]
+        if rec["phase"] == "grade":
+            status = "timeout" if rec["exception"] == "TimeoutError" else "no_grade"
+        else:
+            status = {"open": "setup_interrupted", "checkout": "unverified_checkout"}[rec["phase"]]
         return {**rec, "status": status, "cleanup_buffer": max(0, RESERVE - rec["seconds"])}
     return rec
 

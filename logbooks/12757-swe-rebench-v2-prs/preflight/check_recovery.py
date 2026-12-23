@@ -42,7 +42,7 @@ class LocalProvider:
         return []
 
     async def absent(self, sandbox):
-        if self.case in ("unconfirmed", "setup-visible", "checkout-visible"):
+        if self.case in ("unconfirmed", "setup-visible", "checkout-visible", "proxy-visible"):
             return False
         (ROOT / ("absent-" + sandbox)).touch()
         return True
@@ -90,7 +90,19 @@ class LocalProvider:
             os.kill(os.getpid(), signal.SIGKILL)
         elif key == "slow":
             status = "cleanup_uncertain"
-            rec.update(phase="grade", exception="TimeoutError")
+            if self.case.startswith("proxy-"):
+                rec.update(
+                    phase="grade",
+                    exception="ConnectionError",
+                    markers=["502"],
+                    checkout_exit=0,
+                    head="base",
+                    ancestry_size=1,
+                )
+                if self.case == "proxy-egress":
+                    rec["markers"].append("egress")
+            else:
+                rec.update(phase="grade", exception="TimeoutError")
         elif key == "next":
             deleted = SETUP_ID if self.case.startswith("setup-") else "slow-reference-1"
             assert (ROOT / ("absent-" + deleted)).is_file()
@@ -152,7 +164,13 @@ def rehearse(case):
             assert state["outcomes"] == {"qualified_clean": 1, "setup_interrupted": 1, "reference_named_failure": 1}
             assert state["cleanup_buffer_hours"] == round((RESERVE - 81) / 3600, 5)
             assert read(root / "attempts/slow/reference-1/deletion.json")["absent"] == SETUP_ID
-        elif case == "setup-unknown":
+        elif case == "proxy-absent":
+            assert result == 0 and issued == [*prefix, "slow-reference-1", "next-reference-1"]
+            assert restarts == [os.EX_TEMPFAIL] and state["inventory_empty"]
+            assert state["outcomes"] == {"qualified_clean": 1, "no_grade": 1, "reference_named_failure": 1}
+            assert state["cleanup_buffer_hours"] == round((RESERVE - 900) / 3600, 5)
+            assert read(root / "attempts/slow/reference-1/receipt.json")["status"] == "cleanup_uncertain"
+        elif case in ("setup-unknown", "proxy-egress"):
             assert result == 2 and issued == [*prefix, "slow-reference-1"]
             assert state["stop"] == "cleanup_uncertain" and not restarts
         elif case in ("checkout-timeout", "checkout-disconnected"):
@@ -164,7 +182,7 @@ def rehearse(case):
             assert result != 0 and issued == [*prefix, "slow-reference-1"]
             assert state["stop"] == "isolation_error"
             assert restarts == ([os.EX_TEMPFAIL] if case == "checkout-visible" else [])
-        elif case in ("unconfirmed", "setup-visible"):
+        elif case in ("unconfirmed", "setup-visible", "proxy-visible"):
             assert result != 0 and issued == [*prefix, "slow-reference-1"]
             assert state["stop"] == "cleanup_uncertain" and restarts == [os.EX_TEMPFAIL]
         elif case == "isolation":
@@ -229,6 +247,8 @@ if __name__ == "__main__":
     for scenario in ("resume", "saved-grade", "budget", "unconfirmed", "isolation"):
         rehearse(scenario)
     for scenario in ("setup-absent", "setup-visible", "setup-unknown"):
+        rehearse(scenario)
+    for scenario in ("proxy-absent", "proxy-visible", "proxy-egress"):
         rehearse(scenario)
     for scenario in (
         "checkout-timeout",
