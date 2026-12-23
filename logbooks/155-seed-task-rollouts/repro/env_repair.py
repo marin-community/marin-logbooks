@@ -1602,7 +1602,13 @@ def collect_webuniverse(
                 mode = "inline"
             else:
                 mode = "image"
-            instructions = docker_instructions(result.get("dockerfile", ""))
+            # The row's own recipe is the pool's rewritten one (public node base); the archive keeps the
+            # upstream private base image, so use the row's Dockerfile for the build steps.
+            document = declared_environment(row["ENVIRONMENT"])
+            dockerfile = str(document.get("dockerfile") or "")
+            if not dockerfile:
+                dockerfile = result.get("dockerfile", "")
+            instructions = docker_instructions(dockerfile)
             non_copy = [
                 instruction
                 for instruction in instructions
