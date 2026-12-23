@@ -1571,12 +1571,11 @@ def build_job(job: ImageJob, bases: dict[str, OciImage], authfile: Path) -> tupl
 
 
 def unpacked_image_bytes(reference: str, authfile: Path, directory: Path) -> int:
-    """The disk one base image occupies after unpack, measured once per base."""
+    """The disk one base image occupies after unpack, summed from its layers without unpacking it."""
     if directory.exists():
         shutil.rmtree(directory)
     directory.mkdir(parents=True)
     layout = directory / "oci"
-    bundle = directory / "bundle"
     run_command(
         [
             "skopeo",
@@ -1592,15 +1591,30 @@ def unpacked_image_bytes(reference: str, authfile: Path, directory: Path) -> int
             f"oci:{layout}:base",
         ]
     )
-    run_command(["umoci", "unpack", "--image", f"{layout}:base", str(bundle)])
+    index = json.loads((layout / "index.json").read_text())
+    manifest = json.loads((layout / "blobs" / "sha256" / index["manifests"][0]["digest"].split(":", 1)[1]).read_text())
     total = 0
-    for path in (bundle / "rootfs").rglob("*"):
-        if path.is_symlink():
-            continue
-        try:
-            total += path.lstat().st_size
-        except OSError:
-            continue
+    for layer in manifest["layers"]:
+        blob = layout / "blobs" / "sha256" / layer["digest"].split(":", 1)[1]
+        stream: Any
+        media = layer.get("mediaType", "")
+        if media.endswith("+zstd"):
+            import zstandard
+
+            raw = blob.open("rb")
+            stream = zstandard.ZstdDecompressor().stream_reader(raw)
+        elif media.endswith("+gzip"):
+            stream = gzip.open(blob, "rb")
+        else:
+            stream = blob.open("rb")
+        with tarfile.open(fileobj=stream, mode="r|") as handle:
+            for member in handle:
+                if member.isreg():
+                    total += member.size
+                elif member.isdir():
+                    total += 4096
+        if media.endswith("+zstd"):
+            raw.close()
     shutil.rmtree(directory, ignore_errors=True)
     return total
 
