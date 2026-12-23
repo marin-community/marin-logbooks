@@ -515,3 +515,35 @@ status: active
 - Decision and next action: r3 is the mix of record; publish it and report parity. The corpus v8 seal
   runs as a separate in-region job so the decontamination corpus finally carries the full required
   suite. No training launch.
+
+### 2026-12-23 05:15 UTC - Eval corpus v8 is sealed: AA complete, uncheatable complete, lm-eval complete_with_failures
+
+- Question or hypothesis and reason for trying it: the mix-level decontamination step needs a sealed
+  eval corpus, and `aa-index-v4.1.1-v8` could not be sealed without the gated GPQA records that
+  `leaderboard_gpqa` reads. The question was whether an in-region job holding the prescribed read-only
+  gated-dataset reference can seal all three levels end to end.
+- Published source revision: Marin branch `lce-mix-natural` at `ee20bbb0b5d`.
+- Command or material configuration: in-region BATCH CPU on `cw-us-east-02a`, `--no-wait`, no timeout:
+  `/benfeuer/lcemix-decon-v8-seal2` (`prepare_eval_corpus.py` with `--secret-ref
+  secret/tasks/users/me/hf --secret-behavior isolate --extra=cpu --extra=lm_eval`, 8 CPU / 64 GB), then
+  the read-only `/benfeuer/lcemix-decon-v8-check` (prints each manifest's status and corpus version).
+- External inputs and artifact references: `s3://marin-us-east-02a/marin/datakit/decontam/evals/aa-index-v4.1.1-v8/`
+  (`_manifest.json`, `aa/_manifest.json`, `uncheatable/_manifest.json`, `lmh/_manifest.json`).
+- Result, including failure or restart: the first attempt (`lcemix-decon-v8-seal`, 4 CPU / 32 GB) ran
+  23 min 56 s and was recorded failed with `exit=0 failures=1` and no traceback or memory sample,
+  after it had already sealed the AA (11/11) and uncheatable (7/7) manifests and written 546 lm-eval
+  tasks. The resumption finished the remaining lm-eval tasks in 20 min 26 s: 254 staged, 558 already
+  present, 116 failures. Verified statuses: AA `complete`, uncheatable `complete`, lm-eval
+  `complete_with_failures`, top-level manifest present with corpus version `aa-index-v4.1.1-v8`.
+- Evidence: the `lcemix-decon-v8-check` lines naming each manifest with its status; the `lmh summary`
+  line "254 succeeded, 558 skipped (existing), 116 failed".
+- Interpretation and limitations: `complete_with_failures` is the expected shape here, not a partial
+  corpus — the 116 failures are all tasks the loader lists as best-effort (IFEval and
+  `leaderboard_ifeval` on a missing `langdetect`, logiqa-style loading scripts, `include_base_44`, and
+  bare-name HF ids such as `truthful_qa`), and the script refuses to seal when a *required* task is
+  incomplete, so its success is the assertion that all 223 required tasks have artifacts. The
+  first attempt's failure is recorded as an infrastructure-level task death rather than a data
+  problem: same script, same inputs, only the memory request changed.
+- Decision and next action: the sealed v8 corpus is the input the mix-level decon scan was missing, so
+  that scan is now implementable as a binding over the flat band caches plus this corpus. The mix of
+  record remains r3. No training launch.
