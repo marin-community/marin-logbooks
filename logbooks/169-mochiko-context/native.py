@@ -174,6 +174,16 @@ class NativeScorer:
         with jax.set_mesh(self.mesh):
             return np.asarray(target_logprobs(self.model, *self._inputs(tokens, positions, targets)))
 
+    def causal_logits(self, tokens: np.ndarray, positions: np.ndarray) -> np.ndarray:
+        """Project a small set of positions with the entire suffix present for causality checks."""
+        width = 1 << (tokens.shape[1] - 1).bit_length()
+        padded = np.pad(tokens, ((0, 0), (0, width - tokens.shape[1])))
+        with jax.set_mesh(self.mesh):
+            ids, indices, _ = self._inputs(padded, positions, np.zeros_like(positions))
+            hidden = target_states(self.model, ids, indices)
+            head = jax.sharding.reshard(self.model.output_proj, P())
+            return np.asarray(jnp.einsum("bth,hv->btv", hidden, head, preferred_element_type=jnp.float32))
+
     def score_scales(self, recent, full, scales: tuple[float, ...]) -> np.ndarray:
         """Get [scale, batch, target] log probabilities with two shared forward passes."""
         if not np.array_equal(recent[2], full[2]):

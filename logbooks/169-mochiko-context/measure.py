@@ -240,12 +240,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
-def main():
-    args = parse_args()
-    fs, key = filesystem_for(args.out)
-    if fs.exists(key):
-        raise FileExistsError(args.out)
-    digest, examples = read_examples(args.corpus, args.per_source, args.sources)
+def load_scorer(args: argparse.Namespace):
+    """Load a pinned scorer, native configuration and required batch divisor."""
     if args.stage == "qwen":
         from .qwen import QwenScorer  # noqa: PLC0415 - PyTorch is optional on JAX workers.
 
@@ -259,6 +255,16 @@ def main():
         config = scorer.model.config
         devices = scorer.mesh.size
     print("loaded", scorer.checkpoint, flush=True)
+    return scorer, config, devices
+
+
+def main():
+    args = parse_args()
+    fs, key = filesystem_for(args.out)
+    if fs.exists(key):
+        raise FileExistsError(args.out)
+    digest, examples = read_examples(args.corpus, args.per_source, args.sources)
+    scorer, config, devices = load_scorer(args)
     groups = grouped_trials(scorer.tokenizer, examples, args.conditions)
     floor = config.log_scaling_n_floor if config is not None else None
     if floor is not None:

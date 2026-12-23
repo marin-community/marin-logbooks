@@ -99,6 +99,16 @@ class QwenScorer:
         return torch.cat(scores).reshape(targets.shape).cpu().numpy()
 
     @torch.inference_mode()
+    def causal_logits(self, tokens: np.ndarray, positions: np.ndarray) -> np.ndarray:
+        """Project a small set of positions with the entire suffix present for causality checks."""
+        # _score_chunks trims after the last requested predictor. Include the
+        # final input position so that future tokens reach the model.
+        indices = np.pad(positions, ((0, 0), (0, 1)), constant_values=tokens.shape[1] - 1)
+        chunks = self._score_chunks(tokens, indices, np.zeros_like(indices))
+        logits = torch.cat([values for _, values in chunks]).reshape(*indices.shape, -1)
+        return logits[:, :-1].cpu().numpy()
+
+    @torch.inference_mode()
     def score_greedy(
         self, tokens: np.ndarray, positions: np.ndarray, targets: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
