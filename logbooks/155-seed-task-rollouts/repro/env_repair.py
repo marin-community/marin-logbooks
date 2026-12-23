@@ -1066,6 +1066,17 @@ def prepare_rootfs_devices(rootfs: Path) -> None:
     link = proc / "1" / "exe"
     if not link.is_symlink():
         os.symlink(executable, link)
+    # This network has no usable IPv6 route; prefer IPv4 for apt and for getaddrinfo users.
+    gai = rootfs / "etc" / "gai.conf"
+    preference = "precedence ::ffff:0:0/96 100"
+    existing = gai.read_text(encoding="utf-8") if gai.exists() else ""
+    if preference not in existing:
+        gai.write_text(existing + "\n" + preference + "\n", encoding="utf-8")
+    apt_conf = rootfs / "etc" / "apt" / "apt.conf.d"
+    apt_conf.mkdir(parents=True, exist_ok=True)
+    (apt_conf / "99env-repair-ipv4").write_text(
+        'Acquire::ForceIPv4 "true";\nAcquire::http::Timeout "30";\nAcquire::Retries "3";\n', encoding="utf-8"
+    )
 
 
 def chroot_exec(rootfs: Path, command: str, environment: dict[str, str], timeout: int = 3600) -> None:
