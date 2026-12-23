@@ -644,3 +644,13 @@ Check a single earlier, shallower ramp. Keep QK 1.48 and use `--log-scale 5632 .
 **Data check.** CPU audit `cg169-audit-tail-d768-a` on [d1241db](https://github.com/marin-community/marin-logbooks/commit/d1241db8ea44f4483d2b20870c82ff5ba93ae58e) used `train --size d768 --phase 65k --version 2026.12.23 --long-weight 4 --attention growing --updates 128 --at-update 8 --at-update 32 --at-update 64 --tail-factor 3 --audit-tail-rows 128 --wandb-mode offline`. In 128 actual rows the late reweighting changed 46. Weight above 49,152 visible keys rose from 639,206 to 1,180,093 (7.62% to 14.07%). Weight through 16,384 remained 5,753,316. The first two batches establish the magnitude on this sample. Use the same flags with `--run` in place of the audit option for training.
 
 At d1536 1× step 256 the 16K gain was .021188 vs .02170 predicted at 32 and .02111 predicted using 8/32/128. B and D were .02592 and .00473. At 32 they were .02520 and .00876. Most of this improvement is a reduction in distractor cost. The uncalibrated width law gave .01801, moving from d1024 without adjustment gave .02292 and log size .02023.
+
+### 2026-12-23 09:17 UTC - Forecast the fourth large-width trajectory
+
+At d1536 16K 16×, updates 8 and 32 measured .01176 and .01808. B/D at 32 were .02535/.00726. The frozen calibrated width law predicts .02187 and .02337 at 128/256 and the component model .02113 and .02206. The blind endpoints were .01923 (width), .02298 (components), .02094 (log size) and .02404 (d1024 carry).
+
+At d1024 65K step 512, G averaged .03008/.03119/.03235 at 1×/4×/16× growing. The 16× growing effect vs 4× was +.00116 [−.00006, .00237]. Both short (−.00033) and long loss (−.00149 [−.00286, −.00023]) improved at the point estimate. Keep the original 1024 forecast.
+
+**16K to 65K exchange.** For d768 at 128, standard 4× gave B=.01989, D=.00667, G=.01322. With growing queries B=.02142, D=.00336, G=.01805. This includes a true benefit increase of .00153 [.00059, .00254]. Reduced distractor cost accounts for the other .00331. Higher 16K loss contributes to that cost decline. For Qwen 2B the three quantities are .02801, .00083, .02719, using tokenizer-specific control text. The comparison on true prompts retains identical target text.
+
+**Replication.** Use an independent shuffle with `--data-seed 169` for d768 65K 4× standard and growing. Keep the model, schedule, mixture and evaluation fixed. Run both directly to 384 with saves at 8,32,64,128,256. Freeze the 128-update effect from the original run (+.00339 gain, −.00340 full BPB). Compare with the 384-update effect and check for a short or intermediate penalty. This varies the data order from the same parent, leaving uncertainty about other starting checkpoints.
