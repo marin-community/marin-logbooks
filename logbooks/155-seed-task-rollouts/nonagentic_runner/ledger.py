@@ -26,11 +26,13 @@ LEDGER = LANE_DIR / "ledger.parquet"
 LEDGER_CSV = LANE_DIR / "ledger.csv"
 SUMMARY = LANE_DIR / "ledger_summary.json"
 MTIMES = LANE_DIR / "ledger_sources.json"
+SHARD_SOURCES = LANE_DIR / "shard_sources.json"
+MANIFEST = "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/shards.parquet"
 # Shards shorter than this only collected finished attempts, so their rate is not a slot's rate.
 MIN_RATE_SECONDS = 120
 
 COLUMNS = (
-    "shard_id", "slot", "teacher", "region", "root", "state", "rows_written", "failures", "pending",
+    "shard_id", "slot", "source", "teacher", "region", "root", "state", "rows_written", "failures", "pending",
     "n_tasks", "pass", "attempts", "wall_seconds", "prompt_tokens", "completion_tokens",
     "first_started_at", "updated_at", "error", "sweep", "endpoint", "config",
 )
@@ -76,6 +78,17 @@ def read_state(root: str, seen: dict[str, float]) -> tuple[list[dict], dict[str,
             document = json.loads((directory / name).read_text())
             rows.append({name: document.get(name) for name in COLUMNS})
     return rows, current
+
+
+def shard_sources(manifest: str) -> dict[str, str]:
+    """Each shard's source, cached beside the ledger; the manifest carries it and the state does not."""
+    if SHARD_SOURCES.exists():
+        return json.loads(SHARD_SOURCES.read_text())
+    with StoragePath(manifest).open("rb") as stream:
+        rows = pq.read_table(stream, columns=["shard_id", "source"]).to_pylist()
+    mapping = {row["shard_id"]: row["source"] for row in rows}
+    SHARD_SOURCES.write_text(json.dumps(mapping))
+    return mapping
 
 
 def load_ledger() -> dict[str, dict]:
@@ -163,6 +176,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-root", required=True, help="Lane root holding the workers' state directory.")
     parser.add_argument("--plan", default=str(PLAN), help="Placement summary from placement.py.")
+    parser.add_argument("--manifest", default=MANIFEST, help="The shard manifest, for each shard's source.")
     arguments = parser.parse_args()
     configure_coreweave_s3()
     seen = json.loads(MTIMES.read_text()) if MTIMES.exists() else {}
@@ -170,6 +184,9 @@ def main() -> None:
     present = {Path(path).stem for path in current}
     records = {key: row for key, row in load_ledger().items() if key in present}
     records.update({row["shard_id"]: row for row in fresh if row["shard_id"]})
+    sources = shard_sources(arguments.manifest)
+    for shard_id, row in records.items():
+        row["source"] = sources.get(shard_id)
     write_ledger(records)
     MTIMES.write_text(json.dumps(current))
     report = summarise(records, json.loads(Path(arguments.plan).read_text()))
