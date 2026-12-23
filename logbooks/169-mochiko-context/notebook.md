@@ -572,3 +572,13 @@ Use the five checkpoints to check curve shape. 2048 remains the main budget test
 **Logit scale.** The [two-pass grid](https://github.com/marin-community/marin-logbooks/commit/7de7deb3b58882e6193edbb8b53ee640437f7a3e) selects **.875** at d512 and d1024. Extra gain vs the native endpoint within the same job was .000095 [−.000318, .000475] and .000351 [.000080, .000628]. Increasing to 1.125 hurt by .000963 and .001165. Use `--context-scales 0 .875 1` at d2048 16× 256. The scale-one scores differ slightly (about .00002 at d1024) from the independent run with a different batch shape. Use the paired endpoint.
 
 **Operational update.** Explicit `-e CUDA_LAUNCH_BLOCKING 1` allowed the 32 H100 EP8 CP1 d1536 16K pilot to reach its first intermediate saves. Use this setting for both arms. The extra save at 16 distinguishes the new artifact and stays outside the original forecast.
+
+### 2026-12-23 08:53 UTC - Test calibration on the two widest models
+
+d1536 1× at 16K now runs on 32 H100s with EP8, CP1 and synchronous CUDA launch. G rose from 0.00909 to 0.01644 in updates 8–32. The 32-step recovery model forecasts 0.02021 and 0.02170 at 128 and 256. The component fit gives 0.01958 and 0.02054. Compare with simply keeping 0.01644. At 32, the exchange control gives benefit 0.02520 less distraction 0.00876.
+
+For d2048 4× at 16K, update 128 gave 0.021279 vs 0.020530 predicted from update 32. The three-point inverse root forecasts update 256 at 0.021730 (books 0.008968, code 0.041706, actions 0.014516, MRCR separately 0.372319). Keep both earlier forecasts intact.
+
+With d768 at 65K, 4× with growing attention gave 0.03045 at update 128 vs 0.02973 forecast. Relative to plain 4×, gain changed +0.00339 [0.00183, 0.00504], short BPB −0.00001 [−0.00040, 0.00039] and full BPB −0.00340 [−0.00492, −0.00194]. Thus we can obtain most of the 16× growing improvement with the original mixture. Continue to 384 updates and test other widths. The 16× growing contrast had a larger short cost (+0.00104).
+
+On the d2048 16× endpoint, the previously selected two-pass scale 0.875 raised G from 0.022348 to 0.022669, a gain of 0.000321 [0.000082, 0.000551]. This is a small calibration effect that requires both forward passes. Keep it separate from the one-pass scores.
