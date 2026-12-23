@@ -1421,3 +1421,22 @@ Observed 16× G=.032170 at 128, books .020506 and code .043834. The .033245 fore
 | 512 | .03217 | .03341 | .03490 | .03379 | .03360 | .03421734 |
 
 Paired exposure forecasts at 256 and 512 are respectively +.00011/+.00005 (inverse root), +.00075/+.00025 (increment) and +.00043/+.00015 (blend). The 4× outcomes were already visible. The 16× outcomes were withheld. Score the paired full and short losses to separate changes in the use of long context from short-window damage.
+
+### 2026-12-23 14:18 UTC - Charge the short-window effect
+
+[Correction code](https://github.com/marin-community/marin-logbooks/commit/22127d7bac36abd73b3b0878035a0dad76998f91). Run `conditional_bias` and `conditional_report` with the same change to `--history-guard` or `--similarity-scale`. At both widths the largest eligible reduction is with the original .25 global plus .25 conditional at cosine multiplier 16, using all prompt successors (`--history-guard 0`). Comparison is per domain for the direction of full loss and on mean BPB for cap costs and advantage over global .5. All rows use the same teacher-forced continuation. Native attention can still use earlier continuation tokens. Correction counts stay fixed once the prompt ends.
+
+| Width | Exclusion | Cosine multiplier | Δ4K | Δ16K | Δ32K | Δfull | ΔG | Full vs global .5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 768 | 0 | 16 | −.002403 | −.004780 | −.006763 | −.008494 | +.006091 | −.002428 |
+| 768 | 4096 | 16 | 0 | −.002754 | −.005161 | −.006983 | +.006983 | −.002090 |
+| 768 | 16384 | 8 | 0 | 0 | −.002576 | −.005080 | +.005080 | −.000915 |
+| 768 | 16384 | 32 | 0 | 0 | −.003336 | −.005587 | +.005587 | −.001423 |
+| 1024 | 0 | 16 | +.000312 | −.000856 | −.002315 | −.003827 | +.004140 | −.000879 |
+| 1024 | 4096 | 16 | 0 | +.000147 | −.001487 | −.002889 | +.002889 | −.000688 |
+| 1024 | 16384 | 8 | 0 | 0 | −.000149 | −.002095 | +.002095 | −.000191 |
+| 1024 | 16384 | 32 | 0 | 0 | −.000938 | −.002501 | +.002501 | −.000597 |
+
+Conditional alone at .5 lowers d768 full loss by .009199 but raises d1024 short loss .002210. At half strength the blend helps on every cap with Δfull −.005373/−.002816 and ΔG +.003081/+.002008. The sum beats matched-strength global controls even at this lower strength by .001347 and .000593 on full BPB.
+
+**d2048 transfer.** At 512 on standard and joint with earlier inference, test the same setting and the 16K exclusion control. Keep coefficient .25 as the fixed transfer and test .125 as the width adjustment, anticipating ΔG about .001 and Δfull about −.0014 if the last two effects halve. Require ≥.001 improvement in G with positive lower bound, ≥.001 full improvement with both domains improving and no cap costing more than .0005. Compare to equal-strength global with a target of .00025 advantage at half strength. Also test the two exposure and attention factors separately on long actions. Additional compute for this correction includes vocabulary projections at every prompt position, plus the query-by-history similarities and weighted sums. Keep this separate from training gains.
