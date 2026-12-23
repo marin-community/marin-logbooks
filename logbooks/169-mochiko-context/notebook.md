@@ -2621,3 +2621,15 @@ The 16× .75 treatment improves full by .006564 [.004916, .008344] and adds .004
 Also compare the original 4× and growing 16× at the default rate through 32 (cd10bd4f and 869f8c8e) using the same staged parent. Contrast separately at trained and fixed evaluation attention. At d1024 use `probe` for the already registered 4× rate test. Six synthetic exposure tests passed locally.
 
 **Inference rejection.** [Adaptive copy](https://github.com/marin-community/marin-logbooks/commit/2c222524638f9559c0f2a1a82299807c73389609) failed at d2048 standard 512. ΔG4 is −.000115 on development, −.000094 on 72, −.000109 [−.000124, −.000092] on 238, where the corrected policy also loses .000083. Qwen loses .000102. The matched gain gap changes by +.000007 [−.000017, .000037]. Exact repeats are where the models differ. More probability for their followers is insufficient.
+
+### 2026-12-23 22:45 UTC - Numerical targets for the d1024 rate probe
+
+Before launching the fast scores, run [matched_exposure](https://github.com/marin-community/marin-logbooks/commit/e9442a713ca4ccd076578852c2d1694c890624ab) with the 24 long books, `probe --equal-steps FILE1 --equal-dose FILE2`, using the 262x16g files at t and min(4t,254). Each tuple below is 4K, 64K, full, G64 in BPB. G4 is the first minus third. Add `--verify` with fb20a7f7 at t. Report the worst absolute error over the five quantities. A small worst error matters for stopping.
+
+| Fast step | Equal step | Equal dose |
+| ---: | --- | --- |
+| 4 | .993572, .976320, .982125, −.005805 | .993967, .976857, .975483, .001374 |
+| 8 | .992815, .975186, .978841, −.003655 | .994129, .976762, .973449, .003313 |
+| 16 | .993967, .976857, .975483, .001374 | .995961, .977276, .974269, .003006 |
+| 32 | .994129, .976762, .973449, .003313 | .993583, .974564, .967817, .006747 |
+| 64 | .995961, .977276, .974269, .003006 | .993633, .973941, .967022, .006919 |
