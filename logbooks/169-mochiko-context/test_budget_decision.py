@@ -56,6 +56,22 @@ def test_replay_charges_early_exits_even_when_gain_exceeds_the_target(tmp_path, 
     assert scores["hold"].fraction_missing_target.value == 1.0
 
 
+def test_second_decision_observes_256_and_omits_512(tmp_path, trajectories):
+    replay = evaluate(tmp_path, trajectories, design="standard", origin=256)
+    incremental = [row for row in replay.choices if row.method == "increment"]
+    assert [(r.updates, r.met_target) for r in incremental] == [(256, False), (512, True), (256, False)]
+    assert replay.performance["fixed_256"].fraction_missing_target.value == pytest.approx(2 / 3)
+    assert replay.performance["fixed_512"].fraction_saved.value == 0.0
+    (tmp_path / "cg169-p65-d2048-65x4-u512-a.jsonl").write_text("sealed")
+    sealed = evaluate(tmp_path, trajectories, design="standard", recipient="d2048", origin=256)
+    for row in sealed.choices:
+        reference = next(r for r in replay.choices if r.method == row.method and r.width == row.width)
+        assert row.forecast_gaps == reference.forecast_gaps
+        assert row.selection_fraction == reference.selection_fraction
+        assert 128 not in row.selection_fraction
+        assert row.measured_gaps is None
+
+
 def test_stopping_reruns_the_forecast_on_each_document_draw(tmp_path):
     panel, save = budget_panel(tmp_path)
     parent = PILOTS["d1536", "4"]

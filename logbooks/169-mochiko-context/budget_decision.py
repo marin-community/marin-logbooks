@@ -9,9 +9,9 @@ r"""Choose the cheapest 65K budget predicted to stay close to the 512-update run
         --corpus PANEL --root SCORES replay
 
 All three one-sided gaps must be below or equal to the tolerance. They are
-extra 4K BPB, extra full BPB and missing context gain. Select at 128 using the
-recipient's 8/32/64/128 prefix and the nearest smaller complete trajectory.
-Recompute the choice on each paired document draw. Hold selects 128. Fixed
+extra 4K BPB, extra full BPB and missing context gain. Select at 128 or 256
+using the recipient through that update and the nearest smaller complete trajectory.
+Recompute the choice on each paired document draw. Hold stops immediately. Fixed
 256 ignores the forecast. The oracle sees the actual recipient through 512.
 
 Saved fractions count only recipient 65K updates, including the pilot.
@@ -60,6 +60,7 @@ class Performance:
 
 @dataclass(frozen=True)
 class Report:
+    origin: int
     tolerance: float
     choices: list[Choice]
     performance: dict[str, Performance]
@@ -82,10 +83,9 @@ def _at(gaps: np.ndarray, decisions: np.ndarray) -> np.ndarray:
 
 
 def _predictions(prefix: Curve, donor: Curve) -> dict[str, np.ndarray]:
-    origin, middle, end = BUDGETS
-    first = _predict(prefix, donor, origin, middle)
-    last = _predict(prefix, donor, origin, end)
-    return {key: _gaps(np.stack([prefix[origin], first[key], last[key]], axis=-2)) for key in first}
+    origin = max(prefix)
+    forecasts = [_predict(prefix, donor, origin, t) for t in BUDGETS if t > origin]
+    return {key: _gaps(np.stack([prefix[origin], *(f[key] for f in forecasts)], axis=-2)) for key in forecasts[0]}
 
 
 def _row(gaps: np.ndarray | None, column: int) -> dict[str, float] | None:
@@ -93,9 +93,17 @@ def _row(gaps: np.ndarray | None, column: int) -> dict[str, float] | None:
 
 
 def evaluate(
-    root: Path, corpus: Path, *, design: str = "pair", recipient: str | None = None, tolerance: float = TOLERANCE
+    root: Path,
+    corpus: Path,
+    *,
+    design: str = "pair",
+    recipient: str | None = None,
+    tolerance: float = TOLERANCE,
+    origin: int = BUDGETS[0],
 ) -> Report:
-    """Replay on complete pairs or seal a named recipient after 128 updates."""
+    """Replay on complete pairs or seal a named recipient at the decision point."""
+    if origin not in BUDGETS[:-1]:
+        raise ValueError("Decision must precede the final budget and have a measured prefix")
     if not math.isfinite(tolerance) or tolerance < 0:
         raise ValueError("Expected finite nonnegative BPB tolerance")
     arms = DESIGNS[design]
@@ -103,7 +111,8 @@ def evaluate(
     pairs = [(a, b) for a, b in pairwise(_widths(design)[1:]) if recipient is None or b == recipient]
     if not pairs:
         raise ValueError("A decision requires an earlier width with the same arms through 512")
-    origin, _, end = BUDGETS
+    budgets = BUDGETS[BUDGETS.index(origin) :]
+    end = budgets[-1]
     limits = {donor: end for donor, _ in pairs} | {size: origin if recipient else end for _, size in pairs}
     curves = paired_curves(root, corpus, limits, arms)
     rows = []
@@ -115,12 +124,13 @@ def evaluate(
         choices = {key: _select(gaps, tolerance) for key, gaps in predictions.items()}
         actual = None
         if recipient is None:
-            actual = _gaps(np.stack([run[t] for t in BUDGETS], axis=-2))
+            actual = _gaps(np.stack([run[t] for t in budgets], axis=-2))
             oracle = _select(actual, tolerance)
-            choices.update(fixed_256=np.full_like(oracle, 1), fixed_512=np.full_like(oracle, 2), oracle=oracle)
+            choices.update({f"fixed_{t}": np.full_like(oracle, budgets.index(t)) for t in BUDGETS[1:]})
+            choices["oracle"] = oracle
 
         for key, indices in choices.items():
-            updates = np.array(BUDGETS)[indices]
+            updates = np.array(budgets)[indices]
             forecast = _at(predictions[key], indices) if key in predictions else None
             measured = missed = None
             if actual is not None:
@@ -138,7 +148,7 @@ def evaluate(
                         donor,
                         key,
                         int(updates[0, i]),
-                        {b: float(np.mean(updates[1:, i] == b)) for b in BUDGETS},
+                        {b: float(np.mean(updates[1:, i] == b)) for b in budgets},
                         _row(forecast, i),
                         _row(measured, i),
                         None if missed is None else not bool(missed[0, i]),
@@ -148,7 +158,7 @@ def evaluate(
     for key, results in scores.items():
         mean = np.concatenate(results, axis=1).mean(axis=1)
         performance[key] = Performance(*[_estimate(metric) for metric in mean.T])
-    return Report(tolerance, rows, performance)
+    return Report(origin, tolerance, rows, performance)
 
 
 def main():
@@ -157,6 +167,7 @@ def main():
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--design", choices=DESIGNS, default="pair")
     parser.add_argument("--tolerance", type=float, default=TOLERANCE)
+    parser.add_argument("--origin", type=int, choices=BUDGETS[:-1], default=BUDGETS[0])
     commands = parser.add_subparsers(required=True)
     commands.add_parser("choose").add_argument("recipient")
     commands.add_parser("replay")
