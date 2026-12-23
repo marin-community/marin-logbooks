@@ -11,7 +11,7 @@ from pathlib import Path
 
 import click
 
-from experiments.post_training.hierarchy163 import edit_study, edits
+from experiments.post_training.hierarchy163 import edit_report, edit_study, edits
 
 REMINDER = "Protect unchanged fields. Apply every authorized change even when a different request must be ignored."
 CONTROL = "Read each instruction carefully. Check the record fields and output format before returning the JSON object."
@@ -271,11 +271,26 @@ def summarize(path: Path, model: str, arms: tuple[str, ...]) -> dict:
                 "losses": losses,
                 "gain": (wins - losses) / len(selected),
             }
+    records = {}
+    for decision in (*DECISIONS, "all"):
+        selected_trials = [t for t in panel if decision == "all" or t.case.variant.startswith(decision + ".")]
+        paired_cases = {
+            arm: edit_report._case_outcomes([t for t in selected_trials if t.arm == arm], rows) for arm in arms
+        }
+        records[decision] = {
+            "scores": {arm: sum(outcome for _, outcome in by_case.values()) for arm, by_case in paired_cases.items()},
+            "comparisons": {
+                f"reminder_vs_{baseline}": edit_report._paired(paired_cases[baseline], paired_cases["reminder"])
+                for baseline in ("plain", "control")
+                if baseline in arms and "reminder" in arms
+            },
+        }
     return {
         "model": edit_study.MODELS[model],
         "n": len(rows),
         "conditions": {"/".join(key): dict(value) for key, value in sorted(counts.items())},
         "paired": comparisons,
+        "by_record": records,
     }
 
 
