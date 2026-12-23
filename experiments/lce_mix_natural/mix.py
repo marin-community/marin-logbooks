@@ -86,7 +86,25 @@ SYNTH_BUCKETS = ("32k", "64k", "128k", "256k")
 DEFAULT_OUTPUT_PREFIX = "s3://marin-us-east-02a/marin/lcemix/mix/2026.12.22-r3"
 BAND_CACHE_ROOT = "s3://marin-us-east-02a/marin/lcemix/caches"
 BAND_CACHE_VERSION = "2026.12.22"
+# The decontaminated copies of every cut cache (see experiments/lce_mix_natural/decon_caches.py).
+# A cache keeps its path under the r1 root, so a cut maps to its r4 copy by substitution.
+R4_CACHE_ROOT = "s3://marin-us-east-02a/marin/lcemix/caches-r4/2026.12.23"
+R3_CACHE_MARKER = "marin/lcemix/caches/"
+# The 18 finepdfs language subsets are length-selected into their own A caches, separately from the
+# prose band caches the A plan built, so adding them leaves every existing prose modulus unchanged.
+MULTILINGUAL_CACHE_VERSION = "2026.12.23"
+ITEMS_VERSION = "aa-index-v4.1.1-v8+atlas-benchmark-references-v1+r1"
+ITEMS_DIR = f"s3://marin-us-east-02a/marin/datakit/decontam/items/{ITEMS_VERSION}"
 DEFAULT_SAMPLED_STATS = "s3://marin-us-east-02a/marin/lcemix/inventory/2026.12.19/sources/sources.json"
+
+
+def default_output_prefix(rev: str) -> str:
+    """Where one revision's measured manifests are published."""
+    if rev == "r4":
+        return "s3://marin-us-east-02a/marin/lcemix/mix/2026.12.23-r4"
+    return DEFAULT_OUTPUT_PREFIX
+
+
 # Measured Longmino supply per band, so the plan knows which A bands the buckets already cover.
 LONGMINO_BAND_SUPPLY = {1: 48.7e9, 2: 35.4e9, 3: 19.7e9 + 13.0e9 + 11.3e9}
 REPLAY_TARGET_TOKENS = max(BAND_TARGETS_TOKENS["D"])
@@ -160,10 +178,31 @@ def longmino_cache(bucket: str) -> str:
     return prefix_join(MANIFEST_PREFIX, f"dolma3_longmino_marin/{bucket}/{LONGMINO_MARIN_VERSION}/train")
 
 
-def band_cache_dir(component: str, source: str, band: int) -> str:
+def band_cache_dir(component: str, source: str, band: int, *, version: str = BAND_CACHE_VERSION) -> str:
     """Flat cache built by :mod:`experiments.lce_mix_natural.build_band_cache` for one cut."""
     root = f"{BAND_CACHE_ROOT}/{component.lower()}/{source.replace('/', '_')}"
-    return prefix_join(prefix_join(root, f"{BAND_NAMES[band]}@{BAND_CACHE_VERSION}"), "train")
+    return prefix_join(prefix_join(root, f"{BAND_NAMES[band]}@{version}"), "train")
+
+
+def multilingual_cache_dir(language: str, band: int) -> str:
+    """Band cache of one finepdfs language subset, built by the multilingual band builder."""
+    return band_cache_dir("A", f"finepdfs/{language}", band, version=MULTILINGUAL_CACHE_VERSION)
+
+
+def r4_cache_dir(cache_dir: str) -> str:
+    """The decontaminated copy of one cut cache, at the same relative path under the r4 root."""
+    if R3_CACHE_MARKER in cache_dir:
+        relative = cache_dir.split(R3_CACHE_MARKER, 1)[1]
+    elif "dolma3_longmino_marin/" in cache_dir:
+        relative = "longmino/" + cache_dir.split("dolma3_longmino_marin/", 1)[1]
+    else:
+        raise ValueError(f"Cache {cache_dir} is not under a known root")
+    return prefix_join(R4_CACHE_ROOT, relative)
+
+
+def component_caches(components: Sequence[str], paths: Mapping[str, str] | None = None) -> list[str]:
+    """Every distinct cache directory the given components read, sorted."""
+    return sorted({cut.cache_dir for cut in cuts(paths) if cut.component in components})
 
 
 def source_band_estimates(sampled: dict) -> dict[str, dict[int, float]]:
@@ -370,7 +409,28 @@ def cuts(
                     None,
                 )
             )
+    # The multilingual share of A: one band cache per finepdfs language subset, added as extra A
+    # cuts, so A's per-stage target re-splits across them by measured supply and every prose
+    # modulus the A plan fixed stays as it was.
+    for language in MULTILINGUAL_SOURCES:
+        name = f"finepdfs_{language.replace('/', '_')}"
+        for band in STAGES:
+            result.append(
+                Cut(
+                    f"{name}__{BAND_NAMES[band]}",
+                    multilingual_cache_dir(language, band),
+                    "A",
+                    (band,),
+                    BAND_LOWER_BOUNDS[band],
+                    BAND_LOWER_BOUNDS[band + 1] if band + 1 < len(BAND_LOWER_BOUNDS) else None,
+                )
+            )
     return tuple(result)
+
+
+def r4_cuts(paths: Mapping[str, str] | None = None) -> tuple[Cut, ...]:
+    """Every cut of the mix read from its decontaminated copy under :data:`R4_CACHE_ROOT`."""
+    return tuple(dataclasses.replace(cut, cache_dir=r4_cache_dir(cut.cache_dir)) for cut in cuts(paths))
 
 
 def measured_tokens(stats: BucketLengthStats, cut: Cut) -> float:
@@ -426,10 +486,16 @@ def collapsed_stage_weights(stats: BucketLengthStats, cut_list: Sequence[Cut]) -
     return collapsed
 
 
-def manifest(stats_path: str, *, stage_steps: Sequence[int], paths: Mapping[str, str] | None = None) -> dict:
+def manifest(
+    stats_path: str,
+    *,
+    stage_steps: Sequence[int],
+    paths: Mapping[str, str] | None = None,
+    cut_list: Sequence[Cut] | None = None,
+) -> dict:
     """Draccus-encoded data manifests: the four-stage curriculum and its fixed-length collapse."""
-    cut_list = cuts(paths)
-    config = data_config(stats_path, stage_steps=stage_steps, paths=paths)
+    cut_list = cut_list if cut_list is not None else cuts(paths)
+    config = data_config(stats_path, stage_steps=stage_steps, paths=paths, cut_list=cut_list)
     stats = load_stats(stats_path)
     fixed_stage = collapsed_stage_weights(stats, cut_list)
     fixed = replace_data_config(config, train_weights=[(0, fixed_stage)])
@@ -496,10 +562,11 @@ def parity_report(rows: Sequence[dict]) -> str:
 def multilingual_share(rows: Sequence[dict], cut_list: Sequence[Cut]) -> str:
     """Planned multilingual tokens per stage against the §3 22.5B share, with the gap stated.
 
-    The 18 ``finepdfs`` language subsets are not built: the A band plan was fixed before they were
-    added, so re-planning their moduli would invalidate the prose caches already built. Longmino
-    carries non-English long documents, but the caches record no language, so its share cannot be
-    counted here. That leaves the target unmet rather than quietly reallocated.
+    The 18 ``finepdfs`` language subsets are band caches of their own (:func:`multilingual_cache_dir`),
+    added to A as extra cuts, so their planned share is whatever A's per-stage target re-split by
+    measured supply gives them. Longmino also carries non-English long documents, but no cache
+    records a language field, so its share cannot be counted here; the target is reported met or
+    short against these cuts alone.
     """
     prefixes = tuple(source.replace("/", "_") + "__" for source in MULTILINGUAL_SOURCES)
     keys = {cut.key for cut in cut_list if cut.key.startswith(prefixes)}
@@ -515,8 +582,8 @@ def multilingual_share(rows: Sequence[dict], cut_list: Sequence[Cut]) -> str:
         lines += [
             "",
             f"Unmet multilingual target: {gap / 1e9:.2f}B of {sum(MULTILINGUAL_TARGET_TOKENS) / 1e9:.2f}B. "
-            "No finepdfs language subset is built, so this share is not sourced in this mix; a "
-            "follow-up build must re-plan the A band moduli to add it.",
+            "The finepdfs language band caches supply less than the §3 share, so this is the shortfall "
+            "that measured supply supports rather than a reallocation away from the prose cuts.",
         ]
     return "\n".join(lines)
 
@@ -527,6 +594,7 @@ def data_config(
     stage_steps: Sequence[int],
     paths: Mapping[str, str] | None = None,
     band_targets: Mapping[str, Sequence[float]] = BAND_TARGETS_TOKENS,
+    cut_list: Sequence[Cut] | None = None,
 ) -> LmDataConfig:
     """Build the mixture: banded components plus the four-stage length curriculum.
 
@@ -536,7 +604,7 @@ def data_config(
         raise ValueError(f"The curriculum has {len(STAGES)} stages, got {len(stage_steps)}")
     if list(stage_steps) != sorted(set(stage_steps)):
         raise ValueError(f"Stage steps must be increasing, got {stage_steps}")
-    cut_list = cuts(paths)
+    cut_list = cut_list if cut_list is not None else cuts(paths)
     stats = load_stats(stats_path)
     components = {
         cut.key: LengthBandDatasetComponent(
@@ -568,9 +636,18 @@ def load_stats(stats_path: str) -> BucketLengthStats:
     return BucketLengthStats.model_validate_json(StoragePath(prefix_join(stats_path, "length_stats.json")).read_text())
 
 
-def cache_cases(paths: Mapping[str, str] | None = None) -> dict[str, str]:
+def mix_cuts(rev: str = "r4", paths: Mapping[str, str] | None = None) -> tuple[Cut, ...]:
+    """Every cut of one revision: ``r3`` is the built mix, ``r4`` its decontaminated copy."""
+    if rev == "r4":
+        return r4_cuts(paths)
+    if rev == "r3":
+        return cuts(paths)
+    raise ValueError(f"Unknown revision {rev}; expected r3 or r4")
+
+
+def cache_cases(rev: str = "r4", paths: Mapping[str, str] | None = None) -> dict[str, str]:
     """Named caches to measure, keyed the way the components read them."""
-    return {cut.key: cut.cache_dir for cut in cuts(paths)}
+    return {cut.key: cut.cache_dir for cut in mix_cuts(rev, paths)}
 
 
 def _write(directory: str, name: str, text: str) -> None:
@@ -581,18 +658,21 @@ def _write(directory: str, name: str, text: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=("cases", "plan", "preflight", "stats", "manifest", "collapse"))
-    parser.add_argument("--stats-path", default=DEFAULT_OUTPUT_PREFIX)
-    parser.add_argument("--output-prefix", default=DEFAULT_OUTPUT_PREFIX)
+    parser.add_argument("--stats-path", default="")
+    parser.add_argument("--output-prefix", default="")
+    parser.add_argument("--rev", default="r4", choices=("r3", "r4"))
     parser.add_argument("--stage-steps", default="0,600000,1200000,1800000")
     args = parser.parse_args()
+    stats_path = args.stats_path or default_output_prefix(args.rev)
+    output_prefix = args.output_prefix or default_output_prefix(args.rev)
 
     if args.mode == "cases":
-        print(json.dumps(cache_cases(), indent=2, sort_keys=True))
+        print(json.dumps(cache_cases(args.rev), indent=2, sort_keys=True))
         return
 
     configure_coreweave_s3()
     if args.mode == "preflight":
-        cases = cache_cases()
+        cases = cache_cases(args.rev)
         missing = [
             {"cache": key, "cache_dir": cache_dir}
             for key, cache_dir in sorted(cases.items())
@@ -603,9 +683,9 @@ def main() -> None:
             raise SystemExit(f"{len(missing)} of {len(cases)} cut caches are missing")
         return
 
+    cut_list = mix_cuts(args.rev)
     if args.mode == "collapse":
-        cut_list = cuts()
-        collapsed = collapsed_stage_weights(load_stats(args.stats_path), cut_list)
+        collapsed = collapsed_stage_weights(load_stats(stats_path), cut_list)
         by_component: dict[str, float] = {}
         for cut in cut_list:
             by_component[cut.component] = by_component.get(cut.component, 0.0) + collapsed[cut.key]
@@ -613,14 +693,13 @@ def main() -> None:
         return
 
     if args.mode == "plan":
-        cut_list = cuts()
-        rows = parity_rows(load_stats(args.stats_path), cut_list)
+        rows = parity_rows(load_stats(stats_path), cut_list)
         print(parity_report(rows))
         print()
         print(multilingual_share(rows, cut_list))
         return
 
-    cases = cache_cases()
+    cases = cache_cases(args.rev)
     by_cache: dict[str, list[str]] = defaultdict(list)
     for key, cache_dir in sorted(cases.items()):
         by_cache[cache_dir].append(key)
@@ -632,11 +711,10 @@ def main() -> None:
         for key in keys:
             rows_by_key[key] = row
     stats = BucketLengthStats(chunk_rows=DOCUMENT_CHUNK_ROWS, buckets=rows_by_key)
-    _write(args.output_prefix, "length_stats.json", stats.model_dump_json())
+    _write(output_prefix, "length_stats.json", stats.model_dump_json())
     stage_steps = [int(value) for value in args.stage_steps.split(",") if value]
-    for name, payload in manifest(args.output_prefix, stage_steps=stage_steps).items():
-        _write(args.output_prefix, name, json.dumps(payload, indent=2, sort_keys=True))
-    cut_list = cuts()
+    for name, payload in manifest(output_prefix, stage_steps=stage_steps, cut_list=cut_list).items():
+        _write(output_prefix, name, json.dumps(payload, indent=2, sort_keys=True))
     rows = parity_rows(stats, cut_list)
     summary = "\n".join(
         [
@@ -652,7 +730,7 @@ def main() -> None:
             multilingual_share(rows, cut_list),
         ]
     )
-    write_outputs(args.output_prefix, "mix", {"cases": cases}, summary)
+    write_outputs(output_prefix, "mix", {"cases": cases}, summary)
     print(summary)
 
 

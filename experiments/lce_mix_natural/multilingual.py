@@ -1,0 +1,253 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Length-select the 18 finepdfs language subsets into the four LCE bands: the multilingual share of A.
+
+The per-language finepdfs sources in the hero manifest (``normalized/finepdfs/<lang>``) are normalized
+text shards; only the language-merged aggregate was ever tokenized. Component A's 22.5B multilingual
+share therefore has no cache to read, so this module builds one band cache per language and band and
+writes it where :func:`experiments.lce_mix_natural.mix.multilingual_cache_dir` reads it, as extra A
+cuts next to the prose bands. Nothing about the prose plan changes: those caches keep their own
+moduli, and A's per-stage target re-splits across every A cut by measured supply.
+
+Two passes, both in-region and both resumable:
+
+- ``inventory``: read a bounded sample of each language's shards, encode the documents that could
+  reach the 32k band (a character floor below any of these scripts' tokens-per-character), and report
+  the measured tokens-per-character and the length distribution the plan needs.
+- ``build``: for one language, read its shards through a shard-level modulus, keep the documents that
+  could be long, encode them, and write each document into the band its exact token length falls in.
+  A document is never truncated or split.
+
+The shard-level modulus bounds the read and the encode to the share of the language the plan wants;
+the document-level hash sample inside it keeps the selection reproducible and independent of shard
+order.
+"""
+
+from __future__ import annotations
+
+import argparse
+import functools
+import hashlib
+import json
+import logging
+import math
+from collections.abc import Sequence
+
+import numpy as np
+from fray.types import ResourceConfig
+from levanter.store.cache import consolidate_shard_cache_ledgers, write_levanter_cache
+from rigging.filesystem.s3_compat import configure_coreweave_s3
+from rigging.filesystem.storage_path import StoragePath, prefix_join
+from transformers import AutoTokenizer, PreTrainedTokenizer
+from zephyr.context import ZephyrContext
+from zephyr.dataset import Dataset
+from zephyr.input_file import InputFileSpec
+from zephyr.readers import load_file
+
+from experiments.datakit.hero_data import MANIFEST_PREFIX, manifest_path
+from experiments.lce_mix_natural.mix import (
+    BAND_LOWER_BOUNDS,
+    BAND_NAMES,
+    MULTILINGUAL_SOURCES,
+    multilingual_cache_dir,
+)
+from experiments.marin_tokenizer import marin_tokenizer
+
+logger = logging.getLogger(__name__)
+
+INVENTORY = "s3://marin-us-east-02a/marin/lcemix/multilingual/2026.12.23/inventory.json"
+PLAN = "s3://marin-us-east-02a/marin/lcemix/multilingual/2026.12.23/plan.json"
+CACHE_EXEMPLAR = {"input_ids": np.empty(0, dtype=np.int32)}
+WORKER = ResourceConfig(cpu=2, ram="24g", disk="32g")
+# A document with fewer characters than this cannot hold 32,768 tokens in any of these scripts under
+# the Marin tokenizer, so the floor excludes only documents that are short in every tokenization.
+DEFAULT_CHAR_FLOOR = 20_000
+INVENTORY_DOCUMENTS = 1_500
+INVENTORY_SHARDS = 2
+# The multilingual share of A is 22.5B (§3); each language is sampled to about this much long supply,
+# so the 18 together offer roughly twice the target and the supply-proportional re-split can meet it.
+DEFAULT_PER_LANGUAGE_TOKENS = 2.5e9
+
+
+@functools.lru_cache(maxsize=1)
+def tokenizer() -> PreTrainedTokenizer:
+    return AutoTokenizer.from_pretrained(marin_tokenizer)
+
+
+def language_root(language: str) -> str:
+    """The normalized text shards of one finepdfs language subset."""
+    relative = json.loads(manifest_path().read_text())[f"normalized/finepdfs/{language}"]
+    return prefix_join(MANIFEST_PREFIX, relative)
+
+
+def language_shards(language: str) -> list[str]:
+    root = language_root(language)
+    for pattern in ("train/*.parquet", "*.parquet"):
+        shards = sorted(str(entry) for entry in StoragePath(prefix_join(root, pattern)).glob())
+        if shards:
+            return shards
+    raise FileNotFoundError(f"no text shards under {root}")
+
+
+def band_of(length: int) -> int | None:
+    """The band index of a document of *length* tokens, or ``None`` below the first band."""
+    index = int(np.searchsorted(BAND_LOWER_BOUNDS, length, side="left")) - 1
+    return index if index >= 0 else None
+
+
+def kept(document_id: str, modulus: int) -> bool:
+    """Whether this document is in the deterministic hash slice."""
+    if modulus <= 1:
+        return True
+    digest = hashlib.sha256(str(document_id).encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") % modulus == 0
+
+
+def _text(record: dict) -> str:
+    return str(record.get("text") or "")
+
+
+def inventory_language(language: str, *, documents: int, shards: int) -> dict:
+    """Measured tokens-per-character and token-length distribution of one language, from a sample."""
+    paths = language_shards(language)
+    picked = [paths[int(index)] for index in np.linspace(0, len(paths) - 1, min(shards, len(paths))).astype(int)]
+    encoder = tokenizer()
+    documents_read = 0
+    characters = 0
+    encoded_characters = 0
+    encoded_tokens = 0
+    lengths: list[int] = []
+    for path in picked:
+        for record in load_file(InputFileSpec(path=path, columns=["id", "text"])):
+            text = _text(record)
+            documents_read += 1
+            characters += len(text)
+            if len(text) >= DEFAULT_CHAR_FLOOR:
+                tokens = len(encoder.encode(text, add_special_tokens=False))
+                encoded_characters += len(text)
+                encoded_tokens += tokens
+                lengths.append(tokens)
+            if documents_read >= documents * len(picked):
+                break
+    above = {str(lower): sum(length for length in lengths if length > lower) for lower in BAND_LOWER_BOUNDS}
+    scale = len(paths) / max(1, len(picked))
+    return {
+        "language": language,
+        "shards": len(paths),
+        "sampled_shards": len(picked),
+        "documents": documents_read,
+        "characters": characters,
+        "encoded_documents": len(lengths),
+        "encoded_characters": encoded_characters,
+        "encoded_tokens": encoded_tokens,
+        "tokens_per_character": encoded_tokens / encoded_characters if encoded_characters else 0.0,
+        "long_tokens_above": above,
+        "long_tokens": sum(lengths),
+        "shard_scale": scale,
+        "estimated_long_tokens": sum(lengths) * scale,
+        "estimated_tokens_above": {
+            name: above[str(lower)] * scale for name, lower in zip(BAND_NAMES, BAND_LOWER_BOUNDS, strict=True)
+        },
+    }
+
+
+def inventory(languages: Sequence[str], *, documents: int, shards: int, max_workers: int) -> dict:
+    """Per language, the long supply of every band scaled to the whole subset."""
+    context = ZephyrContext(resources=WORKER, max_workers=min(max_workers, len(languages)), name="ml-inventory")
+    measured = context.execute(
+        Dataset.from_list(list(languages)).map(
+            lambda language: inventory_language(language, documents=documents, shards=shards)
+        )
+    ).results
+    return {"languages": {row["language"]: row for row in measured}}
+
+
+def band_moduli(report: dict, per_language_tokens: float) -> dict[str, int]:
+    """One shard modulus per language: about *per_language_tokens* of long supply kept."""
+    return {
+        language: max(1, math.ceil(row["estimated_long_tokens"] / per_language_tokens))
+        for language, row in report["languages"].items()
+    }
+
+
+def build_shard(task: tuple[str, int, int, int, str]) -> dict:
+    """Encode one text shard once and write each of its long documents into its band's cache."""
+    shard, position, total, modulus, language = task
+    encoder = tokenizer()
+    bands: dict[int, list[dict]] = {}
+    for record in load_file(InputFileSpec(path=shard, columns=["id", "text"])):
+        if not kept(record["id"], modulus):
+            continue
+        text = _text(record)
+        if len(text) < DEFAULT_CHAR_FLOOR:
+            continue
+        tokens = encoder.encode(text, add_special_tokens=False)
+        band = band_of(len(tokens))
+        if band is None:
+            continue
+        bands.setdefault(band, []).append({"input_ids": np.asarray(tokens, dtype=np.int32)})
+    written: dict[str, int] = {}
+    for band, records in bands.items():
+        target = prefix_join(multilingual_cache_dir(language, band), f"part-{position:05d}-of-{total:05d}")
+        if StoragePath(prefix_join(target, "shard_ledger.json")).exists():
+            written[BAND_NAMES[band]] = 0
+            continue
+        written[BAND_NAMES[band]] = write_levanter_cache(records, target, metadata={})["count"]
+    return {"shard": position, "bands": written}
+
+
+def build_language(language: str, modulus: int, *, max_workers: int) -> dict:
+    """Length-select one language subset into its four band caches, in one pass over its shards."""
+    shards = language_shards(language)
+    selected = [(shard, position) for position, shard in enumerate(shards) if position % max(1, modulus) == 0]
+    tasks = [(shard, position, len(selected), modulus, language) for shard, position in selected]
+    context = ZephyrContext(resources=WORKER, max_workers=min(max_workers, len(tasks)), name=f"ml-{language}")
+    outcomes = context.execute(Dataset.from_list(tasks).map(build_shard)).results
+    summary = {"language": language, "modulus": modulus, "shards": len(selected), "bands": {}}
+    for band, name in enumerate(BAND_NAMES):
+        cache = multilingual_cache_dir(language, band)
+        shard_dirs = sorted(str(entry) for entry in StoragePath(prefix_join(cache, "part-*-of-*")).glob())
+        if shard_dirs:
+            consolidate_shard_cache_ledgers(shard_cache_paths=shard_dirs, output_path=cache, exemplar=CACHE_EXEMPLAR)
+        summary["bands"][name] = {
+            "documents": sum(int(row["bands"].get(name, 0)) for row in outcomes),
+            "shards": len(shard_dirs),
+            "cache": cache,
+        }
+    return summary
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=("inventory", "plan", "build"))
+    parser.add_argument("--languages", default=",".join(MULTILINGUAL_SOURCES))
+    parser.add_argument("--documents", type=int, default=INVENTORY_DOCUMENTS)
+    parser.add_argument("--shards", type=int, default=INVENTORY_SHARDS)
+    parser.add_argument("--per-language-tokens", type=float, default=DEFAULT_PER_LANGUAGE_TOKENS)
+    parser.add_argument("--max-workers", type=int, default=48)
+    args = parser.parse_args()
+    configure_coreweave_s3()
+    logging.basicConfig(level=logging.INFO)
+    languages = [name for name in args.languages.split(",") if name]
+
+    if args.mode == "inventory":
+        report = inventory(languages, documents=args.documents, shards=args.shards, max_workers=args.max_workers)
+        StoragePath(INVENTORY).parent.mkdirs()
+        StoragePath(INVENTORY).write_text(json.dumps(report, indent=1))
+        plan = band_moduli(report, args.per_language_tokens)
+        StoragePath(PLAN).write_text(json.dumps(plan, indent=1))
+        print(json.dumps(plan, indent=1))
+        return
+
+    plan = json.loads(StoragePath(PLAN).read_text())
+    if args.mode == "plan":
+        print(json.dumps(plan, indent=1))
+        return
+
+    for language in languages:
+        print(json.dumps(build_language(language, int(plan[language]), max_workers=args.max_workers), indent=1))
+
+
+if __name__ == "__main__":
+    main()

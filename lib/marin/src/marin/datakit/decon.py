@@ -126,6 +126,22 @@ FLAGGED_SCHEMA = pa.schema(
 _SCORE_COLUMNS = ["record", "item", "eval", "right", "score"]
 
 
+class RecordReader(Protocol):
+    """How a stage reads the records of one input shard, in order, as ``{"id": ..., "text": ...}`` dicts.
+
+    The default reads an attribute parquet file. A caller whose shards are not text parquet (a flat
+    Levanter cache of token ids, say) passes its own reader; the record ids it yields must be stable
+    across the scan and the mark, since the marks are keyed by them.
+    """
+
+    def __call__(self, path: str) -> Iterator[dict]: ...
+
+
+def file_records(path: str) -> Iterator[dict]:
+    """The default :class:`RecordReader`: the ``id`` and ``text`` columns of a parquet shard."""
+    yield from load_file(InputFileSpec(path=path, columns=["id", "text"]))
+
+
 class DeconKeys(BaseModel):
     """Outcome of :func:`build_keys`: each item stream's key and the locator table the scan reads.
 
@@ -247,7 +263,9 @@ def _load_windows(path: str) -> Windows:
     return Windows(data["hashes"], data["owners"], data["offsets"], data["ids"], data["kinds"])
 
 
-def _make_count(windows_path: str, counts_dir: str, width: int) -> Callable[[Iterator[str], ShardInfo], Iterator[dict]]:
+def _make_count(
+    windows_path: str, counts_dir: str, width: int, reader: RecordReader
+) -> Callable[[Iterator[str], ShardInfo], Iterator[dict]]:
     """A ``map_shard`` function: in how many records of its reference shards each candidate window occurs."""
 
     def count(paths: Iterator[str], shard: ShardInfo) -> Iterator[dict]:
@@ -258,7 +276,7 @@ def _make_count(windows_path: str, counts_dir: str, width: int) -> Callable[[Ite
         found = np.zeros(len(unique), dtype=np.uint32)
         records = 0
         for path in paths:
-            for record in load_file(InputFileSpec(path=path, columns=["text"])):
+            for record in reader(path):
                 text = str(record.get("text") or "")
                 if len(text) > MAX_DOC_CHARS:
                     continue
@@ -365,6 +383,7 @@ def build_keys(
     width: int = WINDOW,
     worker_resources: ResourceConfig,
     max_workers: int,
+    reader: RecordReader = file_records,
     zephyr_context: ZephyrContext | None = None,
 ) -> DeconKeys:
     """Choose each item stream's key from its candidate windows' counts over *reference_shards*, and write the
@@ -381,7 +400,7 @@ def build_keys(
     )
     streams = _one_task(context, lambda: _prepare_windows(items_dir, windows_path, width), worker_resources)
     context.execute(
-        Dataset.from_list(list(reference_shards)).map_shard(_make_count(windows_path, counts_dir, width)),
+        Dataset.from_list(list(reference_shards)).map_shard(_make_count(windows_path, counts_dir, width, reader)),
         map_task_resources=worker_resources,
     )
     keyed = _one_task(
@@ -478,7 +497,7 @@ def _index(locators_path: str) -> tuple[KeyTable, pa.Table]:
     return KeyTable(locators.column("key1_hash").to_numpy(), np.arange(locators.num_rows)), locators
 
 
-def _make_scan(locators_path: str, pairs_dir: str, stats_dir: str, width: int):
+def _make_scan(locators_path: str, pairs_dir: str, stats_dir: str, width: int, reader: RecordReader):
     """A ``map_shard`` function: each record's candidate pairs into ``<pairs_dir>/<file name>`` (only when it has
     some) and the shard's counts into ``<stats_dir>/<file name>.json``, its done marker."""
 
@@ -492,7 +511,7 @@ def _make_scan(locators_path: str, pairs_dir: str, stats_dir: str, width: int):
             table, locators = _index(locators_path)
             stats = {"file": name, "records": 0, "chars": 0, "candidate_records": 0, "pairs": 0, "long_records": 0}
             found: list[Candidate] = []
-            for record in load_file(InputFileSpec(path=path, columns=["id", "text"])):
+            for record in reader(path):
                 text = str(record.get("text") or "")
                 record_id = str(record["id"])
                 stats["records"] += 1
@@ -542,11 +561,12 @@ def _mark_rows(
     flagged: list[dict[str, Any]],
     flagged_sample_size: int,
     rng: random.Random,
+    reader: RecordReader,
 ) -> Iterator[dict[str, Any]]:
     """The attribute rows of *source* in input order; fills *flagged* with a reservoir sample of its
     contaminated records."""
     seen = 0
-    for record in load_file(InputFileSpec(path=source, columns=["id"])):
+    for record in reader(source):
         record_id = str(record["id"])
         score, right = best.get(record_id, (0.0, ""))
         hits = matched.get(record_id, [])
@@ -574,7 +594,14 @@ def _mark_rows(
         }
 
 
-def _make_mark(scores_dir: str, output_dir: str, cutoff: float, flagged_sample_size: int, files: list[str]):
+def _make_mark(
+    scores_dir: str,
+    output_dir: str,
+    cutoff: float,
+    flagged_sample_size: int,
+    files: list[str],
+    reader: RecordReader = file_records,
+):
     """A ``map_shard`` function: one dense attribute file per input shard, in input order (see the module
     docstring), and the shard's flagged sample."""
     partition_of = {path: number for number, path in enumerate(files)}
@@ -585,7 +612,7 @@ def _make_mark(scores_dir: str, output_dir: str, cutoff: float, flagged_sample_s
             name = os.path.basename(path)
             best, matched = _record_scores(prefix_join(scores_dir, name), cutoff)
             flagged: list[dict[str, Any]] = []
-            rows = _mark_rows(path, partition_of[path], best, matched, flagged, flagged_sample_size, rng)
+            rows = _mark_rows(path, partition_of[path], best, matched, flagged, flagged_sample_size, rng, reader)
             yield write_parquet_file(
                 rows, output_path=prefix_join(output_dir, f"outputs/main/{name}"), schema=ATTRIBUTE_SCHEMA
             )
@@ -611,17 +638,36 @@ def _shards(normalized: NormalizedData) -> list[str]:
     return files
 
 
+def _shard_paths(normalized: NormalizedData | None, shards: Sequence[str] | None) -> list[str]:
+    """The input shards of a stage: the caller's list, or the parquet files of a normalized source."""
+    if shards is not None:
+        files = list(shards)
+    elif normalized is not None:
+        return _shards(normalized)
+    else:
+        raise ValueError("a stage needs either a normalized source or its shards")
+    names = [os.path.basename(os.path.normpath(path)) for path in files]
+    if not files:
+        raise ValueError("the stage has no shards")
+    if len(set(names)) != len(names):
+        raise ValueError("the stage's shards must have distinct base names; the outputs use them")
+    return files
+
+
 def scan_source(
     *,
-    normalized: NormalizedData,
+    normalized: NormalizedData | None = None,
+    shards: Sequence[str] | None = None,
     keys: DeconKeys,
     output_path: str,
     worker_resources: ResourceConfig,
     max_workers: int,
+    reader: RecordReader = file_records,
     zephyr_context: ZephyrContext | None = None,
 ) -> DeconScan:
-    """The candidate pairs of every record of *normalized* (see the module docstring)."""
-    files = _shards(normalized)
+    """The candidate pairs of every record of *normalized*, or of the *shards* given directly (see the module
+    docstring). A cache or a table whose shards are not text parquet passes *shards* and its own *reader*."""
+    files = _shard_paths(normalized, shards)
     pairs_dir = prefix_join(output_path, "pairs")
     context = zephyr_context or ZephyrContext(
         name="decon-scan",
@@ -631,7 +677,7 @@ def scan_source(
     )
     scan = context.execute(
         Dataset.from_list(files).map_shard(
-            _make_scan(keys.locators_path, pairs_dir, prefix_join(output_path, "stats"), keys.width)
+            _make_scan(keys.locators_path, pairs_dir, prefix_join(output_path, "stats"), keys.width, reader)
         ),
         map_task_resources=worker_resources,
     )
@@ -676,23 +722,25 @@ def score_pairs(
 
 def mark_source(
     *,
-    normalized: NormalizedData,
+    normalized: NormalizedData | None = None,
+    shards: Sequence[str] | None = None,
     scores: DeconScores,
     cutoff: float,
     flagged_sample_size: int,
     output_path: str,
     worker_resources: ResourceConfig,
     max_workers: int,
+    reader: RecordReader = file_records,
     zephyr_context: ZephyrContext | None = None,
 ) -> DeconAttributes:
     """Mark the records of *normalized* whose best pair in *scores* reaches *cutoff* (see the module docstring)."""
-    files = _shards(normalized)
+    files = _shard_paths(normalized, shards)
     context = zephyr_context or ZephyrContext(
         name="decon-mark", resources=worker_resources, max_workers=min(max_workers, len(files))
     )
     marked = context.execute(
         Dataset.from_list(files).map_shard(
-            _make_mark(scores.scores_dir, output_path, cutoff, flagged_sample_size, files)
+            _make_mark(scores.scores_dir, output_path, cutoff, flagged_sample_size, files, reader)
         ),
         map_task_resources=worker_resources,
     )
