@@ -925,8 +925,27 @@ def push_layer_image(
     return remote
 
 
+def prepare_rootfs_devices(rootfs: Path) -> None:
+    """Give a bare rootfs the character devices a package manager expects."""
+    import stat
+
+    devices = {"null": (1, 3), "zero": (1, 5), "random": (1, 8), "urandom": (1, 9)}
+    directory = rootfs / "dev"
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, (major, minor) in devices.items():
+        target = directory / name
+        if target.exists():
+            continue
+        try:
+            os.mknod(target, stat.S_IFCHR | 0o666, os.makedev(major, minor))
+        except OSError:
+            target.write_bytes(b"")
+            target.chmod(0o666)
+
+
 def chroot_exec(rootfs: Path, command: str, environment: dict[str, str], timeout: int = 3600) -> None:
     """Run one shell command inside an unpacked rootfs, with DNS and a writable /tmp."""
+    prepare_rootfs_devices(rootfs)
     resolv = rootfs / "etc" / "resolv.conf"
     resolv.parent.mkdir(parents=True, exist_ok=True)
     if Path("/etc/resolv.conf").exists():
@@ -953,6 +972,13 @@ def chroot_exec(rootfs: Path, command: str, environment: dict[str, str], timeout
         argv = ["chroot", str(rootfs), "/usr/bin/env", *[f"{key}={value}" for key, value in environment.items()]]
         argv.extend(["/bin/sh", "-c", "chmod 1777 /tmp; " + command])
     result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+    if result.returncode == 0:
+        return
+    if bwrap:
+        log.warning("bwrap failed (%s); retrying with plain chroot", result.stderr[-300:].strip())
+        argv = ["chroot", str(rootfs), "/usr/bin/env", *[f"{key}={value}" for key, value in environment.items()]]
+        argv.extend(["/bin/sh", "-c", "chmod 1777 /tmp; " + command])
+        result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
     if result.returncode != 0:
         raise RuntimeError(f"chroot command failed rc={result.returncode}: {result.stderr[-1500:]}{result.stdout[-800:]}")
 
