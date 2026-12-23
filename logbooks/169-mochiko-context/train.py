@@ -9,14 +9,14 @@ Run on the US-EAST-02A Marin prefix. Omit --run for a plan. From the repository 
         --size d512 --phase 16k --updates 256 --at-update 32 --at-update 128 \
         --long-weight 16 --wandb-mode offline
 
-The 16K and smaller-rung 65K arms start from published 4K and 16K checkpoints respectively. Compare
+The 16K arms start from published 4K checkpoints. At 65K, use a published 16K parent or a pilot. Compare
 --long-weight 1 and 16 with identical schedules, stream construction, data seed and token budgets.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
 To lengthen a completed pilot, repeat its recipe and intermediate saves, add --continue-after
 with its final update, and give --updates and new --at-update positions relative to the handoff.
 The d2048 16K arm defaults to 64 H100s across eight nodes and the published GB200 run's logical mesh.
 Use --accelerator GB200 for 16 four-GPU nodes on the same logical mesh as the published d2048 run.
-For d2048 65K, use --from-16k 4 2048 to branch from a standard 16K pilot with long weight 4 after 2048 updates.
+For example, use --from-16k 4 2048 to branch from a standard 16K pilot with long weight 4 after 2048 updates.
 Repeat its intermediate saves with --from-16k-at-update and its --from-16k-continue-after if applicable.
 The 65K arm starts a new shuffle at the pilot's final step and retains the joint learning-rate decay.
 Use --lr-multiplier to scale both learning rates for this phase. Repeat it on --continue-after.
@@ -303,8 +303,8 @@ def pilot(
     suffix = ""
     variant: tuple[object, ...] = ()
     if from_16k is not None:
-        if size != "d2048" or target_phase != LCE_65K:
-            raise ValueError("--from-16k selects the 16K pilot for a d2048 65K run")
+        if target_phase != LCE_65K:
+            raise ValueError("--from-16k selects the 16K pilot for a 65K run")
         first_phase = lce_continuation(schedule.steps, LCE_16K)
         start = first_phase.start_step + from_16k.updates
         if not first_phase.start_step < start <= first_phase.stop_step:
@@ -520,7 +520,7 @@ def pilot(
     "--from-16k",
     type=(click.FloatRange(min=0, min_open=True), click.IntRange(min=1)),
     metavar="LONG_WEIGHT UPDATES",
-    help="Start d2048 65K at the final checkpoint of a standard 16K pilot with the default mesh and seed.",
+    help="Start 65K at the final checkpoint of a standard 16K pilot with the default mesh and seed.",
 )
 @click.option(
     "--from-16k-at-update", type=click.IntRange(min=1), multiple=True, help="Repeat each 16K --at-update save."

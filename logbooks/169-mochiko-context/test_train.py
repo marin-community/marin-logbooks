@@ -436,6 +436,28 @@ def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_
     assert int(restore()["step"]) == retry_step
 
 
+@pytest.mark.usefixtures("sample")
+def test_full_d512_phase_handoff_matches_resumed_parent(tmp_path):
+    source = train.Handoff16K(4.0, updates=1153, at_update=(8, 32, 128, 512, 1024), continue_after=256)
+    step = train.pilot(
+        "d512",
+        phase="65k",
+        updates=184,
+        at_update=(8, 32, 64, 128),
+        from_16k=source,
+        mix=train.LongMix(4.0),
+        version="2026.12.23",
+        wandb_mode="offline",
+    )
+    config = materialized_config(step, str(tmp_path))
+    assert config.trainer.trainer.load_checkpoint_path[-1].endswith(
+        "cg169-d512-16k-x4-1153-from256-4824810c/2026.12.23/checkpoints/step-5083"
+    )
+    assert config.data.mixture_start_step == 5083
+    assert config.stop_step == 5267
+    assert config.model == stage_model_and_checkpoint("d512", "ctx65k")[0]
+
+
 @pytest.mark.parametrize(("previous", "multiplier"), [(0, 1.0), (256, 1.0), (0, 0.31648)])
 def test_d2048_65k_branches_share_16k_state_schedule_and_fresh_stream(previous, multiplier, tmp_path, sample):
     source = train.Handoff16K(4.0, updates=2048, at_update=(8, 32, 128, 256, 512, 1024), continue_after=previous)
