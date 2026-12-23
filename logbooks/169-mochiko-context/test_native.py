@@ -1,6 +1,8 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import dataclasses
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -8,6 +10,7 @@ import pytest
 from jax.sharding import NamedSharding
 from jax.sharding import PartitionSpec as P
 from levanter.checkpoint import save_checkpoint
+from levanter.grug.attention import AttentionMask
 from levanter.grug.sharding import compact_grug_mesh
 from levanter.testing.devices import use_cpu_devices
 
@@ -22,6 +25,7 @@ from .native import (
     scaled_logprobs,
     target_logprobs,
     target_states,
+    with_query_ramp,
 )
 
 
@@ -119,6 +123,38 @@ def test_log_scaling_preserves_right_padded_controls_through_the_final_target():
     np.testing.assert_allclose(scaled[0], base[0], rtol=1e-5, atol=1e-5)
     np.testing.assert_allclose(scaled[1, 0], base[1, 0], rtol=1e-5, atol=1e-5)
     assert abs(scaled[1, -1] - base[1, -1]) > 1e-4
+
+
+def test_query_ramps_preserve_packed_controls_and_change_long_predictions():
+    args = parse_args("--corpus data --out scores --stage ctx65k --size d768 --depth-ramp .08 --uniform-ramp 0".split())
+    cfg = dataclasses.replace(
+        small_model(), num_layers=3, log_scaling_n_floor=2, log_scaling_alpha=0.113, log_scaling_power=1.0
+    )
+    mesh = compact_grug_mesh(expert_axis_size=1, replica_axis_size=1)
+    with jax.set_mesh(mesh):
+        layout = NamedSharding(mesh, P(BATCH_AXES, None))
+        ids = np.random.default_rng(169).integers(cfg.vocab_size, size=(mesh.size, 16), dtype=np.int32)
+        tokens = jax.device_put(ids, layout)
+        segments = np.tile(np.array([[-1] + [0] * 7 + [1] * 8], dtype=np.int32), (mesh.size, 1))
+        mask = AttentionMask.causal().with_segment_ids(jax.device_put(segments, layout))
+        model = Transformer.init(cfg, key=jax.random.key(771))
+        logits = jax.jit(Transformer.logits)
+        control = np.asarray(logits(model, tokens, mask))
+
+        def score(depth, uniform):
+            changed = with_query_ramp(model, depth_ramp=depth, uniform_ramp=uniform, floor=4)
+            return np.asarray(logits(changed, tokens, mask))
+
+        np.testing.assert_array_equal(score(0, 0), control)
+        tilted = score(args.depth_ramp, args.uniform_ramp)
+        uniform = score(0, 0.08)
+    # The count includes the query, starts over in document 1, and excludes left padding.
+    protected = [1, 2, 3, 4, 8, 9, 10, 11]
+    for changed in (tilted, uniform):
+        np.testing.assert_allclose(changed[:, protected], control[:, protected], rtol=1e-5, atol=1e-5)
+        assert np.max(np.abs(changed[:, -1] - control[:, -1])) > 1e-4
+    # Both arms sharpen the last layer equally. They have opposite effects at the first global layer.
+    assert np.max(np.abs(tilted[:, -1] - uniform[:, -1])) > 1e-4
 
 
 @pytest.mark.multidevice

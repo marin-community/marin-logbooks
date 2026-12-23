@@ -13,6 +13,7 @@ import numpy as np
 from jax.sharding import NamedSharding
 from jax.sharding import PartitionSpec as P
 from levanter.cutlass_kernel_cache import cutlass_kernel_cache, install
+from levanter.grug.attention import AttentionMask
 from levanter.grug.loss import fused_linear_softmax_cross_entropy_loss
 from levanter.grug.sharding import compact_grug_mesh
 from marin.execution.lazy import StepContext
@@ -27,7 +28,13 @@ from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import (
     ladder_schedule,
 )
 from experiments.grug.moe_hero_ep.mochiko import CONTEXT_STAGE_VERSION, STAGES, mochiko_stages
-from experiments.grug.moe_hero_ep.model import GrugModelConfig, Transformer
+from experiments.grug.moe_hero_ep.model import (
+    CausalSelfAttention,
+    GrugModelConfig,
+    Transformer,
+    _long_layer_schedule,
+    _visible_full_causal_keys,
+)
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
 from experiments.grug.moe_hero_ep.ops.vibe_check.sample import COMPUTE_POLICY, expected_logprobs
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
@@ -38,6 +45,7 @@ from experiments.marin_tokenizer import marin_tokenizer
 MOCHIKO_PREFIX = "s3://marin-us-east-02a/marin"
 TOKENIZER_REVISION = "a5ca45f2feb6c959bd87b81689aa7279b5bdcaa2"
 BATCH_AXES = ("replica_dcn", "data", "expert")
+RAMP_FLOOR = 16_384
 
 
 def stage_model_and_checkpoint(size: str, stage: str) -> tuple[GrugModelConfig, str]:
@@ -72,6 +80,50 @@ def inference_attention(
         log_scaling_n_floor=log_scale.n_floor,
         log_scaling_alpha=log_scale.alpha,
         log_scaling_power=log_scale.power,
+    )
+
+
+class _RampedAttention(eqx.Module):
+    """Apply one log multiplier per global layer through Mochiko's existing Q-scale input."""
+
+    attention: CausalSelfAttention
+    log_multiplier: jax.Array
+    floor: int = eqx.field(static=True)
+
+    def __call__(self, x, mask: AttentionMask, *, disable_rope, is_global, global_query_scale):
+        if x.shape[1] > self.floor:
+            assert mask.fa4_bounds is not None
+            visible = _visible_full_causal_keys(*mask.fa4_bounds)
+            # Log-linear from the protected window to four times that many keys.
+            progress = jnp.clip(0.5 * jnp.log2(visible.astype(jnp.float32) / self.floor), 0.0, 1.0)
+            factor = jnp.exp(self.log_multiplier * progress)
+            global_query_scale = factor if global_query_scale is None else global_query_scale * factor
+        return self.attention(
+            x, mask, disable_rope=disable_rope, is_global=is_global, global_query_scale=global_query_scale
+        )
+
+
+def with_query_ramp(
+    model: Transformer, *, depth_ramp: float, uniform_ramp: float, floor: int = RAMP_FLOOR
+) -> Transformer:
+    """Wrap restored attention under the evaluation mesh, keeping all checkpoint arrays intact.
+
+    At 65K the first and last global layers receive exp(A-D) and exp(A+D)
+    respectively. Intermediate global layers are equally spaced in log scale.
+    """
+    if depth_ramp == uniform_ramp == 0:
+        return model
+    cfg = model.config
+    schedule = np.asarray(_long_layer_schedule(cfg.num_layers, cfg.global_every))
+    count = int(schedule.sum())
+    depth = np.linspace(-1, 1, count) if count > 1 else np.zeros(1)
+    coefficients = np.zeros(cfg.num_layers, dtype=np.float32)
+    coefficients[schedule] = uniform_ramp + depth_ramp * depth
+    multipliers = jax.sharding.reshard(jnp.asarray(coefficients), P())
+    return eqx.tree_at(
+        lambda m: m.stacked_blocks.stacked.attn,
+        model,
+        replace_fn=lambda attention: _RampedAttention(attention, multipliers, floor),
     )
 
 
@@ -133,6 +185,8 @@ class NativeScorer:
         *,
         qk_mult: float | None = None,
         log_scale: LogScaling | None = None,
+        depth_ramp: float = 0.0,
+        uniform_ramp: float = 0.0,
     ):
         model, default_checkpoint = stage_model_and_checkpoint(size, stage)
         model = inference_attention(model, qk_mult=qk_mult, log_scale=log_scale)
@@ -151,7 +205,9 @@ class NativeScorer:
         )
         # d2048's FP32 masters exceed one H100. Read contiguous blocks of the original EP8 shards.
         expert_shards = jax.device_count() if size == "d2048" else 1
-        self.model, self.mesh = _restore(self.checkpoint, config, expert_shards=expert_shards)
+        weights, self.mesh = _restore(self.checkpoint, config, expert_shards=expert_shards)
+        with jax.set_mesh(self.mesh):
+            self.model = with_query_ramp(weights, depth_ramp=depth_ramp, uniform_ramp=uniform_ramp)
         self.sharding = NamedSharding(self.mesh, P(BATCH_AXES, None))
 
     def _inputs(self, tokens: np.ndarray, positions: np.ndarray, targets: np.ndarray) -> list[jax.Array]:

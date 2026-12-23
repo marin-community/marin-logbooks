@@ -27,7 +27,7 @@ from transformers import AutoTokenizer
 
 from experiments.marin_tokenizer import marin_tokenizer
 
-from .analysis import ATTENTION_FIELDS, NATURAL, RESAMPLES, SEED, Estimate, Key, _estimate
+from .analysis import NATURAL, RESAMPLES, SEED, Estimate, Key, _estimate, attention_settings
 from .corpus import TOKENIZER_REVISION, Example, encode
 from .long_agents import QWEN_REVISION, write_panel
 from .measure import read_examples
@@ -116,7 +116,7 @@ def _bits(examples: list[Example], digest: str, original: Path, swapped: Path, r
                 source, uid, condition = row["source"], row["uid"], row["condition"]
                 if condition not in conditions or source not in sources:
                     continue
-                runs.add((row["checkpoint"], row["size"], *(row.get(k) for k in ATTENTION_FIELDS)))
+                runs.add((row["checkpoint"], row["size"], *attention_settings(row)))
                 panels.add(row["dataset_hash"])
                 key = source, uid, condition
                 if key in rows or (source, uid) not in documents:
@@ -160,7 +160,8 @@ def summarize(corpus: Path, pairs: Sequence[tuple[Path, Path]], recent: str = "4
             examples.append(Example(**json.loads(line)))
     files = [_bits(examples, digest.hexdigest(), *pair, recent=recent) for pair in pairs]
     groups = list(blocks(examples))
-    samples, sizes = {}, {}
+    samples = {}
+    sizes: dict[str, tuple[int, int]] = {}
     for index, source in enumerate(NATURAL):
         units = [group for group in groups if group[0].source == source]
         n = len(units)
@@ -194,10 +195,11 @@ def summarize(corpus: Path, pairs: Sequence[tuple[Path, Path]], recent: str = "4
             distractor_cost=swap - short,
             gain=short - full,
         )
+        documents, count = sizes[source]
         for i, (path, _) in enumerate(pairs):
             estimates = {k: _estimate(v[:, i]) for k, v in metrics.items()}
             delta = {k: _estimate(v[:, i] - v[:, 0]) for k, v in metrics.items()} if i else None
-            result.append(Comparison(str(path), source, *sizes[source], estimates, delta))
+            result.append(Comparison(str(path), source, documents, count, estimates, delta))
     return result
 
 

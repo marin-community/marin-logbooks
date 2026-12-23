@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .analysis import ATTENTION_FIELDS, NATURAL, SOURCES, Estimate, _estimate, matched_draws
+from .analysis import NATURAL, SOURCES, Estimate, _estimate, attention_settings, matched_draws
 from .dose import extrapolate
 from .forecast import ACTIVE
 from .native import stage_model_and_checkpoint
@@ -107,7 +107,7 @@ def _checkpoint(path: Path) -> Checkpoint:
     end, resumed_at = int(budget), int(resumed or 0)
     if not resumed_at < update <= end:
         raise ValueError(f"Checkpoint outside the training segment in {path}")
-    attention = tuple(row.get(k) for k in ATTENTION_FIELDS)
+    attention = attention_settings(row)
     return Checkpoint(name, size, stage, (root, version), (weight, variant), attention, update, end, resumed_at)
 
 

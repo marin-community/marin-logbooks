@@ -24,6 +24,11 @@ type Key = tuple[str, str, str]
 type Group = tuple[str, str, int | None]
 
 
+def attention_settings(row: dict) -> tuple:
+    """Read the attention settings. Earlier runs have zero additional query ramps."""
+    return (*(row.get(k) for k in ATTENTION_FIELDS), row.get("depth_ramp", 0.0), row.get("uniform_ramp", 0.0))
+
+
 @dataclass(frozen=True)
 class Score:
     source: str
@@ -77,7 +82,7 @@ def read_scores(path: Path) -> dict[Key, Score]:
     with path.open() as rows:
         for line in rows:
             raw = json.loads(line)
-            runs.add(tuple(raw.get(field) for field in ("checkpoint", "size", *ATTENTION_FIELDS)))
+            runs.add((raw.get("checkpoint"), raw.get("size"), *attention_settings(raw)))
             row = Score(**{name: raw[name] for name in names})
             key = row.source, row.uid, row.condition
             if key in scores:

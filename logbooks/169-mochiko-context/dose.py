@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .analysis import ATTENTION_FIELDS, SOURCES, Estimate, _estimate, matched_draws
+from .analysis import SOURCES, Estimate, _estimate, attention_settings, matched_draws
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,7 @@ def check_run(paths: list[Path], steps: list[int]) -> None:
         with path.open() as f:
             row = json.loads(next(f))
         run, suffix = row["checkpoint"].rsplit("/step-", 1)
-        settings = tuple(row.get(k) for k in ATTENTION_FIELDS)
+        settings = attention_settings(row)
         identities.add((row["size"], run, int(suffix) - step, settings))
     if len(identities) != 1:
         raise ValueError("Checkpoints came from different runs, settings, or extension starts")

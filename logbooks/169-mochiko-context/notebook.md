@@ -1036,3 +1036,11 @@ The [public-dev adaptation](https://github.com/marin-community/marin-logbooks/co
 On d1024 the second-phase improvement in 4K→65K gain is +.000240 [.000173, .000323] or +.32%. Isolating 16K→65K gives +.000166 [.000103, .000260]. In the 4,965,040 bytes of calls beginning beyond 16K in both tokenizers (59 repositories), gain went from .031973 to .032206, difference +.000232 [.000145, .000357]. These improvements are considerably smaller than on books/code. The 4K and 16K controls improve too. Public dev, teacher forcing and the supplied tool name limit transfer to coding-task performance.
 
 **First-phase dose check.** d512 4× growing at 128 reached .028765 vs .026673 standard. The change was +.002092 [.001059, .003121] with −.001720 full and +.000372 short BPB. The inverse-root forecast at 256 is .029063 using 8/32/128.
+
+### 2026-12-23 11:40 UTC - Change long attention by layer with fixed weights
+
+The 16K→65K exchange control suggests a deficit in using correct history. Sharpness can help copying and still hinder broader associations. Try changing the attention scale of earlier and later global layers in opposite directions while keeping the geometric mean fixed. No new training or kernel.
+
+Apply the multiplier `exp((A + D z) clip(log(n/16384)/log(4), 0, 1))`. Here n is the number of causally visible keys in the document. Global layers have equally spaced z in [−1, 1] from first to last. Local layers stay unchanged. Under the current dropless inference code predictions through 16K should be identical. Verify this empirically. Positive D sharpens the final global layers and softens the first.
+
+Use d768 growing 4× update 128 and d1024 growing 16× update 1024 at the earlier inference setting, `--qk 1.48 --log-scale 5632 .113 1`. Test `--depth-ramp` ±.08 and `--uniform-ramp` ±.08 separately against the unchanged scorer. Use the development book, code, lookup and MRCR panels. Only carry a direction forward if both sizes show better full BPB, the mean gain improvement is at least .0005 and short/16K losses are stable. If so, verify with prefix swaps, actions and a larger rung. Require at least .001 full BPB reduction and evidence of increased benefit on correct histories for a recommendation.

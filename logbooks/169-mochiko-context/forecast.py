@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .analysis import ATTENTION_FIELDS, NATURAL, Estimate, _estimate, matched_draws
+from .analysis import NATURAL, Estimate, _estimate, attention_settings, matched_draws
 
 # Active non-embedding counts (millions) from the published ladder schedule.
 ACTIVE = {"d512": 20.84, "d768": 60.56, "d1024": 162.00, "d1536": 481.30, "d2048": 1170.74}
@@ -73,7 +73,7 @@ def fit(
         if pre["size"] != post["size"] or post["checkpoint"] == pre["checkpoint"]:
             raise ValueError("Need distinct checkpoints of one width")
         sizes.append(pre["size"])
-        stages.add(tuple(row.get(key) for row in (pre, post) for key in ATTENTION_FIELDS))
+        stages.add((attention_settings(pre), attention_settings(post)))
         files.extend([before, after])
     if len(stages) != 1 or (verify and sizes.pop() != target):
         raise ValueError("Mixed stages, QK settings or invalid verification rung")

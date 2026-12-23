@@ -204,6 +204,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar=("FLOOR", "ALPHA", "POWER"),
         help="Override Mochiko global query scaling above FLOOR visible keys, including prior target tokens.",
     )
+    parser.add_argument(
+        "--depth-ramp",
+        type=float,
+        default=0.0,
+        metavar="D",
+        help="Ramp global Q from 16K to 65K visible keys. At 65K add -D to +D in log scale across global layers.",
+    )
+    parser.add_argument(
+        "--uniform-ramp",
+        type=float,
+        default=0.0,
+        metavar="A",
+        help="Add the same 16K to 65K log-scale ramp to all global layers, reaching a factor of exp(A).",
+    )
     parser.add_argument("--batch-tokens", type=int, default=16384)
     parser.add_argument("--token-losses", action="store_true", help="Include each teacher-forced target loss in bits.")
     parser.add_argument(
@@ -217,7 +231,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--conditions", nargs="+")
     parser.add_argument("--sources", nargs="+")
     args = parser.parse_args(argv)
-    if args.stage == "qwen" and any(x is not None for x in (args.checkpoint, args.qk, args.log_scale)):
+    if not all(map(math.isfinite, (args.depth_ramp, args.uniform_ramp))):
+        parser.error("Query ramps require finite log multipliers")
+    if args.stage == "qwen" and (
+        any(x is not None for x in (args.checkpoint, args.qk, args.log_scale)) or args.depth_ramp or args.uniform_ramp
+    ):
         parser.error("Qwen uses the pinned checkpoint and native attention settings")
     if args.context_scales:
         scales = args.context_scales
@@ -251,7 +269,15 @@ def load_scorer(args: argparse.Namespace):
     else:
         from .native import NativeScorer  # noqa: PLC0415 - jax-triton clears the PyTorch kernel cache directory.
 
-        scorer = NativeScorer(args.size, args.stage, args.checkpoint, qk_mult=args.qk, log_scale=args.log_scale)
+        scorer = NativeScorer(
+            args.size,
+            args.stage,
+            args.checkpoint,
+            qk_mult=args.qk,
+            log_scale=args.log_scale,
+            depth_ramp=args.depth_ramp,
+            uniform_ramp=args.uniform_ramp,
+        )
         config = scorer.model.config
         devices = scorer.mesh.size
     print("loaded", scorer.checkpoint, flush=True)
@@ -284,6 +310,8 @@ def main():
                 checkpoint=scorer.checkpoint,
                 stage=args.stage,
                 qk=args.qk,
+                depth_ramp=args.depth_ramp,
+                uniform_ramp=args.uniform_ramp,
                 size=args.size,
                 log_scaling_n_floor=floor,
                 log_scaling_alpha=config.log_scaling_alpha if config is not None else None,

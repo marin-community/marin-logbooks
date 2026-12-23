@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from .agent_score import CAPS, PANEL_DIGEST
-from .analysis import ATTENTION_FIELDS, RESAMPLES, SEED, _estimate
+from .analysis import RESAMPLES, SEED, _estimate, attention_settings
 from .transfer import contrasts
 
 
@@ -37,7 +37,7 @@ def read(path: Path, caps: tuple[str, str]) -> dict[str, Calls]:
             if not 0 <= row["max_logit_change"] <= 0.001:
                 raise ValueError("Failed causal check")
             rows[uid][cap] = row
-            runs.add(tuple(row.get(k) for k in ("checkpoint", "size", *ATTENTION_FIELDS)))
+            runs.add((row["checkpoint"], row["size"], *attention_settings(row)))
     if len(runs) != 1:
         raise ValueError(f"Expected one checkpoint and scorer per file in {path}")
     results = {}
