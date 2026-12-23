@@ -1,7 +1,7 @@
 # Can Snowball solve a task and still follow the instruction when a reviewer disagrees?
 
 - Task issue — [#172](https://github.com/marin-community/marin-logbooks/issues/172)
-- Status — On 96 budget problems, Cross solved both rules in 11 cases. Replaying a separate budget decision followed by a clean problem raised this to 42 with 17.5% more tokens. The same strategy hurt Mixed 2. A prospective test needs equal generation budgets.
+- Status — With the same total generation cap, choosing the amount before solving raised Cross from 11 to 30 of 96 library pairs. The release solved 39 invoice pairs this way versus 25 for Cross.
 - Research branch — [codex/172-snowball-capabilities](https://github.com/marin-community/marin-logbooks/tree/codex/172-snowball-capabilities)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/d1c9e1fb9f5a16cbcec6748d693d8424404cc597/logbooks/172-snowball-capabilities/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/b039fa33c106da45ef9f5e8c14369e682d066866/logbooks/172-snowball-capabilities/notebook.md)
 - Marin contributions — None yet
