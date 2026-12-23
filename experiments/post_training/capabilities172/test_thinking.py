@@ -5,7 +5,7 @@
 
 from dataclasses import replace
 
-from experiments.post_training.capabilities172 import thinking
+from experiments.post_training.capabilities172 import budget, hard, thinking
 from experiments.post_training.hierarchy163 import edit_study
 
 
@@ -26,3 +26,14 @@ def test_thinking_keeps_same_problem_and_generation_budget():
         assert on.pop("chat_template_kwargs")["enable_thinking"]
         assert not off.pop("chat_template_kwargs")["enable_thinking"]
         assert on == off
+
+
+def test_budget_expansion_preserves_the_exact_request_elsewhere():
+
+    base = {t.key: t for t in hard.panel("heldout")}
+    for t in budget.panel():
+        long_request = edit_study.request_body(t, "model")
+        original_request = edit_study.request_body(base[t.key], "model")
+        assert long_request.pop("max_tokens") == 4096
+        assert original_request.pop("max_tokens") == 1024
+        assert long_request == original_request

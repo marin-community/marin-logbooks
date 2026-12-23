@@ -45,6 +45,7 @@ class Trial:
     temperature: float = 0
     draw: int = 0
     thinking: bool = False
+    max_tokens: int = 1024
 
     @property
     def key(self) -> str:
@@ -138,7 +139,7 @@ def request_body(trial: Trial, model: str) -> dict:
         messages=trial.messages(),
         seed=seed,
         temperature=trial.temperature,
-        max_tokens=1024,
+        max_tokens=trial.max_tokens,
         top_p=1.0,
         chat_template_kwargs={"enable_thinking": trial.thinking},
     )
