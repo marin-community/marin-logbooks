@@ -86,8 +86,9 @@ ITEM_BUILDER_REVISION = 1
 ITEMS_VERSION = f"{EVAL_CORPUS_VERSION}+{COVERAGE_VERSION}+r{ITEM_BUILDER_REVISION}"
 ITEMS_RELATIVE = f"datakit/decontam/items/{ITEMS_VERSION}"
 ITEMS_STEP_NAME = "datakit/decontam/items"
-# Parts of the build; each loads its share of the lm-eval tasks (about 15 minutes each).
-ITEM_PARTS = 4
+# Parts of the build; each loads its share of the lm-eval tasks. A part resumes at the eval it had not
+# written yet, so more parts also mean less repeated Hub loading when a worker is preempted.
+ITEM_PARTS = 16
 PART_RESOURCES = ResourceConfig(cpu=4, ram="32g", disk="200g")
 
 WINDOWS = (10, 13, 16, WINDOW)
@@ -484,28 +485,66 @@ def _part_report_path(output_path: str, part: int) -> str:
     return prefix_join(output_path, f"report/part-{part:02d}.json")
 
 
+def _eval_report_path(output_path: str, name: str) -> str:
+    return prefix_join(output_path, f"report/evals/{name}.json")
+
+
+def _eval_is_built(output_path: str, name: str) -> bool:
+    """Whether this eval's items and its counts are already on disk.
+
+    The item build reads every required eval from the Hub and takes about half an hour per part, so a
+    worker preemption used to restart the part from the beginning. An eval's items and counts are
+    written together and read back by :func:`build_items`, so they are the unit of resumption.
+    """
+    items = prefix_join(output_path, f"{ITEMS_SUBDIR}/{name}.parquet")
+    return StoragePath(items).exists() and StoragePath(_eval_report_path(output_path, name)).exists()
+
+
 def _make_part(lmh_manifest_path: str, coverage_manifest_path: str, output_path: str, parts: int):
     """A ``map_shard`` function over part numbers: each part writes the items of its share of the required lm-eval
-    tasks (part 0 also AA, Uncheatable and the pinned references) and its report."""
+    tasks (part 0 also AA, Uncheatable and the pinned references) and its report.
+
+    A part skips the evals it already wrote, and loads only the tasks that still have a missing leaf, so
+    a resumed part continues instead of repeating its Hub reads.
+    """
 
     def build(numbers: Iterator[int], shard: ShardInfo) -> Iterator[dict]:
         manifest = json.loads(StoragePath(lmh_manifest_path).read_text())
         leaves_of = manifest["required_tasks"]
+        expected = expected_records(lmh_manifest_path, coverage_manifest_path)
+        lmh_leaves = {leaf for leaves in leaves_of.values() for leaf in leaves}
         for part in numbers:
-            sources = [lmh_rows(sorted(leaves_of)[part::parts], leaves_of)]
-            if part == 0:
+            requested = sorted(leaves_of)[part::parts]
+            part_names = {leaf for task in requested for leaf in leaves_of[task]}
+            extras = part == 0
+            owned = {name for name in expected if name in part_names or (extras and name not in lmh_leaves)}
+            needed = {name for name in owned if not _eval_is_built(output_path, name)}
+            report = {
+                name: json.loads(StoragePath(_eval_report_path(output_path, name)).read_text())
+                for name in owned
+                if StoragePath(_eval_report_path(output_path, name)).exists()
+            }
+            if not needed:
+                StoragePath(_part_report_path(output_path, part)).write_text(json.dumps(report, indent=1))
+                yield {"part": part, "evals": len(report)}
+                continue
+            tasks = [task for task in requested if any(leaf in needed for leaf in leaves_of[task])]
+            sources = [lmh_rows(tasks, leaves_of)] if tasks else []
+            if extras:
                 sources += [aa_rows(), uncheatable_rows(), coverage_rows(coverage_manifest_path)]
-            report = {}
             for source in sources:
                 for result in source:
+                    if result.name not in needed:
+                        continue
                     if result.rows:
                         table = pa.Table.from_pylist(result.rows, schema=ITEM_SCHEMA)
                         write_table(table, prefix_join(output_path, f"{ITEMS_SUBDIR}/{result.name}.parquet"))
                     counts = summary(result.rows) if result.rows else {"items": 0}
-                    report[result.name] = {"error": result.error, **counts}
+                    entry = {"error": result.error, **counts}
+                    StoragePath(_eval_report_path(output_path, result.name)).write_text(json.dumps(entry, indent=1))
+                    report[result.name] = entry
                     logger.info("%s: %d items %s", result.name, counts["items"], result.error)
-            report_path = _part_report_path(output_path, part)
-            StoragePath(report_path).write_text(json.dumps(report, indent=1))
+            StoragePath(_part_report_path(output_path, part)).write_text(json.dumps(report, indent=1))
             yield {"part": part, "evals": len(report)}
 
     return build
