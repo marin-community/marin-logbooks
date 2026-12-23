@@ -20,6 +20,8 @@ The d2048 16K arm defaults to 64 H100s across eight nodes and the published GB20
 Use --accelerator GB200 for 16 four-GPU nodes on the same logical mesh as the published d2048 run.
 For example, use --from-16k 4 2048 to branch from a standard 16K pilot with long weight 4 after 2048 updates.
 Repeat its intermediate saves with --from-16k-at-update and any prior endpoints with --from-16k-continue-after.
+Use --from-16k-restore-update to branch at a saved update in the final 16K segment. Keep the
+source's full update count and save list so the original artifact remains identifiable.
 The two experimental 65K arms start the same shuffle at their own handoff and retain the joint learning-rate decay.
 Use --lr-multiplier to scale all rates for this phase. Then --expert-bank-lr-multiplier
 scales the MuonH step on routed expert matrices and --adam-lr-multiplier scales ordinary Adam
@@ -175,12 +177,13 @@ class LongMix:
 
 @dataclasses.dataclass(frozen=True)
 class Handoff16K:
-    """Final save of a standard-attention pilot on the default mesh and training seed."""
+    """Saved update of a standard-attention pilot on the default mesh and training seed."""
 
     long_weight: float
     updates: int
     at_update: tuple[int, ...] = ()
     continue_after: tuple[int, ...] = ()
+    restore_update: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -353,8 +356,7 @@ def pilot(
         if target_phase != LCE_65K:
             raise ValueError("--from-16k selects the 16K pilot for a 65K run")
         first_phase = lce_continuation(schedule.steps, LCE_16K)
-        start = first_phase.start_step + from_16k.updates
-        if not first_phase.start_step < start <= first_phase.stop_step:
+        if not 0 < from_16k.updates <= first_phase.stop_step - first_phase.start_step:
             raise ValueError("The requested handoff falls outside the 16K schedule")
         parent_run = _pilot_run(
             size,
@@ -368,7 +370,11 @@ def pilot(
             version=version,
         )
         source = parent_run.read_only_source()
-        suffix = f"-p{from_16k.updates}"
+        restore = from_16k.updates if from_16k.restore_update is None else from_16k.restore_update
+        if restore != from_16k.updates and restore not in parent_run.saves:
+            raise ValueError("--from-16k-restore-update must select a saved update in the final 16K segment")
+        start = first_phase.start_step + restore
+        suffix = f"-p{restore}"
     else:
         if direct_from_4k:
             start = schedule.steps
@@ -656,7 +662,12 @@ def pilot(
     "--from-16k",
     type=(click.FloatRange(min=0, min_open=True), click.IntRange(min=1)),
     metavar="LONG_WEIGHT UPDATES",
-    help="Start 65K at the final checkpoint of a standard 16K pilot with the default mesh and seed.",
+    help="Identify a standard 16K pilot by its full update count. Defaults to its final checkpoint.",
+)
+@click.option(
+    "--from-16k-restore-update",
+    type=click.IntRange(min=1),
+    help="Select an earlier permanent save in the source's final 16K segment, relative to the start of 16K.",
 )
 @click.option(
     "--from-16k-at-update", type=click.IntRange(min=1), multiple=True, help="Repeat each 16K --at-update save."
@@ -740,6 +751,7 @@ def main(
     continue_after: tuple[int, ...],
     direct_from_4k: bool,
     from_16k: tuple[float, int] | None,
+    from_16k_restore_update: int | None,
     from_16k_at_update: tuple[int, ...],
     from_16k_continue_after: tuple[int, ...],
     at_update: tuple[int, ...],
@@ -749,7 +761,7 @@ def main(
     agent_weight: float,
     wandb_mode: str,
 ) -> ArtifactStep[HeroThroughputResult]:
-    if from_16k is None and (from_16k_at_update or from_16k_continue_after):
+    if from_16k is None and (from_16k_at_update or from_16k_continue_after or from_16k_restore_update is not None):
         raise click.UsageError("16K source saves require --from-16k LONG_WEIGHT UPDATES")
     if intact_source and not intact_plan:
         raise click.UsageError("--intact-source requires --intact-plan")
@@ -758,7 +770,12 @@ def main(
         intact = IntactRows(Archive(*intact_plan), Archive(*intact_source) if intact_source else None)
     handoff = None
     if from_16k is not None:
-        handoff = Handoff16K(*from_16k, at_update=from_16k_at_update, continue_after=from_16k_continue_after)
+        handoff = Handoff16K(
+            *from_16k,
+            at_update=from_16k_at_update,
+            continue_after=from_16k_continue_after,
+            restore_update=from_16k_restore_update,
+        )
     if audit_tail_rows and (
         (tail_factor == 1 and prefix_factor is None) or click.get_current_context().params["do_run"]
     ):

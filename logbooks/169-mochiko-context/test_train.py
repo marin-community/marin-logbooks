@@ -551,6 +551,20 @@ def test_phase_rate_overrides_preserve_the_parent_and_resume_the_exact_recipe(tm
                 build(**{flag: value})
 
 
+def _checkpoint_state(step):
+    return {"step": jax.numpy.asarray(step), "opt_state": {"moment": jax.numpy.asarray(step * 2)}}
+
+
+def _restore_state(trainer):
+    return restore_grug_state_from_checkpoint(
+        _checkpoint_state(0),
+        checkpoint_search_paths=trainer.checkpoint_search_paths(trainer.id),
+        load_checkpoint_setting=trainer.load_checkpoint,
+        mesh=None,
+        allow_partial=trainer.allow_partial_checkpoint,
+    )
+
+
 @pytest.mark.parametrize(("prior", "direct"), [((), False), ((2,), False), ((2,), True)])
 def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_retry(
     tmp_path, sample, monkeypatch, prior, direct
@@ -583,25 +597,13 @@ def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_
     assert extended.model == uninterrupted.model
     assert extended.data == uninterrupted.data
 
-    def state(step):
-        return {"step": jax.numpy.asarray(step), "opt_state": {"moment": jax.numpy.asarray(step * 2)}}
-
-    def restore():
-        return restore_grug_state_from_checkpoint(
-            state(0),
-            checkpoint_search_paths=trainer.checkpoint_search_paths(trainer.id),
-            load_checkpoint_setting=trainer.load_checkpoint,
-            mesh=None,
-            allow_partial=trainer.allow_partial_checkpoint,
-        )
-
     previous = parent.trainer.trainer
     checkpointer = previous.checkpointer.create(previous.id)
-    checkpointer.save_final_checkpoint(tree=state(parent.stop_step - 2), step=parent.stop_step - 2)
+    checkpointer.save_final_checkpoint(tree=_checkpoint_state(parent.stop_step - 2), step=parent.stop_step - 2)
     with pytest.raises(FileNotFoundError):
-        restore()
-    checkpointer.save_final_checkpoint(tree=state(parent.stop_step), step=parent.stop_step)
-    restored = restore()
+        _restore_state(trainer)
+    checkpointer.save_final_checkpoint(tree=_checkpoint_state(parent.stop_step), step=parent.stop_step)
+    restored = _restore_state(trainer)
     assert int(restored["opt_state"]["moment"]) == parent.stop_step * 2
 
     def next_rows(config, step):
@@ -614,8 +616,10 @@ def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_
     assert next_rows(extended, int(restored["step"])) == expected
     assert expected != next_rows(parent, parent.data.mixture_start_step)
     retry_step = parent.stop_step + 1
-    save_checkpoint(state(retry_step), retry_step, f"{trainer.checkpointer.temporary_base_path}/step-{retry_step}")
-    assert int(restore()["step"]) == retry_step
+    save_checkpoint(
+        _checkpoint_state(retry_step), retry_step, f"{trainer.checkpointer.temporary_base_path}/step-{retry_step}"
+    )
+    assert int(_restore_state(trainer)["step"]) == retry_step
 
 
 @pytest.mark.parametrize(
@@ -748,6 +752,75 @@ def test_full_d512_phase_handoff_matches_resumed_parent(tmp_path):
     assert config.data.mixture_start_step == 5083
     assert config.stop_step == 5267
     assert config.model == stage_model_and_checkpoint("d512", "ctx65k")[0]
+
+
+@pytest.mark.usefixtures("sample")
+@pytest.mark.parametrize(("size", "base"), [("d768", 11_420), ("d1024", 30_552)])
+def test_saved_16k_handoff_restores_the_exact_parent_step_then_resumes_65k(size, base, tmp_path, monkeypatch):
+    monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
+    source = train.Handoff16K(4.0, 256, (8, 32, 128), restore_update=128)
+    recipe = dict(mix=train.LongMix(4.0), version="2026.12.23", wandb_mode="offline")
+    parent = train.pilot(size, phase="16k", updates=source.updates, at_update=source.at_update, **recipe)
+    parent_config = materialized_config(parent, str(tmp_path))
+
+    def branch(handoff, after=()):
+        return train.pilot(
+            size,
+            phase="65k",
+            updates=384 if after else 128,
+            at_update=(8, 32, 64, 256) if after else (8, 32, 64),
+            continue_after=after,
+            attention=train.Attention.GROWING,
+            from_16k=handoff,
+            **recipe,
+        )
+
+    child = branch(source)
+    assert child.deps[0].read_only
+    assert child.deps[0].name == parent.name == f"grug/cg169-{size}-16k-x4-256-951ae02a"
+    assert "-p128-" in child.name
+    assert child.name != branch(train.Handoff16K(4.0, 128, (8, 32, 64))).name
+    config = materialized_config(child, str(tmp_path))
+    resumed = materialized_config(branch(source, after=(128,)), str(tmp_path))
+    trainer = config.trainer.trainer
+    assert trainer.num_train_steps == base
+    assert config.data.mixture_start_step == base + 128
+    assert config.stop_step == parent_config.stop_step == base + 256
+    assert config.optimizer == parent_config.optimizer == resumed.optimizer
+    assert resumed.data == config.data
+    assert resumed.trainer.data_seed == config.trainer.data_seed == train.HANDOFF_DATA_SEED
+    assert resumed.trainer.trainer.load_checkpoint_path[-1] == f"{trainer.checkpointer.base_path}/step-{base + 256}"
+    assert resumed.stop_step == base + 512
+
+    root = parent_config.trainer.trainer.checkpointer.base_path
+    save_checkpoint(_checkpoint_state(base + 256), base + 256, f"{root}/step-{base + 256}")
+    with pytest.raises(FileNotFoundError):
+        _restore_state(trainer)
+    save_checkpoint(_checkpoint_state(base + 128), base + 128, f"{root}/step-{base + 128}")
+    restored = _restore_state(trainer)
+    assert int(restored["step"]) == base + 128
+    assert int(restored["opt_state"]["moment"]) == (base + 128) * 2
+
+
+def test_16k_restore_update_only_accepts_saves_in_the_final_segment():
+    source = train.Handoff16K(4.0, 256, (8, 32, 128), continue_after=(64,))
+
+    def branch(restore):
+        return train.pilot(
+            "d768",
+            phase="65k",
+            updates=128,
+            mix=train.LongMix(4.0),
+            from_16k=dataclasses.replace(source, restore_update=restore),
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+
+    assert branch(256).name == branch(None).name
+    assert "-256-from64-" in branch(128).deps[0].name
+    for update in (8, 64, 96, 257):
+        with pytest.raises(ValueError, match="final 16K segment"):
+            branch(update)
 
 
 @pytest.mark.parametrize(("previous", "multiplier"), [((), 1.0), ((256,), 1.0), ((128, 256), 1.0), ((), 0.31648)])
