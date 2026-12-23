@@ -12,7 +12,8 @@ Run on the US-EAST-02A Marin prefix. Omit --run for a plan. From the repository 
 The 16K and 65K arms start from the published 4K and 16K checkpoints respectively. Compare
 --long-weight 1 and 16 with identical schedules, stream construction, data seed and token budgets.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
-The d2048 16K arm uses 64 H100s across eight nodes and the published GB200 run's logical mesh.
+The d2048 16K arm defaults to 64 H100s across eight nodes and the published GB200 run's logical mesh.
+Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
 Pass --attention growing to keep the parent's QK multiplier and scale global queries by visible
 document length. The plan prints the matching --qk and --log-scale options for measure.py.
 """
@@ -59,7 +60,12 @@ from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import (
     ladder_layout,
     ladder_schedule,
 )
-from experiments.grug.moe_hero_ep.mochiko import CONTEXT_STAGE_VERSION, MOCHIKO_LAYOUTS, MOCHIKO_MIXTURE_SWITCH_FRACTION
+from experiments.grug.moe_hero_ep.mochiko import (
+    CONTEXT_STAGE_VERSION,
+    MOCHIKO_LAYOUTS,
+    MOCHIKO_MIXTURE_SWITCH_FRACTION,
+    Layout,
+)
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig
 
@@ -85,15 +91,19 @@ class Attention(StrEnum):
     GROWING = "growing"
 
 
-def _extension_layout(size: str, phase: LCEPhase) -> LadderLayout:
+def _extension_layout(size: str, phase: LCEPhase, override: Layout | None) -> LadderLayout:
     if size == "d2048":
         if phase != LCE_16K:
             raise ValueError("The d2048 pilot starts from the published 4K checkpoint and extends to 16K")
-        # f37fbcfec5 uses 16 four-GPU tasks. Put each eight-GPU expert group on one H100 node.
-        rung = H100LadderRung(SMALL_SHAPES[size], gpus_per_task=8, task_count=8)
-        return LadderLayout(rung, expert_axis_size=8, batch_shards=rung.global_device_count)
+        # f37fbcfec5 uses 16 four-GPU tasks. Put each expert bank on one H100 node.
+        layout = override or Layout(8, 1)
+        rung = H100LadderRung(SMALL_SHAPES[size], gpus_per_task=8, task_count=layout.nodes)
+        cp = layout.context_axis_size
+        if cp <= 0 or rung.gpus_per_task % cp:
+            raise ValueError("Context parallelism must divide the eight GPUs on a node")
+        return LadderLayout(rung, expert_axis_size=rung.gpus_per_task // cp, batch_shards=rung.global_device_count // cp)
     layouts = MOCHIKO_LAYOUTS[size]
-    layout = layouts.ctx16k if phase == LCE_16K else layouts.ctx65k
+    layout = override or (layouts.ctx16k if phase == LCE_16K else layouts.ctx65k)
     return ladder_layout(size, nodes=layout.nodes, context_axis_size=layout.context_axis_size)
 
 
@@ -167,6 +177,7 @@ def pilot(
     mix: LongMix,
     attention: Attention = Attention.STANDARD,
     distant_factor: float = 1.0,
+    mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
     data_seed: int | None = None,
     wandb_mode: str = "online",
@@ -174,7 +185,7 @@ def pilot(
 ) -> ArtifactStep[HeroThroughputResult]:
     """Bind the published model, optimizer and layout to a read-only subset of Harrier."""
     target_phase = PHASES[phase]
-    layout = _extension_layout(size, target_phase)
+    layout = _extension_layout(size, target_phase, mesh)
     schedule = ladder_schedule(layout.rung)
     continuation = lce_continuation(schedule.steps, target_phase)
     start = continuation.start_step
@@ -208,6 +219,9 @@ def pilot(
         click.echo(
             f"Evaluate with --stage ctx{phase} --qk {qk:g} --log-scale {floor} {scaling.alpha:g} {scaling.power:g}"
         )
+    if mesh is not None:
+        name += f"-n{mesh.nodes}cp{mesh.context_axis_size}"
+        variant = (*variant, mesh)
     if distant_factor != 1:
         name += f"-distant{distant_factor:g}"
         variant = (*variant, "distant", distant_factor)
@@ -293,6 +307,13 @@ def pilot(
     show_default=True,
     help="Growing keeps the parent QK multiplier and log-scales global queries above the phase floor.",
 )
+@click.option(
+    "--mesh",
+    nargs=2,
+    type=click.IntRange(min=1),
+    metavar="NODES CONTEXT_SHARDS",
+    help="Override the H100 layout while preserving the global batch and schedule.",
+)
 @click.option("--updates", type=click.IntRange(min=1), required=True)
 @click.option("--at-update", type=int, multiple=True, help="Save after N extension updates. Repeatable.")
 @click.option("--data-seed", type=click.IntRange(min=0), help="Override the training data shuffle seed.")
@@ -313,6 +334,7 @@ def main(
     size: str,
     phase: str,
     attention: str,
+    mesh: tuple[int, int] | None,
     distant_factor: float,
     updates: int,
     at_update: tuple[int, ...],
@@ -326,6 +348,7 @@ def main(
         size,
         phase=phase,
         attention=Attention(attention),
+        mesh=Layout(*mesh) if mesh else None,
         distant_factor=distant_factor,
         updates=updates,
         mix=LongMix(long_weight, code_weight, agent_weight),

@@ -178,3 +178,25 @@ def test_d2048_short_pilot_keeps_published_mesh_and_full_decay(tmp_path, sample)
     )
     assert mesh == (8, 1, 8, 1, 1)
     assert trainer.train_batch_size * config.model.max_seq_len == 4_194_304
+
+
+@pytest.mark.parametrize(("size", "nodes", "shards"), [("d1536", 4, 1), ("d1536", 8, 2), ("d2048", 8, 2)])
+def test_alternate_mesh_has_eight_sequences_per_shard_at_the_same_budget(size, nodes, shards, tmp_path, sample):
+    def build(mesh):
+        step = train.pilot(
+            size, phase="16k", updates=8, mix=train.LongMix(16), mesh=mesh, version="dev", wandb_mode="offline"
+        )
+        return materialized_config(step, str(tmp_path))
+
+    original = build(None)
+    alternate = build(train.Layout(nodes, shards))
+    assert alternate.optimizer == original.optimizer
+    assert alternate.data == original.data
+    assert alternate.model == original.model
+    assert alternate.stop_step == original.stop_step
+    grug = alternate.trainer
+    assert grug.trainer.load_checkpoint_path[-1] == original.trainer.trainer.load_checkpoint_path[-1]
+    assert grug.trainer.checkpointer.base_path != original.trainer.trainer.checkpointer.base_path
+    assert grug.trainer.train_batch_size * alternate.model.max_seq_len == 4_194_304
+    assert grug.trainer.train_batch_size // (grug.replica_axis_size * grug.expert_axis_size) == 8
+    assert grug.expert_axis_size * grug.context_axis_size == alternate.processes_per_task
