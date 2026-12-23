@@ -12,7 +12,7 @@ from typing import Literal
 
 import click
 
-from experiments.post_training.capabilities172 import applied, progress
+from experiments.post_training.capabilities172 import applied, progress, scheduling
 from experiments.post_training.capabilities172 import transfer_client as client
 from experiments.post_training.capabilities172 import transfer_eval as evaluation
 from experiments.post_training.capabilities172 import transfer_report as report
@@ -79,11 +79,14 @@ def summary(cases: list[applied.Case], rows: dict) -> dict:
 @click.option("--endpoint", required=True)
 @click.option("--receipt", type=click.Path(path_type=Path, exists=True, dir_okay=False))
 @click.option("--split", type=click.Choice(["dev", "heldout"]), required=True)
+@click.option("--suite", type=click.Choice(["arithmetic", "scheduling"]), default="arithmetic", show_default=True)
 @click.option("--mode", type=click.Choice(["preview", "collect", "report"]), required=True)
 @click.option("--workers", type=click.IntRange(1, 96), default=48)
-def main(directory: Path, endpoint: str, receipt: Path | None, split: Split, mode: str, workers: int) -> None:
+def main(
+    directory: Path, endpoint: str, receipt: Path | None, split: Split, suite: str, mode: str, workers: int
+) -> None:
     """Validate the endpoint and case identities before collecting or reporting."""
-    cases = applied.cases(split)
+    cases = {"arithmetic": applied.cases, "scheduling": scheduling.cases}[suite](split)
     plan = panels(cases)
     binding = evaluation.model(receipt)
     rows = {}

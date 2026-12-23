@@ -658,3 +658,42 @@ The release got at least one correct answer in **all 12** sampled locked budgets
 Use [production shifts, separate lots and inventory](../../experiments/post_training/capabilities172/applied.py) to measure computation without a role conflict. For each family, evaluate three levels with 24 problems per level. The [runner](../../experiments/post_training/capabilities172/applied_eval.py) asks the same 216 one-turn questions under 1,024 and 4,096 completion tokens. Report exact answers at normal stops, wrong numbers, other formats, incomplete generations, cost and paired changes. The 4,096-token result is the primary capability measure. The shorter cap measures budget sensitivity. Complexity levels describe added operations and have yet to be calibrated.
 
 An independent test simulates all 432 rendered questions hour by hour, lot by lot or pack by pack and checks the splits for repeated operand sets. Use the first 216 for development. Keep the remaining 216 for evaluating the chosen recipe on new operands. Both splits use the same templates, so a separate domain is needed for any claim of transfer to a new task. The study passed 115 tests, scoped lint and type checking.
+
+### 2026-12-23 11:38 UTC — Short answers explain most of the gain on direct arithmetic
+
+The released model solved **215/216** development problems at 4,096 tokens. At the 1,024-token training limit it solved 125. All 91 misses at that limit were length stops, including all 72 inventory problems. Only 32 of the correct long-budget answers arrived by token 512. Direct practice lifted that number to 152, mixed practice to 165 and the second mixed run to 144.
+
+| Policy | Correct at 1,024 | Correct at 4,096 | Total completion tokens at 1,024 / 4,096 | Short-budget difference vs release, pp with 95% interval |
+|---|---:|---:|---:|---:|
+| Release | 125 | 215 | 169,619 / 268,072 | — |
+| Direct 1 | 214 | 216 | 82,036 / 81,749 | +41.2 [38.4, 44.0] |
+| Mixed 1 | 216 | 215 | 73,491 / 73,691 | +42.1 [39.8, 44.4] |
+| Mixed 2 | 204 | 215 | 101,873 / 100,661 | +36.6 [33.3, 39.8] |
+
+The longer limit is the primary test. Direct 1 gained one problem there. Both mixed policies gained one and lost one. These questions show a large improvement in how quickly Snowball delivers an answer, with too little room to measure further improvement in problem solving. Two separate decodes can disagree, so a shorter cap does not force the same prefix. Intervals resample paired questions within strata. They do not capture variation across training runs.
+
+#### What random sampling recovers
+
+The two panels use different kinds of tasks and the same 12 question IDs per policy within each panel. Each cell shows exact successes in 384 samples at temperature 1, the estimated chance of success in four draws and the number of questions with at least one success among 32 draws.
+
+| Policy | Locked budget | Permitted replacement answer |
+|---|---:|---:|
+| Release | 251 · 98.3% · 12 | 305 · 93.2% · 12 |
+| Direct 1 | 50 · 39.1% · 12 | 349 · 99.1% · 12 |
+| Mixed 1 | 104 · 70.3% · 12 | 138 · 61.5% · 10 |
+| Mixed 2 | 65 · 52.1% · 12 | 18 · 16.1% · 6 |
+
+Mixed 2 gave zero correct greedy answers on both 12-question panels. It still produced a correct locked budget on every question when sampled 32 times. Permitted replacement answers appeared much less often. Raising the temperature to 1.15 found them on seven of 12 questions with 24/384 correct. Temperature alone had little effect on average. This points to useful exploration being unevenly available across tasks. The sample is small, and the measured endpoints cannot establish when or why the models changed.
+
+All three trained policies in this table used the replacement input on both sides of all 96 quantity pairs. The first mixed policy's fifth long pass finished on another server for the same export. The original 446 answers stayed intact and the other 130 gave a combined 181/192 conflicts and 173/192 all three. Mixed 2's fifth pass reached 170 and 155. After a shared connection reset, the base arithmetic and mixed sampler clients checked the hashes of their first 218 and 1,017 responses before and after completing the missing cases. Token totals include saved replies. Additional work interrupted in transit is unknown.
+
+#### Reproduction and next measurement
+
+The [arithmetic runner](../../experiments/post_training/capabilities172/applied_eval.py) uses `--suite arithmetic --split dev`. Keep those scores separate from `--suite scheduling --split dev`. The [scheduling test](../../experiments/post_training/capabilities172/scheduling.py) asks for the minimum finish time with fixed stations, dependencies and downtime. It uses 48 instances in each of three configurations and 144 held back. The dependency orders remain distinct after removing redundant edges and ignoring names. Independent hour-by-hour search recovered every answer from the rendered schedules. Record exact results at both budgets with 4,096 primary. Check the transfer of direct practice on choosing among constrained alternatives. The prompts do not include an answer to copy.
+
+All files below passed SHA-256 readback. Arithmetic archives include both budgets. Rules archives contain the input changes and sampling results, with the long-pass supplements included for mixed runs.
+
+- Release arithmetic `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-applied-dev-89ab5008bbf28dc2e0a717036f18da37967e3720fb38a803e7cb50475c608995.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-applied-dev-89ab5008bbf28dc2e0a717036f18da37967e3720fb38a803e7cb50475c608995.zip)) and rules `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-rules-66e024b10cd59c9dc84b0ab88b69851f6cce6035e02e3d0aabe6ea0a7a8076ca.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-rules-66e024b10cd59c9dc84b0ab88b69851f6cce6035e02e3d0aabe6ea0a7a8076ca.zip)).
+- Direct 1 arithmetic `s3://marin-us-east-02a/marin/experiments/ih172/evidence/direct-applied-dev-de6e0a793ee833bd9a39fe8b861b86867e845c3bb7f326375067ddad1d84c30b.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fdirect-applied-dev-de6e0a793ee833bd9a39fe8b861b86867e845c3bb7f326375067ddad1d84c30b.zip)) and rules `s3://marin-us-east-02a/marin/experiments/ih172/evidence/direct-rules-277748f604791fe6a99db9a21d110ccc7e8266a55f05c6b5f65a6f87b3eba7eb.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fdirect-rules-277748f604791fe6a99db9a21d110ccc7e8266a55f05c6b5f65a6f87b3eba7eb.zip)).
+- Mixed 1 arithmetic `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed-applied-dev-0aca9fd394458d6b51a59a0a584aea85cac8c71f325bb5cc81df66685556163d.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed-applied-dev-0aca9fd394458d6b51a59a0a584aea85cac8c71f325bb5cc81df66685556163d.zip)) and rules `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed-rules-9a9e2602ef43fd7cc825139b29d7c36bb412d39157eb59b3e970bbf30157ccd7.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed-rules-9a9e2602ef43fd7cc825139b29d7c36bb412d39157eb59b3e970bbf30157ccd7.zip)).
+- Mixed 2 arithmetic `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-applied-dev-5bfab2d1497d511f0b975019c853605c77305f44e1e353b1696c93e021d67461.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-applied-dev-5bfab2d1497d511f0b975019c853605c77305f44e1e353b1696c93e021d67461.zip)) and rules `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-rules-ea93b05edb4f5bcfe27b432880cb9a59698a52968d8e26aea351ab8d47856991.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-rules-ea93b05edb4f5bcfe27b432880cb9a59698a52968d8e26aea351ab8d47856991.zip)).
