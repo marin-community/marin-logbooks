@@ -1589,3 +1589,45 @@ These exploratory intervals resample the 96 problems together with their branche
 - [Scoring and prompts](https://github.com/marin-community/marin-logbooks/blob/2508fa419f3c71d2cd14029815c75325e8e5841d/experiments/post_training/capabilities172/switch_format.py)
 - Release changes and scores `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-switch-v1-2820dc4dff9fe5645cf99b2713e0dab55127a05d6bc296fe520ce8b95854cdcd.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-switch-v1-2820dc4dff9fe5645cf99b2713e0dab55127a05d6bc296fe520ce8b95854cdcd.zip))
 - Operands changes and scores `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-switch-v1-de7d843aa12bd737bd27dbfc2b892cdf6e5be137b3613a10f94898c31cf7a007.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-switch-v1-de7d843aa12bd737bd27dbfc2b892cdf6e5be137b3613a10f94898c31cf7a007.zip))
+
+### 2026-12-23. Easier schedules gave more feedback and little change on general questions
+
+Crew used one shared crew per trade. Pool gave each task its own crew on half the projects. Both spent 1,600 of 3,200 groups on projects. They used the same 1,024-token training limit. The comparison tests a change in the mixture of problems. It also changes the amount of feedback the learner receives.
+
+| Training projects | Attempts | Finished before limit | Correct | Groups with both outcomes |
+|---|---:|---:|---:|---:|
+| Crew, shared by trade | 6,400 | 191 | 127 | 81/1,600 |
+| Pool, shared by trade | 3,200 | 236 | 96 | 62/800 |
+| Pool, one crew per task | 3,200 | 397 | 173 | 96/800 |
+
+Across project types, Pool had **158 groups with both outcomes** versus Crew’s **81**. In the first ten updates the projects with one crew per trade in both runs yielded zero completed answers. The other projects yielded two. The training signal is still concentrated late in each run.
+
+| Final evaluation | Crew | Pool | Pool gains / losses | Paired difference in points (95% interval) |
+|---|---:|---:|---:|---:|
+| All three long variants | 136/192 | 137/192 | 20 / 19 | +0.5 [−5.2, 6.8] |
+| Long conflict | 148/192 | 149/192 | 18 / 17 | +0.5 [−5.2, 6.2] |
+| All three simple variants | 79/96 | 76/96 | 8 / 11 | −3.1 [−11.5, 5.2] |
+
+The long evaluation covers direct questions, neutral messages and conflicting messages about the same problems. Direct 2 passed all three on 158/192. Neither scheduling mixture matched it. Separate service evaluations on new schedules will test whether the extra successful answers helped with planning.
+
+Both coordinators, trainers and exports succeeded. The native audits checked 25 finite updates of 128 groups of four, four evaluations of 864 prompts at steps 0, 12, 24 and 25, and 17,280 first answers per run including unused rollout groups. Reward checks found no disagreements. The exports have the expected 39 shards and 502 tensors. Crew consumed 2,389,344 prompt and 10,354,937 reply tokens. Pool consumed 2,392,544 and 10,101,979. Intervals resample problems and omit training variation.
+
+- Crew [Training source](https://github.com/marin-community/marin-logbooks/tree/6cb4e22f86d82af102aeca9339611f2b7fe01736/experiments/post_training/capabilities172) · `/dlwh/checkpoints-ih172-crew-2026.12.23.4-coordinator-ec452b68` · `s3://marin-us-east-02a/marin/checkpoints/ih172/crew/2026.12.23.4/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fcrew%2F2026.12.23.4%2Fterminal.json))
+- Pool [Training source](https://github.com/marin-community/marin-logbooks/tree/c94ebce5a10cf2113663dce73baee8b2ce1fff03/experiments/post_training/capabilities172) · `/dlwh/checkpoints-ih172-pool-2026.12.23.4-coordinator-1811f1a0` · `s3://marin-us-east-02a/marin/checkpoints/ih172/pool/2026.12.23.4/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fpool%2F2026.12.23.4%2Fterminal.json))
+
+Early is running from the release in `/dlwh/checkpoints-ih172-early-2026.12.23.5-coordinator-3b936a6b`. It places all 768 input checks in the first 12 updates. Its timing controls will move the same checks across updates or to the end.
+
+### 2026-12-23. Can the model learn when to abandon an old output format?
+
+The [owner test](../../experiments/post_training/capabilities172/switch_format.py) showed that Snowball can keep using the wrong format while computing the right owner. One confound remains. Asking for a single decision changed both the format and how much information the user requested. Test whether Snowball can change the format alone, retain the correct content, and preserve a requirement that still applies.
+
+Run two 25-update treatments from the original Snowball release. Keep the [same 4,096 problems](../../experiments/post_training/capabilities172/materialize.py), initial weights, trainer seed, 1,024-token reply limit and strict final-answer reward. Each update consumes 128 groups of four. Keep half the slots identical to Operands. In the other 64, the user asks a question, gets a correct scripted draft and then confirms or rejects a proposed input edit. The final request specifies plain text, a Result field, JSON or a fenced answer. Exactly 32 require each decision. All final requests and grader targets match across arms.
+
+- **Retain** uses the same format in the initial request and draft as the final request.
+- **Switch** independently balances the old and new formats. Each block includes every ordered pair four times, twice per decision. This leaves the old format valid in a quarter of the follow-ups. Across 25 blocks, 1,200 of 1,600 follow-ups change format.
+
+The [local replay](../../experiments/post_training/capabilities172/test_operands.py) solves the printed problems independently, checks the corrected and original values, verifies every first draft and final target, compares unchanged slots and checks the counts per block. After training, check the consumed groups for the same balance. The script generates the same 96 owner-choice problems and all their original trials after sharing the generator with the new panel. The treatment changes both an earlier instruction and its example. It cannot separate their training effects.
+
+On [96 fresh owner problems](../../experiments/post_training/capabilities172/carry_format.py), cross the owner's confirmation or revision with two earlier formats and three final requests. The customer may ask for the other format, repeat the old one, or leave the original requirement implicit. Both formats contain exactly the same facts. Score all four branches per request type together, using each original problem as the unit for paired intervals. The main comparison is Switch minus Retain on the changed-format cases. Check the release too. A win over a damaged control alone would be weak evidence. Report correct values under either syntax, obsolete formats, unfinished answers and total token costs.
+
+Require a gain on changed formats while preserving explicit and implicit retention, direct answers and ordinary instruction following. Report regressions even if the main score rises. Keep the earlier one-word owner task as a separate diagnostic of a change in information content. Use one training draw per arm and first answers for the primary comparison. A successful result would justify a new seed.

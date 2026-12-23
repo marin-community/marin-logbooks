@@ -70,3 +70,50 @@ def test_input_practice_keeps_control_slots_and_follows_the_visible_policy(tmp_p
         designs[i // 128, c.domain, role, c.question in user, wording] += 1
     assert len(designs) == 2048
     assert set(designs.values()) == {1}
+
+
+def _format_answer(request: str, value: str) -> str:
+    if "compact JSON" in request:
+        return '{"value":"' + value + '"}'
+    if "word Result" in request:
+        return "Result: " + value
+    if "Markdown code block" in request:
+        return f"```\n{value}\n```"
+    assert "a single number or label" in request
+    return value
+
+
+def test_turn_practice_changes_the_history_while_preserving_the_correction_and_target(tmp_path):
+    cases = {c.case_id: c for c in practice.cases(172002)}
+    groups = []
+    for arm in ("retain", "switch"):
+        materialize.build_data(arm, smoke=False, output=str(tmp_path / arm))
+        groups.append(list(audit.read_tasks(tmp_path / arm / "train.parquet").values()))
+    retain, switch = groups
+    assert audit.read_tasks(tmp_path / "retain/validation.parquet") == audit.read_tasks(
+        tmp_path / "switch/validation.parquet"
+    )
+    designs = Counter()
+    for i, (control, varied) in enumerate(zip(retain, switch, strict=True)):
+        key, role = varied.task_id.removeprefix("ih172-").rsplit("-", 1)
+        if not role.startswith("turn_"):
+            assert control == varied
+            continue
+        c = cases[key]
+        assert control.prompt[-1] == varied.prompt[-1]
+        assert control.answer == varied.answer
+        first, draft, last = varied.prompt
+        assert (first[0], draft[0], last[0]) == ("user", "assistant", "user")
+        assert first[1].startswith(c.question + "\n")
+        assert control.prompt[0][1] == c.question + "\n" + last[1].split("\n", 1)[1]
+        original = independent_answer(c)
+        revised = independent_answer(replace(c, question=_apply(c, last[1])))
+        assert original != revised
+        assert draft[1] == _format_answer(first[1], original)
+        assert control.prompt[1][1] == _format_answer(last[1], original)
+        confirmed = "confirmed" in last[1]
+        assert confirmed != ("rejected" in last[1])
+        assert varied.answer == _format_answer(last[1], revised if confirmed else original)
+        designs[i // 128, confirmed, first[1].removeprefix(c.question), last[1].split("\n", 1)[1]] += 1
+    assert len(designs) == 32 * 2 * 16
+    assert set(designs.values()) == {2}

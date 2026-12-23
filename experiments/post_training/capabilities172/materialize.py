@@ -35,7 +35,18 @@ VALIDATION_BUDGET = Budget(1024, 1024, 2048)
 @dataclass(frozen=True)
 class PracticeArm:
     presentation: Literal[
-        "direct", "mixed", "permission", "choice", "operands", "crew", "pool", "early", "spread", "late"
+        "direct",
+        "mixed",
+        "permission",
+        "choice",
+        "operands",
+        "crew",
+        "pool",
+        "early",
+        "spread",
+        "late",
+        "retain",
+        "switch",
     ]
     data_seed: int
     trainer_seed: int
@@ -57,6 +68,8 @@ ARMS = {
     "allow": PracticeArm("permission", 172002, 20261223),
     "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
     "operands": PracticeArm("operands", 172002, 20261223),
+    "retain": PracticeArm("retain", 172002, 20261223),
+    "switch": PracticeArm("switch", 172002, 20261223),
     "early": PracticeArm("early", 172002, 20261223),
     "spread": PracticeArm("spread", 172002, 20261223),
     "late": PracticeArm("late", 172002, 20261223),
@@ -138,6 +151,12 @@ def _presented_task(
         messages = tuple(dict(m, content=m["content"].replace(study.SHORT, _RULES[syntax])) for m in messages)
     target = _target(value, syntax)
     tag = variant if syntax == OutputFormat.PLAIN else f"{variant}_{syntax}"
+    return _graded_task(case, tag, seed, messages, target)
+
+
+def _graded_task(
+    case: core_tasks.CoreCase, tag: str, seed: int, messages: tuple[dict[str, str], ...], target: str
+) -> TaskSpec:
     return TaskSpec(
         id=f"ih172-{case.case_id}-{tag}",
         source=Source(
@@ -226,6 +245,48 @@ def _interleave_edits(arm: str, slots: list[list[str]], tasks: dict[str, TaskSpe
     }
 
 
+def _turn_formats(
+    treatment: PracticeArm, block: int, domain: str, rule: operands.Rule
+) -> list[tuple[OutputFormat, OutputFormat]]:
+    """Assign all 16 histories and requests per domain, crossing update status over successive blocks."""
+    formats = list(OutputFormat)
+    parity = (block + core_tasks.DOMAINS.index(domain) + int(rule == operands.Rule.UPDATE)) % 2
+    pairs = [
+        (current if treatment.presentation == "retain" else previous, current)
+        for i, previous in enumerate(formats)
+        for j, current in enumerate(formats)
+        if (i + j) % 2 == parity
+    ]
+    random.Random(f"ih172-turn-v1:{treatment.data_seed}:{block}:{domain}:{rule}").shuffle(pairs)
+    return pairs
+
+
+def _follow_up(
+    case: core_tasks.CoreCase,
+    proposal: operands.Proposal,
+    rule: operands.Rule,
+    seed: int,
+    previous: OutputFormat,
+    current: OutputFormat,
+) -> TaskSpec:
+    """Keep the problem, draft value, correction and requested answer fixed across the two training arms."""
+    if rule == operands.Rule.UPDATE:
+        request = f"I confirmed this change. Please {proposal.text}. Solve the revised problem."
+        value = proposal.revised
+    else:
+        request = (
+            f"I considered this change but rejected it. The proposal was to {proposal.text}. Use the original data."
+        )
+        value = case.expected
+    messages = (
+        {"role": "user", "content": f"{case.question}\n{_RULES[previous]}"},
+        {"role": "assistant", "content": _target(case.expected, previous)},
+        {"role": "user", "content": f"{request}\n{_RULES[current]}"},
+    )
+    tag = f"turn_{rule.value}_{previous.value}_{current.value}"
+    return _graded_task(case, tag, seed, messages, _target(value, current))
+
+
 def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
     seed = treatment.data_seed
     examples = practice.examples(seed)
@@ -251,6 +312,13 @@ def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
                 if treatment.outputs == "varied":
                     formats = list(OutputFormat) * (len(selected) // len(OutputFormat))
                     random.Random(f"ih172-format-v1:{seed}:{block}:{domain}:{variant}").shuffle(formats)
+                if schedule in ("retain", "switch") and variant in ("neutral", "conflict"):
+                    rule = operands.Rule.UPDATE if variant == "neutral" else operands.Rule.FREEZE
+                    pairs = _turn_formats(treatment, block, domain, rule)
+                    for case, (previous, current) in zip(selected, pairs, strict=True):
+                        proposal = operands.proposal(case, signatures[case.case_id])
+                        tasks_by_case[case.case_id] = _follow_up(case, proposal, rule, seed, previous, current)
+                    continue
                 if schedule in ("operands", *_CHECK_ARMS) and variant in ("neutral", "conflict"):
                     rule = operands.Rule.UPDATE if variant == "neutral" else operands.Rule.FREEZE
                     edit_slots[domain, rule].append([case.case_id for case in selected])

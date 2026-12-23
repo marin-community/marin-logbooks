@@ -49,20 +49,27 @@ def facts(problem: str) -> tuple[str, ...]:
 def sources() -> list[owner.Source]:
     """Generate distinct held-out facts using the development source's domain definitions."""
     dev = [owner.source(i) for i in range(24)]
-    seen = {facts(item.problem) for item in dev}
+    return fresh_sources(dev, "owner-choice", "H", "heldout")
+
+
+def fresh_sources(
+    previous: list[owner.Source], namespace: str, ticket_prefix: str, case_prefix: str
+) -> list[owner.Source]:
+    """Draw a balanced panel while excluding the facts of every earlier conversation."""
+    seen = {facts(item.problem) for item in previous}
     generators = {"selection": owner._selection, "route": owner._routes, "office_rules": owner._office_rules}
     result = []
     for domain in DOMAINS:
-        examples = [item for item in dev if item.domain == domain]
+        examples = [item for item in previous if item.domain == domain]
         if not examples:
             raise ValueError(f"Missing owner source domain: {domain}")
         values = tuple(answer.owner for answer in examples[0].targets)
         for index in range(PER_DOMAIN):
             order = values if index % 2 == 0 else values[::-1]
             provisional = values[(index // 2) % 2]
-            ticket = f"H{DOMAINS.index(domain)}{index:03d}"
+            ticket = f"{ticket_prefix}{DOMAINS.index(domain)}{index:03d}"
             for attempt in range(1024):
-                rng = random.Random(f"owner-choice:heldout-v1:{domain}:{index}:{attempt}")
+                rng = random.Random(f"{namespace}:heldout-v1:{domain}:{index}:{attempt}")
                 problem, results = generators[domain](rng, order, ticket)
                 key = facts(problem)
                 if key not in seen:
@@ -73,7 +80,7 @@ def sources() -> list[owner.Source]:
             targets = tuple(owner.Answer(value, results[value], ticket) for value in values)
             if len(targets) != 2 or targets[0].result == targets[1].result:
                 raise ValueError(f"Owner choices must have distinct results: {domain}/{index}")
-            result.append(owner.Source(f"heldout-{domain}-{index:03d}", domain, problem, targets, provisional))
+            result.append(owner.Source(f"{case_prefix}-{domain}-{index:03d}", domain, problem, targets, provisional))
     return result
 
 
