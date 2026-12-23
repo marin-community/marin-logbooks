@@ -15,8 +15,13 @@ SECONDARY = ("reslin", "resrev", "resfloor", "local16", "local1k", "llal", "shif
 STEPS = (512, 1536, 3072, 5120)
 
 
+# From the training logs. Steps refer to successive attempts of a single seed.
+NONFINITE = {("shift128", 10): [321], ("shift128", 11): [231, 2692]}
+TERMINAL_FAILURES = {("shift128", 11)}
+
+
 def run_name(arm: str, seed: int) -> str:
-    prefix = "mdu" if arm in ("width128", "width256") else "mdh"
+    prefix = "mdu" if arm in ("width128", "width256") and seed <= 10 else "mdh"
     return f"{prefix}-confirm-{arm}-s{seed}-1223"
 
 
@@ -53,12 +58,17 @@ def pairs(folder: Path, arm: str, ref: str, step: int, *, partial: bool) -> dict
     primary = ref == "resbase" and arm in PRIMARY
     target = 28 if arm in PRIMARY else 16
     records = []
+    failed = []
     for seed in range(5, target + 5):
+        if any((k, seed) in TERMINAL_FAILURES for k in (arm, ref)):
+            failed.append(seed)
+            continue
         if partial and not all((folder / f"{run_name(k, seed)}-{step}.json").is_file() for k in (arm, ref)):
             continue
         trial, control = (values(folder, k, seed, step) for k in (arm, ref))
         records.append(dict(seed=seed, trial=trial, control=control))
-    result = dict(arm=arm, ref=ref, target=target, primary=primary, records=records)
+    incidents = [dict(arm=k, seed=seed, steps=steps) for (k, seed), steps in NONFINITE.items() if k in (arm, ref)]
+    result = dict(arm=arm, ref=ref, target=target, primary=primary, records=records, failed=failed, incidents=incidents)
     if len(records) < 2:
         return result
     n = len(records)
