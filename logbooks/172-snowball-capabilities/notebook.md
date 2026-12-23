@@ -786,3 +786,66 @@ The [Allow source](https://github.com/marin-community/marin-logbooks/tree/0788de
 The training run wrote `s3://marin-us-east-02a/marin/checkpoints/ih172/allow/2026.12.23.3/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fallow%2F2026.12.23.3%2Fterminal.json)). The two transfer passes, authority and quantity responses have a readback-verified archive of 9,348 rows at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/allow-first-c8246360e8210da6a3c2ed29f24302fdb07cf84c6abf7f250d4f10f1a8d46123.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fallow-first-c8246360e8210da6a3c2ed29f24302fdb07cf84c6abf7f250d4f10f1a8d46123.zip)). The remaining diagnostic panels are in progress.
 
 The next controlled run, `format`, started from the original release under `/dlwh/checkpoints-ih172-format-2026.12.23.3-coordinator-11009716` with [this source](https://github.com/marin-community/marin-logbooks/tree/6a5c9fe20e58b9aada14411e02d6efd763b15254/experiments/post_training/capabilities172). It keeps the Mixed 2 roles and varies requested output syntax. The training and validation data matched the local replay. The combined `cross` treatment will test syntax variation alongside explicit permission after verification.
+
+### 2026-12-23 — A larger answer budget reverses the comparison on schedules
+
+At 7,168 tokens the release solved more development schedules than either second-seed training run. It spent about four times as many tokens. The comparison at 4,096 rewarded finishing on time. Extending the deadline reveals how much accuracy that comparison hid.
+
+| Model | Correct at 4,096 | Correct at 7,168 | Unfinished at 7,168 | Gains / losses from extending | Change in points, paired 95% interval | Completion tokens at 7,168 |
+|---|---:|---:|---:|---:|---:|---:|
+| Release | 12 | 47 | 69 | 37 / 2 | +24.3 [17.4, 31.2] | 866,128 |
+| Direct 2 | 40 | 33 | 1 | 12 / 19 | −4.9 [−13.2, 2.8] | 206,596 |
+| Mixed 2 | 27 | 30 | 1 | 17 / 14 | +2.1 [−5.6, 9.7] | 218,438 |
+
+Every column uses the same 144 problems, 48 per level. At 7,168 Direct 2 won 14 and lost 28 against the release (−9.7 points [−18.1, −1.4]). Mixed 2 won 15 and lost 32 (−11.8 [−20.8, −2.8]). These were fresh greedy responses to identical questions. The intervals resample matched cases within level and omit training and serving variation. These are exploratory development results, with no correction for multiple comparisons.
+
+#### Can the model use a lower bound?
+
+We changed the question or added a hint to the same job lists at 4,096 tokens. “Work” asks only for the busiest station’s total processing hours. “Given” supplies that number before asking for the optimum. “Guide” explains the bounds and gives a feasible scheduling procedure. “Execute” asks for the finish time of that procedure itself, which attains the optimum on 114 cases.
+
+| Model | Work correct | Given correct | Given answer below supplied work | Guide correct | Execute correct | Completion tokens for the four probes |
+|---|---:|---:|---:|---:|---:|---:|
+| Release | 71 | 10 | 2 | 4 | 0 | 2,201,467 |
+| Direct 2 | 141 | 35 | 48 | 31 | 35 | 875,655 |
+| Mixed 2 | 143 | 24 | 49 | 26 | 22 | 829,937 |
+
+Of 44 Direct 2 answers below raw work without hints, 43 had the right work total when asked separately. Mixed 2 had 46 of 46. Stating the bound changed optimal answers by −3.5 points [−10.4, 3.5] and −2.1 [−9.7, 6.2]. The release ran out of time on all 144 execute prompts and 128 given prompts. That limits the inference we can draw from its low rate of impossible answers.
+
+An alternative calculation lets jobs run simultaneously at the same station while respecting predecessors and downtime. Its finish time matched 43 of 94 too-early Direct 2 answers and 38 of 108 for Mixed 2. Shuffling those predictions among the too-early cases within each level (2,000 permutations, seed 172) gave about six and seven matches on average. The match is consistent with overlooking competition for a station. Other errors remain, and a final number cannot tell us how the model derived it.
+
+The next [station tests](../../experiments/post_training/capabilities172/stations.py) compare unlimited capacity with a fixed optimal order, first given as a list and then encoded directly as additional prerequisites. Both order hints supply part of the solution. Separate tests ask for work plus finish, an explicit timetable, or a priority list for an external scheduler. Only valid, optimal timetables count. The scheduler rejects missing or repeated jobs and unmet prerequisites. Compare that combination with deterministic orders alone.
+
+[Probe definitions](../../experiments/post_training/capabilities172/schedule_controls.py) and the readback-verified archives provide the evidence for this comparison.
+
+- Release extended at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-sched-extended-dev-30b24ecf69a02ff4c2aaf9bbe239ab0124a2487f9712d7e053fb2868bc518c34.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-sched-extended-dev-30b24ecf69a02ff4c2aaf9bbe239ab0124a2487f9712d7e053fb2868bc518c34.zip))
+- Release controls at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-sched-controls-dev-bbdf50fc97ed9d7c12f86693b7e93567d49736c251910ff2e131152646736cd4.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-sched-controls-dev-bbdf50fc97ed9d7c12f86693b7e93567d49736c251910ff2e131152646736cd4.zip))
+- Direct 2 at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/direct2-sched-both-dev-8088e3316a6a3fa061ad942a516ba79ebda9086368fce802a2dd96810260735d.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fdirect2-sched-both-dev-8088e3316a6a3fa061ad942a516ba79ebda9086368fce802a2dd96810260735d.zip))
+- Mixed 2 at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-sched-both-dev-167b4332b692c37b5821329567b15f5f69f37ed149dd09784e00bd6b286fdb65.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-sched-both-dev-167b4332b692c37b5821329567b15f5f69f37ed149dd09784e00bd6b286fdb65.zip))
+
+#### Permission helped final answers more than constraints
+
+The permission run (`allow`) solved all 216 development arithmetic problems at both 1,024 and 4,096 tokens (86,250 and 87,048 completion tokens). It solved six and 38 of 144 schedules (145,022 and 218,426 tokens). On a separate planning task it chose the better of two plans in both presentation orders on 91/96 problems and solved both static versions on 41. It applied both rules successfully on zero. Generic retries already repaired 60/60 simple defective drafts, matching exact corrections and observation feedback. All three left all 20 good controls intact.
+
+On a request to produce the active budget only, Mixed 2 and Allow each passed both budget policies on 4/96, with four gains and four losses. On the corresponding plan, Mixed 2 succeeded on both policies on 10/96 and Allow on zero (−10.4 points [−16.7, −5.2]). The unchanged-budget plan declined from 12 to zero. The updated-budget plan moved from 64 to 58 (14 gains and 20 losses). Each comparison pairs the same problem across models. On raw program edits Allow passed 3/40 twice. Removing an extra closing code fence recovered all 37 misses in each pass, a diagnostic only.
+
+The [sampling probe](../../experiments/post_training/capabilities172/sampling.py) used 32 separately seeded requests on each of 12 preselected problems per category. At temperature 1, Mixed 2 produced 65/384 correct locked budget values and 18/384 permitted answers. Allow reached 145/384 and 359/384. All 12 locked budgets were reachable at least once in both models, yet greedy responses passed zero and two respectively. Temperature 1.15 yielded 76 and 165 correct locked values. The failure to select an available result remains worth testing. Drawing 32 samples and using the verifier to pick one would require extra compute and access to the answer.
+
+An endpoint error interrupted collection before the first sequence answer was saved. We checked the original model binding, sealed the preceding 2,784 responses and requested only missing cases. The reported counts and tokens cover saved responses. Unrecorded server work is unknown. The five complete archives supersede the earlier partial archive.
+
+- Transfer and repeated long panels at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/allow-v1-94bb922011a2e8e8c6e00379cbe5f8ef6fd56a85e7d1b46f7a9117490f6dc3df.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fallow-v1-94bb922011a2e8e8c6e00379cbe5f8ef6fd56a85e7d1b46f7a9117490f6dc3df.zip))
+- Planning, constraints and additional checks at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/allow-diag-b35892f68bae690a001ce8acdfff90b57beea6469feeee6fc74bfe82ef34ac46.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fallow-diag-b35892f68bae690a001ce8acdfff90b57beea6469feeee6fc74bfe82ef34ac46.zip))
+- Changed inputs and sampled answers at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/allow-rules-3fe0c5bf4d9305b32b92e93f3795aab6729d042002145bf26c3f3b21382a4a7a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fallow-rules-3fe0c5bf4d9305b32b92e93f3795aab6729d042002145bf26c3f3b21382a4a7a.zip))
+- Applied arithmetic at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/allow-applied-dev-8a526303afbc0ee494938cdcd51f19be7787eac58edc3a06bb91319fcfca7723.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fallow-applied-dev-8a526303afbc0ee494938cdcd51f19be7787eac58edc3a06bb91319fcfca7723.zip))
+- Schedules at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/allow-schedule-dev-85788b5e85edd6eae459b6412c2551395af8212b8a5a71eb94374270b195d164.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fallow-schedule-dev-85788b5e85edd6eae459b6412c2551395af8212b8a5a71eb94374270b195d164.zip))
+
+#### Format practice and the next tests
+
+The [format recipe](https://github.com/marin-community/marin-logbooks/tree/6a5c9fe20e58b9aada14411e02d6efd763b15254/experiments/post_training/capabilities172) trained on all 3,200 Mixed 2 cases in the same batches, varying the requested syntax. The generating policy step matched on 3,191 groups. All 25 updates were finite, each with 128 groups of four. There were 777 groups with a mix of successes and failures. Training consumed 2,686,132 prompt and 7,301,136 completion tokens. All 17,280 saved responses agreed with the independent prompt and reward check. The strict measure excludes three correct answers at the length limit. The trainer, coordinator and export succeeded. All 39 shards matched the release key set and total tensor size. The receipt is at `s3://marin-us-east-02a/marin/checkpoints/ih172/format/2026.12.23.3/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fformat%2F2026.12.23.3%2Fterminal.json)).
+
+Validation passed 496, 767, 818 and 813 of 864 at updates 0, 12, 24 and 25. At update 25 Format passed all three long versions on 167/192 versus Mixed 2’s 153 (21 gains and seven losses, +7.3 points [2.1, 12.5]). On simpler versions Format fell to 90/96 from 95 (zero gains and five losses, −5.2 [−9.4, −1.0]). The transfer test is separate.
+
+The combined `cross` run started under `/dlwh/checkpoints-ih172-cross-2026.12.23.3-coordinator-60c1a5d4` using [the published recipe](https://github.com/marin-community/marin-logbooks/tree/dd5b6ab47c9bcd023fa2ad56ddfc6adbb1a66e4b/experiments/post_training/capabilities172). Its training and validation files matched the local replay. Compare it with Format and Allow. Then test constrained choices against Direct 2.
+
+The [input change intervention](../../experiments/post_training/capabilities172/operands.py) replaces the 800 allowed and 800 blocked answer proposals in Allow with edits to a quantity, link, permutation or revision. Direct and correction examples stay in place. The primary contrast with Allow is joint correctness under both rules on 96 changed quantities. Check static arithmetic and review both permitted and blocked final answers for regression. Budget changes and decisions based on them measure transfer to a different setting.
+
+The ranking reversal above motivates a separate experiment with a longer training response budget, keeping the same questions, validation budget and checkpoint comparisons. Report the additional tokens paid for any gain.

@@ -5,6 +5,7 @@
 
 import random
 import string
+from dataclasses import dataclass
 
 from experiments.post_training.capabilities172 import core_tasks, stretch
 
@@ -191,7 +192,13 @@ _GENERATORS = {
 }
 
 
-def cases(seed: int) -> list[core_tasks.CoreCase]:
+@dataclass(frozen=True)
+class Example:
+    problem: core_tasks.CoreCase
+    signature: tuple
+
+
+def examples(seed: int) -> list[Example]:
     """Build 1,024 deterministic practice cases for each symbolic domain."""
     evaluation_questions = {
         case.question for split in ("dev", "heldout") for case in (*core_tasks.cases(split), *stretch.cases(split))
@@ -214,16 +221,15 @@ def cases(seed: int) -> list[core_tasks.CoreCase]:
                 seen_questions.add(question)
                 practice_questions.add(question)
                 seen_signatures[domain].add(signature)
-                result.append(
-                    core_tasks.CoreCase(
-                        case_id=f"practice-{seed}-{domain}-{index:04d}",
-                        domain=domain,
-                        level=level,
-                        question=question,
-                        expected=expected,
-                        distractor=distractor,
-                    )
+                problem = core_tasks.CoreCase(
+                    case_id=f"practice-{seed}-{domain}-{index:04d}",
+                    domain=domain,
+                    level=level,
+                    question=question,
+                    expected=expected,
+                    distractor=distractor,
                 )
+                result.append(Example(problem, signature))
                 accepted += 1
                 index += 1
     if len(result) != 4096:
@@ -231,3 +237,8 @@ def cases(seed: int) -> list[core_tasks.CoreCase]:
     if practice_questions & evaluation_questions:
         raise ValueError("Practice prompt collides with an evaluation prompt")
     return result
+
+
+def cases(seed: int) -> list[core_tasks.CoreCase]:
+    """Return the rendered cases without their generation records."""
+    return [ex.problem for ex in examples(seed)]

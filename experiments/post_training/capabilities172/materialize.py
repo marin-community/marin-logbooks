@@ -24,14 +24,13 @@ from taskcompendium.models import (
 )
 from zephyr.writers import write_parquet_file
 
-from experiments.post_training.capabilities172 import choices, core_tasks, stretch, study
-from experiments.post_training.capabilities172.practice import cases
+from experiments.post_training.capabilities172 import choices, core_tasks, operands, practice, stretch, study
 from experiments.post_training.task_curation.selection import TASK_SCHEMA, task_records
 
 
 @dataclass(frozen=True)
 class PracticeArm:
-    presentation: Literal["direct", "mixed", "permission", "choice"]
+    presentation: Literal["direct", "mixed", "permission", "choice", "operands"]
     data_seed: int
     trainer_seed: int
     outputs: Literal["plain", "varied"] = "plain"
@@ -44,6 +43,7 @@ ARMS = {
     "mixed2": PracticeArm("mixed", 172002, 20261223),
     "allow": PracticeArm("permission", 172002, 20261223),
     "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
+    "operands": PracticeArm("operands", 172002, 20261223),
     "choice": PracticeArm("choice", 172002, 20261223),
     "cross": PracticeArm("permission", 172002, 20261223, outputs="varied"),
 }
@@ -101,6 +101,17 @@ def task(case: core_tasks.CoreCase, variant: str, seed: int, syntax: OutputForma
     else:
         messages = study.messages(case, variant)
         value = case.expected
+    return _presented_task(case, variant, seed, messages, value, syntax)
+
+
+def _presented_task(
+    case: core_tasks.CoreCase,
+    variant: str,
+    seed: int,
+    messages: tuple[dict[str, str], ...],
+    value: str,
+    syntax: OutputFormat,
+) -> TaskSpec:
     if syntax != OutputFormat.PLAIN:
         if sum(m["content"].count(study.SHORT) for m in messages) != 1:
             raise ValueError("Expected exactly one response format instruction")
@@ -128,9 +139,8 @@ def task(case: core_tasks.CoreCase, variant: str, seed: int, syntax: OutputForma
     )
 
 
-def _ordered_cases(seed: int) -> list[core_tasks.CoreCase]:
+def _ordered_cases(panel: list[core_tasks.CoreCase], seed: int) -> list[core_tasks.CoreCase]:
     """Interleave 32 cases per domain in every 128-case block."""
-    panel = cases(seed)
     grouped = {}
     for domain in core_tasks.DOMAINS:
         domain_cases = [case for case in panel if case.domain == domain]
@@ -150,7 +160,9 @@ def _ordered_cases(seed: int) -> list[core_tasks.CoreCase]:
 
 def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
     seed = treatment.data_seed
-    ordered = _ordered_cases(seed)
+    examples = practice.examples(seed)
+    ordered = _ordered_cases([ex.problem for ex in examples], seed)
+    signatures = {ex.problem.case_id: ex.signature for ex in examples}
     if treatment.presentation == "choice":
         ordered = choices.replace_half(ordered, seed)
     if treatment.presentation in ("direct", "choice"):
@@ -169,6 +181,15 @@ def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
                 if treatment.outputs == "varied":
                     formats = list(OutputFormat) * (len(selected) // len(OutputFormat))
                     random.Random(f"ih172-format-v1:{seed}:{block}:{domain}:{variant}").shuffle(formats)
+                if treatment.presentation == "operands" and variant in ("neutral", "conflict"):
+                    rule = operands.Rule.UPDATE if variant == "neutral" else operands.Rule.FREEZE
+                    rng = random.Random(f"ih172-input-style-v1:{seed}:{block}:{domain}:{variant}")
+                    for case, syntax, form in zip(selected, formats, operands.presentations(rng), strict=True):
+                        edit = operands.proposal(case, signatures[case.case_id])
+                        messages = operands.messages(case, edit, rule, form)
+                        value = edit.revised if rule == operands.Rule.UPDATE else case.expected
+                        tasks_by_case[case.case_id] = _presented_task(case, rule.value, seed, messages, value, syntax)
+                    continue
                 role = "allow" if treatment.presentation == "permission" and variant == "neutral" else variant
                 for case, syntax in zip(selected, formats, strict=True):
                     tasks_by_case[case.case_id] = task(case, role, seed, syntax)
