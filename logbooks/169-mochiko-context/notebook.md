@@ -1321,3 +1321,17 @@ All measured cap losses increased. Keeping the original ramp, 4K costs were iden
 Keep the prespecified .001 full-loss threshold and no domain reversal. Separately, test whether one halving at a doubling of width helps transfer. That secondary diagnostic uses .25 at d2048, with .5 retained at d1024. Use the same development and unseen documents to evaluate model and topic dependence if the primary transfers. Test the same method on long actions and independently confirm that changing a scored suffix cannot affect the stored bias or earlier predictions.
 
 **Intact pilots.** Predict G=.030271 for same-cell Harrier donors and .030667 for the mix of Longmino and cross-repo documents at the original inference schedule. These use 8,32,64 at d768 to forecast 128 before scoring it. For the practical check, compare each with 16× growing at the earlier inference ramp and compare the two treatments with each other.
+
+### 2026-12-23 13:48 UTC - Frequency correction transfers once. Stop the intact pilot
+
+At d1024 16× growing + early inference after 1024, strength .5 cut full loss by .001905 BPB, with 4K/16K unchanged and 32K −.000441. The gain rose from .033858 to .035763 (+5.6%), paired Δ [.000975, .002865] BPB. The improvement splits into .003508 books and .000301 code. No convincing code effect (interval [−.001001, .001608]). Permuting biases within domain costs .002957 BPB. All 316 native totals reproduced. This passes the gate for d2048. Evaluate both 4× standard and 16× growing early inference at update 512. Keep .5 primary and .25 secondary.
+
+The same-cell and natural intact-window changes reached .031128/.031114 vs predictions .030271/.030667 at d768. Earlier inference yields:
+
+| Replacement | Δ4K | Δfull | ΔG | 95% paired interval | ΔG from 16K |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Same Harrier cells | +.000784 | +.000558 | +.000226 | [−.000304, .000751] | −.000014 |
+| Longmino and cross-repo | +.001216 | +.000950 | +.000266 | [−.000449, .000932] | −.000116 |
+| Natural minus same-cell | +.000432 | +.000392 | +.000040 | [−.000625, .000720] | −.000102 |
+
+Dropping both treatments. Exposure beyond 48K changed by 2.33 percentage points of training mass without a gain from 16K. This tests specific substitutions in 12.5% of rows for 128 updates. It does not evaluate the full natural mixture under development in #162.
