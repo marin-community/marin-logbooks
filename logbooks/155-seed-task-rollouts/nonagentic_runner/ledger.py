@@ -10,6 +10,7 @@ and prints per-teacher throughput against the wall clock and the assignment teac
 import argparse
 import csv
 import json
+import statistics
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,6 +26,8 @@ LEDGER = LANE_DIR / "ledger.parquet"
 LEDGER_CSV = LANE_DIR / "ledger.csv"
 SUMMARY = LANE_DIR / "ledger_summary.json"
 MTIMES = LANE_DIR / "ledger_sources.json"
+# Shards shorter than this only collected finished attempts, so their rate is not a slot's rate.
+MIN_RATE_SECONDS = 120
 
 COLUMNS = (
     "shard_id", "slot", "teacher", "region", "root", "state", "rows_written", "failures", "pending",
@@ -42,6 +45,17 @@ MEAN_COMPLETION = {
     "inkling-2-small-h100": 10308.3,
     "glm-5.3-awq-int4": 5048.0,
     "hy4-nvfp4-h100": 5048.0,
+}
+# Implied non-agentic days from teacher-fleet's rebalance table, for comparison with the measured rate.
+PLANNED_DAYS = {
+    "hy4-nvfp4-h100": 13.08,
+    "mistral-5-flash-preview": 11.74,
+    "inkling-2-small-h100": 13.91,
+    "muse-spark-open-816b-a42b-nvfp4-h100": 11.42,
+    "amazon-ergo-1.0": 10.70,
+    "glm-5.3-awq-int4": 13.52,
+    "kimi-k3.1-pro-reap50-h100": 9.79,
+    "deepseek-v4.1-flash-1214": 12.45,
 }
 
 
@@ -91,7 +105,7 @@ def summarise(rows: dict[str, dict], plan: dict) -> dict:
         bucket["tasks"] += slot["tasks"]
     observed: dict[str, dict] = defaultdict(
         lambda: {"complete": 0, "partial": 0, "failed": 0, "running": 0, "rows": 0, "failures": 0,
-                 "completion_tokens": 0, "first": None}
+                 "completion_tokens": 0, "first": None, "rates": []}
     )
     for row in rows.values():
         bucket = observed[row["teacher"]]
@@ -99,6 +113,10 @@ def summarise(rows: dict[str, dict], plan: dict) -> dict:
         bucket["rows"] += row["rows_written"] or 0
         bucket["failures"] += row["failures"] or 0
         bucket["completion_tokens"] += row["completion_tokens"] or 0
+        # A shard that ran fresh for at least two minutes measures one slot's completion rate; a quick
+        # resume only collects finished attempts and would read as an implausibly fast shard.
+        if row["state"] in ("complete", "partial") and (row["wall_seconds"] or 0) >= MIN_RATE_SECONDS and row["completion_tokens"]:
+            bucket["rates"].append(row["completion_tokens"] / row["wall_seconds"])
         started = row["first_started_at"]
         if started and (bucket["first"] is None or started < bucket["first"]):
             bucket["first"] = started
@@ -107,7 +125,8 @@ def summarise(rows: dict[str, dict], plan: dict) -> dict:
         seen = observed[teacher]
         first = datetime.strptime(seen["first"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC) if seen["first"] else None
         hours = (now - first).total_seconds() / 3600 if first else 0.0
-        rate = seen["completion_tokens"] / (hours * 3600) if hours > 0.5 else None
+        per_slot = statistics.median(seen["rates"]) if seen["rates"] else None
+        rate = per_slot * slot_bucket.get("slots", 0) if per_slot else None
         remaining_tasks = slot_bucket["tasks"] - seen["rows"]
         remaining_tokens = remaining_tasks * MEAN_COMPLETION[teacher]
         report["teachers"][teacher] = {
@@ -122,8 +141,11 @@ def summarise(rows: dict[str, dict], plan: dict) -> dict:
             "failures": seen["failures"],
             "completion_tokens": seen["completion_tokens"],
             "elapsed_hours": round(hours, 2),
+            "measured_shards": len(seen["rates"]),
+            "completion_tokens_per_second_per_slot": round(per_slot, 1) if per_slot else None,
             "completion_tokens_per_second": round(rate, 1) if rate else None,
             "remaining_days_at_rate": round(remaining_tokens / rate / 86400, 1) if rate else None,
+            "planned_days": PLANNED_DAYS[teacher],
         }
     report["totals"] = {
         "shards": len(rows),
@@ -153,13 +175,15 @@ def main() -> None:
     report = summarise(records, json.loads(Path(arguments.plan).read_text()))
     SUMMARY.write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report["totals"], indent=1))
-    header = f"{'teacher':38} {'slots':>5} {'shards':>7} {'done':>6} {'part':>5} {'fail':>5} {'rows':>7} {'tok/s':>9} {'days left':>9}"
+    header = (f"{'teacher':38} {'slots':>5} {'shards':>7} {'done':>6} {'part':>5} {'fail':>5} {'rows':>7} "
+              f"{'tok/s':>9} {'days left':>9} {'planned':>8}")
     print(header)
     for teacher, entry in report["teachers"].items():
         print(
             f"{teacher:38} {entry['slots']:5d} {entry['shards']:7d} {entry['shards_complete']:6d} "
             f"{entry['shards_partial']:5d} {entry['shards_failed']:5d} {entry['rows_written']:7d} "
-            f"{entry['completion_tokens_per_second'] or 0:9.1f} {entry['remaining_days_at_rate'] or 0:9.1f}"
+            f"{entry['completion_tokens_per_second'] or 0:9.1f} {entry['remaining_days_at_rate'] or 0:9.1f} "
+            f"{entry['planned_days']:8.1f}"
         )
 
 
