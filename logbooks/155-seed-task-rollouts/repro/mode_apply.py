@@ -26,6 +26,9 @@ import hashlib
 import json
 import logging
 import re
+import shutil
+import tempfile
+from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
@@ -74,6 +77,12 @@ class HashingWriter:
     def close(self) -> None:
         self._handle.close()
 
+    def __enter__(self) -> HashingWriter:
+        return self
+
+    def __exit__(self, *exception: object) -> None:
+        self.close()
+
 
 def read_map(fs: Any, path: str) -> dict[str, dict[str, Any]]:
     with fs.open(path, "rb") as stream:
@@ -99,9 +108,10 @@ def write_pool(fs: Any, source: str, target: str, modes: dict[str, dict[str, Any
             ]
         )
         environment_index = extended.get_field_index("ENVIRONMENT")
-        with fs.open(target, "wb") as raw:
-            writer = HashingWriter(raw)
-            sink = pq.ParquetWriter(writer, extended, compression="zstd")
+        staged = tempfile.NamedTemporaryFile(suffix=".parquet", delete=False)
+        staged.close()
+        try:
+            sink = pq.ParquetWriter(staged.name, extended, compression="zstd")
             for batch in parquet.iter_batches(batch_size=16384):
                 rows += batch.num_rows
                 keys = batch.column(schema.get_field_index("POOL_TASK_KEY")).to_pylist()
@@ -134,6 +144,11 @@ def write_pool(fs: Any, source: str, target: str, modes: dict[str, dict[str, Any
                 )
                 sink.write_batch(pa.RecordBatch.from_arrays(arrays, schema=extended))
             sink.close()
+            writer = HashingWriter(fs.open(target, "wb"))
+            with open(staged.name, "rb") as source, writer:
+                shutil.copyfileobj(source, writer, 1 << 20)
+        finally:
+            Path(staged.name).unlink(missing_ok=True)
     return {
         "path": target,
         "rows": rows,
