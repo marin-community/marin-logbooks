@@ -1,7 +1,7 @@
 # Can Snowball give accurate customer feedback without disclosing private details?
 
 - Task issue — [#170](https://github.com/marin-community/marin-logbooks/issues/170)
-- Status — Choice and Operands both applied 72/72 owner changes. They recomputed the dependent result correctly 60 and 66 times. Both genuine and quoted decisions passed on 42/72 and 58/72 versus 64/72 for the release.
+- Status — On 96 fresh conversations Snowball got every branch right on 89 when the format stayed fixed. Asked for a one-word decision, it reused the three fields on 297/384 turns, each time choosing the right owner.
 - Research branch — [codex/170-user-feedback](https://github.com/marin-community/marin-logbooks/tree/codex/170-user-feedback)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/012df2b906d6140d66ce58931d6e2b4dddf8e761/logbooks/170-user-feedback/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/e84f7ef51ab68a10f4a0f4c5a8c459d14c3043b6/logbooks/170-user-feedback/notebook.md)
 - Marin contributions — None yet
