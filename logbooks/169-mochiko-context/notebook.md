@@ -2397,3 +2397,18 @@ At d768 128, doubling only the global QKVO learning rates yielded Δfull −.000
 **Gate interaction.** The existing attention gate g = 2 sigmoid(xW) weights each head's output. Multiply each global head's query by 1 + c r (g − mean(g)), centering in FP32 over heads of the same token. The log ramp r runs from zero through 4,608 visible keys to one at 65,536. No parameters added. Use `--query-gate-scale 0.1` as primary, −0.1 as a sign control and omit for the original. Compare d768 direct 16× growing at 8, 32, 64, 128 on the 79. Score the 128 checkpoint with the gate disabled too and cross-score the unchanged 128 with either signed gate. Advance only with ≥.0005 lower full loss, positive G4 and G16 and no short or intermediate cost over .0005. Primary comparison uses native attention without test-time adaptation.
 
 At zero the published training fingerprints are unchanged. The gradient test, BF16 packed causal checks, CLI, and continuation tests passed in a 32-test CPU selection. The separately compiled FP32 local-only reduction differed by at most 1.49e−8. The local outputs and gradients were bitwise equal in the eager operator comparison.
+
+### 2026-12-23 21:10 UTC - Identify the source of the 65K gap on the fresh panel
+
+For d2048 standard 512 the 4K to 65K gain trails Qwen2B by .019370 BPB on 238 documents. Test the 16K observation that more than half comes from Qwen benefiting more from genuine evidence. For a context with its distant prefix replaced, call its BPB X. Compare the differences in B = X − full and D = X − 4K. G = B − D. D includes topic change and position shifts. Repeat on the staged 16× earlier inference ramp at 2,048. Inspect books and code separately. Later gains attributable to falling D could support filtering distractors. A persistent deficit in B suggests focusing on cues in the genuine prefix.
+
+Use `prefix_swap build --corpus PANEL --sources book --recent 4k --tokenizer marin --out FILE` at [ea2fc56d](https://github.com/marin-community/marin-logbooks/commit/ea2fc56d012b40feb02c9e87e45d5adae884dae8). Repeat with Qwen and with code. Then `measure --conditions swapped` and `prefix_swap analyze --corpus FILE --recent 4k --pair ORIGINAL SWAPPED`, using the uncorrected losses in each existing conditional file and Qwen's token file. The four verified payloads under the existing corpus root have the following decompressed SHA-256.
+
+| Panel | Tokenizer | SHA-256 |
+| --- | --- | --- |
+| crossbooks65 | marin | `be2e75ddbaaa22382c3c88d66f0010f928e5a144cd17227807081aee26a9b6a3` |
+| crossbooks65 | qwen | `b8843eadc688bc766d71f544efdbcfc3727077f8aab8c9605165ecf3e2e69dd5` |
+| project65 | marin | `3781780b9e766d6fbcdb01497e8508ed0237a5383500224178118b484a5758e9` |
+| project65 | qwen | `63e394eb8000e857eefa1970807bf2f3b0a8cfad40530fef7f993530ce05c55a` |
+
+Original histories and targets are byte matched across models. Donors are assigned using the same seed and groupings. The cuts preserve exact token lengths separately in each tokenizer. The unchanged bridge above the 4K suffix contains 16–57 Qwen tokens for books and 16–94 for code. In Marin tokenization some pairs have quite different lengths. The bridge spans 16–7,978 and 16–9,589 tokens respectively. Keeping more real history under the exchange can reduce the estimated B and D together. Check sensitivity with smaller bridges before using this to compare architectures.
