@@ -143,7 +143,12 @@ def measure(
     num_devices: int = 1,
     token_losses: bool = False,
     context_scales: tuple[float, ...] = (),
+    continuous_cache: bool = False,
 ) -> list[dict]:
+    if continuous_cache:
+        from .cache_grid import GUARDS, TEMPERATURES, cache_record  # noqa: PLC0415 - native scoring only.
+        from .continuous_cache import cache_scores  # noqa: PLC0415 - JAX only.
+
     results = []
     controls = {}
     if context_scales:
@@ -175,14 +180,20 @@ def measure(
                     results.extend((a, b))
                 continue
             predicted = None
-            if chunk[0].example.source == "lookup":
+            if continuous_cache:
+                logps, masses = cache_scores(scorer, tokens, positions, targets, TEMPERATURES, GUARDS)
+            elif chunk[0].example.source == "lookup":
                 logps, predicted = scorer.score_greedy(tokens, positions, targets)
             else:
                 logps = scorer.score(tokens, positions, targets)
             if logps.shape != targets.shape or not np.isfinite(logps).all() or logps.max() > 1e-4:
                 raise ValueError(f"Invalid log probabilities at batch {index}")
             for i, trial in enumerate(chunk):
-                results.append(_record(trial, logps[i], None if predicted is None else predicted[i], token_losses))
+                result = _record(trial, logps[i], None if predicted is None else predicted[i], token_losses)
+                if continuous_cache:
+                    n = len(trial.target_ids)
+                    result["continuous_cache"] = cache_record(logps[i, :n], masses[i, :n], positions[i, :n])
+                results.append(result)
             if index % 25 == 0:
                 print("batch", index, "elapsed", round(time.monotonic() - start, 2), flush=True)
         print("finished", width, n_targets, "elapsed", round(time.monotonic() - start, 2), flush=True)
@@ -221,6 +232,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--batch-tokens", type=int, default=16384)
     parser.add_argument("--token-losses", action="store_true", help="Include each teacher-forced target loss in bits.")
+    parser.add_argument("--continuous-cache", action="store_true", help="Score normalized hidden-state cache mixtures.")
     parser.add_argument(
         "--context-scales",
         nargs="+",
@@ -240,6 +252,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("Qwen uses the pinned checkpoint and native attention settings")
     if args.query_adapter and (args.stage != "ctx65k" or args.depth_ramp or args.uniform_ramp):
         parser.error("Query adapters require native ctx65k scoring with the original attention layers")
+    if args.continuous_cache and (
+        args.stage == "qwen" or args.context_scales or not args.sources or "lookup" in args.sources
+    ):
+        parser.error("Cache scores require native models, explicit non-lookup sources and unscaled logits")
     if args.context_scales:
         scales = args.context_scales
         if not {0, 1} <= set(scales) or len(set(scales)) != len(scales) or not all(map(math.isfinite, scales)):
@@ -310,6 +326,7 @@ def main():
         num_devices=devices,
         token_losses=args.token_losses,
         context_scales=tuple(args.context_scales),
+        continuous_cache=args.continuous_cache,
     )
     with fs.open(key, "wt") as output:
         for row in results:
