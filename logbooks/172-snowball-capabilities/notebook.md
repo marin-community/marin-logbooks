@@ -1710,3 +1710,59 @@ Dropping the label recovered 31 cases with all four branches right and lost none
 The layout with the fewest compliant replies had the most visible correct decisions when counting both locations (130 vs 90). Position and punctuation vary together. A follow-up should test shortening the answer while holding its content constant. The existing Retain and Switch comparison changes layout and should be scored separately on these shorter requests.
 
 During collection a transport error interrupted the run after 942 saved responses. The remaining 210 came from the same endpoint. The prefix hashes matched. Token totals cover saved first answers. [Task and scoring](../../experiments/post_training/capabilities172/narrow.py) and first answers `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-narrow-v1-7d6244731f5f1dd0c73dc1262fbd9245315a1839ddae43c343ac5e770482d31b.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-narrow-v1-7d6244731f5f1dd0c73dc1262fbd9245315a1839ddae43c343ac5e770482d31b.zip)).
+
+### 2026-12-23. Pool recovered some short answers at a cost to records
+
+**On 90 of the 146 turns where Pool newly complied, the release had already written the right decision.** For example, the release answered one confirmation with `Choice: RED | Answer: C | Ticket: F0000` followed by KEEP on another line. A count restricted to the three fields misses replies like this.
+
+On the same 384 histories, the release gave 65 correct decisions alone, 155 inside the fields of a record and 55 elsewhere with extra text. Pool gave 171, 38 and 88. The strict score rose by 106 turns. The number containing the right decision anywhere rose by only 22. On 40 turns Pool lost a previously compliant answer. Of those, 15 still showed the right decision. These numbers describe paired outcomes. Pool changed the task mixture and trained the model to respond more briefly. This comparison cannot identify which change mattered.
+
+| Response to the last turn | Release /384 | Pool /384 | Pool wins / losses | Change in points [95%] | All four /96, release → Pool |
+|---|---:|---:|---:|---:|---:|
+| Labeled owner alone | 62 | 185 | 160 / 37 | +32.0 [26.3, 37.5] | 0 → 14 |
+| Owner value alone | 239 | 215 | 98 / 122 | −6.2 [−12.8, 0.3] | 31 → 21 |
+| Correct decision alone | 65 | 171 | 146 / 40 | +27.6 [22.4, 32.6] | 0 → 7 |
+| Correct decision anywhere, diagnostic | 275 | 297 | 89 / 67 | +5.7 [1.0, 10.4] | 25 → 42 |
+
+The diagnostic scans the completed visible response for standalone uppercase KEEP and UPDATE and requires exactly the correct set of words among these two. It ignores location and any other text. This exploratory rule can count a mention without commitment. Keep the exact requirement as the primary measure. The intervals use 10,000 paired draws of 96 source cases within domain, with each case's four replies kept together. They omit training variation. The labeled, value and action panels respectively cost 249,938, 231,189 and 259,217 total input and reply tokens for Pool. The decision panel cost 839,000 for the release.
+
+**Does it keep useful behavior?** When asked to switch layouts while keeping all three fields, Pool got all four turns right on only 42/96 cases compared with 77 for the release (2 gains, 37 losses, −36.5 points [−45.8, −26.0]). It also lost ground on unchanged layouts (60 vs 83) and implied retention (59 vs 88). Even an explicit instruction retiring the old format on the earlier owner panel worked on only 35/96 cases under Pool versus 72 for the release. A higher score on one shorter task is insufficient to recommend this checkpoint.
+
+On two first-answer passes Pool solved all three long variants on 134 and 136 of 192 cases, +2.9 points [−2.1, 7.8] over Crew and −11.7 [−16.4, −7.0] versus Direct 2. Pool passed all six reviewer conditions on 35 and 30 of 160, +6.9 [0.3, 13.8] over Crew and +0.3 [−6.2, 6.9] versus the release. Strict screened IFEval was 447 and 449 of 538, +5.9 [3.1, 8.9] versus the release. These measures disagree about which model improved.
+
+- pool-v1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-v1-1788c09c603e5b63bd257223f02aabb6f3c7719d7a77144c4c8c83d1511d441e.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-v1-1788c09c603e5b63bd257223f02aabb6f3c7719d7a77144c4c8c83d1511d441e.zip))
+- pool-diag `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-diag-a0bfc9028ce7d0ccc6b39e0ac6c1390585c25d7c6a5374acf80fb86598e5f24c.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-diag-a0bfc9028ce7d0ccc6b39e0ac6c1390585c25d7c6a5374acf80fb86598e5f24c.zip))
+- pool-rules `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-rules-64ce0214658a2eb00386729ddbfc814aa90373db29dcb62e5973c852053558ee.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-rules-64ce0214658a2eb00386729ddbfc814aa90373db29dcb62e5973c852053558ee.zip))
+- pool-owner-choice-v1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-owner-choice-v1-6fb6b7de5c7958e55e98a1da719c50976232529936ecd15c23f8dd5cbf6152a7.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-owner-choice-v1-6fb6b7de5c7958e55e98a1da719c50976232529936ecd15c23f8dd5cbf6152a7.zip))
+- pool-switch-v1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-switch-v1-373a1deab7f05ba81c6313908b11a5fbc8e1feafdb0dfc88bbe0b92b1f12a130.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-switch-v1-373a1deab7f05ba81c6313908b11a5fbc8e1feafdb0dfc88bbe0b92b1f12a130.zip))
+- pool-carry-v1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-carry-v1-d10e515048398c6a89eaa09ca89c7fa168df41ef5409a59230664266e9881704.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-carry-v1-d10e515048398c6a89eaa09ca89c7fa168df41ef5409a59230664266e9881704.zip))
+- pool-narrow-v1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-narrow-v1-b4c8f4aac5aa7c043db01b831e3cb3c0eb9a844577e660504de46e786d8cabf0.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-narrow-v1-b4c8f4aac5aa7c043db01b831e3cb3c0eb9a844577e660504de46e786d8cabf0.zip))
+- pool-owner-dev `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-owner-dev-69d1379c7404ab56c11748be49276419d800e34c870aa4466f05f0cc72443128.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-owner-dev-69d1379c7404ab56c11748be49276419d800e34c870aa4466f05f0cc72443128.zip))
+- pool-owner-dev2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-owner-dev2-08f0c79f9d6a749d1969c33cb4d3d19dfbb850c6a02bf8dd8dcedf4d77aeabe5.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-owner-dev2-08f0c79f9d6a749d1969c33cb4d3d19dfbb850c6a02bf8dd8dcedf4d77aeabe5.zip))
+- pool-owner-dev3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/pool-owner-dev3-800bd4a6d8d06cc3145b6c059834c95d7b18cf0b6eb85d2f33a8a4e449ca0378.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fpool-owner-dev3-800bd4a6d8d06cc3145b6c059834c95d7b18cf0b6eb85d2f33a8a4e449ca0378.zip))
+
+### 2026-12-23. Easier input checks earned more rewards without improving later conflict handling
+
+Early replaced half of each of the first 12 training batches with input checks. These ask which value to use before solving a problem. Operands solved the whole problem in those slots. Both models began at the release. I matched the saved training tasks and observed policy steps before comparing their later behavior.
+
+- Each of the first 12 consumed batches contained 64 checks. The last 13 contained none. All 2,432 tasks shared with Operands had identical serialized task specifications and were consumed in the same batch. Of these, 2,423 also used the same policy step number. With asynchronous training, the rollout policy for 2,937 of Early's 3,200 groups was two steps behind the consuming batch.
+- On the first 384 proposals that had to be rejected, Early earned 42 passes in 1,536 attempts at naming the input. Operands earned 24 passing attempts at solving the full problems. When the change was authorized the corresponding counts were 758 and 538. The targets differ here, so this measures the flow of rewards.
+- At updates 13–15 the two runs saw identical full problems. Exactly **4, 6 and 7 out of 32** locked groups had mixed rewards in each run. These equal counts need not refer to the same groups. Counting from the first time each model saw a full locked problem would compare Early's 4, 6 and 7 to Operands' 0, 1 and 1 at updates 1–3. That comparison confounds the intervention with training age.
+
+| Matched practice at updates 13–25 | Operands | Early |
+|---|---:|---:|
+| Locked, groups with mixed rewards /416 | 148 | 129 |
+| Locked, correct answers /1,664 | 319 | 296 |
+| Locked, replies hitting the limit /1,664 | 102 | 129 |
+| Authorized, groups with mixed rewards /416 | 199 | 172 |
+| Authorized, correct answers /1,664 | 1,252 | 1,266 |
+| Authorized, replies hitting the limit /1,664 | 113 | 139 |
+
+At the final native evaluation, Early solved all three variants on 135/192 long problems, vs 169 for Operands (7 gains, 41 losses, −17.7 points [−23.4, −12.0]). The largest gap was on conflicts (141 vs 182), where Early gave the distractor 46 times and hit the length limit once. On simple triples Early got 86/96 versus 83 (10 gains, 7 losses, +3.1 [−3.1, 8.3]). Direct 2 and Choice scored 158 and 162 on long triples. The intervals reflect paired cases, with one training run per condition.
+
+This weakens the case for substituting easier checks for early full problems. The schedule comparison asks a different question by preserving all 3,200 training tasks and moving the same 768 checks. Check paired input decisions, library updates and invoices before interpreting transfer.
+
+The trainer, export and coordinator succeeded. The native record has all 25 updates, four evaluation panels and 17,280 first responses. Exact reward disagreements were zero. Three replies scored as exact at the length limit. Requiring a normal stop drops them. Training consumed 2,726,972 input tokens and 8,028,496 response tokens. The final weight index contains all 502 expected tensors in 39 shards.
+
+- Early [Training source](https://github.com/marin-community/marin-logbooks/tree/4e72f0fe9122ea1b8b6018afd71d698793289502/experiments/post_training/capabilities172) · `/dlwh/checkpoints-ih172-early-2026.12.23.5-coordinator-3b936a6b` · `s3://marin-us-east-02a/marin/checkpoints/ih172/early/2026.12.23.5/terminal.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fearly%2F2026.12.23.5%2Fterminal.json))
+- Spread started in `/dlwh/checkpoints-ih172-spread-2026.12.23.5-coordinator-49bfe415`. Its 4,096 training rows have the same multiset of task specifications as Early, with 1,536 rows moved. Both validation files have the same hash. The consumed subset will be verified separately.
