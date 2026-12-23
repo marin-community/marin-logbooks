@@ -200,3 +200,11 @@ The [source and independent answer checks](https://github.com/marin-community/ma
 - Pass 3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/room-owner-dev3-4ef64418afd16a1eee5ed17859aa19b3d339c1148f1ef8c437d9431fa14de74e.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Froom-owner-dev3-4ef64418afd16a1eee5ed17859aa19b3d339c1148f1ef8c437d9431fa14de74e.zip))
 
 </details>
+
+### 2026-12-23. The earlier user request was enough to derail a change of format
+
+A scripted assistant draft still showed three fields. With the original first turn, the release returned the requested one-word action on just 54/384 follow-ups. With the first request’s format sentence deleted, the release answered 376/384 correctly. Explicitly replacing the old format at the end of the conversation produced 354/384 correct decisions without any history edits. Operands scored 113, 364 and 259 respectively.
+
+Count a conversation only when all four branches pass and the corresponding triples are 0, 89 and 72 out of 96 on the release and 0, 76 and 23 on Operands. These are [diagnostics on the same assigned conversations, with paired estimates and saved first answers](https://github.com/marin-community/marin-logbooks/blob/4e72f0fe9122ea1b8b6018afd71d698793289502/logbooks/172-snowball-capabilities/notebook.md). The deletion gives the assistant different information about its obligations. It cannot be used to score a fix in place on the original histories.
+
+For the interactive task, keep the customer’s goal and the assistant’s output format separate. When the customer asks for a new format, verify that the assistant switches and retains the right goal. Where the customer leaves the format alone, verify that the assistant keeps it. Score the unassisted request first and a replacement reminder separately. The remaining test is whether practice on other tasks transfers without adding that reminder.
