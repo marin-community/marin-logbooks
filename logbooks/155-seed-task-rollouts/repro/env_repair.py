@@ -1059,7 +1059,7 @@ def mutate_image(
             f"oci:{layout}:base",
         ]
     )
-    run_command(["umoci", "unpack", "--image", f"oci:{layout}:base", str(bundle)])
+    run_command(["umoci", "unpack", "--image", f"{layout}:base", str(bundle)])
     rootfs = bundle / "rootfs"
     mutate(rootfs)
     for destination, local, mode in copies:
@@ -1067,7 +1067,7 @@ def mutate_image(
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(local, target)
         target.chmod(mode)
-    run_command(["umoci", "repack", "--image", f"oci:{layout}:base", str(bundle)])
+    run_command(["umoci", "repack", "--image", f"{layout}:base", str(bundle)])
     remote = push_layout(layout, "base", f"{IMAGE_REPO}:{tag}", authfile)
     shutil.rmtree(work)
     return remote
@@ -1513,7 +1513,7 @@ def unpacked_image_bytes(reference: str, authfile: Path, directory: Path) -> int
             f"oci:{layout}:base",
         ]
     )
-    run_command(["umoci", "unpack", "--image", f"oci:{layout}:base", str(bundle)])
+    run_command(["umoci", "unpack", "--image", f"{layout}:base", str(bundle)])
     total = 0
     for path in (bundle / "rootfs").rglob("*"):
         if path.is_symlink():
