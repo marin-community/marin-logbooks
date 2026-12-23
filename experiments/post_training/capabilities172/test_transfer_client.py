@@ -146,3 +146,57 @@ def test_workers_save_one_visible_reply_for_each_id(tmp_path):
     assert sorted(requests) == [str(i) for i in range(9)]
     assert {key: row["answer"] for key, row in rows.items()} == {str(i): str(i) for i in range(9)}
     assert "private" not in path.read_text()
+
+
+def test_handover_keeps_first_answers_and_pins_each_endpoint(tmp_path):
+    path = tmp_path / "review.jsonl"
+    tasks = [client.Task(key, ({"role": "user", "content": key},)) for key in "abc"]
+    binding = client.Binding.exported(_receipt())
+    budget = client.Budget(12, 20, 30)
+    submitted = []
+    allowed = ["a"]
+
+    async def respond(route, body):
+        if route == "/models":
+            return {"data": [{"id": binding.api_model}]}
+        question = body["messages"][0]["content"]
+        if question not in allowed:
+            raise RuntimeError("server preempted")
+        submitted.append(question)
+        return {
+            "choices": [{"message": {"content": question.upper()}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 4, "completion_tokens": 1},
+        }
+
+    with pytest.raises(RuntimeError, match="preempted"):
+        asyncio.run(client.run(tasks, binding, budget, "one", path, respond))
+    saved = path.read_bytes()
+    with pytest.raises(ValueError, match="mismatched"):
+        client.handover(path, tasks, replace(binding, receipt_sha256="other"), budget, "one", "two")
+    assert not path.with_suffix(".handover.json").exists()
+    assert client.handover(path, tasks, binding, budget, "one", "two") == 1
+    with pytest.raises(ValueError, match="handover"):
+        client.load_rows(path, tasks, binding, budget, "unrelated")
+    allowed.append("b")
+    with pytest.raises(RuntimeError, match="preempted"):
+        asyncio.run(client.run(tasks, binding, budget, "two", path, respond))
+    assert client.handover(path, tasks, binding, budget, "two", "three") == 2
+    allowed.append("c")
+    asyncio.run(client.run(tasks, binding, budget, "three", path, respond))
+    assert submitted == ["a", "b", "c"]
+    assert path.read_bytes().startswith(saved)
+    loaded = client.load_rows(path, tasks, binding, budget, "three")
+    assert {k: (r["endpoint"], r["answer"]) for k, r in loaded.items()} == {
+        "a": ("one", "A"),
+        "b": ("two", "B"),
+        "c": ("three", "C"),
+    }
+    with pytest.raises(ValueError, match="mismatched"):
+        client.load_rows(path, tasks, binding, replace(budget, max_completion_tokens=11), "three")
+    complete = path.read_bytes()
+    path.write_bytes(complete + saved)
+    with pytest.raises(ValueError, match="mismatched"):
+        client.load_rows(path, tasks, binding, budget, "three")
+    path.write_bytes(complete.replace(b'"A"', b'"X"', 1))
+    with pytest.raises(ValueError, match="Damaged"):
+        client.load_rows(path, tasks, binding, budget, "three")

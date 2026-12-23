@@ -123,28 +123,97 @@ def _panel_identity(tasks: Sequence[Task | SampledTask], binding: Binding, budge
     )
 
 
+@dataclass(frozen=True)
+class CompletedPrefix:
+    """A frozen prefix from a previous endpoint serving the same model."""
+
+    endpoint: str
+    through_bytes: int
+    sha256: str
+
+
+def _transitions(path: Path, endpoint: str) -> list[CompletedPrefix]:
+    sidecar = path.with_suffix(".handover.json")
+    if not sidecar.exists():
+        return []
+    manifest = json.loads(sidecar.read_text())
+    if manifest["destination"] != endpoint or not manifest["prefixes"]:
+        raise ValueError("Wrong or empty endpoint handover")
+    return [CompletedPrefix(**item) for item in manifest["prefixes"]]
+
+
+def _segments(path: Path, endpoint: str) -> list[tuple[str, bytes]]:
+    prefixes = _transitions(path, endpoint)
+    if not path.exists() and not prefixes:
+        return []
+    data = path.read_bytes()
+    result = []
+    start = 0
+    for prefix in prefixes:
+        end = prefix.through_bytes
+        if (
+            not start < end <= len(data)
+            or data[end - 1 : end] != b"\n"
+            or hashlib.sha256(data[:end]).hexdigest() != prefix.sha256
+        ):
+            raise ValueError(f"Damaged endpoint handover in {path.name}")
+        result.append((prefix.endpoint, data[start:end]))
+        start = end
+    result.append((endpoint, data[start:]))
+    return result
+
+
+def handover(
+    path: Path,
+    tasks: Sequence[Task | SampledTask],
+    binding: Binding,
+    budget: Budget,
+    previous: str,
+    destination: str,
+) -> int:
+    """Seal saved replies after a stopped endpoint. Call only with no active writer."""
+    if not destination or destination == previous:
+        raise ValueError("A distinct destination endpoint is required")
+    rows = load_rows(path, tasks, binding, budget, previous)
+    if not rows:
+        raise ValueError("No completed answers to transfer")
+    prefixes = _transitions(path, previous)
+    data = path.read_bytes()
+    if not data.endswith(b"\n"):
+        raise ValueError("Cannot freeze an incomplete line")
+    # A server may itself be preempted before returning any new replies.
+    if not prefixes or len(data) > prefixes[-1].through_bytes:
+        prefixes.append(CompletedPrefix(previous, len(data), hashlib.sha256(data).hexdigest()))
+    sidecar = path.with_suffix(".handover.json")
+    temp = sidecar.with_suffix(".pending")
+    with temp.open("x") as out:
+        json.dump({"destination": destination, "prefixes": [asdict(p) for p in prefixes]}, out, sort_keys=True)
+    temp.replace(sidecar)
+    return len(rows)
+
+
 def load_rows(
     path: Path, tasks: Sequence[Task | SampledTask], binding: Binding, budget: Budget, endpoint: str
 ) -> dict[str, dict[str, Any]]:
-    """Load a partial panel, rejecting mixed receipts, inputs, budgets or endpoints."""
+    """Check every request and origin, including any explicitly sealed prefixes."""
     identity = _panel_identity(tasks, binding, budget, endpoint)
     expected = {task.id: _digest(_request(task, binding, budget)) for task in tasks}
     rows: dict[str, dict[str, Any]] = {}
-    if not path.exists():
-        return rows
-    for line in path.read_text().splitlines():
-        row = json.loads(line)
-        key = row["id"]
-        if (
-            key in rows
-            or key not in expected
-            or row["binding"] != asdict(binding)
-            or row["endpoint"] != endpoint
-            or row["panel_sha256"] != identity
-            or row["request_sha256"] != expected[key]
-        ):
-            raise ValueError(f"Duplicate or mismatched transfer result: {key}")
-        rows[key] = row
+    for origin, segment in _segments(path, endpoint):
+        panel = identity if origin == endpoint else _panel_identity(tasks, binding, budget, origin)
+        for line in segment.splitlines():
+            row = json.loads(line)
+            key = row["id"]
+            if (
+                key in rows
+                or key not in expected
+                or row["binding"] != asdict(binding)
+                or row["endpoint"] != origin
+                or row["panel_sha256"] != panel
+                or row["request_sha256"] != expected[key]
+            ):
+                raise ValueError(f"Duplicate or mismatched transfer result: {key}")
+            rows[key] = row
     return rows
 
 

@@ -46,4 +46,4 @@ uv run --no-sync marin-serve iris "$model" --served-model-name "$model" \
     --max-model-len 8192 --max-num-batched-tokens 7168 \
     --tracking-category inference --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 \
     --description 'Check reasoning, instruction following and edit preservation on Snowball' \
-    --timeout-hours "$timeout_hours" --max-retries-preemption 0 --no-cache --no-wait "${flags[@]}" "${@:3}"
+    --timeout-hours "$timeout_hours" --max-retries-preemption 1 --no-cache --no-wait "${flags[@]}" "${@:3}"
