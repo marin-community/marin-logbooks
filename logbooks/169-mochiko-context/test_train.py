@@ -21,6 +21,7 @@ from levanter.store.cache import write_levanter_cache
 from levanter.testing.devices import use_cpu_devices
 from levanter.testing.tokenizer import stage_gpt2_tokenizer
 from levanter.tokenizers import load_tokenizer
+from marin.execution.fingerprint import canonical_json
 from marin.execution.lazy import StepContext, materialized_config
 
 from experiments.grug.checkpointing import restore_grug_state_from_checkpoint
@@ -31,9 +32,11 @@ from experiments.grug.moe_hero_ep.optimizer import GrugMoeMuonHConfig
 from experiments.grug.moe_hero_ep.train import build_train_dataset
 
 from . import horizon, train
+from .analysis import attention_settings
 from .distant import audit_prefix_mixture
 from .long_pool import LongPoolDataConfig
-from .native import inference_attention, stage_model_and_checkpoint
+from .measure import parse_measure_args
+from .native import inference_attention, query_gate_metadata, stage_model_and_checkpoint
 from .tail import LossMass, audit_mixture, mixture_rows
 from .testing_native import small_model
 
@@ -1075,6 +1078,54 @@ def test_direct_65k_matches_staged_token_budget_decay_and_initial_shuffle(size, 
         build("65k", 128, direct=True, handoff=source)
     with pytest.raises(ValueError, match="--direct-from-4k"):
         build("16k", 128, direct=True)
+
+
+@pytest.mark.usefixtures("sample")
+def test_direct_query_gate_resumes_each_sign_and_matches_the_evaluator(tmp_path):
+    def build(scale, *, resume=False):
+        step = train.pilot(
+            "d768",
+            phase="65k",
+            direct_from_4k=True,
+            mix=train.LongMix(16.0),
+            attention=train.Attention.GROWING,
+            query_gate_scale=scale,
+            updates=1024 if resume else 768,
+            continue_after=(768,) if resume else (),
+            at_update=(8, 32, 64, 128, 256, 384, 512),
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    baseline = build(0.0)
+    # The saved control must stay discoverable by the original continuation command.
+    path = baseline.trainer.trainer.checkpointer.base_path
+    assert "cg169-d768-65k-x16-768-direct4k-growing-f72c2318/" in path
+    assert "query_gate" not in canonical_json(baseline.model)
+    paths = set()
+    identities = set()
+    model, _ = stage_model_and_checkpoint("d768", "ctx65k")
+    scoring_args = "--size d768 --stage ctx65k --corpus test --out scores --qk 1.48 --log-scale 16384 .2 1".split()
+    for scale in (0.0, 0.1, -0.1):
+        config = build(scale) if scale else baseline
+        trainer = config.trainer.trainer
+        paths.add(trainer.checkpointer.base_path)
+        resumed = build(scale, resume=True)
+        assert (
+            resumed.trainer.trainer.load_checkpoint_path[-1]
+            == f"{trainer.checkpointer.base_path}/step-{config.stop_step}"
+        )
+        assert config.data == baseline.data and config.optimizer == baseline.optimizer
+        args = parse_measure_args([*scoring_args, "--query-gate-scale", str(scale)])
+        scoring = inference_attention(
+            model, qk_mult=args.qk, log_scale=args.log_scale, query_gate_scale=args.query_gate_scale
+        )
+        assert scoring == config.model
+        gate = scoring.query_gate
+        identities.add(attention_settings(query_gate_metadata(gate) if gate else {}))
+
+    assert len(paths) == len(identities) == 3
 
 
 @pytest.mark.usefixtures("sample")

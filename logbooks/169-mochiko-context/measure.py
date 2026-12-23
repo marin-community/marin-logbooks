@@ -225,7 +225,7 @@ def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser
     """Read the common scoring options, with optional caller-specific arguments."""
     if parser is None:
         parser = argparse.ArgumentParser()
-    parser.set_defaults(tail_slope=None, global_kv=None)
+    parser.set_defaults(tail_slope=None, global_kv=None, query_gate_scale=0.0)
     parser.add_argument("--corpus", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--size", required=True)
@@ -325,6 +325,7 @@ def load_scorer(args: argparse.Namespace):
             args.checkpoint,
             qk_mult=args.qk,
             log_scale=args.log_scale,
+            query_gate_scale=args.query_gate_scale,
             depth_ramp=args.depth_ramp,
             uniform_ramp=args.uniform_ramp,
             tail_slope=args.tail_slope,
@@ -344,12 +345,26 @@ def parse_measure_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = scoring_parser(__doc__)
     add_global_kv(parser)
     parser.add_argument(
+        "--query-gate-scale",
+        type=float,
+        help="Modulate global query scale by the learned head gate above 4608 visible keys at 65K.",
+    )
+    parser.add_argument(
         "--recent-beta",
         type=float,
         default=0.0,
         help="Mix 4096-key NoPE attention into each global branch above 16K (ctx65k) or 64K (ctx262k).",
     )
     args = parse_args(argv, parser=parser)
+    if args.query_gate_scale and (
+        not abs(args.query_gate_scale) < 0.5
+        or args.stage != "ctx65k"
+        or args.query_adapter
+        or args.global_kv
+        or args.tail_slope is not None
+        or args.recent_beta
+    ):
+        parser.error("--query-gate-scale requires |scale| < 0.5 and native ctx65k without another attention adapter")
     if args.recent_beta and (
         not math.isfinite(args.recent_beta)
         or args.stage not in ("ctx65k", "ctx262k")
@@ -412,6 +427,8 @@ def main():
                 row.update(scorer.tail_metadata)
             if args.global_kv is not None:
                 row.update(scorer.kv_metadata)
+            if args.query_gate_scale:
+                row.update(scorer.gate_metadata)
             row.update(recent_metadata)
             output.write(json.dumps(row, allow_nan=False) + "\n")
     print("wrote", len(results), args.out, flush=True)

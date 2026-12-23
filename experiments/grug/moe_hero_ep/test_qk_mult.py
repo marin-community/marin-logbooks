@@ -10,7 +10,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 from jax.sharding import AxisType, Mesh, set_mesh
-from levanter.grug.attention import AttentionMask
+from levanter.grug.attention import AttentionMask, fa4_cute_segment_bounds
 
 from experiments.grug.moe_hero_ep import model
 
@@ -212,3 +212,92 @@ def test_log_scaling_keeps_a_bf16_query_bf16(monkeypatch):
         attn(x, AttentionMask.causal(), is_global=jnp.asarray(True), global_query_scale=scale)
 
     assert query_dtypes == [jnp.bfloat16]
+
+
+def test_query_gate_preserves_mean_head_scale_and_caps_the_ramp():
+    q = jnp.ones((1, 4, 2, 1), dtype=jnp.float32)
+    gate = jnp.broadcast_to(jnp.array([[0.25], [1.25]]), q.shape)
+    visible = jnp.array([[4608, 9216, 65536, 262144]])
+    modulation = model.QueryGate(0.1)
+    result = modulation.apply(q, gate, visible, True)
+    mid = 0.05 * math.log(2) / math.log(65536 / 4608)
+    expected = np.array([[1, 1], [1 - mid, 1 + mid], [0.95, 1.05], [0.95, 1.05]])
+    np.testing.assert_allclose(result[0, :, :, 0], expected, atol=1e-7)
+    np.testing.assert_array_equal(modulation.apply(q, gate, visible, False), q)
+    assert modulation.apply(q.astype(jnp.bfloat16), gate, visible, True).dtype == jnp.bfloat16
+
+
+def test_query_gate_respects_short_documents_padding_and_causality_in_the_scan():
+    cfg = dataclasses.replace(
+        _log_scaling_config(), max_seq_len=16, log_scaling_n_floor=6, log_scaling_alpha=0.2, log_scaling_power=1.0
+    )
+    tokens = _log_scaling_tokens(cfg)
+    ids = jnp.asarray([[-1] + [0] * 9 + [1] * 4 + [-1] * 2], dtype=jnp.int32)
+    mask = AttentionMask.causal().with_segment_ids(ids)
+
+    def weights(config):
+        transformer = model.Transformer.init(config, key=jax.random.key(64))
+        # Restored Mochiko gates are learned. The zero initializer makes every head identical.
+        transformer = eqx.tree_at(
+            lambda m: m.stacked_blocks.stacked.attn.attn_gate,
+            transformer,
+            replace_fn=lambda w: jax.random.normal(jax.random.key(4), w.shape) * 0.2,
+        )
+        return jax.tree.map(lambda w: w.astype(jnp.bfloat16) if eqx.is_inexact_array(w) else w, transformer)
+
+    logits = jax.jit(model.Transformer.logits)
+    with set_mesh(_explicit_mesh(1, 1, 1, 1, 1)):
+        off = weights(cfg)
+        on = weights(dataclasses.replace(cfg, query_gate=model.QueryGate(0.1, floor=4, cap=8)))
+        baseline, actual = (np.asarray(logits(m, tokens, mask)) for m in (off, on))
+        np.testing.assert_array_equal(logits(on, tokens[:, :4]), logits(off, tokens[:, :4]))
+        protected = np.r_[0:5, 10:16]
+        np.testing.assert_array_equal(actual[:, protected], baseline[:, protected])
+        assert np.any(actual[:, 5:10] != baseline[:, 5:10])
+        changed = np.asarray(logits(on, tokens.at[:, 8:].set(19), mask))
+        np.testing.assert_array_equal(changed[:, :8], actual[:, :8])
+
+
+def test_query_gate_adds_a_signed_gradient_to_the_existing_attention_gate():
+    cfg = _tiny_config()
+    x = jax.random.normal(jax.random.key(13), (1, 8, cfg.hidden_dim))
+    mask = AttentionMask.causal()
+    mask = mask.with_fa4_bounds(*fa4_cute_segment_bounds(mask, batch_size=1, seq_len=8, sliding_window=None))
+
+    def forward(gate_weights, layer, global_layer):
+        layer = eqx.tree_at(lambda m: m.attn_gate, layer, gate_weights)
+        y = layer(x, mask, disable_rope=global_layer, is_global=global_layer)
+        return jnp.sum(y[:, -1] ** 2)
+
+    # Keep the reduction order identical for the local branch. JIT can fuse the two attention
+    # graphs differently. The BF16 scan test above covers the compiled training path.
+    evaluate = jax.value_and_grad(forward)
+    with set_mesh(_explicit_mesh(1, 1, 1, 1, 1)):
+
+        def layer(scale):
+            gate = model.QueryGate(scale, floor=4, cap=8) if scale else None
+            return model.CausalSelfAttention.init(dataclasses.replace(cfg, query_gate=gate), key=jax.random.key(7))
+
+        off, positive, negative = [layer(s) for s in (0.0, 0.1, -0.1)]
+        # At zero weights the output gate is 1. The query pathway contributes only to the gradient.
+        w = off.attn_gate
+        baseline, original_grad = evaluate(w, off, True)
+        plus, plus_grad = evaluate(w, positive, True)
+        minus, minus_grad = evaluate(w, negative, True)
+        np.testing.assert_allclose([plus, minus], baseline, atol=1e-6)
+        np.testing.assert_allclose(plus_grad - original_grad, original_grad - minus_grad, atol=1e-6)
+        direction = plus_grad - minus_grad
+        norm = jnp.linalg.norm(direction)
+        assert norm > 1e-4
+        shift = 1e-3 * direction / norm
+
+        # A directional finite difference also detects a detached gate or a missing Q gradient.
+        def contrast(delta):
+            return evaluate(delta, positive, True)[0] - evaluate(delta, negative, True)[0]
+
+        derivative = (contrast(shift) - contrast(-shift)) / 2e-3
+        np.testing.assert_allclose(derivative, norm, rtol=0.01, atol=1e-4)
+        local, local_grad = evaluate(shift, positive, False)
+        original, original_grad = evaluate(shift, off, False)
+        np.testing.assert_array_equal(local, original)
+        np.testing.assert_array_equal(local_grad, original_grad)

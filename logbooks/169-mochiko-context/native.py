@@ -44,6 +44,7 @@ from experiments.grug.moe_hero_ep.model import (
 from experiments.grug.moe_hero_ep.model import (
     CausalSelfAttention,
     GrugModelConfig,
+    QueryGate,
     Transformer,
     _long_layer_schedule,
     _visible_full_causal_keys,
@@ -82,9 +83,15 @@ def stage_model_and_checkpoint(size: str, stage: str) -> tuple[GrugModelConfig, 
 
 
 def inference_attention(
-    model: GrugModelConfig, *, qk_mult: float | None = None, log_scale: LogScaling | None = None
+    model: GrugModelConfig,
+    *,
+    qk_mult: float | None = None,
+    log_scale: LogScaling | None = None,
+    query_gate_scale: float = 0.0,
 ) -> GrugModelConfig:
     """Keep the stage's attention settings unless an inference override is supplied."""
+    if query_gate_scale:
+        model = dataclasses.replace(model, query_gate=QueryGate(query_gate_scale))
     if qk_mult is not None:
         model = dataclasses.replace(model, qk_mult=qk_mult)
     if log_scale is None:
@@ -95,6 +102,12 @@ def inference_attention(
         log_scaling_alpha=log_scale.alpha,
         log_scaling_power=log_scale.power,
     )
+
+
+def query_gate_metadata(gate: QueryGate) -> dict:
+    """Identify the gate on each score, including inference crossovers on the same weights."""
+    recipe = dict(query_gate_scale=gate.scale, query_gate_floor=gate.floor, query_gate_cap=gate.cap)
+    return dict(**recipe, adapter_sha256=digest(recipe))
 
 
 class _RampedAttention(eqx.Module):
@@ -297,6 +310,7 @@ class NativeScorer:
         *,
         qk_mult: float | None = None,
         log_scale: LogScaling | None = None,
+        query_gate_scale: float = 0.0,
         depth_ramp: float = 0.0,
         uniform_ramp: float = 0.0,
         tail_slope: float | None = None,
@@ -304,7 +318,8 @@ class NativeScorer:
         load_weights: WeightLoader = _compute_weights,
     ):
         model, default_checkpoint = stage_model_and_checkpoint(size, stage)
-        model = inference_attention(model, qk_mult=qk_mult, log_scale=log_scale)
+        model = inference_attention(model, qk_mult=qk_mult, log_scale=log_scale, query_gate_scale=query_gate_scale)
+        self.gate_metadata = query_gate_metadata(model.query_gate) if model.query_gate is not None else {}
         tail = QueryTail.from_config(model, tail_slope) if tail_slope is not None else None
         self.tail_metadata = tail.metadata() if tail is not None else {}
         self.checkpoint = default_checkpoint if checkpoint is None else checkpoint

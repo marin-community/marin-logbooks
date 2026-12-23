@@ -109,7 +109,7 @@ from experiments.grug.moe_hero_ep.mochiko import (
     MOCHIKO_MIXTURE_SWITCH_FRACTION,
     Layout,
 )
-from experiments.grug.moe_hero_ep.model import GrugModelConfig
+from experiments.grug.moe_hero_ep.model import GrugModelConfig, QueryGate
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, RouterBiasMode, WatchMode
 
@@ -330,6 +330,7 @@ def pilot(
     updates: int,
     mix: LongMix,
     attention: Attention = Attention.STANDARD,
+    query_gate_scale: float = 0.0,
     expand_global_kv: bool = False,
     router_bias: RouterBiasMode = RouterBiasMode.UPDATE,
     expert_capacity: float | None = None,
@@ -491,6 +492,14 @@ def pilot(
         suffix += "-frozenqb"
         variant = (*variant, router_bias)
     model = lce_model(schedule.model, model_phase)
+    if query_gate_scale:
+        if target_phase != LCE_65K:
+            raise ValueError("--query-gate-scale requires --phase 65k")
+        gate = QueryGate(query_gate_scale)
+        model = dataclasses.replace(model, query_gate=gate)
+        suffix += "-qgate" + f"{gate.scale:g}".replace("-", "m").replace(".", "p")
+        variant = (*variant, "query_gate", gate)
+        click.echo(f"Score with --query-gate-scale {gate.scale:g}")
     kv_parent = source
     expansion = None
     if expand_global_kv:
@@ -726,6 +735,12 @@ def pilot(
     show_default=True,
 )
 @click.option("--phase", type=click.Choice(tuple(PHASES)), default="16k", show_default=True)
+@click.option(
+    "--query-gate-scale",
+    type=float,
+    default=0.0,
+    help="Modulate global query scale by the learned head gate above 4608 visible keys at 65K.",
+)
 @click.option("--expand-global-kv", is_flag=True, help="Untie repeated global KV heads once at the phase handoff.")
 @click.option(
     "--gram-product",
@@ -882,6 +897,7 @@ def main(
     size: str,
     phase: str,
     attention: str,
+    query_gate_scale: float,
     expand_global_kv: bool,
     router_bias: str,
     expert_capacity: float | None,
@@ -944,6 +960,7 @@ def main(
         size,
         phase=phase,
         attention=Attention(attention),
+        query_gate_scale=query_gate_scale,
         expand_global_kv=expand_global_kv,
         router_bias=RouterBiasMode(router_bias),
         expert_capacity=expert_capacity,

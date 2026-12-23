@@ -279,6 +279,27 @@ def _global_query_scale(
     return log_scaling_factor(visible_keys, cfg.log_scaling_n_floor, cfg.log_scaling_alpha, cfg.log_scaling_power)
 
 
+@dataclass(frozen=True)
+class QueryGate:
+    """Couple each global head's query temperature to its existing output gate."""
+
+    scale: float
+    floor: int = 4_608  # Protect 4K of context and up to 512 target tokens.
+    cap: int = 65_536
+
+    def __post_init__(self) -> None:
+        if not 0 < self.floor < self.cap or not 0 < abs(self.scale) < 0.5:
+            raise ValueError("Query gating requires 0 < floor < cap and 0 < |scale| < 0.5")
+
+    def apply(self, q: jax.Array, gate: jax.Array, visible: jax.Array, is_global: bool | jax.Array) -> jax.Array:
+        """Keep mean per-token Q scale fixed across heads, with a log ramp by visible keys."""
+        progress = jnp.clip(jnp.log(visible.astype(jnp.float32) / self.floor) / math.log(self.cap / self.floor), 0, 1)
+        strength = jnp.where(is_global, self.scale * progress, 0.0)
+        gate = gate.astype(jnp.float32)
+        delta = gate - gate.mean(axis=-2, keepdims=True)
+        return q * (1.0 + strength[..., None, None] * delta).astype(q.dtype)
+
+
 class GrugMoeHfConfig(HfConfig):
     model_type = GRUG_MOE_MODEL_TYPE
 
@@ -375,6 +396,7 @@ class GrugModelConfig:
     """Rows per scan step of a reduced training loss whose forward also computes its gradients:
     3 GEMMs instead of the "xla_fast_bwd" kernel's 4, holding the [B, D] and [D, V] gradients
     from the forward to the backward. None keeps "xla_fast_bwd"."""
+    query_gate: QueryGate | None = dataclasses.field(default=None, metadata={"fingerprint_omit_value": None})
 
     def __post_init__(self) -> None:
         _ = self.inferred_head_dim
@@ -482,6 +504,7 @@ class GrugModelConfig:
     def from_hf_config(cls, hf_config: HfConfig) -> "GrugModelConfig":
         rope = RotaryConfig(theta=float(_hf_config_attr(hf_config, ("rope_theta",), 10000.0)))
         latent_dim = _hf_config_attr(hf_config, ("latent_dim",))
+        query_gate = _hf_config_attr(hf_config, ("query_gate",))
         return cls(
             vocab_size=int(_hf_config_attr(hf_config, ("vocab_size",))),
             hidden_dim=int(_hf_config_attr(hf_config, ("hidden_dim", "hidden_size"), 2048)),
@@ -520,6 +543,7 @@ class GrugModelConfig:
             log_scaling_n_floor=_hf_config_attr(hf_config, ("log_scaling_n_floor",)),
             log_scaling_alpha=_hf_config_attr(hf_config, ("log_scaling_alpha",)),
             log_scaling_power=_hf_config_attr(hf_config, ("log_scaling_power",)),
+            query_gate=QueryGate(**query_gate) if query_gate is not None else None,
         )
 
     def to_hf_config(self, vocab_size: int, config_overrides: dict[str, Any] | None = None) -> GrugMoeHfConfig:
@@ -564,6 +588,8 @@ class GrugModelConfig:
             "grugmoe_attention_mode": "production",
             GRUG_MOE_ARTIFACT_SCHEMA_VERSION_KEY: GRUG_MOE_ARTIFACT_SCHEMA_VERSION,
         }
+        if self.query_gate is not None:
+            config["query_gate"] = dataclasses.asdict(self.query_gate)
         if config_overrides is not None:
             config.update(config_overrides)
         return GrugMoeHfConfig(**config)
@@ -671,6 +697,9 @@ class CausalSelfAttention(eqx.Module):
             sconv_k=(ShortConv.init(m * h, cfg.sconv_kernel) if cfg.sconv and "k" in cfg.sconv_sites else None),
             cfg=cfg,
         )
+
+    def _output_gate(self, x: jax.Array) -> jax.Array:
+        return 2 * jax.nn.sigmoid(jnp.einsum("bsd,dn->bsn", x, self.attn_gate))[..., None]
 
     @named_call
     def __call__(
@@ -784,6 +813,12 @@ class CausalSelfAttention(eqx.Module):
         # Q holds this row's position-dependent scale from here on, so FA4's zigzag query swap carries it.
         if global_query_scale is not None:
             q = q * jnp.where(is_global, global_query_scale, 1.0)[..., None, None].astype(q.dtype)
+        gate = None
+        if self.cfg.query_gate is not None and seq_len > self.cfg.query_gate.floor:
+            assert isinstance(mask, AttentionMask) and mask.fa4_bounds is not None
+            gate = self._output_gate(x)
+            visible = _visible_full_causal_keys(*mask.fa4_bounds)
+            q = self.cfg.query_gate.apply(q, gate, visible, is_global)
         seq_axis = _seq_axis(get_abstract_mesh())
         attn_out = attention(
             q,
@@ -805,8 +840,8 @@ class CausalSelfAttention(eqx.Module):
         dot = jnp.sum(attn_out * aligned_v, axis=-1, keepdims=True)
         v_norm_sq = jnp.sum(aligned_v * aligned_v, axis=-1, keepdims=True)
         attn_out = attn_out - (dot / (v_norm_sq + 1e-6)) * aligned_v
-        # Headwise gating: sigmoid(x @ attn_gate) produces one scalar per head.
-        gate = 2 * jax.nn.sigmoid(jnp.einsum("bsd,dn->bsn", x, self.attn_gate))[..., None]
+        if gate is None:
+            gate = self._output_gate(x)
         attn_out = gate * attn_out
         # Merge heads into hidden dim while keeping model-axis sharding for w_o and the residual's
         # sequence layout: pinning the sequence to None here would all-gather it over context and
