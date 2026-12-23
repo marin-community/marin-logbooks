@@ -740,6 +740,20 @@ def run_command(command: list[str], timeout: int = 3600, check: bool = True) -> 
     return result
 
 
+def run_network_command(command: list[str], attempts: int = 4, timeout: int = 3600) -> None:
+    """Run a registry pull, retrying the transient gateway and rate-limit failures."""
+    last = None
+    for attempt in range(attempts):
+        result = run_command(command, timeout=timeout, check=False)
+        if result.returncode == 0:
+            return
+        last = result
+        if attempt < attempts - 1:
+            log.warning("network command failed (attempt %d/%d): %s", attempt + 1, attempts, result.stderr[-300:])
+            time.sleep(5 * (attempt + 1))
+    raise RuntimeError(f"{command[0]} failed after {attempts} attempts: {last.stderr[-1200:] if last else ''}")
+
+
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60]
 
@@ -764,7 +778,7 @@ class OciImage:
         self.directory = root / slug(reference)
         self.directory.parent.mkdir(parents=True, exist_ok=True)
         if not (self.directory / "oci-layout").is_file():
-            run_command(
+            run_network_command(
                 [
                     "skopeo",
                     "--insecure-policy",
@@ -1228,7 +1242,7 @@ def mutate_image(
     work.mkdir(parents=True)
     layout = work / "oci"
     bundle = work / "bundle"
-    run_command(
+    run_network_command(
         [
             "skopeo",
             "--insecure-policy",
@@ -2185,7 +2199,7 @@ def pull_registry_base(reference: str, authfile: Path) -> Path:
         if not (directory / "oci-layout").is_file():
             if directory.exists():
                 shutil.rmtree(directory)
-            run_command(
+            run_network_command(
                 [
                     "skopeo",
                     "--insecure-policy",
