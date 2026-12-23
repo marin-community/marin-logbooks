@@ -34,7 +34,7 @@ MIN_RATE_SECONDS = 120
 COLUMNS = (
     "shard_id", "slot", "source", "teacher", "region", "root", "state", "rows_written", "failures", "pending",
     "n_tasks", "pass", "attempts", "wall_seconds", "prompt_tokens", "completion_tokens", "length_stops",
-    "evidence_objects", "revision", "first_started_at", "updated_at", "error", "sweep", "endpoint", "config",
+    "evidence_objects", "first_started_at", "updated_at", "error", "sweep", "endpoint", "config",
 )
 # Measured mean completion length per teacher (teacher-fleet STATUS.md, rebalance inputs), which turns a
 # task count into the assignment's tokens.
