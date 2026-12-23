@@ -1281,3 +1281,20 @@ Measured .031408 G on d2048, Δ−.000538 [−.001789, .000613] vs standard. The
 With the unrounded donor slope .000907421, the shared-slope forecasts are .03460562/.03496219 at 1024 and .03551304/.03586961 at 2048. Run `python -m logbooks.169-mochiko-context.paired_transfer --root scratch/scores --corpus /tmp/m169-eval65-v1.jsonl.gz --json` with the 65K panel and scores from the launch index. No verification flags. In the paired backtest over 10 levels the MAEs were .000631 shared vs .000611 independent from update 128 and .000343 vs .000344 rolling. Over five contrasts they were .000862 vs .000510 and .000674 vs .000567. Paired differences in MAE include zero throughout. For the two 4× growing corners in the exploratory backtest, MAE is .000075 from the exposure change vs .002527 from directly transferring its difference from standard. This is one pair of widths and two correlated checkpoints. See how it fares on d2048.
 
 **Inference side experiment.** Test if distant document frequencies **in excess of model predictions** can correct language modeling errors. Freeze observed successor and expected probability counts on predictors ending before the last 16,384 prompt predictions. Add λ log((observed + .5)/(expected + .5)) to the vocabulary logits. Compare to a same-domain wrong document. Use 0, .125, .25, .5, 1 on d768 4× growing early inference at update 128. Only advance a positive strength if the derivative of full BPB is negative and the best setting reduces full BPB by .001 with a positive paired lower bound for ΔG, no book or code regression, 32K cost ≤.0005, exact 4K/16K parity and an advantage over swapped biases. Transfer unchanged to d1024 16× growing early inference at 1024, then d2048 if it holds. Report separately from training because expected counts require the vocabulary projection over the prefix.
+
+### 2026-12-23 13:34 UTC - Forecast two complete 65K phases
+
+**Whole-row attention.** Before 128-update scoring, freeze .030772 and .030774 from 8/32/64 on d768 at 4× and 16× growing, respectively. Compare with the existing document-boundary controls. Repeat both at the earlier inference ramp for the practical check.
+
+**Schedule endpoints.** To measure whether extrapolation fails at the scheduled close, extend the four main arms on both d768 and d1024 from the last save to the exact endpoint. At these widths the 65K phase is 534 and 1429 updates from the published 16K checkpoints, ending at 15303 and 40941. Preserve existing absolute steps, optimizer and data order. These both extrapolate from about 72% of the phase. Score at matching attention, then at earlier inference on the two growing arms. Save d768 at 512 too for a matched d1024 and d2048 donor, with no retroactive changes to earlier tests.
+
+| Width | 4× standard | 4× growing | 16× standard | 16× growing |
+| --- | ---: | ---: | ---: | ---: |
+| d768 hold | .02783 | .03090 | .02903 | .03175 |
+| d768 inverse root | .02737 | .03061 | .02839 | .03105 |
+| d768 log | .02803 | .03103 | .02920 | .03152 |
+| d1024 hold | .03171 | .03296 | .03278 | .03381 |
+| d1024 inverse root | .03134 | .03206 | .03205 | .03248 |
+| d1024 log | .03296 | .03345 | .03385 | .03402 |
+
+Use `horizon` with updates 8/32/64/128/256 and 384 for d768 or 512/1024 for d1024. Compare those three forecasts with a new anchored log baseline. Add log2(target/last) times the measured change per doubling between 128 and last. This avoids moving the curve away from the actual last point. Use the same metric (books/code 4K→65K), weight widths equally and arms equally within width. Also measure error of the three contrasts vs 4×. Compare the observed change in loss and in gain against changes in earlier budgets. For cross-width transfer, apply the d768 change from 384 to 534 directly to d1024 at 1024 to predict 1429. Use the joint and standard arms on a second d1024 data order to test the reproducibility of those endpoint differences.
