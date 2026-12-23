@@ -185,3 +185,20 @@ Repeat the [same training and scoring procedure](https://github.com/marin-commun
 | 262K | 0.11214 / 0.10217 / 0.13555 | 0.13998 [0.12139, 0.15929] | 0.14987 [0.12849, 0.17143] |
 
 **First inference intervention.** Apply [log scaling](https://github.com/marin-community/marin-logbooks/commit/d80ba2c012e554eb105ee35795b50d959b9a1d3d) only on global attention queries. The scale is 1 + α log(max(1, visible keys / 4608)). Even the longest scored short sequence has at most 4596 keys. The d512 16K checkpoint gained 0.02799, 0.02819 and 0.02430 at α 0.05, 0.10 and 0.20, versus 0.02579 at zero. d768 gave 0.02431 at 0.10 and 0.02096 at 0.20, versus 0.02333. Use **α = 0.10** as the prospective choice for a 16K-trained model. Measure smaller slopes if it fails. The stronger 0.20 scaling helped both unextended 4K models, suggesting the best temperature depends on training. Commands add `--log-scale 4608 0.1 1` or the corresponding slope. Job IDs are `cg169-l16-d{width}-{stage}f4608a{1000 times slope}-a` with stage 4 or 16. These test short-context preservation separately from the training intervention.
+
+### 2026-12-23 06:26 UTC - Test a zero-update extension and freeze a transfer setting
+
+For the d1536 16K checkpoint run [the length-dependent scorer](https://github.com/marin-community/marin-logbooks/commit/d80ba2c012e554eb105ee35795b50d959b9a1d3d) with the existing 65K panel command plus `--log-scale 16384 ALPHA 1`. The jobs are `cg169-l65-d1536-16f16384a{50,100,150,200}-a`. The multiplier is 1 + α log(max(1, visible keys / 16384)) on global queries. Tokens through 16,384 retain their original scale. Each result covers the full 967 scores. These are exploratory settings chosen on the same books and packages.
+
+| 16K weights, α | Books | Code | MRCR | Greedy lookup |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | −0.01754 | −0.05638 | 0.27031 | 14/48 |
+| 0.05 | −0.00493 | −0.01660 | 0.36236 | 38/48 |
+| 0.10 | 0.00581 | 0.01242 | 0.41762 | 48/48 |
+| 0.15 | 0.01115 | 0.02659 | 0.44390 | 48/48 |
+| 0.20 | 0.01175 | 0.03216 | 0.45384 | 48/48 |
+| 65K trained, original settings | 0.02036 | 0.04339 | 0.45801 | 48/48 |
+
+The last sweep point recovers about **86%** of the equal-weight book/code gain change from the 65K training recipe, and 98% on MRCR. The natural full loss at α = 0.20 averaged 0.56612, compared with 0.62503 at zero and 0.55641 after 65K training. The short loss stayed at 0.58807 for every temperature intervention. The endpoint is still improving across the grid. **Freeze 0.20** for transfer to held-out books, A11, and a 16K pilot at larger width, regardless of subsequent tuning. Compare against the same weights with α = 0. Treat previously unused titles and agent tasks as the test of generalization.
+
+Use [fresh panels](https://github.com/marin-community/marin-logbooks/commit/0a0ac189285dad73feca5e959c56572c451294c5) from `uv run python -m logbooks.169-mochiko-context.holdout --exclude panel16.jsonl.gz panel65.jsonl.gz panel262.jsonl.gz agent65.jsonl.gz --out holdout16.jsonl.gz` and repeat with `--length 65536` and a separate output path. The 262K exclusion panel was generated with `--length 262144 --count 24` (digest `d60cfd9c347e199404b357e88d8849894cbc3c7e08caf7a7758de45aa4334aad`). Evaluate both fresh lengths against the same calibration exclusions. PG19 validation has 50 titles, so the two fresh panels can overlap each other in books. Keep their conclusions separate. No unused code package is long enough for the 65K test.
