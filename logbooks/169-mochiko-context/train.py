@@ -31,7 +31,8 @@ The two experimental 65K arms start the same shuffle at their own handoff and re
 Use --lr-multiplier to scale all rates for this phase. Then --expert-bank-lr-multiplier
 scales the MuonH step on routed expert matrices and --adam-lr-multiplier scales ordinary Adam
 on embeddings, router weights, attention gates, norm gains and short convolutions. Grug sets
-router biases separately. The AdamH output head shares the main MuonH schedule.
+router biases separately. Use --router-bias frozen to retain the handoff's quantile-balancing
+biases throughout the extension. The AdamH output head shares the main MuonH schedule.
 Repeat the multipliers on --continue-after. The --from-16k parent always uses the original rates.
 Use --replay-fraction 0.02 to replace about 2% of eligible long-document tokens with
 64-token copies from the same document, separated by at least 4,608 positions.
@@ -102,7 +103,7 @@ from experiments.grug.moe_hero_ep.mochiko import (
     Layout,
 )
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
-from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, WatchMode
+from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, RouterBiasMode, WatchMode
 
 from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_loss
 from .intact import Archive, IntactRows, with_intact_rows
@@ -307,6 +308,7 @@ def pilot(
     updates: int,
     mix: LongMix,
     attention: Attention = Attention.STANDARD,
+    router_bias: RouterBiasMode = RouterBiasMode.UPDATE,
     step_diagnostic: bool = False,
     gram_product: GramProduct = GramProduct.SYRK,
     accelerator: Accelerator = Accelerator.H100,
@@ -454,6 +456,9 @@ def pilot(
     if gram_product == GramProduct.DENSE:
         suffix += "-dense"
         variant = (*variant, gram_product)
+    if router_bias == RouterBiasMode.FROZEN:
+        suffix += "-frozenqb"
+        variant = (*variant, router_bias)
     if step_diagnostic:
         suffix += "-diag"
         variant = (*variant, "diagnostic")
@@ -613,7 +618,7 @@ def pilot(
             data = with_distant_loss(data, factor=distant_factor)
         return dataclasses.replace(
             template,
-            trainer=dataclasses.replace(execution, trainer=trainer, data_seed=data_seed),
+            trainer=dataclasses.replace(execution, trainer=trainer, data_seed=data_seed, router_bias_mode=router_bias),
             data=data,
             resources=ctx.runtime_arg("train_resources"),
             processes_per_task=resources.device.count,
@@ -688,6 +693,12 @@ def pilot(
     type=click.IntRange(min=1),
     multiple=True,
     help="Repeat for each prior endpoint in increasing order. Repeat all earlier --at-update saves.",
+)
+@click.option(
+    "--router-bias",
+    type=click.Choice([mode.value for mode in RouterBiasMode]),
+    default=RouterBiasMode.UPDATE.value,
+    help="Update router balancing biases or retain the restored checkpoint's biases throughout this phase.",
 )
 @click.option(
     "--direct-from-4k",
@@ -771,6 +782,7 @@ def main(
     size: str,
     phase: str,
     attention: str,
+    router_bias: str,
     step_diagnostic: bool,
     gram_product: str,
     accelerator: str,
@@ -828,6 +840,7 @@ def main(
         size,
         phase=phase,
         attention=Attention(attention),
+        router_bias=RouterBiasMode(router_bias),
         step_diagnostic=step_diagnostic,
         gram_product=GramProduct(gram_product),
         accelerator=Accelerator(accelerator),

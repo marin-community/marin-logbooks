@@ -700,7 +700,7 @@ def test_phase_rates_act_on_the_correct_tensors_with_existing_moments(tmp_path):
 
 @pytest.mark.parametrize("direct", [True, False])
 @pytest.mark.usefixtures("sample")
-def test_phase_rate_overrides_preserve_the_parent_and_resume_the_exact_recipe(tmp_path, direct):
+def test_phase_optimizer_overrides_preserve_the_parent_and_resume_the_exact_recipe(tmp_path, direct):
     def build(*, after=(), **multipliers):
         step = train.pilot(
             "d768",
@@ -722,6 +722,8 @@ def test_phase_rate_overrides_preserve_the_parent_and_resume_the_exact_recipe(tm
     bank = build(expert_bank_lr_multiplier=0.25)
     adam = build(adam_lr_multiplier=0.25)
     both = build(expert_bank_lr_multiplier=0.25, adam_lr_multiplier=0.25)
+    frozen = build(router_bias=train.RouterBiasMode.FROZEN)
+    frozen_resume = build(router_bias=train.RouterBiasMode.FROZEN, after=(128,))
     resumed = build(expert_bank_lr_multiplier=0.25, adam_lr_multiplier=0.25, after=(128,))
     source = control.trainer.trainer.load_checkpoint_path[-1]
     if direct:
@@ -730,7 +732,14 @@ def test_phase_rate_overrides_preserve_the_parent_and_resume_the_exact_recipe(tm
     else:
         assert source.endswith("cg169-d768-16k-x4-128-54fd1d59/2026.12.23/checkpoints/step-11548")
         assert "cg169-d768-65k-x4-128-p128-growing-4770c046/" in control.trainer.trainer.checkpointer.base_path
-    pilots = (control, bank, adam, both)
+    pilots = (control, bank, adam, both, frozen)
+    assert frozen.trainer.router_bias_mode == frozen_resume.trainer.router_bias_mode == train.RouterBiasMode.FROZEN
+    assert control.trainer.router_bias_mode == train.RouterBiasMode.UPDATE
+    assert frozen.optimizer == control.optimizer
+    assert frozen.data == control.data == frozen_resume.data
+    assert frozen_resume.trainer.trainer.load_checkpoint_path[-1] == (
+        f"{frozen.trainer.trainer.checkpointer.base_path}/step-{frozen.stop_step}"
+    )
     assert all(c.trainer.trainer.load_checkpoint_path[-1] == source for c in pilots)
     assert len({c.trainer.trainer.checkpointer.base_path for c in pilots}) == len(pilots)
     assert resumed.trainer.trainer.load_checkpoint_path[-1] == (
