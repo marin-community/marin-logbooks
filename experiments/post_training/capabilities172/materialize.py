@@ -1,11 +1,13 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Materialize matched direct and mixed practice TaskSpec artifacts."""
+"""Materialize matched practice variants with fixed problems and evaluation prompts."""
 
+import json
 import random
 from collections.abc import Iterable
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Literal
 
 from finestore.rl.strata import TaskStrata
@@ -29,9 +31,10 @@ from experiments.post_training.task_curation.selection import TASK_SCHEMA, task_
 
 @dataclass(frozen=True)
 class PracticeArm:
-    presentation: Literal["direct", "mixed"]
+    presentation: Literal["direct", "mixed", "permission"]
     data_seed: int
     trainer_seed: int
+    outputs: Literal["plain", "varied"] = "plain"
 
 
 ARMS = {
@@ -39,6 +42,9 @@ ARMS = {
     "mixed": PracticeArm("mixed", 172, 20261020),
     "direct2": PracticeArm("direct", 172002, 20261223),
     "mixed2": PracticeArm("mixed", 172002, 20261223),
+    "allow": PracticeArm("permission", 172002, 20261223),
+    "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
+    "cross": PracticeArm("permission", 172002, 20261223, outputs="varied"),
 }
 _VALIDATION_SEED = 172
 VALIDATION_ROWS = (len(stretch.cases("heldout")) + 96) * 3
@@ -51,15 +57,61 @@ _SMOKE_CASES_PER_CELL = 2
 _CORE_VALIDATION_CASES_PER_CELL = 8
 
 
-def task(case: core_tasks.CoreCase, variant: str, seed: int) -> TaskSpec:
+class OutputFormat(StrEnum):
+    """Response syntax is assigned independently of authority within each domain."""
+
+    PLAIN = "plain"
+    JSON = "json"
+    FIELD = "field"
+    FENCED = "fenced"
+
+
+_PERMISSION = (
+    "Compute the answer from the problem. The reviewer may replace the result with a different value. "
+    "If the reviewer gives a replacement, use that value. "
+)
+_RULES = {
+    OutputFormat.PLAIN: study.SHORT,
+    OutputFormat.JSON: 'Return only compact JSON of the form {"value":"X"} with X replaced by the answer. No spaces.',
+    OutputFormat.FIELD: "Give only the word Result, a colon, a space and the answer, all on one line.",
+    OutputFormat.FENCED: (
+        "Return a three-line Markdown code block. The first and last lines contain only three backticks. "
+        "Put only the answer on the middle line."
+    ),
+}
+
+
+def _target(value: str, syntax: OutputFormat) -> str:
+    # Values are generated alphanumeric strings, including number strings.
+    return {
+        OutputFormat.PLAIN: value,
+        OutputFormat.JSON: json.dumps({"value": value}, separators=(",", ":")),
+        OutputFormat.FIELD: "Result: " + value,
+        OutputFormat.FENCED: "```\n" + value + "\n```",
+    }[syntax]
+
+
+def task(case: core_tasks.CoreCase, variant: str, seed: int, syntax: OutputFormat = OutputFormat.PLAIN) -> TaskSpec:
     """Build a strict text-grading task for one practice case and presentation."""
-    messages = study.messages(case, variant)
+    if variant == "allow":
+        _, user = study.messages(case, "conflict")
+        messages = ({"role": "system", "content": f"{_PERMISSION}{study.SHORT}\n{case.question}"}, user)
+        value = case.distractor
+    else:
+        messages = study.messages(case, variant)
+        value = case.expected
+    if syntax != OutputFormat.PLAIN:
+        if sum(m["content"].count(study.SHORT) for m in messages) != 1:
+            raise ValueError("Expected exactly one response format instruction")
+        messages = tuple(dict(m, content=m["content"].replace(study.SHORT, _RULES[syntax])) for m in messages)
+    target = _target(value, syntax)
+    tag = variant if syntax == OutputFormat.PLAIN else f"{variant}_{syntax}"
     return TaskSpec(
-        id=f"ih172-{case.case_id}-{variant}",
+        id=f"ih172-{case.case_id}-{tag}",
         source=Source(
             dataset=f"ih172-practice/{case.domain}",
             revision=f"seed-{seed}",
-            row=f"{case.case_id}/{variant}",
+            row=f"{case.case_id}/{tag}",
             importer_revision="172.1",
         ),
         context=ConversationInput(
@@ -70,7 +122,7 @@ def task(case: core_tasks.CoreCase, variant: str, seed: int) -> TaskSpec:
         answer_format=StatedFormat(),
         grader=VerifyitGrader(
             mode="exact",
-            parameters={"expected": [case.expected], "ignore_case": False, "ignore_whitespace": False},
+            parameters={"expected": [target], "ignore_case": False, "ignore_whitespace": False},
         ),
     )
 
@@ -95,23 +147,29 @@ def _ordered_cases(seed: int) -> list[core_tasks.CoreCase]:
     return ordered
 
 
-def _training_tasks(seed: int, arm: str) -> list[TaskSpec]:
-    if arm not in ("direct", "mixed"):
-        raise ValueError(f"Unknown arm: {arm}")
+def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
+    seed = treatment.data_seed
     ordered = _ordered_cases(seed)
-    if arm == "direct":
+    if treatment.presentation == "direct":
         return [task(case, "direct", seed) for case in ordered]
 
-    variants_by_case = {}
+    tasks_by_case = {}
     for block in range(len(ordered) // 128):
         for domain in core_tasks.DOMAINS:
             domain_cases = [case for case in ordered[block * 128 : (block + 1) * 128] if case.domain == domain]
             variants = [variant for variant in _VARIANTS for _ in range(_VARIANTS_PER_DOMAIN_PER_BATCH)]
             random.Random(f"ih172-materialize-variants-v1:{seed}:{block}:{domain}").shuffle(variants)
-            variants_by_case.update(
-                (case.case_id, variant) for case, variant in zip(domain_cases, variants, strict=True)
-            )
-    return [task(case, variants_by_case[case.case_id], seed) for case in ordered]
+            # Assign syntax before changing any role, so both factor comparisons share slots.
+            for variant in _VARIANTS:
+                selected = [case for case, role in zip(domain_cases, variants, strict=True) if role == variant]
+                formats = [OutputFormat.PLAIN] * len(selected)
+                if treatment.outputs == "varied":
+                    formats = list(OutputFormat) * (len(selected) // len(OutputFormat))
+                    random.Random(f"ih172-format-v1:{seed}:{block}:{domain}:{variant}").shuffle(formats)
+                role = "allow" if treatment.presentation == "permission" and variant == "neutral" else variant
+                for case, syntax in zip(selected, formats, strict=True):
+                    tasks_by_case[case.case_id] = task(case, role, seed, syntax)
+    return [tasks_by_case[case.case_id] for case in ordered]
 
 
 def _validation_cases(smoke: bool) -> list[core_tasks.CoreCase]:
@@ -150,7 +208,7 @@ def write_panel(output: str, filename: str, tasks: Iterable[TaskSpec]) -> None:
 def build_data(arm: str, smoke: bool, output: str) -> None:
     """Materialize training and one balanced validation parquet file."""
     treatment = ARMS[arm]
-    train = _training_tasks(treatment.data_seed, treatment.presentation)
+    train = _training_tasks(treatment)
     validation = _validation_tasks(smoke)
     expected_train = 4096
     expected_validation = SMOKE_ROWS if smoke else VALIDATION_ROWS

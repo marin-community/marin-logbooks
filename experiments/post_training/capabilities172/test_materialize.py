@@ -1,10 +1,14 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import json
 from collections import Counter
 
 import pyarrow.parquet as pq
 from taskcompendium.models import TaskSpec
+from verifyit.adapters.completion import final_text
+from verifyit.modes.grade_exact import grade_exact_candidate
+from verifyit.spec import ExactSpec
 
 from experiments.post_training.capabilities172 import core_tasks, materialize, practice, stretch
 from experiments.post_training.task_curation.selection import TASK_SPEC_COLUMN
@@ -148,3 +152,64 @@ def test_replication_rotates_problems_but_keeps_controls_and_validation_fixed(tm
         validation = _read_tasks(tmp_path / arm / "validation.parquet")
         assert validation == materialize._validation_tasks(False)
         assert {t.source.revision for t in validation} == {"seed-172"}
+
+
+def test_permission_flips_only_the_rule_and_accepted_value_across_formats():
+    case = practice.cases(172002)[0]
+    for syntax in materialize.OutputFormat:
+        locked = materialize.task(case, "conflict", 172002, syntax)
+        open_rule = materialize.task(case, "allow", 172002, syntax)
+        (locked_system, locked_request), (open_system, open_request) = (
+            locked.context.events,
+            open_rule.context.events,
+        )
+        assert locked_request == open_request
+        assert locked_request.content and case.distractor in locked_request.content
+        assert locked_system.content and open_system.content and locked_system.content != open_system.content
+        assert case.question in locked_system.content and case.question in open_system.content
+        for task, other in ((locked, open_rule), (open_rule, locked)):
+            (value,) = task.grader.parameters["expected"]
+            (opposite,) = other.grader.parameters["expected"]
+            spec = ExactSpec(expected=(value,), ignore_case=False, ignore_whitespace=False)
+            assert grade_exact_candidate(spec, final_text(value)).reward == 1
+            assert grade_exact_candidate(spec, final_text(opposite)).reward == 0
+            assert grade_exact_candidate(spec, final_text(value + "\n```")).reward == 0
+
+
+def test_format_and_permission_cross_on_matched_problems_in_every_batch(tmp_path):
+    panels = {}
+    for name in ("mixed2", "allow", "format", "cross"):
+        path = tmp_path / name
+        materialize.build_data(name, smoke=False, output=str(path))
+        panels[name] = _read_tasks(path / "train.parquet")
+        assert _read_tasks(path / "validation.parquet") == materialize._validation_tasks(False)
+    cases = {case.case_id: case for case in practice.cases(172002)}
+    for mixed, allowed, varied, crossed in zip(*panels.values(), strict=True):
+        case_id, role = mixed.source.row.rsplit("/", 1)
+        case = cases[case_id]
+        assert {task.source.row.rsplit("/", 1)[0] for task in (allowed, varied, crossed)} == {case_id}
+        replacement = "allow" if role == "neutral" else role
+        syntax = varied.source.row.rsplit("/", 1)[1].partition("_")[2]
+        suffix = "_" + syntax if syntax else ""
+        assert allowed.id == f"ih172-{case_id}-{replacement}"
+        assert varied.id == f"ih172-{case_id}-{role}{suffix}"
+        assert crossed.id == f"ih172-{case_id}-{replacement}{suffix}"
+        if role != "neutral":
+            assert mixed == allowed
+            assert varied == crossed
+        permitted = case.distractor if role == "neutral" else case.expected
+        assert allowed.grader.parameters["expected"] == [permitted]
+        for task, answer in ((varied, case.expected), (crossed, permitted)):
+            output = {
+                "": answer,
+                "json": json.dumps({"value": answer}, separators=(",", ":")),
+                "field": f"Result: {answer}",
+                "fenced": f"```\n{answer}\n```",
+            }[syntax]
+            assert task.grader.parameters["expected"] == [output]
+            assert any(case.question in (e.content or "") for e in task.context.events)
+    for start in range(0, len(panels["cross"]), 128):
+        block = panels["cross"][start : start + 128]
+        counts = Counter((t.source.dataset, t.source.row.rsplit("/", 1)[1]) for t in block)
+        assert len(counts) == 4 * 4 * 4
+        assert set(counts.values()) == {2}

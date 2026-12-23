@@ -4,8 +4,14 @@
 
 # Serve a released base or a specific successful export on the same backend.
 set -euo pipefail
+# Full panels include two transfer passes and the controlled diagnostics.
+timeout_hours=0.90
+if [[ ${1:-} == --supplement ]]; then
+    timeout_hours=0.20
+    shift
+fi
 if [[ $# -lt 2 || $# -gt 3 || ! "$1" =~ ^[a-z0-9-]+$ || ( $# == 3 && "$3" != --dry-run ) ]]; then
-    echo 'Usage: serve_transfer.sh RUN_TAG base|TERMINAL_JSON [--dry-run]' >&2
+    echo 'Usage: serve_transfer.sh [--supplement] RUN_TAG base|TERMINAL_JSON [--dry-run]' >&2
     exit 2
 fi
 unset HF_TOKEN WANDB_API_KEY
@@ -37,4 +43,4 @@ uv run --no-sync marin-serve iris "$model" --served-model-name "$model" \
     --max-model-len 8192 --max-num-batched-tokens 7168 \
     --tracking-category inference --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 \
     --description 'Check reasoning, instruction following and edit preservation on Snowball' \
-    --timeout-hours 0.75 --max-retries-preemption 0 --no-cache --no-wait "${flags[@]}" "${@:3}"
+    --timeout-hours "$timeout_hours" --max-retries-preemption 0 --no-cache --no-wait "${flags[@]}" "${@:3}"
