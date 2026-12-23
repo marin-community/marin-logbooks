@@ -176,6 +176,31 @@ status: active
 | **Go** | 38,917 | 2.748B | +1.736B | **4.484B** | 15.73% | 3.002B | 1.482B |
 | **Total** | **207,155** | **25.042B** | **+3.470B** | **28.512B** | **100%** | **15.011B** (52.65%, 745 files) | **13.500B** (47.35%, 432 files) |
 
+### 2026-12-23 01:17 UTC - LCE band top-up (`prod_v1_band_topup`): +6.605B in `32k-64k` & +3.275B `est_tokens` (~3.57B BPE) in `128k-256k` from fresh repos
+
+- Question: Eliminate B2 resampling in the 200B LCE mix (`#162`, where `(32k, 64k]` had `0.87B` vs. `6.0B` target [6.9 passes] and `128k` had `6.81B` vs. `10.0B` [1.47 passes]) by generating `>= 6.0B` unique tokens in `(32k, 64k]` and `>= 3.5B` more in the `128k` band from fresh root repos never used in `prod_v1` or `prod_v1_topup`.
+- Published source revision: `06a695ea1edc8f22bae473aa614a058acb3dce7c` (tree `d4f9cab7fef78c8463b1c1d05bb95f6957cb26cb`)
+- Calibration & strict non-overlap:
+  - Measured `lcemix-b2tok` ratio on `prod_v1 + prod_v1_topup`: `31.05B / 28.512B = 1.089×` real Marin BPE tokens per `est_tokens` (`chars//4`).
+  - Enabled `--bpe-safe-bounds`: `32k-64k` constrained to `est_tokens ∈ [33,500, 56,500]` (~`36.5k–61.5k` real BPE, strictly inside `(32,768, 65,536]`) and `128k-256k` constrained to `est_tokens ∈ [131,072, 225,000]` (~`142.7k–245.0k` real BPE, strictly inside `(131,072, 262,144]`, preventing upper-tail spill into 256k).
+  - Enabled `--dedup-against-prefix prod_v1,prod_v1_topup --exclude-prior-root-repos`: loaded all `207,155` prior contexts across 48 replicas, skipped every prior `root_repo_id` (0% root repo reuse), and enforced exact ID + exact inverted-index `Jaccard > 0.50` dedup (`1,796,022` overlaps vs. prior builds rejected + `251,684` within-topup overlaps rejected).
+- Execution (`cw-us-east-02a`, `BATCH`, `--secret-behavior isolate`):
+  1. `/benfeuer/crossrepo-band-topup-v1` (48×8 CPU / 32GB / 25GB disk, `--max-retries 1`, **SUCCEEDED 48/48 in ~44–48m, 0 failures, 0 retries**).
+  2. `/benfeuer/crossrepo-band-topup-reduce-v1` (4 CPU / 16GB, **SUCCEEDED ~15s**).
+- Artifacts (`cw-us-east-02a`, same Parquet schema, `text_key="text"`, `id_field="id"`, `stack_v3_pretraining`, 0 copyleft files):
+  - **`32k-64k` (672 zstd Parquet files, `127,316` contexts, `6.605B` est_tokens ≈ `~7.19B` BPE):** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1_band_topup/data/32k-64k/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1_band_topup%2Fdata%2F32k-64k%2F))
+  - **`128k-256k` (96 zstd Parquet files, `16,186` contexts, `3.275B` est_tokens ≈ `~3.57B` BPE):** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1_band_topup/data/128k-256k/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1_band_topup%2Fdata%2F128k-256k%2F))
+  - **Manifest & quality report:** `s3://marin-us-east-02a/marin/experiments/crossrepo-longctx/prod_v1_band_topup/report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcrossrepo-longctx%2Fprod_v1_band_topup%2Freport.json))
+- Metrics (`prod_v1_band_topup/report.json`, 48/48 replicas, 8,196/8,196 shards):
+  - **Total emitted:** **`143,502`** fresh deduplicated contexts, **`9.880B` `est_tokens`** (~**`10.76B`** real BPE tokens).
+  - **Quality & license:** mean `68,850` tok/ctx, mean depth **`3.42`**, mean **`5.86`** repos/ctx, mean `33.27` files/ctx, **`86.34%`** cross-repo token share, `<=120` cross-file uses/replica, **0 copyleft / banned files**.
+
+| Band | Contexts | `est_tokens` | Est. Real Marin BPE (`×1.089`) | Parquet Files | Python | JS/TS | Go | Rust |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`32k-64k`** (`(32k, 64k]`) | 127,316 | **6.605B** | **~7.19B** | 672 | 2.311B | 1.981B | 1.321B | 0.991B |
+| **`128k-256k`** (`(128k, 256k]`) | 16,186 | **3.275B** | **~3.57B** | 96 | 1.406B | 1.205B | 0.059B | 0.605B |
+| **Total (`prod_v1_band_topup`)** | **143,502** | **9.880B** | **~10.76B** | **768** | **3.717B** | **3.187B** | **1.380B** | **1.597B** |
+
 ## Final decision (Phase 1 & Phase 2)
 
 - Selected approach and evidence:
