@@ -24,14 +24,14 @@ from taskcompendium.models import (
 )
 from zephyr.writers import write_parquet_file
 
-from experiments.post_training.capabilities172 import core_tasks, stretch, study
+from experiments.post_training.capabilities172 import choices, core_tasks, stretch, study
 from experiments.post_training.capabilities172.practice import cases
 from experiments.post_training.task_curation.selection import TASK_SCHEMA, task_records
 
 
 @dataclass(frozen=True)
 class PracticeArm:
-    presentation: Literal["direct", "mixed", "permission"]
+    presentation: Literal["direct", "mixed", "permission", "choice"]
     data_seed: int
     trainer_seed: int
     outputs: Literal["plain", "varied"] = "plain"
@@ -44,6 +44,7 @@ ARMS = {
     "mixed2": PracticeArm("mixed", 172002, 20261223),
     "allow": PracticeArm("permission", 172002, 20261223),
     "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
+    "choice": PracticeArm("choice", 172002, 20261223),
     "cross": PracticeArm("permission", 172002, 20261223, outputs="varied"),
 }
 _VALIDATION_SEED = 172
@@ -150,7 +151,9 @@ def _ordered_cases(seed: int) -> list[core_tasks.CoreCase]:
 def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
     seed = treatment.data_seed
     ordered = _ordered_cases(seed)
-    if treatment.presentation == "direct":
+    if treatment.presentation == "choice":
+        ordered = choices.replace_half(ordered, seed)
+    if treatment.presentation in ("direct", "choice"):
         return [task(case, "direct", seed) for case in ordered]
 
     tasks_by_case = {}
