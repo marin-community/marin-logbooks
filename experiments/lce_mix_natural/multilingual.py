@@ -57,6 +57,7 @@ from experiments.marin_tokenizer import marin_tokenizer
 logger = logging.getLogger(__name__)
 
 INVENTORY = "s3://marin-us-east-02a/marin/lcemix/multilingual/2026.12.23/inventory.json"
+INVENTORY_DIR = "s3://marin-us-east-02a/marin/lcemix/multilingual/2026.12.23/inventory"
 PLAN = "s3://marin-us-east-02a/marin/lcemix/multilingual/2026.12.23/plan.json"
 CACHE_EXEMPLAR = {"input_ids": np.empty(0, dtype=np.int32)}
 WORKER = ResourceConfig(cpu=2, ram="24g", disk="32g")
@@ -155,10 +156,25 @@ def inventory_language(language: str, *, documents: int, shards: int) -> dict:
     }
 
 
+def language_report_path(language: str, *, documents: int, shards: int) -> str:
+    """Where one language's inventory is kept; the sample size is part of the name, so a changed sample re-measures."""
+    return prefix_join(INVENTORY_DIR, f"{language.replace('/', '_')}-d{documents}-s{shards}.json")
+
+
 def inventory_task(task: tuple[str, int, int]) -> dict:
-    """One language's inventory, as a task the job runner can ship by value."""
+    """One language's inventory, as a task the job runner can ship by value.
+
+    The result is written per language, so a preempted job resumes instead of re-reading every
+    language's shards and re-encoding their long documents.
+    """
     language, documents, shards = task
-    return inventory_language(language, documents=documents, shards=shards)
+    path = language_report_path(language, documents=documents, shards=shards)
+    if StoragePath(path).exists():
+        return json.loads(StoragePath(path).read_text())
+    row = inventory_language(language, documents=documents, shards=shards)
+    StoragePath(path).parent.mkdirs()
+    StoragePath(path).write_text(json.dumps(row, indent=1))
+    return row
 
 
 def inventory(languages: Sequence[str], *, documents: int, shards: int, max_workers: int) -> dict:
@@ -180,6 +196,12 @@ def band_moduli(report: dict, per_language_tokens: float) -> dict[str, int]:
 def build_shard(task: tuple[str, int, int, int, str]) -> dict:
     """Encode one text shard once and write each of its long documents into its band's cache."""
     shard, position, total, modulus, language = task
+    targets = {
+        band: prefix_join(multilingual_cache_dir(language, band), f"part-{position:05d}-of-{total:05d}")
+        for band in range(len(BAND_NAMES))
+    }
+    if all(StoragePath(prefix_join(target, "shard_ledger.json")).exists() for target in targets.values()):
+        return {"shard": position, "bands": {name: 0 for name in BAND_NAMES}, "skipped": True}
     encoder = tokenizer()
     bands: dict[int, list[dict]] = {}
     for record in load_file(InputFileSpec(path=shard, columns=["id", "text"])):
@@ -195,7 +217,7 @@ def build_shard(task: tuple[str, int, int, int, str]) -> dict:
         bands.setdefault(band, []).append({"input_ids": np.asarray(tokens, dtype=np.int32)})
     written: dict[str, int] = {}
     for band, records in bands.items():
-        target = prefix_join(multilingual_cache_dir(language, band), f"part-{position:05d}-of-{total:05d}")
+        target = targets[band]
         if StoragePath(prefix_join(target, "shard_ledger.json")).exists():
             written[BAND_NAMES[band]] = 0
             continue
