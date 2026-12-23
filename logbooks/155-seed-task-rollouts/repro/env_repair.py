@@ -58,6 +58,7 @@ MEASURE = f"{PREFIX}/env_repair/measure.json"
 INSPECT = f"{PREFIX}/env_repair/inspect.json"
 PLAN = f"{PREFIX}/env_repair/plan.json"
 POOL_V3 = f"{PREFIX}/seed_tasks.filtered.v3.parquet"
+POOL_V4 = f"{PREFIX}/seed_tasks.filtered.v4.parquet"
 REPORT = f"{PREFIX}/env_repair_report.json"
 SHARDS = f"{PREFIX}/shards.parquet"
 ASSIGNMENTS = f"{PREFIX}/assignments.parquet"
@@ -2101,9 +2102,9 @@ def analyze_paths(fs: Any, workdir: Path, only: str) -> dict[str, Any]:
 
 
 def apply(fs: Any, workdir: Path, revision: str, digests_path: str) -> dict[str, Any]:
-    """Publish the repaired pool revision and point the shard artifacts at it."""
+    """Publish the image-repaired pool revision on top of v3 and point the shard artifacts at it."""
     digests = json.loads(read_text(fs, digests_path))
-    pool = read_parquet(fs, POOL)
+    pool = read_parquet(fs, POOL_V3)
     names = pool.column_names
     columns = {name: pool.column(name).to_pylist() for name in names}
     tags = {
@@ -2142,22 +2143,20 @@ def apply(fs: Any, workdir: Path, revision: str, digests_path: str) -> dict[str,
     ):
         tag_prefix = tags.get(source)
         digest = None
+        if inline_map(environment_files) is not None:
+            # v3 already repaired this row's staged map; it needs no image.
+            environments.append(environment)
+            files.append(environment_files)
+            continue
         if source in (SOURCE_SQLITE, SOURCE_PG):
             root = parse_reference(environment_files).path.rstrip("/") + "/"
             digest = digests["shared"].get(source, {}).get(root)
         elif source == SOURCE_WEBUNIVERSE and key not in unfixable:
             mode = digests["sources"].get(source, {}).get("modes", {}).get(key)
             if mode in {"empty", "inline"}:
-                reference = parse_reference(environment_files)
-                inline_files = ""
-                if mode == "inline":
-                    archive = http_fetch(
-                        reference.repo, reference.revision, reference.archive, workdir
-                    )
-                    inline_files = webuniverse_inline_map(archive, reference.path.rstrip("/") + "/")
+                # Already repaired in v3.
                 environments.append(environment)
-                files.append(inline_files)
-                changed[source] += 1
+                files.append(environment_files)
                 continue
             digest = digests["sources"].get(source, {}).get("images", {}).get(tag_for(tag_prefix, key))
         elif tag_prefix is not None and key not in unfixable:
@@ -2186,20 +2185,24 @@ def apply(fs: Any, workdir: Path, revision: str, digests_path: str) -> dict[str,
     )
     if new_table.column("POOL_TASK_KEY").to_pylist() != columns["POOL_TASK_KEY"]:
         raise ValueError("POOL_TASK_KEY changed while repairing environments")
-    local = workdir / "seed_tasks.filtered.v3.parquet"
+    local = workdir / "seed_tasks.filtered.v4.parquet"
     pq.write_table(new_table, local, compression="zstd", row_group_size=10_000)
     pool_revision = _file_sha256(local)
-    put_file(fs, local, POOL_V3)
-    log.info("Wrote %s (%d rows, sha256 %s)", POOL_V3, new_table.num_rows, pool_revision)
+    put_file(fs, local, POOL_V4)
+    log.info("Wrote %s (%d rows, sha256 %s)", POOL_V4, new_table.num_rows, pool_revision)
 
+    if not fs.exists(f"{PREFIX}/env_repair/v3_report.json") and fs.exists(REPORT):
+        local_report = workdir / "v3_report.json"
+        fs.get_file(REPORT, str(local_report))
+        put_file(fs, local_report, f"{PREFIX}/env_repair/v3_report.json")
     for path in (SHARDS, ASSIGNMENTS, MANIFEST, AUDIT, README):
         backup(fs, path, workdir)
-    backup(fs, POOL, workdir)
+    backup(fs, POOL_V3, workdir)
     key_source = dict(zip(columns["POOL_TASK_KEY"], columns["SOURCE"], strict=True))
     unfixable_counts = collections.Counter(key_source[key] for key in unfixable)
     syntax: dict[str, Any] = {
         "env_repair": {
-            "pool": POOL_V3,
+            "pool": POOL_V4,
             "pool_revision": pool_revision,
             "image_repo": IMAGE_REPO,
             "code_revision": revision,
@@ -2214,7 +2217,7 @@ def apply(fs: Any, workdir: Path, revision: str, digests_path: str) -> dict[str,
             "disk_cap_bytes": DISK_CAP_BYTES,
         }
     }
-    syntax["shards"] = rewrite_shards(fs, POOL_V3, pool_revision, workdir)
+    syntax["shards"] = rewrite_shards(fs, POOL_V4, pool_revision, workdir)
     syntax["assignments"] = rewrite_assignments(fs, workdir)
     manifest = rewrite_manifest(fs, POOL_V3, pool_revision, syntax, workdir)
     audit = rewrite_audit(fs, pool_revision, syntax, workdir)
@@ -2365,15 +2368,19 @@ def apply_inline(fs: Any, workdir: Path, revision: str) -> dict[str, Any]:
     new_table = new_table.set_column(names.index("ENVIRONMENT_FILES"), "ENVIRONMENT_FILES", pa.array(files, type=pa.string()))
     if new_table.column("POOL_TASK_KEY").to_pylist() != columns["POOL_TASK_KEY"]:
         raise ValueError("POOL_TASK_KEY changed while repairing staged paths")
-    local = workdir / "seed_tasks.filtered.v3.parquet"
+    local = workdir / "seed_tasks.filtered.v4.parquet"
     pq.write_table(new_table, local, compression="zstd", row_group_size=10_000)
     pool_revision = _file_sha256(local)
-    put_file(fs, local, POOL_V3)
-    log.info("Wrote %s (%d rows, sha256 %s)", POOL_V3, new_table.num_rows, pool_revision)
+    put_file(fs, local, POOL_V4)
+    log.info("Wrote %s (%d rows, sha256 %s)", POOL_V4, new_table.num_rows, pool_revision)
 
+    if not fs.exists(f"{PREFIX}/env_repair/v3_report.json") and fs.exists(REPORT):
+        local_report = workdir / "v3_report.json"
+        fs.get_file(REPORT, str(local_report))
+        put_file(fs, local_report, f"{PREFIX}/env_repair/v3_report.json")
     for path in (SHARDS, ASSIGNMENTS, MANIFEST, AUDIT, README):
         backup(fs, path, workdir)
-    backup(fs, POOL, workdir)
+    backup(fs, POOL_V3, workdir)
     syntax: dict[str, Any] = {
         "env_repair_inline": {
             "pool": POOL_V3,
@@ -2386,7 +2393,7 @@ def apply_inline(fs: Any, workdir: Path, revision: str) -> dict[str, Any]:
             "per_source_changed": dict(changed),
         }
     }
-    syntax["shards"] = rewrite_shards(fs, POOL_V3, pool_revision, workdir)
+    syntax["shards"] = rewrite_shards(fs, POOL_V4, pool_revision, workdir)
     syntax["assignments"] = rewrite_assignments(fs, workdir)
     manifest = rewrite_manifest(fs, POOL_V3, pool_revision, syntax, workdir)
     audit = rewrite_audit(fs, pool_revision, syntax, workdir)
@@ -2440,8 +2447,8 @@ def verify_inline(fs: Any, workdir: Path) -> dict[str, Any]:
     for column in ("POOL_TASK_KEY", "TASK_ID"):
         if old_pool.column(column).to_pylist() != new_pool.column(column).to_pylist():
             raise ValueError(f"The repaired pool changes {column} or its order")
-    local = workdir / "seed_tasks.filtered.v3.parquet"
-    fs.get_file(POOL_V3, str(local))
+    local = workdir / "seed_tasks.filtered.v4.parquet"
+    fs.get_file(POOL_V4, str(local))
     if _file_sha256(local) != pool_revision:
         raise ValueError("The published pool sha256 does not match the recorded pool_revision")
     old_env = old_pool.column("ENVIRONMENT").to_pylist()
@@ -2517,15 +2524,15 @@ def verify(fs: Any, workdir: Path) -> dict[str, Any]:
     """Prove the repaired pool keeps every pool-filter identity and only held rows changed."""
     report = json.loads(read_text(fs, REPORT))
     pool_revision = report["env_repair"]["pool_revision"]
-    old_pool = read_parquet(fs, f"{PREFIX}/env_repair/backup/seed_tasks.filtered.v2.parquet")
-    new_pool = read_parquet(fs, POOL_V3)
+    old_pool = read_parquet(fs, f"{BACKUP}/seed_tasks.filtered.v3.parquet")
+    new_pool = read_parquet(fs, POOL_V4)
     if old_pool.num_rows != new_pool.num_rows:
         raise ValueError(f"The repaired pool changes the row count: {old_pool.num_rows} -> {new_pool.num_rows}")
     for column in ("POOL_TASK_KEY", "TASK_ID"):
         if old_pool.column(column).to_pylist() != new_pool.column(column).to_pylist():
             raise ValueError(f"The repaired pool changes a {column} value or its order")
-    local = workdir / "seed_tasks.filtered.v3.parquet"
-    fs.get_file(POOL_V3, str(local))
+    local = workdir / "seed_tasks.filtered.v4.parquet"
+    fs.get_file(POOL_V4, str(local))
     if _file_sha256(local) != pool_revision:
         raise ValueError("The published pool sha256 does not match the recorded pool_revision")
     unfixable = set(report["env_repair"].get("unfixable_keys", []))
@@ -2560,26 +2567,28 @@ def verify(fs: Any, workdir: Path) -> dict[str, Any]:
     inlined = report["env_repair"]["per_source"]
     if dict(fixed) != inlined:
         raise ValueError(f"The repaired pool changes {dict(fixed)} rows but the report counts {inlined}")
-    fixed_keys = {
-        keys[index]
-        for index, _ in enumerate(keys)
-        if (old_environments[index], old_files[index]) != (new_environments[index], new_files[index])
+    leftover = {
+        key
+        for index, key in enumerate(keys)
+        if key in held
+        and key not in unfixable
+        and inline_map(new_files[index]) is None
+        and new_files[index] != ""
     }
-    leftover = held - fixed_keys - unfixable
     if leftover:
-        raise ValueError(f"{len(leftover)} held rows are neither repaired nor recorded unfixable")
+        raise ValueError(f"{len(leftover)} held rows still carry an external reference after v4")
     removed = unfixable - held
     if removed:
         raise ValueError(f"{len(removed)} rows are marked unfixable but are not held rows")
 
     shards = read_parquet(fs, SHARDS)
-    old_shards = read_parquet(fs, f"{PREFIX}/env_repair/backup/shards.parquet")
+    old_shards = read_parquet(fs, f"{BACKUP}/shards.parquet")
     columns = {name: shards.column(name).to_pylist() for name in shards.column_names}
     before = {name: old_shards.column(name).to_pylist() for name in old_shards.column_names}
     for name in ("shard_id", "n_tasks", "task_keys_sha256", "source", "teacher", "agentic", "harness"):
         if columns[name] != before[name]:
             raise ValueError(f"The shard table changes {name}")
-    if set(columns["pool"]) != {POOL_V3} or set(columns["pool_revision"]) != {pool_revision}:
+    if set(columns["pool"]) != {POOL_V4} or set(columns["pool_revision"]) != {pool_revision}:
         raise ValueError("A shard row does not point at the repaired pool")
     assignments = read_parquet(fs, ASSIGNMENTS)
     old_assignments = read_parquet(fs, f"{PREFIX}/env_repair/backup/assignments.parquet")
