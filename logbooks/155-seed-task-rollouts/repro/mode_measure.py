@@ -156,7 +156,7 @@ SHARD_ID_PATTERN = re.compile(
 )
 
 
-def fleet_survey(fs: Any, prefix: str, limit: int = 400000) -> dict[str, Any]:
+def fleet_survey(fs: Any, prefix: str, limit: int = 3000000) -> dict[str, Any]:
     """Objects under one runner prefix, grouped by top directory, and the shard ids that already have one."""
     by_top: dict[str, dict[str, int]] = collections.defaultdict(lambda: {"objects": 0, "bytes": 0})
     shards: dict[str, list[str]] = collections.defaultdict(list)
