@@ -1,5 +1,5 @@
 ---
-title: "Can Prime-RL reduce rollout waits for Big Mochi with Levanter?"
+title: "How should Big Mochi 2 allocate GPUs and schedule rollouts?"
 source_repository: "marin-community/marin"
 task_issue: "https://github.com/marin-community/marin-logbooks/issues/174"
 related_issues:
@@ -19,19 +19,22 @@ archive_template_revision: "71d46a7fbf0bc4a234bff5c562b60b097151cdf3"
 status: active
 ---
 
-# Can Prime-RL reduce rollout waits for Big Mochi with Levanter?
+# How should Big Mochi 2 allocate GPUs and schedule rollouts?
 
-[Learner and serving layouts](geometry.md) · [Implementation experiments](geometry-experiments.md) · [Why the learner waits](baseline.md) · [Prime-RL adoption review](adoption.md) · [Six proposed experiments](experiments.md) · [Reproduce the checks](probes/README.md)
+[Learner and serving layouts](geometry.md) · [Implementation experiments](geometry-experiments.md) · [Why the learner waits](baseline.md) · [Prime-RL adoption review](adoption.md) · [Scheduling and adoption experiments](experiments.md) · [Reproduce the checks](probes/README.md)
 
 ## Question and decision criteria
 
-At [update 67](https://github.com/marin-community/marin/issues/12798#issuecomment-7779141548) Big Mochi spent 19.4 of 25.1 minutes waiting for a batch. One family of coding tasks supplied the last group. Eight other families had been ready for at least 37 minutes. Would changing how many tasks run at once help, or should we start slow tasks earlier?
+**Keep MarinSkyRL and Levanter for Big Mochi 2.** Test which GPU allocation and rollout schedule reach a fixed held-out score in fewer GPU-hours. The learner updates the model. Inference engines generate the responses it learns from. Giving more GPUs to the learner can leave it waiting longer for the next batch.
 
-Each update requires 128 groups in fixed proportions across nine task families. A group is eight responses to the same prompt. Marin starts work several updates ahead, so some groups can be ready before an update even begins.
+[Big Mochi update 67](https://github.com/marin-community/marin/issues/12798#issuecomment-7779141548) spent 19.4 of 25.1 minutes waiting for a batch. The last required group came from SWE-rebench. The other eight task families had been ready for at least 37 minutes. Each update needs 128 groups in fixed proportions. One group contains eight responses to a prompt.
 
-Keep MarinSkyRL for Big Mochi 2 while we measure those alternatives. Test [Prime-RL](https://github.com/PrimeIntellect-ai/prime-rl/tree/c55ee5ba49d6b2e069126a6e0f19b825c9730f5c) one component at a time. Keep Levanter, the task mix, grading, replay and weight publication fixed. The target is a 500B–2T mixture of experts (MoE) model.
+Start two comparisons in parallel.
 
-Compare the current stack, the best small Marin change and a pinned Prime integration. For a change in orchestration, propose requiring at least 20% fewer GPU-hours than the improved Marin control at matched held-out quality. Require equivalent recovery and a way to upgrade without maintaining a permanent fork. No speedup has been measured.
+* [GPU layouts](geometry-experiments.md). Make the learner mesh, inference engine size and weight transfer plan explicit. Test how the learner orders packed sequences before moving GPUs between roles. For a 500B–2T mixture of experts, check which layouts fit and recover before comparing speed.
+* [Rollout scheduling](experiments.md#1-can-we-prevent-the-last-missing-group-from-holding-up-a-batch). Measure what delays the last required group. Test starting slow tasks earlier and limiting concurrency with [Prime-RL](https://github.com/PrimeIntellect-ai/prime-rl/blob/c55ee5ba49d6b2e069126a6e0f19b825c9730f5c/src/prime_rl/orchestrator/concurrency.py#L403-L461), separately and together. Keep [completion refill](https://github.com/marin-community/marin/blob/3e96f12aa9ef043191a67baa3f514c9143df6941/vendor/skyrl/skyrl-train/skyrl_train/rollouts/buffer.py#L713-L766) and the family quotas fixed.
+
+[The proposed adoption rule](experiments.md#4-would-a-broader-orchestration-change-repay-its-cost) requires a change of orchestration to save at least 20% of GPU-hours to the same held-out score compared with the best Marin-only change. Require equivalent recovery and an upgrade path without a permanent fork. The matched training comparisons are pending.
 
 ## Baseline
 
@@ -95,6 +98,6 @@ A cross-check against [the five-family study](https://github.com/marin-community
 
 ## Final decision
 
-**Pending a matched live comparison.** The recommendation for Big Mochi 2 is to keep MarinSkyRL and Levanter. A whole-stack migration would combine changes to the software, objective, task mix and recovery in a single comparison. Measure the scheduling hypothesis in parallel with the layout work. Resolve the learner, serving and weight transfer plans before deciding whether to replace any part of MarinSkyRL. There is no Marin contribution PR, upstream request or new training run.
+**Pending a matched live comparison.** A whole-stack migration would combine changes to the software, objective, task mix and recovery in a single comparison. Measure the scheduling hypothesis in parallel with the layout work. Resolve the learner, serving and weight transfer plans before deciding whether to replace any part of MarinSkyRL. There is no Marin contribution PR, upstream request or new training run.
 
 Next, pin the production launch, verify the resolved plan for both supported sizes and identify the last missing family through complete evaluation cycles. If sandbox availability or grading accounts for the wait, test that constraint before changing inference concurrency.
