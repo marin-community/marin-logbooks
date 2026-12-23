@@ -1672,27 +1672,30 @@ def stage_job(
         shutil.rmtree(work, ignore_errors=True)
 
 
-def unpacked_image_bytes(reference: str, authfile: Path, directory: Path) -> int:
+def unpacked_image_bytes(
+    reference: str, authfile: Path, directory: Path, layout: Path | None = None
+) -> int:
     """The disk one base image occupies after unpack: measured by unpacking, or summed from its layers."""
     if directory.exists():
         shutil.rmtree(directory)
     directory.mkdir(parents=True)
-    layout = directory / "oci"
-    run_command(
-        [
-            "skopeo",
-            "--insecure-policy",
-            "copy",
-            "--override-os",
-            "linux",
-            "--override-arch",
-            "amd64",
-            "--src-authfile",
-            str(authfile),
-            f"docker://{reference}",
-            f"oci:{layout}:base",
-        ]
-    )
+    if layout is None:
+        layout = directory / "oci"
+        run_command(
+            [
+                "skopeo",
+                "--insecure-policy",
+                "copy",
+                "--override-os",
+                "linux",
+                "--override-arch",
+                "amd64",
+                "--src-authfile",
+                str(authfile),
+                f"docker://{reference}",
+                f"oci:{layout}:base",
+            ]
+        )
     bundle = directory / "bundle"
     unpacked = run_command(["umoci", "unpack", "--image", f"{layout}:base", str(bundle)], check=False)
     if unpacked.returncode == 0:
@@ -1756,7 +1759,10 @@ def execute_jobs(
             image.push_base(authfile, f"base-{slug(reference)}-{index}")
         bases[reference] = image
         results["base_unpacked_bytes"][reference] = unpacked_image_bytes(
-            reference, authfile, BUILD_ROOT / "measure" / f"{index}-{slug(reference)}"
+            reference,
+            authfile,
+            BUILD_ROOT / "measure" / f"{index}-{slug(reference)}",
+            layout=image.directory,
         )
         log.info("base %s occupies %d bytes unpacked", reference, results["base_unpacked_bytes"][reference])
     log.info("Building %d images on %d distinct bases", len(jobs), len(bases))
