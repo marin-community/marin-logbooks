@@ -1245,3 +1245,18 @@ Compare with zero exposure effect, carrying the whole treatment effect vs 4× fr
 ### 2026-12-23 13:17 UTC - A packing control at fixed tokens
 
 G from 16K is the difference between correct-history benefit and unrelated-history cost. Try reducing the latter by retaining earlier documents in a packed row during training. At d768, train 4× and 16× growing with `--history row`, preserving the token order, EOS markers, losses, attention scaling and optimizer. The input changes the cross-document mask. This can also change which kernels execute and whether position-dependent operations see a boundary. Compare to original d768 growing for both weights. Validate the actual Grug data stream in a fixture with internal EOS. Use the same 128-update horizon and 8/32/64 saves as the intact-window experiment. Freeze forecasts from those first three saves before testing. For the practical early ramp require a lower full loss (at least .0005), positive lower bound for G improvement, improved G from 16K, and costs of at most .0005 at each shorter cap. If competitive, compare prefix swaps and real MRCR.
+
+### 2026-12-23 13:20 UTC - Freeze two longer d2048 bets
+
+For d2048 4× growing at 128 use .031700 G from updates 8/32/64 (.018987 books and .044412 code). The separate conditional estimate from the other two arms is .030846.
+
+**Late budget transfer.** For each of 4× standard and 16× growing, anchor at the measured 512 d2048 point. For each further doubling add one third of the corresponding d1024 gain change from 128 to 1024. This compares amounts of training at the same token budget per update (4,194,304). Before scoring either extended arm, freeze these G predictions. The standard output is `cg169-d2048-65k-x4-2048-p2048-gb200-from512-76afebe7` and growing `cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148`, both resuming at 223348 with the same optimizer and shuffle, saves at 223860 and 224884. Evaluate the original attention schedules for forecasting and keep the earlier inference ramp separate.
+
+| Updates | Arm | Hold | Inverse root | Log | Transfer per doubling |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1024 | 4× standard | .03370 | .03366 | .03500 | .034406 |
+| 1024 | 16× growing | .03405 | .03355 | .03529 | .035162 |
+| 2048 | 4× standard | .03370 | .03383 | .03593 | .035113 |
+| 2048 | 16× growing | .03405 | .03375 | .03641 | .036270 |
+
+Here the two fitted curves use 8/32/64/128/256/512. They can predict a decline under a monotone fit if the most recent observation exceeds the fit. Include their arithmetic mean as a baseline. For 1024 also use the exact 512→1024 donor increment. The new rule's estimated changes vs standard are +.000756 and +.001156. This is a post-hoc candidate selected on earlier horizons. A slope from a donor with less than one doubling performed poorly, so test the rule only with enough donor history.
