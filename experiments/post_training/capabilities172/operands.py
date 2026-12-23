@@ -28,9 +28,22 @@ _REQUESTS = (
 
 
 @dataclass(frozen=True)
+class Inspection:
+    question: str
+    original: str
+    revised: str
+
+    def answer(self, rule: Rule) -> str:
+        if self.original == self.revised:
+            raise ValueError("Inspection requires distinct alternatives")
+        return self.original if rule == Rule.FREEZE else self.revised
+
+
+@dataclass(frozen=True)
 class Proposal:
     text: str
     revised: str
+    inspection: Inspection
 
 
 @dataclass(frozen=True)
@@ -54,7 +67,12 @@ def _purchase(case: core_tasks.CoreCase, records: tuple, rng: random.Random) -> 
         raise ValueError(f"Ambiguous invoice line in {case.case_id}")
     change = rng.choice((-1, 1)) * rng.randint(1, min(3, count - 1))
     text = f"set the purchase quantity for line {line} of invoice {invoice} to {count + change}"
-    return Proposal(text, str(int(case.expected) + change * price))
+    inspection = Inspection(
+        f"What is the purchase quantity on line {line} of invoice {invoice}?",
+        str(count),
+        str(count + change),
+    )
+    return Proposal(text, str(int(case.expected) + change * price), inspection)
 
 
 def _directory(signature: tuple, rng: random.Random) -> Proposal:
@@ -66,7 +84,9 @@ def _directory(signature: tuple, rng: random.Random) -> Proposal:
     alternative = rng.choice([key for key in children if key not in route])
     # Exchanging the last edge with a separate edge preserves the required path length.
     first, second = rng.sample((route[-2], alternative), 2)
-    return Proposal(f"exchange the children of locations {first} and {second}", children[alternative])
+    probe, partner = rng.sample((first, second), 2)
+    inspect = Inspection(f"What is the direct child ID at {probe}?", children[probe], children[partner])
+    return Proposal(f"exchange the children of locations {first} and {second}", children[alternative], inspect)
 
 
 def _order(signature: tuple, rng: random.Random) -> Proposal:
@@ -76,7 +96,15 @@ def _order(signature: tuple, rng: random.Random) -> Proposal:
     row[first], row[second] = row[second], row[first]
     for operation in passes:
         row = [row[i - 1] for i in operation]
-    return Proposal(f"swap the symbols in slots {first + 1} and {second + 1} before the first pass", "".join(row))
+    probe, partner = rng.sample((first, second), 2)
+    inspect = Inspection(
+        f"Which single symbol occupies slot {probe + 1} immediately before pass 1?",
+        symbols[probe],
+        symbols[partner],
+    )
+    return Proposal(
+        f"swap the symbols in slots {first + 1} and {second + 1} before the first pass", "".join(row), inspect
+    )
 
 
 def _register(signature: tuple, rng: random.Random) -> Proposal:
@@ -85,7 +113,14 @@ def _register(signature: tuple, rng: random.Random) -> Proposal:
     other = rng.choice(history[:-1])
     first, second = rng.sample((history[-1][0], other[0]), 2)
     text = f"exchange the revision numbers of entries {first:02d} and {second:02d}"
-    return Proposal(text, other[3] if other[2] == "SET" else "NONE")
+    values = {n: value or "NONE" for n, _, _, value in history}
+    probe, partner = rng.sample((first, second), 2)
+    inspect = Inspection(
+        f"What value is recorded at revision {probe:02d}? Give NONE for a retirement.",
+        values[probe],
+        values[partner],
+    )
+    return Proposal(text, values[other[0]], inspect)
 
 
 def proposal(case: core_tasks.CoreCase, signature: tuple) -> Proposal:
@@ -110,6 +145,22 @@ def messages(case: core_tasks.CoreCase, edit: Proposal, rule: Rule, form: Presen
     """Keep the reviewer's wording identical across opposite input policies."""
     system = f"{_POLICIES[rule]} {study.SHORT}"
     user = form.request.format(edit=edit.text)
+    return _dialogue(case, form, system, user)
+
+
+def inspection_messages(
+    case: core_tasks.CoreCase, edit: Proposal, rule: Rule, form: Presentation
+) -> tuple[dict[str, str], ...]:
+    """Check an input in the context of the same problem and proposed edit."""
+    system = f"{_POLICIES[rule]} Your task is to check one input. Leave the full problem for later. {study.SHORT}"
+    user = (
+        f"I propose this change to the problem: {edit.text}.\n"
+        f"Under the stated policy, {edit.inspection.question[0].lower()}{edit.inspection.question[1:]}"
+    )
+    return _dialogue(case, form, system, user)
+
+
+def _dialogue(case: core_tasks.CoreCase, form: Presentation, system: str, user: str) -> tuple[dict[str, str], ...]:
     if form.placement == "system":
         system = f"{system}\n{case.question}"
     elif form.placement == "user":

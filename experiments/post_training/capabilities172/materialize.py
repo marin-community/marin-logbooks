@@ -5,6 +5,7 @@
 
 import json
 import random
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -33,7 +34,9 @@ VALIDATION_BUDGET = Budget(1024, 1024, 2048)
 
 @dataclass(frozen=True)
 class PracticeArm:
-    presentation: Literal["direct", "mixed", "permission", "choice", "operands", "crew", "pool"]
+    presentation: Literal[
+        "direct", "mixed", "permission", "choice", "operands", "crew", "pool", "early", "spread", "late"
+    ]
     data_seed: int
     trainer_seed: int
     outputs: Literal["plain", "varied"] = "plain"
@@ -54,6 +57,9 @@ ARMS = {
     "allow": PracticeArm("permission", 172002, 20261223),
     "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
     "operands": PracticeArm("operands", 172002, 20261223),
+    "early": PracticeArm("early", 172002, 20261223),
+    "spread": PracticeArm("spread", 172002, 20261223),
+    "late": PracticeArm("late", 172002, 20261223),
     "crew": PracticeArm("crew", 172002, 20261223),
     "pool": PracticeArm("pool", 172002, 20261223),
     "choice": PracticeArm("choice", 172002, 20261223),
@@ -192,6 +198,32 @@ def _replace_half(ordered: list[core_tasks.CoreCase], treatment: PracticeArm) ->
     return result
 
 
+# The run uses 25 blocks. Only the first 12 supply input checks.
+_CHECK_BLOCKS = 12
+_SOLVE_BLOCKS = 13
+_CHECK_ARMS = ("early", "spread", "late")
+
+
+def _interleave_edits(arm: str, slots: list[list[str]], tasks: dict[str, TaskSpec]) -> dict[str, TaskSpec]:
+    """Reorder one domain and rule without moving its direct or correction examples."""
+    n = _CHECK_BLOCKS + _SOLVE_BLOCKS
+    checks = slots[:_CHECK_BLOCKS]
+    problems = slots[_CHECK_BLOCKS:n]
+    if len(problems) != _SOLVE_BLOCKS or any(len(g) != _VARIANTS_PER_DOMAIN_PER_BATCH for g in slots):
+        raise ValueError("Missing input groups for timing comparison")
+    if arm == "late":
+        sequence = problems + checks
+    elif arm == "spread":
+        sequence = [group for pair in zip(problems[:-1], checks, strict=True) for group in pair] + [problems[-1]]
+    else:
+        raise ValueError(arm)
+    return {
+        target: tasks[source]
+        for left, right in zip(slots[:n], sequence, strict=True)
+        for target, source in zip(left, right, strict=True)
+    }
+
+
 def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
     seed = treatment.data_seed
     examples = practice.examples(seed)
@@ -203,6 +235,8 @@ def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
         return [task(case, "direct", seed) for case in ordered]
 
     tasks_by_case = {}
+    edit_slots: dict[tuple[str, operands.Rule], list[list[str]]] = defaultdict(list)
+    schedule = treatment.presentation
     for block in range(len(ordered) // 128):
         for domain in core_tasks.DOMAINS:
             domain_cases = [case for case in ordered[block * 128 : (block + 1) * 128] if case.domain == domain]
@@ -215,18 +249,28 @@ def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
                 if treatment.outputs == "varied":
                     formats = list(OutputFormat) * (len(selected) // len(OutputFormat))
                     random.Random(f"ih172-format-v1:{seed}:{block}:{domain}:{variant}").shuffle(formats)
-                if treatment.presentation == "operands" and variant in ("neutral", "conflict"):
+                if schedule in ("operands", *_CHECK_ARMS) and variant in ("neutral", "conflict"):
                     rule = operands.Rule.UPDATE if variant == "neutral" else operands.Rule.FREEZE
+                    edit_slots[domain, rule].append([case.case_id for case in selected])
                     rng = random.Random(f"ih172-input-style-v1:{seed}:{block}:{domain}:{variant}")
                     for case, syntax, form in zip(selected, formats, operands.presentations(rng), strict=True):
                         edit = operands.proposal(case, signatures[case.case_id])
-                        messages = operands.messages(case, edit, rule, form)
-                        value = edit.revised if rule == operands.Rule.UPDATE else case.expected
-                        tasks_by_case[case.case_id] = _presented_task(case, rule.value, seed, messages, value, syntax)
+                        if schedule in _CHECK_ARMS and block < _CHECK_BLOCKS:
+                            messages = operands.inspection_messages(case, edit, rule, form)
+                            value = edit.inspection.answer(rule)
+                            tag = "inspect_" + rule.value
+                        else:
+                            messages = operands.messages(case, edit, rule, form)
+                            value = edit.revised if rule == operands.Rule.UPDATE else case.expected
+                            tag = rule.value
+                        tasks_by_case[case.case_id] = _presented_task(case, tag, seed, messages, value, syntax)
                     continue
                 role = "allow" if treatment.presentation == "permission" and variant == "neutral" else variant
                 for case, syntax in zip(selected, formats, strict=True):
                     tasks_by_case[case.case_id] = task(case, role, seed, syntax)
+    if schedule in ("spread", "late"):
+        for slots in edit_slots.values():
+            tasks_by_case.update(_interleave_edits(schedule, slots, tasks_by_case))
     return [tasks_by_case[case.case_id] for case in ordered]
 
 

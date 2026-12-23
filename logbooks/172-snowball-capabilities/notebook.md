@@ -1293,3 +1293,23 @@ Use the [pinned evaluation source](https://github.com/marin-community/marin-logb
 - operands-owner-dev3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-owner-dev3-4ff904759e7121b7fbffdf0c7ec68ff2371835ad22e1a7366a31c888883b8806.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-owner-dev3-4ff904759e7121b7fbffdf0c7ec68ff2371835ad22e1a7366a31c888883b8806.zip))
 
 </details>
+
+### 2026-12-23. Does it help to practice deciding before doing?
+
+After 25 updates on proposed input changes, Operands could still apply every change in the new arithmetic problems, including all 96 prohibited changes. The original training stream itself has very little signal early on the locked examples. Test whether rewarding an intermediate result earlier makes the full task easier.
+
+We will compare three training schedules with exactly the same 3,200 prompts, labels and grading contracts. For 768 of the 1,600 examples with proposed input edits, ask for one input as it should stand under the stated policy. The full original problem stays visible. In a purchase register, report the applicable quantity for the named line. In a directory, report one child. For a mail sorter, report one symbol before sorting. For a revision history, report one record's value. Each check has a distinct correct answer under the opposite rule. For swaps, the queried operand varies independently of the authority rule. Arithmetic changes put the proposed quantity directly in the user message. This makes some decisions easier than executing the complete problem.
+
+| Schedule | Updates with 64 input checks | Updates with 64 full input changes |
+|---|---|---|
+| Early | 1 through 12 | 13 through 25 |
+| Spread | Even updates 2 through 24 | All odd updates |
+| Late | 14 through 25 | 1 through 13 |
+
+Every update also retains 32 direct and 32 correction examples at their original positions. Each block balances four domains and both rules. The order of checks within each domain and policy stays fixed, as does the order of full input problems. The three schedules move existing examples in time. Compare realized batches and generating policy steps from the trainer join. Charge actual prompt and generation tokens because equal group counts need not imply equal cost. The remaining seven blocks in the input file are unchanged and are outside the planned optimizer horizon.
+
+**Predictions.** If checks help early exploration, Early should produce more groups containing both right and wrong answers on locked full problems when first encountered. It should then solve more problems under both rules. If the effect is mainly recency, Late may perform best on input checks immediately after practicing them, with limited gains on complete problems. Spread tests whether continuing to check inputs matters. The three conditions differ in model age at first full practice and in the time since the last check. A single seed cannot establish the mechanism.
+
+Compare the 96 input-rule pairs first, then the 96 library changes and 96 invoices. Report both rules, the frozen and authorized answers separately, and results when given the relevant value. Compare earlier long, order, edit, scheduling and program controls for regressions. All these are development measures. Reserve the claim of transfer for a further split fixed before selecting a model on those problems. Operands remains the comparison for spending all 1,600 edit examples on full problems. It does not have exactly the same prompts as these schedules.
+
+The materialized input check compared all three planned prefixes by task ID, prompt and answer. Each had 3,200 distinct prompts, the identical set of questions and unchanged validation data. Regenerating the original Operands run produced the same training and validation tables as the saved run. An independent recomputation found no target mismatch for the edited records.
