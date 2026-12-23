@@ -4,11 +4,12 @@
 """Score document residuals conditioned on the current causal predictor state.
 
 Use the native measure flags. Each row holds exactly one document. Its bank
-contains (h[j], x[j+1]) with j < first_predictor - 16384, frozen throughout
+contains (h[j], x[j+1]) with j < first_predictor - history_guard, frozen throughout
 the continuation. The conditional counts have total mass equal to the effective
 sample size of the cosine kernel. Only loss changes leave the device.
 """
 
+import argparse
 import json
 import math
 from itertools import batched
@@ -21,7 +22,7 @@ from jax.sharding import get_abstract_mesh, reshard
 from rigging.filesystem.buckets import filesystem_for
 
 from .analysis import NATURAL
-from .conditional_report import ARMS, TEMPERATURE
+from .conditional_report import ARMS, TEMPERATURE, add_controls
 from .continuous_cache import _scores_and_states
 from .measure import _record, grouped_trials, load_scorer, pack, parse_args, read_examples
 from .native import BATCH_AXES, TOKENIZER_REVISION, NativeScorer
@@ -29,25 +30,25 @@ from .residual_bias import BLOCK, _probabilities
 from .residual_report import CAPS, GUARD, SMOOTHING
 
 
-def _weights(hidden, positions, valid):
+def _weights(hidden, positions, valid, temperature):
     states = hidden.astype(jnp.float32)
     norm = jnp.sum(jnp.square(states), axis=-1, keepdims=True)
     unit = states * jax.lax.rsqrt(jnp.where(norm > 0, norm, 1.0))
     queries = unit[jnp.arange(len(hidden))[:, None], positions]
     cosine = jnp.einsum("bqd,bsd->bqs", queries, unit, precision=jax.lax.Precision.HIGHEST)
-    # For u=exp(16*cosine) the exponent is bounded. A single reduction pair
+    # For u=exp(temperature*cosine) the exponent is bounded. A single reduction pair
     # gives softmax times 1/sum(softmax**2), including zero mass for empty banks.
-    u = jnp.where(valid[:, None, :], jnp.exp(TEMPERATURE * cosine), 0.0)
+    u = jnp.where(valid[:, None, :], jnp.exp(temperature * cosine), 0.0)
     square_sum = jnp.sum(jnp.square(u), axis=-1, keepdims=True)
     return u * (jnp.sum(u, axis=-1, keepdims=True) / jnp.where(square_sum > 0, square_sum, 1.0))
 
 
-def _biases(hidden, tokens, positions, head, count):
+def _biases(hidden, tokens, positions, head, count, temperature):
     width = tokens.shape[1]
     vocab = head.shape[1]
     block = min(BLOCK, width)
     valid = jnp.arange(width)[None, :] < count[:, None]
-    weights = _weights(hidden, positions, valid)
+    weights = _weights(hidden, positions, valid, temperature)
 
     def observed(ids, w):
         return jnp.zeros((w.shape[0], vocab), dtype=jnp.float32).at[:, ids[1:]].add(w[:, :-1])
@@ -78,9 +79,9 @@ def _biases(hidden, tokens, positions, head, count):
     return global_bias, conditional_bias
 
 
-def _changes_shard(hidden, tokens, positions, labels, head, guard):
+def _changes_shard(hidden, tokens, positions, labels, head, guard, temperature=TEMPERATURE):
     count = jnp.maximum(positions[:, 0] - guard, 0)
-    global_bias, conditional_bias = _biases(hidden, tokens, positions, head, count)
+    global_bias, conditional_bias = _biases(hidden, tokens, positions, head, count, temperature)
     queries = hidden[jnp.arange(len(hidden))[:, None], positions]
     p = _probabilities(queries, head)
 
@@ -98,18 +99,24 @@ def _changes_shard(hidden, tokens, positions, labels, head, guard):
 
 
 @jax.jit
-def _changes(hidden, tokens, positions, labels, head, guard):
+def _changes(hidden, tokens, positions, labels, head, guard, temperature):
     result = jax.shard_map(
         _changes_shard,
         mesh=get_abstract_mesh(),
-        in_specs=(P(BATCH_AXES),) * 4 + (P(), P()),
+        in_specs=(P(BATCH_AXES),) * 4 + (P(), P(), P()),
         out_specs=P(BATCH_AXES),
-    )(hidden, tokens, positions, labels, reshard(head, P()), guard)
+    )(hidden, tokens, positions, labels, reshard(head, P()), guard, temperature)
     return reshard(result, P())
 
 
 def predict(
-    scorer: NativeScorer, tokens: np.ndarray, positions: np.ndarray, targets: np.ndarray, *, guard: int = GUARD
+    scorer: NativeScorer,
+    tokens: np.ndarray,
+    positions: np.ndarray,
+    targets: np.ndarray,
+    *,
+    guard: int = GUARD,
+    temperature: float = TEMPERATURE,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return native log probabilities and per-target increases in loss in bits, in ARMS order."""
     if guard < 0:
@@ -124,14 +131,16 @@ def predict(
     with jax.set_mesh(scorer.mesh):
         ids, indices, labels = scorer._inputs(tokens, positions, targets)
         logps, hidden = _scores_and_states(scorer.scoring_model, ids, indices, labels)
-        delta = _changes(hidden, ids, indices[:, :n], labels[:, :n], scorer.model.output_proj, guard)
+        delta = _changes(hidden, ids, indices[:, :n], labels[:, :n], scorer.model.output_proj, guard, temperature)
         changes[:, :n] = np.asarray(delta, dtype=np.float64) / math.log(2)
     if not np.isfinite(changes).all():
         raise ValueError("Nonfinite conditional changes")
     return np.asarray(logps), changes
 
 
-def score(scorer: NativeScorer, groups, batch_tokens: int, *, token_losses: bool = False) -> list[dict]:
+def score(
+    scorer: NativeScorer, groups, batch_tokens: int, *, guard: int, temperature: float, token_losses: bool = False
+) -> list[dict]:
     """Score all six interventions from one model pass per batch."""
     results = []
     for (width, _), trials in sorted(groups.items()):
@@ -139,18 +148,18 @@ def score(scorer: NativeScorer, groups, batch_tokens: int, *, token_losses: bool
         print("scoring", len(trials), width, batch_size, flush=True)
         for chunk in batched(trials, batch_size):
             inputs = pack(chunk, batch_size)
-            logps, changes = predict(scorer, *inputs)
+            logps, changes = predict(scorer, *inputs, guard=guard, temperature=temperature)
             if logps.shape != inputs[2].shape or not np.isfinite(logps).all() or logps.max() > 1e-4:
                 raise ValueError("Invalid native predictions")
             for i, trial in enumerate(chunk):
                 row = _record(trial, logps[i], None, token_losses)
                 delta = changes[i, : len(trial.target_ids)]
                 row["conditional"] = dict(
-                    guard=GUARD,
+                    guard=guard,
                     smoothing=SMOOTHING,
-                    temperature=TEMPERATURE,
+                    temperature=temperature,
                     arms=ARMS,
-                    bank=max(0, len(trial.prompt_ids) - 1 - GUARD),
+                    bank=max(0, len(trial.prompt_ids) - 1 - guard),
                     delta_bits=dict(zip(ARMS, delta.sum(axis=0).tolist(), strict=True)),
                 )
                 if token_losses:
@@ -160,7 +169,9 @@ def score(scorer: NativeScorer, groups, batch_tokens: int, *, token_losses: bool
 
 
 def main():
-    args = parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_controls(parser)
+    args = parse_args(parser=parser)
     if args.stage == "qwen" or args.continuous_cache or args.context_scales:
         raise ValueError("Use a native checkpoint without additional logit interventions")
     sources = args.sources or ["book", "code"]
@@ -173,7 +184,14 @@ def main():
     digest, examples = read_examples(args.corpus, args.per_source, sources)
     scorer, config, _ = load_scorer(args)
     groups = grouped_trials(scorer.tokenizer, examples, conditions)
-    rows = score(scorer, groups, args.batch_tokens, token_losses=args.token_losses)
+    rows = score(
+        scorer,
+        groups,
+        args.batch_tokens,
+        guard=args.history_guard,
+        temperature=args.similarity_scale,
+        token_losses=args.token_losses,
+    )
     with fs.open(key, "wt") as output:
         for row in rows:
             row.update(

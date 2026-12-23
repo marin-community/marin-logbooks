@@ -58,3 +58,20 @@ def test_report_rejects_changed_losses_under_the_guard(scores):
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
     with pytest.raises(ValueError, match="Invalid conditional loss"):
         compare(path, corpus)
+
+
+def test_all_prompt_correction_charges_short_window_gains(scores):
+    path, corpus = scores
+    rows = list(map(json.loads, path.read_text().splitlines()))
+    for row in rows:
+        correction = row["conditional"]
+        correction.update(guard=0, bank=row["prompt_tokens"] - 1, temperature=32)
+        if row["condition"] == "4k":
+            correction["delta_bits"]["primary"] = -row["n_bytes"] * 0.2
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    with pytest.raises(ValueError, match="settings"):
+        compare(path, corpus)
+    results = compare(path, corpus, guard=0, temperature=32)
+    mean = next(r for r in results if r.source == "book_code" and r.arm == "primary")
+    assert mean.delta_gain.value == pytest.approx(0.1)
+    assert mean.delta_full.value == pytest.approx(-0.3)

@@ -28,7 +28,7 @@ def _batch(scorer):
     return tokens, positions, targets
 
 
-def _reference(states, head, tokens, positions, targets, guard):
+def _reference(states, head, tokens, positions, targets, guard, temperature):
     logits = states @ head
     stop = positions[0] - guard
     past = softmax(logits[:stop], axis=-1)
@@ -37,7 +37,7 @@ def _reference(states, head, tokens, positions, targets, guard):
     unit = states / np.linalg.norm(states, axis=-1, keepdims=True)
     expected = []
     for position, label in zip(positions, targets, strict=True):
-        mass = softmax(16 * (unit[:stop] @ unit[position]))
+        mass = softmax(temperature * (unit[:stop] @ unit[position]))
         weights = mass / (mass @ mass)
         local = np.log((weights @ actual + 0.5) / (weights @ past + 0.5))
         biases = np.stack(
@@ -57,12 +57,13 @@ def _reference(states, head, tokens, positions, targets, guard):
 
 
 @pytest.mark.timeout(180)
-def test_all_six_corrections_against_direct_fp64_softmax_for_padded_native_predictions(scorer):
+@pytest.mark.parametrize(("guard", "temperature"), [(3, 16.0), (0, 32.0)])
+def test_all_six_corrections_against_direct_fp64_softmax_for_padded_native_predictions(scorer, guard, temperature):
     tokens, positions, targets = _batch(scorer)
-    logps, changes = predict(scorer, tokens, positions, targets, guard=3)
+    logps, changes = predict(scorer, tokens, positions, targets, guard=guard, temperature=temperature)
     np.testing.assert_array_equal(logps, scorer.score(tokens, positions, targets))
-    # The second row begins exactly at the guard. Its bank remains empty even after later queries.
-    np.testing.assert_array_equal(changes[1::4], 0)
+    # Rows starting inside the guard keep an empty bank even for later queries.
+    np.testing.assert_array_equal(changes[positions[:, 0] <= guard], 0)
     np.testing.assert_array_equal(changes[positions == 0], 0)
     indices = np.broadcast_to(np.arange(tokens.shape[1], dtype=np.int32), tokens.shape)
     with jax.set_mesh(scorer.mesh):
@@ -70,10 +71,16 @@ def test_all_six_corrections_against_direct_fp64_softmax_for_padded_native_predi
             scorer.model, jax.device_put(tokens, scorer.sharding), jax.device_put(indices, scorer.sharding)
         )
     head = np.asarray(scorer.model.output_proj, dtype=np.float64)
-    for row in range(0, len(tokens), 2):
+    for row in np.flatnonzero(positions[:, 0] > guard):
         n = np.count_nonzero(positions[row])
         expected = _reference(
-            np.asarray(hidden[row], dtype=np.float64), head, tokens[row], positions[row, :n], targets[row, :n], 3
+            np.asarray(hidden[row], dtype=np.float64),
+            head,
+            tokens[row],
+            positions[row, :n],
+            targets[row, :n],
+            guard,
+            temperature,
         )
         np.testing.assert_allclose(changes[row, :n], expected, atol=2e-6)
 

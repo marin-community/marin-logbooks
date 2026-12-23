@@ -18,6 +18,25 @@ from .analysis import NATURAL, RESAMPLES, SEED, Estimate, _check_corpus, _draws,
 from .residual_report import CAPS, GUARD, SMOOTHING
 
 TEMPERATURE = 16.0
+
+
+def add_controls(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--history-guard",
+        type=int,
+        default=GUARD,
+        choices=(0, 4096, GUARD),
+        help="Exclude these most recent prompt predictions before freezing the history bank.",
+    )
+    parser.add_argument(
+        "--similarity-scale",
+        type=float,
+        default=TEMPERATURE,
+        choices=(8, TEMPERATURE, 32),
+        help="Multiplier for cosine similarity in the conditional count kernel.",
+    )
+
+
 # Each pair is (global log-bias coefficient, conditional log-bias coefficient).
 ARMS = {
     "primary": (0.25, 0.25),
@@ -45,16 +64,16 @@ class Result:
     full_minus_global_025: Estimate
 
 
-def _columns(path: Path, base):
+def _columns(path: Path, base, guard: int, temperature: float):
     columns = {name: {} for name in ARMS}
     with path.open() as rows:
         for raw in map(json.loads, rows):
             key = raw["source"], raw["uid"], raw["condition"]
             row = raw["conditional"]
             settings = (row["temperature"], row["guard"], row["smoothing"])
-            if settings != (TEMPERATURE, GUARD, SMOOTHING) or {k: tuple(v) for k, v in row["arms"].items()} != ARMS:
+            if settings != (temperature, guard, SMOOTHING) or {k: tuple(v) for k, v in row["arms"].items()} != ARMS:
                 raise ValueError(f"Different conditional settings for {key}")
-            bank = max(0, raw["prompt_tokens"] - 1 - GUARD)
+            bank = max(0, raw["prompt_tokens"] - 1 - guard)
             if bank != row["bank"] or row["delta_bits"].keys() != ARMS.keys():
                 raise ValueError(f"Incorrect history size or incomplete conditional arms for {key}")
             for name, value in row["delta_bits"].items():
@@ -64,7 +83,9 @@ def _columns(path: Path, base):
     return columns
 
 
-def compare(scores: Path, corpus: Path, *, per_source: int = 0) -> list[Result]:
+def compare(
+    scores: Path, corpus: Path, *, per_source: int = 0, guard: int = GUARD, temperature: float = TEMPERATURE
+) -> list[Result]:
     """Pool bytes within each source and average book and code BPB equally."""
     base = read_scores(scores)
     sources = sorted({row.source for row in base.values()})
@@ -72,7 +93,7 @@ def compare(scores: Path, corpus: Path, *, per_source: int = 0) -> list[Result]:
     if not set(sources) <= set(NATURAL) or not {"4k", "16k"} <= caps <= set(CAPS):
         raise ValueError("Expected natural sources with 4k, 16k, optional 32k and full")
     _check_corpus(corpus, base, sorted(caps), sources, per_source)
-    columns = _columns(scores, base)
+    columns = _columns(scores, base, guard, temperature)
     samples = {}
     for source in sources:
         docs = sorted(uid for src, uid, cap in base if src == source and cap == "full")
@@ -121,8 +142,11 @@ def main():
     parser.add_argument("--scores", type=Path, required=True)
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--per-source", type=int, default=0)
+    add_controls(parser)
     args = parser.parse_args()
-    for result in compare(args.scores, args.corpus, per_source=args.per_source):
+    for result in compare(
+        args.scores, args.corpus, per_source=args.per_source, guard=args.history_guard, temperature=args.similarity_scale
+    ):
         print(json.dumps(asdict(result), allow_nan=False))
 
 
