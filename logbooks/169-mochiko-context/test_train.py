@@ -24,7 +24,7 @@ from experiments.grug.moe_hero_ep.train import build_train_dataset
 from . import train
 from .long_pool import LongPoolDataConfig
 from .native import inference_attention, stage_model_and_checkpoint
-from .tail import LossMass, audit_mixture
+from .tail import LossMass, audit_mixture, mixture_rows
 
 
 @pytest.fixture
@@ -33,12 +33,16 @@ def sample(tmp_path, monkeypatch):
     tokenizer = tmp_path / "tokenizer"
     tokenizer.mkdir()
     stage_gpt2_tokenizer(Path(__file__).parents[2] / "lib/levanter/tests", tokenizer)
+    tokenizer_instance = load_tokenizer(str(tokenizer))
     metadata = preprocessor_for_format(
-        TextLmDatasetFormat(), load_tokenizer(str(tokenizer)), enforce_bos=True, enforce_eos=True
+        TextLmDatasetFormat(), tokenizer_instance, enforce_bos=True, enforce_eos=True
     ).metadata
+    eos = tokenizer_instance.eos_token_id
+    assert isinstance(eos, int)
     rows = {}
     for cluster, long_docs in [(0, 8), (1, 1)]:
         short = np.full(65_536, 10 if cluster == 0 else 30, dtype=np.int32)
+        short[8192] = eos
         long = np.full(131_072, 20 if cluster == 0 else 30, dtype=np.int32)
         docs = [{"input_ids": short}] * 16 + [{"input_ids": long}] * long_docs
         cache = tmp_path / f"cluster={cluster}/quality=3"
@@ -587,3 +591,42 @@ def test_first_batch_probe_preserves_handoff_and_sampler(tmp_path, sample):
     assert dense.optimizer == dataclasses.replace(diagnostic.optimizer, use_syrk=False)
     assert dense.data == diagnostic.data
     assert dense.model == diagnostic.model
+
+
+def test_row_history_keeps_sequence_order_and_loss_across_actual_boundaries(sample, tmp_path):
+    def rows(history):
+        cfg = materialized_config(
+            train.pilot(
+                "d768",
+                phase="65k",
+                updates=128,
+                mix=train.LongMix(4),
+                version="dev",
+                history=history,
+                attention=train.Attention.GROWING,
+                wandb_mode="offline",
+            ),
+            str(tmp_path),
+        )
+        data = dataclasses.replace(
+            cfg.data,
+            tokenizer=sample,
+            components={"c00q3": cfg.data.components["c00q3"]},
+            train_weights=[(0, {"c00q3": 1.0})],
+            mixture_block_size=8,
+            target_budget=None,
+            experiment_budget=None,
+        )
+        return mixture_rows(dataclasses.replace(cfg, data=data), rows=8)
+
+    crossed = 0
+    for a, b in zip(rows(train.History.DOCUMENT), rows(train.History.ROW), strict=True):
+        np.testing.assert_array_equal(a.tokens, b.tokens)
+        np.testing.assert_array_equal(a.loss_weight, b.loss_weight)
+        ids = a.attn_mask.segment_ids
+        assert ids is not None and b.attn_mask.is_causal
+        if np.any(np.asarray(ids[0]) > 0):
+            crossed += 1
+            other = b.attn_mask.segment_ids
+            assert other is None or np.all(np.asarray(other[0]) == 0)
+    assert crossed > 0

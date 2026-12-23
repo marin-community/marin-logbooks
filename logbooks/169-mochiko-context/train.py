@@ -116,6 +116,11 @@ class Accelerator(StrEnum):
     GB200 = "GB200"
 
 
+class History(StrEnum):
+    DOCUMENT = "document"
+    ROW = "row"
+
+
 class GramProduct(StrEnum):
     SYRK = "syrk"
     DENSE = "dense"
@@ -286,6 +291,7 @@ def pilot(
     tail_factor: float = 1.0,
     long_pool_min: int | None = None,
     intact: IntactRows | None = None,
+    history: History = History.DOCUMENT,
     lr_multiplier: float = 1.0,
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
@@ -397,6 +403,18 @@ def pilot(
             raise ValueError("The extended long pool would require a different supply guard")
         suffix += f"-pool{long_pool_min}"
         variant = (*variant, "long_pool", long_pool_min, blocks, _MIXTURE_BLOCK_SIZE)
+    if history == History.ROW:
+        if (
+            phase != "65k"
+            or intact
+            or long_pool_min is not None
+            or replay_fraction
+            or distant_factor != 1
+            or tail_factor != 1
+        ):
+            raise ValueError("Whole-row history requires regular 65K sampling and loss")
+        suffix += "-row"
+        variant = (*variant, "history", history)
     if intact is not None:
         if phase != "65k" or long_pool_min is not None or replay_fraction or distant_factor != 1 or tail_factor != 1:
             raise ValueError("Intact windows require the regular 65K sampling pool and loss")
@@ -499,7 +517,9 @@ def pilot(
             trainer, tracker=tracker, checkpointer=checkpointer, load_checkpoint_path=resume_paths
         )
         data = sampled_data(ctx, schedule=schedule, phase=target_phase, start=start, mix=mix)
-        if intact is not None:
+        if history == History.ROW:
+            data = dataclasses.replace(data, block_cross_document_attention=False)
+        elif intact is not None:
             data = with_intact_rows(data, intact)
         elif long_pool_min is not None:
             data = with_long_pool(data, min_tokens=long_pool_min, pilot_rows=updates * rows)
@@ -623,6 +643,7 @@ def pilot(
     type=click.IntRange(min=1),
     help="Read N initial mixture rows on CPU, report tail weights and exit. Requires a non-unit --tail-factor.",
 )
+@click.option("--history", type=click.Choice([h.value for h in History]), default=History.DOCUMENT.value)
 @click.option("--intact-plan", nargs=2, help="Private slot archive URI and SHA-256 for same-cell intact replacements.")
 @click.option("--intact-source", nargs=2, help="Alternate intact source URI and SHA-256 for the same planned slots.")
 @click.option("--code-weight", type=float, default=1.0, help="Relative weight of code and software clusters.")
@@ -641,6 +662,7 @@ def main(
     replay_fraction: float,
     tail_factor: float,
     long_pool_min: int | None,
+    history: str,
     intact_plan: tuple[str, str] | None,
     intact_source: tuple[str, str] | None,
     pool_report: bool,
@@ -685,6 +707,7 @@ def main(
         tail_factor=tail_factor,
         long_pool_min=long_pool_min,
         intact=intact,
+        history=History(history),
         lr_multiplier=lr_multiplier,
         updates=updates,
         continue_after=continue_after,
