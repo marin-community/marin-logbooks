@@ -819,3 +819,15 @@ d2048 growing measured .022419 at 128. Errors (forecast minus measured) were +.0
 The d512 4× 16K continuation gave G=.026956 at 1024. The change from 256 was +.000273 [−.000256, .000788], full BPB −.008135 and short −.007862. Holding 256 again beat inverse root (.02771). Full-text quality improved without a clear rise in context gain. The d1536 65K retry with verified worker blocking saved at updates 8 and 16.
 
 On the longer action set before 65K training, applying the .20 slope to the d2048 4× 16K 2048 checkpoint increased 4K to full gain from −.020871 to .128441, a .149312 [.139267, .159506] drop in full loss. On books and code the prefix exchange shows why this helped. The cost of unrelated history fell .10250 → .02397 while the benefit of replacing it with real history also fell .03941 → .02561. Both remain far from the Qwen 2B combination (.00083 cost, .02801 benefit).
+
+### 2026-12-23 10:26 UTC - Lock the d2048 65K comparisons
+
+Take all arms from step 222836 of 4× at 16K. Use [train10](https://github.com/marin-community/marin-logbooks/commit/7de7deb3b58882e6193edbb8b53ee640437f7a3e) on GB200 with `--phase 65k --updates 512 --long-weight W --from-16k 4 2048`, intermediate 16K saves 8/32/128/256/512/1024, 65K saves 8/32/64/128/256 and the final 512. This is 2.15B new tokens per arm with a common shuffle (seed 65536) and the early handoff schedule. All arms preserve the optimizer, absolute step and linear decay. The first update has about 3.16× the rate of the stock handoff. Include the separate rate-matched check at 128 with `--lr-multiplier 0.31648`.
+
+| Training | Output | Primary role |
+| --- | --- | --- |
+| Standard, 4× | `cg169-d2048-65k-x4-512-p2048-gb200-3a5e25c1` | Budget and recipe reference |
+| Growing, 16× | `cg169-d2048-65k-x16-512-p2048-growing-gb200-629d81bb` | Prediction of effect from smaller widths |
+| Growing, 4× | `cg169-d2048-65k-x4-512-p2048-growing-gb200-bfcdf408` | Effect of attention at fixed sampling |
+
+The width-only 128-step prediction stays +.000654 gain, +.000089 short and −.000566 full for 16× growing over 4× standard. Compare with zero change, carrying the neighboring width, and changes observed at update 64. The primary budget rule is the per-trajectory 8/32/64 inverse root for 128, then 8/32/64/128 for 256 and 512. Log and last are controls. Use equal-weight books and code for these forecasts. Evaluate 4K, 8K, 16K, 32K and full separately. Retain 16× growing with early inference as the prespecified practical candidate across widths, with long actions and 16K-prefix exchange as separate tests. Assess effects on new documents after locking choices on development scores. Do not mix active-parameter strata or transfer a scaled-per-token PPL between tokenizers.
