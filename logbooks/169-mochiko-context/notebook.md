@@ -116,3 +116,31 @@ The jobs `cg169-e65-d{width}-{stage}-a` use the e16 command with the source filt
 [Training source](https://github.com/marin-community/marin-logbooks/commit/372bfb3bfdff6e2691120acafc43bdda9406b327). Run `python -m logbooks.169-mochiko-context.train --version 2026.12.23 --size d512 --phase 16k --updates 256 --at-update 8 --at-update 32 --at-update 128 --long-weight 1 --wandb-mode offline --run` and repeat at weight 16. Jobs `cg169-tr512-16-x1-a` and `cg169-tr512-16-x16-a` use eight H100s each. Both restore step 3930 and its optimizer with the same schedule, shuffle the existing d2048 sample at handoff and run 1,073,741,824 tokens. The intended shares from documents over 65,536 tokens are about 22% and 66%. Tiny cells whose streams cannot support epoch slicing remain intact. No change to the shared caches or the pipeline in #162.
 
 Fit gain after 8, 32 and 128 updates to an intercept plus the inverse square root of updates. Predict 256 updates. Compare absolute error to carrying 128 forward and extrapolating linearly in log updates. Score natural BPB as primary. Report MRCR separately and inspect short and full losses to detect spurious improvements. Experiment with other learning curves on small runs only before a second forecast at a larger width.
+
+### 2026-12-23 06:10 UTC - Test d1536 and freeze the first budget forecast
+
+[Measurement revision](https://github.com/marin-community/marin-logbooks/commit/128da3cdfa342f527e182532ddc2ab3027f60971). Use `cg169-e16-d1536-{16,65,262}-a` with the same panel, one H100 and 32,768 batch tokens. All three succeeded with 1,096 scores each. [Analysis revision](https://github.com/marin-community/marin-logbooks/commit/87c5b72cc4d2925560e2fb5d979f1daf518e0803) checks that each checkpoint uses the same targets, prompts and panel digest. Use the forecast verification command above. Error is prediction minus observation. Intervals on error use paired draws, which cancel much of the panel variation shared between widths.
+
+| Training | Outcome on 16K panel | Measured BPB gain | Log-size error [95% paired interval] | Carry error |
+| --- | --- | ---: | ---: | ---: |
+| 16K | Natural | 0.02449 | +0.00014 [−0.00184, 0.00217] | +0.00110 |
+| 65K | Natural | 0.02563 | −0.00163 [−0.00360, 0.00041] | +0.00101 |
+| 262K | Natural | 0.02597 | −0.00302 [−0.00506, −0.00099] | +0.00035 |
+| 16K | MRCR | 0.40301 | +0.01037 [0.00157, 0.01901] | +0.06659 |
+| 65K | MRCR | 0.40728 | −0.00570 [−0.01411, 0.00297] | +0.06380 |
+| 262K | MRCR | 0.40845 | −0.00594 [−0.01478, 0.00274] | +0.06223 |
+
+**Decision.** Use the previous rung as a competitive natural-gain baseline. It won on two of the three stages. The log-size fit won on all three MRCR comparisons. The three stages share the same parent and evaluation documents, so they give one held-out width. Lookup saturated at 64/64. Its predicted BPB gain was too large by 0.34084 on the 16K stage.
+
+The 16K extension raised gain by 0.05355 [0.04701, 0.06045], close to the prediction of 0.05369. The direct change forecast of 0.03090 substantially underestimated recovery. Natural short/full BPB fell from 0.50017/0.52924 to 0.49050/0.46601. Raising only the original QK multiplier to 1.48 gave 0.50332/0.50556. That accounted for roughly half the gain change while worsening short loss. Try a length-dependent multiplier that preserves the original scale for every short target token.
+
+**Qwen comparison.** Relative to Qwen3.5 0.8B Base, d1536 had 0.01261 [0.00979, 0.01567] less natural gain at 16K. Its short and full loss were lower by 0.08260 and 0.06999 respectively. The primary gain deficit relative to this active-size match was largest for code (0.01658), followed by actions (0.01070) and books (0.01056). On MRCR, nearly the entire deficit (0.09656) came from Qwen's higher short loss (0.09359). The total-size reference Qwen3.5 9B Base (`cg169-e16-q9b-a`, same setup as Qwen 2B) had 0.03073 natural gain and 0.40109 full BPB.
+
+**First budget extrapolation.** The d512 1× pilot succeeded with four permanent saves at 3938, 3962, 4058 and 4186. [Dose code](https://github.com/marin-community/marin-logbooks/commit/87c5b72cc4d2925560e2fb5d979f1daf518e0803). Score the first three with `--size d512 --stage ctx16k --checkpoint CHECKPOINT` using [b65aba1](https://github.com/marin-community/marin-logbooks/commit/b65aba1f2f71c0690ac25fce95920d12de207146) and the 16K panel. The job pattern is `cg169-p16-d512-16x1-u{8,32,128}-a`. The checkpoint root under the training prefix is `grug/cg169-d512-16k-x1-256-f6559370/2026.12.23/checkpoints`. Run `uv run python -m logbooks.169-mochiko-context.dose --corpus panel16.jsonl.gz --updates 8 32 128 --paths U8 U32 U128 --target 256`. To test later, add `--verification U256`.
+
+| Outcome | 8 updates | 32 | 128 | Forecast at 256 [95% panel interval] | Log extrapolation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Natural | 0.02084 | 0.02426 | 0.02615 | 0.02661 [0.01887, 0.03552] | 0.02773 |
+| MRCR | 0.52441 | 0.55849 | 0.57232 | 0.57796 [0.51858, 0.64701] | 0.58767 |
+
+[Separate agent panel](https://github.com/marin-community/marin-logbooks/commit/b47625f805d50da88597082c4eedda45fae12f40). Run `uv run python -m logbooks.169-mochiko-context.long_agents --out agent65.jsonl.gz`. Its decompressed digest is `78e9d7bfcb1352f65120a99e3c2aee2579481965eed490a8198528af7cb5475a`. The targets are the last substantive tool actions for 64 distinct successful tasks in [A11 SWE-rebench v2.1](https://huggingface.co/datasets/pupno/swe-rebench-v2.1-deepseek-v4.1-flash-a11-agent-successful-traces). Retain the same raw suffix for both tokenizers. The longest prompts range from 53,812 to 64,015 Marin tokens and 65,023 to 65,024 Qwen tokens. This selects long solved tasks and excludes private reasoning fields. Underlying task overlap with training remains unknown. Report it separately from OpenHands.
