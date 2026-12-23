@@ -3072,6 +3072,29 @@ def build(
             info["pool_task_key"]: info["mode"] for info in infos
         }
 
+    if stage and fs.exists(digests_path):
+        previous = json.loads(read_text(fs, digests_path))
+        results["base_unpacked_bytes"] = previous.get("base_unpacked_bytes", {})
+        for plan in source_plans:
+            known = previous.get("sources", {}).get(plan.source, {})
+            images = known.get("images", {})
+            layer_bytes = known.get("layer_bytes", {})
+            disk_bytes = known.get("disk_bytes", {})
+            kept = []
+            for job in plan.jobs:
+                if job.tag in images:
+                    plan.shared_image[job.tag] = images[job.tag]
+                    entry = results["sources"].setdefault(plan.source, {"images": {}})
+                    entry["images"][job.tag] = images[job.tag]
+                    if job.tag in layer_bytes:
+                        entry.setdefault("layer_bytes", {})[job.tag] = layer_bytes[job.tag]
+                    if job.tag in disk_bytes:
+                        entry.setdefault("disk_bytes", {})[job.tag] = disk_bytes[job.tag]
+                    entry.setdefault("keys", {})[job.tag] = job.pool_task_key
+                else:
+                    kept.append(job)
+            log.info("%s: reusing %d staged images, %d to go", plan.source, len(plan.jobs) - len(kept), len(kept))
+            plan.jobs = kept
     execute_jobs(source_plans, authfile, concurrency, results, stage_fs=stage_fs, base_meta=base_meta)
     for entries in results["unfixable"].values():
         seen = set()
