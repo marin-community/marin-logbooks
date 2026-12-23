@@ -1804,6 +1804,7 @@ def apply(fs: Any, workdir: Path, revision: str, digests_path: str) -> dict[str,
             "image_repo": IMAGE_REPO,
             "code_revision": revision,
             "per_source": {source: changed[source] for source in sorted(changed)},
+            "skipped": {source: skipped[source] for source in sorted(skipped)},
             "unfixable": dict(unfixable_counts),
             "unfixable_keys": sorted(unfixable),
             "unfixable_reasons": {key: unfixable_reasons[key] for key in sorted(unfixable_reasons)},
@@ -1836,6 +1837,7 @@ def verify(fs: Any, workdir: Path) -> dict[str, Any]:
     if _file_sha256(local) != pool_revision:
         raise ValueError("The published pool sha256 does not match the recorded pool_revision")
     unfixable = set(report["env_repair"].get("unfixable_keys", []))
+    held = set(read_parquet(fs, UNRESOLVED).column("pool_task_key").to_pylist())
     old_environments = old_pool.column("ENVIRONMENT").to_pylist()
     old_files = old_pool.column("ENVIRONMENT_FILES").to_pylist()
     new_environments = new_pool.column("ENVIRONMENT").to_pylist()
@@ -1858,6 +1860,13 @@ def verify(fs: Any, workdir: Path) -> dict[str, Any]:
     inlined = report["env_repair"]["per_source"]
     if dict(fixed) != inlined:
         raise ValueError(f"The repaired pool changes {dict(fixed)} rows but the report counts {inlined}")
+    fixed_keys = {keys[index] for index, _ in enumerate(keys) if old_environments[index] != new_environments[index]}
+    leftover = held - fixed_keys - unfixable
+    if leftover:
+        raise ValueError(f"{len(leftover)} held rows are neither repaired nor recorded unfixable")
+    removed = unfixable - held
+    if removed:
+        raise ValueError(f"{len(removed)} rows are marked unfixable but are not held rows")
 
     shards = read_parquet(fs, SHARDS)
     old_shards = read_parquet(fs, f"{PREFIX}/env_repair/backup/shards.parquet")
