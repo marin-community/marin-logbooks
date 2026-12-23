@@ -165,8 +165,8 @@ def test_d2048_262k_forecast_tracks_the_staged_endpoint_across_resumption(panel)
 def test_joint_forecasts_hold_verification_out_and_transfer_only_the_small_rung_effect(panel):
     series = {"base": [_scores(panel, BASE, t) for t in UPDATES], "grow": [_scores(panel, GROW, t) for t in UPDATES]}
     donors = {
-        "base": _scores(panel, "cg169-d512-65k-x1-128-00000001", 128),
-        "grow": _scores(panel, "cg169-d512-65k-x16-128-growing-00000002", 128),
+        "base": [_scores(panel, "cg169-d512-65k-x1-128-00000001", 128)],
+        "grow": [_scores(panel, "cg169-d512-65k-x16-128-growing-00000002", 128)],
     }
     blind = fit(series, panel, UPDATES, 384, donors=donors)
     base = _gain(blind, "base")
@@ -256,7 +256,7 @@ def test_transfer_learns_changes_at_the_same_two_doses_and_verifies_both_lineage
     donor_more = "cg169-d512-65k-x16-184-growing-from128-aabb1235"
     ref = "cg169-d512-65k-x1-184-aabb1236"
     paths = {"base": [_scores(panel, BASE, t) for t in UPDATES], "candidate": [_scores(panel, GROW, t) for t in UPDATES]}
-    starts = {"base": _scores(panel, ref, 128), "candidate": _scores(panel, donor_run, 128)}
+    starts = {"base": [_scores(panel, ref, 128)], "candidate": [_scores(panel, donor_run, 128)]}
     ends = {"base": _scores(panel, ref, 184), "candidate": _scores(panel, donor_more, 184, bonus=0.006)}
     kwargs = dict(donors=starts, donor_ends=ends, parents={donor_more: donor_run})
     forecasts = fit(paths, panel, UPDATES, 184, **kwargs)
@@ -281,3 +281,17 @@ def test_transfer_learns_changes_at_the_same_two_doses_and_verifies_both_lineage
         fit(paths, panel, UPDATES, 184, donors=starts, donor_ends=ends)
     with pytest.raises(ValueError, match="Expected update"):
         fit(paths, panel, UPDATES, 256, **kwargs)
+
+
+def test_increment_after_a_donor_restart_uses_only_the_matched_interval(panel):
+    first = "cg169-d512-65k-x16-64-growing-132abcd0"
+    second = "cg169-d512-65k-x16-184-growing-from64-132abcd1"
+    series = {"trial": [_scores(panel, GROW, t) for t in UPDATES]}
+    donors = {"trial": [_scores(panel, first, 64, bonus=0.1), _scores(panel, second, 128)]}
+    ends = {"trial": _scores(panel, second, 184, bonus=0.006)}
+    with pytest.raises(ValueError, match="Unverified continuation"):
+        fit(series, panel, UPDATES, 184, donors=donors, donor_ends=ends)
+    result = fit(series, panel, UPDATES, 184, donors=donors, donor_ends=ends, parents={second: first})
+    forecast = _gain(result, "trial", model="increment-d512-u128")
+    expected_change = 0.006 + 0.12 * (128**-0.5 - 184**-0.5)
+    assert forecast.forecast_change.value == pytest.approx(expected_change)

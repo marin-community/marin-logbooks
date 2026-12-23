@@ -8,7 +8,10 @@ after freezing predictions. Contrasts subtract the first arm. Optional --donor
 files transfer the contrast at a smaller width and a user-selected dose, e.g.
 128 steps at d512 for roughly equal tokens per parameter at d768 step 384.
 With --donor-end, supply the smaller arm at the last calibration update and
-the target update. Transfer that increment to the target width, estimating
+the target update. If the first of those saves is already on a continuation,
+prepend the original and intermediate scores to --donor NAME in time order.
+Only the last --donor score and --donor-end enter the increment. Transfer
+that increment to the target width, estimating
 both absolute gains and treatment effects. Donors and targets can differ in
 hardware. For d2048, report differences in handoff and rate separately.
 Errors are forecast minus actual. Intervals resample documents, holding the
@@ -175,7 +178,7 @@ def fit(
     *,
     verification: dict[str, Path] | None = None,
     parents: dict[str, str] | None = None,
-    donors: dict[str, Path] | None = None,
+    donors: dict[str, list[Path]] | None = None,
     donor_ends: dict[str, Path] | None = None,
     sources: Sequence[str] | None = None,
     condition: str = "4k",
@@ -201,7 +204,10 @@ def fit(
         arms.append(arm)
         files.extend(group)
         if donors:
-            donor = _checkpoint(donors[name])
+            prefix = donors[name]
+            if not prefix:
+                raise ValueError(f"No donor scores for {name}")
+            donor = _checkpoint(prefix[-1])
             matching = (
                 donor.transfer_recipe() == arm.transfer_recipe()
                 if donor_ends
@@ -209,13 +215,19 @@ def fit(
             )
             if donor.stage != arm.stage or not matching:
                 raise ValueError(f"Donor settings or recipe differ for {name}")
-            if ACTIVE[donor.size] >= ACTIVE[arm.size] or donor.resumed_at:
-                raise ValueError("Donors must come from original pilots at a smaller width")
+            if ACTIVE[donor.size] >= ACTIVE[arm.size]:
+                raise ValueError("Donors must come from a smaller width")
             transfers.add((donor.size, donor.update))
-            files.append(donors[name])
+            files.append(prefix[-1])
+            prior_steps = [_checkpoint(p).update for p in prefix[:-1]]
+            donor_steps = [*prior_steps, updates[-1] if donor_ends else donor.update]
+            if any(a >= b for a, b in zip(prior_steps, donor_steps[1:], strict=True)):
+                raise ValueError("Donor checkpoints must be in increasing order")
             if donor_ends:
-                _chain([donors[name], donor_ends[name]], [updates[-1], target], parents or {})
+                _chain([*prefix, donor_ends[name]], [*donor_steps, target], parents or {})
                 files.append(donor_ends[name])
+            else:
+                _chain(prefix, donor_steps, parents or {})
 
     size, stage = arms[0].size, arms[0].stage
     if any((arm.size, arm.stage) != (size, stage) for arm in arms) or len(transfers) > 1:
@@ -281,7 +293,7 @@ def main():
     parser.add_argument("--target", type=int, required=True)
     parser.add_argument("--series", action="append", nargs="+", required=True, metavar=("NAME", "PATH"))
     parser.add_argument("--verify", action="append", nargs=2, default=[], metavar=("NAME", "PATH"))
-    parser.add_argument("--donor", action="append", nargs=2, default=[], metavar=("NAME", "PATH"))
+    parser.add_argument("--donor", action="append", nargs="+", default=[], metavar=("NAME", "PATH"))
     parser.add_argument("--donor-end", action="append", nargs=2, default=[], metavar=("NAME", "PATH"))
     parser.add_argument("--resume", action="append", nargs=2, default=[], metavar=("CHILD_ID", "PARENT_ID"))
     parser.add_argument("--sources", nargs="+", choices=SOURCES)
@@ -297,7 +309,7 @@ def main():
         args.target,
         verification={key: Path(path) for key, path in args.verify},
         parents=dict(args.resume),
-        donors={key: Path(path) for key, path in args.donor},
+        donors={key: list(map(Path, paths)) for key, *paths in args.donor},
         donor_ends={key: Path(path) for key, path in args.donor_end},
         sources=args.sources,
         condition=args.condition,

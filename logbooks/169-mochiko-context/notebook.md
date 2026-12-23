@@ -2136,3 +2136,14 @@ On the 24 d768 books the 75% reference at 95 updates has full BPB 1.097039 and G
 At d768 the 128-update adaptive distillation arm gave Δfull −.000081 [−.000341, .000171], ΔG4 +.000101 [−.000233, .000435] and ΔG16 +.000127 [−.000228, .000466]. This misses the threshold. Its final tracker record at global step 11,547 gives combined loss 1.346347 and main loss 1.344957. The extra loss divided by .0015625 is .88959. There is no split by CE and KL for this launch. The host-side logging change passed 56 focused distillation and launcher tests.
 
 For the next out-of-sample check, forecast d1536 standard 16× at 512 and 1,024 from its first 256 using d1024, and d2048 standard 4× at 1,024 from 512 using d1536. Use the blend specified at 18:37, the two separate predictors, and hold. These are later measurements of the same width families used to design the test. Predict each component loss independently with the same linear rules.
+
+### 2026-12-23 18:49 UTC - Resolve the donor's earlier restart
+
+For d1536 16× standard use d1024 as donor and 8/32/64/128/256 as the calibration sequence at the target. The d1536 512-update job was running when the method was specified. The target score was withheld from the fit. Evaluate it next.
+
+| Target | Hold G4 | Transfer | Inverse root | Blend | Blend 4K | Blend full |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 512 | .031030 | .031647 | .031204 | .031426 | .587365 | .555940 |
+| 1,024 | .031030 | .032722 | .031474 | .032098 | .587287 | .555189 |
+
+For the d2048 4× prediction, the smaller model already continued from its 128 pilot before the start of the interval. Extend `horizon --donor NAME PARENT128 START512 --donor-end NAME END1024 --resume CHILD PARENT` to verify both segments and only use START512 and END1024 when estimating the donor change. Include the same 8/32/64/128/256/512 saves on the target as in the replay. Seventeen forecast and replay tests pass.
