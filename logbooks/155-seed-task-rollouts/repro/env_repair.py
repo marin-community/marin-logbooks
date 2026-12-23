@@ -2729,9 +2729,10 @@ def build_variant_bases(
         if stage_fs is not None:
             existing = staged_meta(stage_fs, tag)
             if existing is not None:
-                cache = BUILD_ROOT / "bases" / slug(f"{IMAGE_REPO}@{existing['manifest']['digest']}")
+                reference = f"{IMAGE_REPO}@{existing['manifest']['digest']}"
+                cache = BUILD_ROOT / "bases" / slug(reference)
                 materialize_layout(stage_fs, existing, cache)
-                images[sha] = existing["manifest"]["digest"]
+                images[sha] = reference
                 log.info("reusing staged base %s", tag)
                 continue
 
@@ -2740,7 +2741,8 @@ def build_variant_bases(
             if after:
                 chroot_exec(rootfs, after, {"PATH": DEFAULT_PATH, "DEBIAN_FRONTEND": "noninteractive", "HOME": "/root"})
 
-        images[sha] = mutate_image(tag, from_reference(instructions), authfile, mutate, [], stage_fs=stage_fs)
+        digest = mutate_image(tag, from_reference(instructions), authfile, mutate, [], stage_fs=stage_fs)
+        images[sha] = digest if digest.startswith(IMAGE_REPO) else f"{IMAGE_REPO}@{digest}"
         log.info("built variant base %s -> %s", tag, images[sha])
     return images
 
@@ -2845,8 +2847,8 @@ def build(
                 )
                 base_meta.update(
                     {
-                        f"{IMAGE_REPO}@{digest}": {"kind": "staged", "tag": f"programgym-base-{sha[:10]}"}
-                        for sha, digest in variant_images.items()
+                        reference: {"kind": "staged", "tag": f"programgym-base-{sha[:10]}"}
+                        for sha, reference in variant_images.items()
                     }
                 )
             results["bases"].update({f"programgym:{sha}": digest for sha, digest in variant_images.items()})
@@ -2861,8 +2863,8 @@ def build(
         )
         base_meta.update(
             {
-                f"{IMAGE_REPO}@{digest}": {"kind": "staged", "tag": f"webuniverse-base-{sha[:10]}"}
-                for sha, digest in variant_images.items()
+                reference: {"kind": "staged", "tag": f"webuniverse-base-{sha[:10]}"}
+                for sha, reference in variant_images.items()
             }
         )
         results["bases"].update({f"webuniverse:{sha}": digest for sha, digest in variant_images.items()})
