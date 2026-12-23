@@ -477,7 +477,7 @@ def main() -> None:
                                 break
                             target_b, target_lo, target_hi = unfilled[(repos_scanned + f_idx) % len(unfilled)]
                             if marin_tok is not None:
-                                build_max_tok = int(target_hi * 1.25)
+                                build_max_tok = int(target_hi * 0.90)
                             elif args.bpe_safe_bounds:
                                 build_max_tok = BPE_SAFE_BOUNDS[target_b][1] - 512
                             else:
