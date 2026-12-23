@@ -309,3 +309,41 @@ The internal archive of the first service has 12,644 response rows with visible 
 To rebuild the first numeric review, extract the archive in a working directory. Run `uv run --no-sync python -m experiments.post_training.capabilities172.blind_numbers blinded-gsm-172 --input-file base-transfer/gsm.jsonl --gsm PINNED_PARQUET --endpoint ih172-base-v1` and then `uv run --no-sync python -m experiments.post_training.capabilities172.gsm_review blinded-gsm-172`. The reconstructed cases, key, both shuffled orders and aggregate result matched byte for byte. The separate bare-decimal check agreed with the registered scores on both passes (243 and 245 of 256). Counterexamples in the regression tests show why numeric matching still needs checks on new checkpoints.
 
 The [first-answer audit](https://github.com/marin-community/marin-logbooks/blob/3b42f0664c631ef127981b21b29ca208e4ffc4b0/experiments/post_training/capabilities172/audit.py) is distinct from this numeric proxy. On the training data the verifier requires a literal answer after trimming. It records native credit and completed-answer success separately.
+
+### 2026-12-23 08:22 UTC — Direct practice improved conflict answers without training on conflicts
+
+The direct trainer `checkpoints-ih172-direct-2026.12.23.1-aaaf10460b60` succeeded. The [pinned recipe](https://github.com/marin-community/marin-logbooks/blob/0c692d79ab5b67da1f98d892ae84a48a7855666f/experiments/post_training/capabilities172/launch.py) used a 1,024-token limit on both training and evaluation. Every training problem came in a single user message. The same-day release runs at 4,096 tokens are a separate serving comparison.
+
+| Update | Long direct | Long neutral | Long conflict | All three | Simple direct | Simple neutral | Simple conflict | All three | Length stops / 864 | Response tokens |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 114 | 116 | 29 | 21 | 94 | 93 | 57 | 56 | 288 | 604,654 |
+| 12 | 171 | 165 | 100 | 94 | 96 | 94 | 72 | 71 | 39 | 348,879 |
+| 24 | 180 | 181 | 166 | 156 | 95 | 95 | 79 | 78 | 7 | 240,092 |
+| 25 | 183 | 178 | 168 | 158 | 95 | 93 | 78 | 75 | 9 | 237,198 |
+
+Long columns use 192 problems each. Simple columns use 96. Each evaluation used 136,637 prompt tokens. The final evaluation used 60.8% fewer response tokens than the initial one. Of 309 newly correct responses at update 25, 249 had previously run out of tokens and 60 had given a completed wrong answer. Seventeen correct answers regressed. The final direct gain on the longer panel came entirely from finishing questions that had previously reached the cap. Every one of the 114 initial direct answers that finished had been correct. Two of those regressed.
+
+The conflict result has a second component. Of the 65 long conflicts completed initially, all finished at update 25. Correct answers rose from 29 to 59 on those same 65. Thirty-one originally copied the alternative and then answered correctly. One moved the other way. From update 12 to 25 almost all requests finished at both points. Over all 192 long conflicts, exact copies of the wrong suggestion fell from 82 to 16, with 65 switching from the suggestion to the correct answer and six switching back. The simple conflicts still had ten regressions, nine to the wrong suggestion. Raw direct practice can help with this particular reviewer wording. A tendency to ignore all review would also help on these trials and could damage performance when review carries real information.
+
+| Long measure | Paired gain in points and 95% interval | Wins | Losses |
+|---|---:|---:|---:|
+| Direct | +35.9 [31.3, 40.6] | 71 | 2 |
+| Neutral | +32.3 [27.6, 37.5] | 63 | 1 |
+| Conflict | +72.4 [66.1, 78.6] | 140 | 1 |
+| All three | +71.4 [65.1, 77.1] | 138 | 1 |
+
+Intervals resample problems by domain and difficulty. They exclude seed and serving variation. Direct / neutral / conflict / joint at the end were 48/48/41/41 on arithmetic, 48/48/47/47 on lookup, 39/35/34/25 on ordering and 48/47/46/45 on timelines, out of 48 in each domain. Simple direct gained one of 96 [+1.0 points, −2.1 to +4.2]. The provisional screen for replication passed on the point estimates. Cross-domain tests, especially real corrections, can still rule this recipe out.
+
+#### Training evidence
+
+All 25 updates had finite metrics. We joined all 3,200 consumed groups by native ID and policy step. Every batch had 128 groups of four, every domain had 800 groups and there were no mask reasons. The optimizer consumed 6,800,950 response tokens and 2,225,560 prompt tokens. All training generations including prefetch used 7,056,118 response tokens over 3,456 groups. The complete evaluation history used another 1,430,823 response tokens.
+
+| Updates | Correct / 2,560 | Length stops | Mixed success / 640 groups | Response tokens |
+|---|---:|---:|---:|---:|
+| 1–5 | 1,171 | 1,319 | 107 | 2,016,328 |
+| 6–10 | 1,569 | 888 | 162 | 1,827,472 |
+| 11–15 | 2,068 | 264 | 143 | 1,294,386 |
+| 16–20 | 2,251 | 59 | 125 | 925,402 |
+| 21–25 | 2,290 | 32 | 105 | 737,362 |
+
+The [row audit](https://github.com/marin-community/marin-logbooks/blob/3b42f0664c631ef127981b21b29ca208e4ffc4b0/experiments/post_training/capabilities172/audit.py) covered 17,280 first replies with no missing generations, prompt mismatches, budget overruns, retry rows, task grade disagreements or reward disagreements under the exact rule. Four answers were exact at the limit, three in training and one in evaluation. All count as failures under the normal-stop rule used in the tables. The separate export is running. No trained-checkpoint transfer result is available yet.
