@@ -99,6 +99,7 @@ LAYOUT_SAMPLE_NAMES = 10
 MODE_SURVEY = "survey"
 MODE_APPLY = "apply"
 MODE_VERIFY = "verify"
+MODE_REPORT = "report"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -710,6 +711,8 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
     inline = syntax["env_inline"]
     stats = inline["per_source"]
     inlined = sum(int(stats[name].get("rows_inlined", 0)) for name in stats)
+    already = sum(int(stats[name].get("rows_already_inline", 0)) for name in stats)
+    inlined_bytes = sum(int(stats[name].get("bytes_inlined", 0)) for name in stats)
     unresolved = inline["unresolved"]
     withholding = [
         f"| `{name}` | {stats[name].get('rows_inlined', 0):,} | {stats[name].get('rows_unresolved', 0):,} |"
@@ -737,21 +740,26 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
     )
     section = (
         "\n## Setup files\n\n"
-        f"{inlined:,} rows carry an inline setup map. {unresolved:,} rows keep their own external\n"
-        "reference instead, because their build context does not fit the inline budget: a context that\n"
-        "loses one file would run the task broken, so a reference is inlined whole or not at all. The\n"
-        f"budget is {DEFAULT_CAPS.file_bytes} B per file and {DEFAULT_CAPS.task_bytes} B per task, widened\n"
-        "for the sources that fit a larger budget (see the `caps` field of `env_inline_report.json`).\n"
+        f"{inlined:,} rows were given an inline setup map ({inlined_bytes / 1e6:.0f} MB of files), and\n"
+        f"{already:,} already carried one. {unresolved:,} rows keep their own external reference\n"
+        "instead, because their build context does not fit the inline budget: a context that loses one\n"
+        "file would run the task broken, so a reference is inlined whole or not at all. The budget is\n"
+        f"{DEFAULT_CAPS.file_bytes:,} B per file and {DEFAULT_CAPS.task_bytes:,} B per task, widened for\n"
+        "the sources that fit a larger budget (see the `caps` field of `env_inline_report.json`).\n"
         "Sources with rows left unresolved:\n\n"
         "| source | rows inlined | rows left with their reference |\n| --- | ---: | ---: |\n"
         + ("\n".join(withholding) if withholding else "| none | | |")
-        + "\n\nThe reason for every row is in `env_inline_unresolved.parquet`, and\n"
+        + "\n\n`WebUniverse-NSL/WebUniverse-Env (fuzzed)` is not inlined at any budget: every task's\n"
+        "build context is the web app the task edits, 0.01-1.5 MB of inline-sized files plus 0.3-10 MB\n"
+        "of assets per task, and most of its references name a subpath the archive does not contain.\n"
+        "The reason for every withheld row is in `env_inline_unresolved.parquet`, and\n"
         "`env_inline_report.json` records each source's counts, budget, references and the largest file\n"
         "each withheld context names. A reference is resolved at its pinned revision only: an HF dataset\n"
-        "directory at `@<commit>`, an HF archive plus subpath, a FACET zip plus task directory, or a\n"
-        "GitHub tarball at `tar.gz/<commit>`. Dockerfiles are already inline in `ENVIRONMENT`, so they\n"
-        "stay out of `ENVIRONMENT_FILES`; `tests/`, `solution/` and `verifier/` directories are never\n"
-        "part of a build context.\n\n"
+        "directory at `@<commit>`, an HF archive plus subpath, a FACET zip plus task directory, a\n"
+        "GitHub tarball at `tar.gz/<commit>`, or a seed-file pointer's parquet row. Dockerfiles are\n"
+        "already inline in `ENVIRONMENT`, so they stay out of `ENVIRONMENT_FILES`; `tests/`,\n"
+        "`solution/` and `verifier/` directories are never part of a build context. An absolute setup\n"
+        "path is not a build-context file: the driver uploads it into the machine at that path.\n\n"
         "Every shard, agentic or not, runs in its teacher's home region against that region's\n"
         "in-cluster endpoint, so `region` and `execution_region` are equal on every shard row.\n\n"
         "`POOL_TASK_KEY` is derived from the v4 row content before inlining, so inlining a row's\n"
@@ -881,7 +889,7 @@ def verify(fs: Any, workdir: Path) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=(MODE_SURVEY, MODE_APPLY, MODE_VERIFY), required=True)
+    parser.add_argument("--mode", choices=(MODE_SURVEY, MODE_APPLY, MODE_VERIFY, MODE_REPORT), required=True)
     parser.add_argument("--revision", default="")
     parser.add_argument("--pool", default=POOL)
     parser.add_argument("--only", default="", help="comma-separated source names for a pilot run")
@@ -900,6 +908,13 @@ def main() -> None:
         source = FileSource(api, token(), workdir)
         if args.mode == MODE_VERIFY:
             log.info("VERIFY_OK %s", json.dumps(verify(fs, workdir), sort_keys=True))
+            return
+        if args.mode == MODE_REPORT:
+            report = json.loads(read_text(fs, REPORT))
+            pool_revision = report["env_inline"]["pool_revision"]
+            readme = rewrite_readme(fs, pool_revision, report, workdir)
+            audit = rewrite_audit(fs, pool_revision, report, workdir)
+            log.info("REPORT_OK %s", json.dumps({"readme": readme, "audit": audit}, sort_keys=True))
             return
         table = load_pool(fs, args.pool, workdir)
         if args.only:
