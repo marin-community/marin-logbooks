@@ -22,9 +22,10 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
 LANE_DIR = Path("/Users/benfeuer/Documents/experiments/active/seed-rollouts/nonagentic-runner")
-MARIN_REPO = Path("/Users/benfeuer/Documents/marin-worktrees/nonagentic-runner")
+MARIN_REPO = Path("/Users/benfeuer/Documents/marin-worktrees/seed-chat-fix")
 LEDGER = Path(__file__).with_name("ledger.py")
 SUBMIT = Path(__file__).with_name("submit.py")
+DEFAULT_OUT_ROOT = "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/nonagentic_chat"
 RUNNING_STATES = {"running", "pending"}
 
 
@@ -47,7 +48,7 @@ def unfinished_slots(out_root: str, ledger: Path, roots: dict[str, str]) -> dict
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out-root", required=True)
+    parser.add_argument("--out-root", default=DEFAULT_OUT_ROOT)
     parser.add_argument("--roots", default=str(LANE_DIR / "roots.json"))
     parser.add_argument("--skip-ledger", action="store_true")
     arguments = parser.parse_args()

@@ -27,11 +27,41 @@ from rigging.filesystem.storage_path import StoragePath
 from marin.rollouts.evaluation import EvaluationRunConfig
 
 POOL_ROOT = "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222"
-SHARDS = f"{POOL_ROOT}/shards.parquet"
+SHARDS = f"{POOL_ROOT}/mode_audit/shards.mode.cordon.parquet"
+GRADED_POOL = f"{POOL_ROOT}/seed_tasks.filtered.mode.graded.parquet"
+GRADED_POOL_REVISION = "c9360f042093d982b6b8c21dfce088a2109884ebf5a57e485e0372757e568def"
+JUDGE_MODEL = "zai-org/GLM-5.3-Flash"
 TEACHER_ROOT = Path(
     "/Users/benfeuer/Documents/marin-logbooks-nonagentic/logbooks/155-seed-task-rollouts/repro/calibration/teachers"
 )
 LANE_DIR = Path("/Users/benfeuer/Documents/experiments/active/seed-rollouts/nonagentic-runner")
+
+# The 16 live text-only chat sources after mode-audit + image_input_cordon.
+# Held/cordoned sources and the 72+13 old broken started shards of changed sources are excluded.
+LIVE_CHAT_SOURCES: frozenset[str] = frozenset({
+    "nvidia/Nemotron-RL-Instruction-Following-Structured-Outputs-v2",
+    "Nemotron:Nemotron-Cascade-2-RL-data/IF-RL",
+    "ricdomolm/caselawqa-8k",
+    "wanglab/bioreason-pro-rl-reasoning-data",
+    "nvidia/Nemotron-Math-Proofs-v3-RL",
+    "EnvCommons/BioActive",
+    "EnvCommons/ADME",
+    "ByteDance-Seed/DiscoX (fuzzed)",
+    "OpenStellarTeam/Chinese-SimpleQA (fuzzed)",
+    "abachaa/MEDEC (fuzzed)",
+    "cyberagent/AdTEC (fuzzed)",
+    "facebook/AdvancedIF (fuzzed)",
+    "Ricardo Stage 3",
+    "OpenMed/Medical-Reasoning-SFT-Qwen3-Next-80B",
+    "nvidia/Nemotron-SFT-Finance-Document-Grounded-Reasoning-v1",
+    "nvidia/When2Call",
+})
+GREEN_NOGRADER_SOURCES: frozenset[str] = frozenset({
+    "Ricardo Stage 3",
+    "OpenMed/Medical-Reasoning-SFT-Qwen3-Next-80B",
+    "nvidia/Nemotron-SFT-Finance-Document-Grounded-Reasoning-v1",
+    "nvidia/When2Call",
+})
 
 RNO2A = "cw-rno2a"
 EAST_02A = "cw-us-east-02a"
@@ -137,7 +167,7 @@ def teacher_identity(teacher: str) -> dict:
 
 
 def run_config(teacher: dict) -> dict:
-    """The non-agentic shard run config: chat only, no sandbox, maximum reasoning effort, 3600 s."""
+    """The non-agentic shard run config: chat only, no sandbox, maximum reasoning effort, 3600 s, GLM-5.3-Flash judge."""
     context = teacher["context_window"]
     return {
         "model": {
@@ -150,7 +180,12 @@ def run_config(teacher: dict) -> dict:
             # Kimi's tokenizer ships custom code; the driver loads it when the identity asks.
             "trust_remote_code": bool(teacher.get("trust_remote_code", False)),
         },
-        "max_tokens": MAX_TOKENS_CAP if context >= OUTPUT_CAP_CONTEXT else max(1024, context // 8),
+        "judge": {
+            "deployment": "together",
+            "models": {JUDGE_MODEL: JUDGE_MODEL},
+            "default_model": JUDGE_MODEL,
+        },
+        "max_tokens": MAX_TOKENS_CAP,
         "generation_extra_body": dict(teacher["extra_gen_kwargs"]),
         "chat_template_kwargs": dict(teacher["chat_template_kwargs"]),
         "thinking_off_template_kwargs": dict(teacher["thinking_off_template_kwargs"]),
@@ -173,21 +208,41 @@ def run_config(teacher: dict) -> dict:
     }
 
 
-def read_plain_shards() -> list[dict]:
-    """Every non-agentic standard shard, in pass then queue order."""
+def write_chat_graded_manifest(dest_path: str) -> tuple[list[dict], str]:
+    """Derive the live text-only chat manifest from the cordon manifest, repointed to the graded pool."""
+    import io
+    import pyarrow as pa
+
     with StoragePath(SHARDS).open("rb") as stream:
-        table = pq.read_table(
-            stream,
-            columns=["shard_id", "pass", "queue_position", "source", "teacher",
-                     "region", "agentic", "harness", "runner", "n_tasks"],
-        )
+        table = pq.read_table(stream)
+    schema = table.schema
     rows = [
-        row
+        {**row, "pool": GRADED_POOL, "pool_revision": GRADED_POOL_REVISION}
         for row in table.to_pylist()
-        if not row["agentic"] and row["runner"] == "shard" and row["harness"] == "chat"
+        if not row["agentic"]
+        and row["runner"] == "shard"
+        and row["harness"] == "chat"
+        and row["source"] in LIVE_CHAT_SOURCES
+        # Exclude the 13 old mixed Ricardo Stage 3 shards from the pre-mode-audit v3 pool.
+        and not (row["source"] == "Ricardo Stage 3" and "seed_tasks.filtered.v3.parquet" in row["pool"])
     ]
-    rows.sort(key=lambda row: (row["pass"], row["queue_position"], row["shard_id"]))
-    return rows
+    # Order pass 1 with small graded shards (<= 64 tasks) first so every teacher's home slot lands
+    # graded rows quickly for early verification, then preserve pass/queue_position order.
+    rows.sort(
+        key=lambda row: (
+            row["pass"],
+            0 if (row["pass"] == 1 and row["n_tasks"] <= 64 and row["source"] not in GREEN_NOGRADER_SOURCES) else 1,
+            row["n_tasks"] if (row["pass"] == 1 and row["n_tasks"] <= 64 and row["source"] not in GREEN_NOGRADER_SOURCES) else 0,
+            row["queue_position"],
+            row["shard_id"],
+        )
+    )
+    out_table = pa.Table.from_pylist(rows, schema=schema)
+    buf = io.BytesIO()
+    pq.write_table(out_table, buf)
+    payload = buf.getvalue()
+    StoragePath(dest_path).write_bytes(payload)
+    return rows, hashlib.sha256(payload).hexdigest()
 
 
 def split_regions(shards: list[dict], teacher: str) -> dict[str, list[dict]]:
@@ -223,13 +278,14 @@ def assign_queues(split: dict[str, dict[str, list[dict]]]) -> dict[str, list[dic
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out-root", default=f"{POOL_ROOT}/nonagentic", help="Root for queues, configs and outputs.")
+    parser.add_argument("--out-root", default=f"{POOL_ROOT}/nonagentic_chat", help="Root for queues, configs and outputs.")
     parser.add_argument("--plan", default=str(LANE_DIR / "placement.json"), help="Local plan summary to write.")
     arguments = parser.parse_args()
     configure_coreweave_s3()
     root = StoragePath(arguments.out_root)
 
-    shards = read_plain_shards()
+    derived_manifest = f"{arguments.out_root}/shards.chat.graded.parquet"
+    shards, manifest_sha256 = write_chat_graded_manifest(derived_manifest)
     by_teacher: dict[str, list[dict]] = defaultdict(list)
     for shard in shards:
         by_teacher[shard["teacher"]].append(shard)
@@ -249,8 +305,11 @@ def main() -> None:
 
     summary = {
         "out_root": arguments.out_root,
-        "manifest": SHARDS,
-        "manifest_sha256": _sha256(SHARDS),
+        "source_manifest": SHARDS,
+        "manifest": derived_manifest,
+        "manifest_sha256": manifest_sha256,
+        "graded_pool": GRADED_POOL,
+        "graded_pool_revision": GRADED_POOL_REVISION,
         "manifest_shards": len(shards),
         "manifest_tasks": sum(shard["n_tasks"] for shard in shards),
         "slots": [],

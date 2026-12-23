@@ -64,6 +64,8 @@ PLANNED_DAYS = {
 def read_state(root: str, seen: dict[str, float]) -> tuple[list[dict], dict[str, float]]:
     """Read the state objects that are new or changed since the last aggregation."""
     base = StoragePath(f"{root}/state")
+    if not base.exists():
+        return [], {}
     rows: list[dict] = []
     current: dict[str, float] = {}
     for directory, _, filenames in base.walk():
@@ -190,20 +192,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-root", required=True, help="Lane root holding the workers' state directory.")
     parser.add_argument("--plan", default=str(PLAN), help="Placement summary from placement.py.")
-    parser.add_argument("--manifest", default=MANIFEST, help="The shard manifest, for each shard's source.")
+    parser.add_argument("--manifest", default=None, help="The shard manifest, for each shard's source.")
     arguments = parser.parse_args()
     configure_coreweave_s3()
+    plan = json.loads(Path(arguments.plan).read_text())
+    manifest = arguments.manifest or plan.get("manifest") or MANIFEST
     seen = json.loads(MTIMES.read_text()) if MTIMES.exists() else {}
     fresh, current = read_state(arguments.out_root, seen)
     present = {Path(path).stem for path in current}
     records = {key: row for key, row in load_ledger().items() if key in present}
     records.update({row["shard_id"]: row for row in fresh if row["shard_id"]})
-    sources = shard_sources(arguments.manifest)
+    sources = shard_sources(manifest)
     for shard_id, row in records.items():
         row["source"] = sources.get(shard_id)
     write_ledger(records)
     MTIMES.write_text(json.dumps(current))
-    report = summarise(records, json.loads(Path(arguments.plan).read_text()))
+    report = summarise(records, plan)
     SUMMARY.write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report["totals"], indent=1))
     header = (f"{'teacher':38} {'slots':>5} {'shards':>7} {'done':>6} {'part':>5} {'fail':>5} {'rows':>7} "
