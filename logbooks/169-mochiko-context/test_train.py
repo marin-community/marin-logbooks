@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import dataclasses
+import json
 from collections import Counter
 from pathlib import Path
 
@@ -25,7 +26,7 @@ from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LogScaling
 from experiments.grug.moe_hero_ep.mochiko import mochiko_stages
 from experiments.grug.moe_hero_ep.train import build_train_dataset
 
-from . import train
+from . import horizon, train
 from .distant import audit_prefix_mixture
 from .long_pool import LongPoolDataConfig
 from .native import inference_attention, stage_model_and_checkpoint
@@ -696,6 +697,56 @@ def test_phase_rates_act_on_the_correct_tensors_with_existing_moments(tmp_path):
     np.testing.assert_array_equal(changed["mlp"]["shared"]["w_up"], slower["mlp"]["shared"]["w_up"])
     np.testing.assert_array_equal(changed["output_proj"], slower["output_proj"])
     assert np.any(changed["output_proj"] != regular["output_proj"])
+
+
+@pytest.mark.usefixtures("sample")
+@pytest.mark.parametrize("direct", [True, False])
+def test_receiver_capacity_preserves_transport_and_restores_the_right_pilot(tmp_path, direct):
+    def build(capacity=None, *, after=()):
+        step = train.pilot(
+            "d768",
+            phase="65k",
+            updates=256 if after else 128,
+            at_update=(8, 32, 64),
+            continue_after=after,
+            direct_from_4k=direct,
+            from_16k=None if direct else train.Handoff16K(4.0, 128, (8, 32, 64)),
+            mix=train.LongMix(16.0),
+            attention=train.Attention.GROWING,
+            version="2026.12.23",
+            wandb_mode="offline",
+            expert_capacity=capacity,
+        )
+        return materialized_config(step, str(tmp_path))
+
+    control = build()
+    assert build(1.15).trainer.trainer.checkpointer == control.trainer.trainer.checkpointer
+    pilot, resumed = build(1.5), build(1.5, after=(128,))
+    assert pilot.model == resumed.model == dataclasses.replace(control.model, capacity_factor=1.5)
+    assert pilot.model.pooled_transport_capacity_factor == 1.15
+    assert pilot.data == control.data == resumed.data
+    assert pilot.optimizer == control.optimizer == resumed.optimizer
+    assert pilot.trainer.trainer.load_checkpoint_path[-1] == control.trainer.trainer.load_checkpoint_path[-1]
+    root = pilot.trainer.trainer.checkpointer.base_path
+    assert root != control.trainer.trainer.checkpointer.base_path
+    assert root != build(1.35).trainer.trainer.checkpointer.base_path
+    assert resumed.trainer.trainer.load_checkpoint_path[-1] == f"{root}/step-{pilot.stop_step}"
+
+    def checkpoint(config):
+        path = tmp_path / "score.jsonl"
+        source = f"{config.trainer.trainer.checkpointer.base_path}/step-{config.stop_step}"
+        path.write_text(json.dumps(dict(size="d768", stage="ctx65k", checkpoint=source)) + "\n")
+        return horizon._checkpoint(path)
+
+    first = checkpoint(pilot)
+    last = checkpoint(resumed)
+    assert first.transfer_recipe() == last.transfer_recipe() != checkpoint(control).transfer_recipe()
+    assert (first.update, last.resumed_at, last.update) == (128, 128, 256)
+
+
+def test_receiver_capacity_rejects_a_mesh_without_expert_parallelism():
+    with pytest.raises(ValueError, match="expert parallelism"):
+        train.pilot("d768", phase="262k", updates=16, mix=train.LongMix(16.0), expert_capacity=1.5, version="2026.12.23")
 
 
 @pytest.mark.usefixtures("sample")

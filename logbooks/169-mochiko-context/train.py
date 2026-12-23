@@ -33,6 +33,10 @@ scales the MuonH step on routed expert matrices and --adam-lr-multiplier scales 
 on embeddings, router weights, attention gates, norm gains and short convolutions. Grug sets
 router biases separately. Use --router-bias frozen to retain the handoff's quantile-balancing
 biases throughout the extension. The AdamH output head shares the main MuonH schedule.
+Use --expert-capacity 1.5 to increase the pooled-wave receiver factor from 1.15
+while retaining the sender transport pool. The plan prices the extra padded
+expert matrix multiplies separately from Grug's active-token FLOP estimate.
+Repeat this option when extending the pilot with --continue-after.
 Repeat the multipliers on --continue-after. The --from-16k parent always uses the original rates.
 Use --replay-fraction 0.02 to replace about 2% of eligible long-document tokens with
 64-token copies from the same document, separated by at least 4,608 positions.
@@ -105,6 +109,7 @@ from experiments.grug.moe_hero_ep.mochiko import (
     MOCHIKO_MIXTURE_SWITCH_FRACTION,
     Layout,
 )
+from experiments.grug.moe_hero_ep.model import GrugModelConfig
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, RouterBiasMode, WatchMode
 
@@ -305,6 +310,18 @@ def sampled_data(
     )
 
 
+def _receiver_slots(model: GrugModelConfig, layout: LadderLayout, tokens: int) -> int:
+    """Physical padded expert assignments per GPU per layer, summed over transport waves."""
+    if model.moe_implementation != "fixed_pooled_wave_all_to_all" or layout.expert_axis_size == 1:
+        raise ValueError("--expert-capacity requires pooled-wave routing with expert parallelism")
+    assert model.capacity_factor is not None
+    # Match _moe_mlp_ep_fixed_pooled_wave_a2a_local. Padding reduces logical
+    # capacity, but the expert GEMMs run at this static shape in every wave.
+    assignments = (tokens // layout.rung.global_device_count) * model.num_experts_per_token
+    buffers = (model.num_experts // layout.expert_axis_size) * model.num_expert_waves
+    return buffers * max(1, math.ceil(model.capacity_factor * assignments / buffers))
+
+
 def pilot(
     size: str,
     *,
@@ -313,6 +330,7 @@ def pilot(
     mix: LongMix,
     attention: Attention = Attention.STANDARD,
     router_bias: RouterBiasMode = RouterBiasMode.UPDATE,
+    expert_capacity: float | None = None,
     distill: DistillObjective | None = None,
     step_diagnostic: bool = False,
     gram_product: GramProduct = GramProduct.SYRK,
@@ -464,6 +482,28 @@ def pilot(
     if router_bias == RouterBiasMode.FROZEN:
         suffix += "-frozenqb"
         variant = (*variant, router_bias)
+    model = lce_model(schedule.model, model_phase)
+    if expert_capacity is not None and expert_capacity != model.capacity_factor:
+        if not math.isfinite(expert_capacity) or expert_capacity <= 0:
+            raise ValueError("--expert-capacity must be finite and positive")
+        adjusted = dataclasses.replace(model, capacity_factor=float(expert_capacity))
+        views = [schedule.tokens_per_step]
+        if distill is not None:
+            views.append(rows * distill.crop)
+        before = sum(_receiver_slots(model, layout, tokens) for tokens in views)
+        after = sum(_receiver_slots(adjusted, layout, tokens) for tokens in views)
+        # Three routed projections, two FLOPs per multiply-add and 3x for forward plus backward.
+        per_slot = 18 * (model.latent_dim or model.hidden_dim) * model.intermediate_dim
+        delta = (after - before) * per_slot * model.num_layers * layout.rung.global_device_count
+        click.echo(
+            f"Receiver factor {model.capacity_factor} -> {expert_capacity:g}, "
+            f"transport {model.pooled_transport_capacity_factor}. "
+            f"Slots/GPU/layer {before:,} -> {after:,} ({after / before - 1:+.2%}). "
+            f"Routed training matmul FLOPs/update {delta:+.4e} vs control, excluding rematerialization."
+        )
+        model = adjusted
+        suffix += f"-cap{expert_capacity:g}".replace(".", "p")
+        variant = (*variant, "expert_capacity", float(expert_capacity))
     if distill is not None:
         if phase != "65k" or history != History.DOCUMENT or layout.rung.global_device_count != layout.batch_shards:
             raise ValueError("Paired distillation requires the 65K phase with document masks and CP1")
@@ -544,7 +584,7 @@ def pilot(
         context_axis_size=layout.rung.global_device_count // layout.batch_shards,
         schedule=schedule,
         stage=LadderStage(
-            model=lce_model(schedule.model, model_phase),
+            model=model,
             optimizer=dataclasses.replace(
                 schedule.optimizer,
                 schedule_extension=continuation.schedule_extension,
@@ -687,6 +727,11 @@ def pilot(
     help="Scale MuonH, AdamH and Adam rates for this phase while retaining the absolute decay schedule.",
 )
 @click.option(
+    "--expert-capacity",
+    type=click.FloatRange(min=0, min_open=True),
+    help="Absolute pooled-wave expert receiver factor. Omit to retain the recipe. Sender capacity stays fixed.",
+)
+@click.option(
     "--expert-bank-lr-multiplier",
     type=click.FloatRange(min=0, min_open=True),
     default=1.0,
@@ -800,6 +845,7 @@ def main(
     phase: str,
     attention: str,
     router_bias: str,
+    expert_capacity: float | None,
     distill: str | None,
     step_diagnostic: bool,
     gram_product: str,
@@ -859,6 +905,7 @@ def main(
         phase=phase,
         attention=Attention(attention),
         router_bias=RouterBiasMode(router_bias),
+        expert_capacity=expert_capacity,
         distill=DistillObjective(Distill(distill)) if distill else None,
         step_diagnostic=step_diagnostic,
         gram_product=GramProduct(gram_product),
