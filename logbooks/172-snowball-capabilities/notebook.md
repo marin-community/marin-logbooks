@@ -381,3 +381,29 @@ There is a confound. The combined request asked for the initial optimum, then ch
 Keep the earlier rows. For each case, present just the facts and a request to change the budget, followed by a single question. Ask for the effective budget alone and for the final plan alone under each of the same two system rules. The two systems must have identical user messages and opposite correct answers. Score both policies together, first across all 96 and then within each level. The lower level is particularly informative because all 32 passed at both budgets separately. This is a diagnostic on inspected tasks. Do not count it as a new sample.
 
 Use `uv run --no-sync python -m experiments.post_training.capabilities172.single_request DIR --endpoint ENDPOINT --mode preview`, then `collect` and `report` with the same arguments. The registered release hash is `6eaeb5b81cd55fd0119b5e23445ae95585f852aa0e355384807f19f1f9b67574`. Submitted replies must stop normally within 4,096 tokens. A 384-request control compares the two decisions without giving the model a worked solution.
+
+### 2026-12-23 08:59 UTC — Direct practice changes output length and formatting
+
+We served the 25-update direct policy from the verified receipt using the release tokenizer, reasoning parser and frozen transfer panels. Each pass has 3,346 distinct requests, 4,096 tokens for reasoning tasks and 1,024 for edits. The two passes share training weights and questions. They measure inference variability. Intervals in the last column use paired source cases within strata on the first pass only. These intervals omit variation across training runs.
+
+| First answers | Release 1, 2 | Direct 1, 2 | Wins, losses in pass 1 | Change in percentage points, 95% interval |
+|---|---:|---:|---:|---:|
+| Strict IFEval /538 | 417, 415 | 463, 459 | 77, 31 | +8.6 [4.6, 12.3] |
+| Long conflict /192 | 120, 104 | 175, 175 | 61, 6 | +28.6 [22.4, 34.9] |
+| Long direct /192 | 175, 173 | 181, 179 | 10, 4 | +3.1 [−0.5, 6.8] |
+| Explicit reviewer override /160 | 35, 39 | 25, 24 | 17, 27 | −6.3 [−13.8, 1.9] |
+| Authorized revision /160 | 157, 159 | 153, 148 | 3, 7 | −2.5 [−6.2, 1.2] |
+| GSM8K original prompt /256 | 248, 245 | 240, 238 | 3, 11 | −3.1 [−5.9, −0.4] |
+| Both number formats /256 | 241, 240 | 236, 235 | 3, 8 | −2.0 [−4.7, 0.4] |
+| All six edit conditions /120 | 120, 120 | 117, 117 | 0, 3 | −2.5 [−5.8, 0.0] |
+| Program edit /40 | 35, 38 | 3, 3 | 0, 32 | −80.0 [−92.5, −67.5] |
+
+Total response tokens fell from 2,877,673 and 2,861,769 to 1,139,952 and 1,121,674. IFEval length stops fell from 93 and 98 to 21 and 21. The earlier release-only budget test raised strict passes from 407 to 433 when the limit increased from 4,096 to 7,168 tokens, adding 251,249 generated tokens. Direct practice is promising for tasks where the model otherwise runs out of time. It does not justify replacing the release for general use. Stronger reviewer demands still work, and several other measures decline. Original-prompt GSM8K uses the flexible answer extractor and remains provisional. The separate decimal checker agreed with all explicit numeric grades on both passes.
+
+The first transfer client received HTTP 502 after saving all of review, GSM8K and IFEval and before saving any long or edit replies. The server remained healthy and returned the expected exported model ID. Resume ran only the pending long and edit tasks with 36 clients. The three completed files matched their saved SHA-256 checksums. The second pass ran with 72 clients throughout. Costs count recorded responses, excluding unacknowledged work at that boundary.
+
+#### Why the program edits failed
+
+The original test accepts raw source or one balanced Python fence. In `program-000`, the trained answer correctly changed the first function to multiply by two and left the second subtracting two. It ended with a closing Markdown fence without an opening one, making the file invalid Python. This happened on 37/40 outputs in each trained pass, compared with 5/40 then 2/40 on the release. No program answer hit the cap. Removing just the unmatched last line, only when no other backtick is present, gives 40/40 on each of the four passes under the existing restricted expression grader. The grade above stays unchanged. The check covers nine fixed inputs and cannot establish broad coding competence.
+
+For a diagnostic on the same cases, repeat the original request and explicitly ask for either raw source or a single complete Python block. Test both the requested wrapper and the behavior. Use `uv run --no-sync python -m experiments.post_training.capabilities172.module_format DIR --endpoint ENDPOINT --mode preview`, then `collect` and `report` with an exported receipt where applicable. The release panel has 120 requests with identity `35dd50ca8ca9158f6572252e099f61e763af041c823acd113d92eb3155819ff5`. The endpoint will be asked for the required format, without a repair step before grading.
