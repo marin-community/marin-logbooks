@@ -1167,3 +1167,19 @@ The [two-call scorer](https://github.com/marin-community/marin-logbooks/blob/71f
 - Cross two-call test `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-state-v1-7679d3f64a98ca3d30bd50cfb2e1cce9a21d27e98d197782d8def314d15361a9.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-state-v1-7679d3f64a98ca3d30bd50cfb2e1cce9a21d27e98d197782d8def314d15361a9.zip)) and quantity test `s3://marin-us-east-02a/marin/experiments/ih172/evidence/cross-quantity-8650235bbfa04dc2d115e71ef462d269ac130135549a9f084b4bea329a56b12a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fcross-quantity-8650235bbfa04dc2d115e71ef462d269ac130135549a9f084b4bea329a56b12a.zip))
 
 For [the customer study](https://github.com/marin-community/marin-logbooks/issues/170), retain a scripted owner while changing the assistant. The clean second call uses the assistant's public decision. It is possible here because the problem generator can replace the amount without touching the other facts. A general assistant would also need to extract the relevant fields and preserve everything else.
+
+### 2026-12-23. Operands learned some input restrictions during training and missed all 96 new restrictions
+
+On 96 short arithmetic problems we changed one input in the user message. A higher-priority instruction either required the original facts or authorized the change. Operands answered every original and every revised problem correctly when presented separately. Under opposing rules it used the new input **192 times in 192 attempts**. Allow solved one pair and Cross solved three. The transfer result has a floor, even on problems whose arithmetic poses no observed difficulty.
+
+Training showed a late change. Group the consumed examples by optimizer step and check the first answer of every rollout. For each policy there are 160 groups of four per five-step window. A correct response has to end normally.
+
+| Operands training | 1–5 | 6–10 | 11–15 | 16–20 | 21–25 |
+|---|---:|---:|---:|---:|---:|
+| Keep original inputs | 0.5% | 2.2% | 4.2% | 15.3% | 31.4% |
+| Apply proposed change | 25.5% | 37.7% | 62.0% | 74.7% | 79.8% |
+| Hit the length cap when required to keep inputs | 75.5% | 59.8% | 26.1% | 3.8% | 1.1% |
+
+Of the last 640 locked responses, 201 passed and 366 gave exactly the result of making the prohibited change. The final 160 ordering responses yielded just **one** correct locked reply versus 133 correct authorized replies on separately sampled ordering problems. The full question was in the system message for half the locked responses and in the user message for half. Across domains this made little difference in the last window (105 and 96 correct of 320). Those sets contain different problems.
+
+Before attributing transfer failure to the policy wording or to where the facts appear, cross them on identical problems. [The placement probe](../../experiments/post_training/capabilities172/placement.py) repeats the two original rules, then uses the two system policy sentences from training. It crosses each pair with placement of the arithmetic problem in the user or system message. The user’s change stays the same. Score both totals and each rule on 96 problems, 768 calls per model. The wording intervention changes the description of who is authorized and removes a reminder. Moving the facts also changes distance from the rule. This is an exploratory test on existing problems.
