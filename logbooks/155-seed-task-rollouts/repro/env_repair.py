@@ -2039,12 +2039,74 @@ def inline_satisfies(environment: str, staged: dict[str, str]) -> tuple[bool, li
     return not missing, missing
 
 
+def webuniverse_decision(value: str, environment: str) -> dict[str, Any]:
+    """Resolve one archive and decide whether its task needs no files, an inline map, or an image."""
+    reference = parse_reference(value)
+    archive_local = http_fetch(reference.repo, reference.revision, reference.archive, Path(tempfile.gettempdir()))
+    with tarfile.open(archive_local, "r:*") as handle:
+        names = [member.name for member in handle.getmembers() if member.isfile()]
+        declared = reference.subpath.rstrip("/") + "/"
+        candidates = sorted(
+            {name.rsplit("/environment/", 1)[0] + "/environment/" for name in names if "/environment/" in name}
+        )
+        root = ""
+        resolution = ""
+        if any(name.startswith(declared) for name in names):
+            root, resolution = declared, "declared"
+        elif len(candidates) == 1:
+            root, resolution = candidates[0], "corrected"
+        if not root:
+            return {"mode": "unfixable", "reason": f"no environment directory: layout {names[:6]}"}
+        dockerfile = ""
+        target = root + "Dockerfile"
+        if target in names:
+            payload = handle.extractfile(target)
+            dockerfile = payload.read().decode("utf-8", errors="replace") if payload else ""
+    rules = copy_rules(dockerfile)
+    members = webuniverse_members(archive_local, root, rules)
+    total = sum(len(data) for _, _, data, _ in members)
+    largest = max((len(data) for _, _, data, _ in members), default=0)
+    if not members:
+        ok, missing = inline_satisfies(environment, {})
+        if ok:
+            return {"mode": "empty"}
+        return {"mode": "unfixable", "reason": f"the recipe copies paths its archive lacks: {missing[:5]}"}
+    if largest <= INLINE_FILE_BYTES and total <= INLINE_TASK_BYTES:
+        candidate = json.loads(webuniverse_inline_map(archive_local, root))
+        ok, missing = inline_satisfies(environment, candidate)
+        if ok:
+            return {"mode": "inline", "files": json.dumps(candidate, ensure_ascii=False)}
+        return {"mode": "unfixable", "reason": f"the recipe copies paths its archive lacks: {missing[:5]}"}
+    return {"mode": "image"}
+
+
+def webuniverse_decisions(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Decide every held WebUniverse row in parallel; the pool rewrite then uses the decisions in order."""
+    with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+        futures = {
+            pool.submit(webuniverse_decision, row["ENVIRONMENT_FILES"], row["ENVIRONMENT"]): row["ENVIRONMENT_FILES"]
+            for row in rows
+        }
+        decisions: dict[str, dict[str, Any]] = {}
+        for done, future in enumerate(concurrent.futures.as_completed(futures), start=1):
+            decisions[futures[future]] = future.result()
+            if done % 500 == 0:
+                log.info("decided %d/%d WebUniverse rows", done, len(rows))
+    return decisions
+
+
 def apply_inline(fs: Any, workdir: Path, revision: str) -> dict[str, Any]:
     """Publish pool v3: staged files moved under the paths their Dockerfile copies, plus the no-image WebUniverse rows."""
     pool = read_parquet(fs, POOL)
     names = pool.column_names
     columns = {name: pool.column(name).to_pylist() for name in names}
     held = set(read_parquet(fs, UNRESOLVED).column("pool_task_key").to_pylist())
+    webuniverse_rows = [
+        {name: columns[name][index] for name in columns}
+        for index, source in enumerate(columns["SOURCE"])
+        if source == SOURCE_WEBUNIVERSE
+    ]
+    decisions = webuniverse_decisions(webuniverse_rows)
     environments: list[str] = []
     files: list[str] = []
     changed = collections.Counter()
@@ -2066,30 +2128,17 @@ def apply_inline(fs: Any, workdir: Path, revision: str) -> dict[str, Any]:
                 elif missing:
                     unfixable[key] = f"staged paths cannot be repaired by stripping: missing {missing[:5]}"
         elif source == SOURCE_WEBUNIVERSE:
-            result = probe_webuniverse(files_value)
-            if not result.get("root"):
-                unfixable[key] = f"no environment directory: layout {result.get('layout', [])[:6]}"
+            decision = decisions.get(files_value, {"mode": "unfixable", "reason": "no decision"})
+            if decision["mode"] == "empty":
+                new_files = ""
+                webuniverse_modes["empty"] += 1
+            elif decision["mode"] == "inline":
+                new_files = decision["files"]
+                webuniverse_modes["inline"] += 1
+            elif decision["mode"] == "image":
+                webuniverse_modes["images_pending"] += 1
             else:
-                members = webuniverse_members(Path(result["archive_local"]), result["root"], result.get("copy_rules", []))
-                total = sum(len(payload) for _, _, payload, _ in members)
-                largest = max((len(payload) for _, _, payload, _ in members), default=0)
-                if not members:
-                    ok, missing = inline_satisfies(environment, {})
-                    if ok:
-                        new_files = ""
-                        webuniverse_modes["empty"] += 1
-                    else:
-                        unfixable[key] = f"the recipe copies paths its archive lacks: {missing[:5]}"
-                elif largest <= INLINE_FILE_BYTES and total <= INLINE_TASK_BYTES:
-                    candidate = json.loads(webuniverse_inline_map(Path(result["archive_local"]), result["root"]))
-                    ok, missing = inline_satisfies(environment, candidate)
-                    if ok:
-                        new_files = json.dumps(candidate, ensure_ascii=False)
-                        webuniverse_modes["inline"] += 1
-                    else:
-                        unfixable[key] = f"the recipe copies paths its archive lacks: {missing[:5]}"
-                else:
-                    webuniverse_modes["images_pending"] += 1
+                unfixable[key] = str(decision.get("reason", "unfixable"))
         if new_files != files_value:
             changed[source] += 1
             if source in KEY_FIX_SOURCES:
