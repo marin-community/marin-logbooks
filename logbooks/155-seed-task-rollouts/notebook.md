@@ -395,3 +395,35 @@ status: active
   recipe, unchanged shard identity columns and unchanged assignment triples.
 - **Limitation.** Image-based repairs (the other 14,696 held rows' 6,163 images) wait on registry
   write authorization; the build is validated end to end in dry run but stops before the push.
+
+### 2026-12-23 19:45 UTC - v4: digest-pinned environment images for the held rows
+
+- **Question.** With v3's staged-path and no-image repairs published, how do the remaining held
+  rows get their setup files inside the 10 GB Daytona disk cap?
+- **Pins and inputs.** Pool v3 (`bb4ae0f9...`), staged image set built on cw-us-east-02a with
+  `env_repair.py --mode stage` (revision `4f1ce1ab4`; stage store
+  `s3://marin-us-east-02a/.../rollouts-20261222/env_repair/stage/`), push job
+  `/benfeuer/seed-envrepair-push-3` (revision `7e3f2be9e`, authorized once by the user), apply
+  `/benfeuer/seed-envrepair-apply-v4`, verify `/benfeuer/seed-envrepair-verify-v4`.
+- **Result.** 4,023 images pushed to `cr.hf.co/open-athena/seedtasks-envs`, each landing on its
+  recorded manifest digest. Pool v4 is
+  `s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/seed_tasks.filtered.v4.parquet`
+  (747,523 rows, sha256 `5d470e6f...`). 13,499 held rows now point at a digest-pinned image with
+  `ENVIRONMENT_FILES` empty: six-gym-sqlite 5,000 (13 shared database images, files flat in
+  `/workspace`), six-gym-pg 4,540 (12 database images), ProgramGym 1,533 (one image per task on a
+  shared Go/Rust/CMake toolchain base; 10 toolchain variants built once), DataWorld 572 (one image
+  per task over the declared scipy image, data at `/app/data`), automation-adapter 25, OfficeRL 2
+  and WebUniverse 1,827 (per-task recipe executed on a real workspace, so the git baseline,
+  `add_dev_script.py` and `npm install` results are in the image). Together with v3's 2,024
+  no-image repairs, 15,523 of the 15,730 held rows run; 207 are unfixable with evidence.
+- **Verification.** Same row count, `POOL_TASK_KEY` and `TASK_ID` order, published sha256 equal to
+  the recorded revision, unchanged shard identity columns on 7,616 shards and unchanged 5,952,568
+  assignment triples (`23ccf5a6...`).
+- **Limitation.** 193 WebUniverse recipes copy `/templates/<stack>/` from the private
+  `ghcr.io/webuniverse-nsl/webuniverse-*` base that no longer exists and is absent from the
+  archive; two DataWorld rows need 11.2 GB (over the 10 GiB cap); twelve DataWorld rows remain
+  unstaged because the 5.26 GB base pull stalled after repeated Hub 429s. All 207 keep their
+  original reference and are listed with reasons in `env_repair_report.json`.
+- **Decision and next action.** Pool v4 is final for this lane. A follow-up could retry the 12
+  DataWorld rows and, if the private WebUniverse base or its `/templates` assets surface, rebuild
+  those 193.
