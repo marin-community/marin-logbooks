@@ -22,6 +22,7 @@ from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LogScaling
 from experiments.grug.moe_hero_ep.train import build_train_dataset
 
 from . import train
+from .long_pool import LongPoolDataConfig
 from .native import inference_attention, stage_model_and_checkpoint
 from .tail import LossMass, audit_mixture
 
@@ -525,3 +526,31 @@ def test_d2048_65k_branches_share_16k_state_schedule_and_fresh_stream(previous, 
     initial = _sample_tokens(first, sample, parent.stop_step, key)
     assert initial != _sample_tokens(first, sample, parent.stop_step, jax.random.split(jax.random.PRNGKey(0))[0])
     assert _sample_tokens(first, sample, first.stop_step, key) == _sample_tokens(longer, sample, first.stop_step, key)
+
+
+def test_65k_pool_resume_reuses_the_pool_source_and_keeps_the_original_phase(sample, tmp_path):
+    def build(min_tokens, after=0):
+        step = train.pilot(
+            "d768",
+            phase="65k",
+            mix=train.LongMix(4.0),
+            attention=train.Attention.GROWING,
+            long_pool_min=min_tokens,
+            updates=384 if after else 128,
+            continue_after=after,
+            at_update=(8, 32, 64, 128, 256) if after else (8, 32, 64),
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    control, pool, resumed = build(None), build(262144), build(262144, 128)
+    assert isinstance(pool.data, LongPoolDataConfig)
+    assert pool.data.components == control.data.components
+    assert pool.data.train_weights == control.data.train_weights
+    assert pool.trainer.trainer.load_checkpoint_path[-1] == control.trainer.trainer.load_checkpoint_path[-1]
+    assert pool.trainer.trainer.checkpointer.base_path != control.trainer.trainer.checkpointer.base_path
+    assert (
+        resumed.trainer.trainer.load_checkpoint_path[-1] == f"{pool.trainer.trainer.checkpointer.base_path}/step-14897"
+    )
+    assert resumed.data == dataclasses.replace(pool.data, pilot_rows=384 * 64)

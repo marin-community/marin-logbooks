@@ -50,7 +50,7 @@ from marin.training.training import checkpoint_resume_paths, temporary_checkpoin
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import prefix_join
 
-from experiments.grug.moe.launch_datakit_moe_mix import _simulated_epoching_budgets
+from experiments.grug.moe.launch_datakit_moe_mix import _MIXTURE_BLOCK_SIZE, _simulated_epoching_budgets
 from experiments.grug.moe_hero_ep.harrier_long_context_mix import (
     _COOLDOWN_WEIGHTS,
     harrier_long_context_data_config,
@@ -88,6 +88,7 @@ from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig
 
 from .distant import with_distant_loss
+from .long_pool import LongPoolDataConfig, long_pool_report, with_long_pool
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
 from .tail import PREFIX_KEYS, TAIL_KEYS, audit_mixture, with_tail_loss
 
@@ -275,6 +276,7 @@ def pilot(
     distant_factor: float = 1.0,
     replay_fraction: float = 0.0,
     tail_factor: float = 1.0,
+    long_pool_min: int | None = None,
     lr_multiplier: float = 1.0,
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
@@ -298,6 +300,7 @@ def pilot(
     target_phase = PHASES[phase]
     layout = _extension_layout(size, target_phase, mesh)
     schedule = ladder_schedule(layout.rung)
+    rows = schedule.tokens_per_step // target_phase.seq_len
     continuation = lce_continuation(schedule.steps, target_phase)
     start = continuation.start_step
     suffix = ""
@@ -371,6 +374,14 @@ def pilot(
     if tail_factor != 1:
         suffix += f"-tail{tail_factor:g}".replace(".", "p")
         variant = (*variant, "tail", float(tail_factor), PREFIX_KEYS, TAIL_KEYS)
+    if long_pool_min is not None:
+        if phase != "65k" or replay_fraction or distant_factor != 1 or tail_factor != 1:
+            raise ValueError("A restricted long pool requires 65K with unmodified rows and loss weights")
+        blocks = math.ceil(updates * rows / _MIXTURE_BLOCK_SIZE)
+        if continue_after and math.ceil(continue_after * rows / _MIXTURE_BLOCK_SIZE) != blocks:
+            raise ValueError("The extended long pool would require a different supply guard")
+        suffix += f"-pool{long_pool_min}"
+        variant = (*variant, "long_pool", long_pool_min, blocks, _MIXTURE_BLOCK_SIZE)
     if lr_multiplier != 1:
         suffix += f"-lr{lr_multiplier:g}".replace(".", "p")
         variant = (*variant, "lr", float(lr_multiplier))
@@ -408,7 +419,7 @@ def pilot(
                 learning_rate=schedule.optimizer.learning_rate * lr_multiplier,
                 adam_lr=schedule.optimizer.adam_lr * lr_multiplier,
             ),
-            train_batch_size=schedule.tokens_per_step // target_phase.seq_len,
+            train_batch_size=rows,
             stop_step=continuation.stop_step,
             steps_per_eval=max(1, round((continuation.stop_step - start) / 4)),
             max_grad_norm=HERO_MAX_GRAD_NORM,
@@ -454,7 +465,9 @@ def pilot(
             trainer, tracker=tracker, checkpointer=checkpointer, load_checkpoint_path=resume_paths
         )
         data = sampled_data(ctx, schedule=schedule, phase=target_phase, start=start, mix=mix)
-        if replay_fraction:
+        if long_pool_min is not None:
+            data = with_long_pool(data, min_tokens=long_pool_min, pilot_rows=updates * rows)
+        elif replay_fraction:
             data = with_replay(data, fraction=replay_fraction)
         elif tail_factor != 1:
             data = with_tail_loss(data, factor=tail_factor)
@@ -550,6 +563,12 @@ def pilot(
     help="Target fraction of eligible document tokens replaced by distant copies. Exclusive with --distant-factor.",
 )
 @click.option(
+    "--long-pool-min",
+    type=click.IntRange(min=65_537),
+    help="Restrict sufficiently supplied long streams to documents above this token count.",
+)
+@click.option("--pool-report", is_flag=True, help="Report expected long-stream supply from length metadata, then exit.")
+@click.option(
     "--tail-factor",
     type=click.FloatRange(min=0, min_open=True),
     default=1.0,
@@ -574,6 +593,8 @@ def main(
     distant_factor: float,
     replay_fraction: float,
     tail_factor: float,
+    long_pool_min: int | None,
+    pool_report: bool,
     audit_tail_rows: int | None,
     lr_multiplier: float,
     updates: int,
@@ -595,6 +616,8 @@ def main(
         handoff = Handoff16K(*from_16k, at_update=from_16k_at_update, continue_after=from_16k_continue_after)
     if audit_tail_rows and (tail_factor == 1 or click.get_current_context().params["do_run"]):
         raise click.UsageError("--audit-tail-rows requires a non-unit --tail-factor and excludes --run")
+    if pool_report and (long_pool_min is None or click.get_current_context().params["do_run"]):
+        raise click.UsageError("--pool-report requires --long-pool-min and excludes --run")
     handle = pilot(
         size,
         phase=phase,
@@ -604,6 +627,7 @@ def main(
         distant_factor=distant_factor,
         replay_fraction=replay_fraction,
         tail_factor=tail_factor,
+        long_pool_min=long_pool_min,
         lr_multiplier=lr_multiplier,
         updates=updates,
         continue_after=continue_after,
@@ -613,6 +637,12 @@ def main(
         data_seed=data_seed,
         wandb_mode=wandb_mode,
     )
+    if pool_report:
+        configure_coreweave_s3()
+        data = materialized_config(handle, PUBLISHED_PREFIX).data
+        assert isinstance(data, LongPoolDataConfig)
+        click.echo(json.dumps(dataclasses.asdict(long_pool_report(data)), allow_nan=False))
+        click.get_current_context().exit()
     if audit_tail_rows:
         configure_coreweave_s3()
         config = materialized_config(handle, PUBLISHED_PREFIX)
