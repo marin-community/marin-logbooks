@@ -17,6 +17,21 @@ PLAN home regions. `serve_teacher.py` loads a catalog entry unchanged and lowers
 | GLM-5.3 AWQ INT4 | `cyankiwi/GLM-5.3-AWQ-INT4.yaml` | cw-us-west-01a | `/serve/teacher-glm` | TP8 | 8 |
 | Hy4 NVFP4 | `RedHatAI/Hy4-NVFP4.yaml` | cw-us-west-01a | `/serve/teacher-hy4` | TP8 | 8 |
 
+### Standby (durable config ready, NOT in rotation)
+
+Verified via `serve_teacher.py` and in-region reasoning + tool-call + fixed-load benchmark, but kept out of `fleet_guard.py`, `TEACHERS`, and active shard rotation until scheduled:
+
+| teacher | catalog entry | cluster | endpoint | layout | GPUs | fixed-load tok/s (c=16) |
+|---|---|---|---|---|---|---|
+| GLM-5.4 MXFP8 | `zai-org/GLM-5.4.yaml` | cw-us-east-08a | `/serve/teacher-glm54` | TP4 x PP2 (`[54, 52]`) | 8x GB200 (2 nodes) | 977.5 agg / 488.7 per node |
+
+```bash
+uv run python logbooks/155-seed-task-rollouts/teacher_fleet/serve_teacher.py \
+  --model-config experiments/evaluation/serve/models/zai-org/GLM-5.4.yaml \
+  --target-cluster cw-us-east-08a --endpoint-name /serve/teacher-glm54 \
+  --priority interactive --description 'teacher-fleet: GLM-5.4 MXFP8 standby replica (#155)'
+```
+
 Priority: `interactive` on cw-rno2a and cw-us-east-02a (non-preemptible), `batch` with preemptible
 placement on the cw-us-west-01a burst fleet.
 

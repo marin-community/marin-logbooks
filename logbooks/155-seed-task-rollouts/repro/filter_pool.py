@@ -200,6 +200,20 @@ TEACHERS: tuple[Teacher, ...] = (
     ),
 )
 
+# Verified standby teachers with durable #155 configs; NOT in active rollout rotation.
+STANDBY_TEACHERS: tuple[Teacher, ...] = (
+    Teacher(
+        "glm-5.4-mxfp8",
+        "GLM-5.4 MXFP8 (GB200)",
+        "zai-org/GLM-5.4",
+        "e123c583d8cea643b7fec941d9b4b925a4ca4c2b",
+        "glm-5.4-license",
+        262_144,
+        "cw-us-east-08a",
+        f"{TEACHER_CONFIG_DIR}/zai-org/GLM-5.4.yaml",
+    ),
+)
+
 WEBUNIVERSE_SLUG = "webuniverse_nsl_webuniverse_env"
 UNFIXABLE_STATE = "UNFIXABLE"
 

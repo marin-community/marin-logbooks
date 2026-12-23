@@ -50,18 +50,29 @@ WORKER_ENV_VARS = {"HF_HUB_DISABLE_XET": "1"}
 
 
 def _accelerator(gpu: str) -> AcceleratorChoice:
-    """Parse ``H100x8`` into an accelerator choice with no cluster or region pin."""
+    """Parse ``H100x8`` or ``GB200x4`` into an accelerator choice with no cluster or region pin."""
     variant, _, count = gpu.partition("x")
     if not variant or not count.isdigit():
-        raise ValueError(f"--gpu must look like H100x8, not {gpu!r}")
+        raise ValueError(f"--gpu must look like H100x8 or GB200x4, not {gpu!r}")
     return AcceleratorChoice(platform=Platform.GPU, gpu_type=variant.upper(), gpu_count=int(count))
 
 
-def _workspace_environment(secret_refs: tuple[str, ...]) -> EnvironmentConfig:
+def _default_gpu(model) -> str:
+    """Derive the per-node GPU slice from ``model.resource_hint.gpu``, defaulting to ``H100x8``."""
+    hint = getattr(model, "resource_hint", None)
+    gpu_map = getattr(hint, "gpu", None) if hint is not None else None
+    if gpu_map:
+        variant, count = next(iter(gpu_map.items()))
+        return f"{variant}x{count}"
+    return "H100x8"
+
+
+def _workspace_environment(secret_refs: tuple[str, ...], extra_env_vars: dict[str, str] | None = None) -> EnvironmentConfig:
     """Run the worker from the submitted checkout instead of a published marin-core."""
+    env_vars = {**WORKER_ENV_VARS, **(extra_env_vars or {})}
     return create_environment(
         workspace=str(Path.cwd()),
-        env_vars=dict(WORKER_ENV_VARS),
+        env_vars=env_vars,
         secret_refs=list(secret_refs),
         secret_behavior=SecretBehavior.ISOLATE,
     )
@@ -97,10 +108,11 @@ def _service_for(
     preemptible: bool,
     secret_refs: tuple[str, ...],
     broker: BrokerConfig | None = None,
+    gpu: str | None = None,
 ) -> tuple[IrisServiceConfig, ResourceConfig]:
     """Lower one catalog entry into a persistent service plus its top-level submission resources."""
     model = load_model_config(model_config_path)
-    accelerator = _accelerator("H100x8")
+    accelerator = _accelerator(gpu or _default_gpu(model))
     accelerator = replace(accelerator, geometry=serving_geometry(model.serve, accelerator, model.resource_hint))
     priority_band = priority_band_value(priority)
     api_model = API_MODEL_PREFIX + model.name
@@ -116,7 +128,12 @@ def _service_for(
         secret_refs=secret_refs,
     )
     worker_resources = replace(remote.iris.worker_resources, preemptible=preemptible)
-    iris = replace(remote.iris, worker_resources=worker_resources, worker_environment=_workspace_environment(secret_refs))
+    base_env_vars = dict(remote.iris.worker_environment.env_vars) if remote.iris.worker_environment else {}
+    iris = replace(
+        remote.iris,
+        worker_resources=worker_resources,
+        worker_environment=_workspace_environment(secret_refs, base_env_vars),
+    )
     service = IrisServiceConfig(
         model=remote.model,
         engine=remote.engine,
@@ -185,6 +202,11 @@ def main() -> int:
     parser.add_argument("--instances", type=int, default=1, help="replicas behind one endpoint")
     parser.add_argument("--priority", default="interactive", choices=("interactive", "batch", "production"))
     parser.add_argument("--preemptible", action="store_true", help="allow preemptible placement")
+    parser.add_argument(
+        "--gpu",
+        default=None,
+        help="per-node GPU slice such as H100x8 or GB200x4 (defaults from model.resource_hint.gpu)",
+    )
     parser.add_argument("--secret-ref", action="append", default=[], help="OpenBao secret ref for the worker")
     parser.add_argument("--description", default=None, help="Iris job description")
     parser.add_argument(
@@ -238,14 +260,19 @@ def main() -> int:
         preemptible=args.preemptible,
         secret_refs=secret_refs,
         broker=broker,
+        gpu=args.gpu,
     )
     print(_plan(service, submission, args.target_cluster))
     if args.dry_run:
         return 0
 
+    env_vars = {
+        **WORKER_ENV_VARS,
+        **(dict(service.iris.worker_environment.env_vars) if service.iris.worker_environment else {}),
+    }
     environment = EnvironmentSpec(
         extras=(),
-        env_vars=dict(WORKER_ENV_VARS),
+        env_vars=env_vars,
         secrets={},
         secret_behavior=SecretBehavior.ISOLATE,
         secret_refs=list(secret_refs),
