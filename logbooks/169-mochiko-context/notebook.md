@@ -885,3 +885,11 @@ In the two full-schedule d512 trials, using observations through 64 to predict 1
 **Supply.** [The metadata test](https://github.com/marin-community/marin-logbooks/commit/b7faf2937dcc0976d02c328d58060f2d3909eace) found 3535 expected long rows among 8192 at d768. The higher and lower thresholds can redirect 2969 and 3206 of them (84% and 91%) while covering the full 49,152-row shuffle block. Select 262,144.
 
 **d1536.** The 16× growing run with verified blocking at the worker stopped before the first checkpoint. NCCL RAS reported unchanged collective counts across all 13 groups at 10:38:32, 10:39:43 and 10:40:51. All four hosts showed collective waits. Worker blocking alone does not resolve this reliably. Cancel this attempt. Keep EP8/CP1, four nodes and the same schedule, use synchronous XLA collectives with overlap 1 instead of host CUDA blocking, add a save at 96 for a distinct output and retain all prior tests. The new runtime flags are `--xla_gpu_shard_autotuning=false --xla_gpu_disable_async_collectives=ALLCOLLECTIVES --xla_gpu_experimental_parallel_collective_overlap_limit=1`.
+
+### 2026-12-23 10:43 UTC - 65K losses at two ends of the ladder
+
+At d1536 4× standard at 128 updates, the forecast .029685 and observed .029699 agree closely because book and code errors (+.000297 and −.000270 measured minus forecast) cancel. MRCR was .455809 vs .458562 predicted.
+
+At d512 128 with the full 16K parent, the standard/growing gains were .032867/.037213, compared to .032722/.036681 predicted. The observed improvement was +.004346 [.002204, .006571], with full −.005071 and 4K −.000725. The **16K** cost was +.001219 [.000344, .002126]. For the final step 184 the standard/growing predictions are .03297/.03705 (difference +.00408) via inverse root, .03341/.03740 via log. Check the earlier inference ramp as at d768 and d1024.
+
+The d1024 improvement at 1024 updates with early inference transfers to the long action panel with a caveat. Gain rose .007054 [.005047, .009051]. Full loss fell .005891, but short rose .001162 [.000076, .002237]. On books and code the 16K to 65K gain increase .00217 [.00104, .00329] splits into +.00084 [−.00016, .00183] in real-prefix benefit and .00132 less cost from unrelated history. This supports better resistance to distraction. More information extracted from the real prefix remains uncertain.
