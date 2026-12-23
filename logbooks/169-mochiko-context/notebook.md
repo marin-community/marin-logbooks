@@ -1358,3 +1358,20 @@ The second data order (seed 169) reached G=.031397 on 4× standard and .033901 o
 **D2048 4× growing.** At 512, G=.033542, Δ−.000157 [−.001344, .001022]. Transferring the d1024 increment missed by .00020 on level and .00005 on effect, vs .00213/.00038 for holding and .00111/.00077 for inverse root. The conditional effect rule missed by .00016. Earlier inference had ΔG −.000026 and Δ32K +.001128. No evidence of a benefit at this horizon.
 
 **Residual audit.** [Independent GPU checks](https://github.com/marin-community/marin-logbooks/commit/4dd47a85a997e9d149c9918e50fd75922e699210) on a full-length book and code example at each of d768, d1024 and d2048 passed. All six biases were invariant to suffix and gold label changes. At each guard boundary the first excluded token had no effect and the last eligible successor changed the counts as expected. Maximum error in log biases was 2.02×10⁻⁶. Maximum sampled correction error was 8.00×10⁻⁶ bits. The causality check covers these examples.
+
+### 2026-12-23 13:57 UTC - What reproduced across training shuffles
+
+[Paired effect scorer](https://github.com/marin-community/marin-logbooks/commit/a027a65e05e76db6946e4ee0a1b5fd5e980dcd55). For d1024 at 1024 updates, run `paired_effect --sources book code --caps 4k 8k 16k 32k` with the 65K panel and two pairs of `p65` runs (4,16gr) and (4s,16gsr). Repeat for `pa65` with the action panel, `--sources agent` and no 8K cap. Average the paired changes per draw. Positive loss deltas are costs.
+
+| Domain | Standard G | Joint G | ΔG | Δ4K | Δfull |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Books | .020910 | .021993 | +.001084 [−.000174, .002450] | −.000781 | −.001865 |
+| Marin packages | .042201 | .045766 | +.003565 [.002144, .005032] | +.000445 | −.003121 |
+| Mean | .031555 | .033880 | +.002325 [.001345, .003278] | −.000168 | −.002493 |
+| Long actions | .135496 | .141681 | +.006185 [.004430, .007926] | +.000823 | −.005362 |
+
+The 7.4% book/code gain increase also holds from 16K (+.002107) and 32K (+.001797). The difference between shuffle effects is .000359 [−.000568, .001211]. Larger actions gain is partly due to worse local loss and violates the .0005 point screen. From 16K, actions improve +.004411 with 16K loss −.000952. On AgenticBPB dev the new seed improved gain .000558 [.000402, .000665] but only .000130 came from better full loss. These results do not justify a blanket recommendation on tools.
+
+**Document transfer.** Freeze the per-domain estimates in the table as forecasts for both shuffles averaged on the 26 additional books and 32 additional actions (holdout65). Their histories differ from development. Some books were used for a separate 16K check and a d1536 inference test used these domains. Compare forecasts to zero. Reserve the 46 unrelated code packages for the later frozen comparison across widths.
+
+**Action correction at d2048.** Strength .25 reduced 65K full loss by .000969 [.000591, .001343] on standard and .000930 [.000577, .001290] on the joint arm. Permuted donors reduced it by .000197 and .000218, respectively. A small component of the effect may be shared style. Both native totals and suffix causality checks have passed on the main panel.
