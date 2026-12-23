@@ -28,6 +28,14 @@ goes stale on the next commit.
 
 ## Experiments
 
+### Mochiko paired-view distillation
+
+The [research branch for logbook 169](https://github.com/marin-community/marin-logbooks/issues/169)
+tests a 4K auxiliary view during 65K training. This active experiment derives from
+`experiments/grug/moe_hero_ep/`. The [initial change](https://github.com/marin-community/marin-logbooks/commit/90a3d19514bf85a39eb32d6c8b4e52eac8f19d7a)
+adds an optional training loss to that copy. The [objective and controls](https://github.com/marin-community/marin-logbooks/blob/90a3d19514bf85a39eb32d6c8b4e52eac8f19d7a/logbooks/169-mochiko-context/distill.py)
+live with the [measurement notebook](https://github.com/marin-community/marin-logbooks/blob/90a3d19514bf85a39eb32d6c8b4e52eac8f19d7a/logbooks/169-mochiko-context/notebook.md).
+
 ### grug-base-template
 - Path: `experiments/grug/base/`
 - Origin: base

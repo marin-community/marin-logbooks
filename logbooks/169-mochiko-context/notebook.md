@@ -2018,3 +2018,26 @@ In the direct d768 65K 16× growing arm, add an auxiliary 4K view. Within each r
 Use the same handoff, shuffle, optimizer, learning rate and 8/32/64/128 saves as the router test with router updates enabled. CP1. The coefficient on the auxiliary mean is .05 × sqrt(64/65536) = .0015625. This holds the gradient scale down on the sparse term. A row with no eligible target contributes zero. The auxiliary pass adds 6.25% model tokens plus projections and communication. Count its cost. Keep the original branch's routing statistics and quantile-bias update.
 
 Start with adaptive to test the training path, then CE and constant. Compare against baseline and both controls. Advance on ≥.0005 lower full BPB with positive G4 and G16 changes, and costs at all 4K–32K windows ≤.0005. Use d1024 and an exchanged-prefix test on a successful arm. Evaluate on the same 79 documents at training attention. The separate global output experiment uses its own fixed sample from the same Harrier pool. No prompts from the evaluation set are added to training.
+
+### 2026-12-23 18:26 UTC - Long-book replication, handoff and two targeted interventions
+
+**262K.** The d1536 4× result at 64 is .008876 G64. All the forecasts from 32 were low, including hold .005228, all-prefix inverse root .005902, d1024 transfer .00592, rate anchor .006781 and log .00788. At 128 observed .008599 vs the respective .005228/.006817/.01003/.007879/.01063. The equal mix of inverse root and increment gives .00842, reducing absolute error by between .00014 and .00413 on paired title resamples. From `65pub`, full loss falls .012675 [.009710, .015983] while 4K and 64K increase .001663 and .001426.
+
+The 72-title replication reverses the outcome of the d1024 24-title screen. Use the same `paired_effect` comparison, 4K and 64K caps, book only. The table reports BPB.
+
+| d1024 on 72 | 4K | 64K | Full | G64 |
+| --- | ---: | ---: | ---: | ---: |
+| 65K parent, original inference | .943789 | .919498 | .921373 | −.001875 |
+| 65K parent, 262K inference | .943789 | .919498 | .929028 | −.009530 |
+| 254 updates, 4× | .945018 | .919941 | .914869 | .005072 |
+| 75% interpolation | .944024 | .919543 | .916345 | .003198 |
+
+At 75% the changes from fixed attention are +.012728 G64 [.011338, .014163], −.012683 full [−.014006, −.011404], +.000235 at 4K and +.000045 at 64K. Compared with the original parent the improvement in G64 is .005073 [.001425, .009097] and in full BPB .005028 [.001408, .009096]. At d768 on 72, switching to this same reference gives +.007503 [.003542, .012000] G64 and −.008836 full for its 75% model. The d1024 second-round winner at 25% has negative G64 (−.004307) and costs .001670 full relative to the original parent. Drop it. Carry the d768 choice of 75% unchanged to d1536 4× at 128, 256 and the endpoint. Check original and fixed-attention baselines and released 262K weights. Score the two panels separately. Report 4K and 64K costs, including any over .0005.
+
+**65K.** At d2048 the direct arm gave .03309 G4 at 768 with .54356 short and .51047 full. The d1024 forecast from 128 errs by +.00070, −.00192 and −.00262 respectively. The reduction in absolute error on gain relative to holding was between .00100 and .00544. Inverse root predicted .03302. At d1536 the 16× standard continuation at 256 gave .03103 vs .03069 inverse root and .03014 held. The 16× minus 4× difference .00104 exceeds the prediction .00048, but its error difference from holding includes zero.
+
+At d768 after 256 updates at 16K then 256/512 at 65K, standard 4× reached G4 .02710/.02863 and growing 16× .03185/.03256. The log predictions at 512 (.02773/.03209) were closer than inverse root (.02658/.03095). With matched total updates the growing direct advantage at 512/768 total is +.000661 [−.000461, .001797] / +.000438 [−.000461, .001372]. The 4K/full differences are −.002198/−.002859 and −.000164/−.000602. At d1024 and 768 total the same contrast gives +.001178 [.000375, .002000] G4 but +.000694 short and −.000485 [−.001770, .000823] full. The standard contrast gives +.000963 [−.000161, .002050] with short/full +.001021/+.000059. Both miss the short-loss rule.
+
+**Interventions at d768.** The 18:03 attention corrections matched the unmodified model exactly on all 316 control rows at zero steps and all 158 protected rows at every save. At 32/128/512 the changes in full BPB are −.000053/−.000133/+.000041 at .003 and −.000139/−.000097/+.000055 at .01. No change clears .0005. Stop.
+
+The 17:58 frozen balancing biases at 128 gave −.000713 full [−.001623, .000168] and −.000572/−.000420/−.000192/−.000952 at 4/8/16/32K. G4 changed by +.000141 [−.000608, .000919] and G16 by +.000521 [−.000279, .001295]. This meets the point-estimate screen. Test the same intervention at d1024 before drawing a conclusion. The sign of the G4 difference changed from 64 to 128. W&B was offline. The launch has no external live routing dashboard.
