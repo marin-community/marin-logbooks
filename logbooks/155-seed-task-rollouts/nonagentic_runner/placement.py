@@ -73,10 +73,8 @@ CONCURRENCY = 16
 # at 16 in flight its generations overrun the serving gateway's 180 s forwarding budget and come back as
 # 504s. Four in flight keeps a request near 40-60 s on one engine.
 CONCURRENCY_BY_TEACHER = {
-    # Hy4 is KV-bound (0.88-0.91 at 4 in flight, 10 waiting per replica), so few requests at a time;
-    # it gets its capacity from 6 replicas. Kimi and Inkling sat with 0 waiting and KV under 0.25.
-    "hy4-nvfp4-h100": 6,
-    "kimi-k3.1-pro-reap50-h100": 48,
+    # Hy4 is KV-bound, so few requests per replica; it gets its capacity from ten replicas.
+    "hy4-nvfp4-h100": 4,
     "inkling-2-small-h100": 48,
 }
 # Every teacher gets the same 32,768-token output cap. A stop on the length limit scores as a failure,
@@ -99,14 +97,13 @@ HY4 = "hy4-nvfp4-h100"
 # (teacher, region, endpoint, replica count). A count above one names replicas behind one brokered
 # endpoint; every replica gets its own slot so each one carries its calibrated concurrency.
 SLOT_SPECS: tuple[tuple[str, str, str, int], ...] = (
-    (DEEPSEEK, RNO2A, "/serve/teacher-deepseek", 1),
+    (DEEPSEEK, RNO2A, "/serve/teacher-deepseek", 2),
     (ERGO, RNO2A, "/serve/teacher-ergo", 1),
-    (MISTRAL, RNO2A, "/serve/teacher-mistral", 1),
-    (KIMI, RNO2A, "/serve/teacher-kimi", 1),
+    (MISTRAL, RNO2A, "/serve/teacher-mistral", 2),
     (MUSE, EAST_02A, "/serve/teacher-muse", 1),
     (INKLING, EAST_02A, "/serve/teacher-inkling", 1),
-    (GLM, WEST_01A, "/serve/teacher-glm", 6),
-    (HY4, WEST_01A, "/serve/teacher-hy4", 4),
+    (GLM, WEST_01A, "/serve/teacher-glm", 10),
+    (HY4, WEST_01A, "/serve/teacher-hy4", 10),
     (INKLING, WEST_01A, "/serve/teacher-inkling-west", 4),
     (MISTRAL, WEST_01A, "/serve/teacher-mistral-west", 2),
     (DEEPSEEK, WEST_01A, "/serve/teacher-deepseek-west", 1),
@@ -116,10 +113,23 @@ SLOT_SPECS: tuple[tuple[str, str, str, int], ...] = (
     (ERGO, WEST_01A, "/serve/teacher-ergo-w1", 1),
     (ERGO, WEST_01A, "/serve/teacher-ergo-w2", 1),
     (ERGO, WEST_01A, "/serve/teacher-ergo-w3", 1),
-    (KIMI, WEST_01A, "/serve/teacher-kimi-w1", 1),
-    (KIMI, WEST_01A, "/serve/teacher-kimi-w2", 1),
-    (KIMI, WEST_01A, "/serve/teacher-kimi-w3", 1),
-    (KIMI, WEST_01A, "/serve/teacher-kimi-w4", 1),
+)
+
+# Pulled from #155 on the coordinator's 18:45 ruling: Kimi's unfinished chat shards move to the other
+# seven teachers and its endpoint pair is cancelled. Finished Kimi rows stay where they are.
+PULLED_TEACHER = KIMI
+_TEACHER_FIELDS = (
+    "teacher",
+    "teacher_display",
+    "teacher_slug",
+    "teacher_repo",
+    "teacher_revision",
+    "teacher_license",
+    "teacher_config",
+    "teacher_config_revision",
+    "teacher_max_context",
+    "region",
+    "execution_region",
 )
 
 # Home:west node shares from the teacher-fleet rebalance (STATUS.md, 21:30 ruling).
@@ -127,9 +137,8 @@ HOME_SHARES: dict[str, tuple[str, int, int]] = {
     INKLING: (EAST_02A, 1, 4),
     MUSE: (EAST_02A, 2, 6),
     ERGO: (RNO2A, 2, 6),
-    KIMI: (RNO2A, 2, 8),
-    DEEPSEEK: (RNO2A, 1, 1),
-    MISTRAL: (RNO2A, 1, 2),
+    DEEPSEEK: (RNO2A, 2, 1),
+    MISTRAL: (RNO2A, 2, 2),
     GLM: (WEST_01A, 0, 1),
     HY4: (WEST_01A, 0, 1),
 }
@@ -214,6 +223,48 @@ def run_config(teacher: dict) -> dict:
     }
 
 
+def _completed_shards(teacher: str) -> set[str]:
+    """Shard ids the ledger records as complete for one teacher, so a pulled teacher's rows are kept."""
+    ledger = LANE_DIR / "ledger.parquet"
+    if not ledger.exists():
+        return set()
+    table = pq.read_table(ledger, columns=["shard_id", "teacher", "state"])
+    return {row["shard_id"] for row in table.to_pylist() if row["teacher"] == teacher and row["state"] == "complete"}
+
+
+def _reassign_pulled_teacher(rows: list[dict]) -> list[dict]:
+    """Move a pulled teacher's unfinished shards onto the remaining teachers, balancing task counts.
+
+    A moved shard takes the target teacher's identity and region, and a ``-kimi`` suffix on its shard id so
+    its rollout parquet cannot collide with the pulled teacher's partial one.
+    """
+    done = _completed_shards(PULLED_TEACHER)
+    templates: dict[str, dict] = {}
+    for row in rows:
+        if row["teacher"] != PULLED_TEACHER and row["teacher"] not in templates:
+            templates[row["teacher"]] = row
+    targets = sorted(templates)
+    load = {target: 0 for target in targets}
+    moved_rows: list[dict] = []
+    for row in rows:
+        if row["teacher"] != PULLED_TEACHER:
+            moved_rows.append(row)
+            continue
+        if row["shard_id"] in done:
+            continue
+        target = min(targets, key=lambda name: (load[name], name))
+        load[target] += int(row["n_tasks"])
+        template = templates[target]
+        moved = dict(row)
+        for field in _TEACHER_FIELDS:
+            moved[field] = template[field]
+        moved["shard_id"] = (
+            row["shard_id"].replace(f"__{row['teacher_slug']}__", f"__{template['teacher_slug']}__") + "-kimi"
+        )
+        moved_rows.append(moved)
+    return moved_rows
+
+
 def write_chat_graded_manifest(dest_path: str) -> tuple[list[dict], str]:
     """Derive the live text-only chat manifest from the cordon manifest, repointed to the graded pool."""
     import io
@@ -232,6 +283,7 @@ def write_chat_graded_manifest(dest_path: str) -> tuple[list[dict], str]:
         # Exclude the 13 old mixed Ricardo Stage 3 shards from the pre-mode-audit v3 pool.
         and not (row["source"] == "Ricardo Stage 3" and "seed_tasks.filtered.v3.parquet" in row["pool"])
     ]
+    rows = _reassign_pulled_teacher(rows)
     # Order pass 1 with small graded shards (<= 64 tasks) first so every teacher's home slot lands
     # graded rows quickly for early verification, then preserve pass/queue_position order.
     rows.sort(
