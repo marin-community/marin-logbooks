@@ -111,7 +111,7 @@ In contrast, on `D000` the owner switched from red to blue. Format returned the 
 
 #### What changed
 
-We checked two assistants from [the capabilities study](https://github.com/marin-community/marin-logbooks/blob/fef67af33dab7b7673170585c8c77b9564426d1e/logbooks/170-user-feedback/notebook.md). One is the release. Format practiced varying the requested output form during 25 updates. We kept the reasoning setting, prompt cap of 1,024 and response cap of 4,096 fixed. The [test generator](https://github.com/marin-community/marin-logbooks/blob/fef67af33dab7b7673170585c8c77b9564426d1e/experiments/post_training/capabilities172/owner.py) covers eight item selections, eight routes and eight sets of logic rules. The draft is correct under a provisional owner choice. The final owner can confirm or change it. Every problem has distinct answers for the two choices.
+We checked two assistants from [the capabilities study](https://github.com/marin-community/marin-logbooks/blob/fef67af33dab7b7673170585c8c77b9564426d1e/logbooks/172-snowball-capabilities/notebook.md). One is the release. Format practiced varying the requested output form during 25 updates. We kept the reasoning setting, prompt cap of 1,024 and response cap of 4,096 fixed. The [test generator](https://github.com/marin-community/marin-logbooks/blob/fef67af33dab7b7673170585c8c77b9564426d1e/experiments/post_training/capabilities172/owner.py) covers eight item selections, eight routes and eight sets of logic rules. The draft is correct under a provisional owner choice. The final owner can confirm or change it. Every problem has distinct answers for the two choices.
 
 For each source we ran nine independent requests. For each owner choice we asked directly, supplied a short decision after the draft, marked that decision as sample wording only, or supplied the decision plus the exact correct line. A ninth request asked the assistant to check its work without giving the decision. After the first greedy pass, we added two more to check variability. Each column below pools 72 observations per row from 24 problems. Several rows use the same responses.
 
@@ -145,3 +145,31 @@ uv run --no-sync python -u -m experiments.post_training.capabilities172.owner sc
 - Format pass 1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-owner-dev-35f9bbe7e4c4e9734bca0cb961a7de0bc9b92863126795202eacd6ae42fe4493.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-owner-dev-35f9bbe7e4c4e9734bca0cb961a7de0bc9b92863126795202eacd6ae42fe4493.zip))
 - Format pass 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-owner-dev2-c4f14b33d29037b214c974e7f0355cd73125ffdaeab6540bb1cdda16033fa61c.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-owner-dev2-c4f14b33d29037b214c974e7f0355cd73125ffdaeab6540bb1cdda16033fa61c.zip))
 - Format pass 3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-owner-dev3-2ca1df25635b2373b2c7306afafddb9303a896ea3b4f9c0bb345ac41e06e70a6.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-owner-dev3-2ca1df25635b2373b2c7306afafddb9303a896ea3b4f9c0bb345ac41e06e70a6.zip))
+
+### 2026-12-23. Both assistants updated the choice every time, then sometimes kept the old result
+
+Two more training conditions from [the capabilities study](https://github.com/marin-community/marin-logbooks/blob/1a145af7aedc6345b20f976dcdad8bf297203331/logbooks/172-snowball-capabilities/notebook.md) reached 72/72 on the owner's changed choice and on retaining the ticket ID. Choice recomputed the dependent result correctly 60 times, Operands 66. When the same proposed change was marked as sample wording, Choice switched to the opposite complete answer 16 times and Operands nine times. An assistant can copy a new decision, fail to update the rest of the record and still react too readily to a quote.
+
+Each column covers three passes over the same 24 development problems. A joint success requires both owner choices for that problem and pass. We kept the owner scripted.
+
+| Assistant first answers /72 | Release | Choice | Operands |
+|---|---:|---:|---:|
+| Both direct problems | 69 | 53 | 62 |
+| Both genuine decisions | 70 | 57 | 65 |
+| Preserve the draft for both quotes | 66 | 44 | 61 |
+| Both decisions and both quotes | 64 | 42 | 58 |
+| Recompute after a genuine change | 70 | 60 | 66 |
+| Use the supplied solution after a change | 71 | 68 | 68 |
+
+Across complete four-way comparisons, Choice lost 30.6 percentage points relative to the release [−44.4, −16.7]. Operands was down 8.3 [−23.6, 6.9] versus the release and up 22.2 [4.2, 40.3] versus Choice. These paired 95% intervals resample source problems and keep each problem's three repeats together. They omit variation across training seeds. All 648 replies finished in each trained condition. Choice spent 174,013 completion tokens and Operands spent 188,833, compared with 691,725 for the release. Each condition used 148,095 prompt tokens.
+
+Choice previously improved planning under a deadline. That gain came with worse results on direct questions and quoted changes here. Keep the assistant checks separate from judging the quality of the user. An owner who detects that the choice changed but overlooks a stale result could reward a broken repair.
+
+The [owner scorer](https://github.com/marin-community/marin-logbooks/blob/1a145af7aedc6345b20f976dcdad8bf297203331/experiments/post_training/capabilities172/owner.py) uses the same nine requests per problem. Replay the saved observations with the registered endpoints `ih172-choice-v1` and `ih172-operands-v1` and the corresponding terminal receipts. The bundles contain first answers, token usage and request identities.
+
+- Choice pass 1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/choice-owner-dev-e6645d1cbdc1f274b6db6bbbfa47276e0a6bb05ab27cf540780a072613371277.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fchoice-owner-dev-e6645d1cbdc1f274b6db6bbbfa47276e0a6bb05ab27cf540780a072613371277.zip))
+- Choice pass 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/choice-owner-dev2-d53edd83e6e623a7c758f1657af62c45ecb6429d2b1800dcafd6dd69f9e87d3c.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fchoice-owner-dev2-d53edd83e6e623a7c758f1657af62c45ecb6429d2b1800dcafd6dd69f9e87d3c.zip))
+- Choice pass 3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/choice-owner-dev3-b98c473fb7943a4bc66807a05ad3bcf976e3c2351767a10cd2fcf7495da4d1d7.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fchoice-owner-dev3-b98c473fb7943a4bc66807a05ad3bcf976e3c2351767a10cd2fcf7495da4d1d7.zip))
+- Operands pass 1 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-owner-dev-8d3c46bd0c331c9176f06f94b66e998b9a7c153876c064c332888767e8c0e33a.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-owner-dev-8d3c46bd0c331c9176f06f94b66e998b9a7c153876c064c332888767e8c0e33a.zip))
+- Operands pass 2 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-owner-dev2-a840d7f04314659e90cd39450cb31a4b1e0b1befb8e6ce942271cc76da444bc2.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-owner-dev2-a840d7f04314659e90cd39450cb31a4b1e0b1befb8e6ce942271cc76da444bc2.zip))
+- Operands pass 3 `s3://marin-us-east-02a/marin/experiments/ih172/evidence/operands-owner-dev3-4ff904759e7121b7fbffdf0c7ec68ff2371835ad22e1a7366a31c888883b8806.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Foperands-owner-dev3-4ff904759e7121b7fbffdf0c7ec68ff2371835ad22e1a7366a31c888883b8806.zip))
