@@ -71,3 +71,22 @@ Average natural short BPB improved from 0.75541 to 0.74218 and full BPB from 0.7
 The full recipe changes 1,153 updates of training and QK scale (1.30 to 1.48). Measure the original weights at 1.48 to separate their effects. The Qwen job `cg169-e16-q08-a` failed while creating the Triton cache. `cg169-e16-q08-b` sets a writable cache under /tmp. No scores from failed jobs enter comparisons.
 
 A [separate d2048 branch](https://github.com/marin-community/marin/commit/f37fbcfec5) now has a 4K checkpoint at step 220788 and an ongoing 16K run. Hold out its extension outcomes as an additional prospective check. It uses a sample of the original store. Include that difference when interpreting transfer.
+
+### 2026-12-23 05:56 UTC - Freeze two larger-rung predictions before measuring extension checkpoints
+
+The 16K natural gain after 16K training was 0.02579, 0.02333 and 0.02558 BPB on d512, d768 and d1024. The unextended larger models lost 0.02907 BPB (d1536) and 0.07071 (d2048) when given long prompts. I expect that loss to be largely recoverable. **Primary forecast** fits post-extension gain to an intercept and log active non-embedding parameters and subtracts each measured starting gain to predict improvement. Compare its absolute error to carrying forward d1024's post-extension gain. **Alternative** extrapolates the raw change from 4K directly. We observed the large models' initial losses before choosing this comparison. We have neither scored nor inspected any d1536 or d2048 post-extension targets.
+
+[Forecast source](https://github.com/marin-community/marin-logbooks/commit/e2aac222f6b3e6c9c9fd4d47c2550fa5e3527fd5). Run `uv run python -m logbooks.169-mochiko-context.forecast --target d1536 --corpus panel16.jsonl.gz --pair BASE512 POST512 --pair BASE768 POST768 --pair BASE1024 POST1024`, and repeat for d2048. Fit each stage separately. To audit, append the held-out pair and `--verify`. The intervals below resample documents, sharing draws across all widths. They omit training variation and extrapolation error. As a rough check, a two-width fit missed d1024's 16K natural gain by −0.00452 and MRCR by +0.00020 BPB. With only three training widths, a reliable model-error interval is unavailable.
+
+| Target | Trained to | Natural gain [95% panel interval] | Implied improvement | Direct change fit | MRCR gain [95% panel interval] |
+| --- | --- | ---: | ---: | ---: | ---: |
+| d1536 | 16K | 0.02462 [0.01856, 0.03133] | 0.05369 | 0.03090 | 0.41338 [0.37434, 0.45552] |
+| d1536 | 65K | 0.02401 [0.01808, 0.03061] | 0.05308 | 0.03029 | 0.40158 [0.36342, 0.44325] |
+| d1536 | 262K | 0.02294 [0.01697, 0.02937] | 0.05201 | 0.02922 | 0.40251 [0.36454, 0.44320] |
+| d2048 | 16K | 0.02451 [0.01832, 0.03101] | 0.09522 | 0.03327 | 0.36746 [0.33272, 0.40332] |
+| d2048 | 65K | 0.02259 [0.01664, 0.02896] | 0.09330 | 0.03135 | 0.34604 [0.31251, 0.38094] |
+| d2048 | 262K | 0.02098 [0.01513, 0.02710] | 0.09169 | 0.02974 | 0.34679 [0.31374, 0.38101] |
+
+Jobs use the prefix `cg169-e16-d{width}-{stage}-`, with stage in 4, 16, 65, 262 or 4q148 (the original weights evaluated at 1.48). The job suffix and snapshot were `a` on d512 and d768 ([26a2899](https://github.com/marin-community/marin-logbooks/commit/26a2899f32c4c7b06b217f4056f46cd443e7ed39)), `b` on d1024 ([7667dac](https://github.com/marin-community/marin-logbooks/commit/7667dac847cf1636596de2e5ce24c556af840a65)), and `a` on the d1536 and d2048 4K baselines ([2183daf](https://github.com/marin-community/marin-logbooks/commit/2183dafe2cf4f0eb1d94ef4ab5c73c40f182be9f)). All used one H100 with 16,384 batch tokens except d1024 and d1536 (32,768 batch tokens) and d2048 (four H100s). Each produced 1,096 verified scores. d1024's original one-row execution failed at KV head alignment. A two-row batch succeeded. [The singleton regression fix](https://github.com/marin-community/marin-logbooks/commit/b65aba1f2f71c0690ac25fce95920d12de207146) will cover longer sequences.
+
+Qwen 0.8B (`cg169-e16-q08-c`) scored 0.03710 natural gain and 0.53600 full BPB. Qwen 2B (`cg169-e16-q2b-a`) scored 0.03415 and 0.47855. Both got 64/64 lookup targets, as did d1024 after the 16K phase, despite different natural-context gains. The earlier 0.8B attempt with an explicit cache also failed. [Separating the JAX imports](https://github.com/marin-community/marin-logbooks/commit/7667dac847cf1636596de2e5ce24c556af840a65) prevented jax-triton from clearing the runtime's Triton cache setting. Both references use that revision and one H100.
