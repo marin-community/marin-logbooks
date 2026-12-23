@@ -71,6 +71,10 @@ from experiments.marin_tokenizer import marin_tokenizer
 logger = logging.getLogger(__name__)
 
 DECON_ROOT = "s3://marin-us-east-02a/marin/lcemix/decon/2026.12.23-r4"
+# The key table is counted over a bounded sample of each reference shard, so its counter files are
+# keyed to that sample and live apart from any earlier full-shard attempt.
+KEYS_ROOT = f"{DECON_ROOT}/keys-bounded"
+REFERENCE_TOKENS = 200_000
 CACHE_EXEMPLAR = {"input_ids": np.empty(0, dtype=np.int32)}
 # Resources of one cache shard's task: it holds a decode window of about one million tokens.
 SHARD_WORKER = ResourceConfig(cpu=2, ram="16g", disk="24g")
@@ -151,6 +155,22 @@ def id_records(shard: str) -> Iterator[dict]:
         yield {"id": record_id(shard, row)}
 
 
+def reference_records(shard: str) -> Iterator[dict]:
+    """The first ``REFERENCE_TOKENS`` tokens of a shard, for counting key rarity.
+
+    A key's rarity only has to be estimated: a couple of hundred thousand tokens of each cache
+    already tells a common window from a rare one, and counting a whole shard (tens of millions of
+    tokens) both takes far longer than a preemption window and cannot resume inside the shard.
+    """
+    seen = 0
+    encoder = decoder()
+    for row, tokens in iter_documents(shard):
+        if seen >= REFERENCE_TOKENS:
+            return
+        seen += len(tokens)
+        yield {"id": record_id(shard, row), "text": encoder.decode(tokens.tolist(), skip_special_tokens=True)}
+
+
 def keys_path(output: str) -> str:
     return prefix_join(output, "keys.json")
 
@@ -187,7 +207,7 @@ def build_component_keys(components: Sequence[str], output: str, *, max_workers:
         output_path=output,
         worker_resources=SHARD_WORKER,
         max_workers=max_workers,
-        reader=decoded_records,
+        reader=reference_records,
     )
     save_keys(keys, output)
     return keys
@@ -318,7 +338,7 @@ def run_component(
     caches: Sequence[str] | None = None,
 ) -> dict:
     """One job's share of one component: its slice of every cache's shards."""
-    keys = load_keys(DECON_ROOT)
+    keys = load_keys(KEYS_ROOT)
     report: dict[str, Any] = {"component": component, "slice": [slice_index, slice_count], "caches": {}}
     selected = list(caches) if caches else component_caches((component,))
     for cache_dir in selected:
@@ -445,7 +465,7 @@ def main() -> None:
     components = [name for name in args.components.split(",") if name]
 
     if args.mode == "keys":
-        keys = build_component_keys(components, DECON_ROOT, max_workers=args.max_workers)
+        keys = build_component_keys(components, KEYS_ROOT, max_workers=args.max_workers)
         print(json.dumps({"keys": keys.keys_path, "counters": keys.counters}, indent=1))
         return
 
