@@ -950,3 +950,9 @@ The [CPU check](https://github.com/marin-community/marin-logbooks/commit/f0ff6a1
 Advance `cg169-d768-65k-x4-128-growing-pool262144-16679cbc`, setting `--long-pool-min 262144` on the same 4× growing schedule. Compare against growing with the standard pool at matched inference. Changing the source pool also changes what the model reads. This test concerns the sampling strategy, with content and packing changing together.
 
 **Agent measure.** The closest paper located to the request is [Before They Can Solve](https://arxiv.org/abs/2610.10478). Its decisive-action BPB scores an action whose cumulative patch first passes verification. Here action BPB uses the last qualifying substantive tool action in a resolved SWE-Gym trajectory. No per-action tests were replayed. The endpoint measures predictability of a recorded action under additional history. It has no direct conversion to success on a coding task.
+
+### 2026-12-23 11:00 UTC - Correct the H100 placement before testing synchronous collectives
+
+The first d1536 synchronous-collectives request was mistakenly sent to US-EAST-08A, which supplies four-GPU GB200 nodes. This request needed eight-GPU H100 nodes. The Iris task view confirmed all four tasks stayed gated through cancellation. They never allocated devices or trained. The rest of the training submission scripts matched their intended regions. Use US-EAST-02A for the H100 retry with an extra save at 80, yielding `cg169-d1536-65k-x16-128-growing-n4cp1-ceb2771f`. Keep the runtime flags and model settings unchanged.
+
+At d2048 16K update 1024, growing 16× measured .02422 gain vs .02384 forecast. The advantage over 4× was .00086 vs .00087 predicted. Inverse root missed both absolute gains by about .00039. On OpenAI MRCR the growing arm had 3.62287 recent and 1.04050 full perplexity, slightly closer to holding the 256 estimate than to the extrapolation.
