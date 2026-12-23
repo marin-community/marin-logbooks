@@ -1094,3 +1094,20 @@ A fixed scalar or a linear slope across global layers hurt both small models at 
 Use the next-token loss from same-document predictors beyond 16K in 512 distinct intact 65K rows of Harrier. Sample from a new permutation (seed 170) of the d768 16× stream. Discard rows that hit a 64-token evaluation anchor using the existing overlap screen. This only screens for exact excerpts. It cannot establish novel pretraining data. The same frozen sequence of rows feeds all arms. For this pilot use one row per optimization step (65,536 tokens), 32/128/512 steps, Adam with global gradient clipping at 1, rank-eight rates .0005 and .002 and log-scale rate .01. This is a small add-on compute budget. Comparing with another 8 ordinary updates at 4.19M tokens each roughly matches tokens, with larger backprop cost and different training mix.
 
 Screen on d768 4× growing at 128 with the earlier inference ramp. Use identical recent, 16K and full book/code suffixes, then MRCR and lookup. Require stable shorter losses, at least .0005 BPB lower full loss and a positive lower paired bound before transferring to d1024. If none clears, report the null and stop expanding this arm. If one clears, test the corresponding terminal run on d1024 on the same training stream, then verify correct-history dependence, action loss and fresh documents before recommending it.
+
+### 2026-12-23 12:08 UTC - First d2048 point at 65K and predictions through 512
+
+At 128, standard 4× measured .543188 / .527506 / .511242 BPB with 4K / 16K / full history on books and code. Gain .031946 (.020240 books and .043652 code) was .001148 below the [8/32/64 prediction](https://github.com/marin-community/marin-logbooks/commit/ccf0220d7c7aa630d157c07e95d3f0854ca021fc). MRCR gain .423235 was .000752 below forecast.
+
+Freeze these G predictions before evaluating the later checkpoints. The hold, log and inverse-root models use the d2048 checkpoints at 8/32/64/128. The transfer rule adds the change from d1024 4× between 128 and the target update. Blend gives that increment and the inverse-root increment equal weight. Validate level predictions separately from the previously frozen between-arm effect.
+
+| Update | Hold | Inverse root | Log | Transfer | Blend |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 256 | .03195 | .03302 | .03400 | .03243 | .03272 |
+| 512 | .03195 | .03335 | .03517 | .03355 | .03345 |
+
+**AgenticBPB audit.** A separate CPU implementation compared all 495 dev sessions under both tokenizers and all three caps against the pinned upstream planner. All 2,970 plans matched, including packing and target positions for scored windows. A sentinel loss reproduced every call total to within 9.1e−13 bits. There are 1,984,083 Mochiko and 2,015,559 Qwen argument tokens. Under the authors' final-character rule, the two masks differ in byte coverage by one on 775 calls, while using the same denominator. Among calls after 16K in both tokenizers the first scored predictor sees a call-byte-weighted average 48,753 vs 45,120 history bytes at 16K, and 145,107 vs 139,488 at 65K. Use this shared subset as a secondary comparison. This audit tested accounting, independent of GPU numeric precision.
+
+**d1536.** The two-host GB200 pilot had one communicator on which all eight ranks agreed. Counts were unchanged from 12:01:34 to 12:03:32 UTC (485 gathers, 241 reduce-scatters and 190 reductions per rank). The host processes were waiting at the first read of the step. Stopped the job. Try 32 H100 with two-way context parallelism, four-way expert parallelism, synchronous launches and no sharded autotuning, keeping the forecasts, optimizer and mixture intact.
+
+**Adapter inputs.** The row preparation job read 1,076 rows, skipped 563 packed rows and one duplicate, and retained 512 intact rows. No retained row hit any of the 2,256 evaluation anchors. Training array archive SHA-256 `b90923354d7b793bf12d8612bf41c593a73b369c7d996c7da2c5fe062dfd9502`.
