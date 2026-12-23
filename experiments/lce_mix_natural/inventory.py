@@ -34,7 +34,7 @@ from levanter.data.text.length_bucket import (
     DocumentLengthStats,
     document_length_stats,
 )
-from levanter.store.cache import TreeCache
+from levanter.store.cache import CacheLedger, CacheMetadata, TreeCache, _merge_sharded_ledgers
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
 
@@ -49,6 +49,20 @@ DEFAULT_THREADS = 24
 
 
 RECORD_FILENAME = ".artifact.json"
+
+
+def consolidate_finished_shards(shards: list[str], output: str) -> CacheLedger:
+    """Consolidate completed flat-cache shards using their persisted token counts.
+
+    These leaf ledgers already include field counts, so only small JSON reads are needed.
+    """
+    with ThreadPoolExecutor(max_workers=DEFAULT_THREADS) as pool:
+        ledgers = list(pool.map(CacheLedger.load, shards))
+    if any(not ledger.is_finished or "input_ids" not in ledger.field_counts for ledger in ledgers):
+        raise ValueError(f"incomplete flat-cache ledger under {output}")
+    return _merge_sharded_ledgers(
+        output, shards, ledgers, [ledger.field_counts for ledger in ledgers], CacheMetadata.empty()
+    )
 
 
 def _resolve_store_path(prefix: str, path: str) -> str:

@@ -19,9 +19,7 @@ Two passes, both in-region and both resumable:
   could be long, encode them, and write each document into the band its exact token length falls in.
   A document is never truncated or split.
 
-The shard-level modulus bounds the read and the encode to the share of the language the plan wants;
-the document-level hash sample inside it keeps the selection reproducible and independent of shard
-order.
+The shard-level modulus bounds the read and the encode to the share of the language the plan wants.
 """
 
 from __future__ import annotations
@@ -34,8 +32,9 @@ import math
 from collections.abc import Sequence
 
 import numpy as np
+import pyarrow.parquet as pq
 from fray.types import ResourceConfig
-from levanter.store.cache import consolidate_shard_cache_ledgers, write_levanter_cache
+from levanter.store.cache import write_levanter_cache
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
 from transformers import AutoTokenizer, PreTrainedTokenizer
@@ -45,6 +44,7 @@ from zephyr.input_file import InputFileSpec
 from zephyr.readers import load_file
 
 from experiments.datakit.hero_data import MANIFEST_PREFIX, manifest_path
+from experiments.lce_mix_natural.inventory import consolidate_finished_shards
 from experiments.lce_mix_natural.mix import (
     BAND_LOWER_BOUNDS,
     BAND_NAMES,
@@ -58,11 +58,9 @@ logger = logging.getLogger(__name__)
 INVENTORY = "s3://marin-us-east-02a/marin/lcemix/multilingual/2026.12.23/inventory.json"
 INVENTORY_DIR = "s3://marin-us-east-02a/marin/lcemix/multilingual/2026.12.23/inventory"
 PLAN = "s3://marin-us-east-02a/marin/lcemix/multilingual/2026.12.23/plan.json"
-CACHE_EXEMPLAR = {"input_ids": np.empty(0, dtype=np.int32)}
 WORKER = ResourceConfig(cpu=2, ram="24g", disk="32g")
-# A document with fewer characters than this cannot hold 32,768 tokens in any of these scripts under
-# the Marin tokenizer, so the floor excludes only documents that are short in every tokenization.
-DEFAULT_CHAR_FLOOR = 20_000
+# Byte-level BPE can emit at most one token per UTF-8 byte before adding special tokens.
+MIN_LONG_BYTES = BAND_LOWER_BOUNDS[0] + 1
 INVENTORY_DOCUMENTS = 1_500
 INVENTORY_SHARDS = 2
 # The multilingual share of A is 22.5B (§3); each language is sampled to about this much long supply,
@@ -93,7 +91,7 @@ def language_root(language: str) -> str:
 
 def language_shards(language: str) -> list[str]:
     root = language_root(language)
-    for pattern in ("train/*.parquet", "*.parquet"):
+    for pattern in ("outputs/main/*.parquet", "train/*.parquet", "*.parquet"):
         shards = sorted(str(entry) for entry in StoragePath(prefix_join(root, pattern)).glob())
         if shards:
             return shards
@@ -128,22 +126,28 @@ def inventory_language(language: str, *, documents: int, shards: int) -> dict:
     encoded_characters = 0
     encoded_tokens = 0
     lengths: list[int] = []
-    budget = documents * len(picked)
+    above = dict.fromkeys((str(lower) for lower in BAND_LOWER_BOUNDS), 0.0)
     for path in picked:
-        if documents_read >= budget:
-            break
+        with StoragePath(path).open("rb") as handle:
+            rows = pq.ParquetFile(handle).metadata.num_rows
+        sampled = 0
+        local_lengths: list[int] = []
         for record in load_file(InputFileSpec(path=path, columns=["id", "text"])):
             text = _text(record)
             documents_read += 1
+            sampled += 1
             characters += len(text)
-            if len(text) >= DEFAULT_CHAR_FLOOR:
+            if len(text.encode("utf-8")) >= MIN_LONG_BYTES:
                 tokens = len(encoder.encode(text, add_special_tokens=False))
                 encoded_characters += len(text)
                 encoded_tokens += tokens
                 lengths.append(tokens)
-            if documents_read >= budget:
+                local_lengths.append(tokens)
+            if sampled >= documents:
                 break
-    above = {str(lower): sum(length for length in lengths if length > lower) for lower in BAND_LOWER_BOUNDS}
+        if sampled:
+            for lower in BAND_LOWER_BOUNDS:
+                above[str(lower)] += sum(length for length in local_lengths if length > lower) * rows / sampled
     scale = len(paths) / max(1, len(picked))
     return {
         "language": language,
@@ -156,9 +160,9 @@ def inventory_language(language: str, *, documents: int, shards: int) -> dict:
         "encoded_tokens": encoded_tokens,
         "tokens_per_character": encoded_tokens / encoded_characters if encoded_characters else 0.0,
         "long_tokens_above": above,
-        "long_tokens": sum(lengths),
+        "long_tokens": sum(length for length in lengths if length > BAND_LOWER_BOUNDS[0]),
         "shard_scale": scale,
-        "estimated_long_tokens": sum(lengths) * scale,
+        "estimated_long_tokens": above[str(BAND_LOWER_BOUNDS[0])] * scale,
         "estimated_tokens_above": {
             name: above[str(lower)] * scale for name, lower in zip(BAND_NAMES, BAND_LOWER_BOUNDS, strict=True)
         },
@@ -167,7 +171,7 @@ def inventory_language(language: str, *, documents: int, shards: int) -> dict:
 
 def language_report_path(language: str, *, documents: int, shards: int) -> str:
     """Where one language's inventory is kept; the sample size is part of the name, so a changed sample re-measures."""
-    return prefix_join(INVENTORY_DIR, f"{language_code(language)}-d{documents}-s{shards}.json")
+    return prefix_join(INVENTORY_DIR, f"{language_code(language)}-v2-d{documents}-s{shards}.json")
 
 
 def inventory_task(task: tuple[str, int, int]) -> dict:
@@ -209,15 +213,16 @@ def build_shard(task: tuple[str, int, int, int, str]) -> dict:
         band: prefix_join(multilingual_cache_dir(language, band), f"part-{position:05d}-of-{total:05d}")
         for band in range(len(BAND_NAMES))
     }
-    if all(StoragePath(prefix_join(target, "shard_ledger.json")).exists() for target in targets.values()):
-        return {"shard": position, "bands": {name: 0 for name in BAND_NAMES}, "skipped": True}
+    done = StoragePath(
+        prefix_join(INVENTORY_DIR, f"build-{language_code(language)}-m{modulus}-{position}-of-{total}.json")
+    )
+    if done.exists():
+        return json.loads(done.read_text())
     encoder = tokenizer()
     bands: dict[int, list[dict]] = {}
     for record in load_file(InputFileSpec(path=shard, columns=["id", "text"])):
-        if not kept(record["id"], modulus):
-            continue
         text = _text(record)
-        if len(text) < DEFAULT_CHAR_FLOOR:
+        if len(text.encode("utf-8")) < MIN_LONG_BYTES:
             continue
         tokens = encoder.encode(text, add_special_tokens=False)
         band = band_of(len(tokens))
@@ -227,11 +232,13 @@ def build_shard(task: tuple[str, int, int, int, str]) -> dict:
     written: dict[str, int] = {}
     for band, records in bands.items():
         target = targets[band]
-        if StoragePath(prefix_join(target, "shard_ledger.json")).exists():
-            written[BAND_NAMES[band]] = 0
+        if StoragePath(prefix_join(target, ".success")).exists():
+            written[BAND_NAMES[band]] = len(records)
             continue
-        written[BAND_NAMES[band]] = write_levanter_cache(records, target, metadata={})["count"]
-    return {"shard": position, "bands": written}
+        written[BAND_NAMES[band]] = write_levanter_cache(records, target, metadata={}, batch_size=16)["count"]
+    result = {"shard": position, "bands": written}
+    done.write_text(json.dumps(result))
+    return result
 
 
 def build_language(language: str, modulus: int, *, max_workers: int) -> dict:
@@ -244,10 +251,11 @@ def build_language(language: str, modulus: int, *, max_workers: int) -> dict:
     summary = {"language": language, "modulus": modulus, "shards": len(selected), "bands": {}}
     for band, name in enumerate(BAND_NAMES):
         cache = multilingual_cache_dir(language, band)
-        shard_dirs = sorted(str(entry) for entry in StoragePath(prefix_join(cache, "part-*-of-*")).glob())
+        shard_dirs = [prefix_join(cache, f"part-{position:05d}-of-{len(selected):05d}") for _, position in selected]
+        shard_dirs = [path for path in shard_dirs if StoragePath(prefix_join(path, ".success")).exists()]
         # An empty band still gets its ledger, so the cut resolves and measures zero rather than
         # failing a later preflight.
-        consolidate_shard_cache_ledgers(shard_cache_paths=shard_dirs, output_path=cache, exemplar=CACHE_EXEMPLAR)
+        consolidate_finished_shards(shard_dirs, cache)
         summary["bands"][name] = {
             "documents": sum(int(row["bands"].get(name, 0)) for row in outcomes),
             "shards": len(shard_dirs),
@@ -284,7 +292,8 @@ def main() -> None:
         return
 
     for language in languages:
-        print(json.dumps(build_language(language, int(plan[language]), max_workers=args.max_workers), indent=1))
+        source = f"finepdfs/{language_code(language)}"
+        print(json.dumps(build_language(source, int(plan[source]), max_workers=args.max_workers), indent=1))
 
 
 if __name__ == "__main__":

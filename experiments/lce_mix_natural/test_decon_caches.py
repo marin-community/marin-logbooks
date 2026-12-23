@@ -19,6 +19,7 @@ from zephyr.context import ZephyrContext
 from zephyr.runners import InlineRunner
 
 from experiments.lce_mix_natural import decon_caches
+from experiments.lce_mix_natural.inventory import consolidate_finished_shards
 
 
 class _CharTokenizer:
@@ -48,7 +49,9 @@ def test_shard_decode_batches_and_range_roundtrip(tmp_path: Path) -> None:
 
     reconstructed = []
     for start, stop in batches:
-        reconstructed.extend((row, tokens.tolist()) for row, tokens in decon_caches.iter_document_range(shard_dir, start, stop))
+        reconstructed.extend(
+            (row, tokens.tolist()) for row, tokens in decon_caches.iter_document_range(shard_dir, start, stop)
+        )
     expected = [(row, tokens.tolist()) for row, tokens in decon_caches.iter_documents(shard_dir)]
     assert reconstructed == expected
 
@@ -131,3 +134,35 @@ def test_worker_functions_are_cloudpicklable() -> None:
     ):
         restored = cloudpickle.loads(cloudpickle.dumps(fn))
         assert restored is fn
+
+
+def test_drop_extensionless_mark_and_resume(tmp_path: Path) -> None:
+    source = tmp_path / "source" / "part-00000-of-00001"
+    target = tmp_path / "target" / source.name
+    write_levanter_cache([{"input_ids": _encode("clean")}, {"input_ids": _encode("hit")}], str(source), metadata={})
+    marks = tmp_path / "marks"
+    marks.mkdir()
+    marked_id = decon_caches.record_id(str(source), 1)
+    write_table(
+        pa.table({"id": [marked_id], "contaminated": [True], "matched_items": [["item-1"]], "max_score": [0.9]}),
+        str(marks / source.name),
+    )
+    hits = decon_caches.contaminated_rows(str(marks), [str(source)])
+    task = (str(source), str(target), hits[source.name])
+    result = decon_caches._deliver_shard(task)
+    assert result["dropped"] == 1
+    assert decon_caches._deliver_shard(task) == result
+    ledger = consolidate_finished_shards([str(target)], str(target.parent))
+    assert ledger.total_num_rows == 1
+    assert ledger.field_counts["input_ids"] == len("clean")
+    assert [tokens.tolist() for _, tokens in decon_caches.iter_documents(str(target))] == [_encode("clean").tolist()]
+
+
+def test_copy_clean_shard(tmp_path: Path) -> None:
+    source = tmp_path / "source" / "part-00000-of-00001"
+    target = tmp_path / "target" / source.name
+    tokens = _encode("clean")
+    write_levanter_cache([{"input_ids": tokens}], str(source), metadata={})
+    result = decon_caches._deliver_shard((str(source), str(target), []))
+    assert result["written"] == 1
+    assert [value.tolist() for _, value in decon_caches.iter_documents(str(target))] == [tokens.tolist()]

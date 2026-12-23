@@ -40,7 +40,7 @@ from typing import Any
 import numpy as np
 import pyarrow as pa
 from fray.types import ResourceConfig
-from levanter.store.cache import TreeCache, consolidate_shard_cache_ledgers, write_levanter_cache
+from levanter.store.cache import CacheLedger, TreeCache, write_levanter_cache
 from marin.datakit.decon import (
     ITEMS_SUBDIR,
     WINDOW,
@@ -53,9 +53,9 @@ from marin.datakit.decon import (
 )
 from marin.datakit.decon_keys import MAX_DOC_CHARS, Candidate, long_record_pairs, record_pairs
 from marin.datakit.decon_tables import read_table, write_table
+from rigging.filesystem.factory import url_to_fs
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
-from rigging.filesystem.transfer import copy
 from transformers import AutoTokenizer, PreTrainedTokenizer
 from zephyr import counters
 from zephyr.context import ZephyrContext
@@ -69,9 +69,13 @@ from experiments.datakit.decontam.config import (
     MODELS_VERSION,
     decon_models,
 )
+from experiments.lce_mix_natural.inventory import consolidate_finished_shards
 from experiments.lce_mix_natural.mix import (
+    BAND_NAMES,
     ITEMS_DIR,
+    MULTILINGUAL_SOURCES,
     component_caches,
+    multilingual_cache_dir,
     r4_cache_dir,
 )
 from experiments.marin_tokenizer import marin_tokenizer
@@ -86,7 +90,6 @@ REFERENCE_TOKENS = 200_000
 CACHE_EXEMPLAR = {"input_ids": np.empty(0, dtype=np.int32)}
 # Resources of one cache shard's task: it holds a decode window of about one million tokens.
 SHARD_WORKER = ResourceConfig(cpu=2, ram="16g", disk="24g")
-COPY_WORKER = ResourceConfig(cpu=1, ram="4g", disk="4g")
 MARK_WORKER = ResourceConfig(cpu=2, ram="16g", disk="8g")
 # Tokens decoded per read window; a long document is decoded whole within its window's list.
 DECODE_WINDOW_TOKENS = 1_000_000
@@ -104,7 +107,10 @@ def cache_key(cache_dir: str) -> str:
 
 def cache_shards(cache_dir: str, *, allow_empty: bool = False) -> list[str]:
     """The shard directories of a finished flat cache, in ledger order."""
-    shards = sorted(str(entry) for entry in StoragePath(prefix_join(cache_dir, "part-*-of-*")).glob())
+    ledger = CacheLedger.load(cache_dir)
+    if not ledger.is_finished:
+        raise ValueError(f"unfinished cache: {cache_dir}")
+    shards = [prefix_join(cache_dir, name) for name in ledger.finished_shards if ledger.shard_rows[name]]
     if not shards and not allow_empty:
         raise FileNotFoundError(f"no shard directories under {cache_dir}")
     return shards
@@ -257,15 +263,17 @@ def build_component_keys(components: Sequence[str], output: str, *, max_workers:
     return keys
 
 
-def contaminated_rows(marks_dir: str) -> dict[str, list[str]]:
+def contaminated_rows(marks_dir: str, shards: Sequence[str]) -> dict[str, list[str]]:
     """Each shard's contaminated record ids, read from the mark stage's attribute files."""
     found: dict[str, list[str]] = {}
-    for path in sorted(str(entry) for entry in StoragePath(prefix_join(marks_dir, "*.parquet")).glob()):
+    for shard in shards:
+        name = os.path.basename(os.path.normpath(shard))
+        path = prefix_join(marks_dir, name)
         table = read_table(path, ["id", "contaminated", "matched_items", "max_score"])
         rows = table.to_pylist()
         hits = [row["id"] for row in rows if row["contaminated"]]
         if hits:
-            found[os.path.basename(path)] = hits
+            found[name] = hits
     return found
 
 
@@ -276,43 +284,49 @@ def _target_of(r4_dir: str, shard: str) -> str:
 def _deliver_shard(task: tuple[str, str, list[str]]) -> dict:
     """Copy one clean shard, or rewrite one shard without its contaminated documents."""
     shard, target, contaminated = task
-    if StoragePath(prefix_join(target, "shard_ledger.json")).exists():
-        return {"target": target, "skipped": True}
+    done = StoragePath(prefix_join(target, "decon-done.json"))
+    if done.exists():
+        return json.loads(done.read_text())
     dropped = set(contaminated)
     if not dropped:
-        copy(shard, f"{os.path.dirname(target)}/", recursive=True)
-        return {"target": target, "copied": True, "dropped": 0}
-    names = [os.path.basename(os.path.normpath(shard))]
-    kept = ({"input_ids": tokens} for row, tokens in iter_documents(shard) if record_id(names[0], row) not in dropped)
-    written = write_levanter_cache(kept, target, metadata={})
-    return {"target": target, "copied": False, "dropped": len(dropped), "written": written["count"]}
-
-
-_DELIVER_CONTEXTS: dict[tuple[str, int], Any] = {}
-
-
-def _deliver_context(name: str, max_workers: int):
-    from zephyr.context import ZephyrContext  # noqa: PLC0415  # a worker context per delivery
-
-    key = (name, max_workers)
-    if key not in _DELIVER_CONTEXTS:
-        _DELIVER_CONTEXTS[key] = ZephyrContext(name=name, resources=COPY_WORKER, max_workers=max_workers)
-    return _DELIVER_CONTEXTS[key]
+        fs, source_path = url_to_fs(shard)
+        _, target_path = url_to_fs(target)
+        files = sorted(fs.find(source_path))
+        destinations = [f"{target_path}/{path.removeprefix(source_path.rstrip('/') + '/')}" for path in files]
+        if StoragePath(target).scheme != "s3":
+            for directory in {os.path.dirname(path) for path in destinations}:
+                fs.makedirs(directory, exist_ok=True)
+        fs.copy(files, destinations)
+        result = {"target": target, "copied": True, "dropped": 0, "written": shard_records(shard)}
+    else:
+        kept = ({"input_ids": tokens} for row, tokens in iter_documents(shard) if record_id(shard, row) not in dropped)
+        written = write_levanter_cache(kept, target, metadata={}, batch_size=16)
+        if written["count"] != shard_records(shard) - len(dropped):
+            raise ValueError(f"inconsistent drop count for {shard}")
+        result = {"target": target, "copied": False, "dropped": len(dropped), "written": written["count"]}
+    done.parent.mkdirs()
+    done.write_text(json.dumps(result))
+    return result
 
 
 def deliver_cache(
-    cache_dir: str, shards: Sequence[str], hits: dict[str, list[str]], *, max_workers: int
+    cache_dir: str,
+    shards: Sequence[str],
+    hits: dict[str, list[str]],
+    *,
+    max_workers: int,
+    context: ZephyrContext | None = None,
 ) -> dict[str, int]:
     """Write every shard of *shards* at the cache's r4 path, dropping the marked documents."""
-    from zephyr.dataset import Dataset  # noqa: PLC0415  # zephyr types are worker-side here
-
     target_dir = r4_cache_dir(cache_dir)
     tasks = [
         (shard, _target_of(target_dir, shard), hits.get(os.path.basename(os.path.normpath(shard)), []))
         for shard in shards
     ]
-    context = _deliver_context(f"decon-drop-{cache_key(cache_dir)}", max_workers)
-    outcome = context.execute(Dataset.from_list(tasks).map(_deliver_shard))
+    context = context or ZephyrContext(
+        name=f"decon-drop-{cache_key(cache_dir)}", resources=SHARD_WORKER, max_workers=max_workers
+    )
+    outcome = context.execute(Dataset.from_list(tasks).map(_deliver_shard), map_task_resources=SHARD_WORKER)
     written = [row for row in outcome.results]
     return {
         "shards": len(written),
@@ -552,8 +566,8 @@ def decon_cache(
             reader=id_records,
             zephyr_context=scan_context,
         )
-        hits = contaminated_rows(marks.main_output_dir)
-    delivered = deliver_cache(cache_dir, shards, hits, max_workers=max_workers) if drop else {}
+        hits = contaminated_rows(marks.main_output_dir, paired)
+    delivered = deliver_cache(cache_dir, shards, hits, max_workers=max_workers, context=scan_context) if drop else {}
     return {
         "cache": cache_dir,
         "r4": r4_cache_dir(cache_dir),
@@ -574,35 +588,36 @@ def run_component(
     max_workers: int,
     drop: bool,
     caches: Sequence[str] | None = None,
+    report_name: str | None = None,
 ) -> dict:
     """One job's share of one component: its slice of every cache's shards."""
     keys = load_keys(KEYS_ROOT)
     report: dict[str, Any] = {"component": component, "slice": [slice_index, slice_count], "caches": {}}
     selected = list(caches) if caches else component_caches((component,))
-    scan_context = ZephyrContext(
+    with ZephyrContext(
         name=f"decon-{component}-{slice_index}",
         resources=SHARD_WORKER,
         max_workers=max_workers,
         stage_runner_factory=InlineRunner,
-    )
-    for cache_dir in selected:
-        if not StoragePath(cache_dir).exists():
-            logger.warning("cache missing, recorded as such: %s", cache_dir)
-            report["caches"][cache_key(cache_dir)] = {"cache": cache_dir, "missing": True}
-            continue
-        found = cache_shards(cache_dir, allow_empty=True)
-        if not found:
-            logger.info("%s holds no documents; its r4 copy is an empty ledger", cache_dir)
-            report["caches"][cache_key(cache_dir)] = {"cache": cache_dir, "empty": True}
-            continue
-        mine = [shard for position, shard in enumerate(found) if position % slice_count == slice_index]
-        if not mine:
-            continue
-        logger.info("%s: %d of %d shards", cache_dir, len(mine), len(found))
-        report["caches"][cache_key(cache_dir)] = decon_cache(
-            cache_dir, mine, keys, max_workers=max_workers, drop=drop, scan_context=scan_context
-        )
-    write_report(report, prefix_join(prefix_join(DECON_ROOT, "reports"), f"{component}-{slice_index}-of-{slice_count}"))
+    ) as scan_context:
+        for cache_dir in selected:
+            if not StoragePath(cache_dir).exists():
+                raise FileNotFoundError(f"missing source cache: {cache_dir}")
+            found = cache_shards(cache_dir, allow_empty=True)
+            if not found:
+                if slice_index == 0:
+                    logger.info("%s holds no documents; its r4 copy is an empty ledger", cache_dir)
+                    report["caches"][cache_key(cache_dir)] = {"cache": cache_dir, "empty": True}
+                continue
+            mine = [shard for position, shard in enumerate(found) if position % slice_count == slice_index]
+            if not mine:
+                continue
+            logger.info("%s: %d of %d shards", cache_dir, len(mine), len(found))
+            report["caches"][cache_key(cache_dir)] = decon_cache(
+                cache_dir, mine, keys, max_workers=max_workers, drop=drop, scan_context=scan_context
+            )
+    report_name = report_name or f"{component}-{slice_index}-of-{slice_count}"
+    write_report(report, prefix_join(prefix_join(DECON_ROOT, "reports"), report_name))
     return report
 
 
@@ -651,15 +666,22 @@ def finalize_component(component: str) -> dict:
         if entry.get("missing"):
             continue
         target = r4_cache_dir(entry["cache"])
-        shards = cache_shards(target, allow_empty=True)
         source_shards = cache_shards(entry["cache"], allow_empty=True)
-        if len(shards) != len(source_shards):
-            raise ValueError(
-                f"{target} holds {len(shards)} shards against {len(source_shards)} in {entry['cache']}; "
-                "a slice did not finish, so the r4 cache is partial"
-            )
-        consolidate_shard_cache_ledgers(shard_cache_paths=shards, output_path=target, exemplar=CACHE_EXEMPLAR)
+        if entry["shards"] != len(source_shards):
+            raise ValueError(f"incomplete or duplicate scan reports for {entry['cache']}")
+        shards = []
+        for source in source_shards:
+            dest = _target_of(target, source)
+            done = json.loads(StoragePath(prefix_join(dest, "decon-done.json")).read_text())
+            if done["written"]:
+                shards.append(dest)
+        consolidate_finished_shards(shards, target)
         entry["r4_shards"] = len(shards)
+    expected = {cache_key(path) for path in component_caches((component,))}
+    missing = expected - set(merged["caches"])
+    missing.update(name for name, entry in merged["caches"].items() if entry.get("missing"))
+    if missing:
+        raise ValueError(f"missing completed decontamination reports for {sorted(missing)}")
     payload = {
         "component": component,
         "caches": {
@@ -703,6 +725,8 @@ def main() -> None:
     parser.add_argument("--component", default="")
     parser.add_argument("--slice", default="0/1")
     parser.add_argument("--caches", default="", help="explicit cache directories instead of the component's")
+    parser.add_argument("--exclude-multilingual", action="store_true")
+    parser.add_argument("--language", default="", help="scan only the completed caches of this finepdfs language")
     parser.add_argument("--max-workers", type=int, default=48)
     parser.add_argument("--no-drop", action="store_true", help="scan, score and mark without writing the r4 copy")
     args = parser.parse_args()
@@ -745,6 +769,15 @@ def main() -> None:
     if not args.component:
         raise SystemExit("run needs --component")
     caches = [path.strip() for path in args.caches.split(",") if path.strip()] if args.caches else None
+    ml_caches = {
+        multilingual_cache_dir(language, band) for language in MULTILINGUAL_SOURCES for band in range(len(BAND_NAMES))
+    }
+    report_name = None
+    if args.exclude_multilingual:
+        caches = [path for path in component_caches((args.component,)) if path not in ml_caches]
+    if args.language:
+        caches = [multilingual_cache_dir(args.language, band) for band in range(len(BAND_NAMES))]
+        report_name = f"A-ml-{args.language.rsplit('/', 1)[-1]}-{index}-of-{count}"
     print(
         json.dumps(
             run_component(
@@ -754,6 +787,7 @@ def main() -> None:
                 max_workers=args.max_workers,
                 drop=not args.no_drop,
                 caches=caches,
+                report_name=report_name,
             ),
             indent=1,
         )
