@@ -296,3 +296,57 @@ def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_
     retry_step = parent.stop_step + 1
     save_checkpoint(state(retry_step), retry_step, f"{trainer.checkpointer.temporary_base_path}/step-{retry_step}")
     assert int(restore()["step"]) == retry_step
+
+
+@pytest.mark.parametrize("previous", [0, 256])
+def test_d2048_65k_branches_share_16k_state_schedule_and_fresh_stream(previous, tmp_path, sample):
+    source = train.Handoff16K(4.0, updates=2048, at_update=(8, 32, 128, 256, 512, 1024), continue_after=previous)
+
+    def build(phase, weight, updates, saves, *, after=0, attention=train.Attention.STANDARD):
+        step = train.pilot(
+            "d2048",
+            phase=phase,
+            accelerator=train.Accelerator.GB200,
+            updates=updates,
+            at_update=saves,
+            continue_after=after,
+            from_16k=source if phase == "65k" else None,
+            mix=train.LongMix(weight),
+            attention=attention,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    parent = build("16k", 4.0, source.updates, source.at_update, after=previous)
+    first = build("65k", 4.0, 128, (8, 32, 64))
+    growing = build("65k", 16.0, 128, (8, 32, 64), attention=train.Attention.GROWING)
+    longer = build("65k", 4.0, 384, (8, 32, 64, 256), after=128)
+
+    def final(config):
+        return f"{config.trainer.trainer.checkpointer.base_path}/step-{config.stop_step}"
+
+    assert first.trainer.trainer.load_checkpoint_path[-1] == final(parent)
+    assert growing.trainer.trainer.load_checkpoint_path[-1] == final(parent)
+    assert final(first) != final(growing)
+    assert longer.trainer.trainer.load_checkpoint_path[-1] == final(first)
+    assert first.data.mixture_start_step == growing.data.mixture_start_step == parent.stop_step == 222_836
+    assert longer.data == first.data
+    assert longer.stop_step == 223_220
+    assert first.optimizer == growing.optimizer == longer.optimizer == parent.optimizer
+    assert first.trainer.trainer.num_train_steps == parent.trainer.trainer.num_train_steps == 220_788
+    assert first.trainer.data_seed is not None
+    assert first.trainer.data_seed == growing.trainer.data_seed == longer.trainer.data_seed
+    assert first.trainer.data_seed != parent.trainer.data_seed
+    assert first.model == stage_model_and_checkpoint("d2048", "ctx65k")[0]
+    assert growing.model == inference_attention(first.model, qk_mult=1.48, log_scale=LogScaling(16_384, 0.2, 1.0))
+    assert first.resources.replicas == 16 and first.processes_per_task == 4
+    assert first.trainer.trainer.train_batch_size == 64
+    grug = first.trainer
+    assert (grug.replica_axis_size, grug.expert_axis_size, grug.context_axis_size) == (8, 8, 1)
+
+    key = jax.random.PRNGKey(first.trainer.data_seed)
+    # A fresh mixture must have data at the shortened handoff rather than waiting for the full 16K endpoint.
+    initial = _sample_tokens(first, sample, parent.stop_step, key)
+    assert initial != _sample_tokens(first, sample, parent.stop_step, jax.random.split(jax.random.PRNGKey(0))[0])
+    assert _sample_tokens(first, sample, first.stop_step, key) == _sample_tokens(longer, sample, first.stop_step, key)
