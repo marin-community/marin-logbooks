@@ -1460,7 +1460,9 @@ def plan_programgym(tasks: list[dict[str, Any]], variant_images: dict[str, str])
     result = SourcePlan(
         source=SOURCE_PROGRAMGYM,
         notes="the image carries the shared Go toolchain, the task workspace and its reference executable; "
-        "the recipe's build-time module prefetch is not baked because the sandbox has network",
+        "the recipe's build-time module prefetch is not baked because the sandbox has network; the "
+        "Debian/Ubuntu toolchain recipes' exact apt version pins are relaxed to the versions the "
+        "archive still serves, because the pinned versions are gone",
     )
     for task in tasks:
         files: list[tuple[str, SourceFile, int]] = [
@@ -2707,6 +2709,18 @@ def verify(fs: Any, workdir: Path) -> dict[str, Any]:
     }
 
 
+def relax_apt_pins(instructions: list[str]) -> list[str]:
+    """Drop exact package versions the Debian/Ubuntu archive no longer serves, keeping the package set."""
+    relaxed: list[str] = []
+    for instruction in instructions:
+        head, _, rest = instruction.partition(" ")
+        if head.upper() == "RUN" and ("apt-get install" in rest or "apt install" in rest):
+            rest = re.sub(r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9+.-]*)=[0-9][^\s]*", r"\1", rest)
+            instruction = f"{head} {rest}"
+        relaxed.append(instruction)
+    return relaxed
+
+
 def from_reference(instructions: list[str]) -> str:
     for instruction in instructions:
         if instruction.upper().startswith("FROM "):
@@ -2735,6 +2749,9 @@ def build_variant_bases(
                 images[sha] = reference
                 log.info("reusing staged base %s", tag)
                 continue
+
+        if prefix == "programgym":
+            instructions = relax_apt_pins(instructions)
 
         def mutate(rootfs: Path, instructions: list[str] = instructions) -> None:
             run_dockerfile_prefix(rootfs, instructions, context, authfile)
