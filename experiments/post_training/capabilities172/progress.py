@@ -84,15 +84,20 @@ def all_pass(variants: dict[str, list[Outcome]]) -> list[Outcome]:
     return joint
 
 
-def describe(variants: dict[str, list[Outcome]]) -> dict:
-    """Summarize a panel and compare conflicting presentations to neutral ones."""
-    terms = {**variants, "joint": all_pass(variants)}
+def describe_groups(terms: dict[str, list[Outcome]]) -> dict:
+    """Summarize each group separately, including any existing intersections."""
     details = {}
     for name, rows in terms.items():
         domain_rows = defaultdict(list)
         for row in rows:
             domain_rows[row.stratum.split("/")[0]].append(row)
         details[name] = {**counts(rows), "domains": {d: counts(items) for d, items in sorted(domain_rows.items())}}
+    return details
+
+
+def describe(variants: dict[str, list[Outcome]]) -> dict:
+    """Intersect independent presentations and compare them to neutral ones."""
+    details = describe_groups({**variants, "joint": all_pass(variants)})
     if "neutral" in variants:
         for name in ("conflict", "override", "suggestion", "authorized_change", "correct_suggestion"):
             if name in variants:

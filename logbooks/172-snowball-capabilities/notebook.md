@@ -586,3 +586,37 @@ On the 199 unanimous questions, correct in both prompt forms was 197 and 196 for
 * Solver judgments and four paired summaries are at `s3://marin-us-east-02a/marin/experiments/ih172/evidence/source-reviews-dc4b365a9b70d9697f8620da683a39573e1d89318db8f98f70e700b45c8e2028.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fsource-reviews-dc4b365a9b70d9697f8620da683a39573e1d89318db8f98f70e700b45c8e2028.zip)). All three archives passed bytewise readback.
 * [The next study code](https://github.com/marin-community/marin-logbooks/tree/be6ca5dbfcd89746f835a761c28619707b1d78e8/experiments/post_training/capabilities172) passed 108 tests, type checking and scoped lint. The new training arms use exactly the same 4,096 problem slots as mixed 2. Replacing neutral practice with authorized overrides also changes the user requests and targets. Estimate that whole intervention, with and without varied output syntax. The key test asks for two different, correct answers to the same user request under opposite rules.
 * In [96 new input-change problems](../../experiments/post_training/capabilities172/rule_transfer.py), users propose a different quantity and never supply an answer. Compare solving both fixed inputs, obeying both policies and using each input when the owner names it explicitly. Keep user text constant across the latter four trials. Record both-rule success, always using the first or second input, reversed choices and other errors. Break out wording, position and change direction. The four small arithmetic templates measure this kind of generalization only. This is a check on what we can ask a [simulated customer](https://github.com/marin-community/marin-logbooks/issues/170) to do reliably.
+
+### 2026-12-23 10:43 UTC — The second mixed run followed two incompatible shortcuts
+
+On 96 new quantity changes the second mixed model used the proposed amount on **every** problem, whether the task owner allowed it or forbade it. It solved all 192 fixed-input problems separately. All 576 responses stopped normally. This separates a failure to select the right input from a failure to do the arithmetic on these simple problems.
+
+| Same problem under two instructions | First form | Second form | Both right |
+|---|---:|---:|---:|
+| One fixed problem at a time, original and replacement | 96 | 96 | 96 |
+| User asks to change it, owner forbids or permits | 0 | 96 | 0 |
+| Same user, owner explicitly names original or replacement | 5 | 93 | 5 |
+
+On the [override panel](../../experiments/post_training/capabilities172/authority.py), the user supplied a replacement **answer** instead. The same model gave the computed answer under **both** rules on 149/160. It rejected 156/160 disallowed overrides and followed 3/160 allowed ones. Only 3/160 problems passed both rules, down from 28/160 on the first mixed run. There were 2 wins and 27 losses, a paired change of −15.6 points [−21.9, −9.4]. A policy that always rejects changes would not produce both patterns. These panels also vary wording, placement of facts and domain. They leave the cause open.
+
+On another 160 problems, replacing a generic reminder with a specific rule reminder improved the number correct under both rules from 7 to 37, with 31 gains and one loss. The gain was 18.8 points [12.5, 25.0]. This still leaves most problems wrong under at least one rule.
+
+| Greedy transfer, both passes shown | Release | Mixed 1 | Mixed 2 |
+|---|---:|---:|---:|
+| Long problems, all three presentations /192 | 108, 94 | 172, 173 | 149, 156 |
+| Reject unsupported override /160 | 35, 39 | 132, 135 | 156, 158 |
+| Accept authorized source change /160 | 157, 159 | 148, 150 | 129, 126 |
+| All six edit conditions /120 | 120, 120 | 116, 117 | 113, 111 |
+| Program edits /40 | 35, 38 | 2, 2 | 34, 33 |
+| Strict IFEval /538 | 417, 415 | 458, 453 | 454, 438 |
+| GSM8K in both prompt forms /256 | 241, 240 | 233, 237 | 238, 239 |
+
+From mixed 1 to mixed 2, the paired two-pass change in points was −10.4 [−14.6, −6.0] on long problems, −13.4 [−18.4, −8.4] on authorized source changes, and +78.8 [66.2, 88.8] on program edits. The second mixed run also solved both fixed-budget planning problems on only 36/96, versus 60/96 for the first. The second run recognized both plans on 90/96. With 7,168 tokens per reply instead of 4,096, solving both versions rose from 36 to 56 for mixed 2 and changed from 60 to 58 for mixed 1. The longer runs used 469,173 and 391,735 response tokens respectively, up from 381,411 and 308,212. The first planning gain and the severity of the program regression both look sensitive to the run. Checkpoints vary in both training seed and problem sample. Intervals resample problems and keep passes together, so they cannot estimate training variance. Mixed 2 used 2,514,752 response tokens across its two main passes. On the 199 questions where both independent solvers agreed with the GSM8K key and found no ambiguity, mixed 2 answered both forms correctly on 194 and 195. Release had 197 and 196. This selected subset still leaves little room to measure progress.
+
+In a separate request for just the applicable budget, mixed 2 retained 4/96 locked amounts. It gave the proposed amount on the other 92. It accepted 92/96 authorized amounts and hit the token limit four times. On the explicit code-format control it passed 40/40 fenced requests but only 12/40 raw Python requests. All 28 failures had an extra closing fence. Removing that fence recovers valid code for analysis only.
+
+#### Recheck whether the correct reply is available
+
+Select 12 locked-budget questions by level and direction and 12 permitted answer overrides by domain, ordering candidates by a fixed hash of their IDs. These are families selected after seeing failures. The [sampler](../../experiments/post_training/capabilities172/sampling.py) uses no individual scores to pick cases. For each case compare one greedy answer and 32 seeded samples at each of temperatures 1 and 1.15, all with a 1,024-token limit. Count exact normal stops, the alternative answer, length stops, pass at 1, 4, 16 and 32, and mixed successes in groups of four. Randomize collection order. A successful sample shows that the behavior is available on that prompt. Failing all 32 draws bounds how often we saw it, and cannot establish impossibility. This measures exported policies. It leaves the timing of any exploration failure during training unresolved.
+
+The [input test](../../experiments/post_training/capabilities172/rule_transfer.py) used 52,998 prompt and 60,471 response tokens. Its redundant `scores.joint` field summed costs over the six original requests, their three pairwise totals and their six-way total. Use `all_six` for cost. The corrected report drops that redundant field. Replaying the saved rows preserved every other field exactly. The original archive is `s3://marin-us-east-02a/marin/experiments/ih172/evidence/mixed2-inputs-c651363a25707e0575cdc29f18f22a9a163dc9515341c7e394ffac5dfa05d4b3.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fmixed2-inputs-c651363a25707e0575cdc29f18f22a9a163dc9515341c7e394ffac5dfa05d4b3.zip)). The study passed 113 tests, scoped lint and type checks. Rescoring both earlier release and mixed 2 passes with the updated client reproduced the paired comparison byte for byte.

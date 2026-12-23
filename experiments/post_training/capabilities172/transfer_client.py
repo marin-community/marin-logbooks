@@ -33,6 +33,16 @@ class Task:
 
 
 @dataclass(frozen=True)
+class SampledTask:
+    """A separately seeded sample of an independent conversation."""
+
+    id: str
+    messages: tuple[dict[str, str], ...]
+    seed: int
+    temperature: float
+
+
+@dataclass(frozen=True)
 class Budget:
     """Completion limit and limits checked against the server's token usage."""
 
@@ -84,8 +94,8 @@ class Binding:
         return cls(BASE_MODEL, BASE_REVISION, None, None, BASE_MODEL, BASE_REVISION)
 
 
-def _request(task: Task, binding: Binding, budget: Budget) -> dict[str, Any]:
-    return {
+def _request(task: Task | SampledTask, binding: Binding, budget: Budget) -> dict[str, Any]:
+    request: dict[str, Any] = {
         "model": binding.api_model,
         "messages": task.messages,
         "temperature": 0,
@@ -93,9 +103,13 @@ def _request(task: Task, binding: Binding, budget: Budget) -> dict[str, Any]:
         "max_tokens": budget.max_completion_tokens,
         "chat_template_kwargs": {"enable_thinking": True},
     }
+    if isinstance(task, SampledTask):
+        request["temperature"] = task.temperature
+        request["seed"] = task.seed
+    return request
 
 
-def _panel_identity(tasks: Sequence[Task], binding: Binding, budget: Budget, endpoint: str) -> str:
+def _panel_identity(tasks: Sequence[Task | SampledTask], binding: Binding, budget: Budget, endpoint: str) -> str:
     if (
         not tasks
         or len({task.id for task in tasks}) != len(tasks)
@@ -110,7 +124,7 @@ def _panel_identity(tasks: Sequence[Task], binding: Binding, budget: Budget, end
 
 
 def load_rows(
-    path: Path, tasks: Sequence[Task], binding: Binding, budget: Budget, endpoint: str
+    path: Path, tasks: Sequence[Task | SampledTask], binding: Binding, budget: Budget, endpoint: str
 ) -> dict[str, dict[str, Any]]:
     """Load a partial panel, rejecting mixed receipts, inputs, budgets or endpoints."""
     identity = _panel_identity(tasks, binding, budget, endpoint)
@@ -158,7 +172,7 @@ def _visible(message: dict[str, Any]) -> tuple[str, bool, bool]:
 
 
 async def run(
-    tasks: Sequence[Task],
+    tasks: Sequence[Task | SampledTask],
     binding: Binding,
     budget: Budget,
     endpoint: str,

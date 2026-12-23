@@ -222,7 +222,7 @@ def summarize(rows: dict) -> dict:
     return dict(
         strata=strata,
         given_contrast=progress.paired(groups["both_rules"], groups["both_given"]),
-        scores=progress.describe(groups),
+        scores=progress.describe_groups(groups),
         patterns=patterns,
         contrast=progress.paired(groups["both_controls"], groups["both_rules"]),
     )

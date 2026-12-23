@@ -34,7 +34,7 @@ NUMERIC_INSTRUCTION = "Return just the final numeric answer. Omit explanation, u
 class Panel:
     name: str
     budget: client.Budget
-    tasks: tuple[client.Task, ...]
+    tasks: tuple[client.Task | client.SampledTask, ...]
 
 
 def _panel(name: str, budget: client.Budget, tasks: list[client.Task]) -> Panel:

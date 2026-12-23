@@ -83,3 +83,12 @@ def test_copying_the_latest_input_passes_the_permitted_cases_only():
     assert result["given_contrast"]["wins"] == 96
     assert result["strata"]["increase/last/negative"]["both_rules"]["n"] == 12
     assert result["strata"]["first"]["frozen"]["distractor"] == 48
+
+
+def test_rule_costs_count_each_call_once():
+    rows = {t.task.id: row(t.target) for t in candidate.trials_in_order()}
+    scores = candidate.summarize(rows)["scores"]
+    totals = scores["all_six"]
+    assert totals["prompt_tokens"] == sum(r["usage"]["prompt_tokens"] for r in rows.values())
+    assert totals["response_tokens"] == sum(r["usage"]["completion_tokens"] for r in rows.values())
+    assert max(s["response_tokens"] for s in scores.values()) == totals["response_tokens"]
