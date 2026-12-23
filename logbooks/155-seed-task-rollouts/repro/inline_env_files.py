@@ -646,6 +646,11 @@ def rewrite_audit(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir: 
     audit["filtered_parquet_sha256"] = pool_revision
     audit["env_inline"] = syntax["env_inline"]
     audit["shard_region_rule"] = "every shard runs in its teacher's home region (user ruling 2026-12-22 19:00)"
+    if "shards" in syntax:
+        audit["shards"]["parquet_sha256"] = syntax["shards"]["sha256"]
+        audit["shards"]["execution_regions"] = syntax["shards"]["execution_regions"]
+    if "assignments" in syntax:
+        audit["assignments"] = syntax["assignments"]
     local = workdir / "pool_audit.json"
     local.write_text(json.dumps(audit, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     put_file(fs, local, AUDIT)
@@ -664,10 +669,16 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
         if stats[name].get("rows_unresolved")
     ]
     text = text.replace(
-        "| `seed_tasks.filtered.parquet` | the v4 parquet with eval-rule rows removed, plus a derived "
+        "`seed_tasks.filtered.parquet` | the v4 parquet with eval-rule rows removed, plus a derived "
         "unique `POOL_TASK_KEY` |",
-        "| `seed_tasks.filtered.v2.parquet` | the v4 parquet with eval-rule rows removed, setup files "
+        "`seed_tasks.filtered.v2.parquet` | the v4 parquet with eval-rule rows removed, setup files "
         "inlined, and a derived unique `POOL_TASK_KEY` (the manifest's pool) |",
+    )
+    text = text.replace(
+        "| `atlas/api_sources.json` | immutable copy of the live Atlas response |",
+        "| `atlas/api_sources.json` | immutable copy of the live Atlas response |\n"
+        "| `env_inline_report.json` | per-source setup-file counts, budget, references and outcomes |\n"
+        "| `env_inline_unresolved.parquet` | every row whose context stays external, with its reason |",
     )
     text = text.replace(
         "  parquet in this prefix and `pool_revision` is its sha256; `source_pool` and\n"
@@ -682,7 +693,7 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
         "reference instead, because their build context does not fit the inline budget: a context that\n"
         "loses one file would run the task broken, so a reference is inlined whole or not at all. The\n"
         f"budget is {DEFAULT_CAPS.file_bytes} B per file and {DEFAULT_CAPS.task_bytes} B per task, widened\n"
-        "for one source that fits a larger budget (see the `caps` field of `env_inline_report.json`).\n"
+        "for the sources that fit a larger budget (see the `caps` field of `env_inline_report.json`).\n"
         "Sources with rows left unresolved:\n\n"
         "| source | rows inlined | rows left with their reference |\n| --- | ---: | ---: |\n"
         + ("\n".join(withholding) if withholding else "| none | | |")
@@ -765,15 +776,13 @@ def main() -> None:
                 **inline_report,
             }
         }
-        shards = rewrite_shards(fs, POOL_V2, pool_revision, workdir)
-        assignments = rewrite_assignments(fs, workdir)
+        syntax["shards"] = rewrite_shards(fs, POOL_V2, pool_revision, workdir)
+        syntax["assignments"] = rewrite_assignments(fs, workdir)
         manifest = rewrite_manifest(fs, POOL_V2, pool_revision, syntax, workdir)
         audit = rewrite_audit(fs, pool_revision, syntax, workdir)
         readme = rewrite_readme(fs, pool_revision, syntax, workdir)
         report = {
             **syntax,
-            "shards": shards,
-            "assignments": assignments,
             "manifest": manifest,
             "audit": audit,
             "readme": readme,
