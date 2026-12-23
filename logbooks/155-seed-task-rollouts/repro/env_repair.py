@@ -1075,11 +1075,11 @@ def prepare_rootfs_devices(rootfs: Path) -> None:
     apt_conf = rootfs / "etc" / "apt" / "apt.conf.d"
     apt_conf.mkdir(parents=True, exist_ok=True)
     (apt_conf / "99env-repair-ipv4").write_text(
-        'Acquire::ForceIPv4 "true";\nAcquire::http::Timeout "30";\nAcquire::Retries "3";\n', encoding="utf-8"
+        'Acquire::ForceIPv4 "true";\nAcquire::http::Timeout "15";\nAcquire::Retries "1";\n', encoding="utf-8"
     )
 
 
-def chroot_exec(rootfs: Path, command: str, environment: dict[str, str], timeout: int = 3600) -> None:
+def chroot_exec(rootfs: Path, command: str, environment: dict[str, str], timeout: int = 900) -> None:
     """Run one shell command inside an unpacked rootfs, with DNS and a writable /tmp."""
     prepare_rootfs_devices(rootfs)
     resolv = rootfs / "etc" / "resolv.conf"
@@ -1185,7 +1185,11 @@ def run_dockerfile_prefix(
                     shutil.copy2(local, destination_path)
         elif head == "RUN":
             # The shell expands its own variables; only ARG/ENV values are added to its environment.
-            chroot_exec(rootfs, rest, environment)
+            try:
+                chroot_exec(rootfs, rest, environment)
+            except Exception as error:
+                log.warning("build step failed (%s); retrying once", str(error)[-300:])
+                chroot_exec(rootfs, rest, environment)
         elif head in {"FROM", "USER", "ENTRYPOINT", "CMD", "LABEL", "EXPOSE", "VOLUME", "STOPSIGNAL", "HEALTHCHECK"}:
             continue
         else:
