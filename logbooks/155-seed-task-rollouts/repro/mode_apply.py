@@ -357,6 +357,20 @@ def main() -> None:
                 }
             )
 
+        rebuilt_pairs = sum(row["n_tasks"] for row in rebuilt)
+        held_pairs = sum(1 for item in held if item["source"] == source)
+        kept_pairs = sum(row["n_tasks"] for row in kept)
+        if kept_pairs + rebuilt_pairs + held_pairs != sum(pair_counts.values()):
+            log.error(
+                "%s: kept %d + rebuilt %d + held %d != pairs %d (tasks %d, remaining %d)",
+                slug,
+                kept_pairs,
+                rebuilt_pairs,
+                held_pairs,
+                sum(pair_counts.values()),
+                len(task_keys),
+                len(remaining),
+            )
         source_report[source] = {
             "slug": slug,
             "rows": len(task_keys),
