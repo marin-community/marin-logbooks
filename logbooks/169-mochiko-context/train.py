@@ -21,6 +21,8 @@ Repeat its intermediate saves with --from-16k-at-update and its --from-16k-conti
 The 65K arm starts a new shuffle at the pilot's final step and retains the joint learning-rate decay.
 Use --lr-multiplier to scale both learning rates for this phase. Repeat it on --continue-after.
 The --from-16k pilot always uses the original rates.
+Use --replay-fraction 0.02 to replace about 2% of eligible long-document tokens with
+64-token copies from the same document, separated by at least 4,608 positions.
 Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
 Pass --attention growing to keep the parent's QK multiplier and scale global queries by visible
 document length. The plan prints the matching --qk and --log-scale options for measure.py.
@@ -80,6 +82,7 @@ from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig
 
 from .distant import with_distant_loss
+from .replay import BLOCK_SIZE, MIN_GAP, with_replay
 
 PUBLISHED_PREFIX = "s3://marin-us-east-02a/marin"
 # The d2048 recipe at f37fbcfec5 selects 20 evenly spaced shards per Harrier cell.
@@ -262,6 +265,7 @@ def pilot(
     attention: Attention = Attention.STANDARD,
     accelerator: Accelerator = Accelerator.H100,
     distant_factor: float = 1.0,
+    replay_fraction: float = 0.0,
     lr_multiplier: float = 1.0,
     mesh: Layout | None = None,
     at_update: tuple[int, ...] = (),
@@ -274,6 +278,10 @@ def pilot(
     """Bind the published model, optimizer and layout to a read-only subset of Harrier."""
     if not math.isfinite(lr_multiplier) or lr_multiplier <= 0:
         raise ValueError("Learning rate multiplier must be finite and positive")
+    if not 0 <= replay_fraction <= 0.5:
+        raise ValueError("Disjoint source and replay blocks require a fraction between 0 and 0.5")
+    if replay_fraction and distant_factor != 1:
+        raise ValueError("--replay-fraction and --distant-factor are mutually exclusive")
     target_phase = PHASES[phase]
     layout = _extension_layout(size, target_phase, mesh)
     schedule = ladder_schedule(layout.rung)
@@ -337,6 +345,9 @@ def pilot(
     if distant_factor != 1:
         suffix += f"-distant{distant_factor:g}"
         variant = (*variant, "distant", distant_factor)
+    if replay_fraction:
+        suffix += f"-replay{replay_fraction:g}".replace(".", "p")
+        variant = (*variant, "replay", float(replay_fraction), BLOCK_SIZE, MIN_GAP)
     if lr_multiplier != 1:
         suffix += f"-lr{lr_multiplier:g}".replace(".", "p")
         variant = (*variant, "lr", float(lr_multiplier))
@@ -419,12 +430,15 @@ def pilot(
         trainer = dataclasses.replace(
             trainer, tracker=tracker, checkpointer=checkpointer, load_checkpoint_path=resume_paths
         )
+        data = sampled_data(ctx, schedule=schedule, phase=target_phase, start=start, mix=mix)
+        if replay_fraction:
+            data = with_replay(data, fraction=replay_fraction)
+        else:
+            data = with_distant_loss(data, factor=distant_factor)
         return dataclasses.replace(
             template,
             trainer=dataclasses.replace(template.trainer, trainer=trainer, data_seed=data_seed),
-            data=with_distant_loss(
-                sampled_data(ctx, schedule=schedule, phase=target_phase, start=start, mix=mix), factor=distant_factor
-            ),
+            data=data,
             resources=ctx.runtime_arg("train_resources"),
             processes_per_task=resources.device.count,
             termination_grace_seconds=None if ctx.is_fingerprint else HERO_TERMINATION_GRACE_SECONDS,
@@ -503,6 +517,13 @@ def pilot(
     default=1.0,
     help="Relative loss weight for token repeats with a matching four-token prefix only beyond 4096 tokens.",
 )
+@click.option(
+    "--replay-fraction",
+    type=click.FloatRange(0, 0.5),
+    default=0.0,
+    show_default=True,
+    help="Target fraction of eligible document tokens replaced by distant copies. Exclusive with --distant-factor.",
+)
 @click.option("--code-weight", type=float, default=1.0, help="Relative weight of code and software clusters.")
 @click.option("--agent-weight", type=float, default=1.0, help="Relative weight of the agent transcript cluster.")
 @click.option("--wandb-mode", type=click.Choice(("online", "offline")), default="online", show_default=True)
@@ -514,6 +535,7 @@ def main(
     accelerator: str,
     mesh: tuple[int, int] | None,
     distant_factor: float,
+    replay_fraction: float,
     lr_multiplier: float,
     updates: int,
     continue_after: int,
@@ -539,6 +561,7 @@ def main(
         accelerator=Accelerator(accelerator),
         mesh=Layout(*mesh) if mesh else None,
         distant_factor=distant_factor,
+        replay_fraction=replay_fraction,
         lr_multiplier=lr_multiplier,
         updates=updates,
         continue_after=continue_after,

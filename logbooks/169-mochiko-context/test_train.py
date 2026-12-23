@@ -87,6 +87,38 @@ def test_skew_redistributes_within_cell_and_keeps_tiny_cell_readable(sample, tmp
     assert observed == [{10: 5, 20: 5, 30: 10}, {10: 2, 20: 8, 30: 10}]
 
 
+def test_replay_pilot_keeps_sampling_and_continues_its_own_artifact(sample, tmp_path):
+    def build(fraction, *, after=0, distant_factor=1.0):
+        step = train.pilot(
+            "d512",
+            phase="16k",
+            updates=512 if after else 256,
+            at_update=(8, 32, 128),
+            continue_after=after,
+            mix=train.LongMix(16.0),
+            replay_fraction=fraction,
+            distant_factor=distant_factor,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    control = build(0.0)
+    replay = build(0.02)
+    longer = build(0.02, after=256)
+    assert "cg169-d512-16k-x16-256-f49dfb37/" in control.trainer.trainer.checkpointer.base_path
+    trainer = replay.trainer.trainer
+    assert trainer.checkpointer.base_path != control.trainer.trainer.checkpointer.base_path
+    assert trainer.load_checkpoint_path[-1] == control.trainer.trainer.load_checkpoint_path[-1]
+    assert longer.trainer.trainer.load_checkpoint_path[-1] == f"{trainer.checkpointer.base_path}/step-4186"
+    assert replay.data == longer.data
+    assert replay.data.components == control.data.components
+    assert replay.data.train_weights == control.data.train_weights
+    assert control.optimizer == replay.optimizer == longer.optimizer
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        build(0.02, distant_factor=4)
+
+
 @pytest.mark.parametrize("phase", ["16k", "65k"])
 def test_checkpoint_slices_follow_phase_handoff(phase, tmp_path, sample):
     step = train.pilot(
