@@ -35,6 +35,7 @@ import subprocess
 import tarfile
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -385,15 +386,21 @@ def http_fetch(repo: str, revision: str, path: str, workdir: Path) -> Path:
     auth = token()
     if auth:
         headers["Authorization"] = f"Bearer {auth}"
-    for attempt in range(3):
+    for attempt in range(5):
         try:
             request = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(request, timeout=90) as response, target.open("wb") as output:
                 shutil.copyfileobj(response, output, 1 << 20)
             if target.stat().st_size:
                 return target
+        except urllib.error.HTTPError as error:
+            if error.code in {429, 500, 502, 503, 504} and attempt < 4:
+                retry_after = int(error.headers.get("Retry-After") or 0)
+                time.sleep(min(retry_after or 2 ** (attempt + 1), 40))
+                continue
+            raise
         except Exception:
-            if attempt == 2:
+            if attempt == 4:
                 raise
             time.sleep(2 * (attempt + 1))
     raise RuntimeError(f"empty download for {repo}@{revision}/{path}")
@@ -2337,22 +2344,14 @@ def apply(fs: Any, workdir: Path, revision: str, digests_path: str) -> dict[str,
     ):
         tag_prefix = tags.get(source)
         digest = None
-        if inline_map(environment_files) is not None:
-            # v3 already repaired this row's staged map; it needs no image.
+        if not (environment_files or "").strip() or inline_map(environment_files) is not None:
+            # v3 already repaired this row's staged map or cleared its dead reference.
             environments.append(environment)
             files.append(environment_files)
             continue
         if source in (SOURCE_SQLITE, SOURCE_PG):
             root = parse_reference(environment_files).path.rstrip("/") + "/"
             digest = digests["shared"].get(source, {}).get(root)
-        elif source == SOURCE_WEBUNIVERSE and key not in unfixable:
-            mode = digests["sources"].get(source, {}).get("modes", {}).get(key)
-            if mode in {"empty", "inline"}:
-                # Already repaired in v3.
-                environments.append(environment)
-                files.append(environment_files)
-                continue
-            digest = digests["sources"].get(source, {}).get("images", {}).get(tag_for(tag_prefix, key))
         elif tag_prefix is not None and key not in unfixable:
             digest = digests["sources"].get(source, {}).get("images", {}).get(tag_for(tag_prefix, key))
         if digest is None:
