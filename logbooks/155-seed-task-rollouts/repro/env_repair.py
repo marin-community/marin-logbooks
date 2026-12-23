@@ -1770,9 +1770,14 @@ def rewrite_readme(fs: Any, pool_revision: str, syntax: dict[str, Any], workdir:
     table = [
         f"| `{source}` | {int(count):,} | {int(unfixable.get(source, 0)):,} |" for source, count in sorted(counts.items())
     ]
+    modes = repair.get("webuniverse_modes", {})
     section = (
-        f"{rows:,} held rows now reference a digest-pinned environment image built from their own\n"
-        "setup files instead of an external directory or archive, and carry no `ENVIRONMENT_FILES`.\n"
+        f"{rows:,} held rows are repaired. Most now reference a digest-pinned environment image built\n"
+        "from their own setup files instead of an external directory or archive, and carry no\n"
+        "`ENVIRONMENT_FILES`. A WebUniverse task whose archive carries no setup files keeps its own\n"
+        f"recipe with the dead reference cleared ({modes.get('empty', 0):,} rows), and one whose files fit\n"
+        f"the inline budget carries them inline ({modes.get('inline', 0):,} rows); the remaining\n"
+        f"{modes.get('image', 0):,} WebUniverse tasks get an image.\n"
         "Each image holds the per-task subset the reference names, placed where the task's own recipe\n"
         "puts it. The declared CPU, memory and disk are unchanged, and every image fits the 10 GB\n"
         "Daytona disk cap. Rows in a source whose build context is one small shared asset set point at\n"
@@ -1903,6 +1908,9 @@ def apply(fs: Any, workdir: Path, revision: str, digests_path: str) -> dict[str,
             "unfixable": dict(unfixable_counts),
             "unfixable_keys": sorted(unfixable),
             "unfixable_reasons": {key: unfixable_reasons[key] for key in sorted(unfixable_reasons)},
+            "webuniverse_modes": dict(
+                collections.Counter(digests.get("sources", {}).get(SOURCE_WEBUNIVERSE, {}).get("modes", {}).values())
+            ),
             "disk_cap_bytes": DISK_CAP_BYTES,
         }
     }
