@@ -20,11 +20,18 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 from transformers import AutoTokenizer
 
-from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import final_checkpoint_path
-from experiments.grug.moe_hero_ep.mochiko import STAGES, mochiko_stages
+from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LCE_PHASES, lce_continuation, lce_model
+from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import (
+    H100LadderRung,
+    final_checkpoint_path,
+    ladder_schedule,
+)
+from experiments.grug.moe_hero_ep.mochiko import CONTEXT_STAGE_VERSION, STAGES, mochiko_stages
 from experiments.grug.moe_hero_ep.model import GrugModelConfig, Transformer
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
 from experiments.grug.moe_hero_ep.ops.vibe_check.sample import COMPUTE_POLICY, expected_logprobs
+from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
+from experiments.grug.moe_hero_ep.train import _move_tree_to_eval_mesh, expert_collapsed_eval_mesh
 from experiments.grug.moe_hero_ep.weights import restore_weights
 from experiments.marin_tokenizer import marin_tokenizer
 
@@ -37,18 +44,37 @@ def stage_model_and_checkpoint(size: str, stage: str) -> tuple[GrugModelConfig, 
     """Resolve the exact seed-zero architecture and final step without loading training data."""
     if stage not in STAGES[:-1]:
         raise ValueError(f"Expected a pre-SFT Mochiko stage, got {stage!r}")
+    if size == "d2048":
+        # f37fbcfec545fd982579921aefcdee62adb25dc9 trains this rung on 16 four-GPU GB200 nodes.
+        schedule = ladder_schedule(H100LadderRung(SMALL_SHAPES[size], gpus_per_task=4, task_count=16))
+        model, step = schedule.model, schedule.steps
+        if stage != "ctx4k":
+            phase = LCE_PHASES[STAGES.index(stage) - 1]
+            model = lce_model(model, phase)
+            step = lce_continuation(step, phase).stop_step
+        root = f"{MOCHIKO_PREFIX}/grug/mochiko-{size}-{stage}/{CONTEXT_STAGE_VERSION}"
+        return model, final_checkpoint_path(root, step)
     run = mochiko_stages(size, stop_after=stage)[-1]
     config = run.build_config(StepContext.for_fingerprint(run.runtime_args.keys(), run.deps))
     return config.model, final_checkpoint_path(run.path(MOCHIKO_PREFIX), config.stop_after_steps)
 
 
-def _restore(checkpoint: str, model: GrugModelConfig, mesh: jax.sharding.Mesh) -> Transformer:
+def _restore(checkpoint: str, model: GrugModelConfig, *, expert_shards: int) -> tuple[Transformer, jax.sharding.Mesh]:
+    """Read training shards, then fold them into the batch mesh for dropless inference."""
     metadata = json.loads((StoragePath(checkpoint) / "metadata.json").read_text())
-    # Release the FP32 masters leaf by leaf. Holding both complete copies would fill a d1536 worker.
-    arrays, structure = jax.tree.flatten(restore_weights(checkpoint, digest(metadata), model, mesh))
-    for index, array in enumerate(arrays):
-        arrays[index] = jax.block_until_ready(COMPUTE_POLICY.cast_to_compute(array))
-    return structure.unflatten(arrays)
+    mesh = compact_grug_mesh(expert_axis_size=expert_shards, replica_axis_size=1)
+    with jax.set_mesh(mesh):
+        # Release the FP32 masters leaf by leaf. Holding both complete copies would fill a d1536 worker.
+        arrays, structure = jax.tree.flatten(restore_weights(checkpoint, digest(metadata), model, mesh))
+        for index, array in enumerate(arrays):
+            arrays[index] = jax.block_until_ready(COMPUTE_POLICY.cast_to_compute(array))
+        weights = structure.unflatten(arrays)
+    if expert_shards == 1:
+        return weights, mesh
+    # Each GPU keeps the experts it read. Sonic gathers one layer's experts at a time.
+    eval_mesh = expert_collapsed_eval_mesh(mesh)
+    with jax.set_mesh(eval_mesh):
+        return _move_tree_to_eval_mesh(weights, mesh), eval_mesh
 
 
 @eqx.filter_jit
@@ -74,8 +100,6 @@ class NativeScorer:
         configure_coreweave_s3()
         install(cutlass_kernel_cache())
         self.tokenizer = AutoTokenizer.from_pretrained(marin_tokenizer, revision=TOKENIZER_REVISION)
-        self.mesh = compact_grug_mesh(expert_axis_size=1, replica_axis_size=1)
-        self.sharding = NamedSharding(self.mesh, P(BATCH_AXES, None))
         config = dataclasses.replace(
             model,
             qk_mult=model.qk_mult if qk_mult is None else qk_mult,
@@ -84,8 +108,10 @@ class NativeScorer:
             shadow_experts=None,
             overflow_rounds=None,
         )
-        with jax.set_mesh(self.mesh):
-            self.model = _restore(self.checkpoint, config, self.mesh)
+        # d2048's FP32 masters exceed one H100. Read contiguous blocks of the original EP8 shards.
+        expert_shards = jax.device_count() if size == "d2048" else 1
+        self.model, self.mesh = _restore(self.checkpoint, config, expert_shards=expert_shards)
+        self.sharding = NamedSharding(self.mesh, P(BATCH_AXES, None))
 
     def _inputs(self, tokens: np.ndarray, positions: np.ndarray, targets: np.ndarray) -> list[jax.Array]:
         if tokens.ndim != 2 or positions.ndim != 2 or positions.shape != targets.shape or len(positions) != len(tokens):
