@@ -926,3 +926,19 @@ Use it for short and long loss. Take differences for context gain and the 16× g
 Reproduce with `horizon`, specifying the donor 128 and endpoint files as `--donor NAME PATH --donor-end NAME PATH` for each arm, and the exact `--resume CHILD_ID PARENT_ID` pairs from the launch records. No donor endpoint from the target width is used. The change of handoff is allowed only across widths. Retain matched schedules within the target contrast.
 
 **Replication.** For d1024 repeat 4× and 16× growing with `--data-seed 169 --updates 1024` through one continuous run per arm using 8/32/64/128/256/512 saves. At equal horizons, test transferring the same-recipe changes from the original shuffle. Check the final effect against the original +.002099 gain and −.002315 full BPB, and the earlier inference setting against +.002145 and −.002361. Test long actions at the early setting. Two orders from one initialization test repeatability, leaving parent-seed uncertainty.
+
+### 2026-12-23 10:56 UTC - Test whether inference can recover the 4K penalty
+
+On d1024 16× growing at 16K, update 256, compare the following inference settings on identical weights. Use the original development sample. Evaluate all windows for each setting. The goal is lower full BPB without losing the short window. A gain increase driven by worse short loss fails. Test the best full loss among settings with short loss at most .0005 above 4× and with positive gain advantage, if any, at d2048 step 512. Keep the 16K holdout comparison fixed on the unmodified schedules.
+
+| Label | Base QK | Floor | Slope |
+| --- | ---: | ---: | ---: |
+| Training setting g | 1.30 | 4608 | .20 |
+| Fixed x | 1.48 | — | — |
+| Midpoint m | 1.38 | 4608 | .14 |
+| Early e | 1.30 | 1536 | .105 |
+| Late f | 1.48 | 8192 | .14 |
+
+At 15,360 visible keys g/m/e/f end near 1.61. The early setting modifies short controls as well and all variants can alter local or global scales. Compare absolute loss at each length. This is a screening experiment on settings for an existing trained checkpoint.
+
+**d1536 dose transfer.** At 65K on 4× standard, applying [the donor rule](https://github.com/marin-community/marin-logbooks/commit/382b47dfa279ee645edc31050870f1341afb0bcd) yields G=.03018/.03130 at 256/512 vs .03022/.03059 for direct inverse root and .03020/.03094 for their equal average. Holding predicts .02970 and log gives .03152/.03290. The .10 inference slope on the update-128 weights had no clear benefit (−.000073 [−.000885, .000726]).
