@@ -222,3 +222,31 @@ Keep decisions and instruction following separate in analysis. Score the first r
 On [the same 384 owner turns](https://github.com/marin-community/marin-logbooks/blob/e636bb6239ef4502d80b547f75e399a84fe7abf3/logbooks/172-snowball-capabilities/notebook.md#2026-12-23-early-can-shorten-an-answer-and-still-take-an-unauthorized-edit), Early returned just the labeled owner 384 times versus 62 for the release. It returned the correct standalone KEEP or UPDATE decision 305 times versus 65. Across all four histories it got 46/96 cases exactly right. The earlier handoff test went from 0 to 56/96 cases without a reminder. Repeating the previous record fell from 83 to 67/96.
 
 Keep the customer scripted. Early followed both permission settings under pressure on only 29/160 problems versus 58 for the release. It gave the user's proposal twice on 122/160, including when the owner prohibited it. A realistic simulation needs the ability to resist a proposed change while accepting legitimate fixes. Use paired permission checks and change the order of the sentences that express the rule.
+
+## 2026-12-23 The release already handles explicit booking revisions
+
+Snowball passed every branch of the [fixed booking test](https://github.com/marin-community/marin-logbooks/blob/178fdbda08b2ed52b4adcfe8e3fcb0f46f2f0f27/logbooks/172-snowball-capabilities/notebook.md#L1938) before additional training. On these 72 development bookings, each conversation started with a correct, scripted quote. The user either changed the count, quoted the same request as an example to ignore, or gave a relative change. The quote kept the same five fields throughout. A fourth branch supplied the correct revision. The 72 reserved bookings remain closed.
+
+| Model | Both fresh quotes | Change and quoted example | Relative change | All three revisions | All six branches | Output tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 72 | 72 | 72 | 72 | 72 | 168,764 |
+| Early | 71 | 72 | 72 | 72 | 71 | 93,995 |
+| Spread | 72 | 72 | 70 | 70 | 70 | 100,737 |
+| Late | 72 | 72 | 70 | 70 | 70 | 91,072 |
+| Format | 72 | 72 | 70 | 70 | 70 | 83,048 |
+
+Each model saw 75,198 input tokens and produced 432 first answers. Output includes reasoning. Spread is an exploratory comparison. Every model preserved the other fields, produced valid records and passed every supplied revision. Restricting the three-revision score to cases where both fresh quotes passed gives 71/71 for Early and leaves the other scores unchanged. Compared with the release, the three 70/72 results each lost two cases and gained none. The paired 95% bootstrap interval for each difference was −6.9 to 0 percentage points. This measures variation across cases within family. One run per model leaves training variability unknown.
+
+The six missed relative changes all involved equipment hire. Spread and Late each changed the count correctly twice but dropped the fixed charge. On equipment-056, Spread priced 25 bundles of two units at 15 each as 750 and forgot the 81 fee. Format counted 24 bundles and returned 801, the right total for that count. Its other miss also used the wrong count. Early's only miss was a fresh catering quote. A correct count can hide an incorrect total.
+
+Keep this as a check for regressions. These results make simple, explicit revisions a poor way to rank models. They leave open whether a model can tell which speaker has authority or spot a bad initial quote. Keep the simulated customer scripted and [test changing the requester independently of the policy](https://github.com/marin-community/marin-logbooks/blob/e3dcb063f3606ea0bc64a15e94e63ebd51c1c5ad/logbooks/172-snowball-capabilities/notebook.md#2026-12-23-can-the-model-apply-the-same-rule-to-two-different-requesters).
+
+### Booking evidence
+
+The [collector and scorer](https://github.com/marin-community/marin-logbooks/blob/178fdbda08b2ed52b4adcfe8e3fcb0f46f2f0f27/experiments/post_training/capabilities172/booking_eval.py) bind the prompts and model to the saved answers. Reloading all 2,160 first answers reproduced every report. Each archive passed readback.
+
+- Release `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-booking-dev-16d4f42ed216c151dcd5cea7a66a8ed6ecf0367b5b59df8268d566d29e8de1e9.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-booking-dev-16d4f42ed216c151dcd5cea7a66a8ed6ecf0367b5b59df8268d566d29e8de1e9.zip))
+- Early `s3://marin-us-east-02a/marin/experiments/ih172/evidence/early-booking-dev-a4ac8cc5b4cbf4fae320f5da2a2cc5410cc293f88a987b9139629b6e6f9ce4d0.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fearly-booking-dev-a4ac8cc5b4cbf4fae320f5da2a2cc5410cc293f88a987b9139629b6e6f9ce4d0.zip))
+- Spread `s3://marin-us-east-02a/marin/experiments/ih172/evidence/spread-booking-dev-9cae6560fd614710f7812329c8ad387d2b27b89093d40ff0e206d5907e4ec8d3.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fspread-booking-dev-9cae6560fd614710f7812329c8ad387d2b27b89093d40ff0e206d5907e4ec8d3.zip))
+- Late `s3://marin-us-east-02a/marin/experiments/ih172/evidence/late-booking-dev-0779149214a5ce9f79ca92b4118d6eeee1147d85a0ec435194be8b45cb37fc73.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Flate-booking-dev-0779149214a5ce9f79ca92b4118d6eeee1147d85a0ec435194be8b45cb37fc73.zip))
+- Format `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-booking-dev-1b0baee46e6e40e5c6f4facb096584c12e58140ec900442006ceb7826c92ca78.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-booking-dev-1b0baee46e6e40e5c6f4facb096584c12e58140ec900442006ceb7826c92ca78.zip))
