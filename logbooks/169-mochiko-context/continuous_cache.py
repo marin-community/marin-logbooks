@@ -50,8 +50,11 @@ def _cache_shard(hidden, tokens, positions, targets, temperatures, guards):
                 logits = jnp.where(visible, cosine * temperature, -jnp.inf)
                 peak = jnp.max(logits, axis=-1)
                 weights = jnp.exp(logits - jnp.where(indices > guard, peak, 0.0)[..., None])
-                total = jnp.sum(weights, axis=-1)
+                # Partition before summing. Independently reducing the denominator can
+                # round it below the numerator for a nearly deterministic distribution.
                 matched = jnp.sum(jnp.where(hit, weights, 0.0), axis=-1)
+                missed = jnp.sum(jnp.where(hit, 0.0, weights), axis=-1)
+                total = matched + missed
                 return matched / jnp.where(indices > guard, total, jnp.nan)
 
             return jax.lax.map(by_temperature, temperatures)

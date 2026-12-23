@@ -1161,3 +1161,18 @@ At d1536, replacing the Gram kernel did not resolve the integrated update stall.
 **65K budget check.** [Retrospective scorecard](https://github.com/marin-community/marin-logbooks/commit/2ccac4b28a6527bd79379c9ff3d123ec0a51a37d). At this cutoff, for 14/9/5/4 trajectories at 128/256/512/1024 respectively, level MAEs ×10⁶ were 701/731/1753/2758 for holding and 566/419/708/1844 for inverse root. For 7/6/3/3 contrasts, errors were 395/526/205/848 for holding the early difference vs 278/665/561/1296 for inverse root. The 1024 endpoint covers one width only. Treat the last measured contrast as a serious decision baseline. Use the balanced scorecard when additional trajectories finish.
 
 **Cache plan.** Evaluate [continuous cache interpolation](https://arxiv.org/abs/1612.04426) separately from training. Store the model's normalized last hidden states and their observed next tokens. At predictor i use keys j < i − guard. Try guard 0 or 16384, temperature multiplying cosine similarity in {8,16,32,64,128} and mixture weights {1/1024,1/256,1/64,1/16,1/4}. Return to the native distribution only when no eligible keys exist. Include the probability penalty even on misses. Use the same rule at 4K, 16K and full via `measure --continuous-cache --conditions 4k 16k full --sources book code`. Score with `cache_grid --scores FILE --corpus PANEL`. At d768 4× growing + early inference update 128, choose the setting with lowest full BPB among nonnegative ΔG and ΔG from 16K, with both shorter costs ≤.0005. Include no cache. Transfer the fixed choice to d1024, then d2048 if full BPB improves. Count storage and extra attention separately. No tuning on the independent panels.
+
+### 2026-12-23 12:49 UTC - The first d2048 treatment prediction missed the sign
+
+At 128 updates, d2048 16× growing reached G=.031269 vs .032304 from earlier checkpoints and .032600 from the smaller widths plus the d2048 standard reference. Relative to 4× standard the paired changes were G −.000677 [−.002193, .000758], full +.001185 [−.000213, .002679], 4K +.000508, 8K +.000483, 16K +.001444 and 32K +.001294. The width-only predicted change +.000654 missed by .001331, larger than the miss from predicting zero. The document interval covers both signs. At 512 the late .10 inference slope on the standard reference also hurt full loss +.000886 [−.000382, .002153].
+
+Freeze the following 16× growing levels (effects vs predicted 4× in parentheses). Use 8/32/64/128 and the same d1024 donor endpoints as before.
+
+| Updates | Hold | Inverse root | Log | Transfer | Blend |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 256 | .03127 (−.00068) | .03228 (−.00074) | .03328 (−.00072) | .03266 (+.00023) | .03247 (−.00026) |
+| 512 | .03127 (−.00068) | .03261 (−.00074) | .03446 (−.00071) | .03313 (−.00042) | .03287 (−.00058) |
+
+At d1536, 16× standard completed without interruption. Its 8/32/64 predictions for 128 are .019608 books and .040783 code (.030196 equal-weight gain). Retain d2048 4× growing and add 16× standard (`cg169-d2048-65k-x16-512-p2048-gb200-13e81c70`) to isolate the components. All four arms use the same schedule and save grid.
+
+**Cache precision.** The first GPU trial failed the probability range check. Independently reducing matched and total exponentials can round the denominator below the numerator. Form the denominator as matched + unmatched and retain the strict range check. Re-test.
