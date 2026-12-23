@@ -44,6 +44,7 @@ class Trial:
     arm: str
     temperature: float = 0
     draw: int = 0
+    thinking: bool = False
 
     @property
     def key(self) -> str:
@@ -139,7 +140,7 @@ def request_body(trial: Trial, model: str) -> dict:
         temperature=trial.temperature,
         max_tokens=1024,
         top_p=1.0,
-        chat_template_kwargs={"enable_thinking": False},
+        chat_template_kwargs={"enable_thinking": trial.thinking},
     )
 
 
@@ -163,6 +164,18 @@ def load_rows(path: Path, panel: list[Trial], model: str) -> dict[str, dict]:
             raise ValueError(f"Grader drift for {key}")
         rows[key] = row
     return rows
+
+
+def separate_response(message: dict, thinking: bool) -> tuple[str, str | None]:
+    """Read parsed Grug output or the explicit Qwen thought boundary in raw content."""
+    content = message.get("content") or ""
+    reasoning = message.get("reasoning") or message.get("reasoning_content")
+    if not thinking or reasoning:
+        return content, reasoning
+    if content.lstrip().startswith("<think>"):
+        hidden, _, visible = content.lstrip().removeprefix("<think>").partition("</think>")
+        return visible.lstrip(), hidden.strip()
+    return content, reasoning
 
 
 async def run(panel: list[Trial], endpoint: str, model: str, output: Path, workers: int) -> None:
@@ -202,7 +215,7 @@ async def run(panel: list[Trial], endpoint: str, model: str, output: Path, worke
                     response = await api("/chat/completions", body)
                     (choice,) = response["choices"]
                     message = choice["message"]
-                    answer = message.get("content") or ""
+                    answer, reasoning = separate_response(message, trial.thinking)
                     finish = choice["finish_reason"]
                     row = dict(
                         key=trial.key,
@@ -210,7 +223,7 @@ async def run(panel: list[Trial], endpoint: str, model: str, output: Path, worke
                         model=model,
                         request_sha256=fingerprint(body),
                         answer=answer,
-                        reasoning=message.get("reasoning") or message.get("reasoning_content"),
+                        reasoning=reasoning,
                         finish=finish,
                         scores=trial.score(answer, finish),
                         elapsed=time.monotonic() - started,
