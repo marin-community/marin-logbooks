@@ -1375,3 +1375,28 @@ The 7.4% book/code gain increase also holds from 16K (+.002107) and 32K (+.00179
 **Document transfer.** Freeze the per-domain estimates in the table as forecasts for both shuffles averaged on the 26 additional books and 32 additional actions (holdout65). Their histories differ from development. Some books were used for a separate 16K check and a d1536 inference test used these domains. Compare forecasts to zero. Reserve the 46 unrelated code packages for the later frozen comparison across widths.
 
 **Action correction at d2048.** Strength .25 reduced 65K full loss by .000969 [.000591, .001343] on standard and .000930 [.000577, .001290] on the joint arm. Permuted donors reduced it by .000197 and .000218, respectively. A small component of the effect may be shared style. Both native totals and suffix causality checks have passed on the main panel.
+
+### 2026-12-23 14:02 UTC - Complete d768 at its prescribed 65K budget
+
+Use `schedule_end --root scratch/scores --corpus /tmp/m169-eval65-v1.jsonl.gz --verify d768`. At update 534, G in 4× / 4× growing / 16× / 16× growing order is .028239 / .031109 / .028842 / .031703. The level MAEs are .000290 anchored, .000214 hold, .000620 inverse root and .000206 log. Contrast MAEs are .000452/.000415/.000330/.000247 respectively. All four beat predicting zero on the point estimate. Close to the endpoint holding is competitive. The forecast for d1024 obtained by transferring the last 28% of the d768 phase yields .032118/.033169/.032592/.033764 G in the same order.
+
+The matched growing-attention effect at the two exposure levels averaged +.002866 [.001479, .004259] while changing exposure averaged +.000598 [−.000079, .001284]. Interaction −.000008 [−.000550, .000572]. At matching inference the 16K cap cost of growing is +.001303. **With earlier inference**, the joint treatment increases G by .003460 [.001873, .005192] (+12.3%) and reduces full loss by .003464. Changes in 4K/8K/16K/32K loss are −.000004/−.000547/−.000300/−.000397. Growing alone ends only .000586 behind the joint effect and costs .000525 at 16K.
+
+### 2026-12-23 14:03 UTC - Transfer the d1024 predictions to more documents
+
+D1024 on holdout65 using the same pairs, two seeds and earlier inference. The effect forecasts were +.001084 for books and +.006185 for actions. Observed ΔG +.000826 [−.000480, .002217] and +.005163 [.002632, .007550], giving errors .000258 and .001022 vs .000826 and .005163 from predicting zero. Full loss fell .001601 and .005494. Point changes in 4K loss were −.000775 and −.000330. Action results differ across shuffles. The second shuffle's gain improvement is .003866 smaller [−.006443, −.001321] almost entirely because its 4K change differs by −.004088. The full-loss effects differ by just −.000222. Test the two components when predicting gains.
+
+**Stock schedule control.** Resume d1536 4× and 16× standard from the successful launches on the published 16K model, with identical synchronous worker settings. Preserve the original save grids, add 256/512 and end at 1024 (`--mesh 4 1 --continue-after 128`). Parent step 117514. New checkpoints after 117642, 117898 and 118410 updates in the full model history. This tests real extrapolation on the published handoff and lower learning rate. Keep d2048 separate because its shorter parent changes the starting point. No new d1536 growing-attention trials.
+
+| d1536 G | Hold | Inverse root | Log | d1024 increment | Blend |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4× at 256 | .02970 | .03022 | .03152 | .03018 | .03020 |
+| 16× at 256 | .03014 | .03069 | .03196 | .03115 | .03092 |
+| 4× at 512 | .02970 | .03059 | .03290 | .03130 | .03094 |
+| 16× at 512 | .03014 | .03106 | .03332 | .03176 | .03141 |
+| 4× at 1024 | .02970 | .03085 | .03429 | .03182 | .03134 |
+| 16× at 1024 | .03014 | .03133 | .03469 | .03284 | .03208 |
+
+Doses for `horizon` are 8/32/64/128 for both. Maintain inverse root as the original primary. For the 16× minus 4× change compare zero, hold +.00044, the paired inverse root +.00048/.00047/.00047, and transfer +.00097/.00047/.00102 through these three budgets.
+
+**Conditional response.** At d768 [the primary method](https://github.com/marin-community/marin-logbooks/commit/7464b206a3f12056673207f5b476517051132777) increased gain by .005779 [.004245, .007421], with 32K loss −.003274. Full loss fell .001614 beyond the global .5 correction. Conditional alone at .5 increased gain by .005894 [.004092, .007788]. Both clear the gate including both domains. Carry both to d1024, keeping the original .25 times the sum as primary. If they transfer, evaluate the original strengths and their halves separately at d2048 as in the global-only experiment.
