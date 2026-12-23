@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-r"""Retrospective MAE of the frozen natural 16K gain forecasts, in BPB.
+r"""Retrospective MAE of natural 16K gain forecasts, in BPB.
 
     uv run python -m logbooks.169-mochiko-context.scorecard \
       --root scratch/scores --corpus swap16-marin.jsonl.gz
@@ -9,7 +9,12 @@ r"""Retrospective MAE of the frozen natural 16K gain forecasts, in BPB.
 Supply original and exchanged scores for the five parents and the 8, 32,
 128 and 256 saves of both pilots per width. Compare d1536 and d2048 at
 1x and 16x with equal weight per width, mix and horizon. Methods that use
-128 appear only in the separate 256-update table.
+the target's 128 save appear only in the separate 256-update table.
+
+Two retrospective baselines use A + (G32 - A) sqrt(32 / t). Estimate A
+from the small widths' 256-update gains, averaging all six for common_asymptote
+or the three matching the target's weight for mixture_asymptote.
+
 Each draw fits the original grids on d512 through d1024, then evaluates the
 same runs and documents across all methods. Resample entire prefix-exchange
 blocks within domain, conditional on this donor assignment and training seed.
@@ -44,6 +49,7 @@ class Result:
     minus_carry_32: Estimate
     minus_carry_width: Estimate
     minus_recovery_after_32: Estimate
+    minus_common_asymptote: Estimate
     minus_carry_128: Estimate | None
 
 
@@ -57,6 +63,8 @@ def _errors(parents: np.ndarray, grid: np.ndarray) -> dict[int, dict[str, list[n
     gain = _gain(grid)
     width = scaling.fit_curve(SMALL, _gain(parents[:, :n]), gain[:, :n])
     parts = component.fit_curve(parents[:, :n], grid[:, :n])
+    by_mix = gain[:, :n, :, UPDATES.index(256)].mean(axis=1)
+    common = by_mix.mean(axis=1)
     anchor = UPDATES.index(32)
     errors = {step: defaultdict(list) for step in HORIZONS}
     for i, size in enumerate(component.TARGETS, start=n):
@@ -67,10 +75,13 @@ def _errors(parents: np.ndarray, grid: np.ndarray) -> dict[int, dict[str, list[n
             trial = gain[:, i, j]
             for step in HORIZONS:
                 k = UPDATES.index(step)
+                remaining = np.sqrt(32 / step)
                 predictions = {
                     "carry_32": trial[:, anchor],
                     "carry_width": gain[:, n - 1, j, k],
                     "log_size": gain[:, :n, j, k] @ weights,
+                    "common_asymptote": common + (trial[:, anchor] - common) * remaining,
+                    "mixture_asymptote": by_mix[:, j] + (trial[:, anchor] - by_mix[:, j]) * remaining,
                     "recovery": blind[:, j, k],
                     "recovery_after_32": calibrated[:, j, k],
                     "component": _gain(component.predict(parts, parents[:, i], mix, 0, step)),
@@ -107,6 +118,7 @@ def scorecard(root: Path, corpus: Path) -> list[Result]:
                     minus_carry_32=_estimate(values - mae["carry_32"]),
                     minus_carry_width=_estimate(values - mae["carry_width"]),
                     minus_recovery_after_32=_estimate(values - mae["recovery_after_32"]),
+                    minus_common_asymptote=_estimate(values - mae["common_asymptote"]),
                     minus_carry_128=_estimate(values - mae["carry_128"]) if "carry_128" in mae else None,
                 )
             )

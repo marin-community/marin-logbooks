@@ -11,15 +11,12 @@ from .analysis import NATURAL
 from .component_forecast import TARGETS
 from .corpus import Example
 from .long_agents import write_panel
-from .prefix_swap import blocks
+from .prefix_swap import _hash, blocks
 from .scaling import SMALL, UPDATES, WEIGHTS
 from .scorecard import scorecard
-from .test_component_forecast import _scores
 
 
-@pytest.fixture(scope="module")
-def results(tmp_path_factory):
-    root = tmp_path_factory.mktemp("scorecard")
+def _panel(root):
     examples = [
         Example(source, uid, {"4k": "s", "full": uid + " s", "swapped": "peer s"}, "é" + uid)
         for source in NATURAL
@@ -27,13 +24,57 @@ def results(tmp_path_factory):
     ]
     corpus = root / "panel.gz"
     digest = write_panel(corpus, examples)
-    offsets = {(ex.source, ex.uid): (-1) ** i * 0.001 for i, group in enumerate(blocks(examples)) for ex in group}
+    groups = list(blocks(examples))
+
+    def scores(size, benefit, cost, mix=0, step=0, *, noise=0.0):
+        job = f"16x{mix}-u{step}" if step else "4q148"
+        suffix = "b" if not step and size == "d1024" else "a"
+        original = root / f"cg169-{'p' if step else 'e'}16-{size}-{job}-{suffix}.jsonl"
+        exchanged = root / f"cg169-s16-{size}-{job}-a.jsonl"
+        with original.open("w") as base, exchanged.open("w") as swap:
+            for i, group in enumerate(groups):
+                for j, ex in enumerate(group):
+                    length = len(ex.target.encode())
+                    # Block-level noise moves G. Within-pair noise cancels from
+                    # the benefit and cost only when donors stay together.
+                    losses = {
+                        "4k": length * (2 - cost),
+                        "full": length * (2 - benefit) + (-1) ** i * noise,
+                        "swapped": length * 2 + (-1) ** j,
+                    }
+                    for name, bits in losses.items():
+                        row = dict(
+                            size=size,
+                            stage="ctx16k" if step else "ctx4k",
+                            qk=None if step else 1.48,
+                            checkpoint=f"/cg169-{size}-16k-x{mix}-256-test/step-{1000 + step}",
+                            source=ex.source,
+                            uid=ex.uid,
+                            condition=name,
+                            dataset_hash=digest if name == "swapped" else "original",
+                            prompt_hash=_hash(ex.prompts[name]),
+                            prompt_tokens=4 if name == "4k" else 16,
+                            target_hash=_hash(ex.target),
+                            n_bytes=length,
+                            n_tokens=1,
+                            bits=bits,
+                        )
+                        stream = swap if name == "swapped" else base
+                        stream.write(json.dumps(row) + "\n")
+
+    return corpus, scores
+
+
+@pytest.fixture(scope="module")
+def results(tmp_path_factory):
+    root = tmp_path_factory.mktemp("scorecard")
+    corpus, scores = _panel(root)
     # Small rungs obey both laws exactly with T=4. Large widths have distinct
     # parent levels and a common jump at 32. The two mixes then miss in opposite
-    # directions. _scores adds donor noise that cancels only within intact blocks.
+    # directions. Both endpoints share block-level noise across runs.
     for size, level in zip((*SMALL, *TARGETS), (0, 0, 0, 1, 2), strict=True):
         parent = 0.020 + 0.004 * level
-        _scores(root, examples, digest, size, parent, 0.030)
+        scores(size, parent, 0.030)
         for mix, sign, limit in zip(WEIGHTS, (1, -1), (0.005, 0.002), strict=True):
             for step in UPDATES:
                 r = 2 / sqrt(4 + step)
@@ -41,17 +82,31 @@ def results(tmp_path_factory):
                 shift = level * sign * {128: 0.001, 256: 0.002}.get(step, 0)
                 b = parent + 0.006 * (1 - r) + jump + shift
                 d = limit + (0.030 - limit) * r
-                _scores(root, examples, digest, size, b, d, mix, step)
-                if shift:
-                    # Correlated endpoint noise cancels from a paired comparison
-                    # of two underpredictions, while each MAE varies across draws.
-                    path = root / f"cg169-p16-{size}-16x{mix}-u{step}-a.jsonl"
-                    rows = [json.loads(line) for line in path.read_text().splitlines()]
-                    for row in rows:
-                        if row["condition"] == "full":
-                            row["bits"] += offsets[row["source"], row["uid"]]
-                    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+                scores(size, b, d, mix, step, noise=0.001 if shift else 0)
     return {(row.method, row.horizons): row for row in scorecard(root, corpus)}
+
+
+def test_matching_donor_means_preserve_the_shared_document_shift_in_every_draw(tmp_path):
+    corpus, scores = _panel(tmp_path)
+    for size in (*SMALL, *TARGETS):
+        scores(size, 0.04, 0.02)
+        for mix, limit in ((1, 0.02), (16, 0.06)):
+            for step in UPDATES:
+                if size in SMALL:
+                    # Only the three 256 endpoints average to the desired limit.
+                    offset = {"d512": -0.009, "d768": 0.003, "d1024": 0.006}[size]
+                    gain = limit + offset if step == 256 else 0.10
+                else:
+                    anchor = 0.01 if size == "d1536" else 0.09
+                    gain = limit + (anchor - limit) * sqrt(32 / step)
+                scores(size, gain + 0.02, 0.02, mix, step, noise=0.001)
+    rows = {(r.method, r.horizons): r for r in scorecard(tmp_path, corpus)}
+    matching = rows["mixture_asymptote", (128, 256)]
+    # Freezing A at its point estimate would introduce spurious bootstrap error.
+    assert matching.mae.high == pytest.approx(0.0, abs=1e-12)
+    assert rows["common_asymptote", (128,)].mae.value == pytest.approx(0.010)
+    assert rows["common_asymptote", (256,)].mae.value == pytest.approx(0.020 * (1 - 1 / sqrt(8)))
+    assert matching.minus_common_asymptote.high == pytest.approx(-0.015 + 0.010 / sqrt(8))
 
 
 def test_paired_errors_distinguish_blind_from_calibrated_and_average_absolute_losses(results):

@@ -847,3 +847,11 @@ Freeze all four d2048 endpoints for the independent 16K comparison. Compare 4× 
 At 2048 the [step-32 forecasts](https://github.com/marin-community/marin-logbooks/commit/b48f046b8eb61cbc8345dab8e45653d1de9aefe9) differ by .002912. The width rule beats the common asymptote on absolute error for development G > .024958, with both predictions treated as fixed. Also recompute paired draws that vary the 32-step input. Keep this comparison separate from the prediction using observations through 256.
 
 **MRCR PPL.** At 256, recent/full were 3.63049/1.04344 with G=.368824. Predict 3.62940/1.02607 and .373702 at 2048 via inverse root. Check against holding 256. Raw log extrapolation predicts 0.97674 full PPL, which violates the lower bound of one.
+
+### 2026-12-23 10:32 UTC - Follow up the earlier ramp at d1024 and test simpler baselines
+
+At d1024 65K 4× early / early, G=.030848 after 128 updates vs .031015 predicted. Compared with standard attention, G rose .001258 [.000182, .002274], full loss fell .001189 [.000240, .002142], short rose .000069 [−.000422, .000610] and 16K rose .000104 [−.000389, .000592]. The short and intermediate point estimates meet the threshold. Neither interval rules out a cost just above it. Continue from step 39640 with `--continue-after 128 --updates 1024` and intermediate saves at 256 and 512. The inverse root fit through 128 forecasts .03154 at 1024 (+.00070 vs 4×), compared with a flat .03085 and log .03330. Check the early ramp on the action data too.
+
+At the final d512 16K 4× update 1153 the gain was .0274765 vs .02774 for inverse root and .026683 for hold. Full BPB fell .009001 since 256 and short .008207, a +.000793 [.000227, .001332] gain increment. The inverse root predicted MRCR G=.59836, while holding .59154 was closer to the observed .58973. Both 65K arms from this final d512 parent use 184 updates.
+
+To separate the value of an early checkpoint from the value of modeling width, add two retrospective alternatives to `scorecard` using the same donor and target splits. For each draw, set A to the average 256 gain on all six d512–d1024 runs or restrict that mean to the three matching the target mixture. Use A + (G32 − A)√(32/t). Preserve the original methods.
