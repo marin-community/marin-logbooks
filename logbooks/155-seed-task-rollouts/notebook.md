@@ -380,3 +380,27 @@ status: active
   terminal with shards that have no complete record) and a 3-hourly per-teacher throughput report, both
   armed as automations; the supervisor's first run was clean. Lane `DONE` written with the ledger,
   roots and status beside it.
+
+## 2026-12-23 02:00 EST — output cap and packed evidence (non-agentic runner)
+
+- **Ruling applied.** Every teacher whose window is at least 131k now runs `max_tokens = 32,768`
+  (Inkling, Muse, GLM were at `context//8 = 16,384`). Hy4 stays at 12,288 until its length-stop rate
+  passes 5%, and it measured 0 of 45 finished rows. Inkling's truncation was the reason: 30 of its 126
+  finished rows stopped exactly at 16,384. After the change, Inkling is 0 of 130 and Muse 0 of 1,111;
+  the teachers that already had the cap sit at about 1% (Ergo 0.64, Deepseek 0.95, Mistral 1.00). The
+  38 truncated rows were removed so those tasks re-ran under the new cap, and the Muse cap-check shard
+  produced an 18,516-token reply the old cap would have cut.
+- **Evidence packing.** Moved the fleet to #13782's packing revision (`a8f6ef69c4d`, branch head
+  `12f04aa040d`). A shard's finished attempts now pack into one `evidence.parquet` under
+  `<archive-root>/<shard_id>/` and the per-attempt archive is dropped. Measured after the first packed
+  shard: exactly one object per shard, against 10.7 GB in 315,468 objects for 42 finished shards
+  before, roughly 7,500 archive objects per finished shard. The worker and ledger read the packed
+  object, with the rollout parquet as the fallback for pre-move shards.
+- **Boundary handoff.** The worker carries its submission revision and compares a `handoff.json` marker
+  between shards, so later revision moves cost a slot only its boundary and the 30-minute supervisor
+  resubmits it. This first move needed a direct resubmission because the running workers predated the
+  marker; a code-only change leaves shard identity untouched, so in-flight shards resumed their
+  finished attempts from the same archive.
+- **State.** 33/33 slots running, 42 shards complete, 27,145 rows, one partial shard on a transient 504
+  from a serving endpoint (recorded and retried, never scored zero). DONE rewritten with the evidence,
+  the roots, the automations and the open items.
