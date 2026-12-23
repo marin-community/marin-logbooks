@@ -595,3 +595,19 @@ The [package sampler](https://github.com/marin-community/marin-logbooks/commit/0
 **Reference-selected tokens.** Of 43,650 selector tokens, 427 met the low-full-loss/high-gain rule. 409 from 79 documents aligned exactly in all three models. These account for .00165 [.00078, .00263] BPB or 13.3% of the natural gain difference (Qwen 2B minus d2048 1×). Other aligned tokens account for .01028 [.00850, .01212] and unaligned spans .00050 [.00012, .00097]. The selected group has a mean full loss of 1.39 nats in Mochiko and 1.49 in Qwen, against 4.93 and 5.65 with recent history. Bigger gain need not mean a better long-input model, even on these selected tokens.
 
 **Next 65K predictions.** At d768 16× standard, the first 8/32/64 observations predict .01626 books, .03773 code and .61494 MRCR at 128 updates. At 4× growing the 8/32/64/128 inverse-root forecast for 384 is .03027 on books and code (+.00327 vs plain 4×), compared with .03045 (+.00339) by holding 128 and .03086 (+.00287) by log updates.
+
+### 2026-12-23 08:59 UTC - Check the default at d2048 and lock its long forecast
+
+At d2048 4×, the 16K natural gain at 256 is **.022134** (short .442925, full .420791). Error was −.000107 for the [32-update width model](https://github.com/marin-community/marin-logbooks/commit/fdf56ab6ed1bf7e8e1ecc536d01f4466ac99b513) and −.000404 for the [three-point fit](https://github.com/marin-community/marin-logbooks/commit/f9fa4b6379d621d9c5346b0368b2f70b1a6e2d29). At the same 256 updates, increasing long weight from 4× to 16× gave +.00027 [−.00020, .00076], short +.00025 and full −.00002. Little evidence to increase exposure alone. MRCR gains for 1× / 4× / 16× are .36815 / .36878 / .36783.
+
+The [direct fit](horizon.py) to 8/32/128/256 predicts the following. The earlier [blind budget prediction](https://github.com/marin-community/marin-logbooks/commit/3f59207b27c4ffd6629f7e29f2a715a24213f4db) remains primary.
+
+| Model | 512 | 1024 | 2048 | 2048 short | 2048 full |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hold 256 | .022134 | .022134 | .022134 | .442925 | .420791 |
+| Inverse root | .022538 | .022974 | .023283 | .442598 | .419315 |
+| Log updates | .02476 | .02675 | .02874 | | |
+
+The inverse-root forecast implies +.001149 from step 256 to 2048. Its [.01786, .02926] interval describes panel uncertainty in absolute level. Use *paired* errors when comparing forecasts, since panel noise is shared. Use `horizon --updates 8 32 128 256 --target 2048 --series 4 ...` with the four `cg169-p16-d2048-16x4-u*-a` scores.
+
+At d1536 1× step 128, G = .02002 (short .49875, full .47873, B .02605, D .00604). Width prediction .02021 and component prediction .01958. Predict step 256 at .02111, MRCR .38589 using the three-point inverse root. At d512 16×, predict step 256 G = .02876 with twice the LR and .02887 with distant replay. Test d1024 65K growing attention alone at 4× up to 1024 updates with checkpoints at 8/32/64/128/256/512.
