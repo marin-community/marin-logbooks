@@ -1,0 +1,122 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Paired long-context evaluation of Snowball before and after the r4 extension."""
+
+import argparse
+from dataclasses import replace
+
+from evalrecords.records import EvaluationSelection
+from fray.types import JobTags
+from iris.client.client import get_iris_ctx
+from iris.rpc.proto_display import priority_band_value
+from marin.evaluation.hardware import Platform
+from marin.evaluation.model_config import ModelConfig, ResourceHint, load_model_config
+from marin.evaluation.runner import wait_and_report
+from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
+
+from experiments.evaluation.evals import evaluation_for
+from experiments.evaluation.launch import (
+    EVALUATION_CONTROLLER_CLUSTER,
+    LaunchSpec,
+    launch_group,
+    prepare_evaluation_batch,
+)
+from experiments.evaluation.models import MODEL_CATALOG_DIR
+from experiments.marin_tokenizer import marin_tokenizer
+from experiments.post_training.snowball_sft import HF_MODEL, HF_REVISION, LCE_MIX_262K_16NODE, LCE_START_STEP
+
+REGIONAL_PREFIX = "s3://marin-us-east-02a/marin"
+TOKENIZER_REVISION = "a5ca45f2feb6c959bd87b81689aa7279b5bdcaa2"
+ISSUE = "https://github.com/marin-community/marin-logbooks/issues/162"
+
+
+def evaluation_model(checkpoint: str) -> ModelConfig:
+    """Use identical serving, tokenizer and chat formatting for the paired checkpoints."""
+    recipe = LCE_MIX_262K_16NODE.recipe
+    if checkpoint == "start":
+        step = LCE_START_STEP
+        location = f"{REGIONAL_PREFIX}/models/{HF_MODEL.replace('/', '--')}--{HF_REVISION}"
+        identity = HF_REVISION
+    else:
+        step = LCE_START_STEP + recipe.num_train_steps
+        export = recipe.model.hf_export_path(recipe.num_train_steps)
+        location = f"{REGIONAL_PREFIX}/{recipe.name}/{recipe.version}/{export}"
+        identity = f"{recipe.name}@{recipe.version}:{export}"
+
+    model = load_model_config(MODEL_CATALOG_DIR / "open-athena/Marin-Snowball-67B-A2B-v0.1.yaml")
+    return replace(
+        model,
+        name=f"snowball-lce-step{step}",
+        location=location,
+        identity=identity,
+        revision=None,
+        tokenizer=marin_tokenizer,
+        tokenizer_revision=TOKENIZER_REVISION,
+        resource_hint=ResourceHint(gpu={"H100": 8}, memory="512g", disk="500g"),
+        serve=replace(
+            model.serve, data_parallel_size=8, max_model_len=recipe.seq_len, chat_template=MARIN_CHAT_TEMPLATE
+        ),
+        evaluation_num_concurrent=16,
+    )
+
+
+def evaluation_spec(checkpoint: str, secret_refs: tuple[str, ...], *, plan: bool) -> LaunchSpec:
+    """Select the same catalog protocols and seed for both checkpoints."""
+    model = evaluation_model(checkpoint)
+    selected = (
+        *(
+            EvaluationSelection(label=f"mrcr-{window}", benchmark="mrcr", protocol=window)
+            for window in ("32k", "65k", "128k", "256k")
+        ),
+        EvaluationSelection(label="ruler-202k", benchmark="ruler", protocol="202k"),
+        evaluation_for("ruler-256k"),
+        EvaluationSelection(label="longbench-v2", benchmark="longbench-v2", protocol="no-thinking"),
+        evaluation_for("aa-lcr"),
+        evaluation_for("gpqa-diamond"),
+        evaluation_for("imo-answerbench"),
+    )
+    return LaunchSpec(
+        model=model,
+        evals=selected,
+        platform=Platform.GPU,
+        accelerator="H100x8",
+        limit=None,
+        records_prefix=f"{REGIONAL_PREFIX}/evals",
+        submission_cluster=EVALUATION_CONTROLLER_CLUSTER,
+        federated_cluster="cw-us-east-02a",
+        priority_band=priority_band_value("batch"),
+        max_concurrent=2,
+        version="snowball-lce-r4-2026.12.23",
+        run_id=None if plan else f"lcemix-r4-{model.name}",
+        description=f"#162 paired long-context extension evaluation: {model.name}",
+        tags=JobTags(category="evaluation", gh_issue=ISSUE),
+        secret_refs=secret_refs,
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("checkpoint", choices=("start", "final"))
+    parser.add_argument("--plan", action="store_true")
+    parser.add_argument("--secret-ref", action="append", default=[])
+    args = parser.parse_args()
+    spec = evaluation_spec(args.checkpoint, tuple(args.secret_ref), plan=args.plan)
+    batch = prepare_evaluation_batch(spec)
+    if args.plan:
+        print(f"{spec.model.name}: {spec.model.location} ({spec.accelerator}, {spec.federated_cluster})")
+        for evaluation in batch.evaluations:
+            print(evaluation.identity.eval_ref.name)
+        return
+
+    ctx = get_iris_ctx()
+    if ctx is None or ctx.client is None:
+        raise RuntimeError("Run the paired evaluation through an in-region Iris CPU job.")
+    group = launch_group(batch, ctx.client)
+    print(f"{group.job.job_id}: {group.records_prefix}")
+    if not wait_and_report([group]):
+        raise RuntimeError(f"Evaluation group {group.group_id} did not finish successfully.")
+
+
+if __name__ == "__main__":
+    main()

@@ -34,7 +34,7 @@ import os
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any
 
 import numpy as np
@@ -93,6 +93,9 @@ CACHE_EXEMPLAR = {"input_ids": np.empty(0, dtype=np.int32)}
 # Resources of one cache shard's task: it holds a decode window of about one million tokens.
 SHARD_WORKER = ResourceConfig(cpu=2, ram="16g", disk="24g")
 MARK_WORKER = ResourceConfig(cpu=2, ram="16g", disk="8g")
+# The LCE cuts contain relatively few large pair files. Smaller score tasks spread them over
+# the available CPUs and checkpoint each completed file before a worker can be preempted.
+LCE_SCORE_WORKERS = replace(CPU_SCORE_WORKERS, pairs_per_worker=500, files_per_task=1)
 # Tokens decoded per read window; a long document is decoded whole within its window's list.
 DECODE_WINDOW_TOKENS = 1_000_000
 # Tokens scanned per preemption-safe decode-batch task (~20-45s on 2 CPUs).
@@ -553,8 +556,8 @@ def decon_cache(
     scores = score_pairs(
         scan=scan,
         keys=keys,
-        scorer=decon_models(),
-        score_workers=CPU_SCORE_WORKERS,
+        scorer=replace(decon_models(), cpu_threads=LCE_SCORE_WORKERS.resources.cpu),
+        score_workers=LCE_SCORE_WORKERS,
         output_path=prefix_join(root, "scan"),
     )
     pair_names = set(scan.pair_files)

@@ -450,13 +450,15 @@ class PairScorer(Protocol):
 @dataclass(frozen=True)
 class ScoreWorkers:
     """The workers that score the pairs: one per *pairs_per_worker* pairs of a source, up to *max_workers*, of
-    *resources*. A GPU in *resources* makes the scorer run on CUDA. The workers sync *extras* in place of the
-    driver's environment (the gpu extra has the CUDA build of torch); ``()`` reuses the driver's."""
+    *resources*, processing at most *files_per_task* pair files per task. A GPU in *resources* makes the
+    scorer run on CUDA. The workers sync *extras* in place of the driver's environment (the gpu extra
+    has the CUDA build of torch); ``()`` reuses the driver's."""
 
     resources: ResourceConfig
     max_workers: int
     pairs_per_worker: int
     extras: tuple[str, ...]
+    files_per_task: int = SCORE_GROUP_FILES
 
     @property
     def device(self) -> str:
@@ -710,7 +712,8 @@ def score_pairs(
 
     pending = [prefix_join(scan.pairs_dir, name) for name in unscored()]
     if pending:
-        groups = [pending[i : i + SCORE_GROUP_FILES] for i in range(0, len(pending), SCORE_GROUP_FILES)]
+        files_per_task = score_workers.files_per_task
+        groups = [pending[i : i + files_per_task] for i in range(0, len(pending), files_per_task)]
         wanted = math.ceil(scan.counters["decon/pairs"] / score_workers.pairs_per_worker)
         ZephyrContext(
             name="decon-score",
