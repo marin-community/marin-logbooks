@@ -9,7 +9,8 @@ Run on the US-EAST-02A Marin prefix. Omit --run for a plan. From the repository 
         --size d512 --phase 16k --updates 256 --at-update 32 --at-update 128 \
         --long-weight 16 --wandb-mode offline
 
-The 16K arms start from published 4K checkpoints. At 65K, use a published 16K parent or a pilot. Compare
+The 16K arms start from published 4K checkpoints. At 65K, use a published 16K parent, a pilot or
+--direct-from-4k. To match total tokens, give the direct arm the sum of both staged update counts. Compare
 --long-weight 1 and 16 with identical schedules, stream construction, data seed and token budgets.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
 To lengthen a pilot, repeat its recipe and all intermediate saves. List each completed endpoint
@@ -19,7 +20,7 @@ The d2048 16K arm defaults to 64 H100s across eight nodes and the published GB20
 Use --accelerator GB200 for 16 four-GPU nodes on the same logical mesh as the published d2048 run.
 For example, use --from-16k 4 2048 to branch from a standard 16K pilot with long weight 4 after 2048 updates.
 Repeat its intermediate saves with --from-16k-at-update and any prior endpoints with --from-16k-continue-after.
-The 65K arm starts a new shuffle at the pilot's final step and retains the joint learning-rate decay.
+The two experimental 65K arms start the same shuffle at their own handoff and retain the joint learning-rate decay.
 Use --lr-multiplier to scale both learning rates for this phase. Repeat it on --continue-after.
 The --from-16k pilot always uses the original rates.
 Use --replay-fraction 0.02 to replace about 2% of eligible long-document tokens with
@@ -28,7 +29,7 @@ At 65K, --tail-factor 3 redistributes loss above 16K toward predictions past 48K
 Add --audit-tail-rows 128 on a US-EAST-02A CPU worker to inspect the first two
 batches of this phase. This mode prints aggregate weights and exits before training.
 Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
-Pass --attention growing to keep the parent's QK multiplier and scale global queries by visible
+Pass --attention growing to use QK 1.30 at 16K or 1.48 at 65K and scale global queries by visible
 document length. The plan prints the matching --qk and --log-scale options for measure.py.
 Use --attention early at 65K to reach global QK 1.66 near 16K while matching growing at 65K.
 """
@@ -299,6 +300,7 @@ def pilot(
     at_update: tuple[int, ...] = (),
     continue_after: tuple[int, ...] = (),
     from_16k: Handoff16K | None = None,
+    direct_from_4k: bool = False,
     data_seed: int | None = None,
     wandb_mode: str = "online",
     version: str | None = None,
@@ -315,6 +317,8 @@ def pilot(
     if tail_factor != 1 and (phase != "65k" or replay_fraction or distant_factor != 1):
         raise ValueError("--tail-factor requires 65k without --replay-fraction or --distant-factor")
     target_phase = PHASES[phase]
+    if direct_from_4k and (target_phase != LCE_65K or from_16k is not None):
+        raise ValueError("--direct-from-4k requires --phase 65k and excludes --from-16k")
     layout = _extension_layout(size, target_phase, mesh)
     schedule = ladder_schedule(layout.rung)
     rows = schedule.tokens_per_step // target_phase.seq_len
@@ -341,14 +345,14 @@ def pilot(
             version=version,
         )
         source = parent_run.read_only_source()
-        data_seed = HANDOFF_DATA_SEED if data_seed is None else data_seed
         suffix = f"-p{from_16k.updates}"
-        variant = (source.name, source.version, start)
-        click.echo(f"65K data seed {data_seed}, mixture starts at step {start}")
     else:
-        if size == "d2048" and target_phase == LCE_65K:
-            raise ValueError("d2048 65K requires --from-16k LONG_WEIGHT UPDATES")
-        parent = "ctx4k" if target_phase == LCE_16K else "ctx16k"
+        if direct_from_4k:
+            start = schedule.steps
+            suffix = "-direct4k"
+        elif size == "d2048" and target_phase == LCE_65K:
+            raise ValueError("d2048 65K requires --from-16k LONG_WEIGHT UPDATES or --direct-from-4k")
+        parent = "ctx4k" if target_phase == LCE_16K or direct_from_4k else "ctx16k"
         source_name = f"grug/mochiko-{size}-{parent}"
         source = ArtifactStep.adopt(
             source_name,
@@ -357,6 +361,10 @@ def pilot(
             kind=HeroThroughputResult,
             read_only=True,
         )
+    if from_16k is not None or direct_from_4k:
+        data_seed = HANDOFF_DATA_SEED if data_seed is None else data_seed
+        variant = (source.name, source.version, start)
+        click.echo(f"65K data seed {data_seed}, mixture starts at step {start}")
     if not 0 < updates <= continuation.stop_step - start:
         raise ValueError(f"{size} supports 1 to {continuation.stop_step - start} updates at {phase}")
 
@@ -366,7 +374,7 @@ def pilot(
     if attention != Attention.STANDARD:
         qk = schedule.model.qk_mult if target_phase == LCE_16K else LCE_16K.qk_mult
         if attention == Attention.EARLY:
-            # Match the two global scales while keeping short inputs at the parent's QK.
+            # Match the two global scales while keeping short inputs at the 16K QK.
             scaling = LogScaling(n_floor=5_632, alpha=0.113, power=1.0)
         else:
             # Keep the 4K conditioning window plus 512 target tokens unscaled at 16K.
@@ -572,7 +580,7 @@ def pilot(
     type=click.Choice([mode.value for mode in Attention]),
     default=Attention.STANDARD.value,
     show_default=True,
-    help="Growing and early keep the parent QK multiplier and log-scale global queries. Early starts at 5632 keys.",
+    help="Growing and early log-scale global queries over QK 1.30 at 16K or 1.48 at 65K. Early starts at 5632 keys.",
 )
 @click.option(
     "--mesh",
@@ -594,6 +602,11 @@ def pilot(
     type=click.IntRange(min=1),
     multiple=True,
     help="Repeat for each prior endpoint in increasing order. Repeat all earlier --at-update saves.",
+)
+@click.option(
+    "--direct-from-4k",
+    is_flag=True,
+    help="Start 65K at the published 4K checkpoint with the same fresh shuffle as --from-16k.",
 )
 @click.option(
     "--from-16k",
@@ -673,6 +686,7 @@ def main(
     lr_multiplier: float,
     updates: int,
     continue_after: tuple[int, ...],
+    direct_from_4k: bool,
     from_16k: tuple[float, int] | None,
     from_16k_at_update: tuple[int, ...],
     from_16k_continue_after: tuple[int, ...],
@@ -714,6 +728,7 @@ def main(
         lr_multiplier=lr_multiplier,
         updates=updates,
         continue_after=continue_after,
+        direct_from_4k=direct_from_4k,
         from_16k=handoff,
         mix=LongMix(long_weight, code_weight, agent_weight),
         at_update=at_update,

@@ -378,9 +378,9 @@ def test_lr_multiplier_applies_to_restored_moments_at_the_original_clock(tmp_pat
     assert float(resumed.hyperparams["adam_lr"]) == pytest.approx(0.10 * control.optimizer.adam_lr)
 
 
-@pytest.mark.parametrize("prior", [(), (2,)])
+@pytest.mark.parametrize(("prior", "direct"), [((), False), ((2,), False), ((2,), True)])
 def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_retry(
-    tmp_path, sample, monkeypatch, prior
+    tmp_path, sample, monkeypatch, prior, direct
 ):
     monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
 
@@ -391,9 +391,10 @@ def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_
             updates=updates,
             at_update=saves,
             continue_after=continue_after,
+            direct_from_4k=direct,
             mix=train.LongMix(16.0),
             attention=train.Attention.GROWING,
-            data_seed=17,
+            data_seed=None if direct else 17,
             version="dev",
             wandb_mode="offline",
         )
@@ -442,6 +443,63 @@ def test_continuation_restores_final_state_and_data_offset_then_prefers_its_own_
     retry_step = parent.stop_step + 1
     save_checkpoint(state(retry_step), retry_step, f"{trainer.checkpointer.temporary_base_path}/step-{retry_step}")
     assert int(restore()["step"]) == retry_step
+
+
+@pytest.mark.parametrize(
+    ("size", "attention"),
+    [("d512", train.Attention.STANDARD), ("d768", train.Attention.GROWING), ("d2048", train.Attention.EARLY)],
+)
+def test_direct_65k_matches_staged_token_budget_decay_and_initial_shuffle(size, attention, tmp_path, sample):
+    source = train.Handoff16K(4.0, updates=128, at_update=(8, 32, 64))
+
+    def build(phase, updates, *, direct=False, handoff=None):
+        step = train.pilot(
+            size,
+            phase=phase,
+            updates=updates,
+            at_update=source.at_update,
+            from_16k=handoff,
+            direct_from_4k=direct,
+            accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
+            mix=train.LongMix(source.long_weight),
+            attention=attention if phase == "65k" else train.Attention.STANDARD,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    parent = build("16k", source.updates)
+    staged = build("65k", 128, handoff=source)
+    direct = build("65k", 256, direct=True)
+    trainer = direct.trainer.trainer
+    assert trainer.load_checkpoint and trainer.load_checkpoint_path[-1] == stage_model_and_checkpoint(size, "ctx4k")[1]
+    assert staged.trainer.trainer.load_checkpoint_path[-1] == (
+        f"{parent.trainer.trainer.checkpointer.base_path}/step-{parent.stop_step}"
+    )
+    start = trainer.num_train_steps
+    assert direct.data.mixture_start_step == start
+    assert staged.data.mixture_start_step == parent.stop_step == start + 128
+    assert direct.stop_step == staged.stop_step == start + 256
+    assert direct.model == staged.model
+    assert trainer.train_batch_size * direct.model.max_seq_len == (
+        parent.trainer.trainer.train_batch_size * parent.model.max_seq_len
+    )
+    assert direct.optimizer == staged.optimizer == parent.optimizer
+    rate = direct.optimizer.lr_scheduler(start)
+    assert float(rate(start)) / direct.optimizer.learning_rate == pytest.approx(0.05)
+    assert direct.trainer.data_seed == staged.trainer.data_seed == train.HANDOFF_DATA_SEED
+    assert direct.data == dataclasses.replace(staged.data, mixture_start_step=start)
+
+    def initial_rows(config):
+        data = dataclasses.replace(config.data, target_budget=None, experiment_budget=None)
+        key = jax.random.PRNGKey(config.trainer.data_seed)
+        return _sample_tokens(dataclasses.replace(config, data=data), sample, data.mixture_start_step, key)
+
+    assert initial_rows(direct) == initial_rows(staged)
+    with pytest.raises(ValueError, match="--direct-from-4k"):
+        build("65k", 128, direct=True, handoff=source)
+    with pytest.raises(ValueError, match="--direct-from-4k"):
+        build("16k", 128, direct=True)
 
 
 @pytest.mark.usefixtures("sample")
