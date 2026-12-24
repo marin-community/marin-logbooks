@@ -17,6 +17,10 @@ At d2048 use --phase 262k --from-65k-16g --accelerator GB200 to start at the sta
 step 224884 on 16 four-GPU tasks with CP4. Use --attention inherit to retain its 1.48 QK and
 global scaling above 16,384 keys. The partial handoff keeps the actual optimizer clock and
 limits the pilot to the original 1,833 updates of 262K training.
+Alternatively, --phase 262k --from-direct-65k selects a fixed direct 16x growing save
+at d768 update 256, d1024 update 512, d1536 update 1664 or d2048 update 4096.
+Use --attention inherit and --long-weight 16 to retain that recipe across widths.
+Repeat --from-direct-65k on continuations. Keep the published 262K budget at each width.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
 To lengthen a pilot, repeat its recipe and all intermediate saves. List each completed endpoint
 in order, e.g. --continue-after 128 --continue-after 384. Give --updates and all --at-update
@@ -169,6 +173,14 @@ HANDOFF_DATA_SEED = 65_536
 D2048_65K_NAME = "grug/cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148"
 D2048_65K_VERSION = "2026.12.23"
 D2048_65K_STEP = 224_884
+# Direct 16x growing parents from the same archive version. Each absolute step
+# names a permanent save in the specified artifact, including interior saves.
+DIRECT_65K = {
+    "d768": ("grug/cg169-d768-65k-x16-768-direct4k-growing-f72c2318", 11_676),
+    "d1024": ("grug/cg169-d1024-65k-x16-768-direct4k-growing-c986e1cf", 31_064),
+    "d1536": ("grug/cg169-d1536-65k-x16-2560-direct4k-growing-n4cp4-from768-28e69004", 92_431),
+    "d2048": ("grug/cg169-d2048-65k-x16-4096-direct4k-growing-gb200-from2048-8d8ebbf4", 224_884),
+}
 
 
 class Accelerator(StrEnum):
@@ -423,6 +435,7 @@ def pilot(
     curriculum: Curriculum | None = None,
     from_16k: Handoff16K | None = None,
     from_65k_16g: bool = False,
+    from_direct_65k: bool = False,
     direct_from_4k: bool = False,
     data_seed: int | None = None,
     wandb_mode: str = "online",
@@ -498,10 +511,13 @@ def pilot(
         raise ValueError("--cooldown requires --phase 65k --direct-from-4k")
     if from_65k_16g and (size != "d2048" or target_phase != LCE_262K or from_16k is not None):
         raise ValueError("--from-65k-16g requires --size d2048 --phase 262k and excludes --from-16k")
-    if size == "d2048" and target_phase == LCE_262K and not from_65k_16g:
-        raise ValueError("d2048 has no published 65K parent. Select the staged pilot with --from-65k-16g")
-    if attention == Attention.INHERIT and not from_65k_16g:
-        raise ValueError("--attention inherit requires --from-65k-16g")
+    if from_direct_65k and (size not in DIRECT_65K or target_phase != LCE_262K or from_16k is not None or from_65k_16g):
+        raise ValueError("--from-direct-65k requires d768 through d2048, --phase 262k and no other parent")
+    pilot_65k = from_65k_16g or from_direct_65k
+    if size == "d2048" and target_phase == LCE_262K and not pilot_65k:
+        raise ValueError("d2048 has no published 65K parent. Select --from-65k-16g or --from-direct-65k")
+    if attention == Attention.INHERIT and not pilot_65k:
+        raise ValueError("--attention inherit requires --from-65k-16g or --from-direct-65k")
     if attention == Attention.ANCHORED and not direct_from_4k:
         raise ValueError("--attention anchored requires --direct-from-4k")
     layout = _extension_layout(size, target_phase, mesh)
@@ -511,16 +527,16 @@ def pilot(
     start = continuation.start_step
     suffix = ""
     variant: tuple[object, ...] = ()
-    if from_65k_16g:
-        start = D2048_65K_STEP
+    if pilot_65k:
+        source_name, start = DIRECT_65K[size] if from_direct_65k else (D2048_65K_NAME, D2048_65K_STEP)
         source = ArtifactStep.adopt(
-            D2048_65K_NAME,
+            source_name,
             D2048_65K_VERSION,
-            f"{PUBLISHED_PREFIX}/{D2048_65K_NAME}/{D2048_65K_VERSION}",
+            f"{PUBLISHED_PREFIX}/{source_name}/{D2048_65K_VERSION}",
             kind=HeroThroughputResult,
             read_only=True,
         )
-        suffix = f"-s{start}"
+        suffix = "-direct65" if from_direct_65k else f"-s{start}"
     elif from_16k is not None:
         if target_phase != LCE_65K:
             raise ValueError("--from-16k selects the 16K pilot for a 65K run")
@@ -559,14 +575,14 @@ def pilot(
             kind=HeroThroughputResult,
             read_only=True,
         )
-    if from_16k is not None or direct_from_4k or from_65k_16g:
+    if from_16k is not None or direct_from_4k or pilot_65k:
         if data_seed is None:
-            data_seed = LCE_262K.seq_len if from_65k_16g else HANDOFF_DATA_SEED
+            data_seed = LCE_262K.seq_len if pilot_65k else HANDOFF_DATA_SEED
         variant = (source.name, source.version, start)
         click.echo(f"{phase.upper()} data seed {data_seed}, mixture starts at step {start}")
-    # Keep the short staged parent's optimizer count. Skipped 16K and 65K updates
+    # Keep the selected parent's optimizer count. Skipped 16K and 65K updates
     # do not become additional 262K budget.
-    budget = continuation.stop_step - (continuation.start_step if from_65k_16g else start)
+    budget = continuation.stop_step - (continuation.start_step if pilot_65k else start)
     if not 0 < updates <= budget:
         raise ValueError(f"{size} supports 1 to {budget} updates at {phase}")
 
@@ -903,7 +919,7 @@ def pilot(
     default=Attention.STANDARD.value,
     show_default=True,
     help="Growing scales global queries over QK 1.30, 1.48 or 1.66. Early is 65K only. "
-    "Inherit keeps the staged 65K pilot's scaling. Anchored starts at the direct 4K parent's scale.",
+    "Inherit keeps the selected 65K pilot's scaling. Anchored starts at the direct 4K parent's scale.",
 )
 @click.option(
     "--mesh",
@@ -994,6 +1010,11 @@ def pilot(
     "--from-65k-16g",
     is_flag=True,
     help="Start d2048 262K from the staged 16x growing 65K pilot at step 224884.",
+)
+@click.option(
+    "--from-direct-65k",
+    is_flag=True,
+    help="Start 262K from the selected direct 16x growing checkpoint for d768 through d2048.",
 )
 @click.option(
     "--from-16k",
@@ -1105,6 +1126,7 @@ def main(
     continue_after: tuple[int, ...],
     direct_from_4k: bool,
     from_65k_16g: bool,
+    from_direct_65k: bool,
     from_16k: tuple[float, int] | None,
     from_16k_restore_update: int | None,
     from_16k_at_update: tuple[int, ...],
@@ -1173,6 +1195,7 @@ def main(
         continue_after=continue_after,
         direct_from_4k=direct_from_4k,
         from_65k_16g=from_65k_16g,
+        from_direct_65k=from_direct_65k,
         from_16k=handoff,
         mix=LongMix(long_weight, code_weight, agent_weight),
         at_update=at_update,

@@ -8,6 +8,7 @@ import math
 
 import pytest
 
+from . import exposure
 from .horizon import _checkpoint, fit
 
 BASE = "cg169-d768-65k-x1-128-aabb0011"
@@ -160,6 +161,25 @@ def test_d2048_262k_forecast_tracks_the_staged_endpoint_across_resumption(panel)
             _checkpoint(_scores(panel, invalid, 8, **settings))
     with pytest.raises(ValueError, match="outside the training segment"):
         _checkpoint(_scores(panel, pilot, 8, handoff=295_863, **settings))
+
+
+def test_direct_65k_parents_keep_their_optimizer_age_and_never_pool_with_staged(panel):
+    settings = dict(qk=1.48, log_scale=(16_384, 0.2, 1.0))
+    pilot = "cg169-d768-262k-x16-95-direct65-inherit-0a0b0c0d"
+    updates = [8, 16, 32]
+    paths = [_scores(panel, pilot, t, handoff=11_676, **settings) for t in updates]
+    score = _scores(panel, pilot, 95, handoff=11_676, **settings)
+    _, _, gain = exposure.fit(paths, panel, updates, 95, verify=score)
+    assert gain.handoff == 11_676
+    assert 0.047 < gain.exposure[8] / 8 < 0.048
+    assert gain.actual.value == pytest.approx(gain.forecast["inverse_root"].value)
+
+    # Identical absolute steps on the largest rung belong to two different histories.
+    direct = "cg169-d2048-262k-x16-128-direct65-inherit-gb200-0a0b0c0d"
+    staged = "cg169-d2048-262k-x16-128-s224884-inherit-gb200-74b57db0"
+    prefix = [_scores(panel, direct, t, **settings) for t in updates]
+    with pytest.raises(ValueError, match="Changed recipe"):
+        exposure.fit(prefix, panel, updates, 128, verify=_scores(panel, staged, 128, **settings))
 
 
 def test_joint_forecasts_hold_verification_out_and_transfer_only_the_small_rung_effect(panel):

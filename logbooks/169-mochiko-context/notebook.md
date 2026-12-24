@@ -310,3 +310,27 @@ Using [6e8ece9f](https://github.com/marin-community/marin-logbooks/commit/6e8ece
 Use [the two endpoint scales](https://github.com/marin-community/marin-logbooks/blob/04dc5d38814288ca75535a352453b28deef8190c/logbooks/169-mochiko-context/notebook.md#2026-12-24-0246-utc---match-the-global-scale-at-both-endpoints). In `odds_transfer --anchored`, compare the matched 16× direct runs. Evaluate smaller donors' changes between attention rules at the recipient's fraction of 4K training. The comparator uses equal update counts. Apply the development choice to both panels. As in the mix test, require at most .0005 extra 4K BPB and at most .0005 lost G4, then minimize full BPB. Keep a separate zero-change comparator. Treat failing to improve full and G4 together as insufficient evidence for raising the context gain curve. Check the contribution of the evaluation rule by scoring each d768 endpoint under both rules.
 
 Use `--recipient d768 --verify 8 32 64 128 256` for observed effects and `--recipient d1024 --targets 8 32 64 128 256` for the first forecasts. The 8-step target lacks support at a matched fraction. The four new pilot suffixes in width order are fff6175f, 6f26ec80, 151bcea4 and ac3bae73. The earlier d1536 mix forecast through 768 is byte-identical. Eleven offline tests passed.
+
+### 2026-12-24 03:05 UTC - Match optimizer age for 262K extension
+
+The previous transfer compared different treatments. The d1536 donor started after the full earlier schedule at roughly 1.1% of peak learning rate. The d2048 recipient had trained for only 4,096 extension updates and was still at 4.79%. The global query scales differed as well. Use the same data construction and attention across widths and match the fraction of peak learning rate at the handoff. At the top width compare two 65K parents at the same absolute optimizer step. Earlier measurements of the staged one are known. Use those as a separate predictor.
+
+Run `train --phase 262k --long-weight 16 --from-direct-65k --attention inherit --version 2026.12.23 --wandb-mode offline`. The 65K parent paths are in `train.DIRECT_65K`. The rows below give the direct 65K update, permanent 262K saves and planned artifact hash suffix. Use GB200 for d2048. Use default layouts on H100 otherwise. Use `measure --stage ctx262k --qk 1.48 --log-scale 16384 .20 1` throughout, including on the 65K parent.
+
+| Width | Direct updates | Initial LR / peak | 262K saves | Suffix |
+| --- | ---: | ---: | --- | --- |
+| d768 | 256 | 4.743% | 1, 2, 4, 8, 16, 32, 64, 95 | f5196a23 |
+| d1024 | 512 | 4.808% | 2, 4, 8, 16, 32, 64, 128, 254 | fc00ac45 |
+| d1536 | 1664 | 4.789% | 4, 8, 16, 32, 64, 128, 256, 512, 754 | 18aeecf6 |
+| d2048 | 4096 | 4.787% | 8, 16, 32, 64, 128 | c0005085 |
+
+**Transfer protocol.** Start with the 24 books and the maximum absolute error over 4K, 64K, full, G4 and G64. Transplant the mean change between equal fractions of each width's nominal 262K allocation (95, 254, 754, 1833). Interpolate in log updates only inside observed donor ranges. From a recipient pilot at 8 on d1024, 16 on d1536 and 32 on d2048, predict the next doubling, two doublings and the endpoint. The main blend averages this change and a local inverse-root fit on the last three checkpoints at powers of two. Compare with holding, log, inverse root, raw steps where supported, and the individual transfer. D768 provides the first donor. Also check transfer directly from the 65K models, before any recipient pilot. For d2048 on the older staged trajectory, lock separate predictions from its 128 save before measuring 256, 512, 1024 and 1833. Compare the two parents' 128 trajectories on additional documents. Training has a shared shuffle within matched arms. Corpus uncertainty does not capture training noise. The 12 focused training tests and 25 horizon and exposure tests passed.
+
+**65K results.** At 1792 on d1536, measured 4K/full/G4 .595052/.561822/.033230 on 79 and .570614/.531136/.039477 on 238. At that step, the 768-origin blend reaches maximum errors .001059/.000673 vs .000975/.000187 from 1280. At 768 the 4× vs 16× contrast is −.000352/+.000677/−.001029 on 79 and +.000418/+.001313/−.000895 on 238. The smaller model's 16× choice has held against 4×, while the comparison with 8× is still pending.
+
+**Evaluation data.** Verified 96 new titles with exactly the same 4K, 16K and 32K histories at both lengths, identical continuations and identical 65K full and 262K truncated histories. IDs, full prompts and targets were distinct from all fourteen prior exclusion panels.
+
+| Corpus | SHA-256 raw | SHA-256 compressed |
+| --- | --- | --- |
+| `s3://marin-us-east-02a/marin/experiments/cg169/corpus/newbooks65-82632202.jsonl.gz` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcg169%2Fcorpus%2Fnewbooks65-82632202.jsonl.gz)) | `826322026ede187f189984e420d0a09cf42253c8af73b49670c66a76ac9af7dd` | `d8eea452f66513ac65cc756d0ca3e3ccd1f3ed54d2c2fa9a9e537f9f7495d03f` |
+| `s3://marin-us-east-02a/marin/experiments/cg169/corpus/newbooks262-09e9d7f3.jsonl.gz` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcg169%2Fcorpus%2Fnewbooks262-09e9d7f3.jsonl.gz)) | `09e9d7f3abe3c00a8896ef90c7bd07f3268e3e9b88e77ec2da82c7fe6d86926e` | `e3357deb9d1dd070bf56c1ee493f949ab267add1d66c4ddff51c1e7960adcccf` |

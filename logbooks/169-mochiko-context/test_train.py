@@ -32,7 +32,7 @@ from experiments.grug.moe_hero_ep.model import Transformer, log_scaling_factor
 from experiments.grug.moe_hero_ep.optimizer import GrugMoeMuonHConfig
 from experiments.grug.moe_hero_ep.train import build_train_dataset
 
-from . import horizon, train
+from . import horizon, long_transfer, matched_exposure, normalized_transfer, train
 from .analysis import attention_settings
 from .cooldown import Cooldown
 from .distant import audit_prefix_mixture
@@ -538,6 +538,10 @@ def test_262k_rejects_unsupported_parent_and_65k_only_treatments():
         build("d2048")
     with pytest.raises(ValueError, match="--from-65k-16g"):
         build("d768", from_65k_16g=True)
+    with pytest.raises(ValueError, match="--from-direct-65k"):
+        build("d512", from_direct_65k=True)
+    with pytest.raises(ValueError, match="--from-direct-65k"):
+        build("d2048", from_direct_65k=True, from_65k_16g=True)
     with pytest.raises(ValueError, match="--attention inherit"):
         build("d768", attention=train.Attention.INHERIT)
     with pytest.raises(ValueError, match="--from-16k"):
@@ -550,6 +554,61 @@ def test_262k_rejects_unsupported_parent_and_65k_only_treatments():
         build("d512", attention=train.Attention.EARLY)
     with pytest.raises(ValueError, match="--tail-factor"):
         build("d512", tail_factor=3)
+
+
+@pytest.mark.usefixtures("sample")
+@pytest.mark.parametrize(
+    ("size", "parent", "base", "updates", "cap", "nominal_end"),
+    [
+        ("d768", normalized_transfer.RUNS["d768"], 11_420, 256, 95, 15_398),
+        ("d1024", normalized_transfer.RUNS["d1024"], 30_552, 512, 254, 41_195),
+        ("d1536", long_transfer.EXTENSIONS["d1536"], 90_767, 1664, 754, 122_385),
+        ("d2048", normalized_transfer.CHILD, 220_788, 4096, 1833, 297_696),
+    ],
+)
+def test_direct_65k_parent_continues_at_its_actual_clock_with_only_the_262k_budget(
+    tmp_path, size, parent, base, updates, cap, nominal_end
+):
+    def build(count, prior=()):
+        return train.pilot(
+            size,
+            phase="262k",
+            updates=count,
+            at_update=(8, 16),
+            continue_after=prior,
+            from_direct_65k=True,
+            accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
+            mix=train.LongMix(16.0),
+            attention=train.Attention.INHERIT,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+
+    start = base + updates
+    step = build(32)
+    child = materialized_config(step, str(tmp_path))
+    resumed = materialized_config(build(cap, (32,)), str(tmp_path))
+    trainer = child.trainer.trainer
+    assert step.deps[0].read_only
+    assert (
+        trainer.load_checkpoint_path[-1] == f"{train.PUBLISHED_PREFIX}/grug/{parent}/2026.12.23/checkpoints/step-{start}"
+    )
+    assert resumed.trainer.trainer.load_checkpoint_path[-1] == f"{trainer.checkpointer.base_path}/step-{start + 32}"
+    assert trainer.num_train_steps == base and child.stop_step == start + 32 and resumed.stop_step == start + cap
+    assert child.data.mixture_start_step == start and resumed.data == child.data
+    assert child.trainer.data_seed == resumed.trainer.data_seed == 262_144
+    model, _ = stage_model_and_checkpoint(size, "ctx262k")
+    assert (
+        child.model == resumed.model == inference_attention(model, qk_mult=1.48, log_scale=LogScaling(16_384, 0.20, 1.0))
+    )
+    assert child.optimizer == resumed.optimizer
+    rate = child.optimizer.lr_scheduler(base)
+    for count in (start, start + 32, start + cap):
+        assert float(rate(count)) / child.optimizer.learning_rate == pytest.approx(
+            0.05 - 0.04 * (count - base) / (nominal_end - base)
+        )
+    with pytest.raises(ValueError, match=f"1 to {cap} updates"):
+        build(cap + 1)
 
 
 @pytest.fixture
@@ -597,12 +656,16 @@ def test_d2048_262k_restores_the_staged_parent_even_if_direct_65k_ends_at_the_sa
     assert "gb200-from2048-8d8ebbf4/" in direct.trainer.trainer.checkpointer.base_path
 
     child = d2048_gb200("262k", 32, attention=train.Attention.INHERIT, from_65k_16g=True)
+    parallel = d2048_gb200("262k", 32, attention=train.Attention.INHERIT, from_direct_65k=True)
+    assert parallel.data == child.data and parallel.optimizer == child.optimizer and parallel.model == child.model
+    assert parallel.trainer.trainer.checkpointer.base_path != child.trainer.trainer.checkpointer.base_path
     assert child.model == dataclasses.replace(staged.model, max_seq_len=262_144)
     assert child.trainer.data_seed != staged.trainer.data_seed
     trainer = child.trainer.trainer
     source = f"{staged.trainer.trainer.checkpointer.base_path}/step-224884"
     assert trainer.load_checkpoint_path[-1] == source
     save_checkpoint(_checkpoint_state(224_884), 224_884, f"{direct.trainer.trainer.checkpointer.base_path}/step-224884")
+    assert int(_restore_state(parallel.trainer.trainer)["step"]) == 224_884
     with pytest.raises(FileNotFoundError):
         _restore_state(trainer)
     save_checkpoint(_checkpoint_state(224_884), 224_884, source)
@@ -617,6 +680,11 @@ def test_d2048_262k_keeps_the_original_clock_on_ep2_cp4_through_resume(d2048_gb2
 
     child = branch(32)
     trainer = child.trainer.trainer
+    original = d2048_gb200(
+        "262k", 128, attention=train.Attention.INHERIT, from_65k_16g=True, at_update=(8, 16, 64), continue_after=(32,)
+    )
+    assert f"/{matched_exposure.DEFAULT}/" in trainer.checkpointer.base_path
+    assert f"/{matched_exposure.CONTINUATION}/" in original.trainer.trainer.checkpointer.base_path
     standard = branch(32, attention=train.Attention.STANDARD)
     growing = branch(32, attention=train.Attention.GROWING)
     resumed = branch(1833, continue_after=(32,))

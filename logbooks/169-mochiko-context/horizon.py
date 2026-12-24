@@ -34,7 +34,7 @@ from .analysis import NATURAL, SOURCES, Estimate, _estimate, attention_settings,
 from .dose import extrapolate
 from .forecast import ACTIVE
 from .native import stage_model_and_checkpoint
-from .train import D2048_65K_STEP
+from .train import D2048_65K_STEP, DIRECT_65K
 
 SCHEDULE = re.compile(r"-[ps]\d+|-lr\d+(?:p\d+)?")
 HARDWARE = re.compile(r"-n\d+cp\d+|-gb200")
@@ -104,7 +104,11 @@ def _checkpoint(path: Path) -> Checkpoint:
     if size not in ACTIVE or (row["size"], row["stage"]) != (size, stage):
         raise ValueError(f"Checkpoint does not match scorer size or phase in {path}")
     staged = re.findall(r"-s(\d+)(?=-|$)", variant)
-    if staged:
+    if "direct65" in variant.split("-"):
+        if stage != "ctx262k" or size not in DIRECT_65K or staged:
+            raise ValueError("Unknown direct 65K handoff")
+        start = DIRECT_65K[size][1]
+    elif staged:
         if (size, stage) != ("d2048", "ctx262k") or staged != [str(D2048_65K_STEP)]:
             raise ValueError("Unknown staged 65K handoff")
         start = D2048_65K_STEP

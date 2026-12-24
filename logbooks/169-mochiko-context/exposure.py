@@ -42,7 +42,8 @@ from .train import _extension_layout
 
 # Restrict to the planned trajectories with one shared learning-rate schedule.
 VARIANT = re.compile(
-    r"(?:-direct4k|-p\d+|-s\d+)?(?:-growing|-early|-inherit)?(?:-n\d+cp\d+)?(?:-lr(\d+(?:p\d+)?))?(?:-gb200)?"
+    r"(?:-direct4k|-direct65|-p\d+|-s\d+)?(?:-growing|-early|-inherit|-anchored)?"
+    r"(?:-n\d+cp\d+)?(?:-lr(\d+(?:p\d+)?))?(?:-gb200)?"
 )
 
 
