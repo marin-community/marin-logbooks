@@ -6,7 +6,8 @@ r"""Compare two prefix exchanges offline.
     uv run python -m logbooks.169-mochiko-context.exchange_gap \
         --panel MARIN_CORPUS MARIN_ORIG MARIN_SWAPPED QWEN_CORPUS QWEN_ORIG QWEN_SWAPPED
 
-Repeat --panel for a second domain. Use the same --recent cap here and
+Repeat --panel for a second domain. For length-matched panels, repeat
+--pairing PLAN.json once per --panel in the same order. Use the same --recent cap here and
 in prefix_swap build. By default the contrast is d2048 minus Qwen3.5-2B.
 Cuts can differ by tokenizer on identical original text. With --native-pair
 give A's three paths first and B's second, repeating the Marin corpus path.
@@ -29,7 +30,6 @@ import hashlib
 import json
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from itertools import accumulate
 from pathlib import Path
 
 import numpy as np
@@ -37,7 +37,7 @@ import numpy as np
 from .analysis import NATURAL, RESAMPLES, SEED, Estimate, _estimate
 from .corpus import Example
 from .mrcr_replication import QWEN, QWEN_REVISION
-from .prefix_swap import RECENT, Model, Scores, blocks, verified_scores
+from .prefix_swap import RECENT, Model, Scores, _bridges, paired_blocks, verified_scores
 
 BRIDGE_LIMIT = 4096
 type Panel = tuple[Path, Path, Path, Path, Path, Path]
@@ -83,33 +83,6 @@ class NativeResult(Cohort):
     a_minus_b: dict[str, Estimate] | None
 
 
-def _bridges(group: list[Example], recent_label: str = "4k") -> int:
-    """Verify a full cycle and measure the largest retained suffix beyond the recent cap."""
-    full = [ex.prompts["full"] for ex in group]
-    swap = [ex.prompts["swapped"] for ex in group]
-    recent = [ex.prompts[recent_label] for ex in group]
-    # Each swap takes the preceding head and keeps its own tail. Its length
-    # change fixes adjacent cuts relative to one another, even for unequal
-    # token/character ratios. Choose the earliest mutually feasible cuts.
-    offsets = list(accumulate(len(f) - len(s) for f, s in zip(full, swap, strict=True)))
-    if offsets[-1]:
-        raise ValueError("Donor exchange did not conserve the block's text length")
-    start = 0
-    bridges = []
-    for f, s, r, offset in zip(full, swap, recent, offsets, strict=True):
-        if not r or not f.endswith(r) or not s.endswith(r) or f == s:
-            raise ValueError("Invalid exchange or changed recent suffix")
-        backward = zip(reversed(f), reversed(s), strict=False)
-        common = next((i for i, (a, b) in enumerate(backward) if a != b), min(len(f), len(s)))
-        start = max(start, max(1, len(f) - common) - offset)
-        bridges.append(len(f[len(f) - common : -len(r)].encode()))
-    cuts = [start + offset for offset in offsets]
-    for i, cut in enumerate(cuts):
-        if cut > len(full[i]) - len(recent[i]) or swap[i] != full[i - 1][: cuts[i - 1]] + full[i][cut:]:
-            raise ValueError("Swapped text does not match the prescribed donor rotation")
-    return max(bridges)
-
-
 def _read(corpus: Path) -> tuple[str, list[Example]]:
     digest = hashlib.sha256()
     examples = []
@@ -143,7 +116,9 @@ def _check_models(first: Scores, second: Scores, recent: str, native_pair: bool)
         raise ValueError("Different original corpus digests")
 
 
-def _paired(panel: Panel, recent: str, native_pair: bool) -> tuple[str, tuple[Model, Model], list[Block]]:
+def _paired(
+    panel: Panel, recent: str, native_pair: bool, pairing: Path | None
+) -> tuple[str, tuple[Model, Model], list[Block]]:
     digest, left = _read(panel[0])
     right_digest, right = (digest, left) if panel[3] == panel[0] else _read(panel[3])
     first = verified_scores(left, digest, panel[1], panel[2], recent)
@@ -151,7 +126,9 @@ def _paired(panel: Panel, recent: str, native_pair: bool) -> tuple[str, tuple[Mo
     _check_models(first, second, recent, native_pair)
     source = left[0].source
     paired = []
-    for a, b in zip(blocks(left), blocks(right), strict=True):
+    left_groups = paired_blocks(left, recent, pairing, [first])
+    right_groups = paired_blocks(right, recent, pairing, [second])
+    for a, b in zip(left_groups, right_groups, strict=True):
         for x, y in zip(a, b, strict=True):
             if (x.source, x.uid, x.target) != (y.source, y.uid, y.target) or any(
                 x.prompts[key] != y.prompts[key] for key in (recent, "full")
@@ -199,14 +176,18 @@ def _metrics(samples: np.ndarray) -> dict[str, Estimate]:
     )
 
 
-def compare(panels: Sequence[Panel], recent: str = "4k", *, native_pair: bool = False) -> list[Result | NativeResult]:
+def compare(
+    panels: Sequence[Panel], recent: str = "4k", *, native_pair: bool = False, pairings: Sequence[Path] = ()
+) -> list[Result | NativeResult]:
     """Pool bytes by source and compare both models on identical resampled exchanges."""
     if not 1 <= len(panels) <= 2:
         raise ValueError("Supply one or two panels")
+    if pairings and len(pairings) != len(panels):
+        raise ValueError("Need one --pairing per --panel in the same order")
     data = {}
     identity = None
-    for panel in panels:
-        source, models, units = _paired(panel, recent, native_pair)
+    for i, panel in enumerate(panels):
+        source, models, units = _paired(panel, recent, native_pair, pairings[i] if pairings else None)
         if source in data or (identity is not None and identity != models):
             raise ValueError("Expected disjoint domains with identical checkpoints and attention settings")
         identity = models
@@ -291,9 +272,10 @@ def main(argv: list[str] | None = None):
         metavar=("A_CORPUS", "A_ORIG", "A_SWAPPED", "B_CORPUS", "B_ORIG", "B_SWAPPED"),
     )
     parser.add_argument("--recent", choices=RECENT, default="4k")
+    parser.add_argument("--pairing", action="append", type=Path, help="Marin pairing plan in --panel order")
     parser.add_argument("--native-pair", action="store_true", help="Compare native A minus native B at the same width")
     args = parser.parse_args(argv)
-    for row in compare(args.panel, args.recent, native_pair=args.native_pair):
+    for row in compare(args.panel, args.recent, native_pair=args.native_pair, pairings=args.pairing or ()):
         print(json.dumps(asdict(row), allow_nan=False))
 
 

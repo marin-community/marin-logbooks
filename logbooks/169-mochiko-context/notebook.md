@@ -1191,3 +1191,20 @@ The equal-source full interval is [−.002411,−.001455], and G64 [+.001584,+.0
 | 63 code | qwen | `s3://marin-us-east-02a/marin/experiments/cg169/corpus/project262s64q-57dda138.jsonl.gz` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcg169%2Fcorpus%2Fproject262s64q-57dda138.jsonl.gz)) | `57dda138c4415d2e62f36f84393bb77aba068c73d0b5928e877d3f49e204b9bc` | `677350c1245a34721ca06451b7bafcb9e208a0710d99c4cfa321a60780218bcb` |
 | 96 books | marin | `s3://marin-us-east-02a/marin/experiments/cg169/corpus/crossbooks262s64m-4545c333.jsonl.gz` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcg169%2Fcorpus%2Fcrossbooks262s64m-4545c333.jsonl.gz)) | `4545c3334d508f27596c3ebfa548abd455f9a748a5c85efc040e0b612675f95d` | `f4a03801510b83a40f602acde959ee5b52bbdbbb67e46b04c3d83acdd63e0059` |
 | 96 books | qwen | `s3://marin-us-east-02a/marin/experiments/cg169/corpus/crossbooks262s64q-cb57ca7d.jsonl.gz` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcg169%2Fcorpus%2Fcrossbooks262s64q-cb57ca7d.jsonl.gz)) | `cb57ca7dff5fd4051b84ddd4fddba7aeddccd041a6b67be221a09fc6eafb67b0` | `a4489de09194ccbe9c342bff343715fb35a26b931611e5bb2f5bf17227722c01` |
+
+### 2026-12-24 09:12 UTC - Price the staged extension and replicate the data change
+
+On staged d2048 the 262K path took 1,952.34 s to the durable 128 marker across launches, 2,006.84 s through wrapper teardown. Allocation was 31.64 GB200-hours to that marker. No worker retries. Forecast cost using 64 to 128 marginal rates of 11.421875 s and .203056 allocated hours per update plus the last leg intercept, 192.852 s and 2.18507 hours to restart. Price 4K to 65K separately at 15,341.224 s and 260.238 allocated hours. Exclude gaps between launches. Input SHA-256 `ea53c03ce8bd26432ca9eeb0045fc121de814f1994645cb0abad157b570a5c93`.
+
+| Staged stop | Projected 262K seconds | Allocated GB200-hours | Predicted elapsed ratio | Ratio from 4K |
+| --- | ---: | ---: | ---: | ---: |
+| 256 | 3,662 | 60.17 | 5.919× | 1.948× |
+| 512 | 6,586 | 112.15 | 3.291× | 1.688× |
+| 1024 | 12,434 | 216.12 | 1.743× | 1.333× |
+| 1833 | 21,674 | 380.39 | 1× | 1× |
+
+Quality equivalence is untested. Use a new rate and intercept from the direct pilot through 128 for that separate route.
+
+**Data replication.** On 192 the d1536 mean using longer training documents changes full by +.000069 [−.000359,+.000539] and G64 by +.000182 [−.000164,+.000515]. Code costs .000553 at 4K and .000525 at 64K. The raw changes are −.000842 [−.001504,−.000185] and +.000224 [−.000228,+.000676]. The 159-document mean result does not replicate.
+
+**Length matching.** Repeat the exchange using `--write-pairing /tmp/m169-crossbooks262-pairs64.json` on Marin and `--pairing` with that path on Qwen. Repeat on project262. Pair adjacent token distances on the native tokenizer within each domain, with ties broken by the same seeded document hash. Rotate three at the tightest eligible triple in the odd domain. No target losses enter the pairing. Use the same pairing paths in panel order for analysis. All 36 focused tests passed and scoped Pyrefly was clean.

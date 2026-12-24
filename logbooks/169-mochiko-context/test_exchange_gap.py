@@ -1,10 +1,13 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import gzip
 import json
 from dataclasses import replace
 
 import pytest
+from tokenizers import Tokenizer, models, pre_tokenizers
+from transformers import PreTrainedTokenizerFast
 
 from .chunk_boundary import CUT_PILOTS
 from .corpus import Example
@@ -15,7 +18,7 @@ from .interpolate import Endpoint
 from .long_agents import write_panel
 from .matched_continuation import DIRECT_65K, MATCHED_PILOTS, offsets
 from .mrcr_replication import QWEN, QWEN_REVISION
-from .prefix_swap import _hash, blocks
+from .prefix_swap import _hash, blocks, write_pairing
 from .temporal_mean import TemporalMean
 
 
@@ -235,3 +238,35 @@ def test_native_pair_requires_identical_swaps_even_when_each_rotation_is_valid(t
         path.write_text("".join(json.dumps(r) + "\n" for r in rows))
     with pytest.raises(ValueError, match="same exchanged prompt"):
         compare([panel], "64k", native_pair=True)
+
+
+def test_cross_tokenizer_pairing_uses_one_native_plan_per_source_in_panel_order(tmp_path, capsys):
+    backend = Tokenizer(models.WordLevel({"unk": 0}, unk_token="unk"))
+    backend.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
+    tok = PreTrainedTokenizerFast(tokenizer_object=backend)
+    panels, plans = [], []
+    args = ["--recent", "64k"]
+    for source in ("book", "code"):
+        panel = _panel(tmp_path, source, cap="64k")
+        plan = tmp_path / f"{source}.plan"
+        with gzip.open(panel[0], "rt") as rows:
+            write_pairing(plan, [Example(**json.loads(s)) for s in rows], tok, "64k")
+        # Each prefix is a single word under the native tokenizer. Its ties
+        # preserve the seeded pairs. The other tokenizer has different counts.
+        for path in panel[1:3]:
+            records = [json.loads(s) for s in path.read_text().splitlines()]
+            for r in records:
+                r["prompt_tokens"] = 2 if r["condition"] == "64k" else 3
+            path.write_text("".join(json.dumps(r) + "\n" for r in records))
+        panels.append(panel)
+        plans.append(plan)
+        args.extend(["--panel", *map(str, panel), "--pairing", str(plan)])
+    main(args)
+    rows = [json.loads(s) for s in capsys.readouterr().out.splitlines()]
+    pooled = [r for r in rows if r["source"] == "book_code"]
+    assert [r["pairs"] for r in pooled] == [4, 3]
+    assert pooled[0]["mochiko_minus_qwen"]["gain"]["value"] == -3.75
+    with pytest.raises(ValueError, match="one --pairing"):
+        compare(panels, "64k", pairings=plans[:1])
+    with pytest.raises(ValueError, match="pairing documents"):
+        compare(panels, "64k", pairings=plans[::-1])

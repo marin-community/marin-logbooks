@@ -14,12 +14,12 @@ from .analysis import Estimate
 from .corpus import Example, encode
 from .long_agents import write_panel
 from .measure import grouped_trials, pack
-from .prefix_swap import blocks, summarize, supplement
+from .prefix_swap import blocks, paired_blocks, summarize, supplement, write_pairing
 
 
-def _tokenizer():
-    vocab = {s: i for i, s in enumerate([" ", "é", "a", "b", "c", "d", " a", " b", " c", " d"])}
-    backend = Tokenizer(models.BPE(vocab, [(" ", c) for c in "abcd"]))
+def _tokenizer(merged="abcdefg"):
+    vocab = {s: i for i, s in enumerate([" ", "é", *"abcdefg", *(" " + c for c in merged)])}
+    backend = Tokenizer(models.BPE(vocab, [(" ", c) for c in merged]))
     backend.decoder = decoders.Fuse()
     return PreTrainedTokenizerFast(tokenizer_object=backend)
 
@@ -55,13 +55,13 @@ def test_each_peer_prefix_is_exchanged_once_with_a_clean_unchanged_bridge():
         supplement([replace(row, target="éλ") for row in original], tok)
 
 
-def _scores(tmp_path, examples, digest, improvement, recent="4k"):
+def _scores(tmp_path, examples, digest, improvement, recent="4k", pairing=None):
     paths = []
     tok = _tokenizer()
     for conditions in ((recent, "full"), ("swapped",)):
         path = tmp_path / f"{conditions[0]}-{improvement}.jsonl"
         with path.open("w") as output:
-            for group in blocks(examples):
+            for group in paired_blocks(examples, recent, pairing):
                 for i, ex in enumerate(group):
                     size = len(ex.target.encode())
                     short = {"book": 2, "code": 4, "agent": 6}[ex.source]
@@ -158,3 +158,55 @@ def test_marginal_exchange_preserves_the_entire_intermediate_suffix(tmp_path, ca
     assert combined.bpb["short"] == Estimate(3, 3, 3)
     assert combined.bpb["full"] == Estimate(1.5, 1.5, 1.5)
     assert combined.bpb["gain"] == Estimate(1.5, 1.5, 1.5)
+
+
+def test_adjacent_pairing_keeps_the_tight_trio_and_is_independent_of_targets_and_tokenizer(tmp_path):
+    docs = []
+    for c, n in zip("abcdefg", (70, 71, 118, 118, 119, 161, 162), strict=True):
+        suffix = " é " + c
+        docs.append(Example("code", c, {"64k": suffix, "full": c + (" " + c) * n + suffix}, "éa"))
+    marin, other = _tokenizer(), _tokenizer("a")
+    path, replay = tmp_path / "plan.json", tmp_path / "replay.json"
+    write_pairing(path, docs, marin, "64k")
+    write_pairing(replay, [replace(ex, target="changed") for ex in reversed(docs)], marin, "64k")
+    assert path.read_bytes() == replay.read_bytes()
+    with pytest.raises(FileExistsError):
+        write_pairing(path, docs, marin, "64k")
+    with pytest.raises(ValueError, match="different recent cap"):
+        paired_blocks(docs, "4k", path)
+    groups = paired_blocks(docs, "64k", path)
+    assert [{x.uid for x in group} for group in groups] == [set("ab"), set("cde"), set("fg")]
+    for tok in (marin, other):
+        rows = supplement(docs[::-1], tok, "64k", pairing=path)
+        for group in paired_blocks(rows, "64k", path):
+            for i, ex in enumerate(group):
+                swapped = ex.prompts["swapped"]
+                assert swapped.startswith(group[i - 1].uid) and swapped.endswith(ex.prompts["64k"])
+                assert len(encode(tok, swapped)) == len(encode(tok, ex.prompts["full"]))
+                assert ex.target == "éa"
+    changed = replace(docs[0], prompts={**docs[0].prompts, "full": "x" + docs[0].prompts["full"]})
+    with pytest.raises(ValueError, match="prompt digest"):
+        paired_blocks([changed, *docs[1:]], "64k", path)
+    plan = json.loads(path.read_text())
+    plan["blocks"][1].reverse()
+    path.write_text(json.dumps(plan))
+    with pytest.raises(ValueError, match="order"):
+        paired_blocks(docs, "64k", path)
+
+
+def test_length_pair_bootstrap_validates_recorded_native_lengths_and_exchange_cycles(tmp_path):
+    docs = _examples("code", "abcdef", "é")
+    plan, panel = tmp_path / "plan.json", tmp_path / "panel.gz"
+    write_pairing(plan, docs, _tokenizer(), "4k")
+    rows = supplement(docs, _tokenizer(), pairing=plan)
+    digest = write_panel(panel, rows)
+    pair = _scores(tmp_path, rows, digest, 0, pairing=plan)
+    (report,) = summarize(panel, [pair], pairing=plan)
+    assert report.bpb["benefit"] == Estimate(2, 2, 2)
+    with pytest.raises(ValueError, match=r"rotation|conserve"):
+        summarize(panel, [pair])
+    bad = [json.loads(line) for line in pair[0].read_text().splitlines()]
+    next(r for r in bad if r["condition"] == "4k")["prompt_tokens"] += 1
+    pair[0].write_text("".join(json.dumps(r) + "\n" for r in bad))
+    with pytest.raises(ValueError, match="native prompt token counts"):
+        summarize(panel, [pair], pairing=plan)

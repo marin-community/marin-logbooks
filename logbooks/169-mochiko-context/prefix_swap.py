@@ -8,6 +8,10 @@ Each --pair supplies the original recent/full scores and the corresponding swapp
 Use --recent 16k at 65K or --recent 64k at 262K for both build and analyze.
 Compare checkpoints on the same exchange panel. The first pair is the reference.
 
+For a length sensitivity, build Marin with --write-pairing PLAN.json then
+build Qwen and analyze either with --pairing PLAN.json. This fixes donor
+groups by Marin distant length. Each tokenizer still chooses its own cut.
+
 Benefit is swapped BPB minus true full BPB. Distractor cost is swapped minus recent
 BPB and includes the topic break, changed positions and retained bridge. Their
 difference is the original context gain. Positive benefit alone can reflect
@@ -21,11 +25,13 @@ import json
 import re
 from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass, replace
+from itertools import accumulate
 from pathlib import Path
 
 import numpy as np
 from transformers import AutoTokenizer
 
+from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest as fingerprint
 from experiments.marin_tokenizer import marin_tokenizer
 
 from . import history_contrast, history_transfer, mrcr_replication
@@ -46,8 +52,12 @@ def _hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def blocks(examples: Sequence[Example]) -> Iterator[list[Example]]:
-    """Pair independent documents within domains. Rotate a final trio for odd counts."""
+def _key(ex: Example) -> str:
+    return _hash(f"{SEED}/{ex.source}/{ex.uid}")
+
+
+def blocks(examples: Sequence[Example], lengths: dict[str, int] | None = None) -> Iterator[list[Example]]:
+    """Pair within domains by seeded hash, optionally sorting by distant length first."""
     if not examples or any(ex.source not in NATURAL for ex in examples):
         raise ValueError("Expected a nonempty natural-text panel")
     if len({(ex.source, ex.uid) for ex in examples}) != len(examples):
@@ -56,9 +66,51 @@ def blocks(examples: Sequence[Example]) -> Iterator[list[Example]]:
         rows = [ex for ex in examples if ex.source == source]
         if len(rows) == 1:
             raise ValueError(f"Need at least two documents for {source}")
-        rows.sort(key=lambda ex: _hash(f"{SEED}/{source}/{ex.uid}"))
-        for i in range(0, len(rows) - 1, 2):
-            yield rows[i:] if len(rows) - i == 3 else rows[i : i + 2]
+        rows.sort(key=_key)
+        trio = len(rows) - 3 if len(rows) % 2 else None
+        if lengths is not None:
+            rows.sort(key=lambda ex: lengths[_key(ex)])
+            if trio is not None:
+                # Even starts leave an even count of adjacent partners on both sides.
+                trio = min(
+                    range(0, len(rows) - 2, 2),
+                    key=lambda i: (lengths[_key(rows[i + 2])] - lengths[_key(rows[i])], _key(rows[i])),
+                )
+        i: int = 0
+        while i < len(rows):
+            end = i + (3 if i == trio else 2)
+            yield rows[i:end]
+            i = end
+
+
+def _manifest(groups: list[list[Example]], recent: str, lengths: dict[str, int]) -> dict:
+    # Commit to the exact conditioning texts, independently of the continuation.
+    prompts = [
+        [ex.source, _key(ex), _hash(ex.prompts["full"]), _hash(ex.prompts[recent])] for group in groups for ex in group
+    ]
+    plan = dict(
+        revision=TOKENIZER_REVISION,
+        recent=recent,
+        prompts_sha256=fingerprint(prompts),
+        blocks=[[[_key(ex), lengths[_key(ex)]] for ex in group] for group in groups],
+    )
+    return dict(plan, sha256=fingerprint(plan))
+
+
+def write_pairing(path: Path, examples: Sequence[Example], marin, recent: str) -> str:
+    """Freeze adjacent pairs and the smallest-spread eligible trio using only Marin prompts."""
+    if any(recent not in ex.prompts or "full" not in ex.prompts for ex in examples):
+        raise ValueError(f"Need {recent} and full prompts on every document")
+    lengths = {
+        _key(ex): len(encode(marin, ex.prompts["full"])) - len(encode(marin, ex.prompts[recent])) for ex in examples
+    }
+    if any(n <= 0 for n in lengths.values()):
+        raise ValueError("Need a positive distant history for every document")
+    plan = _manifest(list(blocks(examples, lengths)), recent, lengths)
+    with path.open("x") as out:
+        json.dump(plan, out, sort_keys=True, separators=(",", ":"))
+        out.write("\n")
+    return plan["sha256"]
 
 
 def _exchange(group: list[Example], tok, recent_label: str) -> tuple[list[Example], int, list[int]]:
@@ -99,10 +151,10 @@ def _exchange(group: list[Example], tok, recent_label: str) -> tuple[list[Exampl
     raise ValueError(f"No clean common token boundary for {[ex.uid for ex in group]}")
 
 
-def supplement(examples: Sequence[Example], tok, recent: str = "4k") -> list[Example]:
+def supplement(examples: Sequence[Example], tok, recent: str = "4k", *, pairing: Path | None = None) -> list[Example]:
     """Exchange the exact remote tokens once each, leaving target bytes and positions fixed."""
     result, cuts, bridges = [], [], []
-    for group in blocks(examples):
+    for group in paired_blocks(examples, recent, pairing):
         rows, cut, bridge = _exchange(group, tok, recent)
         result.extend(rows)
         cuts.append(cut)
@@ -131,6 +183,62 @@ class Scores:
     original_hash: str
     bits: dict[Key, float]
     counts: dict[Key, tuple[int, int]]
+
+
+def _bridges(group: list[Example], recent_label: str = "4k") -> int:
+    """Verify a full cycle and measure the largest retained suffix beyond the recent cap."""
+    full = [ex.prompts["full"] for ex in group]
+    swap = [ex.prompts["swapped"] for ex in group]
+    recent = [ex.prompts[recent_label] for ex in group]
+    # Each swap takes the preceding head and keeps its own tail. Its length
+    # change fixes adjacent cuts relative to one another, even for unequal
+    # token/character ratios. Choose the earliest mutually feasible cuts.
+    offsets = list(accumulate(len(f) - len(s) for f, s in zip(full, swap, strict=True)))
+    if offsets[-1]:
+        raise ValueError("Donor exchange did not conserve the block's text length")
+    start = 0
+    bridges = []
+    for f, s, r, offset in zip(full, swap, recent, offsets, strict=True):
+        if not r or not f.endswith(r) or not s.endswith(r) or f == s:
+            raise ValueError("Invalid exchange or changed recent suffix")
+        backward = zip(reversed(f), reversed(s), strict=False)
+        common = next((i for i, (a, b) in enumerate(backward) if a != b), min(len(f), len(s)))
+        start = max(start, max(1, len(f) - common) - offset)
+        bridges.append(len(f[len(f) - common : -len(r)].encode()))
+    cuts = [start + offset for offset in offsets]
+    for i, cut in enumerate(cuts):
+        if cut > len(full[i]) - len(recent[i]) or swap[i] != full[i - 1][: cuts[i - 1]] + full[i][cut:]:
+            raise ValueError("Swapped text does not match the prescribed donor rotation")
+    return max(bridges)
+
+
+def paired_blocks(
+    examples: Sequence[Example], recent: str, pairing: Path | None, scores: Sequence[Scores] = ()
+) -> list[list[Example]]:
+    """Check a shared donor plan before applying it to either tokenizer's panel."""
+    if pairing is None:
+        return list(blocks(examples))
+    plan = json.loads(pairing.read_text())
+    if not isinstance(plan, dict) or plan.get("recent") != recent or plan.get("revision") != TOKENIZER_REVISION:
+        raise ValueError("Pairing plan has a different recent cap or Marin tokenizer revision")
+    try:
+        lengths = {key: n for group in plan["blocks"] for key, n in group}
+    except (KeyError, ValueError, TypeError) as exc:
+        raise ValueError("Malformed pairing plan") from exc
+    if lengths.keys() != {_key(ex) for ex in examples} or any(type(n) is not int or n <= 0 for n in lengths.values()):
+        raise ValueError("Unexpected pairing documents or lengths")
+    groups = list(blocks(examples, lengths))
+    if _manifest(groups, recent, lengths) != plan:
+        raise ValueError("Pairing plan, order or prompt digest differs")
+    for file in scores:
+        if file.model.stage == "qwen":
+            continue
+        for ex in examples:
+            full = file.counts[ex.source, ex.uid, "full"][0]
+            short = file.counts[ex.source, ex.uid, recent][0]
+            if full - short != lengths[_key(ex)]:
+                raise ValueError("Pairing length differs from native prompt token counts")
+    return groups
 
 
 def _model(row: dict) -> Model:
@@ -252,7 +360,9 @@ class Comparison:
     delta_from_first: dict[str, Estimate] | None
 
 
-def summarize(corpus: Path, pairs: Sequence[tuple[Path, Path]], recent: str = "4k") -> list[Comparison]:
+def summarize(
+    corpus: Path, pairs: Sequence[tuple[Path, Path]], recent: str = "4k", *, pairing: Path | None = None
+) -> list[Comparison]:
     """Pool bytes within each domain and bootstrap exchange blocks across all runs jointly."""
     digest = hashlib.sha256()
     examples = []
@@ -260,8 +370,11 @@ def summarize(corpus: Path, pairs: Sequence[tuple[Path, Path]], recent: str = "4
         for line in stream:
             digest.update(line)
             examples.append(Example(**json.loads(line)))
-    files = [_bits(examples, digest.hexdigest(), *pair, recent=recent) for pair in pairs]
-    groups = list(blocks(examples))
+    scores = [verified_scores(examples, digest.hexdigest(), *pair, recent) for pair in pairs]
+    files = [file.bits for file in scores]
+    groups = paired_blocks(examples, recent, pairing, scores)
+    for group in groups:
+        _bridges(group, recent)
     samples = {}
     sizes: dict[str, tuple[int, int]] = {}
     for index, source in enumerate(NATURAL):
@@ -313,13 +426,19 @@ def main():
     build.add_argument("--tokenizer", choices=("marin", "qwen"), required=True)
     build.add_argument("--sources", nargs="+", choices=NATURAL, default=list(NATURAL))
     build.add_argument("--out", type=Path, required=True)
+    plans = build.add_mutually_exclusive_group()
+    plans.add_argument("--write-pairing", type=Path, help="Create the length-matched plan with the Marin tokenizer")
+    plans.add_argument("--pairing", type=Path, help="Use a frozen Marin length-matched plan")
     analyze = sub.add_parser("analyze")
+    analyze.add_argument("--pairing", type=Path, help="Use the same donor plan as the panel build")
     analyze.add_argument("--corpus", type=Path, required=True)
     analyze.add_argument("--pair", type=Path, nargs=2, action="append", required=True, metavar=("ORIGINAL", "SWAPPED"))
     for action in (build, analyze):
         action.add_argument("--recent", choices=RECENT, default="4k")
     args = parser.parse_args()
     if args.command == "build":
+        if args.write_pairing and args.tokenizer != "marin":
+            parser.error("--write-pairing requires --tokenizer marin")
         _, examples = read_examples(args.corpus, 0, args.sources)
         if args.tokenizer == "marin":
             tok = AutoTokenizer.from_pretrained(marin_tokenizer, revision=TOKENIZER_REVISION)
@@ -329,9 +448,12 @@ def main():
                 repo, revision = mrcr_replication.QWEN, mrcr_replication.QWEN_REVISION
             tok = AutoTokenizer.from_pretrained(repo, revision=revision)
             tok.backend_tokenizer.normalizer = None
-        print("dataset_hash", write_panel(args.out, supplement(examples, tok, args.recent)))
+        if args.write_pairing:
+            print("pairing_sha256", write_pairing(args.write_pairing, examples, tok, args.recent))
+        rows = supplement(examples, tok, args.recent, pairing=args.write_pairing or args.pairing)
+        print("dataset_hash", write_panel(args.out, rows))
     else:
-        for row in summarize(args.corpus, args.pair, args.recent):
+        for row in summarize(args.corpus, args.pair, args.recent, pairing=args.pairing):
             print(json.dumps(asdict(row), allow_nan=False))
 
 
