@@ -9,12 +9,15 @@ timeout_hours=0.90
 if [[ ${1:-} == --supplement ]]; then
     timeout_hours=0.20
     shift
+elif [[ ${1:-} == --revision ]]; then
+    timeout_hours=0.50
+    shift
 elif [[ ${1:-} == --state ]]; then
     timeout_hours=0.34
     shift
 fi
 if [[ $# -lt 2 || $# -gt 3 || ! "$1" =~ ^[a-z0-9-]+$ || ( $# == 3 && "$3" != --dry-run ) ]]; then
-    echo 'Usage: serve_transfer.sh [--supplement|--state] RUN_TAG base|TERMINAL_JSON [--dry-run]' >&2
+    echo 'Usage: serve_transfer.sh [--supplement|--state|--revision] RUN_TAG base|TERMINAL_JSON [--dry-run]' >&2
     exit 2
 fi
 unset HF_TOKEN WANDB_API_KEY
