@@ -461,3 +461,19 @@ Gain beyond 64K rises 14.9%, closing 14.2% of the starting G64 gap to Qwen at th
 | 1024 | +.000260/+.000511/−.000251 | −.000186/+.000112/−.000298 | −.000315/+.000591/−.000906 | −.000509/+.000511/−.001020 |
 | 1850 | −.000215/+.000047/−.000262 | −.000287/+.000283/−.000570 | −.000435/+.000745/−.001180 | −.000328/+.000867/−.001195 |
 | 2048 | −.000195/+.000087/−.000283 | −.000114/+.000471/−.000584 | −.000460/+.000775/−.001235 | −.000384/+.000884/−.001269 |
+
+### 2026-12-24 04:18 UTC - Code replication, next attention forecast and the alternative use of tokens
+
+**Code confirms the gain with a short-context cost.** Run the 04:09 conditional comparison with both NEWBOOKS262 and FRESH262, using all 192 examples after checking identities. Report equal source weighting. Every interval below resamples documents within source. These panels were independent of the 62% selection. Only books were the prespecified primary test.
+
+| Native contrast, 62% minus parent | Δ4K | Δ16K | Δ64K | Δfull (95%) | ΔG64 (95%) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 96 books | +.000146 | −.000317 | −.000472 | −.002208 [−.003118,−.001326] | +.001736 [+.000956,+.002501] |
+| 96 projects | +.000735 | +.000709 | +.000426 | −.000839 [−.001350,−.000309] | +.001265 [+.000771,+.001774] |
+| Both | +.000440 | +.000196 | −.000023 | −.001524 [−.002042,−.000996] | +.001501 [+.001061,+.001941] |
+
+The aggregate meets the .0005 short-loss limit on point estimates. Code misses at 4K and 16K. Both gains have positive lower bounds. On the equal-source panel G64 goes from .012251 to .013751 toward Qwen .022921. With the count correction and history ensemble it reaches .015519, closing 30.6% of the original gap to native Qwen. Applying those same corrections to the parent alone yields .014617. The combined model costs +.000764 4K relative to the uncorrected parent and needs extra inference. Use the native comparisons to judge training. The 62% model with just the history ensemble reaches .015199 G64 and improves full from .462565 to .458647 with unchanged 4K relative to the 62% model.
+
+**Attention crossover.** At d768 update 256 an anchored model scored with anchored attention changes 4K/full/G4 on 238 by −.000704/−.000193/−.000511 relative to growing. Changing only the scoring rule on the growing model worsens full by .011041. Training with anchored attention then scoring with growing worsens full by .009334. On 79 these costs are .012735 and .010107. Score with the matching rule. Before the d1024 scores, `odds_transfer --anchored --recipient d1024 --targets 8 32 64 128 256` picks anchored at 32, 64 and 128 on both panels, then anchored/growing respectively. Fractional transfer has no support at 8. SHA-256 `1b0fdf48a81966cf726176eef573b17144168f643c2a513c96c481cc8d38dada`. Separately at 128 the d1024 32× mixture unexpectedly won both comparisons with 16×, changing 4K/full/G4 by −.000943/−.001293/+.000351 and +.000285/−.000111/+.000396. The 256 test is still open.
+
+**Would extra training at 65K have worked as well?** Run `opportunity_262 --root scratch/scores --corpus /tmp/m169-longbooks262-v1.jsonl.gz --recipient d768 --target 95`. Repeat for d1024 at 254, d1536 at 128 and 754 and d2048 at 128. For all 24-book controls use the same inherited attention at 262K on direct 65K saves at 384, 768, 1792/2048/2304/2560 and 4352/4608 respectively. Compare the five primary metrics in paired differences. Both phases process 4,194,304 nominal tokens per update. The d1536 128 comparison is exact. Interpolate the others between adjacent saves and show the measured brackets as well. The d2048 +512 sensitivity is separate. Report the different attention work, data stream and small change in rate decay. Intervals exclude interpolation uncertainty. Ten synthetic tests passed.
