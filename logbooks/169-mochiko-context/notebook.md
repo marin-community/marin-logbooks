@@ -1724,3 +1724,27 @@ D2048 reached 512 direct updates in 6,198.101 s and 107.548 GB200-hours vs 6,200
 D1024 runs 1.220× faster by elapsed time and 1.214× by allocated GPU-hours at 64 updates. The time saving from 4K is 2.6%. The learned retention from D768 predicted .000271 full BPB cost and .000238 G64 loss. We measured .000274 and .000203. The worst of 4K, 16K, 64K, full and gain costs on either source was .000339. All limits held in 86.5% of paired document draws, 84.6% excluding the overlap. The raw endpoint also passes by point estimates. D768 and D1024 both warrant independent document checks. For each, predict on 192 with `periodic_effect --panel fresh --cut-period 4 --recipient d768` and then `--verify`, with no change to thresholds.
 
 **Rate trials.** Use `train --version 2026.12.23 --wandb-mode offline --size d1024 --phase 262k --from-direct-65k --attention inherit --long-weight 16 --updates 64 --at-update 8 --at-update 16 --at-update 32 --global-attention-lr-multiplier 1.235 --run`, then 1.5. Apply the [table](https://github.com/marin-community/marin-logbooks/blob/7c234fbf3ebca91bdf05982b345d9ae3483c79f1/logbooks/169-mochiko-context/notebook.md#2026-12-24-1251-utc---scale-the-attention-learning-rate-with-model-size) for later widths. Use `global_rate_effect --panel cross --recipient d1024` with and without `--exclude-overlap`. Add `--verify` after scoring, then forecast the next width. All six plans matched, 30 training and averaging tests and four analysis tests passed.
+
+### 2026-12-24 13:04 UTC - A second prediction and forecasts for the weight means
+
+D2048 direct at 512, raw on 159. [At 256](https://github.com/marin-community/marin-logbooks/blob/b8906b68c3b0b89450fee2683d5e5f2703bcb991/logbooks/169-mochiko-context/notebook.md#2026-12-24-1225-utc---predictions-for-the-next-three-saves) the log fit looked good. Now it misses the 64K loss by +.000555. Forecast minus measured G64 is +.000590 [−.000165,+.001303]. Holding the gain misses by −.000230. The blend wins this window. With the overlap excluded the maximum errors are .000638 for log, .000135 blend and .000503 fraction.
+
+| Method | Full | G64 | Max error |
+| --- | ---: | ---: | ---: |
+| Last value | .471543 | .018680 | .000366 |
+| Three-point log | .471142 | .019499 | .000643 |
+| Matched budget fraction from 256 | .470691 | .019006 | .000486 |
+| Shared slope | .471721 | .018599 | .000544 |
+| Blend | .471095 | .019068 | .000159 |
+| Observed | .471177 | .018910 | |
+
+The raw checkpoint closes 28.8% [20.3,41.1] of the initial G64 gap to Qwen. The 64K loss increase accounts for .001088 of .003128 gained. Code full improves only .000539 [−.000479,+.001503]. At 1024 the next log forecast is .470205/.019427, blend .470942/.019216. At 1833 the same fit yields .469516/.019802 and .470318/.019444. Predictions SHA-256 `07468e0084e4ce7c399a3b5dd63cb07b1e73ca70986764fa6d76d9da2905fb45`.
+
+**Four-save means.** On 192 the 256 mean closes 18.6% [12.9,25.5]. It costs .000670 on code at 16K. On 159 the forecast carrying the effect of averaging at 256 onto raw 512 is .470694/.018349. Also fit each loss directly using ordinary least squares against log steps on mean saves at 64, 128 and 256, then roll forward. Compare to inverse root and holding steady. Keep the two panels separate. The 159 mean evaluation at 512 is already running. The 192 counterpart has yet to launch. Freeze predictions here before opening either outcome.
+
+| At 512 | 4K | 16K | 64K | Full | G64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 159 | .516524 | .506137 | .489095 | .470710 | .018385 |
+| 192 | .497757 | .486626 | .474632 | .459271 | .015361 |
+
+**Real MRCR.** The direct weight mean on the balanced 108 at 128 has full answer BPB .011976, PPL 1.04084 and 4K BPB .415298. Hold all three for 256. Then fit log steps using 64, 128, 256 and test 512. Compare models in BPB on identical answers. The Qwen levels are .028671, 1.09880 and .494413. Its larger gain on MRCR coexists with worse loss in both conditions.
