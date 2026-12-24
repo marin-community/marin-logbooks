@@ -2924,3 +2924,16 @@ At the ordinary rate on the other 72 books, d2048 update 128 increases G64 by .0
 **Early choices.** Direct d768 at 128 with restricted vocabulary gave ΔG4 +.000170 and Δfull −.000194 on 79. On 238 these reversed to −.000195 and +.000052, with G4 interval [−.000398, .000008]. Against unrestricted on the same labels, G4 fell .000207 on 238 and full changed by −.000002. Stop the choice intervention. On the length odds check from d768 to d1024, the 79 selected 8× at 32 and 64, while 16× won both measurements. At d1024 128 the smaller-width prediction on both panels is 16×.
 
 **Four saves.** Test temporal averaging on the direct pilot using the same 1.48 QK and .2 global ramp after 16K. [Qiao et al.](https://arxiv.org/abs/2610.29352) average under a constant learning rate. Our training uses decaying rates. Start at d768 and d1024 with 256/384/512/768, then d1536 with those saves and d2048 with 3072/3386/3584/4096. Compare an FP32 mean with the final save, decay fork and the midpoint where available. Report the cost of restoring all four checkpoints separately. Four CPU checks passed, including expert placement and delayed router corrections.
+
+### 2026-12-24 01:27 UTC - Select long-document odds for d1536 at 128
+
+Use [odds_transfer](https://github.com/marin-community/marin-logbooks/blob/f8176c10fa740d554eef6d9c26c22bc2b2e32c1c/logbooks/169-mochiko-context/odds_transfer.py) with `--recipient d1536 --targets 128`. SHA-256 before scoring `3407b1380a7857dc38e99ff9753e2251756af39755c01987367d158bd81b244e`. Apply the development choice **8×** to both panels. It wins 66.7% of paired document resamples on the forecast, conditional on the donors. If selected on the 238 it would win only 27.3% and the point choice would be 16×. Test that disagreement.
+
+| Panel | Δ4K/full/G4 for 4× minus 16× | Δ4K/full/G4 for 8× minus 16× |
+| --- | --- | --- |
+| 79 | −.001057/−.000139/−.000918 | −.000594/−.000235/−.000358 |
+| 238 | −.000523/+.000318/−.000841 | −.000248/+.000088/−.000336 |
+
+At d1024 update 128, 16× won as predicted. The observed 8× differences were +.000230/+.000388/−.000158 and −.000414/+.000035/−.000449. At 32 and 64 the choice from the d768 development curve would have been wrong. The same 16× optimum at these three saves makes a useful control for adaptive selection.
+
+**Other hypothesis.** At 262K update 128 with 75% of the change in weights from the parent, the 24-book G64 improvement is .002266 [.000255, .004686]. Full improves .002202 [−.000049, .004650]. 4K improves .001336 and 64K worsens .000064. Repeat on the other 72 and check whether the 16K window stays stable.
