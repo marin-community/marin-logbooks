@@ -14,6 +14,14 @@ batch retains the share of query/key pairs at least 65536 apart in an intact row
 This is a proxy for packed rows. The cut forecasts start at the ordinary anchor,
 so only the destination clock changes. Staged uses its own 7% anchor.
 
+Use --short-drift inverse-root to weight each donor's three relative
+short loss slopes by the square root of its terminal budget divided by
+the recipient's. Keep G64 per doubling unchanged. Zero holds short losses
+and inverse uses the budget ratio directly. The default constant reproduces
+the original transfer. With --adjacent-target evaluate the direct D2048
+forecast on a different continuation in the same fresh documents. The
+donor panel, its original targets and the training runs stay fixed.
+
 The ordinary endpoint stays sealed until verification, when it is always read
 as the paired control. Only named alternative scores are read. The separate
 u256 pilot shares three ordinary saves with its anchor. Terminal windows are
@@ -28,10 +36,13 @@ also beat zero. The candidate's parent and endpoint guards are separate.
 import argparse
 import json
 from dataclasses import asdict, dataclass, field
+from enum import StrEnum
 from pathlib import Path
 
 import numpy as np
 
+from .adjacent import adjacent_examples
+from .adjacent_effect import _validate
 from .analysis import RESAMPLES, SEED, Estimate, _check_corpus, _check_match, _draws, _estimate
 from .budget_decision import TOLERANCE
 from .chunk_boundary import (
@@ -44,11 +55,13 @@ from .chunk_boundary import (
 )
 from .chunk_effect import panel_paths
 from .contrast_effect import Joint
+from .corpus import Example
 from .density_effect import PANELS_USED, PROJECT_OVERLAP, _scores
 from .direct_262 import BUDGETS, _at
 from .direct_transfer import Panel
 from .doubling_262 import Verification, _verify
 from .endpoint_budget import Candidate, Summary, _candidate, _report
+from .exchange_gap import _read as _examples
 from .horizon_262 import GRID, METRICS
 from .interpolate import Endpoint
 from .long_books import HISTORY_GRID
@@ -67,6 +80,22 @@ DISTANCE = 65_536
 LENGTH = 262_144
 type Inputs = tuple[str, list[str]]
 type Predictions = dict[str, np.ndarray]
+
+
+class ShortDrift(StrEnum):
+    CONSTANT = "constant"
+    INVERSE_ROOT = "inverse-root"
+    INVERSE = "inverse"
+    ZERO = "zero"
+
+    def weight(self, donor: str, recipient: str) -> float:
+        ratio = BUDGETS[donor] / BUDGETS[recipient]
+        return {
+            ShortDrift.CONSTANT: 1.0,
+            ShortDrift.INVERSE_ROOT: ratio**0.5,
+            ShortDrift.INVERSE: ratio,
+            ShortDrift.ZERO: 0.0,
+        }[self]
 
 
 @dataclass(frozen=True)
@@ -100,6 +129,8 @@ class Result:
     recipient: str
     target: int
     pilot: bool
+    short_drift: ShortDrift
+    adjacent_target: bool
     windows: dict[str, tuple[int, ...]]
     panels: dict[str, str]
     excluded_project: str
@@ -132,6 +163,7 @@ class _Reader:
     root: Path
     panels: dict[str, Panel]
     excluded_project: str
+    adjacent: dict[str, list[Example]] = field(default_factory=dict)
     documents: dict[str, int] = field(default_factory=dict)
     checkpoints: dict[str, str] = field(default_factory=dict)
     reference: dict[str, Scores] = field(default_factory=dict)
@@ -144,13 +176,18 @@ class _Reader:
             panel = self.panels[tag]
             source = PANELS[tag][0]
             name = f"{size}-{stem}"
-            path = self.root / f"cg169-{tag}-{name}-a.jsonl"
+            marker = "adj" if tag in self.adjacent else ""
+            caps = METRICS[:-1] if marker else HISTORY_GRID
+            path = self.root / f"cg169-{marker}{tag}-{name}-a.jsonl"
             identity = _identity(path, paths, self.manifests)
             if self.checkpoints.setdefault(name, identity) != identity:
                 raise ValueError(f"Different manifests across sources in {path}")
             data = _scores(path, panel, source, size, identity)
             if tag not in self.reference:
-                _check_corpus(panel.corpus, data, HISTORY_GRID, [source], 0)
+                if tag in self.adjacent:
+                    _validate(data, self.adjacent[tag], caps)
+                else:
+                    _check_corpus(panel.corpus, data, caps, [source], 0)
                 self.reference[tag] = data
             base = self.reference[tag]
             _check_match(base, data)
@@ -160,8 +197,8 @@ class _Reader:
                 skip = overlapping_uid(panel.sha256, (r.uid for r in data.values()), self.excluded_project)
                 data = {k: v for k, v in data.items() if v.uid != skip}
             docs = sorted(r.uid for r in data.values() if r.condition == "full")
-            if not docs or len(data) != len(docs) * len(HISTORY_GRID):
-                raise ValueError("Expected six caps on a nonempty panel")
+            if not docs or len(data) != len(docs) * len(caps):
+                raise ValueError("Expected all registered caps on a nonempty panel")
             self.documents[tag] = len(docs)
             values = {}
             for cap in METRICS[:3]:
@@ -173,7 +210,7 @@ class _Reader:
         return np.stack(samples)
 
 
-def _calibrate(reader: _Reader, recipient: str, target: int) -> tuple[np.ndarray, np.ndarray]:
+def _calibrate(reader: _Reader, recipient: str, target: int, short_drift: ShortDrift) -> tuple[np.ndarray, np.ndarray]:
     slopes, changes = [], []
     for d in WIDTHS[: WIDTHS.index(recipient)]:
         runs = _runs(d, Anchor.PROGRESS, True)
@@ -183,7 +220,8 @@ def _calibrate(reader: _Reader, recipient: str, target: int) -> tuple[np.ndarray
             raise ValueError("Scaling requires positive 64K BPB")
         # Scale all three short changes by the same initial 64K loss. G64 stays in BPB.
         delta = end - start
-        slope = np.concatenate([delta[..., :3] / start[..., 2:3], delta[..., 4:]], axis=-1)
+        short = delta[..., :3] / start[..., 2:3] * short_drift.weight(d, recipient)
+        slope = np.concatenate([short, delta[..., 4:]], axis=-1)
         slopes.append(slope / _clock(d, GRID[d][-4:]).short_doublings)
         if target != BUDGETS[recipient]:
             # The 256 pilot's fraction control interpolates within measured donor means.
@@ -250,6 +288,8 @@ def fit(
     recipient: str = SIZE,
     *,
     pilot: bool = False,
+    short_drift: ShortDrift = ShortDrift.CONSTANT,
+    adjacent_target: bool = False,
     verify: tuple[str, ...] = (),
     excluded_project: str = PROJECT_OVERLAP,
 ) -> Result:
@@ -260,10 +300,23 @@ def fit(
         raise ValueError("Supply distinct complete cross and fresh panels")
     window = (long_cut_saves(recipient) if pilot else GRID[recipient])[-4:]
     plans = _plans(recipient, window)
+    adjacent = {}
+    if adjacent_target:
+        if recipient != SIZE or pilot:
+            raise ValueError("Adjacent continuation requires the terminal D2048 forecast")
+        plans = {"direct": plans["direct"]}
+        panels = panels.copy()
+        for tag in GROUPS["fresh"]:
+            panel = panels[tag]
+            digest, originals = _examples(panel.corpus)
+            if digest != panel.sha256:
+                raise ValueError("Changed source corpus")
+            expected, adjacent[tag] = adjacent_examples(originals)
+            panels[tag] = Panel(panel.corpus, expected)
     if len(set(verify)) != len(verify) or not set(verify) <= plans.keys():
         raise ValueError(f"Choose distinct verification arms from {tuple(plans)}")
-    reader = _Reader(root, panels, excluded_project)
-    slopes, change = _calibrate(reader, recipient, window[-1])
+    reader = _Reader(root, panels, excluded_project, adjacent)
+    slopes, change = _calibrate(reader, recipient, window[-1], short_drift)
     parent = reader.read("fresh", recipient, _runs(recipient, Anchor.PARENT, False)["parent"])
     early = reader.read("fresh", recipient, _runs(recipient, Anchor.PROGRESS, False)["progress"])
     predictions = {}
@@ -290,6 +343,8 @@ def fit(
         recipient,
         window[-1],
         pilot,
+        short_drift,
+        adjacent_target,
         {"anchor": WINDOWS[recipient], "target": window},
         {tag: p.sha256 for tag, p in panels.items()},
         excluded_project,
@@ -312,10 +367,20 @@ def main():
     parser.add_argument("--corpus-dir", type=Path, default=Path("/tmp"))
     parser.add_argument("--recipient", choices=WIDTHS[1:], default=SIZE)
     parser.add_argument("--pilot", action="store_true", help="Separate D2048 u256 test")
+    parser.add_argument("--short-drift", type=ShortDrift, choices=list(ShortDrift), default=ShortDrift.CONSTANT)
+    parser.add_argument("--adjacent-target", action="store_true")
     parser.add_argument("--verify", nargs="+", default=(), help="direct, staged, half4 or cutK as registered")
     args = parser.parse_args()
     panels = {tag: p for group in PANELS_USED for tag, p in panel_paths(args.corpus_dir, group).items()}
-    result = fit(args.root, panels, args.recipient, pilot=args.pilot, verify=tuple(args.verify))
+    result = fit(
+        args.root,
+        panels,
+        args.recipient,
+        pilot=args.pilot,
+        short_drift=args.short_drift,
+        adjacent_target=args.adjacent_target,
+        verify=tuple(args.verify),
+    )
     print(json.dumps(asdict(result), allow_nan=False))
 
 

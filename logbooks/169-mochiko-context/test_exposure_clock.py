@@ -8,14 +8,18 @@ from statistics import mean
 
 import pytest
 
+from .adjacent import adjacent_examples
 from .chunk_boundary import ADAPTIVE_PILOTS, HALF_CUT_PILOTS, LONG_CUT_PILOTS, TERMINAL_CUT_PILOTS
+from .corpus import Example
 from .direct_262 import DIRECT_END, PILOTS, STAGED_END
 from .direct_transfer import Panel
-from .exposure_clock import fit
+from .exposure_clock import ShortDrift, fit
 from .interpolate import Endpoint
+from .long_agents import write_panel
 from .long_books import HISTORY_GRID
 from .matched_exposure import CONTINUATION, DEFAULT
 from .pool_audit import overlap_digest
+from .prefix_swap import _hash
 from .progress_recipes import PILOTS as PROGRESS
 from .progress_recipes import WINDOWS
 from .repeat_262 import GROUPS, PANELS, _checkpoint
@@ -38,7 +42,7 @@ def _doublings(early, late, period=None, kept=0.0):
     return mean(map(math.log2, clock)) - mean(map(math.log2, early))
 
 
-def _archive(root, size="d2048", pilot=False):
+def _archive(root, size="d2048", pilot=False, *, adjacent=False):
     panels, templates = {}, {}
     for tag in GROUPS["cross"] + GROUPS["fresh"]:
         folder = root / tag
@@ -49,6 +53,26 @@ def _archive(root, size="d2048", pilot=False):
         raw, corpus = ordinary_panel(folder, [(source, tag + "a", unit, caps), (source, tag + "b", unit * 3, caps)])
         templates[tag] = [json.loads(line) for line in raw.read_text().splitlines()]
         panels[tag] = Panel(corpus, templates[tag][0]["dataset_hash"])
+        if adjacent and tag in GROUPS["fresh"]:
+            docs = [
+                Example(
+                    source, tag + uid, {cap: "!" * i + unit * 4 * n for i, cap in enumerate(HISTORY_GRID)}, "held out"
+                )
+                for uid, n in (("a", 1), ("b", 3))
+            ]
+            original = folder / "original.gz"
+            panels[tag] = Panel(original, write_panel(original, docs))
+            digest, moved = adjacent_examples(docs)
+            index = {e.uid: e for e in moved}
+            templates[tag] = [r for r in templates[tag] if r["condition"] in ("4k", "16k", "64k", "full")]
+            for row in templates[tag]:
+                ex = index[row["uid"]]
+                row.update(
+                    n_bytes=len(ex.target.encode()),
+                    dataset_hash=digest,
+                    target_hash=_hash(ex.target),
+                    prompt_hash=_hash(ex.prompts[row["condition"]]),
+                )
 
     def save(d, window, label, run, *, period=None, kept=0, shock=0.0, replace=None):
         parent, origin = DIRECT_65K[d]
@@ -69,7 +93,8 @@ def _archive(root, size="d2048", pilot=False):
         x = _doublings(WINDOWS[d], window or WINDOWS[d])
         z = _doublings(WINDOWS[d], window or WINDOWS[d], period, kept)
         for tag in GROUPS["fresh" if d == size else "cross"]:
-            path = root / f"cg169-{tag}-{d}-{stem}-a.jsonl"
+            marker = "adj" if adjacent and d == size else ""
+            path = root / f"cg169-{marker}{tag}-{d}-{stem}-a.jsonl"
             with path.open("w") as stream:
                 for row in reversed(templates[tag]) if x else templates[tag]:
                     first = row["uid"].endswith("a")
@@ -130,9 +155,18 @@ def _archive(root, size="d2048", pilot=False):
             k = 4 if arm == "half4" else int(arm.removeprefix("cut"))
             save(size, target, f"terminalcut{k}", TERMINAL_CUT_PILOTS[k], period=k, kept=HALF if k == 4 else 0, **kwargs)
 
-    def check(*verify):
+    def check(*verify, law=ShortDrift.CONSTANT):
         skip = overlap_digest(panels["project262"].sha256, "project262a")
-        return fit(root, panels, size, pilot=pilot, verify=verify, excluded_project=skip)
+        return fit(
+            root,
+            panels,
+            size,
+            pilot=pilot,
+            short_drift=law,
+            adjacent_target=adjacent,
+            verify=verify,
+            excluded_project=skip,
+        )
 
     return check, reveal
 
@@ -226,3 +260,36 @@ def test_pilot_manifest_is_bound_to_early_saves(tmp_path):
         check("direct")
     with pytest.raises(ValueError, match="verification arms"):
         check("cut7")
+
+
+def test_budget_scaled_short_drift_changes_full_without_moving_gain(tmp_path):
+    check, reveal = _archive(tmp_path)
+    reveal("direct")
+    fixed = check("direct")
+    scaled = check("direct", law=ShortDrift.INVERSE_ROOT)
+    held = check("direct", law=ShortDrift.ZERO)
+    u, v, w = [out.forecast["direct"].primary.levels["code"] for out in (fixed, scaled, held)]
+    assert w["64k"].value == pytest.approx(0.6)
+    assert w["full"].value > v["full"].value > u["full"].value
+    ratio = (w["full"].value - v["full"].value) / (w["full"].value - u["full"].value)
+    assert ratio == pytest.approx(mean(math.sqrt(t / 1833) for t in (95, 254, 754)))
+    assert u["G64"] == v["G64"] == w["G64"]
+
+
+def test_adjacent_recipient_predicts_from_original_donors_and_checks_earlier_targets(tmp_path):
+    check, reveal = _archive(tmp_path, adjacent=True)
+    frozen = check(law=ShortDrift.INVERSE_ROOT)
+    reveal("direct", shock=0.001)
+    verified = check("direct", law=ShortDrift.INVERSE_ROOT)
+    assert frozen.forecast == verified.forecast
+    assert verified.verification["direct"].levels["book_code"].methods["primary"].error["G64"].value == pytest.approx(
+        0.001
+    )
+    path = tmp_path / "cg169-adjfresh262-d2048-65dir-a.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    for row in rows:
+        if row["uid"] == rows[0]["uid"]:
+            row["target_hash"] = _hash("held out")
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    with pytest.raises(ValueError, match="Prompt, target or document"):
+        check()
