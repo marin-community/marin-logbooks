@@ -260,14 +260,14 @@ EVIDENCE_SEEDS = HISTORY_SEEDS
 MOVE_SEEDS = {size: REPEAT_SEEDS[0] if size == "d1024" else DIRECT_262_SEED for size in DIRECT_65K}
 REPLAY_SEEDS = {size: REPEAT_SEEDS[0] if size in ("d768", "d1024") else DIRECT_262_SEED for size in DIRECT_65K}
 REPLAY_PILOTS = {
-    ("d768", "near"): "cg169-d768-262k-x16-64-direct65-inherit-replay-span-near-94f63e46",
-    ("d768", "far"): "cg169-d768-262k-x16-64-direct65-inherit-replay-span-far-d30689f7",
-    ("d1024", "near"): "cg169-d1024-262k-x16-64-direct65-inherit-replay-span-near-3d3a28c2",
-    ("d1024", "far"): "cg169-d1024-262k-x16-64-direct65-inherit-replay-span-far-520e3d49",
-    ("d1536", "near"): "cg169-d1536-262k-x16-64-direct65-inherit-replay-span-near-6be4a7da",
-    ("d1536", "far"): "cg169-d1536-262k-x16-64-direct65-inherit-replay-span-far-37af360d",
-    ("d2048", "near"): "cg169-d2048-262k-x16-64-direct65-inherit-replay-span-near-gb200-71c95953",
-    ("d2048", "far"): "cg169-d2048-262k-x16-64-direct65-inherit-replay-span-far-gb200-ed563ab7",
+    ("d768", "near"): "cg169-d768-262k-x16-64-direct65-inherit-replay-span-near-a5d2cacc",
+    ("d768", "far"): "cg169-d768-262k-x16-64-direct65-inherit-replay-span-far-96718372",
+    ("d1024", "near"): "cg169-d1024-262k-x16-64-direct65-inherit-replay-span-near-478ae2f2",
+    ("d1024", "far"): "cg169-d1024-262k-x16-64-direct65-inherit-replay-span-far-0230bcf6",
+    ("d1536", "near"): "cg169-d1536-262k-x16-64-direct65-inherit-replay-span-near-364c16ba",
+    ("d1536", "far"): "cg169-d1536-262k-x16-64-direct65-inherit-replay-span-far-7f9ed418",
+    ("d2048", "near"): "cg169-d2048-262k-x16-64-direct65-inherit-replay-span-near-gb200-dc26006a",
+    ("d2048", "far"): "cg169-d2048-262k-x16-64-direct65-inherit-replay-span-far-gb200-bb926df6",
 }
 TILE_PILOTS = {
     ("d1536", "far"): "cg169-d1536-262k-x16-64-direct65-inherit-tile-far-9d388015",

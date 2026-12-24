@@ -6,8 +6,9 @@
 The dose counts all boosted labels on the original 128-token passage. Its
 first label precedes any cue, leaving 127 within-passage continuation labels.
 Clean support counts distinct passages with no complete earlier copy in the
-original document and no complete copy in the far arm's recent 64K. The cue
-diagnostic counts prior occurrences of the passage's opening eight tokens.
+original document and no complete copy in the far arm's recent 64K. V2 also
+requires a novel 32-token opening in the original document. The existing cue
+diagnostic still counts prior occurrences of the opening eight tokens.
 """
 
 import argparse
@@ -39,6 +40,7 @@ ORIGINAL = "original"
 STREAMS = (ORIGINAL, Arm.FAR.value, Arm.NEAR.value)
 HISTORY = 65_536
 CUE = 8
+NOVEL_PREFIX = 32
 DOSE = (0.005, 0.02)
 MIN_CLEAN = 0.90
 MIN_SPANS = 128
@@ -110,6 +112,16 @@ def _verify(
                 raise ValueError("Invalid role or collision in a protected region")
             occupied[region] = True
         source, distractor = tokens[q : q + PASSAGE], tokens[d : d + PASSAGE]
+        # Verify V2 independently on token indices, including the final possible
+        # complete match at q - 32, before either edit can obscure a prior cue.
+        history = tokens[lo:q]
+        candidates = np.flatnonzero(history[: len(history) - NOVEL_PREFIX + 1] == source[0])
+        for offset in range(1, NOVEL_PREFIX):
+            if not len(candidates):
+                break
+            candidates = candidates[history[candidates + offset] == source[offset]]
+        if len(candidates):
+            raise ValueError("Repeated 32-token source prefix in the original document")
         if np.array_equal(source, distractor):
             raise ValueError("Distractor equals repeated passage")
         for slot, left, right in ((f, source, distractor), (n, distractor, source)):
@@ -277,6 +289,7 @@ def audit(rows: RowStream, anchors: Anchors, special_ids: Sequence[int]) -> dict
         anchors=len(anchors.spans),
         anchor_tokens=ANCHOR,
         cue_tokens=CUE,
+        novel_prefix_tokens=NOVEL_PREFIX,
         exposure=views,
         total=result,
         domains=summaries,

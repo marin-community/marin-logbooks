@@ -4,6 +4,8 @@
 """Swap the distances of a verbatim training excerpt and an earlier distractor.
 
 Choose targets on a fixed grid phased by the start of each packed document.
+Exclude a passage if its opening 32 tokens occur entirely before it in that
+document. The novelty test does not inspect the 96 continuation tokens.
 The far and near arms preserve every original target in the repeated passage
 and its last 4K tokens. Both replace the same two slots, mask those labels
 and both exit seams, and put exactly that mass on the original targets.
@@ -35,7 +37,8 @@ START = 100 * 1024
 SPACING = 12 * 1024
 SEED = b"replay-span-169"
 BOOST = 1 + 2 * (PASSAGE + 1) / PASSAGE
-REPLAY_RECIPE = (SEED.decode(), LENGTH, START, SPACING, PASSAGE, RECENT, NEAR, FAR, ATTEMPTS, BOOST)
+CUE = 32
+REPLAY_RECIPE = (SEED.decode(), LENGTH, START, SPACING, PASSAGE, RECENT, NEAR, FAR, ATTEMPTS, BOOST, "novel-prefix", CUE)
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,19 @@ def _region(start: int) -> slice:
     return slice(start - 1, start + PASSAGE + 1)
 
 
+def _prior_cue(document: bytes, source: int) -> bool:
+    """Search a packed int32 document for an earlier token-aligned copy of the cue."""
+    width = np.dtype("<i4").itemsize
+    stop = source * width
+    cue = document[stop : stop + CUE * width]
+    start = 0
+    while (match := document.find(cue, start, stop)) >= 0:
+        if match % width == 0:
+            return True
+        start = match + (-match % width)
+    return False
+
+
 def _document(
     tokens: np.ndarray,
     blocked: np.ndarray,
@@ -77,6 +93,7 @@ def _document(
     for source in sources:
         blocked[source - RECENT : source + PASSAGE + 1] = True
 
+    document = tokens[lo:end].tobytes()
     events = []
     for source in sources:
         # Spend the same random draws even when a source must be skipped.
@@ -98,10 +115,15 @@ def _document(
             other = tokens[donor : donor + PASSAGE].tobytes()
             if other == key or other in copied:
                 continue
+            # Reserve the same slots even for an excluded cue, preserving
+            # all later pairs and the original draw order.
             copied.update((key, other))
-            events.append(Event(source, near, far, donor))
             for r in (near, far, donor):
                 blocked[_region(r)] = True
+            if _prior_cue(document, source - lo):
+                counts["prior_cue"] += 1
+            else:
+                events.append(Event(source, near, far, donor))
             break
         else:
             counts["no_slots"] += 1

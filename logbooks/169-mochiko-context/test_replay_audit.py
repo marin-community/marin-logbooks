@@ -3,6 +3,7 @@
 
 """Exercise replay preflight on synthetic, position-identifiable training rows."""
 
+import hashlib
 import json
 from dataclasses import replace
 
@@ -65,7 +66,30 @@ def test_anchor_in_source_and_new_seam_flags_without_changing_placement():
     assert second["exposure"]["original"]["touched_rows"] == 0
 
 
-def test_packed_foreign_copy_ignored_and_recent_copy_excludes_duplicate_support():
+def test_verifier_rechecks_original_prefix_even_if_the_arm_overwrites_it():
+    row = _row()
+    selected = plan(row, ())
+    event = selected.events[0]
+    q = event.source
+    for start in (event.near, q - 32):
+        original = replace(row, tokens=row.tokens.at[start : start + 32].set(row.tokens[q : q + 32]))
+        far, near = (transform(original, selected, arm) for arm in (Arm.FAR, Arm.NEAR))
+        with pytest.raises(ValueError, match="32-token source prefix"):
+            _verify(original, selected, far, near, ())
+
+
+def test_overlapping_prefix_is_not_a_complete_prior_copy():
+    row = _row()
+    selected = plan(row, ())
+    q = selected.events[0].source
+    # All 31 preceding tokens match, so a 32-token match must reach into the source.
+    original = replace(row, tokens=row.tokens.at[q - 31 : q + 32].set(LENGTH + 1))
+    result = audit([("c14q2", original)], Anchors(), ())
+    assert result["total"]["original_cues"] == 24
+    assert result["total"]["events"] == len(selected.events)
+
+
+def test_packed_foreign_copy_ignored_and_recent_copy_removed_before_deduplication():
     base = _row()
     start = 16_384
     packed = GrugLmExample.causal(base.tokens, segment_ids=(jnp.arange(LENGTH) >= start).astype(jnp.int32))
@@ -73,16 +97,26 @@ def test_packed_foreign_copy_ignored_and_recent_copy_excludes_duplicate_support(
     passage = packed.tokens[q : q + PASSAGE]
     foreign = replace(packed, tokens=packed.tokens.at[:PASSAGE].set(passage))
     inside = replace(foreign, tokens=foreign.tokens.at[q - 2048 : q - 2048 + PASSAGE].set(passage))
-    result = audit([("c14q2/long", row) for row in (foreign, inside, inside)], Anchors(), ())
+    rows = [("c14q2/long", row) for row in (foreign, inside, inside)]
+    result = audit(rows, Anchors(), ())
     code = result["domains"]["code"]
-    events = code["events"] // 3
-    assert code["original_prior"] == code["far_recent"] == 2
-    assert code["near_recent"] == 3 * events + 2
-    assert code["clean_spans"] == events - 1
+    events = len(plan(packed, ()).events)
+    assert code["events"] == 3 * events - 2
+    assert code["prior_cue"] == 2
+    assert code["original_prior"] == code["far_recent"] == 0
+    assert code["near_recent"] == code["events"]
+    assert code["clean_spans"] == events
     assert code["clean_fragments"] == 2
-    assert code["duplicate_spans"] == events * 2
+    assert code["duplicate_spans"] == (events - 1) * 2
     assert result["exposure"]["far"]["repeated_rows"] == 1
     assert not any("duplicate_rows" in failure for failure in result["failures"])
+    expected = hashlib.sha256()
+    for name, row in rows:
+        expected.update(json.dumps([name, LENGTH]).encode())
+        expected.update(np.asarray(row.tokens, dtype="<i4"))
+        expected.update((np.arange(LENGTH) >= start).astype("<i4"))
+        expected.update(np.asarray(row.loss_weight, dtype="<f4"))
+    assert result["stream_sha256"]["original"] == expected.hexdigest()
 
 
 def test_balanced_distinct_fragments_pass_and_preserve_mass():

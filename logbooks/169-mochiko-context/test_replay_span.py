@@ -94,6 +94,43 @@ def test_grid_is_independent_of_ordinary_future_labels_and_skips_specials_duplic
     assert not plan(_row(np.zeros_like(tokens)), []).events
 
 
+def test_prior_cue_removes_only_that_event_without_using_continuation_or_reallocating_slots():
+    tokens = np.arange(LENGTH, dtype=np.int32)
+    baseline = plan(_row(tokens), [])
+    first, second = baseline.events[:2]
+    q = first.source
+    # A 31-token prefix match is admissible. The answer can change freely.
+    tokens[q - 32 : q - 1] = tokens[q : q + 31]
+    tokens[q + 32 : q + 128] += LENGTH
+    assert plan(_row(tokens), []) == baseline
+    # A complete earlier cue can abut the source. The original continuation
+    # still differs, and only this one event should disappear.
+    tokens[q - 1] = tokens[q + 31]
+    filtered = plan(_row(tokens), [])
+    assert filtered.events == baseline.events[1:]
+    assert filtered.counts["prior_cue"] == 1
+    after = transform(_row(tokens), filtered, Arm.FAR)
+    np.testing.assert_array_equal(after.loss_weight[q - 1 : q + 127], 1)
+    np.testing.assert_array_equal(after.loss_weight[second.source - 1 : second.source + 127], 3.015625)
+
+
+def test_prior_cue_requires_token_alignment_and_a_complete_copy_in_this_document():
+    tokens = np.arange(LENGTH, dtype="<i4")
+    segments = np.ones_like(tokens)
+    segments[:80] = 0
+    selected = plan(_row(tokens, segments), [])
+    a, b = (e.source for e in selected.events[:2])
+    tokens[:32] = tokens[a : a + 32]  # previous segment
+    tokens[a + 500 : a + 532] = tokens[a : a + 32]  # future
+    tokens[b - 31 : b + 32] = LENGTH + 1  # overlapping the source
+    raw = tokens.view(np.uint8)
+    raw[4097 : 4097 + 128] = raw[4 * a : 4 * a + 128]  # unaligned
+    assert plan(_row(tokens, segments), []) == selected
+    tokens[3000:3032] = tokens[a : a + 32]  # aligned after the decoy
+    tokens[b - 32] = LENGTH + 1
+    assert plan(_row(tokens, segments), []).events == selected.events[2:]
+
+
 def test_training_maps_match_preflight_after_shuffle_retries_and_resume(tmp_path):
     vocab = {f"v{i}": i for i in range(12)}
     Tokenizer(models.WordLevel(vocab=vocab)).save(str(tmp_path / "tokenizer.json"))
