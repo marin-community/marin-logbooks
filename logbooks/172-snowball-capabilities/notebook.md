@@ -1655,3 +1655,33 @@ Format gained 13 events and lost four with the suggestion (+18.8 points, +4.2 to
 A padding check found under 4.4% repeated five-word windows in any passing long notice, after lowercasing and extracting word tokens. Only one had a repeated sentence over six words. These checks cannot certify prose quality. Each topic reuses a template. Prompt uncertainty does not cover variations across training or inference runs.
 
 Reproduce with [notice_length.py](../../experiments/post_training/capabilities172/notice_length.py) in preview, collect and report modes, binding the two trained endpoints to the original Format receipts. Pair the `brief_and_long` outcomes by event using [progress.paired](../../experiments/post_training/capabilities172/progress.py). The [source and prompts](https://github.com/marin-community/marin-logbooks/tree/a2f27ea30f9b152071bc92573450ca9fcebeb8c9/experiments/post_training/capabilities172) passed six tests and a scoped type check. I verified all 576 request bindings and response file hashes locally. Combined manifest SHA-256 `76cb5a553090f3f38376454ac6d6defccd084c27d4c85b2c8b3636f577961d73`.
+
+## 2026-12-24 Reno saved and exported Format on the original 40-GPU layout
+
+The [smaller run](https://github.com/marin-community/marin-logbooks/blob/b5e05558b1cb87e61f67cb940f99089234c9e068/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-reno-delivered-the-first-batch-in-25-seconds-after-the-last-reply) ran out of host memory while saving. The 40-H100 version finished. The coordinator, five training workers and export job all succeeded. The [original policy layout](https://github.com/marin-community/marin-logbooks/tree/b5e05558b1cb87e61f67cb940f99089234c9e068/experiments/post_training/capabilities172) uses 32 GPUs for training and eight for generation, without optimizer offload. Each smoke consumed two batches of 128 groups of four. Both runs used grouped archive writes.
+
+| First batch clock, seconds | Original Switch in Reno | Format on 24 GPUs | Format on 40 GPUs |
+| --- | ---: | ---: | ---: |
+| First to last answer | 10.16 | 10.53 | 9.86 |
+| Last answer to last matching record file | 251.14 | 14.03 | 41.32 |
+| Last file to first delivery event | 1.16 | 10.73 | 3.59 |
+| Last answer to first delivery event | 252.30 | 24.76 | 44.90 |
+
+In the new batch four writers stored the 128 groups in 17 files. The median gap between a group finishing and its file appearing was 3.87 seconds. The slowest writer took 49.23 seconds between its first and last file. Most of the delay still comes before the final file. The [Switch trace](https://github.com/marin-community/marin-logbooks/blob/9b3d42175322818d8829d50f475d12ceff2bd206/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-most-of-the-first-reno-batch-delay-came-before-the-last-archive-file) used other training prompts. The two smoke runs also differ in placement and optimizer configuration.
+
+The 40-GPU smoke spent 590.90 seconds inside the two updates. Saving took 386.73, validation 86.72, batch admission 61.89, policy training 28.58 and training preparation 24.88. Total elapsed time includes startup, step-zero evaluation and a separate export. The export job started at 14:22 UTC and wrote the last weight file at 14:42. Export alone can dominate a two-step test.
+
+### Verification and full run
+
+* Smoke coordinator `/dlwh/checkpoints-ih172-formatreno-smoke-2026.12.24.15-coordinator-21c68e2e`, child suffix `a6a81b820069`, export step 2. The native receipt, all 39 weight shards and 502 tensor entries verified. Finelog and native rows agree on 256 groups and 860,100 response tokens, with zero masked groups. Losses were 0.00999 and 0.01138.
+* Rechecked all 2,048 generated training answers including prefetch, plus 144 validation replies at each of steps 0, 1 and 2. Exact counts were 90, 100 and 93. Every reward agreed with the grader. One exact training response reached the token limit. The trainer never consumed that group.
+* [Full source](https://github.com/marin-community/marin-logbooks/tree/4d7675f79b68b6187fc870fe86a62358d64d37da/experiments/post_training/capabilities172) and coordinator `/dlwh/checkpoints-ih172-formatreno-2026.12.24.15-coordinator-4754e40d`, child suffix `afcdec7361af`. Both input files match the original eastern Format run byte for byte. The dry run matched its full SkyRL settings. Both started from the same released model. Compare all 25 update times with the eastern total of 1,136.46 seconds. The original spent 162.28 seconds waiting for groups and 224.85 evaluating. The new comparison changes both the region and the writer, and cluster load varies.
+
+## 2026-12-24 Does a word target or a paragraph suggestion help more?
+
+The [first comparison on 48 briefs](https://github.com/marin-community/marin-logbooks/blob/4d7675f79b68b6187fc870fe86a62358d64d37da/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-a-paragraph-suggestion-helped-with-length-and-brought-the-old-room-back) combined an outline and a higher word target. On [48 more events](../../experiments/post_training/capabilities172/notice_planning.py) change the topic, rooms, day assignment and code. Keep the same 300-word minimum, day, room and code checks. Keep the omission requirement. All six prompts have the same 7,168 generated token limit.
+
+1. Ask for the minimum alone, add a suggestion of four paragraphs, suggest aiming for 400 words in total, or add both. The suggestions are optional. The primary comparison is the higher target alone against the minimum alone. Compare the paragraph suggestion at each target and the target within the paragraph condition.
+2. To the combined prompt add a final check. Compare a generic check for errors against a specific check to remove the old room name. Report gains and losses on the full endpoint, old room mentions, missing facts, word count and cutoffs.
+
+Evaluate the release and both Format draws. Pair responses by event within topic. Score the first response only. Count every cap as a failure. A decrease in mentions can reflect more cutoffs, so retain the number of normal stops as well. This tests whether the model can use a hint that a caller could supply without knowing the correct answer.
