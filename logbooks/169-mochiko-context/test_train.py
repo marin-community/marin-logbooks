@@ -46,7 +46,7 @@ from .opportunity_262 import _flops_per_update
 from .repeat_pilots import ORIGINAL_SEED, REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS, reverse_offsets, reverse_steps
 from .tail import LossMass, audit_mixture, mixture_rows
-from .temporal_mean import DENSITY_PILOTS, MOVE_PILOTS, TILE_PILOTS
+from .temporal_mean import DENSITY_PILOTS, GLOBAL_PILOTS, MOVE_PILOTS, TILE_PILOTS
 from .testing_native import small_model
 
 
@@ -813,6 +813,22 @@ def test_move_mention_rejects_failed_and_unregistered_streams_or_coupled_treatme
             _repeat_config("d1536", "full", move_mention=train.MoveArm.NEAR, **options)
     with pytest.raises(ValueError, match="--move-mention"):
         _repeat_config("d1024", "cut", 262145, move_mention=train.MoveArm.FAR)
+
+
+@pytest.mark.parametrize("size,scaled", [("d1024", 1.235), ("d1536", 1.601), ("d2048", 1.962)])
+def test_global_pilots_change_only_global_attention_rate_from_direct_recipe(size, scaled):
+    control = _repeat_config(size, "full", saves=direct_262.SAVES[size])
+    start = train.DIRECT_65K[size][1]
+    for arm, multiplier in (("scaled", scaled), ("fixed", 1.5)):
+        run = _repeat_config(size, "full", global_attention_lr_multiplier=multiplier)
+        trainer = run.trainer.trainer
+        assert trainer.id == GLOBAL_PILOTS[size, arm]
+        assert trainer.load_checkpoint_path[-1] == control.trainer.trainer.load_checkpoint_path[-1]
+        assert run.trainer.data_seed == control.trainer.data_seed == ORIGINAL_SEED
+        assert run.data == control.data and run.model == control.model
+        assert run.optimizer == dataclasses.replace(control.optimizer, global_attention_lr_multiplier=multiplier)
+        assert run.stop_step == start + 64
+        assert trainer.checkpointer.keep == [{"every": start + n, "until": start + n} for n in (8, 16, 32)]
 
 
 @pytest.mark.parametrize("size", ["d1536", "d2048"])

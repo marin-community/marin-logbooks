@@ -93,6 +93,15 @@ RATE_PILOTS = {
     ("d2048", "half"): "cg169-d2048-262k-x16-64-direct65-inherit-lr0p5-gb200-c7b45b78",
     ("d2048", "focus"): "cg169-d2048-262k-x16-64-direct65-inherit-lr0p5-gattn2-gb200-d18e8062",
 }
+# Only the global attention Q/K/V/O rates change. Other rates stay at 1x.
+GLOBAL_PILOTS = {
+    ("d1024", "scaled"): "cg169-d1024-262k-x16-64-direct65-inherit-gattn1p235-6ff08180",
+    ("d1024", "fixed"): "cg169-d1024-262k-x16-64-direct65-inherit-gattn1p5-41f84142",
+    ("d1536", "scaled"): "cg169-d1536-262k-x16-64-direct65-inherit-gattn1p601-3bb58342",
+    ("d1536", "fixed"): "cg169-d1536-262k-x16-64-direct65-inherit-gattn1p5-9bce79f1",
+    ("d2048", "scaled"): "cg169-d2048-262k-x16-64-direct65-inherit-gattn1p962-gb200-64c1fa74",
+    ("d2048", "fixed"): "cg169-d2048-262k-x16-64-direct65-inherit-gattn1p5-gb200-a73f9768",
+}
 POOL_PILOTS = {
     "d768": "cg169-d768-262k-x16-64-direct65-inherit-pool262144-5658b885",
     "d1024": "cg169-d1024-262k-x16-64-direct65-inherit-pool262144-13143d37",
@@ -173,6 +182,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
     elif (
         run == POOL_PILOTS.get(pilot[1])
         or run in RATE_PILOTS.values()
+        or run in GLOBAL_PILOTS.values()
         or run in DENSITY_PILOTS.values()
         or run in MOVE_PILOTS.values()
         or run in TILE_PILOTS.values()

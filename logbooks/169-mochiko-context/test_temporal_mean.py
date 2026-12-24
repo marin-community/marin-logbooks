@@ -24,7 +24,16 @@ from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
 from .repeat_pilots import REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS
-from .temporal_mean import DENSITY_PILOTS, MOVE_PILOTS, POOL_PILOTS, RATE_PILOTS, TILE_PILOTS, TemporalMean, parse_args
+from .temporal_mean import (
+    DENSITY_PILOTS,
+    GLOBAL_PILOTS,
+    MOVE_PILOTS,
+    POOL_PILOTS,
+    RATE_PILOTS,
+    TILE_PILOTS,
+    TemporalMean,
+    parse_args,
+)
 from .testing_native import small_model
 from .testing_policy import conditional_panel
 
@@ -220,6 +229,7 @@ def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, st
     "pilots,arms",
     [
         (RATE_PILOTS, ("half", "focus")),
+        (GLOBAL_PILOTS, ("fixed", "scaled")),
         (DENSITY_PILOTS, ("placebo", "return")),
         (PERIODIC_PILOTS, (2, 4)),
         (MOVE_PILOTS, ("far", "near")),
