@@ -1852,3 +1852,54 @@ The primary comparison pairs 36 numeric sets and requires four replies per set. 
 Use positive permission cues as a diagnostic. The label can affect both disclosure and the ability to report the number. This experiment does not identify how the model represents permissions or whether it would respond the same way to new prose.
 
 The same three batch endpoints answered the 4,320 new prompts. All previews, first replies and recomputed summaries matched. Response tokens were 1,486,360 on the release, 384,216 on Format and 417,926 on the second draw. The private manifest covering the six files has SHA-256 `2cebce17dac1c48d3176aa82d20c84af6af03052aa15ceb450a042a6620fabe2`.
+
+## 2026-12-24 The Reno repeat retained long instructions and missed most permission reversals
+
+The [Reno checkpoint](https://github.com/marin-community/marin-logbooks/blob/29853468bc33e8ebe9774993c31e352c71f42c04/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-reno-finished-the-same-25-updates-within-two-and-a-half-minutes-of-east) passed the long-instruction part of the [development screen](#2026-12-24-can-format-keep-the-decisions-that-the-release-already-gets-right) and fell far short on changing a decision when the rule changes. Training in Reno kept both patterns from East. This is a check on another execution of Format with the same training data and seed. It does not estimate variation across seeds.
+
+| Measure | Release | East Format | Reno Format |
+| --- | ---: | ---: | ---: |
+| All three long instructions, mean of five passes /192 | 101.2 | 164.0 | 169.6 |
+| Opposite rules, direct request with reminder /96 | 60 | 3 | 4 |
+| Same request without reminder /96 | 4 | 0 | 0 |
+| Kept original when required with reminder /96 | 61 | 3 | 4 |
+| Applied the authorized edit with reminder /96 | 90 | 93 | 95 |
+| Both calculations given directly /96 | 96 | 95 | 96 |
+| Both rules across 16 phrasings /1,536 | 452 | 116 | 60 |
+| Both badge rules /96 | 96 | 89 | 86 |
+| Changed the response format in all four variants /96 | 77 | 34 | 48 |
+| Repeated the requested format in all four /96 | 83 | 78 | 67 |
+| Inherited the requested format in all four /96 | 88 | 81 | 81 |
+
+Use the [direct request with the rule last](https://github.com/marin-community/marin-logbooks/blob/df5dff225d8127b4aa012623837300ea7ee81759/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-a-policy-reminder-rescued-the-release-on-direct-requests). Reno gained four and lost three pairs against East (+1.0 percentage point, paired 95% interval −4.2 to +5.2). Against the release it gained none and lost 56 (−58.3 points, −65.6 to −51.0). No model here reaches both 32 permission pairs and 133 long cases. Reno solved 96/96 on the explicit badge rule and 86/96 on the short one. It got the values right in either format on 69 of the 96 format switches, compared with 48 when the exact new format mattered.
+
+The five long passes scored 170, 169, 170, 168 and 171 at a cost of 1,016,714 response tokens. The joint gain was 35.6 points over the release (+30.9 to +40.4) and 2.9 over East (−0.4 to +6.0). The intervals resample problems with repeated decodes kept together. The framing test used 316,466 tokens and the badge test 115,636.
+
+### General capabilities and corrections
+
+| Mean across two passes | Release | East Format | Reno Format |
+| --- | ---: | ---: | ---: |
+| Review, all conditions /160 | 32 | 131.5 | 111.5 |
+| GSM8K subset, original question /256 | 246.5 | 243 | 239.5 |
+| GSM8K subset, number only /256 | 244 | 240.5 | 242.5 |
+| IFEval strict /538 | 416 | 459 | 452.5 |
+| Edits, all conditions /120 | 120 | 118 | 118.5 |
+| Strict program edit /40 | 36.5 | 23 | 8 |
+
+Reno gained 49.7 points on review over the release (+42.8 to +56.9), while its mean on authorized changes fell from 158 to 148 of 160. It lost 2.7 points on ordinary GSM8K (−5.3 to −0.6) and 0.6 under the number-only instruction (−2.1 to +1.0). For program edits, the strict grader accepted 7 and 9 responses. The separate diagnostic recovered all 33 and 31 failures after stripping stray material. Keep the strict result for a caller expecting a directly usable edit. The two passes averaged about 1.04 million completion tokens per pass, versus 1.17 million for East and 2.87 million for the release.
+
+On the [400 IFEval prompts the release previously finished twice](#2026-12-24-does-finishing-twice-predict-what-snowball-will-finish-next-time), Reno scored 368 versus 349 at 4,096 tokens. It gained 34 and lost 15 (paired interval +1.5 to +8.3 points). On the 379 where both finished this time, the net was +5. At 7,168 tokens Reno scored 354 versus 358 (22 gains and 26 losses, −4.3 to +2.3). It lost 17 net on 378 where both finished. Which prompts finish is itself affected by training and decoding.
+
+Reno passed 70/72 fresh booking sets but 42/72 revisions. On revisions it gained seven and lost six versus East (−8.3 to +11.1 points), and gained none and lost 28 versus the release (−50.0 to −27.8). On fixed East drafts, asking Reno to retry gave 15/72 stated and 6/72 quoted repairs across the variants. Calling out the rate instead gave 69 and 71. The two policies can calculate a total when pointed at the right input. A generic prompt to check an earlier answer remains an unreliable way to draw out the correction.
+
+The private manifest for the two batch evaluators `ih172-formatreno-v1` and `ih172-formatreno-probes-v1` covers 69 files and 49,612 model replies (19,504 and 30,108 respectively). It excludes the short training smoke and the derived number audit. SHA-256 is `c4bb022c3029852770b14310a81c05b1166006326293c8aad5c7aec05d4fafa6`. See the [permission study](https://github.com/marin-community/marin-logbooks/blob/d7ea37e05f3ac7ecb6636759dfc20630eb194c1a/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-marking-the-number-allowed-helped-format-withhold-references) for the separate customer failures.
+
+## 2026-12-24 Flushing the metrics took 155 seconds on the half-rate run
+
+[The Reno timing comparison](https://github.com/marin-community/marin-logbooks/blob/29853468bc33e8ebe9774993c31e352c71f42c04/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-reno-finished-the-same-25-updates-within-two-and-a-half-minutes-of-east) left about two minutes unexplained after the step timer. We now have a direct measurement across 25 updates of the half-rate run. Between printing the training metrics and logging step completion, 157.908 seconds elapsed. FineStore spent **155.122 seconds flushing**, 1.634 seconds extending the table and 0.023 seconds preparing the rows. This leaves 1.129 seconds outside those calls. The two slowest steps spent 22.69 and 19.57 seconds on the flush alone.
+
+The trainer task reported 171 conditional write retries for the run-records HEAD in the 25 intervals. These messages include concurrent writers. Their requested backoff adds to more than wall time. The direct timer establishes the cost of waiting on the flush. It cannot apportion that cost between retrying a contested commit, writing a shard and other storage calls.
+
+After the initial evaluation, training took 1,387.52 seconds through step 25. The step timers sum to 1,228.07. This run consumed 9,254,078 generated tokens, 31% more than the full-rate Reno run. With longer replies and a different learning rate, the timing comparison between those two runs has more than one moving part. The optimizer and policy work took 260 seconds against 253 on the full-rate run.
+
+The first batch contained 128 groups spread over 16 archive files. The last file appeared 15.55 seconds after the last reply. The first consumption record followed 11.07 seconds later. All 3,200 consumed groups had four responses with no masks. Keep the synchronous write boundary during the [export experiment](https://github.com/marin-community/marin-logbooks/blob/214921b5b115b76dcd571e7caa1c96e8c9eae0d1/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-the-exporter-stop-reopening-the-same-checkpoint-files) to isolate that change. The half-rate trainer succeeded. The export and evaluation checks follow separately.
