@@ -23,7 +23,14 @@ from experiments.grug.moe_hero_ep.model import Transformer, _global_query_scale
 from experiments.grug.moe_hero_ep.train import build_train_dataset, build_train_loader
 
 from . import direct_262, train
-from .chunk_boundary import CUT_PERIODIC_PILOTS, LONG_CUT_PILOTS, PERIODIC_PILOTS, long_cut_saves, split_history
+from .chunk_boundary import (
+    ADAPTIVE_PILOTS,
+    CUT_PERIODIC_PILOTS,
+    LONG_CUT_PILOTS,
+    PERIODIC_PILOTS,
+    long_cut_saves,
+    split_history,
+)
 from .testing_native import small_model
 
 
@@ -164,15 +171,18 @@ def test_periodic_recipe_keeps_direct_parent_and_ordinary_schedule(size, period,
 
 
 @pytest.mark.parametrize("size", direct_262.PILOTS)
-def test_long_cut_runs_restart_from_direct_parent_with_unchanged_schedule_and_all_saves(size):
+@pytest.mark.parametrize("period", range(4, 11))
+def test_long_cut_runs_restart_from_direct_parent_with_unchanged_schedule_and_all_saves(size, period):
     offsets = direct_262.SAVES[size]
     if size == "d2048":
         offsets = (*offsets, 256)
     initial, pilot = _pilot(size, train.History.DOCUMENT, saves=(8, 16, 32, 64), cut_period=4)
-    step, trial = _pilot(size, train.History.DOCUMENT, saves=offsets, cut_period=4)
-    assert step.name == f"grug/{LONG_CUT_PILOTS[size]}"
+    step, trial = _pilot(size, train.History.DOCUMENT, saves=offsets, cut_period=period)
+    registered = LONG_CUT_PILOTS[size] if period == 4 else ADAPTIVE_PILOTS[size, period]
+    assert step.name == f"grug/{registered}"
     assert [dep.adopt_source for dep in step.deps] == [dep.adopt_source for dep in initial.deps]
-    assert trial.data == pilot.data and trial.model == pilot.model and trial.optimizer == pilot.optimizer
+    assert trial.data == dataclasses.replace(pilot.data, cut_history_period=period)
+    assert trial.model == pilot.model and trial.optimizer == pilot.optimizer
     assert trial.trainer.data_seed == pilot.trainer.data_seed == 262144
     trainer = trial.trainer.trainer
     assert trainer.load_checkpoint_path[-1] == pilot.trainer.trainer.load_checkpoint_path[-1]
@@ -182,11 +192,11 @@ def test_long_cut_runs_restart_from_direct_parent_with_unchanged_schedule_and_al
     assert trainer.checkpointer.keep == [{"every": origin + t, "until": origin + t} for t in offsets[:-1]]
 
     # Cross the pilot boundary and the final incomplete cycle at arbitrary read offsets.
-    updates = (64, 65, 66, 68, 69, offsets[-1] - 1, offsets[-1])
+    updates = (1, period, period + 1, 64, 65, 66, 68, 69, offsets[-1] - 1, offsets[-1])
     indices = [16 * (origin + u - 1) + 7 for u in updates]
     examples = _mixture(trial, 262_144).as_sync_dataset().get_batch(indices)
     for u, example in zip(updates, examples, strict=True):
-        expected = np.arange(262_144) // 65_536 if u % 4 == 1 else np.zeros(262_144)
+        expected = np.arange(262_144) // 65_536 if u % period == 1 else np.zeros(262_144)
         np.testing.assert_array_equal(_ids(example), expected)
 
 
@@ -195,6 +205,9 @@ def test_long_cut_rejects_partial_grids_pilot_handoffs_and_other_patterns():
     for options in (
         dict(cut_period=4, saves=grid[1:]),
         dict(cut_period=4, saves=grid, after=(64,)),
+        dict(cut_period=5, saves=(8, 16, 32, 64)),
+        dict(cut_period=10, saves=grid, after=(64,)),
+        dict(cut_period=11, saves=grid),
         dict(period=2, saves=grid),
         dict(period=4, saves=grid),
     ):

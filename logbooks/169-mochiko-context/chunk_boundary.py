@@ -31,12 +31,13 @@ CUT_PILOTS = {
     "d2048": "cg169-d2048-262k-x16-128-direct65-inherit-chunks65k-gb200-d6eab949",
 }
 PERIODIC_BATCH = 16
+CUT_PERIODS = tuple(range(4, 11))
 # Keys are (full-history period, cut-history period). Each flag applies to a
 # complete optimizer batch, starting at the first draw of the direct 262K leg.
 CUT_PATTERNS: dict[tuple[int | None, int | None], tuple[bool, ...]] = {
     (2, None): (True, False),
     (4, None): (True, True, True, False),
-    (None, 4): (True, False, False, False),
+    **{(None, k): (True,) + (False,) * (k - 1) for k in CUT_PERIODS},
 }
 PERIODIC_PILOTS = {
     ("d768", 2): "cg169-d768-262k-x16-64-direct65-inherit-period2-cd5fbb39",
@@ -60,14 +61,40 @@ LONG_CUT_PILOTS = {
     "d1536": "cg169-d1536-262k-x16-754-direct65-inherit-cutperiod4-2c55fe21",
     "d2048": "cg169-d2048-262k-x16-256-direct65-inherit-cutperiod4-gb200-709d34b3",
 }
+ADAPTIVE_PILOTS = {
+    ("d768", 5): "cg169-d768-262k-x16-95-direct65-inherit-cutperiod5-64b3bd90",
+    ("d768", 6): "cg169-d768-262k-x16-95-direct65-inherit-cutperiod6-f509430e",
+    ("d768", 7): "cg169-d768-262k-x16-95-direct65-inherit-cutperiod7-583ffd91",
+    ("d768", 8): "cg169-d768-262k-x16-95-direct65-inherit-cutperiod8-4f3bdbd1",
+    ("d768", 9): "cg169-d768-262k-x16-95-direct65-inherit-cutperiod9-4d3b8ca7",
+    ("d768", 10): "cg169-d768-262k-x16-95-direct65-inherit-cutperiod10-090c17d5",
+    ("d1024", 5): "cg169-d1024-262k-x16-254-direct65-inherit-cutperiod5-d646064b",
+    ("d1024", 6): "cg169-d1024-262k-x16-254-direct65-inherit-cutperiod6-d1a4fbe1",
+    ("d1024", 7): "cg169-d1024-262k-x16-254-direct65-inherit-cutperiod7-0b840f96",
+    ("d1024", 8): "cg169-d1024-262k-x16-254-direct65-inherit-cutperiod8-bfd8194e",
+    ("d1024", 9): "cg169-d1024-262k-x16-254-direct65-inherit-cutperiod9-0533588e",
+    ("d1024", 10): "cg169-d1024-262k-x16-254-direct65-inherit-cutperiod10-96377465",
+    ("d1536", 5): "cg169-d1536-262k-x16-754-direct65-inherit-cutperiod5-e9f62d34",
+    ("d1536", 6): "cg169-d1536-262k-x16-754-direct65-inherit-cutperiod6-b6901f9b",
+    ("d1536", 7): "cg169-d1536-262k-x16-754-direct65-inherit-cutperiod7-f2687483",
+    ("d1536", 8): "cg169-d1536-262k-x16-754-direct65-inherit-cutperiod8-8e70f164",
+    ("d1536", 9): "cg169-d1536-262k-x16-754-direct65-inherit-cutperiod9-87dbfee9",
+    ("d1536", 10): "cg169-d1536-262k-x16-754-direct65-inherit-cutperiod10-a7b3a1f7",
+    ("d2048", 5): "cg169-d2048-262k-x16-256-direct65-inherit-cutperiod5-gb200-5176e0e1",
+    ("d2048", 6): "cg169-d2048-262k-x16-256-direct65-inherit-cutperiod6-gb200-8a3f16e9",
+    ("d2048", 7): "cg169-d2048-262k-x16-256-direct65-inherit-cutperiod7-gb200-f2f0577b",
+    ("d2048", 8): "cg169-d2048-262k-x16-256-direct65-inherit-cutperiod8-gb200-768b292d",
+    ("d2048", 9): "cg169-d2048-262k-x16-256-direct65-inherit-cutperiod9-gb200-655932f7",
+    ("d2048", 10): "cg169-d2048-262k-x16-256-direct65-inherit-cutperiod10-gb200-61729f69",
+}
 
 
 def long_cut_saves(size: str) -> tuple[int, ...]:
-    """Return all offsets in the standalone three-in-four run from the direct 65K parent."""
+    """Return all offsets in the standalone periodic-cut run from the direct 65K parent."""
     from .direct_262 import LONG_TARGETS, SAVES  # noqa: PLC0415 - direct_262 imports train and hence this module.
 
     if size not in LONG_CUT_PILOTS:
-        raise ValueError("Expected a registered three-in-four width")
+        raise ValueError("Expected a registered periodic-cut width")
     return (*SAVES[size], LONG_TARGETS[0]) if size == "d2048" else SAVES[size]
 
 

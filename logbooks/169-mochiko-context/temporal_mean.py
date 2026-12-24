@@ -11,7 +11,7 @@ uses existing decaying-rate runs, so it differs from Constant-Last4.
 For --stage ctx262k use --qk 1.48 --log-scale 16384 .2 1 with a registered
 direct65 pilot, the fixed 65K boundary control, the long pool, a tile rotation,
 a delayed switch or the staged d2048 trajectory. The long pool and tile rotations use the direct parent
-plus 8, 16, 32 and 64 updates. The long three-in-four runs use any four
+plus 8, 16, 32 and 64 updates. The long periodic-cut runs use any four
 consecutive saves of the same standalone run, including the 8/16/32/64 window.
 For a delayed switch, supply either the four saves in
 the 262K phase or the three matched 65K saves through the handoff followed
@@ -53,7 +53,14 @@ from experiments.grug.moe_hero_ep.model import GrugModelConfig, Transformer
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
 from experiments.grug.moe_hero_ep.weights import validate_checkpoint_metadata
 
-from .chunk_boundary import CUT_PERIODIC_PILOTS, CUT_PILOTS, LONG_CUT_PILOTS, PERIODIC_PILOTS, long_cut_saves
+from .chunk_boundary import (
+    ADAPTIVE_PILOTS,
+    CUT_PERIODIC_PILOTS,
+    CUT_PILOTS,
+    LONG_CUT_PILOTS,
+    PERIODIC_PILOTS,
+    long_cut_saves,
+)
 from .direct_262 import DIRECT_END, LONG_TARGETS, PILOTS, STAGED_END
 from .direct_262 import SAVES as DIRECT_SAVES
 from .displacement import MOVE_PILOTS
@@ -197,12 +204,12 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
             raise ValueError("Expected permanent saves from the d2048 continuation")
     elif run in (PILOTS.get(pilot[1]), CUT_PILOTS.get(pilot[1])):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
-    elif run == LONG_CUT_PILOTS.get(pilot[1]):
+    elif run == LONG_CUT_PILOTS.get(pilot[1]) or run in ADAPTIVE_PILOTS.values():
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
         saves = long_cut_saves(pilot[1])
         window = tuple(step - origin for step in steps)
         if not any(saves[i : i + SAVES] == window for i in range(len(saves) - SAVES + 1)):
-            raise ValueError("Expected consecutive permanent saves from the standalone three-in-four run")
+            raise ValueError("Expected consecutive permanent saves from the standalone periodic-cut run")
     elif (
         run == POOL_PILOTS.get(pilot[1])
         or run in RATE_PILOTS.values()

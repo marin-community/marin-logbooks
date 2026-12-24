@@ -1929,3 +1929,20 @@ The first update is cut in each arm. Forecast costs and clock savings by the rat
 **How much of the gap reflects different baseline loss?** Use `relative_gain --panel cross --target 512`, also 1,024 and 1,833, with and without project exclusion and then fresh without exclusion. At 64K let S = short loss and R = G64/S. Decompose Qwen's G64 advantage symmetrically as the difference in S times average R, plus difference in R times average S. Apply the identity to each paired draw. This is descriptive and does not change the gain target. Four synthetic tests passed against the joint quality analysis.
 
 **Distraction.** From 512 to 1,024 on 159 the mean gained .000253 G64. True benefit changed −.000043 [−.000356,+.000275] and distraction fell .000296 [.000007,.000569]. Total benefit change from the 65K parent is +.000048 [−.000683,+.000785]. The .023425 benefit and .004587 distractor cost at 1,024 are both below the width forecast. At 1,833 from 1,024 the new forecast is .023623 and .004416. SHA-256 `966038faa7e76579d6c423fd38ec9f25b65e3a45f004b4a06c3dab80f3e65954`.
+
+### 2026-12-24 15:17 UTC - Qwen saves more of its short loss on both panels
+
+At 1,024 updates for the D2048 four-save mean, use the [paired decomposition](https://github.com/marin-community/marin-logbooks/blob/709dd9c9faa8e3fd5a5bd6edcc664b3474e3a4e9/logbooks/169-mochiko-context/notebook.md#2026-12-24-1510-utc---adjust-the-cut-schedule-to-the-measured-loss-budget). On 159, Mochiko has lower full loss by .074279 BPB and lower short loss by .082077. On 192 these advantages are .079108 and .086629. Short here means 64K. Each number weights books and code equally.
+
+| Documents | Parent R | Mean R | Qwen R | Qwen G64 advantage | Short loss term | Fraction term |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 159 | 3.23% | 3.86% | 4.67% | .007798 | .003499 | .004299 [.001598,.007668] |
+| 192 | 2.75% | 3.25% | 4.09% | .007521 | .003176 | .004344 [.002701,.006037] |
+
+The larger baseline loss accounts for 42–45% of the absolute gap. A separate, length-matched swap gives Qwen .006845 [.003573,.010592] and .006092 [.003891,.008410] more benefit from the true prefix. The 6% of bytes that follow a 16-byte cue found exclusively outside 64K account for .002113 and .001416 of those advantages. On 192 from 512 to 1,024 the benefit change was +.000046 [−.000293,+.000396] and distraction fell .000322 [−.000091,+.000718]. From the parent, the changes are −.000630 and .002971. Predict .020263 benefit and .004623 cost at 1,833 from 1,024. The two decompositions address different questions and cannot be added.
+
+**Schedule.** Through 254 at D1024 on 192, three full batches in four give .580496/.016312 vs .580492/.016269 forecast. Cost is .000331 full and .000144 G64. Both sources pass in 61% of draws. D768 and D1024 each pass on one panel only. For the registered next experiment run `risk_interleave --recipient d768 --exclude-overlap --wall FULL THREE --gpu-hours FULL THREE` with the measured clocks and replace the size for each width. For the chosen k use the [longer periodic recipe](https://github.com/marin-community/marin-logbooks/blob/51f7b0512a0eeae755257ecd0a4a81aa281117e2/logbooks/169-mochiko-context/notebook.md#2026-12-24-1357-utc---a-faster-schedule-and-a-remaining-retrieval-gap) with `--cut-history-period k` and the same saves. Verify the prediction on the last four-save mean. Eighty pilot and checkpoint tests, five forecast tests and 24 distinct CPU dry plans pass.
+
+**Weights.** At 512, the 1.5× global change and .75× elsewhere vs the mean costs .000013 full and .000334 G64 on 159. On 192, full improves .000206 and gain increases .000105. The joint limits against both the 65K parent and this same-step mean pass by point estimate on each panel. Only 35.9% and 55.7% of paired draws pass. Check 1,024 and the final endpoint.
+
+**Rounding.** Computed before rounding input levels, the log-vs-hold errors for G64 through 1,024 are .000258 vs .000253 on 159 and .000069 vs .000368 on 192.
