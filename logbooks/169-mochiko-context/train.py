@@ -20,6 +20,9 @@ limits the pilot to the original 1,833 updates of 262K training.
 Alternatively, --phase 262k --from-direct-65k selects a fixed direct 16x growing save
 at d768 update 256, d1024 update 512, d1536 update 1664 or d2048 update 4096.
 Use --attention inherit and --long-weight 16 to retain that recipe across widths.
+On that direct-parent recipe, add --history chunks65k to reset each training row's
+history at inputs 65536, 131072 and 196608 as well as the normal document starts.
+Keep the 262K packing, labels, weights and schedule. Evaluate both arms with full history.
 Repeat --from-direct-65k on continuations. Keep the published 262K budget at each width.
 All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
 To lengthen a pilot, repeat its recipe and all intermediate saves. List each completed endpoint
@@ -138,6 +141,7 @@ from experiments.grug.moe_hero_ep.model import GrugModelConfig, HistoryDirection
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, RouterBiasMode, WatchMode
 
+from .chunk_boundary import with_chunk_boundaries
 from .cooldown import Cooldown
 from .curriculum import SWAP_FRACTION, SWAP_SEED, Curriculum, Order, with_curriculum
 from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_loss
@@ -191,6 +195,7 @@ class Accelerator(StrEnum):
 class History(StrEnum):
     DOCUMENT = "document"
     ROW = "row"
+    CHUNKS_65K = "chunks65k"
 
 
 class GramProduct(StrEnum):
@@ -717,6 +722,28 @@ def pilot(
             raise ValueError("Whole-row history requires regular 65K sampling and loss")
         suffix += "-row"
         variant = (*variant, "history", history)
+    elif history == History.CHUNKS_65K:
+        if (
+            not from_direct_65k
+            or attention != Attention.INHERIT
+            or mix != LongMix(16.0)
+            or data_seed != LCE_262K.seq_len
+            or mesh is not None
+            or replay_fraction
+            or distant_factor != 1
+            or any(multiplier != 1 for _, multiplier in rates)
+            or router_bias != RouterBiasMode.UPDATE
+            or expand_global_kv
+            or expert_capacity is not None
+            or gram_product != GramProduct.SYRK
+            or step_diagnostic
+        ):
+            raise ValueError(
+                "--history chunks65k requires the unmodified --phase 262k --from-direct-65k "
+                "--attention inherit --long-weight 16 recipe"
+            )
+        suffix += f"-{history}"
+        variant = (*variant, "history", history, LCE_65K.seq_len)
     if intact is not None:
         if phase != "65k" or long_pool_min is not None or replay_fraction or distant_factor != 1 or tail_factor != 1:
             raise ValueError("Intact windows require the regular 65K sampling pool and loss")
@@ -844,6 +871,10 @@ def pilot(
             data = with_curriculum(data, curriculum)
         elif history == History.ROW:
             data = dataclasses.replace(data, block_cross_document_attention=False)
+        elif history == History.CHUNKS_65K:
+            if execution.balance_attention_rows:
+                raise ValueError("Attention-based row balancing would change the order of masked rows")
+            data = with_chunk_boundaries(data, width=LCE_65K.seq_len)
         elif intact is not None:
             data = with_intact_rows(data, intact)
         elif long_pool_min is not None:
