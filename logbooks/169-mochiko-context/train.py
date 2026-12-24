@@ -30,6 +30,11 @@ This restores the same direct 65K save selected above without resetting its data
 optimizer. Supply three or four --at-update saves and a final --updates, all measured from
 that save. Use --mesh 4 4 for d1536 and --accelerator GB200 for d2048. The artifact name
 records cumulative 65K progress so temporal means can check the full trajectory.
+For a delayed handoff use --phase 262k --from-matched-65k 32 --attention inherit
+--long-weight 16 --updates 32 --at-update 4 --at-update 8 --at-update 16.
+The first 32 units of 262K work were spent at 65K, rounded to the nearest whole
+update by analytic FLOPs. Count all 262K saves from this later restore and start
+the same 262K shuffle there. The optimizer keeps its actual update count.
 To lengthen a pilot, repeat its recipe and all intermediate saves. List each completed endpoint
 in order, e.g. --continue-after 128 --continue-after 384. Give --updates and all --at-update
 positions relative to the handoff. Segment endpoints already have final saves.
@@ -155,6 +160,7 @@ from .distill import Distill, DistillObjective
 from .intact import Archive, IntactRows, with_intact_rows
 from .kv_expansion import GlobalKVExpansion
 from .long_pool import LongPoolDataConfig, long_pool_report, with_long_pool
+from .matched_continuation import D2048_65K_VERSION, DIRECT_65K, MATCHED_PILOTS, handoff_step
 from .relabel import RECIPE as RELABEL_RECIPE
 from .relabel import Relabel, audit_relabel_mixture, with_relabel
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
@@ -180,16 +186,7 @@ GROWING_ALPHA = 0.20
 HANDOFF_DATA_SEED = 65_536
 # This staged run and the direct 4K → 65K control have the same final step.
 D2048_65K_NAME = "grug/cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148"
-D2048_65K_VERSION = "2026.12.23"
 D2048_65K_STEP = 224_884
-# Direct 16x growing parents from the same archive version. Each absolute step
-# names a permanent save in the specified artifact, including interior saves.
-DIRECT_65K = {
-    "d768": ("grug/cg169-d768-65k-x16-768-direct4k-growing-f72c2318", 11_676),
-    "d1024": ("grug/cg169-d1024-65k-x16-768-direct4k-growing-c986e1cf", 31_064),
-    "d1536": ("grug/cg169-d1536-65k-x16-2560-direct4k-growing-n4cp4-from768-28e69004", 92_431),
-    "d2048": ("grug/cg169-d2048-65k-x16-4096-direct4k-growing-gb200-from2048-8d8ebbf4", 224_884),
-}
 
 
 class Accelerator(StrEnum):
@@ -455,6 +452,7 @@ def pilot(
     from_16k: Handoff16K | None = None,
     from_65k_16g: bool = False,
     from_direct_65k: bool = False,
+    from_matched_65k: int | None = None,
     direct_from_4k: bool = False,
     resume_control: bool = False,
     data_seed: int | None = None,
@@ -544,11 +542,21 @@ def pilot(
         raise ValueError("--from-65k-16g requires --size d2048 --phase 262k and excludes --from-16k")
     if from_direct_65k and (size not in DIRECT_65K or target_phase != LCE_262K or from_16k is not None or from_65k_16g):
         raise ValueError("--from-direct-65k requires d768 through d2048, --phase 262k and no other parent")
-    pilot_65k = from_65k_16g or from_direct_65k
+    if from_matched_65k is not None and (
+        target_phase != LCE_262K
+        or from_16k is not None
+        or from_65k_16g
+        or from_direct_65k
+        or history != History.DOCUMENT
+    ):
+        raise ValueError("--from-matched-65k requires --phase 262k with document history and no other parent")
+    pilot_65k = from_65k_16g or from_direct_65k or from_matched_65k is not None
     if size == "d2048" and target_phase == LCE_262K and not pilot_65k:
-        raise ValueError("d2048 has no published 65K parent. Select --from-65k-16g or --from-direct-65k")
+        raise ValueError(
+            "d2048 has no published 65K parent. Select --from-65k-16g, --from-direct-65k or --from-matched-65k"
+        )
     if attention == Attention.INHERIT and not pilot_65k:
-        raise ValueError("--attention inherit requires --from-65k-16g or --from-direct-65k")
+        raise ValueError("--attention inherit requires --from-65k-16g, --from-direct-65k or --from-matched-65k")
     if attention == Attention.ANCHORED and not direct_from_4k:
         raise ValueError("--attention anchored requires --direct-from-4k")
     layout = _extension_layout(size, target_phase, mesh)
@@ -560,7 +568,11 @@ def pilot(
     suffix = ""
     variant: tuple[object, ...] = ()
     if pilot_65k or resume_control:
-        source_name, restore_step = (D2048_65K_NAME, D2048_65K_STEP) if from_65k_16g else DIRECT_65K[size]
+        if from_matched_65k is not None:
+            restore_step = handoff_step(size, from_matched_65k)
+            source_name = f"grug/{MATCHED_PILOTS[size]}"
+        else:
+            source_name, restore_step = (D2048_65K_NAME, D2048_65K_STEP) if from_65k_16g else DIRECT_65K[size]
         source = ArtifactStep.adopt(
             source_name,
             D2048_65K_VERSION,
@@ -574,7 +586,10 @@ def pilot(
             suffix = "-direct4k"
         else:
             start = restore_step
-            suffix = "-direct65" if from_direct_65k else f"-s{start}"
+            if from_matched_65k is not None:
+                suffix = f"-matched65u{from_matched_65k}"
+            else:
+                suffix = "-direct65" if from_direct_65k else f"-s{start}"
     elif from_16k is not None:
         if target_phase != LCE_65K:
             raise ValueError("--from-16k selects the 16K pilot for a 65K run")
@@ -617,6 +632,8 @@ def pilot(
         if data_seed is None:
             data_seed = LCE_262K.seq_len if pilot_65k else HANDOFF_DATA_SEED
         variant = (source.name, source.version, start)
+        if from_matched_65k is not None:
+            variant = (*variant, "from_matched_65k", from_matched_65k)
         click.echo(f"{phase.upper()} data seed {data_seed}, mixture starts at step {start}")
     # Keep the selected parent's optimizer count. Skipped 16K and 65K updates
     # do not become additional 262K budget.
@@ -755,9 +772,9 @@ def pilot(
             raise ValueError("Whole-row history requires regular 65K sampling and loss")
         suffix += "-row"
         variant = (*variant, "history", history)
-    elif history == History.CHUNKS_65K:
+    elif history == History.CHUNKS_65K or from_matched_65k is not None:
         if (
-            not from_direct_65k
+            (not from_direct_65k and from_matched_65k is None)
             or attention != Attention.INHERIT
             or mix != LongMix(16.0)
             or data_seed != LCE_262K.seq_len
@@ -772,11 +789,12 @@ def pilot(
             or step_diagnostic
         ):
             raise ValueError(
-                "--history chunks65k requires the unmodified --phase 262k --from-direct-65k "
+                "--history chunks65k on --from-direct-65k and --from-matched-65k require the unmodified --phase 262k "
                 "--attention inherit --long-weight 16 recipe"
             )
-        suffix += f"-{history}"
-        variant = (*variant, "history", history, LCE_65K.seq_len)
+        if history == History.CHUNKS_65K:
+            suffix += f"-{history}"
+            variant = (*variant, "history", history, LCE_65K.seq_len)
     if intact is not None:
         if phase != "65k" or long_pool_min is not None or replay_fraction or distant_factor != 1 or tail_factor != 1:
             raise ValueError("Intact windows require the regular 65K sampling pool and loss")
@@ -1089,6 +1107,12 @@ def pilot(
     help="Start 262K from the selected direct 16x growing checkpoint for d768 through d2048.",
 )
 @click.option(
+    "--from-matched-65k",
+    type=int,
+    metavar="N",
+    help="Start 262K after 8, 16, 32 or 64 equivalent updates of 65K training, rounded by analytic FLOPs.",
+)
+@click.option(
     "--from-16k",
     type=(click.FloatRange(min=0, min_open=True), click.IntRange(min=1)),
     metavar="LONG_WEIGHT UPDATES",
@@ -1200,6 +1224,7 @@ def main(
     resume_control: bool,
     from_65k_16g: bool,
     from_direct_65k: bool,
+    from_matched_65k: int | None,
     from_16k: tuple[float, int] | None,
     from_16k_restore_update: int | None,
     from_16k_at_update: tuple[int, ...],
@@ -1270,6 +1295,7 @@ def main(
         resume_control=resume_control,
         from_65k_16g=from_65k_16g,
         from_direct_65k=from_direct_65k,
+        from_matched_65k=from_matched_65k,
         from_16k=handoff,
         mix=LongMix(long_weight, code_weight, agent_weight),
         at_update=at_update,

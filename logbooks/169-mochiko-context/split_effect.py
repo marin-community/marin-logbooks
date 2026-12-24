@@ -1,0 +1,213 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+r"""Predict a delayed switch to 262K from the two single-length controls.
+
+    uv run python -m logbooks.169-mochiko-context.split_effect \
+        --panel cross --recipient d768 --target 64 --mean
+
+Only --verify reads split scores. --mean adds a separate comparison of
+four-save means. The split mean uses only saves in the second phase. At
+target 64 its donors fall near cumulative budgets 36/40/48/64, compared
+with 8/16/32/64 for both controls. The mean comparison therefore includes
+the change in averaging window.
+
+Forecasts and errors use the matched 65K arm as the reference. The midpoint
+predicts half the difference between full 262K and matched 65K at each cap.
+Errors subtract the observed split change. The maximum spans all reported
+caps, G4 and G64 within each draw. Negative maximum-error gaps favor midpoint.
+
+Intervals resample documents jointly within each source. book_code weights
+sources equally. A joint pass requires lower full BPB, higher G64 and at most
+.0005 higher BPB at 4K, 64K and, where measured, 16K. Analytic FLOPs cover
+additional training after the shared 65K parent.
+"""
+
+import argparse
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import numpy as np
+
+from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LCE_65K, LCE_262K
+
+from .analysis import Estimate, _estimate
+from .budget_decision import TOLERANCE
+from .contrast_effect import Joint
+from .direct_transfer import Panel
+from .long_books import DEFAULT_CAPS, HISTORY_GRID
+from .matched_continuation import DIRECT_65K, MATCHED_PILOTS, handoff_step, offsets
+from .mean_262 import WINDOWS
+from .opportunity_262 import _flops_per_update
+from .paired_control import _read
+from .repeat_262 import GROUPS, PANELS, _checkpoint
+from .split_plan import SPLIT_PILOTS
+
+type Metrics = dict[str, Estimate]
+
+
+@dataclass(frozen=True)
+class Comparison:
+    levels: dict[str, Metrics]
+    forecast: dict[str, Metrics]
+    split_minus_matched: Metrics | None
+    split_minus_full: Metrics | None
+    error: dict[str, Metrics]
+    max_absolute_error: dict[str, Estimate]
+    midpoint_minus_hold_max_error: dict[str, Estimate]
+    joint: dict[str, Joint]
+
+
+@dataclass(frozen=True)
+class Result:
+    recipient: str
+    target: int
+    matched_updates: int
+    split_65k_updates: int
+    split_262k_updates: int
+    full_flops: int
+    matched_flops: int
+    split_flops: int
+    split_over_full_flops: float
+    split_over_matched_flops: float
+    mean_window: tuple[int, ...]
+    matched_mean_window: tuple[int, ...]
+    split_mean_window: tuple[int, ...]
+    handoff_checkpoint: str
+    checkpoints: dict[str, str]
+    panels: dict[str, str]
+    documents: dict[str, int]
+    by_source: dict[str, dict[str, Comparison]]
+
+
+def _comparison(metrics: tuple[str, ...], full: np.ndarray, matched: np.ndarray, split: np.ndarray | None) -> Comparison:
+    def summarize(values: np.ndarray) -> Metrics:
+        return {name: _estimate(x) for name, x in zip(metrics, values.T, strict=True)}
+
+    def joint(values: np.ndarray) -> Joint:
+        delta = dict(zip(metrics, values.T, strict=True))
+        passed = (delta["full"] < 0) & (delta["G64"] > 0)
+        for cap in ("4k", "16k", "64k"):
+            if cap in delta:
+                passed &= delta[cap] <= TOLERANCE
+        return Joint(bool(passed[0]), float(passed[1:].mean()))
+
+    levels = {"full": summarize(full), "matched": summarize(matched)}
+    change = full - matched
+    midpoint = change / 2
+    predictions = {"midpoint": midpoint, "hold_matched": np.zeros_like(change), "hold_full": change}
+    passes = {"forecast_minus_matched": joint(midpoint), "forecast_minus_full": joint(-midpoint)}
+    errors = {}
+    actual = versus_full = None
+    if split is not None:
+        levels["split"] = summarize(split)
+        actual, versus_full = split - matched, split - full
+        passes["split_minus_matched"] = joint(actual)
+        passes["split_minus_full"] = joint(versus_full)
+        errors = {name: y - actual for name, y in predictions.items()}
+    worst = {name: abs(x).max(axis=1) for name, x in errors.items()}
+    return Comparison(
+        levels,
+        {name: summarize(x) for name, x in predictions.items()},
+        summarize(actual) if actual is not None else None,
+        summarize(versus_full) if versus_full is not None else None,
+        {name: summarize(x) for name, x in errors.items()},
+        {name: _estimate(x) for name, x in worst.items()},
+        {name: _estimate(worst["midpoint"] - x) for name, x in worst.items() if name != "midpoint"},
+        passes,
+    )
+
+
+def compare(
+    root: Path, panels: dict[str, Panel], recipient: str, target: int, *, mean: bool = False, verify: bool = False
+) -> Result:
+    """Forecast the mixed-duration run and optionally score it on the identical paired documents."""
+    trial = recipient, target
+    if trial not in SPLIT_PILOTS or target not in (64, 128):
+        raise ValueError("Select a registered split at 64 or 128 updates")
+    if not any(panels.keys() == set(group) for group in GROUPS.values()):
+        raise ValueError("Select one complete panel")
+    full = WINDOWS[trial]
+    matched = offsets(recipient)[:4] if target == 64 else offsets(recipient)[1:]
+    start = handoff_step(recipient, target // 2)
+    switch = start - DIRECT_65K[recipient][1]
+    short, long = (_flops_per_update(recipient, phase) for phase in (LCE_65K, LCE_262K))
+    for t, u in zip(full, matched, strict=True):
+        if 2 * abs(u * short - t * long) > short:
+            raise ValueError(f"65K update {u} is not the nearest FLOP match for 262K update {t}")
+    if switch != matched[-2]:
+        raise ValueError("Split must switch at the nearest half-budget 65K save")
+    split_flops = switch * short + target // 2 * long
+    if not mean:
+        full, matched = full[-1:], matched[-1:]
+    split = tuple(t // 2 for t in full)
+    # Split steps share the absolute optimizer counter with the matched 65K prefix.
+    additional = ()
+    if verify:
+        additional = (("split", "262x16split", SPLIT_PILOTS[trial], tuple(switch + t for t in split)),)
+
+    checkpoints, documents, draws = {}, {}, {}
+    for tag, panel in panels.items():
+        source = PANELS[tag][0]
+        identity, documents[source], draws[source] = _read(
+            root, tag, panel, recipient, full, matched, include_parent=False, additional=additional
+        )
+        if checkpoints and checkpoints != identity:
+            raise ValueError("Different checkpoints or mean metadata across sources")
+        checkpoints = identity
+    if "code" in draws:
+        draws["book_code"] = {k: (v + draws["code"][k]) / 2 for k, v in draws["book"].items()}
+    caps = DEFAULT_CAPS if "b262" in panels else HISTORY_GRID
+    metrics = (*caps, "G4", "G64")
+    by_source = {
+        source: {
+            method: _comparison(metrics, arms[f"{method}_full"], arms[f"{method}_matched"], arms.get(f"{method}_split"))
+            for method in (("raw", "mean") if mean else ("raw",))
+        }
+        for source, arms in draws.items()
+    }
+    return Result(
+        recipient,
+        target,
+        matched[-1],
+        switch,
+        target // 2,
+        target * long,
+        matched[-1] * short,
+        split_flops,
+        split_flops / (target * long),
+        split_flops / (matched[-1] * short),
+        full if mean else (),
+        matched if mean else (),
+        split if mean else (),
+        _checkpoint(f"grug/{MATCHED_PILOTS[recipient]}", start),
+        checkpoints,
+        {tag: panel.sha256 for tag, panel in panels.items()},
+        documents,
+        by_source,
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False
+    )
+    parser.add_argument("--root", type=Path, default=Path("scratch/scores"))
+    parser.add_argument("--corpus-dir", type=Path, default=Path("/tmp"))
+    parser.add_argument("--panel", choices=GROUPS, required=True)
+    parser.add_argument("--recipient", choices=MATCHED_PILOTS, required=True)
+    parser.add_argument("--target", type=int, choices=(64, 128), required=True)
+    parser.add_argument("--mean", action="store_true")
+    parser.add_argument("--verify", action="store_true")
+    args = parser.parse_args()
+    panels = {}
+    for tag in GROUPS[args.panel]:
+        name = "longbooks262" if tag == "b262" else tag
+        panels[tag] = Panel(args.corpus_dir / f"m169-{name}-v1.jsonl.gz", PANELS[tag][1])
+    result = compare(args.root, panels, args.recipient, args.target, mean=args.mean, verify=args.verify)
+    print(json.dumps(asdict(result), allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

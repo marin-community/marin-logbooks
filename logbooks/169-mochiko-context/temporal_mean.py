@@ -9,7 +9,9 @@ same --qk and --log-scale as the single-checkpoint evaluation. This probe
 uses existing decaying-rate runs, so it differs from Constant-Last4.
 
 For --stage ctx262k use --qk 1.48 --log-scale 16384 .2 1 with a registered
-direct65 pilot, its fixed 65K boundary control or the staged d2048 trajectory.
+direct65 pilot, the fixed 65K boundary control, a delayed switch or the staged
+d2048 trajectory. For a delayed switch, supply the four saves within the
+262K portion, counted from the 65K handoff at half the training FLOPs.
 For matched 65K continuations scored at 262K, use one of the exact four-save
 windows printed by matched_continuation. The staged
 --steps 224900 224916 224948 225012 resolves the first two saves in the
@@ -41,9 +43,10 @@ from .chunk_boundary import CUT_PILOTS
 from .direct_262 import PILOTS, STAGED_END
 from .horizon import PILOT, _handoff
 from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
-from .matched_continuation import MATCHED_PILOTS, offsets
+from .matched_continuation import MATCHED_PILOTS, handoff_step, offsets
 from .matched_exposure import CONTINUATION, DEFAULT
 from .native import COMPUTE_POLICY
+from .split_plan import SPLIT_PILOTS
 from .train import D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K
 
 SAVES = 4
@@ -73,6 +76,11 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         origin, segments = D2048_65K_STEP, STAGED
     elif run in (PILOTS.get(pilot[1]), CUT_PILOTS.get(pilot[1])):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
+    elif run == SPLIT_PILOTS.get((pilot[1], int(pilot[4]) * 2)):
+        duration = int(pilot[4])
+        origin, segments = handoff_step(pilot[1], duration), (run,)
+        if steps != [origin + duration // divisor for divisor in (8, 4, 2, 1)]:
+            raise ValueError("Expected the four registered saves after the delayed switch")
     else:
         raise ValueError("Expected a registered 16x inherited 262K pilot")
     paths = []

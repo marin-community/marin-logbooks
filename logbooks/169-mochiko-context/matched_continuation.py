@@ -13,10 +13,15 @@ and attention work on packed documents may differ.
 
 import argparse
 
-from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LCE_65K, LCE_262K
-
-from .opportunity_262 import _flops_per_update
-from .train import D2048_65K_VERSION, DIRECT_65K
+D2048_65K_VERSION = "2026.12.23"
+# All direct 16x growing parents use the same archive version. Each absolute step
+# names a permanent save in the specified artifact, including interior saves.
+DIRECT_65K = {
+    "d768": ("grug/cg169-d768-65k-x16-768-direct4k-growing-f72c2318", 11_676),
+    "d1024": ("grug/cg169-d1024-65k-x16-768-direct4k-growing-c986e1cf", 31_064),
+    "d1536": ("grug/cg169-d1536-65k-x16-2560-direct4k-growing-n4cp4-from768-28e69004", 92_431),
+    "d2048": ("grug/cg169-d2048-65k-x16-4096-direct4k-growing-gb200-from2048-8d8ebbf4", 224_884),
+}
 
 MATCHED_PILOTS = {
     "d768": "cg169-d768-65k-x16-422-direct4k-growing-matched-from256-4b70e260",
@@ -25,13 +30,28 @@ MATCHED_PILOTS = {
     "d2048": "cg169-d2048-65k-x16-4401-direct4k-growing-gb200-matched-from4096-bc9ae541",
 }
 
+# Pin the permanent saves. Each offset is the nearest whole 65K update
+# for the corresponding 262K budget, checked against Grug's FLOP model.
+# The optional fifth save is the 128-update comparison endpoint.
+HANDOFF_UPDATES = (8, 16, 32, 64)
+_OFFSETS = {
+    "d768": (21, 42, 83, 166),
+    "d1024": (21, 42, 85, 170),
+    "d1536": (20, 41, 82, 164, 327),
+    "d2048": (19, 38, 76, 153, 305),
+}
+
 
 def offsets(size: str) -> tuple[int, ...]:
     """Return the 65K save offsets from the registered direct checkpoint."""
-    targets = (8, 16, 32, 64, 128) if size in ("d1536", "d2048") else (8, 16, 32, 64)
-    short = _flops_per_update(size, LCE_65K)
-    long = _flops_per_update(size, LCE_262K)
-    return tuple(round(t * long / short) for t in targets)
+    return _OFFSETS[size]
+
+
+def handoff_step(size: str, equivalent_updates: int) -> int:
+    """Resolve the absolute 65K restore step for a delayed transition to 262K."""
+    if size not in MATCHED_PILOTS or equivalent_updates not in HANDOFF_UPDATES:
+        raise ValueError("--from-matched-65k requires a registered 8/16/32/64 save at d768 through d2048")
+    return DIRECT_65K[size][1] + offsets(size)[HANDOFF_UPDATES.index(equivalent_updates)]
 
 
 def main():

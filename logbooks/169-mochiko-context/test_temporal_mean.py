@@ -22,6 +22,7 @@ from .matched_continuation import MATCHED_PILOTS
 from .matched_exposure import CONTINUATION, DEFAULT, QUARTER
 from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
+from .split_plan import SPLIT_PILOTS
 from .temporal_mean import TemporalMean, parse_args
 from .testing_native import small_model
 from .testing_policy import conditional_panel
@@ -115,6 +116,27 @@ def test_matched_65k_windows_use_only_their_own_four_saves_at_262k():
     ):
         with pytest.raises(SystemExit):
             parse_args(invalid)
+
+
+@pytest.mark.parametrize(
+    "size,budget,handoff",
+    [
+        ("d768", 64, 11759),
+        ("d1024", 64, 31149),
+        ("d1536", 64, 92513),
+        ("d1536", 128, 92595),
+        ("d2048", 64, 224960),
+        ("d2048", 128, 225037),
+    ],
+)
+def test_delayed_switch_uses_only_saves_after_the_budget_matched_handoff(size, budget, handoff):
+    pilot = SPLIT_PILOTS[size, budget]
+    steps = [handoff + i * (budget // 16) for i in (1, 2, 4, 8)]
+    paths = parse_args(_long_args(size, pilot, steps)).source_paths
+    assert paths == tuple(f"root/grug/{pilot}/2026.12.23/checkpoints/step-{s}" for s in steps)
+    for invalid in ([handoff, *steps[1:]], [steps[0] + 1, *steps[1:]], [s - 1 for s in steps]):
+        with pytest.raises(SystemExit):
+            parse_args(_long_args(size, pilot, invalid))
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])

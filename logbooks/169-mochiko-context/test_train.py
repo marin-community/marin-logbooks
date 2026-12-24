@@ -37,8 +37,10 @@ from .analysis import attention_settings
 from .cooldown import Cooldown
 from .distant import audit_prefix_mixture
 from .long_pool import LongPoolDataConfig
+from .matched_continuation import MATCHED_PILOTS, offsets
 from .measure import parse_measure_args
 from .native import inference_attention, query_gate_metadata, stage_model_and_checkpoint
+from .opportunity_262 import _flops_per_update
 from .tail import LossMass, audit_mixture, mixture_rows
 from .testing_native import small_model
 
@@ -96,6 +98,13 @@ def _sample_tokens(config, tokenizer, step, key):
     offset = schedule.global_data_offset_by_step(step)
     examples = mixture.as_sync_dataset().get_batch(list(range(offset, offset + 20)))
     return [int(ex.tokens[0]) for ex in examples]
+
+
+def _initial_rows(config, tokenizer):
+    # The tiny local cells have fewer rows than the production simulated-epoch divisor.
+    data = dataclasses.replace(config.data, target_budget=None, experiment_budget=None)
+    key = jax.random.PRNGKey(config.trainer.data_seed)
+    return _sample_tokens(dataclasses.replace(config, data=data), tokenizer, data.mixture_start_step, key)
 
 
 @pytest.mark.parametrize(("size", "phase"), [("d512", "16k"), ("d1536", "262k")])
@@ -609,6 +618,88 @@ def test_direct_65k_parent_continues_at_its_actual_clock_with_only_the_262k_budg
         )
     with pytest.raises(ValueError, match=f"1 to {cap} updates"):
         build(cap + 1)
+
+
+@pytest.mark.parametrize("size", MATCHED_PILOTS)
+def test_delayed_handoff_uses_nearest_registered_flop_save_and_the_direct_262k_schedule(size):
+    work65 = _flops_per_update(size, train.LCE_65K)
+    work262 = _flops_per_update(size, train.LCE_262K)
+    targets = (8, 16, 32, 64, 128) if size in ("d1536", "d2048") else (8, 16, 32, 64)
+    assert offsets(size) == tuple(round(t * work262 / work65) for t in targets)
+    recipe = dict(
+        phase="262k",
+        attention=train.Attention.INHERIT,
+        mix=train.LongMix(16.0),
+        accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
+        version="2026.12.23",
+        wandb_mode="offline",
+        updates=32,
+        at_update=(4, 8, 16),
+    )
+
+    def build(**parent):
+        step = train.pilot(size, **recipe, **parent)
+        assert step.deps[0].read_only
+        return step.build_config(StepContext.for_fingerprint(step.runtime_args.keys(), step.deps))
+
+    direct = build(from_direct_65k=True)
+    ids = {direct.trainer.trainer.id}
+    for equivalent in (8, 16, 32, 64):
+        config = build(from_matched_65k=equivalent)
+        start = direct.data.mixture_start_step + round(equivalent * work262 / work65)
+        trainer = config.trainer.trainer
+        assert trainer.load_checkpoint_path[-1] == f"grug/{MATCHED_PILOTS[size]}@2026.12.23/checkpoints/step-{start}"
+        assert trainer.id not in ids
+        ids.add(trainer.id)
+        assert config.data == dataclasses.replace(direct.data, mixture_start_step=start)
+        assert config.trainer.data_seed == direct.trainer.data_seed == 262_144
+        assert config.model == direct.model and config.optimizer == direct.optimizer
+        assert trainer.num_train_steps == direct.trainer.trainer.num_train_steps
+        assert trainer.checkpointer.keep == [{"every": start + n, "until": start + n} for n in (4, 8, 16)]
+        assert config.stop_step == start + 32
+
+
+def test_delayed_handoff_restores_optimizer_and_restarts_only_the_262k_stream(tmp_path, sample, monkeypatch):
+    monkeypatch.setattr(train, "PUBLISHED_PREFIX", str(tmp_path))
+    monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
+    recipe = dict(
+        phase="262k",
+        attention=train.Attention.INHERIT,
+        mix=train.LongMix(16.0),
+        version="2026.12.23",
+        wandb_mode="offline",
+        at_update=(4, 8, 16),
+    )
+
+    def build(**options):
+        return materialized_config(train.pilot("d768", **recipe, **options), str(tmp_path))
+
+    direct = build(updates=32, from_direct_65k=True)
+    split = build(updates=32, from_matched_65k=32)
+    longer = build(updates=64, from_matched_65k=32, continue_after=(32,))
+    trainer = split.trainer.trainer
+    start = 11_759
+    source = f"{tmp_path}/grug/{MATCHED_PILOTS['d768']}/2026.12.23/checkpoints/step-{start}"
+    assert trainer.load_checkpoint_path[-1] == source
+    save_checkpoint(_checkpoint_state(start), start, source)
+    assert int(_restore_state(trainer)["opt_state"]["moment"]) == start * 2
+    end = f"{trainer.checkpointer.base_path}/step-{start + 32}"
+    save_checkpoint(_checkpoint_state(start + 32), start + 32, end)
+    assert int(_restore_state(trainer)["step"]) == start + 32
+    assert longer.trainer.trainer.load_checkpoint_path[-1] == end
+    assert int(_restore_state(longer.trainer.trainer)["step"]) == start + 32
+    assert longer.data == split.data and longer.optimizer == split.optimizer
+    assert _initial_rows(split, sample) == _initial_rows(direct, sample)
+
+    flags = (
+        "--size d768 --version 2026.12.23 --wandb-mode offline --phase 262k --from-matched-65k 32 "
+        "--long-weight 16 --attention inherit --updates 32 --at-update 4 --at-update 8 --at-update 16"
+    ).split()
+    plan = CliRunner().invoke(train.main, flags, catch_exceptions=False)
+    assert plan.exit_code == 0 and f"{trainer.id}@2026.12.23" in plan.output
+    for other in (["--from-direct-65k"], ["--history", "chunks65k"], ["--data-seed", "65536"]):
+        with pytest.raises(ValueError, match="--from-matched-65k"):
+            CliRunner().invoke(train.main, flags + other, catch_exceptions=False)
 
 
 @pytest.fixture
@@ -1556,12 +1647,7 @@ def test_direct_65k_matches_staged_token_budget_decay_and_initial_shuffle(size, 
     assert direct.trainer.data_seed == staged.trainer.data_seed == train.HANDOFF_DATA_SEED
     assert direct.data == dataclasses.replace(staged.data, mixture_start_step=start)
 
-    def initial_rows(config):
-        data = dataclasses.replace(config.data, target_budget=None, experiment_budget=None)
-        key = jax.random.PRNGKey(config.trainer.data_seed)
-        return _sample_tokens(dataclasses.replace(config, data=data), sample, data.mixture_start_step, key)
-
-    assert initial_rows(direct) == initial_rows(staged)
+    assert _initial_rows(direct, sample) == _initial_rows(staged, sample)
     with pytest.raises(ValueError, match="--direct-from-4k"):
         build("65k", 128, direct=True, handoff=source)
     with pytest.raises(ValueError, match="--direct-from-4k"):

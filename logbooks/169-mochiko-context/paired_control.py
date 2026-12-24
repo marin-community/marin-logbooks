@@ -58,16 +58,28 @@ class Result:
 
 
 def _read(
-    root: Path, tag: str, panel: Panel, size: str, full: tuple[int, ...], matched: tuple[int, ...]
+    root: Path,
+    tag: str,
+    panel: Panel,
+    size: str,
+    full: tuple[int, ...],
+    matched: tuple[int, ...],
+    *,
+    include_parent: bool = True,
+    additional: tuple[tuple[str, str, str, tuple[int, ...]], ...] = (),
 ) -> tuple[dict[str, str], int, dict[str, np.ndarray]]:
+    """Pair endpoint scores and optional four-save means at offsets from the shared parent."""
     source = PANELS[tag][0]
     caps = DEFAULT_CAPS if tag == "b262" else HISTORY_GRID
     parent, start = DIRECT_65K[size]
     prefix = f"cg169-{tag}-{size}-"
-    files = {"parent": (root / f"{prefix}65dir-a.jsonl", _checkpoint(parent, start))}
+    files = {}
+    if include_parent:
+        files["parent"] = (root / f"{prefix}65dir-a.jsonl", _checkpoint(parent, start))
     for arm, stem, pilot, steps in (
         ("full", "262x16dir", PILOTS[size], full),
         ("matched", "65matched", MATCHED_PILOTS[size], matched),
+        *additional,
     ):
         paths = [_checkpoint(f"grug/{pilot}", start + t) for t in steps]
         suffix = f"-u{full[-1]}-a.jsonl"
