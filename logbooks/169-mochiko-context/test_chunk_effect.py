@@ -71,6 +71,7 @@ def _panel(root, tag, size, target, *, window=(), cut_digest="chunk"):
     [
         ("d1024", 64, (8, 16, 32, 64), ("crossbooks262", "project262")),
         ("d1536", 128, (16, 32, 64, 128), ("newbooks262", "fresh262")),
+        ("d2048", 128, (16, 32, 64, 128), ("crossbooks262", "project262")),
     ],
 )
 def test_paired_changes_pool_target_bytes_and_draw_sources_independently(tmp_path, size, target, window, tags):

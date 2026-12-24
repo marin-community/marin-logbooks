@@ -11,6 +11,7 @@ from .contrast_effect import compare
 from .direct_262 import PILOTS
 from .direct_transfer import Panel
 from .history_contrast import HistoryContrast
+from .history_transfer import HistoryTransfer
 from .interpolate import Endpoint
 from .long_books import DEFAULT_CAPS, HISTORY_GRID
 from .matched_continuation import MATCHED_PILOTS
@@ -20,7 +21,7 @@ from .testing_policy import ordinary_panel
 from .train import DIRECT_65K
 
 
-def _panel(root, tag, size, target, strength, *, mismatch=None, matched=(), digest="v1"):
+def _panel(root, tag, size, target, strength, *, mismatch=None, matched=(), digest="v1", anchor=None):
     directory = root / tag
     directory.mkdir()
     source = "code" if tag in ("project262", "fresh262") else "book"
@@ -67,15 +68,23 @@ def _panel(root, tag, size, target, strength, *, mismatch=None, matched=(), dige
     write("65dir", {"checkpoint": _checkpoint(parent, start)}, 0.0002)
     full, cut = mean(PILOTS[size], window), mean(CUT_PILOTS[size], window)
     write(f"262x16dirmean-u{target}", full.metadata())
-    write(f"262x16chunkmean-u{target}", cut.metadata(), 0.0004)
-    if matched:
-        write(f"65matchedmean-u{target}", mean(MATCHED_PILOTS[size], matched).metadata(), -0.0003)
-    variant = HistoryContrast(full, cut, strength)
+    if anchor != "matched":
+        write(f"262x16chunkmean-u{target}", cut.metadata(), 0.0004)
+    control = mean(MATCHED_PILOTS[size], matched) if matched else None
+    if control is not None:
+        write(f"65matchedmean-u{target}", control.metadata(), -0.0003)
+    if anchor is None:
+        variant = HistoryContrast(full, cut, strength)
+        name = f"contrast-u{target}"
+    else:
+        assert control is not None
+        variant = HistoryTransfer(full, control, cut if anchor == "cut" else None, strength)
+        name = f"transfer-u{target}-{anchor}"
     if mismatch:
         sources = getattr(variant, mismatch).sources
         changed = TemporalMean((*sources[:-1], replace(sources[-1], metadata_digest="other")))
         variant = replace(variant, **{mismatch: changed})
-    write(f"262x16contrast-u{target}-g{round(100 * strength)}", variant.metadata(), contrast=True)
+    write(f"262x16{name}-g{round(100 * strength)}", variant.metadata(), contrast=True)
     return Panel(corpus, rows[0]["dataset_hash"])
 
 
@@ -101,6 +110,7 @@ def test_books_use_only_three_caps_and_validate_every_signed_weight(tmp_path):
     [
         (("crossbooks262", "project262"), "d1024", 64, (21, 42, 85, 170), 1.25),
         (("newbooks262", "fresh262"), "d1536", 128, (41, 82, 164, 327), 2.0),
+        (("crossbooks262", "project262"), "d2048", 128, (38, 76, 153, 305), 1.5),
     ],
 )
 def test_joint_pass_uses_paired_draws_and_16k_guard_at_equal_source_weight(
@@ -154,3 +164,42 @@ def test_larger_gain_from_worse_64k_alone_fails_and_inputs_must_match(tmp_path):
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
     with pytest.raises(ValueError, match="Different evaluation inputs"):
         compare(tmp_path, panels, "d768", 64, 1.5)
+
+
+@pytest.mark.parametrize(("anchor", "strength"), [("cut", 1.0), ("matched", 0.5)])
+def test_transfer_uses_only_its_own_donors_and_same_paired_guards(tmp_path, anchor, strength):
+    panels = {
+        tag: _panel(tmp_path, tag, "d768", 64, strength, anchor=anchor, matched=(21, 42, 83, 166))
+        for tag in ("crossbooks262", "project262")
+    }
+    result = compare(tmp_path, panels, "d768", 64, strength, matched=True, anchor=anchor)
+    name = f"transfer_{anchor}_minus_"
+    effects = result.outcomes["book_code"]
+    assert effects[name + "mean_full"]["full"].value == pytest.approx(-0.002)
+    assert effects[name + "parent"]["G64"].low == pytest.approx(0.0018)
+    assert effects[name + "mean_matched"]["full"].high == pytest.approx(-0.0017)
+    assert result.joint["book_code"][name + "mean_full"].passed
+    assert not result.joint["book_code"][name + "mean_matched"].passed
+
+
+@pytest.mark.parametrize("arm", ["full", "cut", "matched"])
+def test_transfer_rejects_self_consistent_substitution_of_any_donor(tmp_path, arm):
+    panel = _panel(tmp_path, "b262", "d1536", 128, 0.75, anchor="cut", matched=(41, 82, 164, 327), mismatch=arm)
+    with pytest.raises(ValueError, match=f"scored {arm} mean"):
+        compare(tmp_path, {"b262": panel}, "d1536", 128, 0.75, matched=True, anchor="cut")
+
+
+def test_valid_transfer_scores_cannot_be_relabeled_as_another_anchor_or_strength(tmp_path):
+    panel = _panel(tmp_path, "b262", "d1024", 64, 0.25, anchor="cut", matched=(21, 42, 85, 170))
+    path = tmp_path / "cg169-b262-d1024-262x16transfer-u64-cut-g25-a.jsonl"
+    for anchor, strength in (("matched", 0.25), ("cut", 1.5)):
+        target = tmp_path / f"cg169-b262-d1024-262x16transfer-u64-{anchor}-g{round(100 * strength)}-a.jsonl"
+        target.write_bytes(path.read_bytes())
+        with pytest.raises(ValueError, match="strength or anchor"):
+            compare(tmp_path, {"b262": panel}, "d1024", 64, strength, matched=True, anchor=anchor)
+
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows[-1]["matched_weights"][0] = 0
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    with pytest.raises(ValueError, match="transfer metadata"):
+        compare(tmp_path, {"b262": panel}, "d1024", 64, 0.25, matched=True, anchor="cut")

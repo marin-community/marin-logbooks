@@ -88,8 +88,8 @@ def _read(
 
 def compare(root: Path, panels: dict[str, Panel], recipient: str, target: int, *, mean: bool = False) -> Result:
     """Estimate paired effects of access to history beyond fixed 65K boundaries."""
-    if recipient not in CUT_PILOTS or not (target == 64 or (recipient, target) == ("d1536", 128)):
-        raise ValueError("Use 64 updates at d768, d1024 or d1536, or 128 at d1536")
+    if recipient not in CUT_PILOTS or (target != 64 and (target != 128 or recipient not in ("d1536", "d2048"))):
+        raise ValueError("Use 64 updates at any registered width or 128 at d1536 or d2048")
     if not any(panels.keys() == set(group) for group in GROUPS.values()):
         raise ValueError("Select one complete panel")
     window = WINDOWS[recipient, target] if mean else ()

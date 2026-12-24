@@ -117,7 +117,7 @@ def test_matched_65k_windows_use_only_their_own_four_saves_at_262k():
             parse_args(invalid)
 
 
-@pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431)])
+@pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
 def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, start):
     steps = [start + t for t in (8, 16, 32, 64)]
     args = parse_args(_long_args(size, CUT_PILOTS[size], steps))
