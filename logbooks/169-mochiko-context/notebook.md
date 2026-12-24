@@ -893,3 +893,25 @@ On 24 the [within-width forecast](https://github.com/marin-community/marin-logbo
 At 64 the 159-document increase in G64 over the parent of .005160 comprises .003037 more positive gain and .002122 less harm. On 24 these components are .004059 and .006581. This is an accounting identity. Documents can change sign. The two panels differ in how much initial harm there is to remove.
 
 **Timing.** Price the matched, split and full arms by the 04:58 timing convention. Add the time and booked accelerator hours to the matched halfway save and from the delayed launch through the split endpoint. Include both startups. The analytic estimates are within .24% for the two training segments vs the full path. Accelerator counts and throughput can differ, so assess both price and wall time.
+
+### 2026-12-24 07:00 UTC - Commit to a full-budget D2048 forecast with the same handoff
+
+At 64 and 128 run the [parent-only predictions](https://github.com/marin-community/marin-logbooks/blob/d525d88528b72a5efa5a7f43c2a342de4383aa22/logbooks/169-mochiko-context/notebook.md#2026-12-24-0654-utc---test-how-much-of-a-gain-is-recovery-from-harmful-context) for the d2048 direct branch. Compare full and G64 changes. The half-recovery correction reduced mean endpoint worst error from .000879 to .000515 on d1024 and .003349 to .002912 on d1536 on 159. These are replays. The next predictions precede the d2048 extension.
+
+| Four-save mean vs d2048 parent | Donor full | Donor G64 | Corrected full | Corrected G64 |
+| --- | ---: | ---: | ---: | ---: |
+| 64, 159 documents | −.004103 | +.002927 | −.003675 | +.002499 |
+| 128, 159 documents | −.005485 | +.005621 | −.004766 | +.004901 |
+| 64, 24 books | −.006452 | +.004600 | −.005949 | +.004097 |
+| 128, 24 books | −.010541 | +.011107 | −.007735 | +.008301 |
+
+SHA-256 in table order
+
+- `fa7187d48e34638e3eca8e73319986153bb881884fd5e4ceaea84bd199a675de`
+- `79d5bb016dfb9304980a904e7339fccac49f1beab84d3be10287239d7cd9d7d7`
+- `bea92920e5ac36f68f0f677132eb7ea421e511e30b3fe52dc9d63bb18863f52a`
+- `cb947bcd1b3c992445813eaaab71d447cb2e9169eb41a51ddef64e4307ea51ed`
+
+**Longer horizon.** After the smaller-width endpoint, run `direct_262 --recipient direct-long --origin 0` then `--origin 128` once the three early direct saves are scored. These forecasts exclude the staged arm. Verify separately at 256/512/1024/1833. Also forecast the staged trajectory. D2048 has 1,833 reference updates at this length. Starting at the same absolute step 224884, its two 65K parents differ in how much of that earlier budget they spend at 16K. Preserve both. Resume the direct pilot from 225012 with `python -m logbooks.169-mochiko-context.train --version 2026.12.23 --size d2048 --phase 262k --updates 1833 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --at-update 1024 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-direct-65k --attention inherit --continue-after 128 --run`. The offline plans matched both segments. For `mean_262 --recipient d2048 --target 1833` use the d1536 754 donor, then score `temporal_mean --steps 225140 225396 225908 226717`. All 53 focused tests passed.
+
+**Timing check at the 64 budget.** D768 uses 2.111/2.111/2.310 H100 task-hours for full 262K, matched 65K and split. D1024 uses 3.639/3.976/3.994. From outer launch start to the durable endpoint, including both starts for the split, the corresponding seconds are 555/995/938 and 899/1851/1546. Full 262K uses 16 GPUs, matched uses 8. Relative to matched 65K, the split takes 5.7% or 16.4% less elapsed time with 9.4% or 0.46% more accelerator time. Compare model quality before calling a speedup. Pilot startup and checkpoint overheads do not scale like the analytic update costs.

@@ -1,14 +1,17 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Forecast 262K extension at matched optimizer age on the 24 long books.
+r"""Forecast 262K extension at matched optimizer age on the 24 long books.
 
     uv run python -m logbooks.169-mochiko-context.direct_262 \
         --root scratch/scores --corpus /tmp/m169-longbooks262-v1.jsonl.gz \
-        --recipient d1024 --origin 8
+        --recipient direct-long --origin 128
 
-Omit recipient pilot scores with --origin 0. Use --recipient staged --origin 128
-for the d2048 staged continuation. Only --verify opens recipient target scores.
+The direct-long forecast covers updates 256, 512, 1024 and 1833.
+Its only d2048 inputs are the direct 65K parent with --origin 0 or the
+32/64/128 direct saves with --origin 128. The original d2048 comparison
+through 128 includes the staged reference. Use --recipient staged --origin
+128 for the staged continuation. Only --verify opens recipient target scores.
 Errors are prediction minus measurement. Paired intervals resample titles.
 """
 
@@ -41,12 +44,16 @@ PILOTS = {
     "d2048": "cg169-d2048-262k-x16-128-direct65-inherit-gb200-c0005085",
 }
 STAGED_END = "cg169-d2048-262k-x16-1833-s224884-inherit-gb200-from128-466a1f2e"
-# First entry is the prespecified recipient pilot, also forecast from the parent.
+DIRECT_END = "cg169-d2048-262k-x16-1833-direct65-inherit-gb200-from128-04f6569a"
+LONG_TARGETS = (256, 512, 1024, 1833)
+# First entry is the prespecified pilot. For the two continuations it
+# serves only as an origin. The earlier d2048 grid already covers 128.
 GRID = {
     "d1024": (8, 16, 32, 254),
     "d1536": (16, 32, 64, 754),
     "d2048": (32, 64, 128),
-    "staged": (128, 256, 512, 1024, 1833),
+    "staged": (128, *LONG_TARGETS),
+    "direct-long": (128, *LONG_TARGETS),
 }
 type Curve = dict[int, np.ndarray]
 
@@ -66,15 +73,23 @@ class Projection:
     minus_blend: Estimate | None
 
 
+def _size(arm: str) -> str:
+    return "d2048" if arm in ("staged", "direct-long") else arm
+
+
 def _path(root: Path, arm: str, step: int) -> Path:
-    size = "d2048" if arm == "staged" else arm
+    size = _size(arm)
     key = "ih" if arm == "staged" else "dir"
     label = f"262x16{key}-u{step}" if step else f"65{key}"
     path = root / f"cg169-b262-{size}-{label}-a.jsonl"
     if step:
         run = _checkpoint(path)
-        name = STAGED_END if step > 128 else CONTINUATION if step > 32 else DEFAULT
-        expected = name if arm == "staged" else PILOTS[arm]
+        if arm == "staged":
+            expected = STAGED_END if step > 128 else CONTINUATION if step > 32 else DEFAULT
+        elif size == "d2048" and step > 128:
+            expected = DIRECT_END
+        else:
+            expected = PILOTS[size]
         if (run.name, run.update, run.attention, run.location[1]) != (expected, step, INHERITED, D2048_65K_VERSION):
             raise ValueError(f"Unexpected 262K pilot at {path}")
         return path
@@ -116,10 +131,10 @@ def fit(root: Path, corpus: Path, recipient: str, origin: int, verify: tuple[int
     pilot, *later = GRID[recipient]
     if origin not in (0, pilot) or (recipient == "staged" and origin != pilot):
         raise ValueError("Use the registered origin")
-    targets = later if origin else [pilot, *later]
+    targets = later if origin or recipient == "direct-long" else [pilot, *later]
     if not set(verify) <= set(targets):
         raise ValueError("Verify only registered later observations")
-    size = "d2048" if recipient == "staged" else recipient
+    size = _size(recipient)
     prefix = (origin // 4, origin // 2, origin) if origin else (0,)
     plan = {recipient: prefix}
     donors = [d for d in SAVES if BUDGETS[d] < BUDGETS[size]]
@@ -172,7 +187,9 @@ def fit(root: Path, corpus: Path, recipient: str, origin: int, verify: tuple[int
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False
+    )
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--recipient", choices=GRID, required=True)

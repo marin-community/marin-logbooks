@@ -16,7 +16,7 @@ from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
 
 from .analysis import read_scores
 from .chunk_boundary import CUT_PILOTS
-from .direct_262 import PILOTS, STAGED_END
+from .direct_262 import DIRECT_END, PILOTS, STAGED_END
 from .interpolate import Endpoint
 from .matched_continuation import MATCHED_PILOTS
 from .matched_exposure import CONTINUATION, DEFAULT, QUARTER
@@ -226,6 +226,31 @@ def test_staged_262k_rejects_unknown_branches_wrong_terminal_segments_and_infere
         [s.replace("2026.12.23", "2026.12.22") for s in args],
         [s.replace("1.48", "1.66") for s in args],
         [*args, "--depth-ramp", "0.1"],
+    ):
+        with pytest.raises(SystemExit):
+            parse_args(invalid)
+
+
+def test_direct_1833_uses_the_verified_direct_parent_and_child_at_the_128_boundary():
+    pilot = PILOTS["d2048"]
+    steps = (224948, 225012, 225140, 226717)
+    paths = parse_args(_long_args("d2048", DIRECT_END, steps)).source_paths
+    assert paths == tuple(
+        f"root/grug/{run}/2026.12.23/checkpoints/step-{step}"
+        for run, step in zip((pilot, pilot, DIRECT_END, DIRECT_END), steps, strict=True)
+    )
+    saves = tuple(Endpoint(path, f"h{i}", "master_params") for i, path in enumerate(paths))
+    wrong = dataclasses.replace(saves[1], path=paths[1].replace(pilot, CONTINUATION))
+    with pytest.raises(ValueError, match="original segments"):
+        TemporalMean((saves[0], wrong, *saves[2:]))
+
+    late = (225140, 225396, 225908, 226717)
+    final = parse_args(_long_args("d2048", DIRECT_END, late))
+    assert final.source_paths == tuple(f"root/grug/{DIRECT_END}/2026.12.23/checkpoints/step-{s}" for s in late)
+    for invalid in (
+        _long_args("d2048", pilot, late),
+        _long_args("d2048", DIRECT_END, (225013, *late[1:])),
+        _long_args("d2048", DIRECT_END.replace("04f6569a", "00000000"), late),
     ):
         with pytest.raises(SystemExit):
             parse_args(invalid)

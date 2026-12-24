@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from .direct_262 import BUDGETS, PILOTS, SAVES, STAGED_END, fit
+from .direct_262 import BUDGETS, DIRECT_END, PILOTS, SAVES, STAGED_END, fit
 from .matched_exposure import CONTINUATION, DEFAULT
 from .testing_policy import ordinary_panel
 from .train import D2048_65K_NAME, DIRECT_65K
@@ -25,6 +25,8 @@ def archive(tmp_path):
             run = {0: D2048_65K_NAME.removeprefix("grug/"), 32: DEFAULT, 64: CONTINUATION, 128: CONTINUATION}.get(
                 t, STAGED_END
             )
+        elif size == "d2048" and t > 128:
+            run = DIRECT_END
         label = f"262x16{key}-u{t}" if t else f"65{key}"
         path = tmp_path / f"cg169-b262-{size}-{label}-a.jsonl"
         # The intercept varies by width. The log response is a function of
@@ -94,3 +96,44 @@ def test_staged_trajectory_and_direct_parent_with_the_same_absolute_step(tmp_pat
     direct.write_bytes(save("d2048", 0, staged=True).read_bytes())
     with pytest.raises(ValueError, match="65K parent"):
         list(fit(tmp_path, corpus, "d2048", 0))
+
+
+@pytest.mark.parametrize("origin", [0, 128])
+def test_direct_long_forecasts_require_only_the_selected_direct_prefix_and_smaller_donors(tmp_path, archive, origin):
+    corpus, save = archive
+    for size in ("d1024", "d1536"):
+        for t in SAVES[size] if origin else (0, *SAVES[size]):
+            save(size, t)
+    for t in (32, 64, 128) if origin else (0,):
+        save("d2048", t)
+
+    blind = list(fit(tmp_path, corpus, "direct-long", origin))
+    assert {r.target for r in blind} == {256, 512, 1024, 1833}
+    assert all(r.actual is None and r.method != "staged" for r in blind)
+    assert {d for r in blind for d in r.donors} == {"d768", "d1024", "d1536"}
+
+    # There are no staged scores, and other direct targets are still absent.
+    last = save("d2048", 1833, effect=0.003)
+    checked = list(fit(tmp_path, corpus, "direct-long", origin, (1833,)))
+    assert [r.forecast for r in checked] == [r.forecast for r in blind]
+    final = {r.method: r for r in checked if r.actual is not None}
+    assert final["fraction"].error["full"].low == pytest.approx(-0.003)
+    assert final["nearest"].error["G64"].high == pytest.approx(0.003)
+    assert final["nearest"].donors == {"d1536": (origin * 754 / 1833, 754)}
+    if origin:
+        assert final["blend"].forecast["G4"].value == pytest.approx(
+            (final["inverse_root"].forecast["G4"].value + final["fraction"].forecast["G4"].value) / 2
+        )
+    last.write_bytes(save("d2048", 1833, staged=True).read_bytes())
+    with pytest.raises(ValueError, match="262K pilot"):
+        list(fit(tmp_path, corpus, "direct-long", origin, (1833,)))
+
+
+@pytest.mark.parametrize("origin", [0, 128])
+def test_direct_long_rejects_a_staged_handoff_at_the_same_absolute_step(tmp_path, archive, origin):
+    corpus, save = archive
+    for t in (32, 64, 128) if origin else (0,):
+        save("d2048", t)
+    save("d2048", origin).write_bytes(save("d2048", origin, staged=True).read_bytes())
+    with pytest.raises(ValueError, match="262K pilot" if origin else "65K parent"):
+        list(fit(tmp_path, corpus, "direct-long", origin))

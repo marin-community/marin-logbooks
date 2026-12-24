@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from .direct_262 import PILOTS, STAGED_END
+from .direct_262 import DIRECT_END, PILOTS, STAGED_END
 from .direct_transfer import Panel
 from .interpolate import Endpoint
 from .long_books import ORIGINAL_PANEL
@@ -19,6 +19,7 @@ EARLY = (8, 16, 32, 64)
 MIDDLE = (16, 32, 64, 128)
 LAST_1024 = (32, 64, 128, 254)
 LAST_1536 = (128, 256, 512, 754)
+LAST_2048 = (256, 512, 1024, 1833)
 
 
 @pytest.fixture
@@ -35,6 +36,8 @@ def books(tmp_path):
             run = PILOTS[size]
             if staged:
                 run = DEFAULT if step <= 32 else CONTINUATION if step <= 128 else STAGED_END
+            elif size == "d2048" and step > 128:
+                run = DIRECT_END
             checkpoint = f"root/grug/{run}/2026.12.23/checkpoints/step-{DIRECT_65K[size][1] + step}"
             sources.append(Endpoint(checkpoint, f"m{step}", "master_params"))
         for i, step in enumerate((*steps, steps[-1])):
@@ -82,8 +85,9 @@ def books(tmp_path):
         (("d1024", LAST_1024), ("d1536", LAST_1536)),
         (("d1536", EARLY), ("d2048", EARLY)),
         (("d1536", MIDDLE), ("d2048", MIDDLE)),
+        (("d1536", LAST_1536), ("d2048", LAST_2048)),
         (("d1536", MIDDLE), ("staged", MIDDLE)),
-        (("d1536", LAST_1536), ("staged", (256, 512, 1024, 1833))),
+        (("d1536", LAST_1536), ("staged", LAST_2048)),
     ],
 )
 def test_forecasts_from_raw_drift_and_donor_residual_pair_across_books_and_caps(tmp_path, books, donor, recipient):
@@ -134,6 +138,19 @@ def test_staged_recipient_rejects_direct_mean_at_identical_absolute_steps(tmp_pa
     staged.write_bytes(save("d2048", MIDDLE).read_bytes())
     with pytest.raises(ValueError, match="four-save window"):
         fit(tmp_path, panel, "staged", 128, verify=True)
+
+
+def test_direct_long_mean_requires_direct_raw_saves_and_the_same_four_manifest_paths(tmp_path, books):
+    panel, save = books
+    save("d1536", LAST_1536)
+    direct = save("d2048", LAST_2048)
+    direct.write_bytes(save("staged", LAST_2048).read_bytes())
+    with pytest.raises(ValueError, match="four-save window"):
+        fit(tmp_path, panel, "d2048", 1833, verify=True)
+    raw = tmp_path / "cg169-b262-d2048-262x16dir-u512-a.jsonl"
+    raw.write_bytes((tmp_path / "cg169-b262-d2048-262x16ih-u512-a.jsonl").read_bytes())
+    with pytest.raises(ValueError, match="262K pilot"):
+        fit(tmp_path, panel, "d2048", 1833)
 
 
 def test_blind_forecast_rejects_mixed_donor_provenance_and_changed_raw_tokenization(tmp_path, books):

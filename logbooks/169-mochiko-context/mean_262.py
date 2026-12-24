@@ -7,9 +7,11 @@ r"""Forecast the effect of a four-checkpoint weight mean on the original 24 long
         --root scratch/scores --corpus /tmp/m169-longbooks262-v1.jsonl.gz \
         --recipient d1024 --target 64
 
-Use staged for the older d2048 branch. Only --verify reads the recipient
-mean. Changes subtract that window's last raw save. Local predicts the
-average loss of its four saves minus the last loss. Transfer adds the
+Use --recipient d2048 --target 1833 for the direct continuation or
+--recipient staged for the older branch. The forecast uses all four raw
+scores. Only --verify reads the recipient mean. Changes subtract that
+window's last raw save. Local predicts the average loss of its four
+saves minus the last loss. Transfer adds the
 donor's weight-mean loss minus the average donor loss. Raw transfers the
 entire donor change. Zero predicts no effect. Errors subtract observations.
 Intervals resample paired books conditional on these training runs.
@@ -24,7 +26,7 @@ import numpy as np
 
 from .analysis import _estimate, attention_settings
 from .corpus import TOKENIZER_REVISION
-from .direct_262 import METRICS, _path, _summary
+from .direct_262 import LONG_TARGETS, METRICS, _path, _summary
 from .direct_transfer import Panel
 from .long_books import ORIGINAL_PANEL
 from .matched_exposure import INHERITED, _samples
@@ -41,8 +43,9 @@ WINDOWS = {
     ("d1536", 754): (128, 256, 512, 754),
     ("d2048", 64): EARLY,
     ("d2048", 128): MIDDLE,
+    ("d2048", 1833): LONG_TARGETS,
     ("staged", 128): MIDDLE,
-    ("staged", 1833): (256, 512, 1024, 1833),
+    ("staged", 1833): LONG_TARGETS,
 }
 DONORS = {
     ("d1024", 64): ("d768", 64),
@@ -52,6 +55,7 @@ DONORS = {
     ("d1536", 754): ("d1024", 254),
     ("d2048", 64): ("d1536", 64),
     ("d2048", 128): ("d1536", 128),
+    ("d2048", 1833): ("d1536", 754),
     ("staged", 128): ("d1536", 128),
     ("staged", 1833): ("d1536", 754),
 }

@@ -18,6 +18,8 @@ For matched 65K continuations scored at 262K, use one of the exact four-save
 windows printed by matched_continuation. The staged
 --steps 224900 224916 224948 225012 resolves the first two saves in the
 32-update segment and the last two in the 128-update continuation.
+For either d2048 continuation to 1833 use --steps 225140 225396 225908
+226717. The final --checkpoint determines which branch owns those saves.
 Add --history-guard 0 --similarity-scale 16 --token-losses for policy_comparison.
 At 262K this requires a panel with 4K, 16K, 32K, 64K, 128K and full views.
 """
@@ -42,7 +44,8 @@ from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
 from experiments.grug.moe_hero_ep.weights import validate_checkpoint_metadata
 
 from .chunk_boundary import CUT_PILOTS
-from .direct_262 import PILOTS, STAGED_END
+from .direct_262 import DIRECT_END, LONG_TARGETS, PILOTS, STAGED_END
+from .direct_262 import SAVES as DIRECT_SAVES
 from .horizon import PILOT, _handoff
 from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
 from .matched_continuation import MATCHED_PILOTS, handoff_step, offsets
@@ -85,6 +88,10 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
     # selects the branch, and a boundary save belongs to its earlier segment.
     if run in STAGED:
         origin, segments = D2048_65K_STEP, STAGED
+    elif run == DIRECT_END:
+        origin, segments = DIRECT_65K["d2048"][1], (PILOTS["d2048"], DIRECT_END)
+        if any(step - origin not in (*DIRECT_SAVES["d2048"], *LONG_TARGETS) for step in steps):
+            raise ValueError("Expected permanent saves from the direct d2048 continuation")
     elif run in (PILOTS.get(pilot[1]), CUT_PILOTS.get(pilot[1])):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
     elif run == SPLIT_PILOTS.get((pilot[1], int(pilot[4]) * 2)):
