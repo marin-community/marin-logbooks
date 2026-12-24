@@ -139,6 +139,35 @@ def test_delayed_switch_uses_only_saves_after_the_budget_matched_handoff(size, b
             parse_args(_long_args(size, pilot, invalid))
 
 
+@pytest.mark.parametrize(
+    "size,budget,steps",
+    [
+        ("d768", 64, (11697, 11718, 11759, 11791)),
+        ("d1024", 64, (31085, 31106, 31149, 31181)),
+        ("d1536", 64, (92451, 92472, 92513, 92545)),
+        ("d1536", 128, (92472, 92513, 92595, 92659)),
+        ("d2048", 64, (224903, 224922, 224960, 224992)),
+        ("d2048", 128, (224922, 224960, 225037, 225101)),
+    ],
+)
+def test_aligned_split_resolves_the_65k_handoff_and_262k_endpoint_to_their_owners(size, budget, steps):
+    split, matched = SPLIT_PILOTS[size, budget], MATCHED_PILOTS[size]
+    paths = parse_args(_long_args(size, split, steps)).source_paths
+    assert paths == tuple(
+        f"root/grug/{run}/2026.12.23/checkpoints/step-{step}"
+        for run, step in zip((matched, matched, matched, split), steps, strict=True)
+    )
+    saves = tuple(Endpoint(path, f"h{i}", "master_params") for i, path in enumerate(paths))
+    assert TemporalMean(saves).metadata()["temporal_steps"] == list(steps)
+    # A save on the split branch cannot stand in for the matched handoff.
+    wrong = dataclasses.replace(saves[2], path=paths[2].replace(matched, split))
+    with pytest.raises(ValueError, match="original segments"):
+        TemporalMean((*saves[:2], wrong, saves[-1]))
+    for invalid in ((*steps[:2], steps[2] + budget // 16, steps[-1]), (*steps[:3], steps[-1] - 1)):
+        with pytest.raises(SystemExit):
+            parse_args(_long_args(size, split, invalid))
+
+
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
 def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, start):
     steps = [start + t for t in (8, 16, 32, 64)]

@@ -10,7 +10,10 @@ Only --verify reads split scores. --mean adds a separate comparison of
 four-save means. The split mean uses only saves in the second phase. At
 target 64 its donors fall near cumulative budgets 36/40/48/64, compared
 with 8/16/32/64 for both controls. The mean comparison therefore includes
-the change in averaging window.
+the change in averaging window. Use --aligned instead to average the first
+three matched 65K saves with the split endpoint. This reports raw and aligned
+comparisons. For --aligned, split_mean_window gives absolute step numbers
+across both phases. For --mean it gives offsets within the second phase.
 
 Forecasts and errors use the matched 65K arm as the reference. The midpoint
 predicts half the difference between full 262K and matched 65K at each cap.
@@ -40,9 +43,10 @@ from .long_books import DEFAULT_CAPS, HISTORY_GRID
 from .matched_continuation import DIRECT_65K, MATCHED_PILOTS, handoff_step, offsets
 from .mean_262 import WINDOWS
 from .opportunity_262 import _flops_per_update
-from .paired_control import _read
+from .paired_control import Trajectory, _read
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .split_plan import SPLIT_PILOTS
+from .temporal_mean import aligned_split_steps
 
 type Metrics = dict[str, Estimate]
 
@@ -120,9 +124,18 @@ def _comparison(metrics: tuple[str, ...], full: np.ndarray, matched: np.ndarray,
 
 
 def compare(
-    root: Path, panels: dict[str, Panel], recipient: str, target: int, *, mean: bool = False, verify: bool = False
+    root: Path,
+    panels: dict[str, Panel],
+    recipient: str,
+    target: int,
+    *,
+    mean: bool = False,
+    aligned: bool = False,
+    verify: bool = False,
 ) -> Result:
     """Forecast the mixed-duration run and optionally score it on the identical paired documents."""
+    if mean and aligned:
+        raise ValueError("Choose either --mean or --aligned")
     trial = recipient, target
     if trial not in SPLIT_PILOTS or target not in (64, 128):
         raise ValueError("Select a registered split at 64 or 128 updates")
@@ -139,13 +152,15 @@ def compare(
     if switch != matched[-2]:
         raise ValueError("Split must switch at the nearest half-budget 65K save")
     split_flops = switch * short + target // 2 * long
-    if not mean:
+    averaged = mean or aligned
+    if not averaged:
         full, matched = full[-1:], matched[-1:]
-    split = tuple(t // 2 for t in full)
-    # Split steps share the absolute optimizer counter with the matched 65K prefix.
+    split = aligned_split_steps(recipient, target) if aligned else tuple(t // 2 for t in full)
     additional = ()
     if verify:
-        additional = (("split", "262x16split", SPLIT_PILOTS[trial], tuple(switch + t for t in split)),)
+        steps = split if aligned else tuple(start + t for t in split)
+        suffix = "alignedmean" if aligned else "mean"
+        additional = (Trajectory("split", "262x16split", SPLIT_PILOTS[trial], steps, suffix),)
 
     checkpoints, documents, draws = {}, {}, {}
     for tag, panel in panels.items():
@@ -162,8 +177,10 @@ def compare(
     metrics = (*caps, "G4", "G64")
     by_source = {
         source: {
-            method: _comparison(metrics, arms[f"{method}_full"], arms[f"{method}_matched"], arms.get(f"{method}_split"))
-            for method in (("raw", "mean") if mean else ("raw",))
+            ("aligned" if aligned and method == "mean" else method): _comparison(
+                metrics, arms[f"{method}_full"], arms[f"{method}_matched"], arms.get(f"{method}_split")
+            )
+            for method in (("raw", "mean") if averaged else ("raw",))
         }
         for source, arms in draws.items()
     }
@@ -178,9 +195,9 @@ def compare(
         split_flops,
         split_flops / (target * long),
         split_flops / (matched[-1] * short),
-        full if mean else (),
-        matched if mean else (),
-        split if mean else (),
+        full if averaged else (),
+        matched if averaged else (),
+        split if averaged else (),
         _checkpoint(f"grug/{MATCHED_PILOTS[recipient]}", start),
         checkpoints,
         {tag: panel.sha256 for tag, panel in panels.items()},
@@ -198,14 +215,18 @@ def main():
     parser.add_argument("--panel", choices=GROUPS, required=True)
     parser.add_argument("--recipient", choices=MATCHED_PILOTS, required=True)
     parser.add_argument("--target", type=int, choices=(64, 128), required=True)
-    parser.add_argument("--mean", action="store_true")
+    averaging = parser.add_mutually_exclusive_group()
+    averaging.add_argument("--mean", action="store_true")
+    averaging.add_argument("--aligned", action="store_true")
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args()
     panels = {}
     for tag in GROUPS[args.panel]:
         name = "longbooks262" if tag == "b262" else tag
         panels[tag] = Panel(args.corpus_dir / f"m169-{name}-v1.jsonl.gz", PANELS[tag][1])
-    result = compare(args.root, panels, args.recipient, args.target, mean=args.mean, verify=args.verify)
+    result = compare(
+        args.root, panels, args.recipient, args.target, mean=args.mean, aligned=args.aligned, verify=args.verify
+    )
     print(json.dumps(asdict(result), allow_nan=False))
 
 

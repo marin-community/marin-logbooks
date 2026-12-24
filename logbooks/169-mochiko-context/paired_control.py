@@ -35,9 +35,21 @@ from .mean_262 import WINDOWS
 from .mean_transfer import _mean_id
 from .opportunity_262 import _flops_per_update
 from .repeat_262 import GROUPS, PANELS, _checkpoint
+from .temporal_mean import SAVES, _source_paths
 from .train import DIRECT_65K
 
 type Summary = dict[str, dict[str, dict[str, Estimate]]]
+
+
+@dataclass(frozen=True)
+class Trajectory:
+    """An endpoint pilot and the absolute steps owned by its training trajectory."""
+
+    arm: str
+    stem: str
+    pilot: str
+    steps: tuple[int, ...]
+    mean_suffix: str = "mean"
 
 
 @dataclass(frozen=True)
@@ -66,9 +78,9 @@ def _read(
     matched: tuple[int, ...],
     *,
     include_parent: bool = True,
-    additional: tuple[tuple[str, str, str, tuple[int, ...]], ...] = (),
+    additional: tuple[Trajectory, ...] = (),
 ) -> tuple[dict[str, str], int, dict[str, np.ndarray]]:
-    """Pair endpoint scores and optional four-save means at offsets from the shared parent."""
+    """Pair endpoint scores and optional four-save means from the shared parent."""
     source = PANELS[tag][0]
     caps = DEFAULT_CAPS if tag == "b262" else HISTORY_GRID
     parent, start = DIRECT_65K[size]
@@ -76,17 +88,25 @@ def _read(
     files = {}
     if include_parent:
         files["parent"] = (root / f"{prefix}65dir-a.jsonl", _checkpoint(parent, start))
-    for arm, stem, pilot, steps in (
-        ("full", "262x16dir", PILOTS[size], full),
-        ("matched", "65matched", MATCHED_PILOTS[size], matched),
+    suffix = f"-u{full[-1]}-a.jsonl"
+    manifests = {}
+    for run in (
+        Trajectory("full", "262x16dir", PILOTS[size], tuple(start + t for t in full)),
+        Trajectory("matched", "65matched", MATCHED_PILOTS[size], tuple(start + t for t in matched)),
         *additional,
     ):
-        paths = [_checkpoint(f"grug/{pilot}", start + t) for t in steps]
-        suffix = f"-u{full[-1]}-a.jsonl"
-        files[f"raw_{arm}"] = (root / f"{prefix}{stem}{suffix}", paths[-1])
-        if len(steps) == 4:
-            path = root / f"{prefix}{stem}mean{suffix}"
-            files[f"mean_{arm}"] = (path, _mean_id(path, paths))
+        last = _checkpoint(f"grug/{run.pilot}", run.steps[-1])
+        files[f"raw_{run.arm}"] = (root / f"{prefix}{run.stem}{suffix}", last)
+        if len(run.steps) == SAVES:
+            path = root / f"{prefix}{run.stem}{run.mean_suffix}{suffix}"
+            paths = _source_paths(last, list(run.steps))
+            files[f"mean_{run.arm}"] = (path, _mean_id(path, list(paths)))
+            # The aligned split and matched means share three physical donors.
+            # _mean_id checks each file internally, then we bind the shared manifests.
+            with path.open() as rows:
+                for donor in json.loads(next(rows))["temporal_sources"]:
+                    if manifests.setdefault(donor["path"], donor) != donor:
+                        raise ValueError(f"Different manifests for shared donor {donor['path']}")
 
     scores = []
     for path, checkpoint in files.values():

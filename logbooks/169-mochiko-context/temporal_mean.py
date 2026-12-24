@@ -10,8 +10,10 @@ uses existing decaying-rate runs, so it differs from Constant-Last4.
 
 For --stage ctx262k use --qk 1.48 --log-scale 16384 .2 1 with a registered
 direct65 pilot, the fixed 65K boundary control, a delayed switch or the staged
-d2048 trajectory. For a delayed switch, supply the four saves within the
-262K portion, counted from the 65K handoff at half the training FLOPs.
+d2048 trajectory. For a delayed switch, supply either the four saves in
+the 262K phase or the three matched 65K saves through the handoff followed
+by the final 262K save. For example, the latter uses --steps 11697 11718
+11759 11791 at d768 with the split checkpoint ending in step-11791.
 For matched 65K continuations scored at 262K, use one of the exact four-save
 windows printed by matched_continuation. The staged
 --steps 224900 224916 224948 225012 resolves the first two saves in the
@@ -55,6 +57,14 @@ EARLY = LogScaling(5632, 0.113, 1.0)
 STAGED = (DEFAULT, CONTINUATION, STAGED_END)
 
 
+def aligned_split_steps(size: str, target: int) -> tuple[int, ...]:
+    """Return absolute saves near 1/8, 1/4, 1/2 and all of the split training budget."""
+    if (size, target) not in SPLIT_PILOTS:
+        raise ValueError("Expected a registered delayed switch")
+    matched = tuple(handoff_step(size, target // divisor) for divisor in (8, 4, 2))
+    return (*matched, matched[-1] + target // 2)
+
+
 def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
     parts = last.rsplit("/", 4)
     pilot = PILOT.fullmatch(parts[1]) if len(parts) == 5 else None
@@ -70,6 +80,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
     root, run, version, _, _ = parts
     if version != D2048_65K_VERSION:
         raise ValueError(f"Expected 262K version {D2048_65K_VERSION}")
+    paths = []
     # Both d2048 trajectories start at 224884. The exact final artifact
     # selects the branch, and a boundary save belongs to its earlier segment.
     if run in STAGED:
@@ -79,11 +90,14 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
     elif run == SPLIT_PILOTS.get((pilot[1], int(pilot[4]) * 2)):
         duration = int(pilot[4])
         origin, segments = handoff_step(pilot[1], duration), (run,)
-        if steps != [origin + duration // divisor for divisor in (8, 4, 2, 1)]:
-            raise ValueError("Expected the four registered saves after the delayed switch")
+        if tuple(steps) == aligned_split_steps(pilot[1], duration * 2):
+            # The handoff save belongs to the 65K run. Only the endpoint is after origin.
+            directory = f"{root}/{MATCHED_PILOTS[pilot[1]]}/{version}/checkpoints"
+            paths.extend(f"{directory}/step-{step}" for step in steps[:-1])
+        elif steps != [origin + duration // divisor for divisor in (8, 4, 2, 1)]:
+            raise ValueError("Expected the aligned or second-phase saves for the delayed switch")
     else:
         raise ValueError("Expected a registered 16x inherited 262K pilot")
-    paths = []
     for name in segments:
         segment = PILOT.fullmatch(name)
         assert segment is not None

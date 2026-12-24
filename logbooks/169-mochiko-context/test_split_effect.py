@@ -36,14 +36,21 @@ def _panel(root, tag, size, target, matched, *, split_digest="split"):
         ("262x16split", SPLIT_PILOTS[size, target], origin + switch, split, 0.5, split_digest),
     ):
         sources = tuple(Endpoint(_checkpoint(f"grug/{pilot}", start + t), digest, "master_params") for t in steps)
-        for label, metadata in (("", {"checkpoint": sources[-1].path}), ("mean", TemporalMean(sources).metadata())):
+        variants = {"": {"checkpoint": sources[-1].path}, "mean": TemporalMean(sources).metadata()}
+        if stem == "262x16split":
+            prefix = tuple(
+                Endpoint(_checkpoint(f"grug/{MATCHED_PILOTS[size]}", origin + t), "matched", "master_params")
+                for t in matched[:3]
+            )
+            variants["alignedmean"] = TemporalMean((*prefix, sources[-1])).metadata()
+        for label, metadata in variants.items():
             path = root / f"cg169-{tag}-{size}-{stem}{label}-u{target}-a.jsonl"
             with path.open("w") as stream:
                 for row in reversed(rows) if fraction == 0.5 else rows:
                     level = (0.9 if row["uid"] == "a" else 0.5) - (0.1 if label else 0)
                     level += fraction * delta[row["condition"]] * (0.5 if label else 1)
                     if fraction == 0.5 and row["condition"] == "full":
-                        level += scale * (-0.00005 if label else 0.0001)
+                        level += scale * {"": 0.0001, "mean": -0.00005, "alignedmean": 0.00005}[label]
                     item = dict(
                         row,
                         bits=row["n_bytes"] * level,
@@ -71,7 +78,7 @@ def _panel(root, tag, size, target, matched, *, split_digest="split"):
         ("d2048", 128, (38, 76, 153, 305), 305.439814269612),
     ],
 )
-def test_split_start_uses_rounded_half_budget_and_mean_only_after_handoff(tmp_path, size, target, matched, equivalent):
+def test_split_start_and_both_mean_windows_at_rounded_half_budget(tmp_path, size, target, matched, equivalent):
     panels = {"b262": _panel(tmp_path, "b262", size, target, matched)}
     result = compare(tmp_path, panels, size, target, mean=True, verify=True)
     assert result.split_over_full_flops == pytest.approx(0.5 + matched[-2] / equivalent, rel=1e-12)
@@ -83,6 +90,16 @@ def test_split_start_uses_rounded_half_budget_and_mean_only_after_handoff(tmp_pa
     assert raw.forecast["midpoint"]["full"].value == pytest.approx(-0.0008)
     assert raw.split_minus_matched["full"].value == pytest.approx(-0.0007)
     assert result.by_source["book"]["mean"].split_minus_matched["full"].value == pytest.approx(-0.00045)
+
+    aligned = compare(tmp_path, panels, size, target, aligned=True, verify=True)
+    assert aligned.by_source["book"]["raw"] == raw
+    assert aligned.split_mean_window == tuple(
+        DIRECT_65K[size][1] + offset for offset in (*matched[:3], matched[2] + target // 2)
+    )
+    sensitivity = aligned.by_source["book"]["aligned"]
+    assert sensitivity.forecast == result.by_source["book"]["mean"].forecast
+    assert sensitivity.split_minus_matched["full"].value == pytest.approx(-0.00035)
+    assert aligned.checkpoints["mean_split"] != result.checkpoints["mean_split"]
 
 
 @pytest.mark.parametrize("tags", [("crossbooks262", "project262"), ("newbooks262", "fresh262")])
@@ -150,3 +167,27 @@ def test_split_manifests_must_agree_across_sources(tmp_path):
     }
     with pytest.raises(ValueError, match="across sources"):
         compare(tmp_path, panels, "d1536", 128, mean=True, verify=True)
+
+
+def test_aligned_forecast_does_not_read_split_scores_and_rejects_late_mean_substitution(tmp_path):
+    panels = {tag: _panel(tmp_path, tag, "d768", 64, (21, 42, 83, 166)) for tag in ("crossbooks262", "project262")}
+    late = tmp_path / "cg169-project262-d768-262x16splitmean-u64-a.jsonl"
+    aligned = tmp_path / "cg169-project262-d768-262x16splitalignedmean-u64-a.jsonl"
+    aligned.write_bytes(late.read_bytes())
+    forecast = compare(tmp_path, panels, "d768", 64, aligned=True)
+    frozen = compare(tmp_path, panels, "d768", 64, mean=True, verify=True)
+    assert forecast.by_source["book_code"]["aligned"].forecast == frozen.by_source["book_code"]["mean"].forecast
+    with pytest.raises(ValueError, match="four-save window"):
+        compare(tmp_path, panels, "d768", 64, aligned=True, verify=True)
+
+
+def test_valid_aligned_mean_must_share_the_three_exact_matched_manifests(tmp_path):
+    panels = {"b262": _panel(tmp_path, "b262", "d1536", 128, (41, 82, 164, 327))}
+    path = tmp_path / "cg169-b262-d1536-262x16splitalignedmean-u128-a.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    donors = rows[0]["temporal_sources"]
+    donors[2]["metadata_digest"] = "different-handoff"
+    metadata = TemporalMean(tuple(Endpoint(**s) for s in donors)).metadata()
+    path.write_text("".join(json.dumps(dict(row, **metadata)) + "\n" for row in rows))
+    with pytest.raises(ValueError, match="shared donor"):
+        compare(tmp_path, panels, "d1536", 128, aligned=True, verify=True)
