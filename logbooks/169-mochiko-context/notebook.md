@@ -851,3 +851,19 @@ At d1536 on 159, before training the matched arm, the predictions are +.002033/+
 Run `split_effect --panel cross --recipient d768 --target 64 --mean` etc. and repeat on b262, then add `--verify` after scoring. Compare the midpoint forecast to both endpoints by maximum absolute error at all measured histories and in G4 and G64. Require improvements in full and G64 vs the 65K control and ≤.0005 cost at 4K, 16K if measured, and 64K on each source. Use paired intervals. Raw endpoints are the cleanest schedule test. The four late saves average near 36/40/48/64 equivalents at the 64 budget. Controls average 8/16/32/64. Test the first three matched saves plus the final long endpoint as a sensitivity at aligned budgets.
 
 Twenty focused training tests, 35 analysis tests and 50 checks covering averaging and related controls passed. The delayed pilot registry pins the six dry-run artifact names.
+
+### 2026-12-24 06:36 UTC - Forecast a single delayed switch at d768 and d1024
+
+Run the [split comparison](https://github.com/marin-community/marin-logbooks/blob/fddb9f565019c257d74740907cf18ffc986236e2/logbooks/169-mochiko-context/notebook.md#2026-12-24-0634-utc---spend-half-the-compute-before-extending-to-262k) on 159 and 24 before launching. The changes are relative to continuing at 65K for the full budget with matched endpoint treatment. The prediction misses at least one short-context limit everywhere.
+
+| 159 documents | 4K | 16K | 64K | Full | G64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| d768 raw | +.002498 | +.002695 | +.002183 | +.001106 | +.001077 |
+| d768 average | +.001344 | +.001484 | +.001207 | +.000167 | +.001040 |
+| d1024 raw | +.000726 | +.001127 | +.000485 | −.000587 | +.001073 |
+| d1024 average | +.000668 | +.000846 | +.000429 | −.000372 | +.000800 |
+
+On 24 books mean full/G64 predictions are −.000416/+.000611 and −.000405/+.001256. SHA-256 in 159, 24 order within each width
+
+- d768 `e0b0db0b3ae0ae4e252e7b413b9f23d6b5b1aac4f80372226c572dbb6b90e439` and `3c8153aa984fdf0750fe7acd4595ab9918ae3df18e5cd8cc72118d1afec17e50`
+- d1024 `91aa461aa20f83eff3e0c329fffb257e84505ca6b282ed099bd4bfdde8125e75` and `a0b2ca14052b53e10e871cd0102428d02e0ad06d7ef95f3b1832cfd88748cd9c`.
