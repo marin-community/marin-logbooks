@@ -6,7 +6,8 @@
     uv run python -m logbooks.169-mochiko-context.displacement_effect --recipient d768 --panel cross
 
 Use --treatment tile for the terminal 128K passage experiment at d1536
-or d2048. Use --panel fresh for replication. Each width needs only its own three
+or d2048 and --treatment replayspan for the 128-token verbatim test.
+Use --panel fresh for replication. Each width needs only its own three
 raw and three mean score files per source. The primary mean spans updates
 8, 16, 32 and 64. Compare far against near and unchanged on the same
 shuffle. Require at least .0005 lower full BPB, higher G64 and at most
@@ -48,7 +49,7 @@ from .pool_effect import Metrics
 from .prefix_swap import _bridges, paired_blocks, verified_scores
 from .repeat_262 import GROUPS, PANELS
 from .repeat_pilots import ORIGINAL_SEED, repeat_pilot
-from .train import MOVE_SEEDS, PILOT_WINDOW, TILE_PILOTS
+from .train import MOVE_SEEDS, PILOT_WINDOW, REPLAY_PILOTS, REPLAY_SEEDS, TILE_PILOTS
 
 COMPARISONS = (("far", "near"), ("far", "original"), ("near", "original"))
 
@@ -56,6 +57,7 @@ COMPARISONS = (("far", "near"), ("far", "original"), ("near", "original"))
 class Treatment(StrEnum):
     MENTION = "move"
     PASSAGE = "tile"
+    REPLAY = "replayspan"
 
 
 @dataclass(frozen=True)
@@ -207,6 +209,8 @@ def compare(
         raise ValueError("Exclusion requires project262")
     if treatment == Treatment.PASSAGE:
         pilots, seed = TILE_PILOTS, ORIGINAL_SEED
+    elif treatment == Treatment.REPLAY:
+        pilots, seed = REPLAY_PILOTS, REPLAY_SEEDS[recipient]
     else:
         pilots, seed = MOVE_PILOTS, MOVE_SEEDS[recipient]
     if (recipient, "far") not in pilots:

@@ -970,6 +970,29 @@ def test_global_pilots_change_only_global_attention_rate_from_direct_recipe(size
         assert trainer.checkpointer.keep == [{"every": start + n, "until": start + n} for n in (8, 16, 32)]
 
 
+@pytest.mark.parametrize("size,seed", [("d768", 262145), ("d1024", 262145), ("d1536", 262144), ("d2048", 262144)])
+def test_verbatim_replay_keeps_the_matched_stream_and_optimizer(size, seed):
+    baseline = _repeat_config(size, "full", seed)
+    arms = [_repeat_config(size, "full", seed, replay_span=arm) for arm in train.ReplayArm]
+    assert len({run.trainer.trainer.id for run in [baseline, *arms]}) == 3
+    for arm, run in zip(train.ReplayArm, arms, strict=True):
+        assert run.trainer.trainer.id == train.REPLAY_PILOTS[size, arm]
+        assert run.trainer.trainer.load_checkpoint_path == baseline.trainer.trainer.load_checkpoint_path
+        assert run.trainer.trainer.checkpointer.keep == baseline.trainer.trainer.checkpointer.keep
+        assert run.trainer.data_seed == baseline.trainer.data_seed == seed
+        assert run.model == baseline.model and run.optimizer == baseline.optimizer
+        assert run.data == train.with_replay_spans(baseline.data, arm=arm)
+
+
+def test_verbatim_replay_keeps_the_audited_geometry_and_seed():
+    with pytest.raises(ValueError, match="--replay-span"):
+        _repeat_config("d1024", "full", 262144, replay_span=train.ReplayArm.FAR)
+    with pytest.raises(ValueError, match="--replay-span"):
+        _repeat_config("d1536", "cut", replay_span=train.ReplayArm.FAR)
+    with pytest.raises(ValueError, match="--replay-span"):
+        _repeat_config("d1536", "full", tile=train.TileArm.NEAR, replay_span=train.ReplayArm.NEAR)
+
+
 @pytest.mark.parametrize("size", ["d1536", "d2048"])
 def test_tile_uses_preflight_parent_seed_and_registered_absolute_saves(size):
     original = _repeat_config(size, "full", saves=direct_262.SAVES[size])

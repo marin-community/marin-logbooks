@@ -26,6 +26,9 @@ Keep the 262K packing, labels, weights and schedule. Evaluate both arms with ful
 For paired direct repeats use --data-seed 262145 or 262146 with --updates 64
 and --at-update 8 --at-update 16 --at-update 32. At each seed run both
 --history document and --history chunks65k. The data seed is part of the pilot hash.
+For the paired verbatim test, use --replay-span far or near with document history,
+the same four saves and --data-seed 262145 at d768 and d1024 or 262144 at d1536
+and d2048. Run replay_audit on the chosen width first.
 For 64 updates with saves at 8, 16, 32 and 64, use --full-history-period 2 or 4
 to keep full document histories every second or fourth 16-row batch, starting
 at update 2 or 4 respectively. All intervening batches use the 65K boundaries.
@@ -222,6 +225,8 @@ from .passage_return import Match as ReturnMatch
 from .relabel import RECIPE as RELABEL_RECIPE
 from .relabel import Relabel, audit_relabel_mixture, with_relabel
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
+from .replay_span import REPLAY_RECIPE, with_replay_spans
+from .replay_span import Arm as ReplayArm
 from .retrieval_teacher import Teacher, TeacherObjective
 from .split_plan import FRACTIONAL_MATCHED, FRACTIONAL_TARGETS, REVERSE_HANDOFF, fractional_steps, reverse_offsets
 from .tail import PREFIX_KEYS, TAIL_KEYS, audit_mixture, with_tail_loss
@@ -253,6 +258,17 @@ EVIDENCE_AUDIT_SEED = DIRECT_262_SEED + 3
 EVIDENCE_SEEDS = HISTORY_SEEDS
 # A held-out anchor touches two query windows in the original d1024 stream.
 MOVE_SEEDS = {size: REPEAT_SEEDS[0] if size == "d1024" else DIRECT_262_SEED for size in DIRECT_65K}
+REPLAY_SEEDS = {size: REPEAT_SEEDS[0] if size in ("d768", "d1024") else DIRECT_262_SEED for size in DIRECT_65K}
+REPLAY_PILOTS = {
+    ("d768", "near"): "cg169-d768-262k-x16-64-direct65-inherit-replay-span-near-94f63e46",
+    ("d768", "far"): "cg169-d768-262k-x16-64-direct65-inherit-replay-span-far-d30689f7",
+    ("d1024", "near"): "cg169-d1024-262k-x16-64-direct65-inherit-replay-span-near-3d3a28c2",
+    ("d1024", "far"): "cg169-d1024-262k-x16-64-direct65-inherit-replay-span-far-520e3d49",
+    ("d1536", "near"): "cg169-d1536-262k-x16-64-direct65-inherit-replay-span-near-6be4a7da",
+    ("d1536", "far"): "cg169-d1536-262k-x16-64-direct65-inherit-replay-span-far-37af360d",
+    ("d2048", "near"): "cg169-d2048-262k-x16-64-direct65-inherit-replay-span-near-gb200-71c95953",
+    ("d2048", "far"): "cg169-d2048-262k-x16-64-direct65-inherit-replay-span-far-gb200-ed563ab7",
+}
 TILE_PILOTS = {
     ("d1536", "far"): "cg169-d1536-262k-x16-64-direct65-inherit-tile-far-9d388015",
     ("d1536", "near"): "cg169-d1536-262k-x16-64-direct65-inherit-tile-near-9e342fee",
@@ -519,6 +535,7 @@ def pilot(
     return_density: ReturnArm | None = None,
     move_mention: MoveArm | None = None,
     tile: TileArm | None = None,
+    replay_span: ReplayArm | None = None,
     intact: IntactRows | None = None,
     history: History = History.DOCUMENT,
     full_history_period: int | None = None,
@@ -884,6 +901,7 @@ def pilot(
             or return_density is not None
             or move_mention is not None
             or tile is not None
+            or replay_span is not None
             or full_history_period is not None
             or cut_history_period is not None
             or choice is not None
@@ -1029,6 +1047,29 @@ def pilot(
             )
         suffix += f"-tile-{tile}"
         variant = (*variant, "tile", tile, TILE_RECIPE)
+    if replay_span is not None:
+        if (
+            not isinstance(replay_span, ReplayArm)
+            or not from_direct_65k
+            or data_seed != REPLAY_SEEDS[size]
+            or accelerator != (Accelerator.GB200 if size == "d2048" else Accelerator.H100)
+            or rows != PERIODIC_BATCH
+            or history != History.DOCUMENT
+            or long_pool_min is not None
+            or return_density is not None
+            or move_mention is not None
+            or tile is not None
+            or periodic
+            or continue_after
+            or (*sorted(at_update), updates) != PILOT_WINDOW
+        ):
+            raise ValueError(
+                "--replay-span requires the audited direct 65K stream, no other row edits, document history, "
+                "saves at 8, 16, 32 and 64, seed 262145 at d768 and d1024 or 262144 at d1536 and d2048, "
+                "and GB200 at d2048 only"
+            )
+        suffix += f"-replay-span-{replay_span}"
+        variant = (*variant, "replay_span", replay_span, REPLAY_RECIPE)
     repeat = from_direct_65k and data_seed in REPEAT_SEEDS
     if repeat:
         offsets = (*sorted(at_update), updates)
@@ -1072,6 +1113,7 @@ def pilot(
         or paired is not None
         or move_mention is not None
         or tile is not None
+        or replay_span is not None
         or return_density is not None
         or periodic
     ):
@@ -1093,7 +1135,8 @@ def pilot(
             raise ValueError(
                 "Paired --data-seed repeats, --history chunks65k, --full-history-period, --cut-history-period, "
                 "--long-pool-min at 262K, --evidence-loss, --teacher-loss, --history-view, "
-                "--move-mention, --tile, --return-density, --from-matched-65k and --from-fractional-65k require "
+                "--move-mention, --tile, --replay-span, --return-density, --from-matched-65k and --from-fractional-65k "
+                "require "
                 "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
             )
         if history == History.CHUNKS_65K:
@@ -1130,6 +1173,8 @@ def pilot(
         raise ValueError("--move-mention requires the registered pilot with --version 2026.12.23 --wandb-mode offline")
     if tile is not None and run.run_id != TILE_PILOTS[size, tile]:
         raise ValueError("--tile requires the registered pilot with --version 2026.12.23 --wandb-mode offline")
+    if replay_span is not None and run.run_id != REPLAY_PILOTS[size, replay_span]:
+        raise ValueError("--replay-span requires the registered pilot with --version 2026.12.23 --wandb-mode offline")
 
     # Only the restore point advances. The optimizer and shuffled mixture keep their original phase origin.
     source_step = start + resume_offset
@@ -1256,6 +1301,8 @@ def pilot(
             if execution.balance_attention_rows:
                 raise ValueError("--tile requires the audited optimizer batch ordering")
             data = with_tiles(data, arm=tile)
+        elif replay_span is not None:
+            data = with_replay_spans(data, arm=replay_span)
         elif replay_fraction:
             data = with_replay(data, fraction=replay_fraction)
         elif relabel is not None:
@@ -1535,6 +1582,11 @@ def pilot(
     help="Direct 262K only. Place the matched distractor after or before the true passage following tile_audit.",
 )
 @click.option(
+    "--replay-span",
+    type=click.Choice([arm.value for arm in ReplayArm]),
+    help="Direct 262K only. Put a verbatim training passage in the far or near slot after replay_audit.",
+)
+@click.option(
     "--tail-factor",
     type=click.FloatRange(min=0, min_open=True),
     default=1.0,
@@ -1590,6 +1642,7 @@ def main(
     return_density: str | None,
     move_mention: str | None,
     tile: str | None,
+    replay_span: str | None,
     history: str,
     full_history_period: int | None,
     cut_history_period: int | None,
@@ -1674,6 +1727,7 @@ def main(
         return_density=ReturnArm(return_density) if return_density else None,
         move_mention=MoveArm(move_mention) if move_mention else None,
         tile=TileArm(tile) if tile else None,
+        replay_span=ReplayArm(replay_span) if replay_span else None,
         intact=intact,
         history=History(history),
         full_history_period=full_history_period,

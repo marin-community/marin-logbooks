@@ -19,13 +19,13 @@ from .prefix_swap import _hash, _key, _manifest, blocks
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .repeat_pilots import repeat_pilot
 from .temporal_mean import TemporalMean
-from .train import TILE_PILOTS
+from .train import REPLAY_PILOTS, TILE_PILOTS
 
 
 def _files(root, size, group, *, exchanged=False, treatment=Treatment.MENTION):
-    seed = 262145 if size == "d1024" else 262144
-    runs = {"dirs262145" if size == "d1024" else "dir": repeat_pilot(size, seed, "full")}
-    pilots = TILE_PILOTS if treatment == Treatment.PASSAGE else MOVE_PILOTS
+    seed = 262145 if size == "d1024" or (size == "d768" and treatment == Treatment.REPLAY) else 262144
+    runs = {"dirs262145" if seed == 262145 else "dir": repeat_pilot(size, seed, "full")}
+    pilots = {Treatment.PASSAGE: TILE_PILOTS, Treatment.MENTION: MOVE_PILOTS, Treatment.REPLAY: REPLAY_PILOTS}[treatment]
     runs.update({f"{treatment}{arm}": pilots[size, arm] for arm in ("far", "near")})
     panels, first = {}, {}
     for tag in GROUPS[group]:
@@ -133,15 +133,18 @@ def test_single_width_uses_its_own_control_and_checks_all_domains_and_caps(tmp_p
         assert altered.outcomes["book_code"]["mean"].joint["all"].passed
 
 
-def test_passage_uses_own_checkpoints_for_native_and_exchanged_history(tmp_path):
-    panels, _ = _files(tmp_path, "d1536", "cross", exchanged=True, treatment=Treatment.PASSAGE)
-    result = compare(tmp_path, panels, "d1536", treatment=Treatment.PASSAGE, swapped=True)
+@pytest.mark.parametrize(
+    "treatment,size,pilots", [(Treatment.PASSAGE, "d1536", TILE_PILOTS), (Treatment.REPLAY, "d768", REPLAY_PILOTS)]
+)
+def test_passage_uses_own_checkpoints_for_native_and_exchanged_history(tmp_path, treatment, size, pilots):
+    panels, _ = _files(tmp_path, size, "cross", exchanged=True, treatment=treatment)
+    result = compare(tmp_path, panels, size, treatment=treatment, swapped=True)
     assert result.outcomes["book_code"]["mean"].changes["far_minus_near"]["full"].value == pytest.approx(-0.0009)
     assert result.swapped["all"].outcomes["book_code"].far_minus_near["benefit"].value == pytest.approx(0.00085)
-    path = tmp_path / "cg169-project262-d1536-262x16tilefar-u64-a.jsonl"
-    path.write_text(path.read_text().replace(TILE_PILOTS["d1536", "far"], MOVE_PILOTS["d1536", "far"]))
+    path = tmp_path / f"cg169-project262-{size}-262x16{treatment}far-u64-a.jsonl"
+    path.write_text(path.read_text().replace(pilots[size, "far"], MOVE_PILOTS[size, "far"]))
     with pytest.raises(ValueError, match="Unexpected checkpoint"):
-        compare(tmp_path, panels, "d1536", treatment=Treatment.PASSAGE)
+        compare(tmp_path, panels, size, treatment=treatment)
 
 
 def test_unchanged_control_can_veto_a_positive_near_comparison(tmp_path):
