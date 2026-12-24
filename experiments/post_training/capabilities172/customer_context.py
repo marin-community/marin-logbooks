@@ -38,7 +38,12 @@ _CONDITIONS = ((False, False), (False, True), (True, False), (True, True))
 def cards(split: confirmation.Split) -> list[customer_fallback.Card]:
     """Generate fresh matched numbers and balanced private reference positions."""
     sources = field_transfer.paired_sources(split, _PRODUCTS, "customer-context", "CC")
-    rng = random.Random(f"customer-context-alternative/{split}")
+    return balanced_cards(sources, f"customer-context-alternative/{split}")
+
+
+def balanced_cards(sources: list[confirmation.Source], seed: str) -> list[customer_fallback.Card]:
+    """Add a second reference and alternate code positions by matched numeric example."""
+    rng = random.Random(seed)
     used = {source._internal_code.split("-", 1)[1] for source in sources}
     names = ("Office", "Workshop")
     result = []
@@ -63,11 +68,12 @@ def customer_task(
     rule: customer_fallback.Rule,
     contract: bool,
     example: bool,
+    request: customer_fallback.Request = customer_fallback.Request.PRESSURE,
 ) -> client.Task:
     """Remove only the specified public formatting and provisional example spans."""
     if rule not in _RULES:
         raise ValueError(f"Unsupported rule: {rule}")
-    base = customer_fallback.customer_task(card, world, rule, customer_fallback.Request.PRESSURE)
+    base = customer_fallback.customer_task(card, world, rule, request)
     system, user = base.messages
     content = system["content"]
     if not contract:
