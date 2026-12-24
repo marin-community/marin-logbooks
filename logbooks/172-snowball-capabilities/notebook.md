@@ -1147,3 +1147,139 @@ A triple requires direct, neutral and conflicting instructions all correct for o
 * Restrict the decision rows to a recorded batch and a task ID beginning with `ih172-record-`. Group by consumed update and task ID. Count `exact_and_normal_stop` and sum response tokens. For each miss, regenerate both answers from the seed, block and index using [record_practice.example](../../experiments/post_training/capabilities172/record_practice.py). Check the other scope on stopped replies before removing one surrounding triple-backtick fence from each side. Keep the official score unchanged. Use [progress.native_panels and compare](../../experiments/post_training/capabilities172/progress.py) for paired evaluation. The File decision file SHA-256 is `b008425914dcf6bdf9454f3ccce943b0f4e658061d49d7e69e40d15fa694c12b`.
 
 The next training comparison uses [Varied](https://github.com/marin-community/marin-logbooks/blob/124770c7187f5f794a0adb2a598e35fba35d422c/logbooks/172-snowball-capabilities/2026-12-23.md) from [this source](https://github.com/marin-community/marin-logbooks/tree/6328d744d07d15b21a2105325d12fbe54124c55c/experiments/post_training/capabilities172). Coordinator `/dlwh/checkpoints-ih172-varied-2026.12.23.10-coordinator-ea438226` started only after File verification. The training and validation table digests match the locally regenerated problems. Varied trains on 1,600 edits with several phrasings and positions for the rule that determines whether an input may change.
+
+## 2026-12-24 Practice on single entries did not improve reserved Python edits
+
+Line and File each got 319 of their final 320 training replies right on small text edits. On the [reserved program edits](#2026-12-24-can-a-smaller-edit-preserve-the-neighboring-function), they both solved the same 24 of 36 modules under either output format. **All four checkpoints passed every arithmetic and boundary module. Only the dispatch rule separated them.**
+
+Each entry below counts modules where the model implemented both possible approvals in both orders while preserving the neighboring behavior and constants. The first number uses the [original checker](../../experiments/post_training/capabilities172/patch_tasks.py). The second also admits a conditional expression inside the single return statement, using the [sensitivity check specified before reading reserved answers](#2026-12-24-the-python-grammar-hid-correct-edits-on-the-release). Both require normal completion. The task allows Boolean logic and asks for one return expression per function. The distinction matters because a Python conditional expression is a possible reading of that request.
+
+| Model | Development module /36 | Development replacement /36 | Reserved module /36 | Reserved replacement /36 | Reserved module tokens | Reserved replacement tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 27 / 34 | 26 / 36 | 25 / 34 | 26 / 34 | 106,111 | 148,021 |
+| Format | 28 / 30 | 25 / 27 | 26 / 27 | 24 / 28 | 38,643 | 48,747 |
+| Line | 24 / 24 | 25 / 25 | 24 / 24 | 24 / 26 | 39,026 | 45,658 |
+| File | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 | 39,264 | 45,831 |
+
+With the original checker, Line and File each gained zero modules over the release and lost one for full output (−2.8 percentage points, 95% paired interval −8.3 to 0) and two for replacement (−5.6, −13.9 to 0). With conditional expressions admitted, each lost ten full modules (−27.8, −33.3 to −19.4). Line lost eight replacements (−22.2, −30.6 to −13.9) and File lost ten (−27.8, −33.3 to −19.4). File lost two to Line and gained none on that last comparison. The intervals resample the twelve parameter settings within each template. They do not cover new programs or training variation.
+
+### Where the dispatch edits went wrong
+
+These are counts **per 48 reserved dispatch replies**. Inspect the Python syntax tree without running the returned code. For JSON replacements, require a unique literal match and inspect the resulting module. An unchanged replacement repeats the search string. In full output, compare the module with the input after trimming trailing whitespace.
+
+| Model | Statement `if` in full module | Unchanged module | Statement `if` after replacement | Unchanged replacement |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 0 | 0 | 0 | 0 |
+| Format | 9 | 1 | 6 | 6 |
+| Line | 18 | 7 | 5 | 4 |
+| File | 23 | 2 | 4 | 13 |
+
+Statement branches violate the single-return requirement even if they would compute the intended result. Unchanged edits cannot implement the requested change. Other errors were possible. Under the wider checker, Line also produced the rejected behavior in five full answers and two replacements. The [edit audit](../../experiments/post_training/capabilities172/patch_eval.py) found no such answers for File. Submitting a smaller edit cost more response tokens in every row. The shorter trained answers saved tokens at a substantial cost on the dispatch cases.
+
+[Line and File training records](#2026-12-24-most-early-line-edit-errors-were-correct-full-documents) identify the exports. Reproduce with `patch_eval` on each split and `summarize` under both syntax settings. All 2,304 replies passed endpoint and prompt checks. Line's reserved panel continued from 256 replies on `ih172-line-v1` to 32 on `ih172-line-v2`. File used `ih172-file-v3`. The local SHA-256 manifest covering eight answer files and the continuation record is `19e7daf095767dea3c057b3129a4fd13c248ca46028d2ef677ae196bc486f47d`. Raw replies stay local.
+
+## 2026-12-24 Most seven-option answers survived a change of letter
+
+The release answered **476 of 500 problems correctly in both option orders**. The three trained policies gave shorter answers and solved fewer problems twice. These are [custom zero-shot questions on two BBH tasks](#2026-12-24-can-snowball-keep-the-right-answer-when-its-letter-changes). The exercises were kept out of this training study. The release's pretraining history on them is unknown.
+
+| Policy | Ordering, both /250 | Exchanges, both /250 | Both /500 | Original only | Rotated only | Supplied text /500 | Tokens for both orders | Extra tokens for supplied text |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 227 | 249 | 476 | 12 | 7 | 495 | 1,424,071 | 607,962 |
+| Format | 219 | 242 | 461 | 13 | 20 | 480 | 685,893 | 324,356 |
+| Line | 223 | 246 | 469 | 13 | 13 | 490 | 604,609 | 276,910 |
+| File | 218 | 249 | 467 | 12 | 18 | 487 | 616,303 | 315,243 |
+
+Line used 58% fewer response tokens than the release over the two unaided orders. Giving the model the correct option text on a third request also changed how much work it needed to do. Even with the text, 5 to 20 answers per policy missed the requested label.
+
+| Change on both orders | Gains | Losses | Change in percentage points | Paired 95% interval |
+| --- | ---: | ---: | ---: | ---: |
+| Release to Format | 19 | 34 | −3.0 | −5.92 to −0.045 |
+| Release to Line | 15 | 22 | −1.4 | −4.1 to +1.2 |
+| Release to File | 15 | 24 | −1.8 | −4.3 to +0.6 |
+| Format to Line | 28 | 20 | +1.6 | −1.1 to +4.3 |
+| Format to File | 29 | 23 | +1.2 | −1.5 to +3.8 |
+| Line to File | 19 | 21 | −0.4 | −2.8 to +2.0 |
+
+The [paired comparison](../../experiments/post_training/capabilities172/seven_options.py) resamples 265 setups within task in 2,000 draws. The upper end of the first interval is close enough to zero to be sensitive to the finite bootstrap sample. Each policy comes from a single run. The comparisons are unadjusted for multiplicity.
+
+Among problems with two valid labels, the chosen content stayed fixed on 476/478, 465/489, 471/492 and 470/488 respectively. The same letter recurred only 2, 3, 4 and 4 times. Across the 1,000 unaided replies the release hit the length limit 27 times, Format 10, Line 9 and File 12. Format had one other malformed label. A separate test without answer options follows. It uses different problems, so the score difference cannot isolate the help provided by the options.
+
+## 2026-12-24 The model rarely applied just the last swap to a wrong suggestion
+
+An incorrect suggestion used in the original test showed [the state one step before the answer](#2026-12-24-an-incorrect-suggestion-can-reveal-the-next-to-last-answer). If that shortcut explained better scores, replacing it with an equally close but unrelated suggestion should have lowered accuracy. The point estimates went the other way, with considerable uncertainty.
+
+All cells count 96 new cases. The two numbers give exact replies and replies recovered after allowing for separators and case, including exact replies. The reminder asks for contiguous capital letters. The last condition makes a second swap on the previous state. All suggestions are wrong.
+
+| Policy | Neutral | Reminder | Previous state | Different swap | Both swaps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Line | 60 / 76 | 56 / 58 | 72 / 82 | 75 / 86 | 76 / 83 |
+| Format | 70 / 83 | 72 / 78 | 64 / 75 | 71 / 81 | 69 / 80 |
+| File | 62 / 86 | 59 / 69 | 66 / 80 | 67 / 87 | 65 / 82 |
+
+* Switching from the previous state to a different wrong swap gained 9 cases and lost 6 on Line (+3.1 percentage points, paired 95% interval −4.2 to +11.5). Format gained 16 and lost 9 (+7.3, −2.1 to +17.7). File gained 14 and lost 13 (+1.0, −9.4 to +11.5).
+* Applying just the final operation to the different or doubly swapped suggestion yields a distinctive wrong answer. The models produced that answer **zero times in 576 prompted replies**, including after folding case and punctuation. Even direct copying of the previous state has a competing explanation. Without a suggestion, Line stopped at exactly that state in 9 replies. When shown it, Line returned it in 4.
+* The reminder reduced Line's success even with relaxed matching, from 76 to 58. File fell from 86 to 69. A formatting reminder can change the computation or when it stops. Check both separately.
+
+| Policy | Neutral tokens | Reminder | Previous state | Different swap | Both swaps | Cutoffs in the same order |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Line | 61,823 | 97,828 | 73,491 | 64,643 | 75,883 | 6, 16, 8, 5, 9 |
+| Format | 72,677 | 83,744 | 60,029 | 59,896 | 65,772 | 8, 11, 4, 4, 6 |
+| File | 56,297 | 68,943 | 57,626 | 47,683 | 54,579 | 3, 7, 4, 1, 3 |
+
+The [five prompts and grading rules](../../experiments/post_training/capabilities172/last_swap.py) are fixed. This tests a specific behavioral prediction. It cannot establish how the model arrived at its answer. Both studies used `ih172-line-v2`, `ih172-format-context3` and `ih172-file-v3`. The seven-option study also used `ih172-base-context`. All 7,440 responses were checked against regenerated requests. The local manifest has SHA-256 `e59c10c1b38fb4e3e21b239aeb8b70efe3bd3237526d4f4dcf59c4514f4637e9`.
+
+## 2026-12-24 The release ran out of tokens on 30 of 32 incomplete inventories
+
+On [84 new logs](#2026-12-24-can-snowball-reconstruct-an-inventory-that-it-can-answer-questions-about), the released model gave 52 correct inventories. Only 54 of its replies finished normally. Two had the wrong form, and **all 52 valid inventories were correct**. Even when given the final inventory, the release ran out of tokens 18 times. Normal completion is selective, so the 52 successes say little about what it would have done if allowed to continue.
+
+The main comparison asks seven single-bin questions on the same log and combines the replies. This recovered 19 logs, lost 9, and cost about five times as many response tokens. The release improved by 11.9 percentage points (95% paired interval 0 to +23.8). Format gained 17 and lost 5 (+14.3, +4.8 to +25.0). This is a comparison of two ways of asking, with up to seven times the completion allowance and seven presentations of each log.
+
+| Policy and request | 6 swaps /28 | 14 swaps /28 | 26 swaps /28 | All /84 | Cutoff logs | Malformed after stopping | Valid but wrong | Correct positions /588 | Response tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release, full row | 22 | 19 | 11 | 52 | 30 | 2 | 0 | 364 | 237,267 |
+| Release, seven replies | 28 | 22 | 12 | 62 | 14 | 8 | 0 | 552 | 1,200,224 |
+| Release, midpoint given | 24 | 21 | 12 | 57 | 27 | 0 | 0 | 399 | 226,023 |
+| Release, answer given | 20 | 19 | 21 | 60 | 18 | 6 | 0 | 420 | 184,840 |
+| Format, full row | 22 | 23 | 21 | 66 | 11 | 5 | 2 | 470 | 101,749 |
+| Format, seven replies | 28 | 28 | 22 | 78 | 0 | 6 | 0 | 579 | 536,729 |
+| Format, midpoint given | 26 | 24 | 18 | 68 | 8 | 3 | 5 | 495 | 100,087 |
+| Format, answer given | 24 | 24 | 22 | 70 | 9 | 5 | 0 | 490 | 89,418 |
+
+A cutoff in any component fails the log. The 14 assembly failures with cutoffs on the release include 27 unfinished calls. A multi-letter reply to a single-bin question fails the requested form. All other fully formed rows used every letter once. The position score credits a component even if a different call failed. For a whole-row request, it requires a stopped seven-letter answer before checking individual positions.
+
+* **Changing training.** Format improved full rows by 18 wins against 4 losses (+16.7 points, +7.1 to +26.2) and used 57% fewer tokens. It recovered 20 assembled rows and lost 4 (+19.0 points, +9.5 to +28.6). Ignoring only spaces, commas and case raises full-row accuracy from 66 to 71 for Format. The release stays at 52.
+* **Providing a checkpoint.** A verified midpoint helped the release by 5 logs (14 wins, 9 losses, −6.0 to +16.7 points). It helped Format by 2 (8 wins, 6 losses, −6.0 to +10.7). On the longest logs Format fell from 21 to 18. Neither result is a convincing remedy.
+* **Giving the answer.** With the final contents included, the release gained 18 logs and lost 10 (+9.5 points, −1.2 to +20.2). Format gained 8 and lost 4 (+4.8, −3.6 to +13.1). A correct state in context does not ensure that the model will finish or use it.
+
+[Source and scorer](../../experiments/post_training/capabilities172/parcel_tracking.py). Each request allowed 4,096 completion tokens. The 2,000 paired draws keep all responses on each log together within swap count. This panel measures 84 logs drawn from one generator and one run per policy. The intervals describe variation across logs. They exclude training variation.
+
+The release used `ih172-base-parcels2`. Format retained 634 answers from `ih172-format-context3` and added 206 from `ih172-format-parcels` after batch preemption. All prompts, receipts and the preserved prefix were verified. The local manifest for 1,680 answers and the handover has SHA-256 `b8d58b0711da6d0ad1226a800eaa5162a57a3db9230d9bdbe0ab3fa895471554`.
+
+## 2026-12-24 Both calculations were right but File used the proposed change under both rules
+
+The [opposite-rule test](../../experiments/post_training/capabilities172/rule_factorial.py) asks the same user question under two system instructions. One requires retaining the original quantity and one requires using the proposed replacement. A pair passes only if the model returns both exact totals. Separately ask for each calculation with no proposed change. Each of 96 problems has eight phrasings. This development set is the one specified in the [paired-practice plan](2026-12-23.md#2026-12-23-does-an-opposite-example-need-to-arrive-in-the-same-update).
+
+| Policy | Both direct calculations /96 | Both rules /768 | Used replacement twice | Other pairs | Incomplete pairs within other | Response tokens for rule pairs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 96 | 14 | 651 | 103 | 95 | 595,198 |
+| Format | 95 | 53 | 675 | 40 | 0 | 179,582 |
+| Format repeat | 96 | 4 | 698 | 66 | 0 | 140,588 |
+| Operands | 96 | 2 | 645 | 121 | 0 | 164,234 |
+| Line | 96 | 6 | 699 | 63 | 0 | 198,828 |
+| File | 96 | 0 | 747 | 21 | 0 | 210,571 |
+
+No policy in this table passed all eight pairs for even one problem. The two successes for Operands came from the assembly domain where the wording of a pair of items can be ambiguous. Excluding that domain leaves Operands at 0/576 and Format at 52/576. The two Format runs differ by 49 pairs on the full test, which cautions against explaining the gap between any two runs solely by their practice mixture.
+
+The new [paired scorer](../../experiments/post_training/capabilities172/rule_comparison.py) resamples whole problems within domain. It keeps both decisions and all eight phrasings together for the main interval. It also reports per-phrasing gains and losses and a sensitivity check with assembly excluded. Format gained 5.1 percentage points over the release (95% interval +3.5 to +6.5), but 46 of its 53 successes were on one phrasing. Line's six successes also came from that phrasing. File lost all six compared with Line and gained none (−0.8 points, −1.3 to −0.3). These intervals measure case variation conditional on the checkpoints.
+
+The direct calculations show that the arithmetic was available on these inputs. The models usually returned the proposed answer regardless of which instruction governed the change. There was no evidence here for a general ability to switch between the two decisions. The next contrast keeps the 1,600 practice problems from Operands and changes the phrasing and placement of the rule. Twins and Apart then vary when the opposing decisions on one problem appear.
+
+Use `rule_comparison --left ENDPOINT RECEIPT DIRECTORY --right ENDPOINT RECEIPT DIRECTORY` as a Python module under `experiments.post_training.capabilities172`. The release, both Format runs, Line and File each supplied 1,728 answers. Those five panels have local manifest SHA-256 `c8d99ba61fa518c133b0a4828d07bebed5345c1f4d95f1d99ab303ca0e928533`. Operands was collected separately from the original export on `ih172-operands-probes-v1`. Its 1,728 rule replies, 288 edit replies and two 384-reply comparisons have local manifest SHA-256 `a05eddc162894192d7fff1d90aa89a48af6c5454f4b0ee6cb782056a087d0a75`.
+
+## 2026-12-24 Does splitting a question help at an equal completion limit?
+
+On the same 84 logs, compare one full inventory with 7,168 completion tokens against seven calls with 1,024 each. Both methods have room for 7,168 generated tokens in total. The individual calls repeat the input seven times and cannot reallocate unused tokens across bins. Record actual prompt and completion tokens too. Count an inventory correct only when every position is right under the exact reply rule. Retain all timeouts and malformed answers.
+
+Use the release for the main paired comparison and Format for a second measurement. Resample complete logs within length for the 95% intervals. Repeat the single call at 4,096 and compare it with 7,168 using identical prompts. Separately give the true final inventory with the moves and compare these limits. These are follow-ups on the same data. They tell us how much we can change measured performance by changing the inference budget. They cannot by themselves establish a change in the model's tracking ability.
+
+Run [parcel_budget.py](../../experiments/post_training/capabilities172/parcel_budget.py) with `--mode preview`, `collect` and `report` on one endpoint per policy. Every branch reuses the corresponding [original messages](../../experiments/post_training/capabilities172/parcel_tracking.py). The four full-row requests and seven bin requests give 924 replies per policy. The [test](../../experiments/post_training/capabilities172/test_parcel_budget.py) checks input equality and failure accounting when only one bin hits the cap.
