@@ -997,3 +997,18 @@ At d1536, predict the **matched compute** difference at 128 by transferring the 
 Use `pool_effect --panel cross --recipient d1024 --mean --exposure d1024 0.049491731652519855 --verify`, then the same command with `--panel b262`. For d1536 supply `--donors d1024` and both exposures, keeping `--verify` for after scoring. Repeat with both donors for d2048. Exposure increases from the [measured streams](https://github.com/marin-community/marin-logbooks/blob/5631f05bcc43fab56e9b95efa7dc52ba015ce33e/logbooks/169-mochiko-context/notebook.md#2026-12-24-0730-utc---real-exposure-makes-the-262k-intervention-55-times-as-large-at-the-top) are d1024 0.049491731652519855, d1536 0.08764437243283862, d2048 0.12181611886121424. The primary outcome is the mean treatment effect on 159 documents. Keep both sources separate, show joint limit tests, and check raw on the same rows. Use the six caps plus G4 and G64 on 159 and the original three caps plus G4 and G64 on 24 books. Intervals condition on the observed streams.
 
 Repeat only the d1024 CPU audit with a digest of each matching corpus hash plus document ID for a leave-one-out check. The earlier control hit refers to one evaluation **example**, with an unknown number of matches. No raw text or identifiers in the report. The synthetic pool, audit and temporal-mean checks passed 44 tests.
+
+### 2026-12-24 07:39 UTC - Test the extension clock on the 159 documents
+
+For the 262K direct trajectory score raw 65dir and every durable 262x16dir save on crossbooks262 and project262. Use the six-condition native evaluation of the 05:02 panel. Keep the native rows for d2048 even when there are conditional predictions in separate fields. Preserve the direct comparison on 24 books separately.
+
+| Width | Saves from the direct 65K handoff | Last of three early saves |
+| --- | --- | --- |
+| d768 | 1, 2, 4, 8, 16, 32, 64, 95 | Donor only |
+| d1024 | 2, 4, 8, 16, 32, 64, 128, 254 | 16 |
+| d1536 | 4, 8, 16, 32, 64, 128, 256, 512, 754 | 32 or 128 |
+| d2048 | 8, 16, 32, 64, 128, 256, 512, 1024, 1833 | 32 or 128 |
+
+Use only smaller donors. Predict from the 65K parent alone by transferring mean change at equal fraction of the 262K budget. Compare to equal accumulated learning rate, nearest width at equal fraction and no change. Then transfer the increment after three consecutive geometric saves ending at the step in the table. The primary three-point forecast averages the fraction forecast and a local linear fit in inverse square root of step. No extrapolation of donor curves. Equal integrated MuonH LR has three, two, one and zero donors at d2048 256/512/1024/1833. For d2048 the primary tests begin at 64. Smaller widths count as replays because some results are known.
+
+Report error in G64 and worst error across 4K/16K/64K/full/G64. For a shorter run vs 1833 require short and full loss increases and G64 reduction each ≤.0005 BPB. Require both sources to pass, also show the equal-weight aggregate separately. Charge all saves used to select a stop. Report measured costs from launch through durable endpoint including both starts at d2048 after 128. Recheck the chosen stop on the separate 192 documents.
