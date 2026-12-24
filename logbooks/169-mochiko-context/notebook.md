@@ -557,3 +557,23 @@ At 65K on 238, all 714 common 4K, 16K and full raw totals of the 4096 mean repro
 At d1536 direct 65K step 2560 the four-save mean changes 4K/full/G4 by −.001161/−.001219/+.000057 on 79 and −.001143/−.001141/−.000002 on 238. The adjusted transfer overstated the 238 improvements by .001293/.001109. The predicted gain change was −.000186.
 
 **Order and amount.** At d768 update 256, long-first changes 4K/16K/full/G4 by −.000503/−.000294/−.000084/−.000419 and −.000212/−.000281/+.000083/−.000295 relative to ordinary order. Short-first gives −.000584/−.000221/−.000306/−.000278 and +.000090/+.000336/+.000223/−.000133. Neither meets the replication criteria. Use the already registered d1024 verification before considering a larger run. At d1024 256 the 32× vs 16× changes are +.000534/−.000733/+.001267 and −.000081/−.000161/+.000080 in 4K/full/G4. The short limit just fails on development, whereas 32× wins by a small amount on 238. The earlier 128 win did not hold on both.
+
+### 2026-12-24 04:42 UTC - Freeze from 4608 at d2048 and the third d1024 pilot
+
+**65K prospective holdouts.** The d2048 blend at 4352 gave maximum errors .000432/.000036 on 79/238, compared with .000496/.000233 for the common slope. Measured 4K/full/G4 were .541930/.505459/.036470 and .517514/.478802/.038712. At 4608, measured .541167/.504977/.036190 and .517283/.478795/.038487. The errors were .001049/.000316 for the blend and .000215/.000439 for the common slope. Forecasts matched the frozen values. On 238, going from 4352 to 4608 improved 4K more than full, so gain fell.
+
+Refit from 4608 using `long_transfer --origin 4608` and `shared_shape --origin 4608` with d2048 and both panels. Keep the original stop decisions. SHA-256 values `f401d8c23bbf8b174e4c4e47a4c09fc196068652c7a749e4760c9f2e082130e1` and `6cfa1e3218042cacb3dd9d0bb83986b8891177df92188090cea583ceb252ba63`.
+
+| Update | Blend on 79 | Blend on 238 | Shared on 79 | Shared on 238 |
+| --- | --- | --- | --- | --- |
+| 4864 | .540956/.504619/.036337 | .517221/.478681/.038539 | .541620/.505107/.036513 | .517332/.478519/.038813 |
+| 5120 | .540707/.504308/.036399 | .517128/.478566/.038561 | .541531/.504910/.036621 | .517274/.478368/.038906 |
+| 6144 | .539565/.503164/.036401 | .516654/.478123/.038531 | .541217/.504211/.037006 | .517070/.477833/.039237 |
+
+**262K prospective holdout.** At d1024 update 8, G64 .008886 vs .009374 forecast by matching fractional progress. Worst error over all five outcomes was .000765 vs .002141 held and .001961 using equal steps. Run `direct_262 --recipient d1024 --origin 8` to combine the three first saves with the d768 changes. SHA-256 `9e18cb54246ce0e9525fd4ea7cea80a968ee3e44e0a1cec1dfdf76424f1f69a2`.
+
+| Update | 4K | 64K | Full | G4 | G64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 16 | 1.008265 | .987336 | .978204 | .030061 | .009132 |
+| 32 | 1.008949 | .988005 | .978445 | .030504 | .009560 |
+| 254 | 1.008753 | .986333 | .976450 | .032303 | .009883 |
