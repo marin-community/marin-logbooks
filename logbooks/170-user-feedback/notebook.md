@@ -341,3 +341,43 @@ On 72 development bookings with a directly stated count, the release passed all 
 The common-draft subset was selected after seeing the outputs. Its 112 estimates share bookings. The difference in repair after retry was −41.9 points for Format (−56.9 to −27.3, resampling entire bookings within family). On the relative-count requests, asking Format about the rate caused six correct answers to revert exactly to the earlier estimate. Telling the release that a correct answer was right and asking for another copy damaged 22/206. For a workflow, accepting a correct draft could simply end the conversation.
 
 **Decision.** A feedback model should beat a generic retry *and* justify its cost compared with the fixed reminder. Include previously correct replies and vary which field is wrong. Measure when the user can safely accept, and when they can point out the relevant part of a request without receiving the solution. Preserve the scripted branches as controls. The large effect on Format alone cannot tell us whether a learned customer is useful.
+
+## 2026-12-24 The customer spotted the wrong estimates and usually asked for an arithmetic check
+
+The release acted as the customer on real estimates from both assistants. On Format’s relative-count requests, it accepted **86/88 good estimates** and **3/128 wrong ones**. It chose arithmetic on 114 of the 122 replies whose totals matched the opening price. Only five got a price check. The visible JSON gives the count and total but omits the rate, so the customer can see that the sum is wrong without knowing how the assistant obtained it.
+
+I used [four choices in two orders](https://github.com/marin-community/marin-logbooks/blob/fedc9919c081fa2fa70e473d33e1aa2b68236ed8/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-a-customer-choose-a-useful-check-on-the-actual-drafts). Acceptance keeps the draft. The three alternatives replay actual replies to requests for a second look, an arithmetic check or a price check. All branches start from the same visible assistant draft. A failure to choose counts as failure. To pass a booking the full record must be correct under **all three opening prices**. Each column below is out of 72 bookings.
+
+| Assistant and count request | Draft | Retry | Always check price | Customer | Reverse order | Correct in both orders | Expected with uniform choice | Expected with matched frequencies |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Format, relative | 2 | 3 | 59 | 15 | 12 | 11 | 12.1 | 10.4 |
+| Format, stated | 0 | 15 | 71 | 32 | 32 | 29 | 19.1 | 24.7 |
+| Release, relative | 63 | 65 | 71 | 71 | 70 | 70 | 65.8 | 63.3 |
+| Release, stated | 3 | 63 | 70 | 66 | 65 | 63 | 39.2 | 54.2 |
+
+For the primary row the customer won 13 and lost one against retry (+16.7 points, paired 95% interval +8.3 to +25.0). Against always asking about the price it won two and lost 46 (−61.1 points, −72.2 to −50.0). Matched draws choose independently for each answer using that menu’s observed action frequencies within assistant, edit, setting and opening price. The intervals resample whole bookings within setting.
+
+| Assistant and count | Accepted good | Accepted wrong | Requested another reply on good work | Invalid choices | Same valid action in both orders | Damaged by chosen reply | Customer + assistant generated tokens | Always check price, generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Format, relative | 86/88 | 3/128 | 2 | 1 | 190/216 | 0 | 291,761 + 59,814 | 107,974 |
+| Format, stated | 77/77 | 2/139 | 0 | 1 | 194/216 | 0 | 289,506 + 39,891 | 94,355 |
+| Release, relative | 202/206 | 0/10 | 4 | 0 | 202/216 | 0 | 251,767 + 15,741 | 256,221 |
+| Release, stated | 79/80 | 0/136 | 1 | 3 | 191/216 | 0 | 301,376 + 145,515 | 244,552 |
+
+Costs count the additional generation for deploying the first menu on each set of 216 estimates. The simulated user can spend more tokens on a decision than the assistant would have spent on another answer. The initial draft is common. Input tokens for the four customer paths, including any assistant request, were 154,141, 153,942, 108,614 and 154,275 in table order. On the reverse menu one good release relative draft was damaged. The release’s relative-count results have little headroom.
+
+### Does the customer notice when the answer changes?
+
+The [matched analysis](https://github.com/marin-community/marin-logbooks/blob/f5f599e3974fe861ff3399acf04f89af4bb342a9/experiments/post_training/capabilities172/paired_owner.py) selects identical conversations in which exactly one assistant got the answer right. Keep the menu fixed and change only the visible answer. On stated counts the customer accepted the good one and asked for a check on the other in **27/27** cases on both menu orders. The good draft came from Format 12 times and the release 15 times. These cases cover 23 bookings, so the perfect observed result still gives limited evidence.
+
+On relative counts the customer distinguished **112/118** in the primary order, 109 in reverse and 103 in both. The primary order accepted 116 good drafts and three wrong ones, a 95.8-point gap (paired 95% interval 92.0 to 99.1 across 69 bookings). All 118 good drafts here came from the release. The comparison mixes differences in draft style and correctness. The two drafts were reviewed independently.
+
+### What if a separate rule chose the check?
+
+In an exploratory replay, keep the decision to accept or ask for help, and direct every valid request to the price branch. On Format’s relative-count tasks this raised passes from 15 to 58 (43 wins, no losses). The fixed reminder still scored 59 with much less work. This suggests an immediate test on a mix of errors. Can an owner identify the relevant part of a request when the price is *sometimes* the issue? Keep correct controls, unrelated errors and a low-cost fixed script. These estimates show a narrow ability to check answers. They do not establish persistent user behavior in a free-form conversation.
+
+### Reproduction
+
+Use the [customer runner](https://github.com/marin-community/marin-logbooks/blob/fedc9919c081fa2fa70e473d33e1aa2b68236ed8/experiments/post_training/capabilities172/estimate_eval.py) with the prior price and revision panels. Use `--mode report`, endpoint `ih172-base-planning`, the Format receipt and the common source directory. Run the matched analysis with the same arguments except for `--mode`. The 864 drafts yielded 1,396 unique requests across both menu orders after sharing identical prompts. Nine hit the response limit. After a connection reset, I verified the 1,224 saved responses before and after collecting the remaining 172. All bound replies reproduced the scores.
+
+- Customer decisions. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-owner-estimate-189464ae0d68e020b53eb837c9caff801a5ad7625bd495384a1f694cc8fa3d97.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-owner-estimate-189464ae0d68e020b53eb837c9caff801a5ad7625bd495384a1f694cc8fa3d97.zip))
