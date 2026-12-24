@@ -1602,3 +1602,26 @@ Across the 24 trained policies the net gain on these 400 prompts ranged from fou
 Use the unconditional score to measure what users get within budget. Keep reporting which gains come from completing a response and which come from following the instruction more often when both finish. Neither conditioning rule isolates a causal effect. Selecting on earlier completion alone does not make a set immune to timeouts. This is a retrospective analysis of existing decodes. The intervals resample whole prompts within instruction-count strata. They leave out variation across decodes and training runs, and the policies share prompts and often training data.
 
 Reproduce with [prior_completion.py](../../experiments/post_training/capabilities172/prior_completion.py). Supply the pinned IFEval JSONL, `--release FIRST SECOND NEW` for the two initial release directories and the separate mechanisms directory, then `--policy NAME RECEIPT NEW` for each checkpoint. The 16 initial policies are joined by Switch, Crewroom, Poolroom, the Format repeat, the eastern Switch repeat, Line, File and Varied. Each record is checked against its request, serving endpoint, model and budget. No new inference entered this analysis.
+
+## 2026-12-24 Format finished more replies and missed more word minimums at the longer limit
+
+On the [separate IFEval passes](#2026-12-24-does-finishing-twice-predict-what-snowball-will-finish-next-time), what happens when the user requests a long answer? I picked this slice after seeing a difference by constraint. Each cell is **individual checks passed / normal stops** out of the fixed prompt count. A cutoff scores zero. Other instructions on the same prompt have their own grades.
+
+| Word requirement | Generated token limit | Prompts | Release | Format | Format repeat |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| At least | 4,096 | 34 | 11 / 11 | 14 / 27 | 11 / 30 |
+| At least | 7,168 | 34 | 17 / 18 | 13 / 31 | 12 / 31 |
+| Fewer than | 4,096 | 18 | 14 / 14 | 16 / 16 | 17 / 17 |
+| Fewer than | 7,168 | 18 | 13 / 13 | 16 / 16 | 17 / 17 |
+
+At 7,168 tokens Format lost eight of the release’s 17 successes on minimums and gained four. The repeat lost eight and gained three. Six losses overlap. Counting words with whitespace alone preserves every native miss. Five of Format’s eight regressions and two of the repeat’s eight fall more than 20% short by this measure. Neither training run lost a single successful maximum check. Across the original 24 policies, 16 scored below the release on minimums at 7,168, versus one at 4,096.
+
+The samples are small. The paired 95% intervals on minimums at 7,168 span −32.4 to +8.8 points for Format and −32.4 to +2.9 for the repeat. They resample the 34 prompts. The repeat changed both the task draw and the training seed. The minimum and maximum checks use different prompts. This is a reason to test length control on identical content.
+
+To reproduce, load `ifeval` and `extended` from [mechanisms.py](../../experiments/post_training/capabilities172/mechanisms.py) with the saved model binding. Use [score_instructions](../../experiments/post_training/capabilities172/transfer_report.py) on the 538 registered cases. For each instruction ID ending in `:number_words`, group by the corresponding `relation` and count a pass when both `terminated_normally` and that position in `native_strict_instruction_pass` hold. Each case has at most one word bound. The plain count splits the visible answer on whitespace.
+
+### A writing check on identical briefs
+
+Freeze [48 new event briefs](../../experiments/post_training/capabilities172/notice_length.py) before collecting. Each needs the day, current room and check-in code verbatim and must omit the previous room. Ask for each notice independently with no length requirement, fewer than 120 words, at least 300 words, and the same minimum with a suggestion to aim for four paragraphs of about 100 words. Allow 7,168 generated tokens each and count words by whitespace as requested.
+
+The primary score counts events with correct labels and word counts in **both** the short and the unassisted long replies. Compare the extra suggestion on the same cases, check changes in label errors and cutoffs, and inspect apparent successes for padding. The literal checks cannot establish writing quality or completeness. Use the release, both Format draws and new retention runs. Keep this diagnostic separate from selecting candidates for replication.
