@@ -1697,3 +1697,24 @@ Three full batches in four yield **1.214× elapsed** vs 1.094× predicted and 1.
 **D2048.** On 159 the four-save mean through 256 measured .471061 full and .018119 G64 vs .470102 and .018247 predicted. Against the 65K parent, full improves .002155 [.001506,.002818] and 64K worsens .000181. This closes 21.5% [15.0,30.9] of the Qwen gap, with .000753 cost at 16K on code. At 64, adding half the full-minus-cut change to the matched 65K mean improves full .000905 [.000649,.001176] and G64 .000768 [.000496,.001067] on 192. The result on 159 was .000932 and .000763. Three training runs cost 2.68× as much elapsed time as the matched control if run in sequence. Reweighting both sides of the 64 split changes full/G64 by −.000095/+.000088 vs −.000090/+.000135 expected. The ordinary matched model still wins on full and gain.
 
 **Passages.** Both preflights passed. At D1536 and D2048 respectively, the continuation covers 6.798% and 6.866% of supervised weight with 68,133 and 70,710 additional novel distant returns in far vs near. Both have fewer than the unmodified stream. The modified arms lose all histories over 128 Ki and keep about 25% of weight beyond 64 Ki vs 35% originally. Compare far vs near to isolate the effect of the pertinent earlier text, and far vs unmodified to test usefulness. Run the [64-update pilot](https://github.com/marin-community/marin-logbooks/blob/73581b2734bbab365dc212651e1b541a5ce6e4f3/logbooks/169-mochiko-context/notebook.md#2026-12-24-1230-utc---move-a-passage-across-the-64k-boundary) with `--tile far` and `--tile near` at D1536. Use `displacement_effect --panel cross --recipient d1536 --treatment tile --swapped` with the same thresholds as the mention treatment. Also run the sensitivity without the overlapping project. The 31 focused training and averaging tests and nine comparison tests passed.
+
+### 2026-12-24 12:51 UTC - Scale the attention learning rate with model size
+
+**Hypothesis.** At a fixed 64 updates, the total scheduled MuonH rate falls by 3.85× from D768 to D2048. Try a larger relative update to global attention as width increases. The sum of rates is a heuristic for movement. Different widths need not change predictions by the same amount for the same sum. Keep the original optimizer and rates everywhere else. This is a speed and quality test at a common token budget. Over the entire 262K phase the larger widths have a larger total rate.
+
+Take A as the sum through step 64 from `horizon_262._rates`. Multiply only global Q/K/V and output projection rates by the square root of A at D768 divided by A at this width, rounded to three decimals. Compare to a fixed 1.5× and the ordinary 1×. Use the direct 65K handoff, 16× sampling, inherited attention, original shuffle and batch, averaging 8/16/32/64. Report the raw checkpoint separately.
+
+| Width | Native A | Scaled multiplier | Scaled A |
+| --- | ---: | ---: | ---: |
+| 768 | .047694 | 1.000 | .047694 |
+| 1024 | .031277 | 1.235 | .038627 |
+| 1536 | .018617 | 1.601 | .029806 |
+| 2048 | .012394 | 1.962 | .024317 |
+
+At D2048 this would approach the cumulative global rate of 128 ordinary updates (.024779). Require a fall of .0005 in full BPB, higher G64 and no more than .0005 higher short losses vs ordinary on each source, plus lower full and higher G64 vs fixed 1.5× for evidence that scaling helped. Use 159 then check without the overlapping project. Forecast each change at the next width as log multiplier times the mean change per log multiplier over both arms and smaller widths. Compare with copying arm effects and zero change. D1024 has no donors. The tests are prospective for the treatment. The panels and control scores have already informed the design. Use D1536 results to decide whether D2048 is worth the expense.
+
+**Other tests.** At D1024, extra loss on blocks with many distant returns vs matched placebo changed full by +.000004 and G64 by +.000136 after excluding the overlap. The gain came from .000140 worse 64K. Transfer predicts +.000004 full and +.000138 G64 at D1536, SHA-256 `7981ca2b8899b2f9228843dd53cfd8a7aad8a4a2debe303928e9b249eb095dfc`. Deprioritize this comparison.
+
+At D768, the extra lag-one read improves full .000273 on 159. Lag two improves .000356. Both improve code and worsen books. Benefit from the correct prefix falls by .000422 [.000144,.000708] for lag one as the unrelated-prefix loss improves even more. Neither passes. Six synthetic analysis tests passed.
+
+D2048 reached 512 direct updates in 6,198.101 s and 107.548 GB200-hours vs 6,200.326 s and 107.923 predicted. At D1536 full context every second or fourth batch took 880.355 s or 796.994 s. The incremental speedups were 1.248× and 1.379× vs predictions of 1.237× and 1.403×.
