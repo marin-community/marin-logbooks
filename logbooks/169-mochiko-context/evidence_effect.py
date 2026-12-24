@@ -5,22 +5,25 @@
 
     uv run python -m logbooks.169-mochiko-context.evidence_effect --recipient d1024 --panel cross --swapped
 
-Use --objective cue for aligned vs shifted continuation keys, teacher for
-aligned vs random teacher orientation, history for far vs near keys at one
-global layer, or weighting for current vs delayed evidence. Each uses the same
-native shuffle for its width. Use --exclude-overlap on cross for the project sensitivity. Re-run with
+Use --objective delta for differential vs late gradients, cue for aligned
+vs shifted continuation keys, teacher for aligned vs random teacher orientation,
+history for far vs near keys at one global layer, or weighting for current vs
+delayed evidence. Each uses the same native shuffle for its width. Use
+--exclude-overlap on cross for the project sensitivity. Re-run with
 --panel fresh for replication. Raw u64 is a sensitivity for the primary
 8/16/32/64 mean. On books and code separately require .0005 lower full
 BPB, higher G64, and at most .0005 higher 4K, 16K and 64K BPB than both
 placebo and native. The optional mean exchange additionally requires
 .0005 more benefit (swapped minus full) and no higher swapped loss than
-placebo. Cue training applies this exchange gate to the equal-source mean.
+placebo. Cue and delta apply this exchange gate to the equal-source mean.
 Other objectives require each source to pass it. Distraction is swapped minus
 64K BPB. Report the complete point decision only when exchanges are supplied.
 
 Paired document intervals and whole exchange-block intervals condition on
 the trained runs. Their pass fractions use different resampling units.
 Pooled estimates average the two domains after byte weighting within each.
+The pairs4096 sensitivity keeps only pairs retaining at most 4096 extra
+bytes beyond the recent 64K prompt in either direction.
 Measure training costs separately for each objective.
 """
 
@@ -51,7 +54,7 @@ from .prefix_swap import paired_blocks
 from .repeat_262 import GROUPS, PANELS
 from .repeat_pilots import ORIGINAL_SEED, repeat_pilot
 from .temporal_mean import EVIDENCE_PILOTS, TEACHER_PILOTS
-from .train import EVIDENCE_SEEDS, PILOT_WINDOW
+from .train import DELTA_PILOTS, EVIDENCE_SEEDS, PILOT_WINDOW
 
 
 class Objective(StrEnum):
@@ -59,6 +62,7 @@ class Objective(StrEnum):
     TEACHER = "teacher"
     HISTORY = "history"
     CUE = "cue"
+    DELTA = "delta"
 
 
 @dataclass(frozen=True)
@@ -74,6 +78,7 @@ TRIALS = {
     Objective.TEACHER: Arms("aligned", "randomized", "tch", TEACHER_PILOTS),
     Objective.HISTORY: Arms("far", "near", "view", HISTORY_PILOTS),
     Objective.CUE: Arms("aligned", "shifted", "cue", CUE_PILOTS),
+    Objective.DELTA: Arms("differential", "late", "delta", DELTA_PILOTS),
 }
 
 
@@ -228,7 +233,7 @@ def compare(
         exchange = {"all": _swapped(data, None), "pairs4096": _swapped(data, BRIDGE_LIMIT)}
         check = exchange["all"].both_sources
         if check is not None:
-            if objective == Objective.CUE:
+            if objective in (Objective.CUE, Objective.DELTA):
                 check = exchange["all"].outcomes["book_code"].joint
             passed = both["mean"]["all"].passed and check.passed
     return Result(

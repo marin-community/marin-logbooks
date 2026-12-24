@@ -90,7 +90,7 @@ from .split_plan import (
     fractional_steps,
     reverse_steps,
 )
-from .train import D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K, PILOT_WINDOW, REPLAY_PILOTS, TILE_PILOTS
+from .train import D2048_65K_STEP, D2048_65K_VERSION, DELTA_PILOTS, DIRECT_65K, PILOT_WINDOW, REPLAY_PILOTS, TILE_PILOTS
 
 SAVES = 4
 TAIL_SLOPES = (0.16, 0.24)
@@ -238,6 +238,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         or run in TEACHER_PILOTS.values()
         or run in HISTORY_PILOTS.values()
         or run in CUE_PILOTS.values()
+        or run in DELTA_PILOTS.values()
         or run in DENSITY_PILOTS.values()
         or run in MOVE_PILOTS.values()
         or run in TILE_PILOTS.values()

@@ -667,7 +667,7 @@ def test_density_arms_keep_the_original_direct_run_data_schedule_and_checkpoint(
             build(return_density=train.ReturnArm.RETURN, **conflict)
 
 
-def _repeat_config(size, arm, seed=None, *, saves=(8, 16, 32, 64), **overrides):
+def _repeat_step(size, arm, seed=None, *, saves=(8, 16, 32, 64), **overrides):
     step = train.pilot(
         size,
         phase="262k",
@@ -684,6 +684,11 @@ def _repeat_config(size, arm, seed=None, *, saves=(8, 16, 32, 64), **overrides):
         **overrides,
     )
     assert step.deps[0].read_only
+    return step
+
+
+def _repeat_config(*args, **kwargs):
+    step = _repeat_step(*args, **kwargs)
     return step.build_config(StepContext.for_fingerprint(step.runtime_args.keys(), step.deps))
 
 
@@ -908,6 +913,44 @@ def test_data_matched_cue_supervision_uses_the_same_handoff_and_model(size, seed
         audit = _repeat_config(size, "full", 262147, saves=(8,), cue_loss=train.Cue.AUDIT)
         assert audit.trainer.trainer.id == CUE_AUDIT
         assert audit.stop_step == train.DIRECT_65K[size][1] + 8
+
+
+@pytest.mark.parametrize("size,seed", [("d1024", 262145), ("d1536", 262144), ("d2048", 262144)])
+def test_delta_gradient_runs_native_pilot_with_transient_worker_patch(size, seed):
+    control = _repeat_config(size, "full", seed)
+    for mode in (train.DeltaMode.DIFFERENTIAL, train.DeltaMode.LATE):
+        step = _repeat_step(size, "full", seed, delta_gradient=mode)
+        assert step.run is train.run_attention_training
+        run = step.build_config(StepContext.for_fingerprint(step.runtime_args.keys(), step.deps))
+        trainer = run.trainer.trainer
+        assert trainer.id == train.DELTA_PILOTS[size, mode]
+        assert run.trainer.auxiliary_loss == train.DeltaGradient(mode)
+        assert trainer.load_checkpoint_path[-1] == control.trainer.trainer.load_checkpoint_path[-1]
+        assert run.model == control.model and run.optimizer == control.optimizer and run.data == control.data
+        assert run.model.report_capacity_overflow and not run.trainer.balance_attention_rows
+        assert run.trainer.data_seed == seed and trainer.seed == control.trainer.trainer.seed
+        assert trainer.checkpointer.keep == control.trainer.trainer.checkpointer.keep
+        assert run.stop_step == control.stop_step
+
+
+def test_delta_gradient_audit_cli_is_disjoint_from_paired_runs():
+    flags = (
+        "--size d1024 --phase 262k --from-direct-65k --attention inherit --long-weight 16 --delta-gradient audit "
+        "--version 2026.12.23 --wandb-mode offline --data-seed 262147 --updates 8"
+    ).split()
+    result = CliRunner().invoke(train.main, flags, catch_exceptions=False)
+    assert result.exit_code == 0 and f"grug/{train.DELTA_AUDIT}@2026.12.23" in result.output
+    for seed, options in (
+        (262147, dict(saves=(8,))),
+        (262145, dict(continue_after=(32,))),
+        (262145, dict(cue_loss=train.Cue.ALIGNED)),
+        (262145, dict(global_attention_lr_multiplier=1.5)),
+        (262145, dict(cut_history_period=4)),
+    ):
+        with pytest.raises(ValueError, match="--delta-gradient"):
+            _repeat_config("d1024", "full", seed, delta_gradient=train.DeltaMode.DIFFERENTIAL, **options)
+    with pytest.raises(ValueError, match="--delta-gradient"):
+        _repeat_config("d1024", "full", 262145, delta_gradient=train.DeltaMode.AUDIT)
 
 
 def test_history_view_smoke_is_disjoint_and_cannot_be_mixed_with_other_treatments():

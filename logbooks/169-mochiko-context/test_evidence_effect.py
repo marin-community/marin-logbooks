@@ -22,6 +22,7 @@ from .prefix_swap import _key, _manifest, blocks
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .repeat_pilots import repeat_pilot
 from .temporal_mean import EVIDENCE_PILOTS, TEACHER_PILOTS, TemporalMean
+from .train import DELTA_PILOTS
 
 
 def _files(root, size="d1024", group="cross", *, swapped=False, objective=Objective.WEIGHTING):
@@ -33,6 +34,8 @@ def _files(root, size="d1024", group="cross", *, swapped=False, objective=Object
         pilots.update({f"view{arm}": HISTORY_PILOTS[size, arm] for arm in ("far", "near")})
     elif objective == Objective.CUE:
         pilots.update({f"cue{arm}": CUE_PILOTS[size, arm] for arm in ("aligned", "shifted")})
+    elif objective == Objective.DELTA:
+        pilots.update({f"delta{arm}": DELTA_PILOTS[size, arm] for arm in ("differential", "late")})
     else:
         pilots.update({f"ev{arm}": EVIDENCE_PILOTS[size, arm] for arm in ("current", "delayed")})
     panels = {}
@@ -72,7 +75,7 @@ def _files(root, size="d1024", group="cross", *, swapped=False, objective=Object
                     for ex, i, j in docs:
                         for cap in (("swapped",) if prefix else HISTORY_GRID):
                             value = 1.0 - 0.0001 * (cap == "full" and not label.startswith("dir"))
-                            if label in ("evcurrent", "tchaligned", "viewfar", "cuealigned"):
+                            if label in ("evcurrent", "tchaligned", "viewfar", "cuealigned", "deltadifferential"):
                                 # Large opposite shocks cancel only when retaining the donor pairs.
                                 value += {
                                     "64k": 0.0001,
@@ -226,20 +229,41 @@ def test_cue_equal_source_exchange_gate_uses_both_benefit_and_swapped_loss(tmp_p
 
 
 @pytest.mark.parametrize("size,group", [("d1024", "cross"), ("d1536", "fresh"), ("d2048", "cross")])
-def test_cue_keeps_source_level_short_limits_and_registered_seed(tmp_path, size, group):
-    panels = _files(tmp_path, size, group, swapped=True, objective=Objective.CUE)
-    result = compare(tmp_path, panels, size, swapped=True, objective=Objective.CUE)
+@pytest.mark.parametrize(
+    "objective,treatment,placebo",
+    [(Objective.CUE, "aligned", "shifted"), (Objective.DELTA, "differential", "late")],
+)
+def test_source_level_short_limits_and_registered_seed(tmp_path, size, group, objective, treatment, placebo):
+    panels = _files(tmp_path, size, group, swapped=True, objective=objective)
+    result = compare(tmp_path, panels, size, swapped=True, objective=objective)
     assert result.seed == (262145 if size == "d1024" else 262144)
     assert result.primary_passed
     if group == "cross":
         skip = overlap_digest(panels["project262"].sha256, "a")
-        reduced = compare(tmp_path, panels, size, swapped=True, objective=Objective.CUE, exclude_overlap=skip)
+        reduced = compare(tmp_path, panels, size, swapped=True, objective=objective, exclude_overlap=skip)
         assert reduced.documents["code"] == 3
         assert reduced.swapped["all"].outcomes["code"].documents == 2
     tag = next(t for t in panels if PANELS[t][0] == "code")
-    _shift(tmp_path / f"cg169-{tag}-{size}-262x16cueshiftedmean-u64-a.jsonl", "4k", -0.0008)
-    revised = compare(tmp_path, panels, size, swapped=True, objective=Objective.CUE)
+    _shift(tmp_path / f"cg169-{tag}-{size}-262x16{objective}{placebo}mean-u64-a.jsonl", "4k", -0.0008)
+    revised = compare(tmp_path, panels, size, swapped=True, objective=objective)
     assert revised.outcomes["book_code"]["mean"].joint["all"].passed
-    assert revised.both_sources["mean"]["aligned_minus_native"].passed
-    assert not revised.both_sources["mean"]["aligned_minus_shifted"].passed
+    assert revised.both_sources["mean"][f"{treatment}_minus_native"].passed
+    assert not revised.both_sources["mean"][f"{treatment}_minus_{placebo}"].passed
     assert not revised.primary_passed
+
+
+def test_delta_cli_uses_equal_source_exchange_and_reports_strict_pairs(tmp_path, monkeypatch, capsys):
+    panels = _files(tmp_path, swapped=True, objective=Objective.DELTA)
+    for tag, panel in panels.items():
+        monkeypatch.setitem(PANELS, tag, (PANELS[tag][0], panel.sha256))
+    path = tmp_path / "cg169-m64project262-d1024-262x16deltadifferentialmean-u64-a.jsonl"
+    _shift(path, "swapped", 0.00008)
+    args = "--objective delta --recipient d1024 --panel cross --swapped".split()
+    main([*args, "--root", str(tmp_path), "--corpus-dir", str(tmp_path)])
+    result = json.loads(capsys.readouterr().out)
+    assert result["primary_passed"] and not result["swapped"]["all"]["both_sources"]["passed"]
+    assert result["swapped"]["pairs4096"]["outcomes"]["book_code"]["pairs"] == 2
+    changes = result["outcomes"]["book_code"]["mean"]["changes"]
+    assert changes["differential_minus_late"]["G64"]["value"] == pytest.approx(0.001)
+    _shift(path, "swapped", 0.00012)
+    assert not compare(tmp_path, panels, "d1024", swapped=True, objective=Objective.DELTA).primary_passed

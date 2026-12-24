@@ -38,6 +38,7 @@ from .progress_recipes import PILOTS as PROGRESS_PILOTS
 from .repeat_pilots import INTERLEAVE_REPEATS, REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS
 from .temporal_mean import (
+    DELTA_PILOTS,
     DENSITY_PILOTS,
     EVIDENCE_PILOTS,
     GLOBAL_PILOTS,
@@ -248,6 +249,7 @@ def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, st
         (TEACHER_PILOTS, ("aligned", "randomized")),
         (HISTORY_PILOTS, ("far", "near")),
         (CUE_PILOTS, ("aligned", "shifted")),
+        (DELTA_PILOTS, ("differential", "late")),
         (GLOBAL_PILOTS, ("fixed", "scaled")),
         (DENSITY_PILOTS, ("placebo", "return")),
         (PERIODIC_PILOTS, (2, 4)),
