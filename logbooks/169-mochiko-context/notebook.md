@@ -722,3 +722,11 @@ Use `matched_continuation --size d768` etc. to print each training command. Add 
 | d2048 | 224884 | 19, 38, 76, 153, 305 | bc9ae541 |
 
 Matching analytic FLOPs leaves differences in the realized cost of packed attention. The data stream changes when the context length changes. The reset experiment uses identical rows to address that confound.
+
+### 2026-12-24 05:41 UTC - A better forecast for 262K gain after three observations
+
+On d1536 the first three checkpoints (4, 8 and 16) and smaller widths predicted G64 .007714 and .008143 using the blend. At 32 and 64, the scores are .008076 and .008354. The largest errors across all five outcomes remain .002230 and .002942. Full loss at 64 was .854467, well above the .851737 projection. The parent-only gain forecast missed by .008917. Training quickly overcomes a deficit in this model, then gains much more slowly. The change is not a smooth continuation of the smaller models' trajectories.
+
+Before measuring the 8/16/32/64 mean at d1536 run `mean_262 --recipient d1536 --target 64`. Predict 4K/64K/full/G4/G64 changes of −.004159/−.003322/−.003128/−.001031/−.000194 vs the raw endpoint. SHA-256 `39ead7d3bce27ecba60483db235389d609ebd4010da0a9b414a6cedd7e5c492c`.
+
+On d1024 the 24-book full minus cut effect at 64 has full/G64 −.003241/+.002806 raw and −.002069/+.002125 with averaging. The d768 predictions were −.002513/+.002387 and −.002622/+.002391. The control code for the FLOP comparison is `paired_control --panel cross --recipient d768 --target 64 --mean` and later widths as above. Twenty-five synthetic tests passed.
