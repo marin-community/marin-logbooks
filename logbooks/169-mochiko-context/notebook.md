@@ -540,3 +540,20 @@ Switching cost 711 seconds (2.80 H100 hours with 16 devices), compared with an i
 | 254 | 1.007358 | .984361 | .973310 | .034048 | .011050 |
 
 At 65K on 238, all 714 common 4K, 16K and full raw totals of the 4096 mean reproduced exactly using the conditional scorer. Averaging plus count correction and extra histories gives G4 .040597 and full .475992. Averaging alone gives .038623 and .477842. Qwen gives .056466 and .557070.
+
+### 2026-12-24 04:40 UTC - Match compute as well as training tokens
+
+**Controls.** Add the direct 65K saves at d768 512 and 768 (steps 11932, 12188) and d1024 896 and 1024 (steps 31448, 31576) to the [earlier controls](https://github.com/marin-community/marin-logbooks/blob/7a7a918029b5a5fe683f878bcfc0f378bdc0cb69/logbooks/169-mochiko-context/notebook.md#2026-12-24-0418-utc---code-replication-next-attention-forecast-and-the-alternative-use-of-tokens). At the same 24 books, use `opportunity_262 --match-flops` and `--equivalent-65k-updates U` in separate calls. Each uses only the two adjacent 65K saves and the original parent. U is the additional 65K training that would have used the observed 262K GPU hours from the decision, with a second comparison excluding start-up. Include the restarted d1024 control cost if crossing 768. Do not extrapolate past the measured grid. The step fraction is an interpolation and the intervals cover only variation across documents. Twenty synthetic tests passed.
+
+| Width | 262K trial | Matched 65K increments at equal FLOPs |
+| --- | --- | --- |
+| d768 | 95 | 246.7 |
+| d1024 | 64, 128, 254 | 169.7, 339.4, unavailable |
+| d1536 | 128, 256, 512, 754 | 327.2, 654.5, unavailable, unavailable |
+| d2048 | 128 | 305.4 |
+
+**Averaging.** At d768 after 64 updates at 262K the raw model changes 4K/64K/full/G4/G64 by +.007194/+.005273/+.002337/+.004857/+.002936 vs its 65K parent. The four-save mean gives −.002428/−.004161/−.005587/+.003159/+.001426. The gain is smaller but the full-loss improvement [−.008233,−.003022] and G64 change [+.000314,+.002581] both favor averaging over using the parent on 24 titles. Use the 04:30 windows and the same 5-metric scorecard. For other widths test transferring the difference between the mean model's score and the average of the four individual losses from the preceding width. Compare with averaging losses alone, the change from the donor and no effect. For the 64 endpoint use the previous 64, for 128 use 64 at d1024 or 128 at d1536, and for the last window use the preceding last window (64 at d768). At d2048 staged 128 use the d1536 direct donor. Freeze after measuring individual scores and before revealing each mean.
+
+At d1536 direct 65K step 2560 the four-save mean changes 4K/full/G4 by −.001161/−.001219/+.000057 on 79 and −.001143/−.001141/−.000002 on 238. The adjusted transfer overstated the 238 improvements by .001293/.001109. The predicted gain change was −.000186.
+
+**Order and amount.** At d768 update 256, long-first changes 4K/16K/full/G4 by −.000503/−.000294/−.000084/−.000419 and −.000212/−.000281/+.000083/−.000295 relative to ordinary order. Short-first gives −.000584/−.000221/−.000306/−.000278 and +.000090/+.000336/+.000223/−.000133. Neither meets the replication criteria. Use the already registered d1024 verification before considering a larger run. At d1024 256 the 32× vs 16× changes are +.000534/−.000733/+.001267 and −.000081/−.000161/+.000080 in 4K/full/G4. The short limit just fails on development, whereas 32× wins by a small amount on 238. The earlier 128 win did not hold on both.

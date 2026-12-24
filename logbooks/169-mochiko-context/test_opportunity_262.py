@@ -32,6 +32,8 @@ def books(tmp_path):
             name = RUNS[size] if size in ("d768", "d1024") else EXTENSIONS[size]
             if size == "d2048" and not offset:
                 name = CHILD
+            if size == "d1024" and t > 768:
+                name = EXTENSIONS[size]
             label = f"65dir-u{t}" if offset else "65dir"
         path = tmp_path / f"cg169-b262-{size}-{label}-a.jsonl"
         with path.open("w") as out:
@@ -129,3 +131,64 @@ def test_65k_counterfactual_requires_exact_continuation_settings_and_matching_ta
     upper.write_text(upper.read_text().replace(old, new))
     with pytest.raises(ValueError):
         compare(tmp_path, panel, "d2048", 128)
+
+
+@pytest.mark.parametrize(
+    ("size", "target", "steps", "bracket"),
+    [
+        ("d768", 95, 246.661338758113, (128, 256)),
+        ("d1024", 64, 169.722209228507, (0, 256)),
+        ("d1024", 128, 339.444418457015, (256, 384)),
+        ("d1536", 128, 327.248134504581, (128, 384)),
+        ("d1536", 256, 654.496269009162, (640, 896)),
+        ("d2048", 128, 305.439814269612, (256, 512)),
+    ],
+)
+def test_grug_active_flop_match_uses_only_enclosing_saves_and_keeps_paired_noise(
+    tmp_path, books, size, target, steps, bracket
+):
+    # Reference update counts from pricing whole 64-row and 16-row training batches.
+    panel, save = books
+    for t in {0, *bracket}:
+        save(size, t, t / 100_000)
+    save(size, target, steps / 100_000, switch=True)
+    result = compare(tmp_path, panel, size, target, match_flops=True)
+    assert result.bracket == bracket
+    assert result.equal_budget.added_updates == pytest.approx(steps, rel=1e-13)
+    assert result.cost.flops_per_update_65k * steps == pytest.approx(
+        result.cost.flops_per_update_262k * target, rel=1e-13
+    )
+    contrast = result.equal_budget.final_262k_minus_65k["G64"]
+    assert (contrast.low, contrast.high) == pytest.approx((-0.0002, -0.0002), abs=1e-14)
+    if size == "d1024" and target == 128:
+        # u896 cannot belong to the u768 parent even when the update count matches.
+        path = tmp_path / "cg169-b262-d1024-65dir-u896-a.jsonl"
+        path.write_text(path.read_text().replace(EXTENSIONS[size], RUNS[size]))
+        with pytest.raises(ValueError):
+            compare(tmp_path, panel, size, target, match_flops=True)
+
+
+@pytest.mark.parametrize("size,target", [("d1024", 254), ("d1536", 512), ("d1536", 754)])
+def test_out_of_support_flop_targets_are_unavailable_without_reading_scores(tmp_path, books, size, target):
+    panel, _ = books
+    result = compare(tmp_path, panel, size, target, match_flops=True)
+    assert result.status == "unavailable" and result.equal_budget is None
+    assert result.cost.equivalent_65k_updates > result.cost.max_65k_updates
+
+
+def test_supplied_time_supports_a_fractional_stop_and_exact_restart_save_but_no_extrapolation(tmp_path, books):
+    panel, save = books
+    save("d1024", 0, 0)
+    save("d1024", 384, 0.003)
+    save("d1024", 512, 0.0158)
+    save("d1024", 128, 0.00945, switch=True)
+    args = (tmp_path, panel, "d1024", 128)
+    result = compare(*args, equivalent_65k_updates=448.5)
+    assert result.bracket == (384, 512)
+    assert result.equal_budget.change_65k["4k"].value == pytest.approx(0.00945)
+    assert result.equal_budget.final_262k_minus_65k["full"].value == pytest.approx(-0.0002)
+    exact = compare(*args, equivalent_65k_updates=512)
+    assert not exact.equal_budget.estimated and set(exact.observed) == {512}
+    for invalid in (512.01, -1, float("nan")):
+        with pytest.raises(ValueError):
+            compare(*args, equivalent_65k_updates=invalid)
