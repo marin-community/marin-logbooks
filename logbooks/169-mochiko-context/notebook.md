@@ -2029,3 +2029,20 @@ For each row use `train --version 2026.12.23 --size d768 --phase 262k --updates 
 For the direct full-budget weight means at the four widths, test a narrower grid .16, .20, .24 starting above 65,536. The curve is continuous there. Prefer lower full loss with no loss increase on either source on 159. Forecast the change at each slope as the average change for all smaller widths at their respective endpoints. A quadratic through the three forecast points gives an optional continuous optimum. Restrict the primary comparison to these three slopes, with ties for the inherited .20. Freeze that decision before measuring the next width, then apply it unchanged to 192. Check short limits and exact invariance separately.
 
 **Evidence.** At D768 the two new paired shuffles give .001750 and .001793 G64 from full instead of cut history. The average .001772 is closer to the original .001823 than the other widths' .002031. On D2048 the boosted 1,024 mean reduces distraction by .002976 [.002367,.003589] vs its parent on 159. True benefit changes −.000080 [−.000785,+.000615]. The Qwen true-benefit gap is .006974 [.003685,.010750]. The D1024 six-in-seven path took 2,496.53 s and 10.7983 H100 hours, an elapsed ratio of 1.091× vs 1.073× predicted, 1.088× in allocated work, and 1.029× elapsed from 4K. Quality is pending.
+
+### 2026-12-24 16:13 UTC - Direct mean forecasts before the 1,833 result
+
+Use the [sliding four-save means](https://github.com/marin-community/marin-logbooks/blob/a48cbfa4881d98f2eaafe336ccb6bedde718aa3b/logbooks/169-mochiko-context/notebook.md#2026-12-24-1532-utc---forecasting-sliding-weight-means) through origin u. The local log fit sees three D2048 means ending at u/4, u/2 and u. The primary prediction adds the average change seen on smaller widths at equal fractions of their budgets to the latest D2048 observation. Relative transfers short-loss ratios and the fraction saved by older text.
+
+| Documents | Origin | Fraction full / G64 | Relative full / G64 | Local log full / G64 |
+| --- | ---: | ---: | ---: | ---: |
+| 159 | 256 | .468485 / .019242 | .469028 / .019030 | .470080 / .018997 |
+| 159 | 512 | .468427 / .019245 | .468784 / .019133 | .469233 / .019515 |
+| 159 | 1,024 | .468608 / .019173 | .468810 / .019110 | .468967 / .019175 |
+| 192 | 256 | .457442 / .015926 | .457960 / .015686 | .458605 / .016176 |
+| 192 | 512 | .457845 / .015709 | .458198 / .015550 | .458985 / .015548 |
+| 192 | 1,024 | .458094 / .015696 | .458264 / .015621 | .458559 / .015573 |
+
+The primary check from 1,024 has SHA-256 `99176cc605ed72d9ae93aa86e7b499cec72383a2ab2f222b80de32ffeb8acd01` and `a45d577c2cadffebf29da998be2e2512562973eba75b16854aaab6072926816b`. Excluding the overlapping project gives .469075 / .019340. From 512 to 1,024, a retrospective test, maximum errors across all five at equal fractions were .000181 and .000328 vs .000599 and .000527 holding and .000670 and .000314 using log. From 256 to 512, equal fractions give .000255 and .000594 vs .000847 and .000366 holding. Include all available one-step checks, weighting origins equally per width then widths equally. Only the new D2048 endpoint is prospective.
+
+**Boost and retrieval.** On 192 at 1,024 the boosted global projections improve ordinary full BPB .003014 vs the direct 65K parent. Against the swapped prefix, the true benefit change is −.000819 [−.001425,−.000198] and the cost of distraction falls .003079 [.002465,.003678]. G64 increases .002260 [.001651,.002901]. Qwen benefits .006281 [.003985,.008650] more from the true prefix. Compared to the uniform mean, the boost improves full .000322 [.000077,.000577] and changes true benefit −.000188 [−.000450,+.000101]. This is evidence for better prediction overall and less distraction, with no evidence of better use of the correct text.
