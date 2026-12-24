@@ -16,7 +16,7 @@ from levanter.data.text.formats import TokenSeqDict
 from levanter.schedule import BatchSchedule
 from tokenizers import Tokenizer, models
 
-from .displacement import Arm, displace_example, piece_table, plan, transform, with_displacement
+from .displacement import Arm, NearWindow, displace_example, piece_table, plan, transform, with_displacement
 from .displacement_audit import audit
 from .pool_audit import Anchors
 from .return_audit import named_rows
@@ -116,6 +116,41 @@ def test_only_boost_unambiguous_word_starts_and_intact_prior_evidence():
         assert not plan(_row(ids, weights), PIECES).moves
 
 
+@pytest.mark.parametrize("gap", [4224, 65440])
+def test_wider_near_band_keeps_the_entire_source_in_64k_and_outside_4k(gap):
+    ids = _tokens(gap=gap)
+    row = _row(ids)
+    assert not plan(row, PIECES).moves
+    selected = plan(row, PIECES, near_window=NearWindow.RECENT64)
+    (move,) = selected.moves
+    for start in (move.source, move.near):
+        assert QUERY - 65536 <= start and start + 128 <= QUERY - 4096
+    assert move.far + 128 <= QUERY - 65536
+    passage = ids[QUERY - gap - 96 : QUERY - gap + 32]
+    for arm in Arm:
+        after = np.asarray(transform(row, selected, arm).tokens)
+        np.testing.assert_array_equal(after[QUERY - 4096 :], ids[QUERY - 4096 :])
+        assert np.count_nonzero(after[QUERY - 65536 : QUERY] == ids[QUERY]) == int(arm == Arm.NEAR)
+        start = move.near if arm == Arm.NEAR else move.far
+        np.testing.assert_array_equal(after[start : start + 128], passage)
+    outside = _row(_tokens(gap=gap + (-1 if gap == 4224 else 1)))
+    assert not plan(outside, PIECES, near_window=NearWindow.RECENT64).moves
+
+
+def test_wider_band_excludes_passages_occupying_a_second_protected_query():
+    ids = _tokens(gap=4224)
+    # The second source lies in the first query's recent window.
+    _pair(ids, QUERY + 6000, 7000, 12, 13)
+    rows = [("c14q0", _row(ids))]
+    narrow = audit(rows, PIECES, Anchors())
+    wide = audit(rows, PIECES, Anchors(), near_window=NearWindow.RECENT64)
+    assert narrow["stream_sha256"] == wide["stream_sha256"]
+    assert narrow["recipe_sha256"] != wide["recipe_sha256"]
+    assert narrow["total"]["targets"] == 0
+    assert wide["total"]["linked_pairs"] == 2 and wide["total"]["targets"] == 1
+    assert wide["total"]["near_local_copies"] == 1 and wide["total"]["far_local_copies"] == 0
+
+
 def test_disjoint_queries_conserve_each_document_and_never_cross_padding_or_reused_ids():
     a, b = _tokens(2), _tokens(3, label=10)
     ids = np.r_[a, a, b]
@@ -179,12 +214,13 @@ def test_audit_counts_overlaps_after_planning_and_exposes_only_aggregates():
     assert "duplicate_queries" in repeated["failures"]
 
 
-def test_both_training_rotations_match_preflight_after_shuffling_and_restart(tmp_path):
+@pytest.mark.parametrize("near_window,gap", [(NearWindow.ORIGINAL, 16384), (NearWindow.RECENT64, 63000)])
+def test_both_training_rotations_match_preflight_after_shuffling_and_restart(tmp_path, near_window, gap):
     Tokenizer(models.WordLevel(vocab=VOCAB)).save(str(tmp_path / "tokenizer.json"))
     position = Axis("position", len(_tokens()))
     components = {}
     for i, name in enumerate(("c14q0", "c05q2")):
-        samples: list[TokenSeqDict] = [{"input_ids": _tokens(10 * i + j)} for j in range(6)]
+        samples: list[TokenSeqDict] = [{"input_ids": _tokens(10 * i + j, gap=gap)} for j in range(6)]
         dataset = CausalLmDataset(ListAsyncDataset(samples), position, eos_id=15)
         components[name] = DirectDatasetComponent(datasets={"train": dataset, "validation": dataset})
     data = LmDataConfig(
@@ -200,14 +236,14 @@ def test_both_training_rotations_match_preflight_after_shuffling_and_restart(tmp
     schedule, key = BatchSchedule(2), jax.random.PRNGKey(123)
     mixture = data.train_mixture(position, schedule, key=key)
     rows = named_rows(mixture, schedule, 23, 4)
-    report = audit(rows, PIECES, Anchors())
+    report = audit(rows, PIECES, Anchors(), near_window=near_window)
     for domain in ("code", "other"):
         group = report["domains"][domain]
         assert group["distinct_fragments"] == group["space_prefixed"] == group["both_end_at_separator"] == 4
         assert group["moved_weight"] == 4 * 63
         assert group["max_fragment_dose"] <= 0.01
     for arm in Arm:
-        changed = with_displacement(data, arm=arm)
+        changed = with_displacement(data, arm=arm, near_window=near_window)
         stream = changed.train_mixture(position, schedule, key=key)
         tokens, weights = hashlib.sha256(), hashlib.sha256()
         for _, example in named_rows(stream, schedule, 23, 4):
@@ -220,4 +256,4 @@ def test_both_training_rotations_match_preflight_after_shuffling_and_restart(tmp
         for held, _ in changed.raw_tagged_eval_sets(position):
             validation = held.as_sync_dataset()[0]
             assert validation.loss_weight[QUERY - 1] == 1
-            assert validation.tokens[QUERY - 16384] == 8
+            assert validation.tokens[QUERY - gap] == 8

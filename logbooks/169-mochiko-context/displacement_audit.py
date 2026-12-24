@@ -5,6 +5,10 @@
 
     uv run python -m logbooks.169-mochiko-context.displacement_audit --size d1024 --corpus PANEL ...
 
+Use --near-window recent64 for 4,224 to 65,440 token gaps for both the
+original and relocated near mentions. This keeps the entire near passage
+visible at 64K and outside 4K. The original 8 to 32 Ki band remains the default.
+
 Pass the seven evaluation panels used for return_audit. The plan sees only
 training text. Check exact 64-token target anchors afterwards and retain only
 aggregate counts and stream digests. Fragments are distinct contiguous packed
@@ -39,12 +43,12 @@ from .displacement import (
     DOSE_LIMIT,
     EXTRA,
     FAR,
-    NEAR,
+    HISTORY,
     OFFSET,
     PASSAGE,
     RECENT,
-    RECIPE,
     Arm,
+    NearWindow,
     Pieces,
     Plan,
     piece_table,
@@ -57,7 +61,6 @@ from .tail import _predictor_ranges
 from .train import AGENT_CLUSTER, CODE_CLUSTERS, DIRECT_65K, PUBLISHED_PREFIX, SAMPLE, Attention, LongMix, pilot
 
 SUPPORT = {"total": (2048, 128), "code": (128, 32), "other": (128, 32)}
-HISTORY = 65_536
 
 
 def _id(tokens: np.ndarray) -> bytes:
@@ -127,6 +130,7 @@ def _check(
     if counts["masked_jumps"] != 6 * len(moves) or np.count_nonzero(increase > 0) != len(moves):
         raise ValueError("Expected six masked jumps and one boosted predictor per move")
     starts, stops = _predictor_ranges(row)
+    near_band = selected.near_window.band
     edited = np.zeros(len(tokens), dtype=bool)
     documents = set()
     for move in moves:
@@ -135,6 +139,8 @@ def _check(
         if i < 0 or q > stops[i] or q - RECENT < starts[i]:
             raise ValueError("Query crosses a packed boundary")
         documents.add(i)
+        if min(move.source, move.near) < q - HISTORY or move.far + PASSAGE > q - HISTORY:
+            raise ValueError("A passage crossed the 64K history boundary")
         for slot in (move.source, move.near, move.far):
             if (
                 slot <= starts[i]
@@ -156,7 +162,7 @@ def _check(
         counts["same_follower"] += int(tokens[p + 1] == tokens[q + 1])
         stats.queries.add(_id(tokens[q - RECENT : q]))
         stats.distances["original"].append(q - p)
-        if not NEAR[0] <= q - p <= NEAR[1]:
+        if not near_band[0] <= q - p <= near_band[1]:
             raise ValueError("Original mention outside the near band")
     for i in documents:
         lo, hi = starts[i], stops[i]
@@ -172,7 +178,7 @@ def _check(
             raise ValueError("Changed a token or attention mask outside the intervention")
         for m in moves:
             q = m.query
-            dst, other, band = (m.far, m.near, FAR) if arm == Arm.FAR else (m.near, m.far, NEAR)
+            dst, other, band = (m.far, m.near, FAR) if arm == Arm.FAR else (m.near, m.far, near_band)
             for a, b in ((m.source, dst), (dst, other), (other, m.source)):
                 if not np.array_equal(tokens[a : a + PASSAGE], after[b : b + PASSAGE]):
                     raise ValueError("Passage did not move intact")
@@ -204,7 +210,13 @@ def _touches(tokens: np.ndarray, selected: Plan, anchors: Anchors) -> Counter[st
     return counts
 
 
-def audit(rows: Iterable[tuple[str, GrugLmExample]], pieces: Pieces, anchors: Anchors) -> dict:
+def audit(
+    rows: Iterable[tuple[str, GrugLmExample]],
+    pieces: Pieces,
+    anchors: Anchors,
+    *,
+    near_window: NearWindow = NearWindow.ORIGINAL,
+) -> dict:
     """Apply both deterministic arms to the same training rows, screening overlaps only after selection."""
     exposure = Exposure()
     total = _Stats()
@@ -216,7 +228,7 @@ def audit(rows: Iterable[tuple[str, GrugLmExample]], pieces: Pieces, anchors: An
     for name, row in rows:
         if not re.fullmatch(r"c\d{2}q[0-4](/(long|short))?", name):
             raise ValueError("Expected a Harrier cell")
-        selected = plan(row, pieces)
+        selected = plan(row, pieces, near_window=near_window)
         outputs = {arm: transform(row, selected, arm) for arm in Arm}
         tokens = np.ascontiguousarray(row.tokens, dtype="<i4")
         segments = row.attn_mask.segment_ids
@@ -265,13 +277,15 @@ def audit(rows: Iterable[tuple[str, GrugLmExample]], pieces: Pieces, anchors: An
     for span in sorted(anchors.spans):
         panel.update(span)
     identity = dict(
-        recipe_sha256=digest(RECIPE),
+        recipe_sha256=digest(near_window.recipe),
         lexicon_sha256=lexicon.hexdigest(),
         anchors_sha256=panel.hexdigest(),
         stream_sha256=stream.hexdigest(),
         tokens_sha256={arm: h.hexdigest() for arm, h in texts.items()},
         weights_sha256=weights_hash.hexdigest(),
     )
+    if near_window != NearWindow.ORIGINAL:
+        identity.update(near_window=near_window.value, near_band=near_window.band)
     return dict(
         **identity,
         fingerprint=digest(identity),
@@ -291,6 +305,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", nargs="+", required=True)
     parser.add_argument("--size", choices=("d1024", "d1536"), required=True)
+    parser.add_argument("--near-window", type=NearWindow, choices=list(NearWindow), default=NearWindow.ORIGINAL)
     args = parser.parse_args()
     configure_coreweave_s3()
     run = pilot(
@@ -317,7 +332,7 @@ def main():
         mixture = build_train_dataset(
             config.data, max_seq_len=config.model.max_seq_len, batch_schedule=schedule, key=jax.random.PRNGKey(seed)
         )
-        report = audit(named_rows(mixture, schedule, origin, UPDATES), pieces, anchors)
+        report = audit(named_rows(mixture, schedule, origin, UPDATES), pieces, anchors, near_window=args.near_window)
     if report["total"]["rows"] != 16 * UPDATES:
         raise ValueError("Expected 64 batches of 16 rows")
     report.update(size=args.size, origin=origin, updates=UPDATES, seed=seed, sample_version=SAMPLE.version)
