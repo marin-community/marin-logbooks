@@ -1,7 +1,7 @@
 # Can Snowball solve a task and still follow the instruction when a reviewer disagrees?
 
 - Task issue — [#172](https://github.com/marin-community/marin-logbooks/issues/172)
-- Status — On 144 fresh projects, longer planning practice raised correct finish times with feasible optimal timetables from 15 to 36. Long instruction following declined and a reviewer gain reversed on the other seed. The matched East run finished the initial evaluation in 134 seconds versus 1,245 in Reno.
+- Status — The eastern Switch repeat passed 142 of 192 long cases at step 24, one more than Retain and 27 more than Switch in Reno. Preemption interrupted its final evaluation. Across 25 steps Reno took 103 minutes longer, mostly waiting for rollout groups and evaluations. Test explicit sharing rules and file edits next.
 - Research branch — [codex/172-snowball-capabilities](https://github.com/marin-community/marin-logbooks/tree/codex/172-snowball-capabilities)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/dca503e1c24ac9cf40792432a0adf9a381c9ab2a/logbooks/172-snowball-capabilities/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/bf91f858de7f4b8bfe32c6582c77513c31acc7ab/logbooks/172-snowball-capabilities/notebook.md)
 - Marin contributions — None yet
