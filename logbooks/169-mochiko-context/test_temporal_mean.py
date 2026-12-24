@@ -30,6 +30,7 @@ from .matched_continuation import MATCHED_PILOTS
 from .matched_exposure import CONTINUATION, DEFAULT, QUARTER
 from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
+from .progress_recipes import PILOTS as PROGRESS_PILOTS
 from .repeat_pilots import REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS
 from .temporal_mean import (
@@ -505,3 +506,20 @@ def test_count_policy_validates_all_temporal_donors(tmp_path, stage):
     path.write_text(path.read_text().replace(paths[1], paths[0], 1))
     with pytest.raises(ValueError, match="Inconsistent temporal_mean"):
         compare([panel], 0.125, stage=stage)
+
+
+@pytest.mark.parametrize(
+    "size,arm,steps",
+    [
+        ("d768", "odds8", (11677, 11678, 11680, 11683)),
+        ("d1024", "ordinary", (31066, 31068, 31073, 31082)),
+        ("d1536", "odds32", (92438, 92444, 92457, 92484)),
+        ("d2048", "global20", (224900, 224916, 224948, 225012)),
+    ],
+)
+def test_equal_progress_mean_preserves_training_branch(size, arm, steps):
+    run = PROGRESS_PILOTS[size, arm]
+    args = parse_args(_long_args(size, run, steps))
+    assert args.source_paths == tuple(f"root/grug/{run}/2026.12.23/checkpoints/step-{s}" for s in steps)
+    with pytest.raises(SystemExit):
+        parse_args(_long_args(size, run, (steps[0] - 1, *steps[1:])))

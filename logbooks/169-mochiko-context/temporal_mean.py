@@ -70,6 +70,8 @@ from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
 from .matched_continuation import MATCHED_PILOTS, handoff_step, offsets
 from .matched_exposure import CONTINUATION, DEFAULT
 from .native import COMPUTE_POLICY
+from .progress_recipes import PILOTS as PROGRESS_PILOTS
+from .progress_recipes import WINDOWS as PROGRESS_WINDOWS
 from .repeat_pilots import REPEAT_PILOTS
 from .split_plan import (
     FRACTIONAL_CUT,
@@ -205,6 +207,10 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
             raise ValueError("Expected permanent saves from the d2048 continuation")
     elif run in (PILOTS.get(pilot[1]), CUT_PILOTS.get(pilot[1])):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
+    elif run in PROGRESS_PILOTS.values():
+        origin, segments = DIRECT_65K[pilot[1]][1], (run,)
+        if steps != [origin + t for t in PROGRESS_WINDOWS[pilot[1]]]:
+            raise ValueError("Expected the registered four saves at seven percent of the direct 262K budget")
     elif run == LONG_CUT_PILOTS.get(pilot[1]) or run in ADAPTIVE_PILOTS.values():
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
         saves = long_cut_saves(pilot[1])
@@ -238,7 +244,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         elif steps != [origin + duration // divisor for divisor in (8, 4, 2, 1)]:
             raise ValueError("Expected the aligned or second-phase saves for the delayed switch")
     else:
-        raise ValueError("Expected a registered 16x inherited 262K pilot")
+        raise ValueError("Expected a registered inherited 262K pilot")
     for name in segments:
         segment = PILOT.fullmatch(name)
         assert segment is not None
