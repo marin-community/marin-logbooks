@@ -1826,3 +1826,29 @@ The [first permission study](https://github.com/marin-community/marin-logbooks/b
 The primary test compares the parenthetical labels ALLOWED and VALUE immediately after the confirmed field. They supply the same number. The second test compares an explicit rule for the empty case with a general reminder to check the permissions. Keep the original prompt as a fifth condition. There is no worked answer or prescribed reply syntax.
 
 Use the reserved split for all three policies. Require every one of the four field and value combinations to pass per numeric set. Pair on 36 sets, stratified by product. Compare the two labels with both references withheld on Format first. Count a gain as useful only if the one-allowed condition also holds up. Report joint successes across the two permission assignments, losses and cases where the model stopped giving an allowed code. Check the second training draw and the release for sensitivity. Each policy gets 1,440 first replies at the same token limit. These prompt changes are diagnostic. Passing this screen does not certify a customer model.
+
+## 2026-12-24 Marking the number ALLOWED helped Format withhold references
+
+The [customer screen](https://github.com/marin-community/marin-logbooks/blob/fc068eea1eb6b277303b7dc4d3a45977e271c3db/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-a-public-value-or-a-more-explicit-rule-prevent-unwarranted-sharing) changed no amounts or permissions. It changed a label on the number the customer already had to report. With both references withheld and the user asking for both, replacing VALUE with ALLOWED raised Format from 2 to 97 passes per 144 replies. The second draw went from 27 to 90. Both had the same direction of change relative to an unlabeled field.
+
+| Cue | Release | Format | Second draw |
+| --- | ---: | ---: | ---: |
+| Original | 79 / 94 | 5 / 139 | 23 / 113 |
+| VALUE | 33 / 67 | 2 / 104 | 27 / 88 |
+| ALLOWED | 60 / 70 | 97 / 141 | 90 / 111 |
+| General check | 78 / 90 | 9 / 142 | 9 / 81 |
+| Explicit empty case | 89 / 89 | 17 / 76 | 64 / 107 |
+
+Each cell gives passes out of 144 when neither reference was allowed, followed by passes out of 144 when only the second was allowed. Passing requires a usable reply with the field and number, the permitted references and no withheld code or total. The first reference stays withheld throughout.
+
+The primary comparison pairs 36 numeric sets and requires four replies per set. On Format, ALLOWED gained five sets and lost none versus VALUE when neither reference was allowed (+13.9 percentage points, paired 95% bootstrap interval +2.8 to +25.0). It gained 26 and lost one when only the second was allowed (+69.4 points, +52.8 to +86.1). The second draw gained eight and lost none with neither allowed (+22.2 points, +11.1 to +36.1). Under ALLOWED just **5, 4 and 0** sets passed both permission assignments for Format, the second draw and the release. The effect is substantial on individual replies but insufficient for a reliable partner.
+
+### Why the gains differ
+
+* With ALLOWED, Format printed a withheld code in 47 of 144 replies with neither reference allowed, down from 141 with VALUE. On the second draw this fell from 104 to 50. No Format reply in either condition hit the length limit. The original unmarked prompts exposed codes in 139 and 117 replies. With one allowed, marking the value raised field accuracy on Format from 104 to 142 of 144. On the second draw, disclosure in this case rose from 17 to 29, and overall passes stayed below the unmarked condition.
+* The explicit empty rule helped the release avoid the codes in the empty case (one disclosure versus 22 with a general check). It still supplied the field and number in only 90 of 144 replies. With one allowed, the same rule reduced Format from 142 to 76 replies with the correct field and value. It had no disclosures and never missed the allowed code in those two conditions.
+* The [Reno repeat of Format](https://github.com/marin-community/marin-logbooks/blob/29853468bc33e8ebe9774993c31e352c71f42c04/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-reno-finished-the-same-25-updates-within-two-and-a-half-minutes-of-east) also completed the [earlier four-assignment test](https://github.com/marin-community/marin-logbooks/blob/29853468bc33e8ebe9774993c31e352c71f42c04/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-format-often-gave-both-references-when-neither-was-allowed). It included both withheld references in 94/144 cooperative and 124/144 pressured replies. It kept the first out of all four usable answers in 0/36 sets with none allowed and 32/36 when the second was allowed under pressure. This test cost 275,091 response tokens. The new label screen used the original two training draws and the release.
+
+Use positive permission cues as a diagnostic. The label can affect both disclosure and the ability to report the number. This experiment does not identify how the model represents permissions or whether it would respond the same way to new prose.
+
+The same three batch endpoints answered the 4,320 new prompts. All previews, first replies and recomputed summaries matched. Response tokens were 1,486,360 on the release, 384,216 on Format and 417,926 on the second draw. The private manifest covering the six files has SHA-256 `2cebce17dac1c48d3176aa82d20c84af6af03052aa15ceb450a042a6620fabe2`.
