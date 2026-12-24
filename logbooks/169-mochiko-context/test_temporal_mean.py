@@ -31,7 +31,7 @@ from .matched_exposure import CONTINUATION, DEFAULT, QUARTER
 from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
 from .progress_recipes import PILOTS as PROGRESS_PILOTS
-from .repeat_pilots import REPEAT_SEEDS, repeat_pilot
+from .repeat_pilots import INTERLEAVE_REPEATS, REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS
 from .temporal_mean import (
     DENSITY_PILOTS,
@@ -310,6 +310,21 @@ def test_first_cut_mean_rejects_other_period_four_trajectory(size, start):
         TemporalMean((other, *saves[1:]))
     with pytest.raises(SystemExit):
         parse_args(_long_args(size, run, [start + 4, *steps[1:]]))
+
+
+@pytest.mark.parametrize("run", INTERLEAVE_REPEATS.values())
+def test_interleave_repeat_mean_rejects_cross_seed_and_cross_arm_saves(run):
+    steps = [31096, 31128, 31192, 31318]
+    args = parse_args(_long_args("d1024", run, steps))
+    saves = tuple(Endpoint(path, str(i), "master_params") for i, path in enumerate(args.source_paths))
+    assert TemporalMean(saves).steps == steps
+    for other in INTERLEAVE_REPEATS.values():
+        if other != run:
+            switched = dataclasses.replace(saves[0], path=saves[0].path.replace(run, other))
+            with pytest.raises(ValueError, match="original segments"):
+                TemporalMean((switched, *saves[1:]))
+    with pytest.raises(SystemExit):
+        parse_args(_long_args("d1024", run, [31080, *steps[1:]]))
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])

@@ -35,6 +35,8 @@ For longer runs, start again at the direct 65K parent with --cut-history-period
 k from 4 through 10. Cut on update 1 and every kth update thereafter. Use every
 offset in chunk_boundary.long_cut_saves(size), ending at 95, 254, 754 or 256
 updates at d768, d1024, d1536 or d2048 respectively.
+For paired 254-update d1024 repeats, use --data-seed 262145 or 262146
+with that full save grid. Run each seed with and without --cut-history-period 7.
 Alternatively add --long-pool-min 262144 to fill eligible long slots with documents
 over 262,144 tokens. The mixture still splits at 65,536. Add --pool-report to check
 the supply of complete training rows before launching.
@@ -1028,19 +1030,28 @@ def pilot(
         suffix += f"-tile-{tile}"
         variant = (*variant, "tile", tile, TILE_RECIPE)
     repeat = from_direct_65k and data_seed in REPEAT_SEEDS
-    if repeat and (
-        history not in (History.DOCUMENT, History.CHUNKS_65K)
-        or accelerator != (Accelerator.GB200 if size == "d2048" else Accelerator.H100)
-        or long_pool_min is not None
-        or return_density is not None
-        or periodic
-        or continue_after
-        or (*sorted(at_update), updates) != PILOT_WINDOW
-    ):
-        raise ValueError(
-            "Paired --data-seed repeats require document or chunks65k history with regular sampling "
-            "and saves at 8, 16, 32 and 64. Use GB200 at d2048 and H100 elsewhere."
+    if repeat:
+        offsets = (*sorted(at_update), updates)
+        short_pair = not periodic and history in (History.DOCUMENT, History.CHUNKS_65K) and offsets == PILOT_WINDOW
+        long_pair = (
+            size == "d1024"
+            and history == History.DOCUMENT
+            and full_history_period is None
+            and cut_history_period in (None, 7)
+            and offsets == long_cut_saves(size)
         )
+        if (
+            not (short_pair or long_pair)
+            or accelerator != (Accelerator.GB200 if size == "d2048" else Accelerator.H100)
+            or long_pool_min is not None
+            or return_density is not None
+            or continue_after
+        ):
+            raise ValueError(
+                "Paired --data-seed repeats require standalone document or chunks65k runs with saves at "
+                "8, 16, 32 and 64, or the full d1024 grid with document history and optional --cut-history-period 7. "
+                "Use GB200 at d2048 and H100 elsewhere."
+            )
     if history == History.ROW:
         if (
             phase != "65k"

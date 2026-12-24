@@ -31,10 +31,11 @@ from .chunk_boundary import (
     long_cut_saves,
     split_history,
 )
+from .repeat_pilots import ORIGINAL_SEED, REPEAT_SEEDS, interleave_pilot
 from .testing_native import small_model
 
 
-def _pilot(size, history, *, saves=None, after=(), period=None, cut_period=None):
+def _pilot(size, history, *, saves=None, after=(), period=None, cut_period=None, seed=None):
     saves = saves or direct_262.SAVES[size]
     step = train.pilot(
         size,
@@ -48,6 +49,7 @@ def _pilot(size, history, *, saves=None, after=(), period=None, cut_period=None)
         history=history,
         full_history_period=period,
         cut_history_period=cut_period,
+        data_seed=seed,
         accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
         version="2026.12.23",
         wandb_mode="offline",
@@ -198,6 +200,52 @@ def test_long_cut_runs_restart_from_direct_parent_with_unchanged_schedule_and_al
     for u, example in zip(updates, examples, strict=True):
         expected = np.arange(262_144) // 65_536 if u % period == 1 else np.zeros(262_144)
         np.testing.assert_array_equal(_ids(example), expected)
+
+
+def test_d1024_interleave_repeats_change_only_the_shuffle_and_selected_masks():
+    saves = long_cut_saves("d1024")
+    start = train.DIRECT_65K["d1024"][1]
+    _, original = _pilot("d1024", train.History.DOCUMENT)
+    parent = original.trainer.trainer
+    # Alternate ends of each optimizer batch, including the last incomplete cycle.
+    indices = [(start + i) * 16 + 15 * (i % 2) for i in range(saves[-1])]
+    orders = set()
+    for seed in (ORIGINAL_SEED, *REPEAT_SEEDS):
+        ordinary, full = _pilot("d1024", train.History.DOCUMENT, seed=seed)
+        treatment, cut = _pilot("d1024", train.History.DOCUMENT, seed=seed, cut_period=7)
+        assert ordinary.name == f"grug/{interleave_pilot(seed, 'full')}"
+        assert treatment.name == f"grug/{interleave_pilot(seed, 'cut7')}"
+        for config in (full, cut):
+            trainer = config.trainer.trainer
+            assert config.trainer.data_seed == seed and trainer.seed == parent.seed
+            assert trainer.load_checkpoint_path[-1] == parent.load_checkpoint_path[-1]
+            assert config.model == original.model and config.optimizer == original.optimizer
+            assert trainer.batch_schedule.segments == parent.batch_schedule.segments
+            assert config.stop_step == start + saves[-1]
+            assert trainer.checkpointer.keep == [{"every": start + t, "until": start + t} for t in saves[:-1]]
+            for field in dataclasses.fields(original.data):
+                assert getattr(config.data, field.name) == getattr(original.data, field.name)
+        # Exercise the actual seeded mixture at a miniature 1:4 boundary ratio.
+        cut = dataclasses.replace(cut, data=dataclasses.replace(cut.data, history_width=4))
+        plain, mixed = (_mixture(c, 16).as_sync_dataset().get_batch(indices) for c in (full, cut))
+        orders.add(tuple(int(row.tokens[0]) for row in plain))
+        for i, (baseline, row) in enumerate(zip(plain, mixed, strict=True)):
+            np.testing.assert_array_equal(row.tokens, baseline.tokens)
+            np.testing.assert_array_equal(row.loss_weight, baseline.loss_weight)
+            np.testing.assert_array_equal(_ids(row), np.arange(16) // 4 if i % 7 == 0 else _ids(baseline))
+    assert len(orders) == 3
+
+
+def test_long_shuffle_pair_requires_the_standalone_d1024_grid_and_registered_rule():
+    for size, history, options in (
+        ("d768", train.History.DOCUMENT, dict(cut_period=7)),
+        ("d1024", train.History.CHUNKS_65K, {}),
+        ("d1024", train.History.DOCUMENT, dict(cut_period=6)),
+        ("d1024", train.History.DOCUMENT, dict(saves=(32, 64, 128, 254))),
+        ("d1024", train.History.DOCUMENT, dict(after=(64,))),
+    ):
+        with pytest.raises(ValueError, match="--data-seed"):
+            _pilot(size, history, seed=262145, **options)
 
 
 def test_long_cut_rejects_partial_grids_pilot_handoffs_and_other_patterns():

@@ -1,14 +1,17 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Direct 262K data repeats, paired by width and seed at 8, 16, 32 and 64 updates.
+"""Direct 262K data repeats paired by width and seed.
 
 Use train --phase 262k --from-direct-65k --long-weight 16 --attention inherit
 --updates 64 --at-update 8 --at-update 16 --at-update 32 --data-seed SEED
 --history document (full) or --history chunks65k (cut). Use GB200 at d2048.
+
+For full-length d1024 repeats use --updates 254 with intermediate saves at
+2, 4, 8, 16, 32, 64 and 128. Use ordinary history or --cut-history-period 7.
 """
 
-from .chunk_boundary import CUT_PILOTS
+from .chunk_boundary import ADAPTIVE_PILOTS, CUT_PILOTS
 from .direct_262 import PILOTS
 from .train import DIRECT_262_SEED as ORIGINAL_SEED
 from .train import REPEAT_SEEDS
@@ -31,6 +34,21 @@ REPEAT_PILOTS = {
     ("d2048", 262146, "full"): "cg169-d2048-262k-x16-64-direct65-inherit-gb200-3290f584",
     ("d2048", 262146, "cut"): "cg169-d2048-262k-x16-64-direct65-inherit-chunks65k-gb200-1c83699c",
 }
+
+
+INTERLEAVE_REPEATS = {
+    (262145, "full"): "cg169-d1024-262k-x16-254-direct65-inherit-27719854",
+    (262145, "cut7"): "cg169-d1024-262k-x16-254-direct65-inherit-cutperiod7-7678d380",
+    (262146, "full"): "cg169-d1024-262k-x16-254-direct65-inherit-804e7246",
+    (262146, "cut7"): "cg169-d1024-262k-x16-254-direct65-inherit-cutperiod7-51c78707",
+}
+
+
+def interleave_pilot(seed: int, arm: str) -> str:
+    """Resolve the standalone 254-update d1024 run for one data seed and history rule."""
+    if seed == ORIGINAL_SEED:
+        return {"full": PILOTS["d1024"], "cut7": ADAPTIVE_PILOTS["d1024", 7]}[arm]
+    return INTERLEAVE_REPEATS[seed, arm]
 
 
 def repeat_pilot(size: str, seed: int, arm: str) -> str:

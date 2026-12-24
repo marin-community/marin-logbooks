@@ -75,7 +75,7 @@ from .measure import scoring_parser
 from .native import COMPUTE_POLICY
 from .progress_recipes import PILOTS as PROGRESS_PILOTS
 from .progress_recipes import WINDOWS as PROGRESS_WINDOWS
-from .repeat_pilots import REPEAT_PILOTS
+from .repeat_pilots import INTERLEAVE_REPEATS, REPEAT_PILOTS
 from .split_plan import (
     FRACTIONAL_CUT,
     FRACTIONAL_MATCHED,
@@ -215,12 +215,12 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
         if steps != [origin + t for t in PROGRESS_WINDOWS[pilot[1]]]:
             raise ValueError("Expected the registered four saves at seven percent of the direct 262K budget")
-    elif run == LONG_CUT_PILOTS.get(pilot[1]) or run in ADAPTIVE_PILOTS.values():
+    elif run == LONG_CUT_PILOTS.get(pilot[1]) or run in ADAPTIVE_PILOTS.values() or run in INTERLEAVE_REPEATS.values():
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
         saves = long_cut_saves(pilot[1])
         window = tuple(step - origin for step in steps)
         if not any(saves[i : i + SAVES] == window for i in range(len(saves) - SAVES + 1)):
-            raise ValueError("Expected consecutive permanent saves from the standalone periodic-cut run")
+            raise ValueError("Expected consecutive permanent saves from the standalone run")
     elif (
         run == POOL_PILOTS.get(pilot[1])
         or run in RATE_PILOTS.values()
