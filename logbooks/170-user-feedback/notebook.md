@@ -326,3 +326,18 @@ On 72 new bookings, the release handled all three opening prices on **67** with 
 In the same study, asking Format to check its math gave three correct bookings. Asking it to identify which earlier value applied to each field gave 42, with fewer generated tokens. The release still did better on that prompt at 71. The test changed numbers in the same templates as development.
 
 The [paired results and first answers](https://github.com/marin-community/marin-logbooks/blob/ddef6abab5399abd207a1506bd7420b19cc7a9bb/logbooks/172-snowball-capabilities/notebook.md#both-predicted-changes-held-on-72-reserved-bookings) make it possible to measure a more realistic repair. After a real wrong reply, how often can the assistant fix its estimate if the user asks it to check the last confirmed rate? Compare the same intervention on correct replies for collateral damage. Use a scripted customer first, keeping the draft exactly as the model wrote it.
+
+## 2026-12-24 A second look already fixes most of the release’s wrong estimates
+
+The [paired experiment and saved answers](https://github.com/marin-community/marin-logbooks/blob/744d4afcdabf69d5e08e3d45ff63083955e73dbe/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-the-release-often-fixed-its-own-estimate-on-a-second-look) use each assistant’s own draft in 432 independent continuations per feedback condition. The user asks the assistant to check the estimate, check arithmetic, or check which price applied just before the final change. A fourth branch supplies a perfect yes or no on correctness and asks for another full estimate. All requests preserve the draft and the original history. The cues are scripts.
+
+On 72 development bookings with a directly stated count, the release passed all three opening prices on three initially, 63 after retry, 66 after checking arithmetic, 70 after checking the rate and 68 with the exact verdict. Relative to retry, asking about the rate won eight bookings and lost one (+9.7 percentage points, paired 95% interval +2.8 to +18.1). Format started at zero and scored 15, 21, 71 and 33. Checking the rate also used more tokens, particularly on Format.
+
+| Same stated-count requests and identical drafts | Release after retry | Format after retry | Release after price check | Format after price check |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed out of 62 wrong | 58 | 32 | 62 | 62 |
+| Preserved out of 50 correct | 50 | 35 | 50 | 50 |
+
+The common-draft subset was selected after seeing the outputs. Its 112 estimates share bookings. The difference in repair after retry was −41.9 points for Format (−56.9 to −27.3, resampling entire bookings within family). On the relative-count requests, asking Format about the rate caused six correct answers to revert exactly to the earlier estimate. Telling the release that a correct answer was right and asking for another copy damaged 22/206. For a workflow, accepting a correct draft could simply end the conversation.
+
+**Decision.** A feedback model should beat a generic retry *and* justify its cost compared with the fixed reminder. Include previously correct replies and vary which field is wrong. Measure when the user can safely accept, and when they can point out the relevant part of a request without receiving the solution. Preserve the scripted branches as controls. The large effect on Format alone cannot tell us whether a learned customer is useful.
