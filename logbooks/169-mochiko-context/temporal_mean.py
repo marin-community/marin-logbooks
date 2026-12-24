@@ -21,6 +21,7 @@ At 262K this requires a panel with 4K, 16K, 32K, 64K, 128K and full views.
 import argparse
 import re
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from functools import partial
 
@@ -131,39 +132,62 @@ class TemporalMean:
         )
         return dict(checkpoint=f"temporal_mean:{digest(identity)}", **identity)
 
-    def _group(self, template: Transformer, mesh: jax.sharding.Mesh) -> Transformer:
-        total = jax.tree.map(lambda x: x.astype(jnp.float32), self.sources[0].read(template, mesh))
+    def sum_group(self, template: Transformer, mesh: jax.sharding.Mesh, *, require_fp32: bool = False) -> Transformer:
+        """Sum the four corrected saves in FP32 before any compute-precision cast."""
+
+        def read(source: Endpoint) -> Transformer:
+            group = source.read(template, mesh)
+            if require_fp32 and any(x.dtype != jnp.float32 for x in jax.tree.leaves(group)):
+                raise ValueError(f"Expected authoritative FP32 weights at {source.path}")
+            return group
+
+        total = jax.tree.map(lambda x: x.astype(jnp.float32), read(self.sources[0]))
         # Donating the accumulator and waiting after each addition limits live
         # FP32 buffers to the running sum and the current donor.
         for source in self.sources[1:]:
-            total = jax.block_until_ready(jax.tree.map(_add, total, source.read(template, mesh)))
-        return jax.block_until_ready(jax.tree.map(_finish, total))
+            total = jax.block_until_ready(jax.tree.map(_add, total, read(source)))
+        return total
+
+    def _group(self, template: Transformer, mesh: jax.sharding.Mesh) -> Transformer:
+        return jax.block_until_ready(jax.tree.map(_finish, self.sum_group(template, mesh)))
 
     def load(self, checkpoint: str, config: GrugModelConfig, mesh: jax.sharding.Mesh) -> Transformer:
         """Validate every manifest and expert order, then average one expert matrix at a time."""
-        if checkpoint != self.sources[-1].path:
-            raise ValueError("Scoring checkpoint must be the last save")
-        template = eqx.filter_eval_shape(Transformer.init, config, key=jax.random.PRNGKey(0))
-        for source in self.sources:
-            source.validate(template)
-        shapes, tree = jax.tree.flatten(template)
-        groups = defaultdict(list)
-        for index, name in enumerate(jax.tree.leaves(leaf_key_paths(template))):
-            groups[name if ".expert_mlp." in name else ""].append(index)
-        output = [None] * len(shapes)
-        for indices in groups.values():
-            group = tree.unflatten([s if i in indices else None for i, s in enumerate(shapes)])
-            averaged = self._group(group, mesh)
-            for index, value in zip(indices, jax.tree.leaves(averaged), strict=True):
-                output[index] = value
-        for source in self.sources:
-            validate_checkpoint_metadata(source.path, source.metadata_digest)
-        return tree.unflatten(output)
+        return stream_groups(checkpoint, config, mesh, self.sources, self._group)
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def stream_groups(
+    checkpoint: str,
+    config: GrugModelConfig,
+    mesh: jax.sharding.Mesh,
+    sources: tuple[Endpoint, ...],
+    combine: Callable[[Transformer, jax.sharding.Mesh], Transformer],
+) -> Transformer:
+    """Validate all endpoint manifests, combine one group at a time and recheck metadata."""
+    if checkpoint != sources[-1].path:
+        raise ValueError("Scoring checkpoint must be the last save")
+    template = eqx.filter_eval_shape(Transformer.init, config, key=jax.random.PRNGKey(0))
+    for source in sources:
+        source.validate(template)
+    shapes, tree = jax.tree.flatten(template)
+    groups = defaultdict(list)
+    for index, name in enumerate(jax.tree.leaves(leaf_key_paths(template))):
+        groups[name if ".expert_mlp." in name else ""].append(index)
+    output = [None] * len(shapes)
+    for indices in groups.values():
+        group = tree.unflatten([s if i in indices else None for i, s in enumerate(shapes)])
+        averaged = combine(group, mesh)
+        for index, value in zip(indices, jax.tree.leaves(averaged), strict=True):
+            output[index] = value
+    for source in sources:
+        validate_checkpoint_metadata(source.path, source.metadata_digest)
+    return tree.unflatten(output)
+
+
+def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser | None = None) -> argparse.Namespace:
     """Resolve absolute steps and inference settings for a single training trajectory."""
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    if parser is None:
+        parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--steps", nargs=SAVES, type=int, required=True)
     args = parse_variant_args(argv, parser)
     if args.stage not in ("ctx65k", "ctx262k") or args.size not in (*H100_LADDER_SIZES, "d2048") or not args.checkpoint:
