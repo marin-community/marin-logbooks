@@ -577,3 +577,9 @@ Refit from 4608 using `long_transfer --origin 4608` and `shared_shape --origin 4
 | 16 | 1.008265 | .987336 | .978204 | .030061 | .009132 |
 | 32 | 1.008949 | .988005 | .978445 | .030504 | .009560 |
 | 254 | 1.008753 | .986333 | .976450 | .032303 | .009883 |
+
+### 2026-12-24 04:44 UTC - Check the scoring implementations and fix the 262K averaging estimator
+
+On 96 books and 63 projects at 262K the 62% model's native bits agree exactly across the two scoring paths on 954 document and history pairs. At 65K the four-save model agreed on all 714 common pairs. The checks join on document, history, size of continuation, target and prompt digests, corpus, checkpoint and attention configuration. On the 159 the 62% model with additional history passes gives full .469487 and G64 .018262. With the count correction too it gives .468412 and .018539. Qwen3.5-2B-Base gives .543894 and .026635.
+
+Run `mean_262 --root scratch/scores --corpus /tmp/m169-longbooks262-v1.jsonl.gz --recipient d1024 --target 64`. Use only completed single-checkpoint scores and the preceding width's averaged checkpoint. Repeat at the registered 04:30 windows and use `--verify` after scoring and recording the forecast. The d768 mean is already known and provides calibration. Fit the correction in absolute BPB. Check the worst absolute error over all five metrics, with paired document intervals. The implementation's 22 synthetic tests cover all registered pairs and distinguish the two d2048 branches starting at the same absolute step.
