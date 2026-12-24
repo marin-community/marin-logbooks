@@ -1035,3 +1035,23 @@ The larger 16× gain on 79 comes from worse 4K performance. The 8× full minus 1
 **Cost of a delayed switch.** At d1024, the aligned half split on 159 documents costs +.000593 at 4K, so the 16.4% elapsed saving on the matched control fails the held-out quality test. Full changes −.000203 and G64 +.000537. Maximum midpoint error .000456. At d768 half the full minus cut change added to the matched mean improves G64 .001218 and full .001287 on average vs matched. It passes 86.8% of draws on the equal-source summary. Check each source before promotion.
 
 Use `stop_262 --origin 128` on the [direct 262K test](https://github.com/marin-community/marin-logbooks/blob/c3556fcd5ff0c7af199d607524eda57cb25645ad/logbooks/169-mochiko-context/notebook.md#2026-12-24-0739-utc---test-the-extension-clock-on-the-159-documents), with `--origin 32` for sensitivity. Only after freezing add `--verify` and then `--verify --fresh` for the selected stops on 192. Both books and code must pass separately on the primary test. Include `--exclude-overlap` for the cross-panel sensitivity. The 11 synthetic checks passed.
+
+### 2026-12-24 07:56 UTC - Real MRCR confirms the benefit of averaging on the staged path
+
+Run `mrcr_effect --corpus /tmp/m169-repl262-v1.jsonl.gz --reference` with `cg169-repl262-{label}-a.jsonl` in order d2048-65ih, d2048-262x16ih-u128, q2b, d2048-262x16ih-u128-all62, d2048-262x16ihmean-u128. This uses 108 real OpenAI MRCR conversations, teacher forcing the answer body with the nonce supplied. All arms see the same 207,847 target bytes. Each PPL is per token under that model's tokenizer. Use BPB across tokenizers.
+
+| 262K | 4K PPL | Full PPL | Full BPB | Δ full BPB vs parent |
+| --- | ---: | ---: | ---: | ---: |
+| Staged D2048 65K parent | 4.00209 | 1.04348 | .012734 | 0 |
+| 128 raw | 4.02856 | 1.04038 | .011845 | −.000888 |
+| 62% interpolation | 4.00566 | 1.04026 | .011811 | −.000923 |
+| Mean of four | 3.99998 | 1.03947 | .011583 | −.001150 |
+| Qwen3.5-2B-Base | 5.07737 | 1.09880 | .028671 | +.015938 |
+
+The 95% paired interval for the mean vs parent on full is [−.001455,−.000850]. This is conditional answer likelihood, separate from exact generation. Qwen has higher BPB under both caps here, but also a bigger gap. A gain alone can reward a weak short view. Keep absolute losses alongside the gap.
+
+**Transfer at half strength.** On 159 the d1024 average of the matched 65K path plus half the full minus cut change shifts 4K/16K/64K/full/G64 by +.000116/+.000231/−.000261/−.001107/+.000846. Book and code separately meet the point limits, including 16K (+.000282 and +.000179). Full interval [−.001360,−.000869], gain [+.000582,+.001129]. At d768 the same setting fails on books at 16K (+.000707). At d1536 test the registered 1 and .5 strengths. This comparison uses three training paths.
+
+Run `odds_replication --reference 8` and later 4 with the native 4K/16K/full loss rows on 192 documents. Report the original three limits and a fourth requiring the same 16K limit. The implementation passed 13 synthetic tests.
+
+**Direct replay.** With the early d1024 saves 4/8/16 on 159, the blended fourth-point forecast missed G64 by −.000316 and had worst error .000894 at step 32. At the 254 endpoint, predicted full/G64 .593496/.018625 vs .593599/.018961. Maximum error .000831 vs .001317 holding. Dropping the project with the anchor hit gives .000841 vs .001374. The d1536 equal-fraction projection from its parent only is .529558/.013796 at 754, SHA-256 `79e91fbb4c73ef7a4fec95a97661e1137021788a4e36bc35cf07b5578ac7b48e`. The launch index through 07:57 UTC accounts for 2,523 jobs, 101 snapshots and 34 panels.
