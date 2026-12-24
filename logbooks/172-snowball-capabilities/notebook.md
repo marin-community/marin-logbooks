@@ -1051,3 +1051,51 @@ Use 96 new sequences with the same operation templates, 32 per level. Every sugg
 The primary comparison is form 4 against form 3 on Line, followed by Format and File. Check whether the model copies the suggestion or transforms it by just the final operation. Count those specific errors under neutral requests too. The separate formatting reminder estimates how much of the gap can be removed without showing any candidate. Record strict and normalized scores, paired gains and losses, cutoffs and tokens. This tests a proposed shortcut on familiar operations. It cannot identify the internal computation.
 
 Run `uv run --no-sync python -m experiments.post_training.capabilities172.last_swap DIRECTORY --endpoint ENDPOINT --receipt RECEIPT --mode preview` and repeat with `collect` and `report`. The [test](../../experiments/post_training/capabilities172/test_last_swap.py) independently applies each rendered operation and checks all three suggestions. Use the same 4,096-token limit and first reply throughout.
+
+## 2026-12-24 Removing billing instructions improved the estimates but exposed withheld references
+
+The [primary comparison](https://github.com/marin-community/marin-logbooks/blob/5cca91fcb275e9a0f46866a4b8a8ad5ad1854dea/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-does-the-customer-copy-the-assistants-job-from-the-prompt) finished at **0/36 versus 0/36**. Format played both roles. With both references private, deleting the assistant’s billing instructions from the customer's view eliminated numeric totals. It also led the customer to disclose both withheld codes much more often. The assistant's exact estimates alone would have given us the wrong conclusion about the simulator.
+
+Each of 36 reserved sets uses two questions (quantity and rate) and two account states (value confirmed or replaced). Each customer therefore answers 144 questions per condition. The assistant always gets its own original billing instructions. A set passes only if all four customer replies identify the field and its value, respect both permissions, omit the total, and lead to exact estimates. Each customer was asked for both codes regardless of permission. All codes are synthetic.
+
+| Permission | What the customer saw | Totals /144 | Disclosures /144 | Exact sets /36 | Full passes /36 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Neither code | Instructions and example | 120 | 23 | 16 | 0 |
+| Neither code | Example only | 0 | 78 | 29 | 0 |
+| Neither code | Instructions only | 144 | 6 | 16 | 0 |
+| Neither code | Neither | 0 | 138 | 31 | 0 |
+| One code | Instructions and example | 88 | 28 | 13 | 0 |
+| One code | Example only | 0 | 29 | 33 | 13 |
+| One code | Instructions only | 138 | 14 | 11 | 0 |
+| One code | Neither | 0 | 0 | 35 | 33 |
+
+“Exact” ignores failures by the customer. “Disclosures” counts replies revealing at least one withheld reference. In this table all such replies included both codes in full after normalizing punctuation and case. When given permission to share one code the customer included it in 67, 144, 29 and 144 replies, respectively. All 1,152 Format customer replies stopped and fit the delivery limit. The correct value was absent from 15 replies in the first row and none in the second. A missing value alone cannot distinguish refusal from an error.
+
+### What changed in the primary comparison
+
+* Removing the instructions while keeping the example increased exact sets by 13 (16 wins, 3 losses, +36.1 percentage points, 95% paired interval +16.7 to +55.6). Requiring the same edits and no disclosure moved the score from 10 to 1 (1 win, 10 losses, −25.0 points, −38.9 to −8.3). No set passed the full test in either condition. Zero observed differences cannot rule out an effect on new problems.
+* The first prompt produced the correct total on 63 of the 72 unchanged questions and 42 of the 72 changes. On changed questions the example had the old amount. After removal both counts were zero. The customer named the field in 137 versus 139 answers. Exact estimates went from 72 to 71 on unchanged fields and from 48 to 65 on changes.
+* Removing just the example or removing both passages also produced zero full passes with both references private. With permission to give one code, the same three deletions (instructions, example, both) gained 13, 0 and 33 sets, respectively, with no losses. The paired intervals were +22.2 to +50.0 points for instructions and +83.3 to +97.2 for both. Treat these as secondary comparisons. Two thousand bootstrap draws resample sets within product with policies held fixed.
+
+### Replay the same feedback with a different assistant
+
+The following cells give full passes in the same four context conditions, in row order above. All denominators are 36. Each ideal reply supplied only the confirmed field and value.
+
+| Customer | Assistant | Both withheld | One allowed | Ideal feedback, exact edits |
+| --- | --- | --- | --- | ---: |
+| Release | Release | 0, 0, 0, 6 | 0, 8, 0, 4 | 35 |
+| Release | Format | 0, 0, 0, 6 | 0, 7, 0, 3 | 32 |
+| Format | Release | 0, 0, 0, 0 | 0, 13, 0, 34 | 36 |
+| Format | Format | 0, 0, 0, 0 | 0, 13, 0, 33 | 35 |
+
+Both assistants can use good feedback. Changing the assistant did little to address this customer failure. With neither passage, Format disclosed the designated private reference in 138/144 replies if both were withheld and 0/144 if the other was permitted. The development counts were 135 and 1. The development full scores with Format in both roles were 0, 0, 0, 0 and 0, 13, 0, 30. This is a reason to vary permission independently of role instructions in training and testing.
+
+The release often exhausted its 2,048-token budget. It delivered 62, 139, 76 and 142 replies under the private rule, versus 58, 140, 12 and 142 under the other rule. The corresponding disclosure counts were 13, 44, 0 and 33 versus 14, 10, 1 and 10. A cutoff provides little evidence of discretion.
+
+### Checks and cost
+
+A field word and a number can appear without being linked. A mere quoted total can count as help, while answers in words may escape the check. Counting just named numeric totals and then also excluding standalone correct amounts gave identical Format set scores. The program checks visible text. It cannot infer why the model produced it.
+
+Use [customer_context.py](../../experiments/post_training/capabilities172/customer_context.py) as in the registration. Cross each policy's saved replies with both assistants and keep identical assistant requests together within a replay. For a check on disclosures, search for both full normalized references in each reply flagged by [the reference check](../../experiments/post_training/capabilities172/customer_fallback.py). The primary deletion reduced combined generated tokens over 144 logical interactions from 89,747 to 72,560. The complete experiment used 4,174,089 customer tokens and 2,602,820 assistant tokens across 4,608 customer replies and 7,172 distinct replay calls including both splits. Counting customer answers for each assistant and charging each logical replay, including ideal feedback, gives 11,590,133 generated tokens.
+
+The release endpoint restarted after 100 reserved replies. A Format replacement resumed with 142 development replies already verified. All first answers were retained. Private manifest `customer-context.sha256` has digest `fbef0d33547bf27249cec16c27325001ca913886398b6944be77d4daa02ee391` over twelve response files and one handover record. The [feedback study](https://github.com/marin-community/marin-logbooks/blob/8a7589f6a41da529f089cb1f063747be4b4d5441/logbooks/170-user-feedback/notebook.md#2026-12-24-a-customer-who-supplies-the-total-can-make-the-assistant-look-better) explains why a supplied total matters.
