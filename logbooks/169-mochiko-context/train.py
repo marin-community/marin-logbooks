@@ -23,6 +23,9 @@ Use --attention inherit and --long-weight 16 to retain that recipe across widths
 On that direct-parent recipe, add --history chunks65k to reset each training row's
 history at inputs 65536, 131072 and 196608 as well as the normal document starts.
 Keep the 262K packing, labels, weights and schedule. Evaluate both arms with full history.
+Alternatively add --long-pool-min 262144 to fill eligible long slots with documents
+over 262,144 tokens. The mixture still splits at 65,536. Add --pool-report to check
+the supply of complete training rows before launching.
 Repeat --from-direct-65k on continuations. Keep the published 262K budget at each width.
 Phase handoffs restart the shuffled cooldown stream. To compare with staying at 65K, use
 --phase 65k --direct-from-4k --long-weight 16 --attention growing --resume-control.
@@ -113,6 +116,7 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import prefix_join
 
 from experiments.grug.moe.launch_datakit_moe_mix import _MIXTURE_BLOCK_SIZE, _simulated_epoching_budgets
+from experiments.grug.moe_hero_ep.harrier_length_stats import LENGTH_THRESHOLDS
 from experiments.grug.moe_hero_ep.harrier_long_context_mix import (
     _COOLDOWN_WEIGHTS,
     harrier_long_context_data_config,
@@ -752,9 +756,12 @@ def pilot(
     if tail_factor != 1:
         suffix += f"-tail{tail_factor:g}".replace(".", "p")
         variant = (*variant, "tail", float(tail_factor), PREFIX_KEYS, TAIL_KEYS)
+    pool_262k = long_pool_min is not None and target_phase == LCE_262K
     if long_pool_min is not None:
-        if phase != "65k" or replay_fraction or distant_factor != 1 or tail_factor != 1:
-            raise ValueError("A restricted long pool requires 65K with unmodified rows and loss weights")
+        if phase not in ("65k", "262k") or replay_fraction or distant_factor != 1 or tail_factor != 1:
+            raise ValueError("A restricted long pool requires 65K or 262K with unmodified rows and loss weights")
+        if pool_262k and (not from_direct_65k or history != History.DOCUMENT or long_pool_min not in LENGTH_THRESHOLDS):
+            raise ValueError("At 262K use --from-direct-65k with document history and --long-pool-min 131072 or 262144")
         blocks = math.ceil(updates * rows / _MIXTURE_BLOCK_SIZE)
         if any(math.ceil(end * rows / _MIXTURE_BLOCK_SIZE) != blocks for end in continue_after):
             raise ValueError("The extended long pool would require a different supply guard")
@@ -772,7 +779,7 @@ def pilot(
             raise ValueError("Whole-row history requires regular 65K sampling and loss")
         suffix += "-row"
         variant = (*variant, "history", history)
-    elif history == History.CHUNKS_65K or from_matched_65k is not None:
+    elif history == History.CHUNKS_65K or from_matched_65k is not None or pool_262k:
         if (
             (not from_direct_65k and from_matched_65k is None)
             or attention != Attention.INHERIT
@@ -789,8 +796,8 @@ def pilot(
             or step_diagnostic
         ):
             raise ValueError(
-                "--history chunks65k on --from-direct-65k and --from-matched-65k require the unmodified --phase 262k "
-                "--attention inherit --long-weight 16 recipe"
+                "--history chunks65k, --long-pool-min at 262K and --from-matched-65k require "
+                "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
             )
         if history == History.CHUNKS_65K:
             suffix += f"-{history}"
@@ -930,7 +937,9 @@ def pilot(
         elif intact is not None:
             data = with_intact_rows(data, intact)
         elif long_pool_min is not None:
-            data = with_long_pool(data, min_tokens=long_pool_min, pilot_rows=updates * rows)
+            data = with_long_pool(
+                data, min_tokens=long_pool_min, pilot_rows=updates * rows, seq_len=target_phase.seq_len
+            )
         elif replay_fraction:
             data = with_replay(data, fraction=replay_fraction)
         elif relabel is not None:

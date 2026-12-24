@@ -35,3 +35,17 @@ def test_actual_exposure_excludes_transitions_and_distinguishes_preexisting_over
     assert result["candidate"]["repeated_rows"] == 0
     assert result["candidate"]["overlap"] == {"code": 1, "agent": 1}
     assert result["added_overlap"] == {"agent": 1}
+
+
+def test_extended_exposure_counts_predictors_with_enough_same_document_history():
+    tokens = jnp.arange(262144)
+    packed = GrugLmExample.causal(tokens, segment_ids=tokens // 131072)
+    whole = GrugLmExample.causal(tokens, segment_ids=jnp.zeros_like(tokens))
+    result = compare([packed], [whole], Anchors())
+    # With the same tokens, reset the visible history midway and lose both boundary targets.
+    assert result["control"]["after_64k"] == pytest.approx((131071 - 65536) / 131071)
+    assert result["control"]["after_128k"] == 0
+    assert result["candidate"]["after_64k"] == pytest.approx((262143 - 65536) / 262143)
+    assert result["candidate"]["after_128k"] == pytest.approx((262143 - 131072) / 262143)
+    assert result["candidate"]["after_192k"] == pytest.approx(65535 / 262143)
+    assert result["candidate"]["after_255k"] == pytest.approx(1023 / 262143)

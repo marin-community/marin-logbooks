@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Use longer source documents for the existing Harrier long slots at 65K.
+"""Use longer source documents for existing Harrier long slots at 65K or 262K.
 
 The control threshold still determines the mixture and the short streams. Only
 the reader behind each eligible long stream changes, before shuffle and slicing.
@@ -23,6 +23,7 @@ from levanter.data.text.length_bucket import (
 from levanter.store.cache import TreeCache
 
 from experiments.grug.moe_hero_ep.harrier_long_context_mix import LONG_CONTEXT_THRESHOLD
+from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LCE_65K, LCE_262K
 
 
 @dataclasses.dataclass(frozen=True)
@@ -41,8 +42,9 @@ class CellSupply:
 
 @dataclasses.dataclass(frozen=True)
 class LongPoolReport:
-    """Expected draws in the pilot and supply after simulated epoch slicing, in 65K rows."""
+    """Expected draws and supply after simulated epoch slicing, in training rows."""
 
+    seq_len: int
     min_tokens: int
     pilot_rows: int
     guarded_rows: int
@@ -55,10 +57,11 @@ class LongPoolReport:
 class LongPoolDataConfig(LmDataConfig):
     min_tokens: int
     pilot_rows: int
+    seq_len: int = dataclasses.field(default=LCE_65K.seq_len, metadata={"fingerprint_omit_value": LCE_65K.seq_len})
 
     def guarded_counts(self) -> tuple[int, dict[str, int]]:
         """Use the real integer mixture allocation with only dataset names and length statistics."""
-        weights = self._training_weights(LONG_CONTEXT_THRESHOLD)
+        weights = self._training_weights(self.seq_len)
         if isinstance(weights, list):
             if len(weights) != 1 or weights[0][0] != 0:
                 raise ValueError("The long pool requires a single cooldown mixture")
@@ -82,11 +85,11 @@ class LongPoolDataConfig(LmDataConfig):
         return blocks * block, mixture.sequence_counts_before_block(blocks)
 
     def build_token_datasets(self, caches: Mapping[str, TreeCache[dict]], Pos: Axis, *, split: str):
+        if split == "train" and Pos.size != self.seq_len:
+            raise ValueError("The long-pool supply guard and training rows must use the same sequence length")
         datasets = super().build_token_datasets(caches, Pos, split=split)
         if split != "train":
             return datasets
-        if Pos.size != LONG_CONTEXT_THRESHOLD:
-            raise ValueError("The long pool is only defined for 65K training")
         for supply in long_pool_report(self).cells:
             if not supply.use_candidate:
                 continue
@@ -108,8 +111,12 @@ class LongPoolDataConfig(LmDataConfig):
         return datasets
 
 
-def with_long_pool(data: LmDataConfig, *, min_tokens: int, pilot_rows: int) -> LongPoolDataConfig:
+def with_long_pool(
+    data: LmDataConfig, *, min_tokens: int, pilot_rows: int, seq_len: int = LCE_65K.seq_len
+) -> LongPoolDataConfig:
     """Restrict long sources for a fixed number of rows measured from the phase handoff."""
+    if seq_len not in (LCE_65K.seq_len, LCE_262K.seq_len):
+        raise ValueError("Long-pool training requires 65K or 262K rows")
     if min_tokens <= LONG_CONTEXT_THRESHOLD or pilot_rows <= 0:
         raise ValueError("Require a threshold above 65,536 tokens and a positive pilot length")
     if data.prior_context_phases or data.num_validation_sequences or data.max_train_batches:
@@ -117,7 +124,7 @@ def with_long_pool(data: LmDataConfig, *, min_tokens: int, pilot_rows: int) -> L
     if not data.block_cross_document_attention:
         raise ValueError("Long-pool training requires document boundaries")
     fields = {field.name: getattr(data, field.name) for field in dataclasses.fields(LmDataConfig)}
-    return LongPoolDataConfig(**fields, min_tokens=min_tokens, pilot_rows=pilot_rows)
+    return LongPoolDataConfig(**fields, min_tokens=min_tokens, pilot_rows=pilot_rows, seq_len=seq_len)
 
 
 def long_pool_report(data: LongPoolDataConfig) -> LongPoolReport:
@@ -137,10 +144,11 @@ def long_pool_report(data: LongPoolDataConfig) -> LongPoolReport:
             if data.min_tokens not in stats.tokens_above or data.min_tokens not in stats.chunk_tokens_above:
                 raise ValueError(f"{cell} lacks per-chunk length statistics above {data.min_tokens} tokens")
             # Levanter drops incomplete rows before rounding the simulated slice down.
-            control = int((stats.tokens_above[component.threshold] // LONG_CONTEXT_THRESHOLD) * ratio)
-            candidate = int((stats.tokens_above[data.min_tokens] // LONG_CONTEXT_THRESHOLD) * ratio)
+            control = int((stats.tokens_above[component.threshold] // data.seq_len) * ratio)
+            candidate = int((stats.tokens_above[data.min_tokens] // data.seq_len) * ratio)
         cells.append(CellSupply(cell, draws * share, required * share, required, control, candidate))
     return LongPoolReport(
+        seq_len=data.seq_len,
         min_tokens=data.min_tokens,
         pilot_rows=data.pilot_rows,
         guarded_rows=guarded,

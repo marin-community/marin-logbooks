@@ -21,8 +21,13 @@ from .long_pool import long_pool_report, with_long_pool
 LENGTH = 65_536
 
 
+@pytest.fixture(params=[LENGTH, 4 * LENGTH])
+def seq_len(request):
+    return request.param
+
+
 @pytest.fixture
-def data(tmp_path):
+def data(tmp_path, seq_len):
     tokenizer_dir = tmp_path / "tokenizer"
     tokenizer_dir.mkdir()
     stage_gpt2_tokenizer(Path(__file__).parents[2] / "lib/levanter/tests", tokenizer_dir)
@@ -33,21 +38,29 @@ def data(tmp_path):
     cells, stats = {}, {}
     # Both cells have 16 short and 12 long rows. Only A has four usable extra-long rows
     # after simulated epoch slicing. Each row carries its physical ID in the first token.
-    for name, first, sizes in [("a", 100, [2, 2, 4, 4]), ("b", 200, [2, 2, 2, 2, 4])]:
+    cutoff = max(2 * LENGTH, seq_len)
+    for name, first, extra_long in [("a", 100, 8), ("b", 200, 4)]:
         documents = []
-        for size in [1] * 16 + sizes:
-            tokens = np.repeat(np.arange(first, first + size, dtype=np.int32), LENGTH)
+        for token in range(first, first + 16):
+            tokens = np.full(LENGTH, token, dtype=np.int32)
+            tokens[-1] = eos_id
+            documents.extend([{"input_ids": tokens}] * (seq_len // LENGTH))
+        first += 16
+        # Documents exactly at the cutoff belong to the control long pool only.
+        at_cutoff = cutoff // seq_len
+        for size in [at_cutoff] * ((12 - extra_long) // at_cutoff) + [4] * (extra_long // 4):
+            tokens = np.repeat(np.arange(first, first + size, dtype=np.int32), seq_len)
             tokens[-1] = eos_id
             documents.append({"input_ids": tokens})
             first += size
         cache = str(tmp_path / name)
         write_levanter_cache(documents, cache, metadata=metadata)
-        above = {LENGTH: 12 * LENGTH, 2 * LENGTH: sum(n for n in sizes if n > 2) * LENGTH}
+        above = {LENGTH: 12 * seq_len, cutoff: extra_long * seq_len}
         stats[name] = DocumentLengthStats(
             num_documents=len(documents),
-            total_tokens=28 * LENGTH,
+            total_tokens=28 * seq_len,
             tokens_above=above,
-            chunk_total_tokens=[28 * LENGTH],
+            chunk_total_tokens=[28 * seq_len],
             chunk_tokens_above={k: [v] for k, v in above.items()},
         )
         cells[name] = LengthSkewDatasetComponent(
@@ -72,24 +85,26 @@ def data(tmp_path):
     )
 
 
-def _batch(data, indices):
+def _batch(data, seq_len, indices):
     schedule = BatchSchedule(2)
-    dataset = data.train_mixture(Axis("position", LENGTH), schedule, key=jax.random.PRNGKey(19))
+    dataset = data.train_mixture(Axis("position", seq_len), schedule, key=jax.random.PRNGKey(19))
     start = schedule.global_data_offset_by_step(12)
     assert dataset.first_readable_index() == start
     return dataset.as_sync_dataset().get_batch([start + i for i in indices])
 
 
 @pytest.mark.parametrize("tiny_cell", [False, True])
-def test_only_eligible_long_slots_change_and_resume_replays_the_same_rows(data, tiny_cell):
+def test_only_eligible_long_slots_change_and_resume_replays_the_same_rows(data, seq_len, tiny_cell):
     if tiny_cell:
         # sampled_data collapses a cell to its original reader if either length bucket is too small.
         data = dataclasses.replace(data, components={**data.components, "b": data.components["b"].child})
-    control = _batch(data, range(8))
-    treated = with_long_pool(data, min_tokens=2 * LENGTH, pilot_rows=8)
-    assert [cell.expected_rows for cell in long_pool_report(treated).cells] == [4, 4]
-    actual = _batch(treated, range(8))
-    retry = _batch(treated, range(4, 8))
+    control = _batch(data, seq_len, range(8))
+    treated = with_long_pool(data, min_tokens=max(2 * LENGTH, seq_len), pilot_rows=8, seq_len=seq_len)
+    report = long_pool_report(treated)
+    assert report.seq_len == seq_len
+    assert [cell.expected_rows for cell in report.cells] == [4, 4]
+    actual = _batch(treated, seq_len, range(8))
+    retry = _batch(treated, seq_len, range(4, 8))
     selected = []
     for base, changed in zip(control, actual, strict=True):
         token = int(base.tokens[0])
@@ -107,13 +122,18 @@ def test_only_eligible_long_slots_change_and_resume_replays_the_same_rows(data, 
         np.testing.assert_array_equal(row.tokens, again.tokens)
 
 
-def test_supply_guards_a_full_shuffled_block_even_for_a_partial_pilot(data, tmp_path):
+def test_supply_guards_a_full_shuffled_block_even_for_a_partial_pilot(data, seq_len, tmp_path):
     # Reporting must work from offsets alone, even when no cell cache is accessible.
     components = {
         name: dataclasses.replace(cell, child=dataclasses.replace(cell.child, cache_dir=str(tmp_path / "missing")))
         for name, cell in data.components.items()
     }
-    plan = with_long_pool(dataclasses.replace(data, components=components), min_tokens=2 * LENGTH, pilot_rows=4)
+    plan = with_long_pool(
+        dataclasses.replace(data, components=components),
+        min_tokens=max(2 * LENGTH, seq_len),
+        pilot_rows=4,
+        seq_len=seq_len,
+    )
     report = long_pool_report(plan)
     assert report.guarded_rows == 8
     assert report.expected_long_rows == 3
@@ -127,10 +147,10 @@ def test_supply_guards_a_full_shuffled_block_even_for_a_partial_pilot(data, tmp_
     assert not second.use_candidate
 
 
-def test_larger_budget_keeps_the_control_stream_instead_of_wrapping(data):
-    plan = with_long_pool(data, min_tokens=2 * LENGTH, pilot_rows=9)
+def test_larger_budget_keeps_the_control_stream_instead_of_wrapping(data, seq_len):
+    plan = with_long_pool(data, min_tokens=max(2 * LENGTH, seq_len), pilot_rows=9, seq_len=seq_len)
     report = long_pool_report(plan)
     assert report.guarded_rows == 16
     assert report.expected_replaced_rows == 0
-    for base, actual in zip(_batch(data, range(9)), _batch(plan, range(9)), strict=True):
+    for base, actual in zip(_batch(data, seq_len, range(9)), _batch(plan, seq_len, range(9)), strict=True):
         np.testing.assert_array_equal(actual.tokens, base.tokens)

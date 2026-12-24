@@ -1933,6 +1933,8 @@ def test_65k_pool_resume_reuses_the_pool_source_and_keeps_the_original_phase(sam
 
     control, pool, resumed = build(None), build(262144), build(262144, (128,))
     assert isinstance(pool.data, LongPoolDataConfig)
+    assert "seq_len" not in json.loads(canonical_json(pool.data))
+    assert pool.trainer.trainer.id == "cg169-d768-65k-x4-128-growing-pool262144-16679cbc"
     assert pool.data.components == control.data.components
     assert pool.data.train_weights == control.data.train_weights
     assert pool.trainer.trainer.load_checkpoint_path[-1] == control.trainer.trainer.load_checkpoint_path[-1]
@@ -1941,6 +1943,70 @@ def test_65k_pool_resume_reuses_the_pool_source_and_keeps_the_original_phase(sam
         resumed.trainer.trainer.load_checkpoint_path[-1] == f"{pool.trainer.trainer.checkpointer.base_path}/step-14897"
     )
     assert resumed.data == dataclasses.replace(pool.data, pilot_rows=384 * 64)
+
+
+def test_262k_long_pool_preserves_the_direct_recipe_and_reports_supply_without_token_caches(tmp_path, monkeypatch):
+    # A metadata-only sample of 32,768 short and 32,768 extra-long documents per cell.
+    long_tokens = 32_768 * 524_288
+    total = 32_768 * 65_536 + long_tokens
+    stats = DocumentLengthStats(
+        num_documents=65_536,
+        total_tokens=total,
+        tokens_above={threshold: long_tokens for threshold in train.LENGTH_THRESHOLDS},
+        chunk_total_tokens=[total],
+        chunk_tokens_above={threshold: [long_tokens] for threshold in train.LENGTH_THRESHOLDS},
+    )
+    summary = BucketLengthStats(chunk_rows=65_536, buckets={cell: stats for cell in train._COOLDOWN_WEIGHTS})
+    (tmp_path / "length-stats").mkdir()
+    (tmp_path / "length-stats/length_stats.json").write_text(summary.model_dump_json())
+    monkeypatch.setattr(train, "SAMPLE", dataclasses.replace(train.SAMPLE, adopt_source=str(tmp_path)))
+    monkeypatch.setattr(train, "PUBLISHED_PREFIX", str(tmp_path))
+    monkeypatch.setattr(train, "configure_coreweave_s3", lambda: None)
+
+    def build(**options):
+        step = train.pilot(
+            "d768",
+            phase="262k",
+            from_direct_65k=True,
+            attention=train.Attention.INHERIT,
+            mix=train.LongMix(16.0),
+            updates=64,
+            at_update=(8, 16, 32),
+            version="2026.12.23",
+            wandb_mode="offline",
+            **options,
+        )
+        return materialized_config(step, str(tmp_path))
+
+    control, pool = build(), build(long_pool_min=262_144)
+    assert pool.model == control.model and pool.optimizer == control.optimizer
+    assert pool.trainer.trainer.load_checkpoint_path[-1] == control.trainer.trainer.load_checkpoint_path[-1]
+    assert pool.trainer.data_seed == control.trainer.data_seed
+    assert pool.data.components == control.data.components
+    assert pool.data.train_weights == control.data.train_weights
+    assert pool.data.mixture_start_step == control.data.mixture_start_step
+    assert pool.data.seq_len == 262_144
+    assert {cell.threshold for cell in pool.data.components.values()} == {65_536}
+
+    flags = (
+        "--size d768 --version 2026.12.23 --wandb-mode offline --phase 262k --from-direct-65k "
+        "--long-weight 16 --attention inherit --updates 64 --at-update 8 --at-update 16 --at-update 32 "
+        "--long-pool-min 262144 --pool-report"
+    ).split()
+    # The smallest cells round to zero draws under the original block allocation.
+    with pytest.warns(UserWarning, match="has 0 samples in the block"):
+        result = CliRunner().invoke(train.main, flags, catch_exceptions=False)
+    assert result.exit_code == 0 and pool.trainer.trainer.id in result.output
+    report = json.loads(result.stdout.splitlines()[-1])
+    assert report["seq_len"] == 262_144 and report["pilot_rows"] == 64 * 16
+    assert report["guarded_rows"] == 49_152
+    assert 0 < report["expected_replaced_rows"] <= report["expected_long_rows"]
+    with pytest.raises(ValueError, match="--long-pool-min"):
+        build(long_pool_min=524_288)
+    with pytest.raises(ValueError, match="document history"):
+        build(long_pool_min=262_144, history=train.History.CHUNKS_65K)
+    with pytest.raises(ValueError, match="--attention inherit"):
+        build(long_pool_min=262_144, lr_multiplier=0.5)
 
 
 def test_first_batch_probe_preserves_handoff_and_sampler(tmp_path, sample):

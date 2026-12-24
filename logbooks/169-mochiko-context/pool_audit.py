@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Compare the actual 65K mixture slots and scan training text for fixed evaluation anchors.
+"""Compare 65K or 262K mixture slots and scan training text for fixed evaluation anchors.
 
 Run on CPU with the same read-only cache as training. The trainer never reads the
 evaluation files. Only aggregate counts and per-corpus digests leave the job.
@@ -23,9 +23,10 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from .corpus import encode
 from .measure import read_examples
 from .tail import TAIL_KEYS, _predictor_ranges, mixture_rows
-from .train import PUBLISHED_PREFIX, Attention, LongMix, pilot
+from .train import PUBLISHED_PREFIX, Accelerator, Attention, LongMix, pilot
 
 HIGH_KEYS = 63 * 1024
+EXTENDED_CAPS_K = (64, 128, 192, 255)
 ANCHOR = 64
 PREFIX_POWERS = np.array([1, 1000003, 1000033, 1000037], np.uint64)
 TABLE = 1 << 21
@@ -72,6 +73,7 @@ class Exposure:
     active_weight: float = 0.0
     after_48k: float = 0.0
     after_63k: float = 0.0
+    beyond: dict[int, float] = field(default_factory=dict)
     sampled_spans: int = 0
     distinct_spans: set[bytes] = field(default_factory=set)
     row_ids: set[bytes] = field(default_factory=set)
@@ -88,6 +90,10 @@ class Exposure:
         self.active_weight += float(np.sum(cumulative[stops] - cumulative[starts]))
         self.after_48k += float(np.sum(cumulative[stops] - cumulative[np.minimum(starts + TAIL_KEYS, stops)]))
         self.after_63k += float(np.sum(cumulative[stops] - cumulative[np.minimum(starts + HIGH_KEYS, stops)]))
+        for cap in EXTENDED_CAPS_K:
+            if len(tokens) > cap * 1024:
+                cut = np.minimum(starts + cap * 1024, stops)
+                self.beyond[cap] = self.beyond.get(cap, 0.0) + float(np.sum(cumulative[stops] - cumulative[cut]))
         self.hits.update(anchors.matches(tokens))
         self.row_ids.add(hashlib.blake2b(tokens.tobytes(), digest_size=16).digest())
         if len(tokens) >= ANCHOR:
@@ -103,6 +109,7 @@ class Exposure:
             reaches_63k=self.reaches_63k,
             after_48k=self.after_48k / self.active_weight,
             after_63k=self.after_63k / self.active_weight,
+            **{f"after_{cap}k": weight / self.active_weight for cap, weight in self.beyond.items()},
             repeated_rows=self.rows - len(self.row_ids),
             repeated_fraction=1 - len(self.distinct_spans) / self.sampled_spans,
             overlap=Counter(source for source, _ in self.hits),
@@ -144,20 +151,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", nargs="+", required=True)
     parser.add_argument("--size", required=True)
+    parser.add_argument("--phase", choices=("65k", "262k"), default="65k")
     parser.add_argument("--updates", type=int, required=True)
     parser.add_argument("--long-weight", type=float, required=True)
     parser.add_argument("--long-pool-min", type=int, required=True)
     parser.add_argument("--data-seed", type=int)
     args = parser.parse_args()
     configure_coreweave_s3()
+    direct = args.phase == "262k"
     pair = [
         materialized_config(
             pilot(
                 args.size,
-                phase="65k",
+                phase=args.phase,
                 updates=args.updates,
                 mix=LongMix(args.long_weight),
-                attention=Attention.GROWING,
+                attention=Attention.INHERIT if direct else Attention.GROWING,
+                from_direct_65k=direct,
+                accelerator=Accelerator.GB200 if direct and args.size == "d2048" else Accelerator.H100,
                 long_pool_min=t,
                 data_seed=args.data_seed,
                 version="2026.12.23",
