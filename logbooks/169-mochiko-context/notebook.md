@@ -1109,3 +1109,27 @@ On the separate 24 books, averaging at 754 increased full by .003261 (forecast +
 Use `uv run --no-sync python -m logbooks.169-mochiko-context.fourth_width` and repeat with `--absolute-only`. The first has access to d2048's 65K parent. The second predicts the absolute level with no d2048 input. Repeat both with the 07:48 overlap exclusion. The primary fit at 64 through 1833 projects the change on log hidden width from the three smaller models at matched fractions of the nominal budget. The equal-step fit has all three donors only through 64. Report donor support and keep all primary widths. The 11 synthetic tests passed.
 
 **D1536 change of order on 24.** The aligned 65K then 262K split at 64 changes 4K/64K/full/G64 by +.000971/+.000841/−.002216/+.003057 vs continuing at 65K for matched compute. The aligned prediction missed by at most .001313. The late mean also misses the 4K limit (+.003600) while gaining .008310. Use those measurements to predict the reverse order. SHA-256 `ebdc4899c98562d6c170f9e3bdd5198308939b17d87d83c857e153f99933229a` aligned and `0e34b05c744ccdb70c9d21152a83c82406797b6469aeb7d483becf427ea699f5` late.
+
+### 2026-12-24 08:33 UTC - Scale learning by parameter group and test a real fourth width
+
+**Single run learning-rate test.** The 262K batch has 16 sequences, versus 64 in a 65K batch with equal tokens. Test halving optimizer rates as a heuristic for the change in sequence count. Sequences within a batch are not independent evidence for that heuristic. The second variant keeps the original rate for global Q, K, V and output projections. The administrative router bias update continues as in the baseline.
+
+Start at d1024 with `train --version 2026.12.23 --size d1024 --phase 262k --updates 64 --at-update 8 --at-update 16 --at-update 32 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit --lr-multiplier .5 --run`, then add `--global-attention-lr-multiplier 2`. The registered endpoints end in ad5ba633 and c5c0bdba. At d1536 they end in fd0acccd and 60957ee1. At d2048 on GB200, c7b45b78 and d18e8062. Measure four-save means, check raw separately, compare to unmodified 262K and to matched 65K. Use 159, 24 books as diagnostic, 192 as follow-up. Project the change vs unmodified from smaller widths scaled by the ratio of the average absolute short effect of averaging on the unmodified 262K run. Keep copying the unscaled change and zero change as controls. Require lower full loss, higher G64 and short costs ≤.0005 on books and code separately.
+
+**D2048 forecasts locked.** [Fourth width](https://github.com/marin-community/marin-logbooks/blob/88b7d8e39f2c65c8412ecee185998af99b7409e8/logbooks/169-mochiko-context/fourth_width.py) forecast hashes are `8153945033ff188d56978b3c7f67b48887afdd86bece4e000beb316c3d31e079` with the 65K parent and `4018a9a34443aa93013f9e171fdcbe2e5376ec18528f6b66d75e14bc5fc5eec3` for the no-parent control. Each donor contributes weight −.5481, .2275 and 1.3206 respectively to the regression prediction. The last model dominates and has unusually high initial harm. These are widely separated hypotheses.
+
+| D2048 | Full at 64 | G64 at 64 | Full at 1833 | G64 at 1833 |
+| --- | ---: | ---: | ---: | ---: |
+| Hold parent | .473216 | .015782 | .473216 | .015782 |
+| Mean change | .471506 | .018329 | .469391 | .020015 |
+| Nearest change | .469551 | .020616 | .466390 | .023021 |
+| Log width, change | .468427 | .021740 | .464994 | .024583 |
+| Log width, absolute | .462905 | .015089 | .459472 | .017932 |
+
+The most optimistic change at 1833 includes a .002154 cost at 4K, .001404 at 16K and .000579 at 64K. Qwen's G64 on 159 was .026635. Even a large predicted increase does not imply that short prompts retain their quality.
+
+**Timing.** At d1536 budget 64, the direct 262K, matched 65K and forward split paths took 1098.79/1279.62/1390.07 seconds and 9.21/10.89/11.38 allocated H100-hours. At d768 the reverse order used 1.082 times the forward elapsed and 1.118 times its allocation. On 24 books the aligned reverse minus matched changed full −.001497 and G64 +.000788 with no short cost. Repeat on 159.
+
+**Replication of the weight transfer.** On 192 at d1536 the [half-strength rule](https://github.com/marin-community/marin-logbooks/blob/9168e04941559ce3db826154c1748273aa596cb3/logbooks/169-mochiko-context/notebook.md#2026-12-24-0808-utc---can-the-weight-change-preserve-65k-gains-on-different-documents) improves G64 over the matched 65K mean by .002243 [.001780,.002704] and reduces full .002492 [.002040,.002944]. Books cost .000083/.000237/−.000247 and code .000115/.000250/−.000251 at 4K/16K/64K. All pass. Against the full 262K mean the full change is −.000033 [−.000544,+.000477]. 16K improves .000981 but G64 drops .000727. This is a single inference path and three training paths. Charge the full cost.
+
+**Averaging.** At d1024 the forecast of weight minus raw loss on 159 had maximum error .000577 vs .000684 for copying d768 and .003148 for averaging raw losses. The observed full change was −.002402 and G64 −.000416. At d1536 predict −.002849/−.002632/−.002352/−.001943/−.000409. SHA-256 `3782eba5dc6b23a0c3a7eb3c0ff86e3fac7f6355ca91058bb9ad9fc70f20c531`. The 49 tests for identifying mean windows and the donor forecast passed with zero scoped type errors.

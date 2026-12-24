@@ -23,6 +23,7 @@ higher G64 and at most .0005 higher BPB at 4K, 64K and, where measured, 16K.
 
 import argparse
 import json
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -41,13 +42,13 @@ from .matched_exposure import INHERITED
 from .mean_transfer import _mean_id
 from .pool_audit import overlapping_uid
 from .repeat_262 import GROUPS, PANELS, _checkpoint
-from .temporal_mean import POOL_PILOTS, POOL_WINDOW
+from .temporal_mean import PILOT_WINDOW, POOL_PILOTS
 from .train import DIRECT_65K
 
 type Metrics = dict[str, Estimate]
 type Scores = dict[Key, Score]
 type Effects = dict[str, dict[str, np.ndarray]]
-TARGET = POOL_WINDOW[-1]
+TARGET = PILOT_WINDOW[-1]
 
 
 @dataclass(frozen=True)
@@ -92,7 +93,7 @@ def _read(
         source = PANELS[tag][0]
         sources.append(source)
         for arm, label, pilot in (("control", "dir", PILOTS[size]), ("pool", "pool", POOL_PILOTS[size])):
-            paths = [_checkpoint(f"grug/{pilot}", start + t) for t in POOL_WINDOW]
+            paths = [_checkpoint(f"grug/{pilot}", start + t) for t in PILOT_WINDOW]
             for method in methods:
                 key = f"{method}_{arm}"
                 suffix = "mean" if method == "mean" else ""
@@ -145,7 +146,9 @@ def _read(
     return checkpoints, effects
 
 
-def _forecast(metrics: tuple[str, ...], donors: list[tuple[np.ndarray, float]], actual: np.ndarray | None) -> Forecast:
+def _forecast(
+    metrics: tuple[str, ...], donors: Sequence[tuple[np.ndarray, float | np.ndarray]], actual: np.ndarray | None
+) -> Forecast:
     def summarize(values: np.ndarray) -> Metrics:
         return {key: _estimate(x) for key, x in zip(metrics, values.T, strict=True)}
 
@@ -226,7 +229,7 @@ def fit(
         TARGET,
         donors,
         exposure,
-        POOL_WINDOW if mean else (),
+        PILOT_WINDOW if mean else (),
         checkpoints,
         hashes,
         documents,

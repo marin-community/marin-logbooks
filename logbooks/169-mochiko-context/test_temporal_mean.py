@@ -23,7 +23,7 @@ from .matched_exposure import CONTINUATION, DEFAULT, QUARTER
 from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS
-from .temporal_mean import POOL_PILOTS, TemporalMean, parse_args
+from .temporal_mean import POOL_PILOTS, RATE_PILOTS, TemporalMean, parse_args
 from .testing_native import small_model
 from .testing_policy import conditional_panel
 
@@ -212,6 +212,19 @@ def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, st
     other = dataclasses.replace(saves[0], path=saves[0].path.replace(CUT_PILOTS[size], PILOTS[size]))
     with pytest.raises(ValueError, match="one run"):
         TemporalMean((other, *saves[1:]))
+
+
+@pytest.mark.parametrize("size,start", [("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
+def test_rate_mean_cannot_mix_arms_with_identical_step_numbers(size, start):
+    steps = [start + t for t in (8, 16, 32, 64)]
+    half, focus = [parse_args(_long_args(size, RATE_PILOTS[size, arm], steps)) for arm in ("half", "focus")]
+    saves = tuple(Endpoint(path, str(i), "master_params") for i, path in enumerate(focus.source_paths))
+    assert TemporalMean(saves).steps == steps
+    switched = dataclasses.replace(saves[1], path=half.source_paths[1])
+    with pytest.raises(ValueError, match="original segments"):
+        TemporalMean((saves[0], switched, *saves[2:]))
+    with pytest.raises(SystemExit):
+        parse_args(_long_args(size, RATE_PILOTS[size, "focus"], [start + 4, *steps[1:]]))
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])

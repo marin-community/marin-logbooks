@@ -62,7 +62,15 @@ SAVES = 4
 GROWING = LogScaling(LCE_16K.seq_len, 0.20, 1.0)
 EARLY = LogScaling(5632, 0.113, 1.0)
 STAGED = (DEFAULT, CONTINUATION, STAGED_END)
-POOL_WINDOW = (8, 16, 32, 64)
+PILOT_WINDOW = (8, 16, 32, 64)
+RATE_PILOTS = {
+    ("d1024", "half"): "cg169-d1024-262k-x16-64-direct65-inherit-lr0p5-ad5ba633",
+    ("d1024", "focus"): "cg169-d1024-262k-x16-64-direct65-inherit-lr0p5-gattn2-c5c0bdba",
+    ("d1536", "half"): "cg169-d1536-262k-x16-64-direct65-inherit-lr0p5-fd0acccd",
+    ("d1536", "focus"): "cg169-d1536-262k-x16-64-direct65-inherit-lr0p5-gattn2-60957ee1",
+    ("d2048", "half"): "cg169-d2048-262k-x16-64-direct65-inherit-lr0p5-gb200-c7b45b78",
+    ("d2048", "focus"): "cg169-d2048-262k-x16-64-direct65-inherit-lr0p5-gattn2-gb200-d18e8062",
+}
 POOL_PILOTS = {
     "d768": "cg169-d768-262k-x16-64-direct65-inherit-pool262144-5658b885",
     "d1024": "cg169-d1024-262k-x16-64-direct65-inherit-pool262144-13143d37",
@@ -122,10 +130,10 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
             raise ValueError("Expected permanent saves from the direct d2048 continuation")
     elif run in (PILOTS.get(pilot[1]), CUT_PILOTS.get(pilot[1])):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
-    elif run == POOL_PILOTS.get(pilot[1]):
+    elif run == POOL_PILOTS.get(pilot[1]) or run in RATE_PILOTS.values():
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
-        if steps != [origin + t for t in POOL_WINDOW]:
-            raise ValueError("Expected the four registered long-pool saves")
+        if steps != [origin + t for t in PILOT_WINDOW]:
+            raise ValueError("Expected the four registered 8, 16, 32 and 64 saves")
     elif run == SPLIT_PILOTS.get((pilot[1], int(pilot[4]) * 2)):
         duration = int(pilot[4])
         origin, segments = handoff_step(pilot[1], duration), (run,)
