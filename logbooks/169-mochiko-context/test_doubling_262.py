@@ -85,7 +85,16 @@ def _archive(root, recipient, origin, *, endpoint_shock=0.0):
 
 @pytest.mark.parametrize(
     ("size", "origin", "slope"),
-    [("d1024", 16, 1), ("d1536", 32, 2), ("d1536", 128, 2), ("d2048", 32, 3), ("d2048", 128, 3)],
+    [
+        ("d1024", 16, 1),
+        ("d1536", 32, 2),
+        ("d1536", 128, 2),
+        ("d2048", 32, 3),
+        ("d2048", 128, 3),
+        ("d2048", 256, 3),
+        ("d2048", 512, 3),
+        ("d2048", 1024, 3),
+    ],
 )
 def test_shared_gain_and_flat_short_levels_are_frozen_and_verified_on_paired_draws(tmp_path, size, origin, slope):
     panels, save = _archive(tmp_path, size, origin)

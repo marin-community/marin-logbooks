@@ -1629,3 +1629,27 @@ Use `train --version 2026.12.23 --wandb-mode offline --size d768 --phase 262k --
 Predict using a quarter of the cut minus full effect. Compare a square-root response and interpolation halfway from the observed every-other-batch schedule to full. At larger widths also transfer from smaller widths with the same training change. Use `periodic_effect --panel cross --recipient d768 --cut-period 4` first without then with `--verify`. Forecast elapsed and allocated time using 3/4 of the full cost plus 1/4 of cut. The 58 focused training tests and eight analysis tests passed.
 
 **D1536 at 512, 65K.** On 79 documents the three-shuffle mean full loss for 8× minus 16× is +.001046 vs +.000287 predicted. On the other 238 it is −.000005 vs +.000131. The rule picks 16× for both while 8× wins narrowly on the second. At 768 predict +.000443 and +.000106. SHA-256 `7c22f01adf77fb76e0daa87bfe2d0d8daf995a1f019e21e0f136e54eedc501e3`.
+
+### 2026-12-24 12:23 UTC - A three-point log fit lands at 256, with a caveat on quality
+
+D2048 direct raw, 96 books and 63 projects. Among the rules frozen before scoring, the recipient log fit through 128 and the fraction transfer from parent have worst error under .0005. Excluding the project makes the latter .000504. The nearest and shared slopes do worse. The top model's actual G64 already exceeds the earlier saturation forecast for 1833 (.018558). The saturation model is still subject to checkpoint noise.
+
+| Forecast for 256 | Full loss | G64 | Worst error on five metrics |
+| --- | ---: | ---: | ---: |
+| Absolute log width | .461992 | .016651 | .012322 |
+| Log width, parent change | .467514 | .023303 | .004623 |
+| Mean change, matched fraction | .471048 | .019102 | .000495 |
+| Blend from 8/16/32 | .473566 | .017260 | .002023 |
+| Blend from 32/64/128 | .472369 | .018366 | .000827 |
+| Shared slope on G64 from 32/64/128 | .472575 | .017921 | .001032 |
+| Saturation from 32/64/128 | .472414 | .018082 | .000871 |
+| Local log from 32/64/128 | .471947 | .018634 | .000404 |
+| Measured | .471543 | .018680 | |
+
+This is a comparison of multiple precomputed forecasts. Use the local log as the next prospective three-save test from 64/128/256 to 512, then from 128/256/512 to 1024 and 256/512/1024 to 1833. Preserve the earlier horizons and compare all alternatives. Use `doubling_262 --recipient d2048 --origin 256` and `horizon_262` with the same arguments, checking the overlap sensitivity. The extended window tests pass (26 tests).
+
+**Absolute quality.** Measured G64 closes 26.7% [19.2,37.3] of the Qwen gap. Full BPB improves .001673 and 64K gets .001224 worse vs parent. Books close 39.5% and code 13.7%. Code full improves .000572 with an interval spanning zero. No resample clears every loss limit in both sources.
+
+**Forecast the four-save mean.** For each metric add the mean minus raw effect at 128 to the raw 256 score. The mean uses updates 32, 64, 128 and 256. The [current scorer](https://github.com/marin-community/marin-logbooks/blob/9370619f0b7f92287a040f70ef55fb04d90b1090/logbooks/169-mochiko-context/temporal_mean.py) reads the first three from the pilot. On 159 predict .470102 full and .018247 G64, with worst short increase .000482 at 16K on books. SHA-256 `745e384238a39189fbcb88e21cc052e7f506772f1e044c4e9ce29844f2e064e2`. Also compare holding the 128 mean. The previous-step forecast needs the new raw loss. Do the same as the later raw scores come in, keeping 1833's separate prospective forecasts.
+
+**D768 three full batches in four.** Primary forecast loses .000447 full, .000456 G64 and fails on books. The midpoint projects .000280 and .000322, passing on both. SHA-256 `2bec3f7ec90d24203414ce501fd015def8697365fd1e8a044b0ab675651839e8`. The elapsed forecast ratios are 1.094×, 1.098×, 1.106×, 1.127× in ascending width order.

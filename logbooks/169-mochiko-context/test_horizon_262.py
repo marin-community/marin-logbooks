@@ -97,7 +97,9 @@ def test_parent_freeze_and_partial_verification_pool_bytes_and_pair_errors(tmp_p
     json.dumps(asdict(selected), allow_nan=False)
 
 
-@pytest.mark.parametrize(("size", "origin"), [("d1024", 16), ("d1536", 32), ("d1536", 128), ("d2048", 128)])
+@pytest.mark.parametrize(
+    ("size", "origin"), [("d1024", 16), ("d1536", 32), ("d1536", 128), ("d2048", 128), ("d2048", 256), ("d2048", 1024)]
+)
 def test_local_inverse_root_and_blend_need_exactly_three_recipient_saves(tmp_path, archive, size, origin):
     panels, save = archive
     for donor in GRID:

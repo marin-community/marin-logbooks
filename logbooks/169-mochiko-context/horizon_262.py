@@ -50,7 +50,12 @@ from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .train import DIRECT_65K, _extension_layout
 
 GRID = {**SAVES, "d2048": SAVES["d2048"] + LONG_TARGETS}
-ORIGINS = {"d1024": (0, 16), "d1536": (0, 32, 128), "d2048": (0, 32, 128)}
+# A three-save fit needs consecutive doublings and a later target.
+ORIGINS = {
+    size: (0, *(t for t in saves[:-1] if t // 2 in saves and t // 4 in saves))
+    for size, saves in GRID.items()
+    if size != "d768"
+}
 METRICS = ("4k", "16k", "64k", "full", "G64")
 type Span = tuple[float, float]
 type Draws = tuple[int, np.ndarray, dict[str, np.ndarray], dict[str, dict[str, Span]], Span, np.ndarray | None]
