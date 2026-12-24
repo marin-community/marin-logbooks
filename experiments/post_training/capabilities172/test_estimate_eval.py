@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import json
+from dataclasses import replace
 
 import pytest
 
 from experiments.post_training.capabilities172 import booking_history as history
 from experiments.post_training.capabilities172 import estimate_eval as study
 from experiments.post_training.capabilities172 import estimate_owner as owner
-from experiments.post_training.capabilities172 import price_eval, repair_eval
+from experiments.post_training.capabilities172 import paired_owner, price_eval, repair_eval
 
 
 def _reply(visible: str, n: int) -> dict:
@@ -69,3 +70,29 @@ def test_replay_never_promotes_a_truncated_or_unclosed_reply():
     prior["finish_reason"] = "stop"
     prior["flags"]["unclosed_think"] = True
     assert not trace.select("rate").correct
+
+
+def test_paired_owner_tracks_the_answer_instead_of_the_assistant():
+    base = [_trace(p) for p in price_eval.PRICES]
+    alt = []
+    rows = {}
+    for t in base:
+        d = t.draft
+        alternate = json.dumps({**d.task.answer, "total": 0} if d.score.correct else d.task.answer)
+        other = replace(d, answer=alternate, score=history.score(d.task, alternate))
+        alt.append(study.Trace(other, t.continuations))
+        for draft in (d, other):
+            for order in (0, 1):
+                task = owner.task(draft, order)
+                action = "Accept the estimate" if draft.score.correct != bool(order) else "which price per unit"
+                letter = next(line[0] for line in task.messages[-1]["content"].splitlines() if action in line)
+                rows[task.id] = _reply(letter, 10)
+    result = paired_owner.compare(base, alt, rows)
+    assert result["distinguished_both"] == {"stated": 0}
+    menu = result["by_menu"]["stated/menu"]
+    assert menu["histories"] == 3 and menu["bookings"] == 1
+    assert menu["by_source"] == {"base": {"distinguished": 1}, "format": {"distinguished": 2}}
+    assert menu["interval_95"] == [1, 1]
+    assert result["by_menu"]["stated/reverse"]["paired"] == {"reversed": 3}
+    with pytest.raises(ValueError, match="aligned"):
+        paired_owner.compare(base, alt[::-1], rows)

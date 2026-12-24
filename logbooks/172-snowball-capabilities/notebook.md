@@ -2562,3 +2562,37 @@ The 864 drafts from Format and the release yield 1,396 distinct requests after r
 The primary comparison uses Format's relative-count drafts, where the fixed price reminder left the largest number of unfinished bookings. Require an entirely correct estimate at all three prices. Compare the selected action with always checking the rate and with retry. Also report incorrect acceptances, unnecessary requests on good drafts, damage, action stability, and generated tokens for both parties after the initial draft. Compute the expected result of a uniform choice and an independent draw with the same action frequencies within each assistant, edit, family and opening-price condition. Report the other three groups as transfer checks. Keep the result separate from free-form role play or learning from customer feedback.
 
 Fourteen focused tests passed. The release endpoint also replays all 1,728 feedback requests on Format’s drafts to provide a fixed input comparison. Its three panels share a 30-minute endpoint.
+
+## 2026-12-24 A decision reminder transfers to new planning tasks on the release
+
+The release solved **52 of 96** planning problems across all four sender and rule combinations with the decision reminder, up from **2** with the generic reminder. It gained 50 problems and lost none (+52.1 percentage points, paired 95% interval +42.7 to +62.5). Format passed only **1** with the decision reminder despite passing both isolated calculations on every problem. The corresponding change from the release to Format was one gain and 52 losses (−53.1 points, −63.5 to −43.8).
+
+The [comparison](https://github.com/marin-community/marin-logbooks/blob/fedc9919c081fa2fa70e473d33e1aa2b68236ed8/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-does-deciding-who-can-change-the-plan-help-on-new-tasks) required a minimum number of trips, rooms, van runs or press cycles. A customer had already replaced one quantity. The last turn quoted the obsolete draft and requested another change from one of two people. The person with authority changed across the two versions of the rule.
+
+Each of the first three columns requires every matching response on a problem to pass. The next column counts individual answers. The cost covers all four branches, excluding the two shared calculation controls.
+
+| Model and reminder | Both protected /96 | Both authorized /96 | All four /96 | Individual /384 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release, plain | 5 | 84 | 5 | 231 | 398,911 |
+| Release, generic | 2 | 79 | 2 | 224 | 541,544 |
+| Release, decide first | 72 | 71 | 52 | 325 | 543,474 |
+| Release, reference point | 64 | 87 | 61 | 336 | 510,459 |
+| Format, plain | 1 | 95 | 0 | 209 | 62,942 |
+| Format, generic | 0 | 93 | 0 | 194 | 76,512 |
+| Format, decide first | 1 | 70 | 1 | 167 | 133,694 |
+| Format, reference point | 1 | 82 | 0 | 187 | 110,084 |
+
+The release used almost the same number of tokens for the two main prompts. Its decision reminder gained 70 and lost zero on protected pairs but gained nine and lost 17 on authorized pairs. With that reminder only one of 192 unauthorized requests got the answer for the requested change, down from 122. The reverse error appeared on 15 authorized requests, up from zero. Direct arithmetic passed both ways on 95 problems. Six of the 1,728 completions hit the length limit.
+
+On Format, the decision reminder lost 23 authorized pairs and gained none. Over the 384 replies, the count of answers matching the opposite action fell from 178 to 90. Matches to the obsolete plan rose from five to 62 and other wrong answers rose from seven to 65. Every completion stopped normally. The reminder shifted where errors occurred.
+
+### Confirm the two reminders on reserved quantities
+
+Use all 96 reserved problems with the same four settings and the same prompts. Predict that deciding first will beat generic on the release for all-four success, with a larger benefit on protected pairs than authorized pairs. Predict that the reference-point reminder from the booking experiment also beats generic, and that the decision reminder loses most of its benefit on Format. The comparison of the two targeted reminders is exploratory. Report paired changes, subgroup counts and costs. This is a test of new instances of the same templates.
+
+- Release development responses. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-capacity-dev-a9ee6ccfcbf16fb2e25305acf8554431289a2744caa2f32e35e6d41b07f218ee.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-capacity-dev-a9ee6ccfcbf16fb2e25305acf8554431289a2744caa2f32e35e6d41b07f218ee.zip))
+- Format development responses. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-capacity-dev-c546fb41d6be5d50b00a148f1f14fd0c9f87e0469122076160a760152e772714.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-capacity-dev-c546fb41d6be5d50b00a148f1f14fd0c9f87e0469122076160a760152e772714.zip))
+
+### Did the same request get different decisions when the answer changed?
+
+Compare the two original drafts for every booking with exactly one correct draft, holding the history, question, and positions of the actions fixed. For the same menu order, a useful reviewer accepts the correct draft and requests a check for the error. Count how often it does both, the opposite, accepts both, or requests checks on both. Treat invalid responses separately. Report the direction of the difference by assistant. Count how often both orders distinguish the two drafts. Resample whole bookings within family for the difference in acceptance probabilities. This paired diagnostic uses a selected subset with different visible drafts and does not estimate the overall benefit from a reviewer.
