@@ -11,8 +11,11 @@ from .direct_262 import DIRECT_END, PILOTS, STAGED_END
 from .direct_transfer import Panel
 from .interpolate import Endpoint
 from .long_books import HISTORY_GRID
-from .mean_width import fit
+from .matched_exposure import CONTINUATION, DEFAULT
+from .mean_width import Anchor, fit
 from .pool_audit import overlap_digest
+from .progress_recipes import PILOTS as PROGRESS_PILOTS
+from .progress_recipes import WINDOWS as EARLY
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .temporal_mean import TemporalMean
 from .testing_policy import ordinary_panel
@@ -26,7 +29,7 @@ WINDOWS = {
 }
 
 
-def _archive(root, group, recipient):
+def _archive(root, group, recipient, anchor=Anchor.PARENT):
     panels, templates = {}, {}
     for tag in GROUPS[group]:
         folder = root / tag
@@ -38,15 +41,27 @@ def _archive(root, group, recipient):
         templates[tag] = [json.loads(s) for s in raw.read_text().splitlines()]
         panels[tag] = Panel(corpus, templates[tag][0]["dataset_hash"])
 
-    def save(size, mean, last_run=DIRECT_END):
+    def save(size, mean, last_run=None):
         parent, start = DIRECT_65K[size]
         index = list(WINDOWS).index(size) + 1
+        staged = size == "d2048" and anchor == Anchor.STAGED
         stem = "65dir"
         identity = {"checkpoint": _checkpoint(parent, start)}
-        if mean:
-            pilot = last_run if size == "d2048" else PILOTS[size]
-            stem = f"262x16dirmean-u{WINDOWS[size][-1]}"
-            paths = [_checkpoint(f"grug/{pilot}", start + u) for u in WINDOWS[size]]
+        if mean or anchor != Anchor.PARENT:
+            steps = WINDOWS[size] if mean else EARLY[size]
+            branch = "ih" if staged else "dir"
+            if mean:
+                pilot = (last_run or (STAGED_END if staged else DIRECT_END)) if size == "d2048" else PILOTS[size]
+                runs = [pilot] * 4
+            elif staged:
+                runs = [DEFAULT, DEFAULT, CONTINUATION, CONTINUATION]
+            elif size == "d2048":
+                runs = [PILOTS[size]] * 4
+            else:
+                runs = [PROGRESS_PILOTS[size, "ordinary"]] * 4
+                branch = "progressordinary"
+            stem = f"262x16{branch}mean-u{steps[-1]}"
+            paths = [_checkpoint(f"grug/{run}", start + u) for run, u in zip(runs, steps, strict=True)]
             identity = TemporalMean(
                 tuple(Endpoint(p, f"hash-{u}", "master_params") for u, p in enumerate(paths))
             ).metadata()
@@ -57,6 +72,11 @@ def _archive(root, group, recipient):
                     cap = row["condition"]
                     code = row["source"] == "code"
                     loss = 1.0 - 0.04 * index - (0.01 if cap == "full" else 0)
+                    if cap == "full" and anchor != Anchor.PARENT:
+                        if not mean:
+                            loss -= 0.0001 * index
+                        if staged:
+                            loss -= 0.0007 if mean else 0.0003
                     if mean:
                         # The held change is the average donor change plus a
                         # constant full-loss shock and a code-only short shock.
@@ -142,6 +162,44 @@ def test_relative_fraction_and_level_reconstruction_precede_source_average(tmp_p
         assert report.levels[source]["64k"].value == pytest.approx(short, abs=1e-14)
         assert report.levels[source]["full"].value == pytest.approx(expected_full[-1], abs=1e-14)
     assert report.levels["book_code"]["full"].value == pytest.approx(np.mean(expected_full), abs=1e-14)
+
+
+@pytest.mark.parametrize(
+    "group,size,anchor",
+    [
+        ("cross", "d1024", Anchor.PROGRESS),
+        ("fresh", "d1536", Anchor.PROGRESS),
+        ("cross", "d2048", Anchor.PROGRESS),
+        ("fresh", "d2048", Anchor.STAGED),
+    ],
+)
+def test_early_mean_changes_transfer_to_matching_recipient_branch(tmp_path, group, size, anchor):
+    panels, save = _archive(tmp_path, group, size, anchor)
+    frozen = fit(tmp_path, panels, size, anchor=anchor)
+    assert set(frozen.checkpoints[size]) == {anchor}
+    assert all(set(frozen.checkpoints[d]) == {"progress", "mean"} for d in frozen.donor_changes)
+    index = list(WINDOWS).index(size) + 1
+    # Average donor index is half the recipient index. Each early mean
+    # already gained .0001 per index, with a further shift on staged D2048.
+    base = 0.99 - 0.0401 * index - 0.0003 * (anchor == Anchor.STAGED)
+    delta = -(0.000375 - 0.0001) * index / 2
+    primary = frozen.forecast["primary"]
+    assert primary.levels["book_code"]["full"].value == pytest.approx(base + delta, abs=1e-14)
+    assert primary.change["book_code"]["full"].value == pytest.approx(delta, abs=1e-14)
+    save(size, True)
+    checked = fit(tmp_path, panels, size, anchor=anchor, verify=True)
+    assert frozen.forecast == checked.forecast
+    error = -0.000075 - 0.0001 * index / 2 + 0.0004 * (anchor == Anchor.STAGED)
+    assert checked.errors["book_code"]["primary"].error["full"].value == pytest.approx(error, abs=1e-14)
+
+
+def test_staged_anchor_rejects_smaller_width_or_direct_endpoint(tmp_path):
+    panels, save = _archive(tmp_path, "cross", "d2048", Anchor.STAGED)
+    with pytest.raises(ValueError, match="requires d2048"):
+        fit(tmp_path, panels, "d1536", anchor=Anchor.STAGED)
+    save("d2048", True, DIRECT_END)
+    with pytest.raises(ValueError, match="four-save window"):
+        fit(tmp_path, panels, anchor=Anchor.STAGED, verify=True)
 
 
 def test_wrong_stage_branch_is_sealed_and_exclusion_follows_token_validation(tmp_path):

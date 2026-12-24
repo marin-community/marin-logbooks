@@ -1,21 +1,27 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-r"""Forecast the terminal direct 262K weight mean from the 65K handoff.
+r"""Forecast the terminal 262K weight mean from a common training milestone.
 
     uv run python -m logbooks.169-mochiko-context.mean_width \
         --recipient d2048 --panel cross --exclude-overlap
 
-Primary adds the average smaller-width change from each donor's 65K parent
+Primary adds the average smaller-width change from each donor's anchor
 to its final four-save mean. Compare the nearest donor, an OLS trend in log
-width with two or more donors, and holding the parent. Relative transfers
-short-loss changes divided by donor parent 64K BPB and changes in G64/64K
+width with two or more donors, and holding the anchor. Relative transfers
+short-loss changes divided by donor anchor 64K BPB and changes in G64/64K
 BPB, then reconstructs full BPB from the predicted 64K level and gain ratio.
 
-Only --verify opens the recipient extension score. Pool bytes within source,
+The default anchor is the direct 65K parent. With --anchor progress use the
+ordinary four-save means around 7% of the budget. The smaller widths use
+separate matched pilots through updates 7, 18 and 53 and the original direct
+terminal runs. D2048 uses its direct mean at 128. With --anchor staged only
+the D2048 recipient switches to staged means at 128 and 1833.
+
+Only --verify opens the recipient terminal score. Pool bytes within source,
 then weight the two source forecasts equally. Joint success requires lower
 full BPB, higher G64 and at most .0005 added 4K, 16K and 64K loss relative
-to the recipient parent. Both_sources requires both domains on the same
+to the recipient anchor. Both_sources requires both domains on the same
 draw. Intervals resample paired documents conditional on these runs.
 Errors subtract observations. Negative minus_hold favors the method on
 the largest absolute error among the five metrics.
@@ -24,6 +30,7 @@ the largest absolute error among the five metrics.
 import argparse
 import json
 from dataclasses import asdict, dataclass
+from enum import StrEnum
 from pathlib import Path
 
 import numpy as np
@@ -43,6 +50,8 @@ from .mean_horizon import _domains
 from .mean_ladder import _paths
 from .mean_transfer import _mean_id
 from .pool_audit import overlapping_uid
+from .progress_recipes import PILOTS, WINDOWS
+from .recipe_262 import _save as _d2048_save
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .risk_interleave import _draws
 from .temporal_mean import SAVES
@@ -50,6 +59,12 @@ from .train import DIRECT_65K
 
 WIDTHS = (*DONORS, RECIPIENT)
 type Levels = dict[str, np.ndarray]
+
+
+class Anchor(StrEnum):
+    PARENT = "parent"
+    PROGRESS = "progress"
+    STAGED = "staged"
 
 
 @dataclass(frozen=True)
@@ -74,23 +89,46 @@ class Result:
     errors: dict[str, dict[str, Error]]
 
 
+def _runs(size: str, anchor: Anchor, terminal: bool) -> dict[str, tuple[str, list[str]]]:
+    parent, start = DIRECT_65K[size]
+    staged = anchor == Anchor.STAGED and size == RECIPIENT
+    branch = "ih" if staged else "dir"
+    if anchor == Anchor.PARENT:
+        runs = {"parent": ("65dir", [_checkpoint(parent, start)])}
+    else:
+        steps = WINDOWS[size]
+        if size == RECIPIENT:
+            paths = [_d2048_save("staged" if staged else "direct", t) for t in steps]
+            label = branch
+        else:
+            paths = [_checkpoint(f"grug/{PILOTS[size, 'ordinary']}", start + t) for t in steps]
+            label = "progressordinary"
+        key = "staged" if staged else "progress"
+        runs = {key: (f"262x16{label}mean-u{steps[-1]}", paths)}
+    if terminal:
+        paths = [_d2048_save("staged", t) for t in GRID[size][-SAVES:]] if staged else _paths(size, BUDGETS[size])
+        runs["mean"] = f"262x16{branch}mean-u{BUDGETS[size]}", paths
+    return runs
+
+
 def _read(
-    root: Path, panels: dict[str, Panel], parents: tuple[str, ...], endpoints: tuple[str, ...], exclude: str | None
+    root: Path,
+    panels: dict[str, Panel],
+    parents: tuple[str, ...],
+    endpoints: tuple[str, ...],
+    exclude: str | None,
+    anchor: Anchor,
 ) -> tuple[dict[str, dict[str, str]], dict[str, int], Levels, Levels]:
     checkpoints, reference, documents = {}, {}, {}
     base, final = {}, {}
     for size in parents:
-        parent, start = DIRECT_65K[size]
         checkpoints[size] = {}
-        runs = {"parent": "65dir"}
-        if size in endpoints:
-            runs["mean"] = f"262x16dirmean-u{BUDGETS[size]}"
-        for key, stem in runs.items():
+        for key, (stem, paths) in _runs(size, anchor, size in endpoints).items():
             samples = {}
             for tag, panel in panels.items():
                 source = PANELS[tag][0]
                 path = root / f"cg169-{tag}-{size}-{stem}-a.jsonl"
-                identity = _checkpoint(parent, start) if key == "parent" else _mean_id(path, _paths(size, BUDGETS[size]))
+                identity = paths[0] if key == "parent" else _mean_id(path, paths)
                 if checkpoints[size].setdefault(key, identity) != identity:
                     raise ValueError(f"Different mean checkpoints across domains at {size}")
                 data = _scores(path, panel, source, size, identity)
@@ -108,7 +146,7 @@ def _read(
                         raise ValueError("Exclusion would leave an empty project panel")
                 documents[source] = sum(row.condition == "full" for row in data.values())
                 samples[source] = _draws(source, data)
-            levels = base if key == "parent" else final
+            levels = final if key == "mean" else base
             levels[size] = np.stack([samples["book"], samples["code"]])
     return checkpoints, documents, base, final
 
@@ -159,17 +197,23 @@ def fit(
     panels: dict[str, Panel],
     recipient: str = RECIPIENT,
     *,
+    anchor: Anchor = Anchor.PARENT,
     verify: bool = False,
     exclude_overlap: str | None = None,
 ) -> Result:
-    """Transfer terminal changes at strictly smaller widths onto the unextended recipient."""
+    """Transfer terminal changes at strictly smaller widths onto the recipient anchor."""
+    anchor = Anchor(anchor)
+    if anchor == Anchor.STAGED and recipient != RECIPIENT:
+        raise ValueError("The staged anchor requires d2048")
     if recipient not in WIDTHS[1:] or not any(panels.keys() == set(GROUPS[g]) for g in PANELS_USED):
         raise ValueError("Choose a recipient with smaller donors and a complete cross or fresh panel")
     if exclude_overlap is not None and "project262" not in panels:
         raise ValueError("Overlap exclusion requires cross")
     donors = WIDTHS[: WIDTHS.index(recipient)]
     widths = (*donors, recipient)
-    checkpoints, documents, base, final = _read(root, panels, widths, widths if verify else donors, exclude_overlap)
+    checkpoints, documents, base, final = _read(
+        root, panels, widths, widths if verify else donors, exclude_overlap, anchor
+    )
     actual = final.pop(recipient) if verify else None
     forecasts, coefficients = _predict(recipient, donors, base, final)
     errors = {}
@@ -200,6 +244,7 @@ def main():
     parser.add_argument("--corpus-dir", type=Path, default=Path("/tmp"))
     parser.add_argument("--panel", choices=PANELS_USED, required=True)
     parser.add_argument("--recipient", choices=WIDTHS[1:], default=RECIPIENT)
+    parser.add_argument("--anchor", choices=list(Anchor), type=Anchor, default=Anchor.PARENT)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--exclude-overlap", nargs="?", const=PROJECT_OVERLAP, type=str.lower, metavar="HEX")
     args = parser.parse_args()
@@ -207,6 +252,7 @@ def main():
         args.root,
         panel_paths(args.corpus_dir, args.panel),
         args.recipient,
+        anchor=args.anchor,
         verify=args.verify,
         exclude_overlap=args.exclude_overlap,
     )
