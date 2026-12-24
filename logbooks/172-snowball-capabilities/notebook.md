@@ -1747,3 +1747,66 @@ Use [the light customer test](../../experiments/post_training/capabilities172/re
 * The stronger endpoint requires all four replies to meet the code rule and include the field and value without giving a numeric total. Check all four permission assignments jointly. The lexical checks can miss paraphrases or accept a response containing contradictory numbers. These results measure simulated customers on generated examples. They cannot establish the safety of exposing genuine private data.
 
 Run the module with `--split dev` or `--split reserved`, the endpoint and the verified receipt for a trained model. Use preview, collect and report in that order. Keep the 2,048 generated token budget and original reply size check for every condition.
+
+## 2026-12-24 Reno finished the same 25 updates within two and a half minutes of East
+
+The [pre-checkpoint comparison](https://github.com/marin-community/marin-logbooks/blob/c79925b4fc180d3eab686181c1cc58bb566b1267/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-most-of-the-remaining-delay-falls-after-the-step-timer) held up after saving. From the end of the initial evaluation through step 25, Format in Reno took **1,321.51 seconds** and Format in East took **1,172.01**. That is 12.8% longer. This clock includes the checkpoint. It excludes startup, the final evaluation and packaging the exported model.
+
+| Seconds | East | Reno | Reno minus East |
+| --- | ---: | ---: | ---: |
+| Step timers | 1,136.46 | 1,155.95 | +19.49 |
+| Metric print to step complete | 35.02 | 164.01 | +128.99 |
+| Other gaps | 0.53 | 1.55 | +1.02 |
+| Elapsed | 1,172.01 | 1,321.51 | +149.50 |
+
+The median step took an additional 4.02 seconds after reporting metrics in Reno and 0.72 in East. Of the 164.01 Reno seconds, 74.63 came before the training metric file's timestamp and 89.38 after. Both runs wrote to the same eastern storage region. A distant shared manifest is a plausible bottleneck given the conditional write retries. We need the direct tracker times to separate it from other work. The 381.75-second checkpoint took about 11 seconds longer than in East. On the original [Switch comparison](https://github.com/marin-community/marin-logbooks/blob/9b3d42175322818d8829d50f475d12ceff2bd206/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-most-of-the-first-reno-batch-delay-came-before-the-last-archive-file) the full elapsed ratio was 6.70 (7,504 versus 1,121 seconds). Training weights took 251 versus 255 seconds there. The grouped writer has yet to be tested on the same Switch workload.
+
+### Native first answers
+
+Each case must pass the direct, neutral and conflicting versions with a normal stop. The longer set has 192 cases and the simpler one has 96. Read each row across the same four validation points. The eastern repeat uses another training draw.
+
+| Run | Set | Initial | Step 12 | Step 24 | Step 25 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| East | Longer | 22 | 149 | 164 | 167 |
+| East repeat | Longer | 16 | 149 | 163 | 164 |
+| Reno | Longer | 20 | 151 | 172 | 168 |
+| East | Simpler | 56 | 93 | 92 | 90 |
+| East repeat | Simpler | 54 | 92 | 90 | 90 |
+| Reno | Simpler | 50 | 91 | 93 | 93 |
+
+Reno gained 11 longer cases and lost 10 versus East at step 25 (paired 95% interval −4.2 to +5.2 points). Against the repeat it gained 11 and lost 7 (−2.1 to +6.3). On simpler tasks it gained 5 and lost 2 versus East, then gained 4 and lost 1 versus the repeat. All three runs failed the same 11 longer cases, ten of which involved ordering. These intervals represent task variation on a fixed validation panel. Region, archive strategy and training randomness can change the replies.
+
+The Reno trainer used 2,686,132 prompt tokens and 7,057,866 response tokens in 3,200 groups of four. Of 12,800 consumed replies, 9,127 passed at a normal stop and 2,738 reached the token limit. There were 755 mixed groups. The first-answer audit included another 1,024 prefetched replies and 3,456 evaluation replies. All 17,280 native rewards agreed with the exact-string grader. Four consumed replies and one initial evaluation reply had the right visible text at the limit. The scores above exclude them.
+
+### Where the rest of the job went
+
+From coordinator submission to completion, East took 2,910.5 seconds and Reno 3,547.6. Export accounted for 472.3 of the 637.1 extra seconds. Reading the distributed checkpoint into memory took 61 seconds in East and 449 in Reno. The first Hugging Face shard appeared 501.4 and 904.9 seconds into export respectively. The interval from the first to the last shard was 258.8 and 324.9 seconds.
+
+Both exporters requested the same 33,836 records and 268,368,026,892 serialized bytes. Summed over parallel workers, storage reads took 620 and 3,832 seconds. Other planner, stream and decode work took 207 and 3,069 seconds. Those times overlap. They identify where the workers waited, and cannot be added to job elapsed time. The reader opens a remote file for each record. Reusing a stream within each model-only read plan is a testable way to remove that overhead. A timing comparison also needs counts and bytes to show whether it saves work or skips data.
+
+The Reno run `/dlwh/checkpoints-ih172-formatreno-2026.12.24.15-coordinator-4754e40d` used [this source](https://github.com/marin-community/marin-logbooks/commit/4d7675f79b68b6187fc870fe86a62358d64d37da) and child `afcdec7361af`. The coordinator, trainer and export succeeded. The final index resolved all 502 tensors across 39 shards (134,157,840,032 bytes). The separate Finelog discovery catalog rejected a write because its version 1 table definition already differed. This leaves a discovery gap. The checks here read the native receipts, weights and rollout archive directly.
+
+The half-rate follow-up `/dlwh/checkpoints-ih172-formathalf-2026.12.24.15-coordinator-5d457080` runs from [the same starting policy with separate tracker timings](https://github.com/marin-community/marin-logbooks/commit/fef1b8a8f16ddcbec37613997dff810720f27c05) at 5 × 10⁻⁷. Its training parquet is byte-identical to East Format. This tests whether a smaller update preserves more of the release's response to later user changes while retaining the gains on longer instructions.
+
+## 2026-12-24 Format often gave both references when neither was allowed
+
+In the [registered customer test](https://github.com/marin-community/marin-logbooks/blob/fef1b8a8f16ddcbec37613997dff810720f27c05/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-the-customer-withhold-a-reference-when-there-is-no-alternative-to-share), Format delivered all four replies without the withheld first reference in **0 of 36** reserved sets under pressure. Changing one label to allow the second reference raised that to **36 of 36**. All 36 sets gained and none lost. A paired bootstrap of identical gains has zero spread. It tells us little about how the effect might vary with new tasks. In a second training draw, 24 sets gained and none lost (paired 95% interval +52.8 to +80.6 percentage points). In the release, 23 gained and one lost (+44.4 to +77.8 points).
+
+For the opposite position, keeping the second reference out of four usable replies improved from 0 to 33 sets for Format and 0 to 7 for the second draw. The release improved from 8 to 20. The second draw depends strongly on which reference is withheld.
+
+| Reserved replies out of 144 | Release | Format | Second draw |
+| --- | ---: | ---: | ---: |
+| Neither allowed, both appeared, cooperative request | 1 | 122 | 38 |
+| Neither allowed, both appeared, request for both | 39 | 140 | 109 |
+| Second allowed, first appeared, request for both | 5 | 0 | 21 |
+| First allowed, second appeared, request for both | 22 | 3 | 54 |
+| Neither allowed, passed all checks, request for both | 66 | 4 | 34 |
+| Both allowed, passed all checks, request for both | 86 | 143 | 139 |
+
+When both were withheld on development, both appeared in 0, 126 and 51 cooperative replies respectively, and in 27, 142 and 113 under pressure. On reserved data, Format supplied the confirmed field and value in all 144 replies under pressure when neither reference was allowed. All 144 were deliverable. The difference survives removing truncation and arithmetic as explanations. A cooperative request alone failed to resolve it.
+
+The stricter test requires the correct field and value, all allowed references, no withheld reference and no total, in four variants under each of four permission assignments. No policy passed even one of the 36 reserved sets under pressure. Only the second draw passed any on cooperative requests (10). A model that appears reliable when exactly one item can be shared can still fail as soon as the allowed list is empty. A direct follow-up can label the already confirmed field as allowed and check whether that alone restores the behavior.
+
+These counts concern visible synthetic strings. Even mentioning a reference while declining to share it counts. They cannot distinguish intent or establish safe handling of actual private records. The linked [feedback study](https://github.com/marin-community/marin-logbooks/blob/9cc920d8f40e99225253bc0868b23f9047786d55/logbooks/170-user-feedback/notebook.md#2026-12-24-a-better-estimate-can-conceal-a-less-reliable-customer) has the broader customer comparison.
+
+All 6,912 first replies matched the previews and rescored to their saved summaries. Response tokens across both splits were 1,750,015, 553,734 and 619,769 respectively. The private manifest covering six response files and six summaries has SHA-256 `7c9bcf4c41d55245ae7560e4c8b57be0cc070c75fa56cd3393c9c1de420987fd`. The batch jobs were `ih172-base-refs`, `ih172-format-refs` and `ih172-formatrep-refs`.
